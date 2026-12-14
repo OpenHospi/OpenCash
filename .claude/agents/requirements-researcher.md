@@ -47,9 +47,8 @@ Method:
    - (b) what is open: each gap, ambiguity or conflict as a question the
      owner can answer in one line, with why it matters for the build. Name
      the open question of `docs/ARCHITECTURE.md` it belongs to when there is
-     one (the key-model follow-ups, verenigingen without KvK registration, commissie
-     bank accounts, retention
-     and backups, BTW status at onboarding, the donation channel, the PSD2
+     one (the key-model follow-ups, retention
+     and backups, the donation channel, the PSD2
      aggregator);
    - (c) what the law or a specification decides regardless of the draft.
 3. Never propose a number, a role, a rule or a scope as if the draft

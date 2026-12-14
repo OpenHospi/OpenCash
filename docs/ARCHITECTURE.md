@@ -90,8 +90,9 @@ flowchart LR
 - Let op: account-linking gaat standaard op geverifieerd e-mailadres. Per tenant moeten we een domein-allowlist toevoegen.
 
 ### 4.5 Commissies (verenigingen)
-Voorstel: **Tenant (vereniging) → Commissies**.
+Besloten: **Tenant (vereniging) → Commissies**.
 - Een commissie is een **kostenplaats/dimensie** in hetzelfde grootboek, dus geen aparte administratie. Zo blijft de jaarrekening één geheel.
+- Een commissie heeft geen eigen bankrekening; alle rekeningen zijn van de vereniging (eigenaar, 2026-12-14).
 - Per commissie: een budget per boekjaar, de stand ten opzichte van het budget, en eigen rollen (commissie-penningmeester ziet en boekt alleen de eigen commissie).
 - Declaraties en inkoop worden per commissie goedgekeurd, en daarna door de hoofdpenningmeester.
 
@@ -111,7 +112,7 @@ Voorstel: **Tenant (vereniging) → Commissies**.
 - **VPB-plicht staat los van de BTW.** Geen BTW-nummer betekent niet dat er geen enkele aangifte is.
 - Het btw-id controleren kan via EU VIES (onderzoek loopt).
 - **Andere pakketten** (`docs/research/btw-onboarding.md`): bijna allemaal regelen ze de BTW in de instellingen, niet bij de aanmelding. Alleen Davilex vraagt het in de wizard. AFAS is het duidelijkste model: btw-plichtig of vrijgesteld, met een reden (KOR of vrijgestelde activiteiten). BTW-functies blijven verborgen tot de status btw-plichtig is.
-- **Voorstel:**
+- **Besloten (eigenaar, 2026-12-14):**
   - Bij de aanmelding één optionele vraag ("Doet jullie vereniging btw-aangifte? Ja / Nee / Weet ik niet"), die de aanmelding niet blokkeert.
   - In de instellingen een status met ingangsdatum, nooit binnen een periode waarvoor al aangifte is gedaan.
   - De VIES-controle geeft een waarschuwing, maar blokkeert niet.
@@ -131,7 +132,7 @@ Voorstel: **Tenant (vereniging) → Commissies**.
 - **SSO:** alleen OIDC, geen SAML.
 - **Alleen verenigingen:** geen stichtingen, BV's of andere rechtsvormen. De boekhouding van een stichting werkt anders: er zijn geen leden en geen contributie. Doelgroep zijn vooral studie- en studentenverenigingen.
   - Gevolg voor de KvK-check: het gratis endpoint zegt alleen "Rechtspersoon" en kan een vereniging dus niet van een stichting of BV onderscheiden. Tot OpenKvK (met `rechtsvormOmschrijving`) wordt dat niet gecontroleerd. Dat is in lijn met het eerdere besluit.
-  - Open: een vereniging met beperkte rechtsbevoegdheid ("informele vereniging") hoeft niet ingeschreven te staan bij de KvK. Mogen die ook meedoen, zonder KvK-nummer?
+  - Een vereniging met beperkte rechtsbevoegdheid ("informele vereniging") hoeft niet ingeschreven te staan bij de KvK. Die mag ook meedoen, zonder KvK-check. Bij de aanmelding is "geen KvK-nummer" een expliciete keuze; een ingevuld KvK-nummer wordt altijd gecontroleerd.
 - **Fiscale scope: BTW, VPB en de jaarrekening.** Loonheffingen, kansspelbelasting en ANBI vallen erbuiten. Studieverenigingen hebben bijna nooit personeel, een loterij is incidenteel en gaat op een gewone grootboekrekening, en een vereniging is vrijwel nooit een ANBI.
   - Idee voor later: vrijwilligersvergoedingen per persoon per jaar bijhouden, met een waarschuwing bij het wettelijke maximum.
 - **Meertalig: Nederlands en Engels, later mogelijk Duits.** Elke tekst in de app en op de website loopt via vertalingen; een nieuwe taal is nieuwe vertaalbestanden, geen aanpassing per scherm. Nederlands is de standaard; elke gebruiker kiest zelf een taal. Laravel for Rust 0.3 heeft geen eigen vertaalsysteem (de validatiemeldingen zijn vaste Engelse teksten), dus de opzet is een ontwerpkeuze.
@@ -143,12 +144,12 @@ Voorstel: **Tenant (vereniging) → Commissies**.
 ## 7. Open vragen
 
 1. ~~Zero-knowledge?~~ Besloten: optie B. Nog open: wie de sleutelhouders zijn, Shamir of HSM, welke velden versleuteld worden, de regels voor break-glass, en wat er met de data gebeurt als een vereniging vertrekt (zie het onderzoek).
-2. ~~Welke rechtsvormen?~~ Besloten: alleen verenigingen. Open: verenigingen zonder KvK-inschrijving toelaten?
-3. Commissies: hebben ze soms een **eigen bankrekening**? Zo ja, dan gaan we van kostenplaats naar sub-administratie.
+2. ~~Welke rechtsvormen?~~ Besloten: alleen verenigingen, ook zonder KvK-inschrijving (dan zonder KvK-check).
+3. ~~Eigen bankrekening per commissie?~~ Besloten: nee. Een commissie is een kostenplaats; alle rekeningen zijn van de vereniging.
 4. ~~Aangiftes indienen?~~ Besloten: alleen rapporteren, niet indienen.
 5. ~~SAML nodig?~~ Besloten: alleen OIDC.
-6. Is de beta-status van Laravel Rust acceptabel voor een financieel product? Wat is ons plan als er een breaking change komt?
+6. ~~Beta-status van Laravel Rust?~~ Besloten: geaccepteerd, zonder extra regels bovenop de gewone omgang met afhankelijkheden.
 7. Bewaarplicht (7 jaar), AVG, verwerkersovereenkomst, back-ups: alleen bij Hetzner of ook off-site?
-8. BTW-status: verplicht bij aanmelding, of mag het later? Wat is de standaard?
+8. ~~BTW-status bij aanmelding?~~ Besloten: optioneel bij de aanmelding (Ja / Nee / Weet ik niet), later te wijzigen in de instellingen met een ingangsdatum (zie 4.7).
 9. ~~Prijsmodel?~~ Besloten: altijd gratis, gefinancierd met donaties. Open vraag: via welk kanaal (bijvoorbeeld Open Collective, zoals OpenHospi)?
 10. ~~Taal?~~ Besloten: Nederlands is de standaard en elke gebruiker kiest zelf een taal. Open: wanneer komt Duits?

@@ -28,11 +28,11 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
 - **Verenigingen only, Dutch market only.** Not stichtingen (their
   bookkeeping has no leden and no contributie), BVs or other legal forms;
   never ZZP or eenmanszaak. The free KvK check cannot tell a vereniging
-  apart yet; OpenKvK's rechtsvorm will. Whether a vereniging without KvK
-  registration may join is an open question.
+  apart yet; OpenKvK's rechtsvorm will. A vereniging without KvK
+  registration may join too, without the KvK check.
 - **Commissies** are cost centres (dimensions) in one ledger, with a budget per
-  financial year and per-commissie roles; whether a commissie can hold its
-  own bank account is an open question.
+  financial year and per-commissie roles. A commissie has no bank account
+  of its own: all money runs through the vereniging's accounts.
 - **Stack:** Laravel for Rust (`laravel-rust` 0.3, beta, on Axum and Tokio),
   Inertia v3 with React 19, TypeScript and Tailwind 4, Vite Plus, npm,
   PostgreSQL. Rust and Node are pinned in `docs/VERSIONS.md`.
