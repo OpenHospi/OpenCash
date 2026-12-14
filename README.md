@@ -53,9 +53,9 @@
 [![Laravel for Rust 0.3 beta](https://img.shields.io/badge/Laravel%20for%20Rust-0.3%20beta-FF2D20?logo=laravel&logoColor=white)](Cargo.toml)
 [![Inertia 3](https://img.shields.io/badge/Inertia-3-9553E9?logo=inertia&logoColor=white)](package.json)
 [![React 19.3](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=black)](package.json)
-[![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
+[![TypeScript 7.0](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![Tailwind CSS 4.3](https://img.shields.io/badge/Tailwind%20CSS-4.3-06B6D4?logo=tailwindcss&logoColor=white)](resources/css/app.css)
-[![Vite Plus 1.8](https://img.shields.io/badge/Vite%20Plus-1.8-646CFF?logo=vite&logoColor=white)](vite.config.ts)
+[![Vite Plus 1.10](https://img.shields.io/badge/Vite%20Plus-1.10-646CFF?logo=vite&logoColor=white)](vite.config.ts)
 [![Node.js 26.15.0](https://img.shields.io/badge/Node.js-26.15.0-5FA04E?logo=nodedotjs&logoColor=white)](.node-version)
 [![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white)](.github/actions/postgres-tls/action.yml)
 
@@ -164,8 +164,8 @@ npm run check && npm run types:check && npm run build
 |---|---|---|
 | Server | Rust 1.100.1, edition 2024 | [`rust-toolchain.toml`](rust-toolchain.toml) |
 | Framework | Laravel for Rust (`laravel-rust` 0.3, beta) on Axum and Tokio | [`Cargo.toml`](Cargo.toml), [`Cargo.lock`](Cargo.lock) |
-| Frontend | Inertia 3, React 19.3, TypeScript 5.9, Tailwind CSS 4.3 | [`package.json`](package.json), [`package-lock.json`](package-lock.json) |
-| Build | Vite Plus 1.8 (`vp check`, `vp build`) | [`package.json`](package.json) |
+| Frontend | Inertia 3, React 19.3, TypeScript 7.0, Tailwind CSS 4.3 | [`package.json`](package.json), [`package-lock.json`](package-lock.json) |
+| Build | Vite Plus 1.10 (`vp check`, `vp build`) | [`package.json`](package.json) |
 | Database | PostgreSQL (18 in CI, over verified TLS 1.3) | [`.github/actions/postgres-tls/action.yml`](.github/actions/postgres-tls/action.yml) |
 | Hosting | Hetzner Cloud, EU | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 
