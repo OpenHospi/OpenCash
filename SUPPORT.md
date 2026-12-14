@@ -18,6 +18,11 @@ is no service-level agreement.
 the steps to reproduce it. Never paste real financial data, member names,
 IBANs, API keys or passwords.
 
+## Something is hard to use with my way of working
+
+Use the [Accessibility barrier form](https://github.com/OpenHospi/OpenCash/issues/new?template=accessibility.yml);
+[ACCESSIBILITY.md](ACCESSIBILITY.md) explains what happens next.
+
 ## I found a vulnerability
 
 Do not open an issue. Follow [SECURITY.md](SECURITY.md).

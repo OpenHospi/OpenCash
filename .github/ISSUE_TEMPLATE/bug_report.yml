@@ -1,49 +1,111 @@
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: AGPL-3.0-only
 name: Bug report
-description: Report a defect in OpenCash.
+description: Something in OpenCash does not work as it should.
 type: Bug
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. A maintainer sets the priority during
-        triage. Do not use this form for a security vulnerability; see
-        [SECURITY.md](https://github.com/OpenHospi/OpenCash/blob/main/SECURITY.md).
+        Thanks for reporting a bug. You may write in Dutch or English.
+
+        - A wrong tax or bookkeeping rule (a VAT amount, a rubriek, a
+          jaarrekening line) has its own form: **Wrong bookkeeping or tax rule**.
+        - A barrier for someone using a keyboard, a screen reader or
+          magnification has its own form: **Accessibility barrier**.
+        - A security vulnerability is never reported here: see
+          [SECURITY.md](https://github.com/OpenHospi/OpenCash/blob/main/SECURITY.md).
+
         Never paste real financial data, member names, IBANs, API keys or
-        passwords: describe the shape of the data instead.
+        passwords. Describe the shape of the data instead ("a bank line of
+        € 12,50 with a long description").
   - type: textarea
     id: summary
     attributes:
-      label: Summary
-      description: What goes wrong, in one or two sentences.
+      label: What went wrong
+      description: One or two sentences.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of OpenCash
+      options:
+        - Ledger and journal entries
+        - Commissies and budgets
+        - Members and contributie
+        - Bank statements and import
+        - Payments (Mollie)
+        - Member administration (Congressus)
+        - Reports (BTW, VPB, jaarrekening)
+        - Signing in and user accounts
+        - Onboarding and the KvK check
+        - The website (opencash.nl)
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: figures
+    attributes:
+      label: Does it change a figure?
+      description: A wrong balance, total or amount is handled first.
+      options:
+        - "No"
+        - Yes, a figure on screen or in a report is wrong
+        - Yes, a booking was lost, doubled or changed
+        - Not sure
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: What you did, step by step, from a fresh start if you can.
+      description: What you did, step by step.
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See ...
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Expected behaviour
-      description: What should have happened. For a bookkeeping or fiscal rule, name the source (a BW article, Belastingdienst guidance) if you have it.
+      label: What you expected
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: Actual behaviour
-      description: What happened instead, with the error message.
+      label: What happened instead
+      description: Include the exact error message if there was one.
     validations:
       required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and device
+      placeholder: Firefox 150 on Windows 11, Safari on iPhone
+    validations:
+      required: false
   - type: input
     id: version
     attributes:
       label: Version or commit
-      placeholder: a commit SHA, or the hosted instance
+      description: The hosted service, a release (vX.Y.Z), or a commit SHA when you run it yourself.
+      placeholder: opencash.nl
     validations:
-      required: true
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots help. Blur or crop names, amounts and IBANs first.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Data check
+      options:
+        - label: This report contains no real member data, IBANs, amounts tied to a person, keys or passwords.
+          required: true
