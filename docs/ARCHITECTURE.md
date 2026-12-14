@@ -88,7 +88,8 @@ flowchart LR
 - De docs configureren providers via env (globaal). Wij hebben **per-tenant config** in de DB nodig (eigen Entra-tenant of eigen OIDC-issuer). Dat moeten we zelf bouwen.
 - **Besluit: alleen OIDC, geen SAML.** Google en Microsoft zijn ook OIDC-providers; klanten met een eigen IdP (Okta, Keycloak, Authentik, …) koppelen via een generieke OIDC-driver (issuer-URL + discovery, client-id/secret per tenant).
 - Let op: account-linking gaat standaard op geverifieerd e-mailadres. Per tenant moeten we een domein-allowlist toevoegen.
-- **Inloggen met Congressus (eigenaar, 2026-12-14).** Congressus is een OAuth2- en OpenID Connect-provider met een eigen discovery-URL per vereniging (`https://<website van de vereniging>/.well-known/openid-configuration`; Congressus-kennisbank, "Introduction: Log in with Congressus"). Een vereniging die Congressus gebruikt, koppelt die als OIDC-uitgever, zodat leden met hun verenigingsaccount inloggen om declaraties in te dienen, zonder nieuw account.
+- **Inloggen met Congressus (eigenaar, 2026-12-14).** Congressus is een OAuth2- en OpenID Connect-provider met een eigen discovery-URL per vereniging (`https://<website van de vereniging>/.well-known/openid-configuration`; Congressus-kennisbank, "Introduction: Log in with Congressus"). Een vereniging die Congressus gebruikt, kan die als haar OIDC-uitgever voor iedereen koppelen: bestuur, penningmeester, kascommissie en leden loggen dan in met hun verenigingsaccount, zonder nieuw account. De rollen in OpenCash worden in OpenCash zelf toegekend, niet afgeleid uit Congressus.
+  - Inloggen als penningmeester of bestuurslid geeft toegang tot de hele boekhouding (ASVS niveau 3 voor inloggen). Of Congressus meldt dat er met een tweede factor is ingelogd (de `amr`- of `acr`-claim), is nog niet nagelezen; dat bepaalt of OpenCash die rollen een tweede factor laat eisen.
 
 ### 4.5 Commissies (verenigingen)
 Besloten: **Tenant (vereniging) → Commissies**.
