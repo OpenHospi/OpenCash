@@ -34,8 +34,9 @@ The areas that matter most for bookkeeping work:
   a failed import shows a sign, an icon and text as well as a colour.
 - **Zoom and small screens:** pages reflow at 320 pixels wide; a wide ledger
   table scrolls in its own area while the rest of the page stays put.
-- **Plain Dutch:** the interface is Dutch, uses the terms a penningmeester
-  uses, and an error message says what to fix.
+- **Plain language:** the interface is in Dutch and English, uses the terms
+  a penningmeester uses, tells a screen reader which language a page is in,
+  and an error message says what to fix.
 - **Light and dark:** both themes meet the same contrast targets.
 
 ## Contributor expectations

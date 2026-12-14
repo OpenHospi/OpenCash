@@ -210,7 +210,8 @@ Load the skill under `.agents/skills/` (visible to Claude Code through
   `SPDX-License-Identifier: AGPL-3.0-only`) opens every hand-written file;
   Markdown carries it as HTML comments.
 <!-- REUSE-IgnoreEnd -->
-- Repository text is English. The user-facing UI is Dutch.
+- Repository text is English. The user-facing UI is Dutch and English,
+  German possibly later; every UI string goes through translation.
 
 ## Never
 
