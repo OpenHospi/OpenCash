@@ -84,6 +84,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [subagent-reports-to-file](subagent-reports-to-file.md): A subagent writes its long report to a file in its own scratch subfolder and replies with the path
 - [toolchain-newest-stable](toolchain-newest-stable.md): The Rust toolchain pins the newest stable release and the MSRV is the toolchain minus one minor; an MSRV is only raised
 - [verify-before-implementing-old-issues](verify-before-implementing-old-issues.md): Before building an older issue, check it against current main and the current sources; close what is done or obsolete with evidence
+- [readme-versions-checked](readme-versions-checked.md): The README's version badges and stack table must match the pinned versions; scripts/checks/readme-versions.sh fails CI on a stale minor, so a bump updates the README in the same PR
 - [verify-versions-live](verify-versions-live.md): Verify every crate and npm version, and every claim about a tool's capabilities, against a live source before pinning or writing it down
 - [worker-cap-ten](worker-cap-ten.md): Up to 10 implementation workers may run at once, each on disjoint files
 - [worker-scratch-subfolders](worker-scratch-subfolders.md): Each worker writes scratch files under its own subfolder of the session scratchpad, checks a file is its own before publishing it, and re-reads every PR body after setting it

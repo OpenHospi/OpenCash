@@ -115,6 +115,11 @@ jobs:
       - name: Pinned versions and vendored corpora
         if: ${{ !cancelled() }}
         run: bash scripts/checks/versions.sh
+      - name: The README shows the pinned versions
+        if: ${{ !cancelled() }}
+        run: |
+          bash scripts/checks/readme-versions.sh --self-test
+          bash scripts/checks/readme-versions.sh
       - name: The guards refuse what they claim to refuse
         if: ${{ !cancelled() }}
         run: |
