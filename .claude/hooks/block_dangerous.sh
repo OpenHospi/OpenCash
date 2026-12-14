@@ -10,6 +10,8 @@
 #   - dropping a database or schema, `migrate --force` and `migrate:fresh
 #     --force` (production paths), and `cargo publish` (the crate is private)
 #   - skipping the gates with --no-verify, and `gh pr merge --admin`
+#   - an unsigned commit or tag: commit.gpgsign or tag.gpgsign set to false,
+#     --no-gpg-sign or --no-sign
 #
 # Exit 2 blocks; exit 0 allows.
 
@@ -110,6 +112,10 @@ fi
 
 if grep -qE 'git[[:space:]]+(commit|push)[^;|&]*[[:space:]]--no-verify|git[[:space:]]+commit[^;|&]*[[:space:]]-n([[:space:]]|$)' <<<"$cmd"; then
   block "--no-verify skips the gates. Fix the failure instead (.claude/rules/testing.md)."
+fi
+
+if grep -qE '(commit|tag)\.gpgsign[[:space:]]*=?[[:space:]]*(false|0|no|off)|--no-gpg-sign|--no-sign([[:space:]]|$)' <<<"$cmd"; then
+  block "every commit and tag is signed; never turn signing off (.claude/memory/signed-commits-only.md)."
 fi
 
 if grep -qE 'gh[[:space:]]+pr[[:space:]]+merge[^;|&]*--admin' <<<"$cmd"; then

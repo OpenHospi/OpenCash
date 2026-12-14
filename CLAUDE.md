@@ -25,7 +25,7 @@ per-user note.
 | Hook | When | What |
 |---|---|---|
 | `no_attribution_guard.sh` | before Bash | refuses a commit, tag, PR, issue or release text with AI attribution |
-| `block_dangerous.sh` | before Bash | refuses a recursive forced delete, a force push to `main`, a deleted tag, a dropped database, `migrate --force`, `--no-verify`, `--admin` |
+| `block_dangerous.sh` | before Bash | refuses a recursive forced delete, a force push to `main`, a deleted tag, a dropped database, `migrate --force`, `--no-verify`, `--admin`, an unsigned commit or tag |
 | `conflict_markers_guard.sh` | before Bash | refuses a commit while a staged file holds a conflict marker |
 | `env_guard.sh` | before Bash, Read, Edit, Write | keeps `.env` files out of the session and out of git |
 | `generated_file_guard.sh` | before Edit, Write | refuses hand edits of lockfiles, vendored specs, schema dumps, framework skills, build output and `@generated` files |
