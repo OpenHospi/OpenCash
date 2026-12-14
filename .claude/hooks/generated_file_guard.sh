@@ -44,7 +44,7 @@ public/build/* | bootstrap/ssr/*) block "is Vite Plus build output. Change the s
 *) ;;
 esac
 
-if [[ -f "$file" ]] && head -n 5 "$file" 2>/dev/null | grep -q '@generated'; then
+if [[ -f "$file" ]] && head -n 5 "$file" 2>/dev/null | grep '@generated' >/dev/null; then
   block "carries an @generated marker. Change the source data or the generator and regenerate; never the output."
 fi
 

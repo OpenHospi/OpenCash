@@ -68,7 +68,7 @@ case "${1:-}" in
       fi
       got="$(corpus_sha256 "$dest/$file")"
       [[ "$got" = "$want" ]] || corpus_fail "$dest/$file hashes to $got, $corpus_matrix pins $want"
-      grep -F "| \`$file\` |" "$dest/PROVENANCE.md" | grep -qF "\`$want\`" ||
+      grep -F "| \`$file\` |" "$dest/PROVENANCE.md" | grep -F "\`$want\`" >/dev/null ||
         corpus_fail "$dest/PROVENANCE.md does not record $file at $want"
     done
     for path in "$dest"/*; do

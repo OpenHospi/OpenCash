@@ -53,7 +53,7 @@ case "${1:-}" in
       fi
       got="$(corpus_sha256 "$dest/rfc$number.txt")"
       [[ "$got" = "$want" ]] || corpus_fail "$dest/rfc$number.txt hashes to $got, $corpus_matrix pins $want"
-      grep -F "| RFC $number |" "$dest/PROVENANCE.md" | grep -qF "\`$want\`" ||
+      grep -F "| RFC $number |" "$dest/PROVENANCE.md" | grep -F "\`$want\`" >/dev/null ||
         corpus_fail "$dest/PROVENANCE.md does not record RFC $number at $want"
     done < <(corpus_pin_items "RFC ")
     [[ "$count" -gt 0 ]] || corpus_fail "$corpus_matrix has no RFC row"

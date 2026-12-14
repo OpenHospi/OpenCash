@@ -484,7 +484,7 @@ EOF
 
   # --notes prints the section body, and refuses a version it does not hold.
   expect "the notes" 0 --notes 0.1.0
-  head -n1 "$work/out" | grep -qx '### Added' || flunk "the notes do not open with the first section."
+  head -n1 "$work/out" | grep -x '### Added' >/dev/null || flunk "the notes do not open with the first section."
   grep -q 'Fragment 5-x' "$work/out" || flunk "the notes lost an entry."
   grep -q '^\[' "$work/out" && flunk "the notes hold a link reference."
   expect "notes for a version not released" 1 --notes 9.9.9

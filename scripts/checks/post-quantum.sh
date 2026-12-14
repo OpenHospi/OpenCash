@@ -62,7 +62,7 @@ crate_findings() {
 exempt() {
   local file="$1" line="$2" from
   from=$((line > 1 ? line - 1 : 1))
-  sed -n "${from},${line}p" "$file" | grep -qE 'pq-exempt: [^[:space:]]'
+  sed -n "${from},${line}p" "$file" | grep -E 'pq-exempt: [^[:space:]]' >/dev/null
 }
 
 # provider_finding <tree>: rustls without the aws-lc-rs provider installed.

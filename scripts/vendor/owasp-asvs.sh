@@ -62,7 +62,7 @@ resolved="$(corpus_resolve_tag "$repo" "$tag")"
 committed="$(corpus_commit_date "$repo" "$commit")"
 [[ -n "$committed" ]] || die "cannot read the date of $commit"
 tree_root="$(corpus_fetch "$repo" "$commit" "$tmp")"
-head -n1 "$tree_root/LICENSE.md" | grep -qxF "Attribution-ShareAlike 4.0 International" ||
+head -n1 "$tree_root/LICENSE.md" | grep -xF "Attribution-ShareAlike 4.0 International" >/dev/null ||
   die "the LICENSE.md is no longer CC BY-SA 4.0; read it and record the new terms"
 grep -qF "Version 5.0.0" "$tree_root/5.0/en/0x01-Frontispiece.md" ||
   die "5.0/en/0x01-Frontispiece.md no longer names Version 5.0.0"

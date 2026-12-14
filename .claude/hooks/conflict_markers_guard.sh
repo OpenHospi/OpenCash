@@ -29,7 +29,7 @@ git -C "$dir" rev-parse --show-toplevel >/dev/null 2>&1 || exit 0
 
 found=0
 while IFS= read -r -d '' path; do
-  if git -C "$dir" show ":$path" 2>/dev/null | grep -qE '^(<{7}( |$)|={7}$|>{7}( |$)|\|{7}( |$))'; then
+  if git -C "$dir" show ":$path" 2>/dev/null | grep -E '^(<{7}( |$)|={7}$|>{7}( |$)|\|{7}( |$))' >/dev/null; then
     echo "conflict marker in staged file: $path" >&2
     found=1
   fi
