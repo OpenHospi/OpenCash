@@ -98,6 +98,6 @@ a wish, so a new rule comes with its check.
 
 ## Dependencies
 
-Pinned and vetted: `Cargo.lock` and `package-lock.json` committed, exact npm
-versions, a version checked live when added, cargo-deny in CI
+Pinned and vetted: `Cargo.lock` and `package-lock.json` committed and installed
+with `npm ci`, npm versions exact or a caret range, a version checked live when added, cargo-deny in CI
 (`ci-cd.md`). (Tier 2 and 3.)

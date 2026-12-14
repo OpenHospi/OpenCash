@@ -56,9 +56,11 @@ Once the repository has a ruleset and a merge queue, `ci.yml` also runs on
 
 ## Supply chain
 
-- **Exact versions:** `package.json` carries exact versions
-  (`versions_guard.sh`), `package-lock.json` and `Cargo.lock` are committed,
-  CI installs with `npm ci` and builds with `--locked`.
+- **Locked versions:** `package.json` carries an exact version or a caret
+  range on one, as the official Laravel scaffold does (`versions_guard.sh`);
+  never a wider range or a tag. `package-lock.json` and `Cargo.lock` are
+  committed and decide what is installed: CI installs with `npm ci` and
+  builds with `--locked`.
 - **A new dependency** is checked live for its version, licence (compatible
   with AGPL-3.0-only, gated by `deny.toml`) and maintenance before it is
   added, and pinned to a version published at least a day earlier unless an

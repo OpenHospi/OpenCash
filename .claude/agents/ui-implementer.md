@@ -46,7 +46,7 @@ Non-negotiables:
 - **Untrusted text is rendered as text;** no `dangerouslySetInnerHTML`; a
   URL from data has its scheme checked.
 - **TypeScript strict:** no `any`, no `!`, no lying casts; `package.json`
-  pins exact versions.
+  carries exact versions or caret ranges; the lockfile pins.
 - **Open questions:** if the prompt does not say what a screen shows, which
   actions it offers or what an empty or error state says, return the
   question; do not design it from your own reading.
