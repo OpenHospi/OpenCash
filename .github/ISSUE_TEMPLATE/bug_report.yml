@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Bug report
+description: Report a defect in OpenCash.
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. A maintainer sets the priority during
+        triage. Do not use this form for a security vulnerability; see
+        [SECURITY.md](https://github.com/OpenHospi/OpenCash/blob/main/SECURITY.md).
+        Never paste real financial data, member names, IBANs, API keys or
+        passwords: describe the shape of the data instead.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What goes wrong, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, step by step, from a fresh start if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What should have happened. For a bookkeeping or fiscal rule, name the source (a BW article, Belastingdienst guidance) if you have it.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What happened instead, with the error message.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: a commit SHA, or the hosted instance
+    validations:
+      required: true

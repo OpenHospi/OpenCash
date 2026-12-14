@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Install the Rust toolchain
+description: >-
+  Install the toolchain rust-toolchain.toml pins, with the components a job
+  asks for, and restore the build cache. The calling job checks out the
+  repository first: a local action path resolves only after checkout.
+inputs:
+  components:
+    description: Comma-separated toolchain components (rustfmt, clippy), none by default.
+    required: false
+    default: ""
+  cache:
+    description: Restore and save the Rust build cache, on by default.
+    required: false
+    default: "true"
+  cache-save-if:
+    description: Whether the cache is saved after the job; "true" by default.
+    required: false
+    default: "true"
+runs:
+  using: composite
+  steps:
+    # The toolchain input stays empty, so rustup reads rust-toolchain.toml.
+    - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      with:
+        components: ${{ inputs.components }}
+        cache: ${{ inputs.cache }}
+        cache-save-if: ${{ inputs.cache-save-if }}
+        # CARGO_BUILD_WARNINGS=deny (the action's default) fails a build on
+        # any compiler warning; RUSTFLAGS stays empty so .cargo/config.toml
+        # keeps its say.
+        build-warnings: deny
+        rustflags: ""

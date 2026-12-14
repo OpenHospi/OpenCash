@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Automated dependency updates for three ecosystems: the Rust crates
+# (Cargo.lock), the npm packages (package-lock.json), and the GitHub Actions
+# the workflows and the composite actions pin.
+#
+# Every entry waits out a cooldown between a release and the pull request that
+# proposes it, so a compromised or yanked release has time to be caught first
+# (the OWASP CI/CD Security Cheat Sheet's third-party-code control). Security
+# updates are exempt: an advisory-driven bump arrives at once.
+#
+# The commit messages carry the scope, so every title is a Conventional
+# Commits header the pr-title guard accepts: `build(deps): ...`,
+# `build(deps-dev): ...` and `ci(deps): ...`.
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/"
+    labels:
+      - "dependencies"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    open-pull-requests-limit: 10
+    groups:
+      # Laravel for Rust is beta (0.x): its crates move together, and a minor
+      # bump may break, so it is its own review.
+      laravel-rust:
+        patterns:
+          - "laravel-rust*"
+          - "inertia-laravel-rust*"
+          - "laravel-vite-rust*"
+      cargo-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    labels:
+      - "dependencies"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    # A package executes at build time and ships in the browser bundle, so it
+    # waits as long as a crate does.
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    open-pull-requests-limit: 10
+    groups:
+      # A group claims a package in file order, so the named families come
+      # before the catch-all.
+      inertia:
+        patterns: ["@inertiajs/*"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom", "@vitejs/plugin-react"]
+      tooling:
+        patterns: ["vite", "vite-plus", "laravel-vite-plugin", "typescript", "@types/node"]
+      tailwind:
+        patterns: ["tailwindcss", "@tailwindcss/*"]
+      npm-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  - package-ecosystem: "github-actions"
+    # "/" covers .github/workflows only; a composite action under
+    # .github/actions is scanned only when its directory is listed.
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    labels:
+      - "dependencies"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    # Seven days is the floor zizmor's dependabot-cooldown audit enforces.
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "ci"
+      include: "scope"

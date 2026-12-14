@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# zizmor configuration (https://docs.zizmor.sh/configuration/). Every audit
+# runs at its default; an ignore names the workflow and why.
+rules:
+  # zizmor asks for GitHub's self-repository form (`uses: $/...`) for an
+  # in-repository action. actionlint 1.7.12, the release ci.yml pins, rejects
+  # that form, so the tree keeps `./...` for the composite actions ci.yml
+  # calls. Remove this ignore, and rewrite the calls, when actionlint parses
+  # `$/`.
+  self-repository:
+    ignore:
+      - ci.yml

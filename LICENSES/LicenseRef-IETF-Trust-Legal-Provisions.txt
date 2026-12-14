@@ -1,0 +1,56 @@
+IETF Trust Legal Provisions Relating to IETF Documents
+
+Each RFC under docs/specs/rfc/ published from December 28, 2009 carries
+this Copyright Notice:
+
+   Copyright (c) <year> IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents
+   (https://trustee.ietf.org/license-info) in effect on the date of
+   publication of this document.  Please review these documents
+   carefully, as they describe your rights and restrictions with respect
+   to this document.  Code Components extracted from this document must
+   include Revised BSD License text as described in Section 4.e of the
+   Trust Legal Provisions and are provided without warranty as described
+   in the Revised BSD License.
+
+Section 3.c of the Trust Legal Provisions (TLP 5.0, effective March 25,
+2015, https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/;
+TLP 4.0, effective December 28, 2009,
+https://trustee.ietf.org/license-info/IETF-TLP-4.htm, in the same words)
+reads in part:
+
+   c. Licenses For Use Outside the IETF Standards Process. In addition to
+   the rights granted with respect to Code Components described in
+   Section 4 below, the IETF Trust hereby grants to each person who
+   wishes to exercise such rights, to the greatest extent that it is
+   permitted to do so, a non-exclusive, royalty-free, worldwide right and
+   license under all copyrights and rights of authors:
+
+   i. to copy, publish, display and distribute IETF Contributions and
+   IETF Documents in full and without modification,
+
+The full terms are those of the version in effect on each document's date
+of publication, at the URLs above.
+
+RFC 3986, RFC 4291, RFC 4648 and RFC 5234 were published before
+November 10, 2008, and carry this Full Copyright Statement instead:
+
+   Copyright (C) The Internet Society (<year>).
+   [RFC 5234: Copyright (C) The IETF Trust (2008).]
+
+   This document is subject to the rights, licenses and restrictions
+   contained in BCP 78, and except as set forth therein, the authors
+   retain all their rights.
+
+Section 2.c of TLP 5.0 keeps such "Pre-Existing IETF Documents" under the
+copyright policy in effect when they were published, and the IETF Trust's
+FAQ (https://trustee.ietf.org/about/faq/, "Am I allowed to reproduce whole
+RFCs?") answers:
+
+   Yes. Since the beginning of the RFC series, reproduction of whole RFCs
+   (including translation into a language other than English) has been
+   allowed and encouraged. The IETF Trust and the RFC Editor place no
+   restrictions on this.

@@ -1,0 +1,161 @@
+# SPDX-FileCopyrightText: Cadasto B.V.
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0
+
+# Re-runs a pull-request guard of ci.yml when the title, the description or an
+# escape label it reads changes (adapted from the Cadasto B.V. repositories).
+#
+# ci.yml runs on `opened`, `synchronize` and `reopened` only. An `edited` or a
+# label event would start a second run on the same commit, the concurrency
+# group would cancel the first, and that run's `conclusion`, the required
+# check, would report a failure. The guards read the title, the description
+# and the labels from the API when they run instead. When one changes, this
+# job waits for the CI run on the head commit to complete and re-runs each
+# guard whose verdict may no longer hold. Re-running a job re-runs its
+# dependent jobs, so `conclusion` reports again in the same run
+# (https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-job-from-a-workflow-run).
+#
+# Nothing a merge depends on is decided here: each guard reads the pull
+# request itself, and `conclusion` fails until a re-run passes. A pull request
+# from a fork gets a read-only token, so a maintainer re-runs the guard by
+# hand.
+name: PR guards
+
+on:
+  pull_request:
+    branches: [main]
+    types: [edited, labeled, unlabeled]
+
+concurrency:
+  # One group per pull request and change, so a title edit and a label added
+  # together each get their guard re-run; repeating the same change
+  # supersedes.
+  group: pr-guards-${{ github.event.pull_request.number }}-${{ github.event.label.name || github.event.action }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: pr-guards
+    if: >-
+      contains(fromJSON('["no-changelog", "no-issue"]'), github.event.label.name)
+      || (github.event.action == 'edited'
+          && (github.event.changes.title != null || github.event.changes.body != null))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: write # read the CI run and re-run its guard jobs
+      pull-requests: read # the head commit of the pull request now
+    steps:
+      - name: Re-run the guards the change affects once the CI run completes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          TITLE_CHANGED: ${{ github.event.changes.title != null }}
+          BODY_CHANGED: ${{ github.event.changes.body != null }}
+        run: |
+          set -euo pipefail
+          guards=()
+          case "${ACTION}:${LABEL}" in
+            labeled:no-changelog | unlabeled:no-changelog) guards=(changelog-guard) ;;
+            labeled:no-issue | unlabeled:no-issue) guards=(linked-issue) ;;
+            edited:*)
+              if [ "${TITLE_CHANGED}" = true ]; then guards+=(pr-title); fi
+              if [ "${BODY_CHANGED}" = true ]; then guards+=(linked-issue); fi
+              ;;
+          esac
+          if [ "${#guards[@]}" -eq 0 ]; then
+            echo "::error::no guard reads ${ACTION} ${LABEL}"
+            exit 1
+          fi
+
+          # A label added can only turn a failure into a pass, and a label
+          # removed only a pass into a failure. An edit can do either.
+          stale() {
+            case "${ACTION}:$1" in
+              labeled:failure | unlabeled:success | edited:*) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
+
+          # GitHub answers 5xx bursts of a minute or more, so every API read
+          # backs off for about five minutes before failing the job.
+          retry() {
+            local delay=5 waited=0 out
+            until out=$("$@"); do
+              if [ "${waited}" -ge 300 ]; then
+                echo "::error::gave up after ${waited}s of failed reads: $*" >&2
+                return 1
+              fi
+              sleep "${delay}"
+              waited=$((waited + delay))
+              delay=$((delay * 2 > 60 ? 60 : delay * 2))
+            done
+            printf '%s\n' "${out}"
+          }
+
+          run=""
+          for _ in $(seq 1 30); do
+            run=$(retry gh run list --workflow ci.yml --commit "${HEAD}" --event pull_request \
+              --limit 1 --json databaseId --jq '.[0].databaseId // empty') || exit 1
+            [ -n "${run}" ] && break
+            sleep 10
+          done
+          if [ -z "${run}" ]; then
+            echo "::error::no CI run on ${HEAD} to re-run ${guards[*]} in"
+            exit 1
+          fi
+
+          handled=" "
+          for _ in $(seq 1 20); do
+            while :; do
+              status=$(retry gh run view "${run}" --json status --jq .status) || exit 1
+              [ "${status}" = completed ] && break
+              sleep 30
+            done
+            conclusion=$(retry gh run view "${run}" --json conclusion --jq .conclusion) || exit 1
+            if [ "${conclusion}" = "cancelled" ]; then
+              echo "CI run ${run} was cancelled; the run that replaced it reads the pull request itself"
+              exit 0
+            fi
+            # Re-running an older commit's run would cancel the newer commit's
+            # run, which shares its concurrency group.
+            current=$(retry gh api "repos/${GH_REPO}/pulls/${PR}" --jq .head.sha) || exit 1
+            if [ "${current}" != "${HEAD}" ]; then
+              echo "the pull request moved past ${HEAD}; the run of its new head reads the pull request itself"
+              exit 0
+            fi
+            jobs=$(retry gh run view "${run}" --json jobs \
+              --jq '.jobs[] | "\(.name)\t\(.databaseId) \(.conclusion)"') || exit 1
+            next=""
+            for guard in "${guards[@]}"; do
+              case "${handled}" in *" ${guard} "*) continue ;; esac
+              job="" outcome=""
+              read -r job outcome < <(awk -F '\t' -v g="${guard}" '$1 == g { print $2; exit }' <<<"${jobs}") || true
+              if [ -z "${job}" ]; then
+                echo "${guard} is not a job of CI run ${run}"
+              elif stale "${outcome}"; then
+                next="${job} ${guard}"
+                break
+              else
+                echo "${guard} reported ${outcome}, which still holds after the ${ACTION} event"
+              fi
+              handled+="${guard} "
+            done
+            if [ -z "${next}" ]; then
+              exit 0
+            fi
+            read -r job guard <<<"${next}"
+            if gh run rerun --job "${job}"; then
+              echo "re-ran ${guard} and its dependents in CI run ${run}"
+              handled+="${guard} "
+            fi
+            sleep 15
+          done
+          echo "::error::could not re-run ${guards[*]} in CI run ${run}; re-run it by hand"
+          exit 1

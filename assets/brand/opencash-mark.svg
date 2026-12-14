@@ -1,0 +1,19 @@
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- The OpenCash mark, brand v0 ("B · Euro"). One file serves both themes
+     through prefers-color-scheme. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="OpenCash">
+  <title>OpenCash</title>
+  <style>
+    .ring { stroke: #1838F0 }
+    .bar { fill: #FF6B4A }
+
+    @media (prefers-color-scheme: dark) {
+      .ring { stroke: #7C93FF }
+
+    }
+  </style>
+  <path class="ring" d="M35.5 14.4A15 15 0 1 0 35.5 33.6" fill="none" stroke-width="8" stroke-linecap="round"/>
+  <rect class="bar" x="3" y="18" width="23" height="4.5" rx="2.25"/>
+  <rect class="bar" x="3" y="25.5" width="23" height="4.5" rx="2.25"/>
+</svg>

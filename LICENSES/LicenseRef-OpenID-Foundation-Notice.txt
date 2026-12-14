@@ -1,0 +1,20 @@
+OpenID Foundation specification notice
+
+OpenID Connect Core 1.0 (Appendix C), OpenID Connect Discovery 1.0
+(Appendix B) and OpenID Connect Back-Channel Logout 1.0 (Appendix B), each
+"Copyright (c) 2023 The OpenID Foundation", and OpenID Connect RP-Initiated
+Logout 1.0 (Appendix B), "Copyright (c) 2022 The OpenID Foundation", carry
+this notice:
+
+The OpenID Foundation (OIDF) grants to any Contributor, developer,
+implementer, or other interested party a non-exclusive, royalty free,
+worldwide copyright license to reproduce, prepare derivative works from,
+distribute, perform and display, this Implementers Draft or Final
+Specification solely for the purposes of (i) developing specifications, and
+(ii) implementing Implementers Drafts and Final Specifications based on such
+documents, provided that attribution be made to the OIDF as the source of the
+material, but that such attribution does not indicate an endorsement by the
+OIDF.
+
+The full notices, including the disclaimers, are in the vendored documents
+under docs/specs/openid-connect-*/.

@@ -1,0 +1,29 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<!--
+###
+Dutch Tax Taxonomy: NT21_20261209
+Repository:         NT21_BD2027_20261209
+Rules:              bg-nt21.0-20261209-OB-20261021.rer
+CustomFunctions:    Custom-functions_20260915.rec
+Generator:          MDA-RE, Release 2026.10.21.22988
+Generated:          2026-10-21T13:53:08
+Filename:           bd-ob-aangifte-2027-bg-for-severity.xml
+GitInfo.Rer:        
+GitInfo.Rec:        
+###
+-->
+<link:linkbase xsi:schemaLocation="http://www.xbrl.org/2003/linkbase http://www.xbrl.org/2003/xbrl-linkbase-2003-12-31.xsd http://xbrl.org/2008/generic http://www.xbrl.org/2008/generic-link.xsd " xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:gen="http://xbrl.org/2008/generic" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <link:roleRef roleURI="http://www.xbrl.org/2008/role/link" xlink:type="simple" xlink:href="http://www.xbrl.org/2008/generic-link.xsd#standard-link-role" />
+  <link:arcroleRef arcroleURI="http://xbrl.org/arcrole/2016/assertion-unsatisfied-severity" xlink:type="simple" xlink:href="http://www.xbrl.org/2016/assertion-severity.xsd#assertion-unsatisfied-severity" />
+  <gen:link xlink:type="extended" xlink:role="http://www.xbrl.org/2008/role/link">
+    <link:loc xlink:href="http://www.xbrl.org/2016/severities.xml#WARNING" xlink:label="severity_warning_loc" xlink:type="locator" />
+    <link:loc xlink:href="http://www.xbrl.org/2016/severities.xml#ERROR" xlink:label="severity_error_loc" xlink:type="locator" />
+    <link:loc xlink:href="http://www.xbrl.org/2016/severities.xml#OK" xlink:label="severity_ok_loc" xlink:type="locator" />
+    <link:loc xlink:href="./bd-ob-aangifte-2027-bg-for.xml#verschuldigde_OB_BG" xlink:label="verschuldigde_OB_BG_loc" xlink:type="locator" />
+    <link:loc xlink:href="./bd-ob-aangifte-2027-bg-for.xml#N1029314_BG" xlink:label="N1029314_BG_loc" xlink:type="locator" />
+    <link:loc xlink:href="./bd-ob-aangifte-2027-bg-for.xml#N2088315_BG" xlink:label="N2088315_BG_loc" xlink:type="locator" />
+    <gen:arc xlink:arcrole="http://xbrl.org/arcrole/2016/assertion-unsatisfied-severity" xlink:type="arc" xlink:from="verschuldigde_OB_BG_loc" xlink:to="severity_warning_loc" xlink:title="from verschuldigde_OB_BG_loc to severity_warning_loc" order="1.0" priority="0" />
+    <gen:arc xlink:arcrole="http://xbrl.org/arcrole/2016/assertion-unsatisfied-severity" xlink:type="arc" xlink:from="N1029314_BG_loc" xlink:to="severity_warning_loc" xlink:title="from N1029314_BG_loc to severity_warning_loc" order="1.0" priority="0" />
+    <gen:arc xlink:arcrole="http://xbrl.org/arcrole/2016/assertion-unsatisfied-severity" xlink:type="arc" xlink:from="N2088315_BG_loc" xlink:to="severity_warning_loc" xlink:title="from N2088315_BG_loc to severity_warning_loc" order="1.0" priority="0" />
+  </gen:link>
+</link:linkbase>

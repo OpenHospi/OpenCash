@@ -1,0 +1,12 @@
+United States government work
+
+The NIST publications under docs/specs/nist-pqc/ (FIPS 203, FIPS 204,
+FIPS 205 and SP 800-227) are works of employees of the National Institute of
+Standards and Technology, prepared as part of their official duties. Under
+17 U.S.C. 105 they are not subject to copyright protection in the United
+States. SP 800-227 states: "This publication may be used by nongovernmental
+organizations on a voluntary basis and is not subject to copyright in the
+United States. Attribution would, however, be appreciated by NIST."
+
+NIST's statement on copyright, fair use and licensing:
+https://www.nist.gov/open/copyright-fair-use-and-licensing-statements-srd-data-software-and-technical-series-publications

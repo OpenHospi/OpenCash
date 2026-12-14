@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Install Node.js and the npm dependencies
+description: >-
+  Install the Node.js release .node-version pins, restore the npm cache, and
+  run `npm ci`, which fails when package-lock.json and package.json disagree.
+  The calling job checks out the repository first.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+        cache: npm
+    - name: npm ci
+      shell: bash
+      # --ignore-scripts: no dependency runs an install script on the runner.
+      # The scaffold's dependencies need none; a package that does is named
+      # here with its reason.
+      run: npm ci --ignore-scripts --no-audit --no-fund

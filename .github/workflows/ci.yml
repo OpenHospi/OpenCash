@@ -1,0 +1,377 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# CI: every lane a change to main passes, and the one required check
+# (`conclusion`) that sums them up (no specification governs this: our own
+# design, after the Cadasto B.V. repositories).
+#
+#   1. guards: zizmor, actionlint, shellcheck, the repository guards (licence
+#      headers, post-quantum, conflict markers, pending-work markers, pinned
+#      versions) and the self-tests of every helper under scripts/, then
+#      REUSE compliance. No build cache.
+#   2. rust-lint: rustfmt, clippy with -D warnings, and cargo-deny.
+#   3. rust-test: cargo test against a PostgreSQL that speaks TLS 1.3 only,
+#      verified (.github/actions/postgres-tls).
+#   4. frontend: npm ci, `npm run check` (Vite Plus), `npm run types:check`
+#      and `npm run build`.
+#   5. Supply chain: dependency review on a pull request; cargo-deny in 2.
+#   6. Pull-request guards: a Conventional Commits title, a linked issue and
+#      a changelog fragment. Each reads the pull request from the API when it
+#      runs; pr-guards.yml re-runs it when the title, the description or an
+#      escape label changes.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, "release/**"]
+    # Only the activity types that change the code under test, so a commit
+    # gets one run: a label or description event would start a second run,
+    # the concurrency group would cancel the first, and its `conclusion`
+    # would report a failure. pr-guards.yml handles those events.
+    types: [opened, synchronize, reopened]
+  merge_group:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # .cargo/config.toml may point the build directory at a shared local path;
+  # on a runner the build stays in the workspace, where the cache finds it.
+  CARGO_BUILD_BUILD_DIR: "{workspace-root}/target"
+
+jobs:
+  # ---- 1. Guards, no build cache -------------------------------------------
+  # One job, so the queue wait for a runner is paid once; each step runs even
+  # when an earlier one failed, so a run reports every finding.
+  guards:
+    name: guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read # todo-issues.sh asks whether each named issue is open
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: zizmor@1.33.1,shellcheck@0.12.0
+          fallback: none
+      - name: zizmor audits .github
+        if: ${{ !cancelled() }}
+        # GH_TOKEN turns on the online audits: impostor-commit checks that
+        # every pinned commit belongs to the repository named in front of it.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --config .github/zizmor.yml --min-severity=low .github/
+      - name: actionlint lints .github/workflows
+        if: ${{ !cancelled() }}
+        # The official image, pinned by digest; it bundles the shellcheck that
+        # reads every run: block. SC2016 is excluded alone: every single-quoted
+        # `$` here is a jq filter or a printf format.
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo" --workdir /repo \
+            -e SHELLCHECK_OPTS='-e SC2016' \
+            rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
+            -color
+      - name: Every tracked shell script is clean at severity=style
+        if: ${{ !cancelled() }}
+        run: git ls-files -z '*.sh' | xargs -0 -r shellcheck --severity=style
+      - name: Licence headers
+        if: ${{ !cancelled() }}
+        run: |
+          bash scripts/checks/licence-headers.sh --self-test
+          bash scripts/checks/licence-headers.sh
+      - name: Post-quantum
+        if: ${{ !cancelled() }}
+        run: |
+          bash scripts/checks/post-quantum.sh --self-test
+          bash scripts/checks/post-quantum.sh
+      - name: Conflict markers
+        if: ${{ !cancelled() }}
+        run: |
+          bash scripts/checks/conflict-markers.sh --self-test
+          bash scripts/checks/conflict-markers.sh
+      - name: Every pending-work marker names an open issue
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          bash scripts/checks/todo-issues.sh --self-test
+          bash scripts/checks/todo-issues.sh
+      # Every pin of docs/VERSIONS.md agrees with the files that repeat it,
+      # and every vendored corpus still hashes to its PROVENANCE.md.
+      - name: Pinned versions and vendored corpora
+        if: ${{ !cancelled() }}
+        run: bash scripts/checks/versions.sh
+      - name: The guards refuse what they claim to refuse
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          bash scripts/checks/pr-title.sh --self-test
+          bash scripts/checks/linked-issue.sh --self-test
+          bash scripts/checks/changelog-guard.sh --self-test
+          bash scripts/release/changelog.sh --self-test
+          bash scripts/release/changelog.sh --check
+      - name: The tracker helpers drive a stub gh
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          bash scripts/gh/labels.sh --self-test
+          bash scripts/gh/fields.sh --self-test
+          bash scripts/gh/rel.sh --self-test
+          bash scripts/gh/repo-settings.sh --self-test
+      # REUSE 3.3 (reuse.software): every file states its copyright and
+      # licence, so the README's REUSE badge stays true. The official image,
+      # pinned by digest.
+      - name: reuse lint
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --rm -v "$PWD:/data" --workdir /data \
+            fsfe/reuse:6.3.0@sha256:2748d04c2adeb747c9a44831bc99a9cbfd7bf7ff6fc371a4b63204944e3e47b6 \
+            lint
+
+  # ---- 2. Rust lint and supply chain ---------------------------------------
+  rust-lint:
+    name: rust-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          components: rustfmt,clippy
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-deny@0.22.3
+          # The version the pinned action's manifest lists, installed against
+          # that manifest's checksum; no fallback to cargo-binstall.
+          fallback: none
+      - name: rustfmt
+        if: ${{ !cancelled() }}
+        run: cargo fmt --all --check
+      - name: clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+      # Advisories (RustSec), yanked crates, licences against the AGPL-3.0
+      # compatible allowlist, bans and sources (deny.toml).
+      - name: cargo-deny
+        if: ${{ !cancelled() }}
+        run: cargo deny --locked check
+
+  # ---- 3. Rust tests -------------------------------------------------------
+  rust-test:
+    name: rust-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The feature tests refresh a database of their own per test, copies of
+      # the one DATABASE_URL names, over TLS 1.3 with sslmode=verify-full.
+      - uses: ./.github/actions/postgres-tls
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: cargo test
+        run: cargo test --all-features --locked
+      - name: Show the PostgreSQL log
+        if: failure()
+        run: docker logs postgres-tls
+
+  # ---- 4. Frontend ---------------------------------------------------------
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - name: Lint and format (Vite Plus)
+        if: ${{ !cancelled() }}
+        run: npm run check
+      - name: Typecheck
+        if: ${{ !cancelled() }}
+        run: npm run types:check
+      - name: Build assets
+        if: ${{ !cancelled() }}
+        run: npm run build
+      # Known vulnerabilities in what the lockfile resolves, production
+      # dependencies, from the npm registry's advisories.
+      - name: npm audit
+        if: ${{ !cancelled() }}
+        run: npm audit --omit=dev --audit-level=high
+
+  # ---- 5. Supply chain -----------------------------------------------------
+  # Pull requests only: the action compares the dependency graph of base and
+  # head. The licence policy for Rust lives in deny.toml.
+  dependency-review:
+    name: dependency-review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          # Copyleft that would reach OpenCash's own files, or a licence that
+          # is not open source. MPL-2.0 stays allowed (file-level copyleft).
+          deny-licenses: GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, LGPL-2.1-only, LGPL-2.1-or-later, LGPL-3.0-only, LGPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, SSPL-1.0, BUSL-1.1
+
+  # ---- 6. Pull-request guards ----------------------------------------------
+  # The merge queue squashes a pull request into one commit titled after it,
+  # so the title is the commit subject on main.
+  pr-title:
+    name: pr-title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # the title when the step runs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The title is a Conventional Commits header
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # Read when the step runs: a re-run replays the event payload.
+          pr="$(gh api "repos/${GH_REPO}/pulls/${PR}")"
+          title="$(jq -r .title <<<"$pr")"
+          # Dependabot's titles can run past the length cap; every other rule
+          # still applies.
+          if [ "$(jq -r .user.login <<<"$pr")" = "dependabot[bot]" ]; then
+            bash scripts/checks/pr-title.sh --dependabot "$title"
+          else
+            bash scripts/checks/pr-title.sh "$title"
+          fi
+
+  # Every change on main traces to an issue. Bots are skipped: a dependency
+  # bump has no issue of its own.
+  linked-issue:
+    name: linked-issue
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # the description and labels when the step runs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The description links the issue it closes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          pr="$(gh api "repos/${GH_REPO}/pulls/${PR}")"
+          if [ "$(jq 'any(.labels[].name; . == "no-issue")' <<<"$pr")" = true ]; then
+            echo "the no-issue label is set: the guard does not apply"
+            exit 0
+          fi
+          jq -r '.body // ""' <<<"$pr" | bash scripts/checks/linked-issue.sh
+
+  # A pull request records its user-visible effect as a fragment under
+  # changelog.d/. `no-changelog` is the escape for a change with none. The
+  # script diffs from the merge base, so the full history is fetched.
+  changelog-guard:
+    name: changelog-guard
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # the labels when the step runs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The pull request carries a changelog entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$(gh api "repos/${GH_REPO}/pulls/${PR}" --jq 'any(.labels[].name; . == "no-changelog")')" = true ]; then
+            echo "the no-changelog label is set: the guard does not apply"
+            exit 0
+          fi
+          bash scripts/checks/changelog-guard.sh "$BASE" "$HEAD"
+
+  # ---- The single required check -------------------------------------------
+  # The ruleset requires this job alone, so jobs can come and go without a
+  # settings change. A skipped job (a guard in the merge queue) counts as a
+  # pass; a failure or a cancel fails it.
+  conclusion:
+    name: conclusion
+    needs:
+      - guards
+      - rust-lint
+      - rust-test
+      - frontend
+      - dependency-review
+      - pr-title
+      - linked-issue
+      - changelog-guard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every required job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          echo "needed job results: ${RESULTS}"
+          case " ${RESULTS} " in
+            *" failure "* | *" cancelled "*)
+              echo "a required job failed or was cancelled"
+              exit 1
+              ;;
+          esac
+          echo "all required jobs passed or were skipped"

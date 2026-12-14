@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# The issue and pull-request label taxonomy of OpenCash: the single source.
+# scripts/gh/labels.sh syncs the repository to this file.
+#
+# The type of an issue (Bug, Feature, Task) is the organisation's native issue
+# type, and its priority (Urgent, High, Medium, Low) and effort (High, Medium,
+# Low) are the organisation's Priority and Effort issue fields, set with
+# scripts/gh/fields.sh. None of the three is a label.
+#
+# The format is deliberately flat so the sync reads it with awk: each label is
+# a `- name:` line followed by `color:` (six hex digits, quoted) and
+# `description:` (at most 100 characters, the GitHub limit). `renamed:` lists
+# `old: new` pairs the sync renames in place, so every issue keeps the label.
+# `retired:` lists names the sync deletes when the repository still carries
+# them.
+
+labels:
+  # Work kind: a Task carries exactly one, and it picks the branch prefix and
+  # the Conventional Commits type. A Bug and a Feature carry none, because the
+  # issue type already says fix or feat.
+  - name: documentation
+    color: "0075ca"
+    description: "Docs-only work. Maps to a docs/ branch and a docs: commit."
+  - name: chore
+    color: "fef2c0"
+    description: "Maintenance with no product change. chore/ and chore:."
+  - name: refactor
+    color: "cfd3d7"
+    description: "Behaviour-preserving code change. refactor/ and refactor:."
+  - name: perf
+    color: "fbca04"
+    description: "Performance work. perf/ and perf:."
+  - name: test
+    color: "c2e0c6"
+    description: "Test-only work. test/ and test:."
+  - name: ci
+    color: "ededed"
+    description: "CI, build, and tooling. ci/ and ci:."
+
+  # Area: the part of OpenCash the change touches. An issue may carry several.
+  - name: ledger
+    color: "1d76db"
+    description: "Double-entry bookkeeping: accounts, journals, entries, periods and year-end closing."
+  - name: budgets
+    color: "0e8a16"
+    description: "Commissies, their budgets and the spending against them."
+  - name: members
+    color: "5319e7"
+    description: "Members, roles and the permissions they hold within a vereniging."
+  - name: tenancy
+    color: "006b75"
+    description: "Tenant isolation: one vereniging's data never reaches another, nor the operator."
+  - name: auth
+    color: "b60205"
+    description: "Sign-in, sessions and OIDC single sign-on per vereniging."
+  - name: payments
+    color: "1f883d"
+    description: "Incoming payments and payment links (Mollie)."
+  - name: bank
+    color: "c5def5"
+    description: "Bank statements and account information (PSD2, CAMT.053 imports)."
+  - name: integrations
+    color: "bfd4f2"
+    description: "Member administration and other integrations (Congressus, KvK)."
+  - name: reporting
+    color: "d4c5f9"
+    description: "Balance sheet, statement of income and expenses, and exports."
+  - name: crypto
+    color: "5319e7"
+    description: "Cryptography: post-quantum TLS, signatures, key management and encryption at rest."
+  - name: ui
+    color: "e6c3a5"
+    description: "Shared interface components, layout, and styling (Inertia, React, Tailwind)."
+  - name: accessibility
+    color: "f143ab"
+    description: "A barrier for people with disabilities (WCAG 2.2 AA)."
+  - name: i18n
+    color: "bfd4f2"
+    description: "Translations and locale handling (Dutch first, English second)."
+  - name: deploy
+    color: "bfdadc"
+    description: "Hosting at Hetzner, the runtime image and the operations around it."
+  - name: security
+    color: "ee0701"
+    description: "Security fix or hardening."
+  - name: dependencies
+    color: "0366d6"
+    description: "Dependency updates (used by Dependabot)."
+
+  # The source a change is read against.
+  - name: spec:fiscal
+    color: "fef2c0"
+    description: "Dutch fiscal and legal sources: BW Boek 2, AWR, Belastingdienst guidance."
+  - name: spec:security
+    color: "d93f0b"
+    description: "Security, identity and cryptography standards: OWASP ASVS, OIDC, NIST FIPS 203/204."
+  - name: research
+    color: "d4c5f9"
+    description: "An investigation whose deliverable is cited evidence and a recommendation."
+  - name: upstream-report
+    color: "b60205"
+    description: "A defect in an upstream project (Laravel for Rust, a crate, a specification), reported here."
+
+  # Pull-request escape hatches. Each one switches off one CI guard.
+  - name: no-changelog
+    color: "bfdadc"
+    description: "PR escape hatch: the change has no user-visible effect."
+  - name: no-issue
+    color: "bfdadc"
+    description: "PR escape hatch: no issue tracks the change."
+
+  # Workflow and triage.
+  - name: on-hold
+    color: "e4e669"
+    description: "Parked: waits on an input nobody in the repository can provide."
+  - name: blocked-upstream
+    color: "6f42c1"
+    description: "Waiting on an upstream release (Laravel for Rust, a crate, a tool)."
+  - name: duplicate
+    color: "cfd3d7"
+    description: "This issue or pull request already exists."
+  - name: good first issue
+    color: "7057ff"
+    description: "Good for newcomers."
+  - name: help wanted
+    color: "008672"
+    description: "Extra attention is needed."
+
+renamed:
+
+# GitHub's default labels that repeat the native issue type or say nothing.
+retired:
+  - bug
+  - enhancement
+  - invalid
+  - question
+  - wontfix

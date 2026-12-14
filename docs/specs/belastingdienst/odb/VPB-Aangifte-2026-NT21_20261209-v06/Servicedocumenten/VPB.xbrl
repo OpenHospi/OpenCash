@@ -1,0 +1,1837 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XBRL instance based on taxonomy report namespace http://www.nltaxonomie.nl/nt20/bd/ZonderTuples/entrypoints/bd-rpt-vpb-aangifte-2025.xsd-->
+<!-- Intellectual Property State of the Netherlands -->
+<!-- Created on: 10-4-2026 10:07:47 -->
+<xbrli:xbrl xmlns:bd-i="http://www.nltaxonomie.nl/nt20/bd/ZonderTuples/dictionary/bd-data" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:nl-cd="http://www.nltaxonomie.nl/nt20/sbr/20250301/dictionary/nl-common-data" xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:bd-dim-dim="http://www.nltaxonomie.nl/nt20/bd/ZonderTuples/validation/bd-axes" xmlns:bd-dim-mem="http://www.nltaxonomie.nl/nt20/bd/ZonderTuples/dictionary/bd-domain-members" xmlns:bd-dim-dom="http://www.nltaxonomie.nl/nt20/bd/ZonderTuples/validation/bd-domains" xml:lang="nl">
+  <link:schemaRef xlink:type="simple" xlink:href="http://www.nltaxonomie.nl/nt20/bd/ZonderTuples/entrypoints/bd-rpt-vpb-aangifte-2025.xsd"/>
+  <xbrli:context id="PDD1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1PASN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ProfessionalAssociationSerialNumberDimension">
+        <bd-dim-dom:ProfessionalAssociationSerialNumberDomain>1</bd-dim-dom:ProfessionalAssociationSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TCNnaamAPV">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:TrustCapitalNameDimension">
+        <bd-dim-dom:TrustCapitalNameDomain>naam APV</bd-dim-dom:TrustCapitalNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1LTBSSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:LossesToBeSettledSerialNumberDimension">
+        <bd-dim-dom:LossesToBeSettledSerialNumberDomain>1</bd-dim-dom:LossesToBeSettledSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1BLTBSSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:BackwardLossesToBeSettledSerialNumberDimension">
+        <bd-dim-dom:BackwardLossesToBeSettledSerialNumberDomain>1</bd-dim-dom:BackwardLossesToBeSettledSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1PDDTSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ProfitDistributionsDividendTaxSerialNumberDimension">
+        <bd-dim-dom:ProfitDistributionsDividendTaxSerialNumberDomain>1</bd-dim-dom:ProfitDistributionsDividendTaxSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1PNDDomschrvanaftrekuitgeslotenboeten">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:PenaltiesNonDeductibleDescriptionDimension">
+        <bd-dim-dom:PenaltiesNonDeductibleDescriptionDomain>omschr van aftrek uitgesloten boeten</bd-dim-dom:PenaltiesNonDeductibleDescriptionDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1CAWNDOLEDomschrovkostenaftrekbeperktuitgesloten">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:CostsWagesNonDeductibleDescriptionDimension">
+        <bd-dim-dom:CostsWagesNonDeductibleDescriptionDomain>omschr ov kosten aftrek beperkt uitgesloten</bd-dim-dom:CostsWagesNonDeductibleDescriptionDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1ALPJSSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:AdvanceLeviesPreJoiningSubsidiarySerialNumberDimension">
+        <bd-dim-dom:AdvanceLeviesPreJoiningSubsidiarySerialNumberDomain>1</bd-dim-dom:AdvanceLeviesPreJoiningSubsidiarySerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1ALRSSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:AdvanceLeviesRemovalSubsidiarySerialNumberDimension">
+        <bd-dim-dom:AdvanceLeviesRemovalSubsidiarySerialNumberDomain>1</bd-dim-dom:AdvanceLeviesRemovalSubsidiarySerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TDE1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:End</xbrldi:explicitMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TDB1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:Begin</xbrldi:explicitMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1EEINNM123456789">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:EnvironmentalEnergyInvestmentNotificationNumberDimension">
+        <bd-dim-dom:EnvironmentalEnergyInvestmentNotificationNumberDomain>M123456789</bd-dim-dom:EnvironmentalEnergyInvestmentNotificationNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1PINnaamvandedeelneming">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ParticipatingInterestNameDimension">
+        <bd-dim-dom:ParticipatingInterestNameDomain>naam van de deelneming</bd-dim-dom:ParticipatingInterestNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1BNNLPNnaamrechtspersoonvoordeelontgaan">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:BenefitNotNoticedLegalPersonNameDimension">
+        <bd-dim-dom:BenefitNotNoticedLegalPersonNameDomain>naam rechtspersoon voordeel ontgaan</bd-dim-dom:BenefitNotNoticedLegalPersonNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1SSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ShareholderSerialNumberDimension">
+        <bd-dim-dom:ShareholderSerialNumberDomain>1</bd-dim-dom:ShareholderSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TDE1SSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:End</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ShareholderSerialNumberDimension">
+        <bd-dim-dom:ShareholderSerialNumberDomain>1</bd-dim-dom:ShareholderSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1SBLPCNnaamrechtspersoondiebevoordelinggedaan">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ShareholderBenefitingLegalPersonsCompanyNameDimension">
+        <bd-dim-dom:ShareholderBenefitingLegalPersonsCompanyNameDomain>naam rechtspersoon die bevoordeling gedaan</bd-dim-dom:ShareholderBenefitingLegalPersonsCompanyNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1NDCNnaamonderneminginNederlandgedreven">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:NetherlandsDrivenCompanyNameDimension">
+        <bd-dim-dom:NetherlandsDrivenCompanyNameDomain>naam onderneming in Nederland gedreven</bd-dim-dom:NetherlandsDrivenCompanyNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:SubstantialInterestInNetherlandsPartnershipNameDimension">
+        <bd-dim-dom:SubstantialInterestInNetherlandsPartnershipNameDomain>naam vennootschap in Nederland aanmerkelijk belang</bd-dim-dom:SubstantialInterestInNetherlandsPartnershipNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1ESN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ExecutiveSerialNumberDimension">
+        <bd-dim-dom:ExecutiveSerialNumberDomain>1</bd-dim-dom:ExecutiveSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TDE1ESN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:End</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ExecutiveSerialNumberDimension">
+        <bd-dim-dom:ExecutiveSerialNumberDomain>1</bd-dim-dom:ExecutiveSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1AASN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:AgriculturalActivitiesSerialNumberDimension">
+        <bd-dim-dom:AgriculturalActivitiesSerialNumberDomain>1</bd-dim-dom:AgriculturalActivitiesSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TDE1AASN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:End</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:AgriculturalActivitiesSerialNumberDimension">
+        <bd-dim-dom:AgriculturalActivitiesSerialNumberDomain>1</bd-dim-dom:AgriculturalActivitiesSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TDB1AASN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:Begin</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:AgriculturalActivitiesSerialNumberDimension">
+        <bd-dim-dom:AgriculturalActivitiesSerialNumberDomain>1</bd-dim-dom:AgriculturalActivitiesSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1NASDDomschrijvingafwijkinglandelijkelandbouwnormen">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:NationalAgriculturalStandardsDeviationDescriptionDimension">
+        <bd-dim-dom:NationalAgriculturalStandardsDeviationDescriptionDomain>omschrijving afwijking landelijke landbouwnormen</bd-dim-dom:NationalAgriculturalStandardsDeviationDescriptionDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1LDSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:LandDisposalSerialNumberDimension">
+        <bd-dim-dom:LandDisposalSerialNumberDomain>1</bd-dim-dom:LandDisposalSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TAESN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:TransitionalArrangementsExemptedSerialNumberDimension">
+        <bd-dim-dom:TransitionalArrangementsExemptedSerialNumberDomain>1</bd-dim-dom:TransitionalArrangementsExemptedSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1DTASMSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:DoubleTaxationAvoidanceSetoffMethodSerialNumberDimension">
+        <bd-dim-dom:DoubleTaxationAvoidanceSetoffMethodSerialNumberDomain>1</bd-dim-dom:DoubleTaxationAvoidanceSetoffMethodSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1DTAIBSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:DoubleTaxationAvoidanceInnovationBoxSerialNumberDimension">
+        <bd-dim-dom:DoubleTaxationAvoidanceInnovationBoxSerialNumberDomain>1</bd-dim-dom:DoubleTaxationAvoidanceInnovationBoxSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1DTAFPSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:DoubleTaxationAvoidanceForeignProfitSerialNumberDimension">
+        <bd-dim-dom:DoubleTaxationAvoidanceForeignProfitSerialNumberDomain>1</bd-dim-dom:DoubleTaxationAvoidanceForeignProfitSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1OEFBPSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ObjectExemptionForeignBusinessProfitsSerialNumberDimension">
+        <bd-dim-dom:ObjectExemptionForeignBusinessProfitsSerialNumberDomain>1</bd-dim-dom:ObjectExemptionForeignBusinessProfitsSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1BCCCNnaamgecontroleerdlichaam">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:BenefitsControlledCompaniesCompanyNameDimension">
+        <bd-dim-dom:BenefitsControlledCompaniesCompanyNameDomain>naam gecontroleerd lichaam</bd-dim-dom:BenefitsControlledCompaniesCompanyNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1SNnaamschip">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ShipNameDimension">
+        <bd-dim-dom:ShipNameDomain>naam schip</bd-dim-dom:ShipNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1SJNnaamgevoegdedochtermaatschappij">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:SubsidiaryJoiningNameDimension">
+        <bd-dim-dom:SubsidiaryJoiningNameDomain>naam gevoegde dochtermaatschappij</bd-dim-dom:SubsidiaryJoiningNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1SRNnaamontvoegdedochtermaatschappij">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:SubsidiaryRemovedNameDimension">
+        <bd-dim-dom:SubsidiaryRemovedNameDomain>naam ontvoegde dochtermaatschappij</bd-dim-dom:SubsidiaryRemovedNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1STNnaamontbondendochtermaatschappij">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:SubsidiaryTerminatedNameDimension">
+        <bd-dim-dom:SubsidiaryTerminatedNameDomain>naam ontbonden dochtermaatschappij</bd-dim-dom:SubsidiaryTerminatedNameDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1ITBSSN1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:InterestToBeSettledSerialNumberDimension">
+        <bd-dim-dom:InterestToBeSettledSerialNumberDomain>1</bd-dim-dom:InterestToBeSettledSerialNumberDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDH1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:HoldingCompany</xbrldi:explicitMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDS1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024949</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:SubsidiaryCompany</xbrldi:explicitMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDH1TDE1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:HoldingCompany</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:End</xbrldi:explicitMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDS1TDE1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024949</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:SubsidiaryCompany</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:End</xbrldi:explicitMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDH1TDB1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:HoldingCompany</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:Begin</xbrldi:explicitMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDS1TDB1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024949</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:SubsidiaryCompany</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:Begin</xbrldi:explicitMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1RRDBADomschrijvingvervreemdbedrijfsmiddel">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ReinvestmentReserveDisposedBusinessAssetDescriptionDimension">
+        <bd-dim-dom:ReinvestmentReserveDisposedBusinessAssetDescriptionDomain>omschrijving vervreemd bedrijfsmiddel</bd-dim-dom:ReinvestmentReserveDisposedBusinessAssetDescriptionDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TDE1RRDBADomschrijvingvervreemdbedrijfsmiddel">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:End</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ReinvestmentReserveDisposedBusinessAssetDescriptionDimension">
+        <bd-dim-dom:ReinvestmentReserveDisposedBusinessAssetDescriptionDomain>omschrijving vervreemd bedrijfsmiddel</bd-dim-dom:ReinvestmentReserveDisposedBusinessAssetDescriptionDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TDE1WPDomschrsoortgarantievoorziening">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:End</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:WarrantyProvisionDescriptionDimension">
+        <bd-dim-dom:WarrantyProvisionDescriptionDomain>omschr soort garantievoorziening</bd-dim-dom:WarrantyProvisionDescriptionDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1TDE1PrODomschrsoortoverigevoorziening">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:instant>2025-01-01</xbrli:instant>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:explicitMember dimension="bd-dim-dim:TimeDimension">bd-dim-mem:End</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:ProvisionsOtherDescriptionDimension">
+        <bd-dim-dom:ProvisionsOtherDescriptionDomain>omschr soort overige voorziening</bd-dim-dom:ProvisionsOtherDescriptionDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:context id="PDD1BARDNDomschrbedrijfsmiddelwillekeurigeafschrijving">
+    <xbrli:entity>
+      <xbrli:identifier scheme="www.belastingdienst.nl/identificatie">781024948</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:startDate>2025-01-01</xbrli:startDate>
+      <xbrli:endDate>2025-12-31</xbrli:endDate>
+    </xbrli:period>
+    <xbrli:scenario>
+      <xbrldi:explicitMember dimension="bd-dim-dim:PartyDimension">bd-dim-mem:Declarant</xbrldi:explicitMember>
+      <xbrldi:typedMember dimension="bd-dim-dim:BusinessAssetsRandomDepreciationNetherlandsDescriptionDimension">
+        <bd-dim-dom:BusinessAssetsRandomDepreciationNetherlandsDescriptionDomain>omschr bedrijfsmiddel willekeurige afschrijving</bd-dim-dom:BusinessAssetsRandomDepreciationNetherlandsDescriptionDomain>
+      </xbrldi:typedMember>
+    </xbrli:scenario>
+  </xbrli:context>
+  <xbrli:unit id="EUR">
+    <xbrli:measure>iso4217:EUR</xbrli:measure>
+  </xbrli:unit>
+  <xbrli:unit id="pure">
+    <xbrli:measure>xbrli:pure</xbrli:measure>
+  </xbrli:unit>
+  <bd-i:TaxReturnMessageType contextRef="PDD1">81</bd-i:TaxReturnMessageType>
+  <bd-i:SoftwareSupplierCode contextRef="PDD1">VPZV</bd-i:SoftwareSupplierCode>
+  <bd-i:SoftwarePackageVersion contextRef="PDD1">641754</bd-i:SoftwarePackageVersion>
+  <bd-i:SoftwareVendorAccountNumber contextRef="PDD1">Qcutnguf</bd-i:SoftwareVendorAccountNumber>
+  <bd-i:SoftwarePackageName contextRef="PDD1">641753</bd-i:SoftwarePackageName>
+  <bd-i:TaxConsultantNumber contextRef="PDD1">587456</bd-i:TaxConsultantNumber>
+  <bd-i:LegalPersonName contextRef="PDD1">627915</bd-i:LegalPersonName>
+  <bd-i:IntermediaryTaxConsultantNumber contextRef="PDD1">587456</bd-i:IntermediaryTaxConsultantNumber>
+  <bd-i:TaxConsultantInitials contextRef="PDD1">627883</bd-i:TaxConsultantInitials>
+  <bd-i:TaxConsultantPrefix contextRef="PDD1">627884</bd-i:TaxConsultantPrefix>
+  <bd-i:TaxConsultantSurname contextRef="PDD1">627885</bd-i:TaxConsultantSurname>
+  <bd-i:TaxConsultantTelephoneNumber contextRef="PDD1">117287</bd-i:TaxConsultantTelephoneNumber>
+  <bd-i:FunctionalCurrencySchemeExists contextRef="PDD1">false</bd-i:FunctionalCurrencySchemeExists>
+  <bd-i:TaxReturnConcernsTaxEntity contextRef="PDD1">true</bd-i:TaxReturnConcernsTaxEntity>
+  <bd-i:IncomeTaxReturnSignatureInitials contextRef="PDD1">627912</bd-i:IncomeTaxReturnSignatureInitials>
+  <bd-i:IncomeTaxReturnSignaturePrefix contextRef="PDD1">627913</bd-i:IncomeTaxReturnSignaturePrefix>
+  <bd-i:IncomeTaxReturnSignatureSurname contextRef="PDD1">627914</bd-i:IncomeTaxReturnSignatureSurname>
+  <bd-i:IncomeTaxReturnSignatureFunctionSignatory contextRef="PDD1">118297</bd-i:IncomeTaxReturnSignatureFunctionSignatory>
+  <bd-i:IncomeTaxReturnSignatureTelephoneNumber contextRef="PDD1">118298</bd-i:IncomeTaxReturnSignatureTelephoneNumber>
+  <bd-i:CorporationTaxTaxableAmount contextRef="PDD1" decimals="INF" unitRef="EUR">118301</bd-i:CorporationTaxTaxableAmount>
+  <bd-i:LossesToBeSetOffThisYearTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118303</bd-i:LossesToBeSetOffThisYearTotal>
+  <bd-i:TaxableProfit contextRef="PDD1" decimals="INF" unitRef="EUR">118302</bd-i:TaxableProfit>
+  <bd-i:TaxableProfitChangeInterestsCount contextRef="PDD1" decimals="INF" unitRef="EUR">623921</bd-i:TaxableProfitChangeInterestsCount>
+  <bd-i:ProfitBeforeMomentChangeInterests contextRef="PDD1" decimals="INF" unitRef="EUR">623922</bd-i:ProfitBeforeMomentChangeInterests>
+  <bd-i:ProfitAfterMomentChangeInterests contextRef="PDD1" decimals="INF" unitRef="EUR">623923</bd-i:ProfitAfterMomentChangeInterests>
+  <bd-i:EliminationLoss contextRef="PDD1" decimals="INF" unitRef="EUR">623924</bd-i:EliminationLoss>
+  <bd-i:SettlementLossPreviousFinancialYear contextRef="PDD1" decimals="INF" unitRef="EUR">623925</bd-i:SettlementLossPreviousFinancialYear>
+  <bd-i:TaxableIncomeSubstantialInterestNetherlandsPartnership contextRef="PDD1" decimals="INF" unitRef="EUR">1762222</bd-i:TaxableIncomeSubstantialInterestNetherlandsPartnership>
+  <bd-i:TaxableProfitNetherlandsDrivenCompany contextRef="PDD1" decimals="INF" unitRef="EUR">1762231</bd-i:TaxableProfitNetherlandsDrivenCompany>
+  <bd-i:LossesToBeSetoffThisYearNotBeingHoldingLosses contextRef="PDD1" decimals="INF" unitRef="EUR">118304</bd-i:LossesToBeSetoffThisYearNotBeingHoldingLosses>
+  <bd-i:HoldingLossesCorporationTaxActToBeSetoffThisYear contextRef="PDD1" decimals="INF" unitRef="EUR">118305</bd-i:HoldingLossesCorporationTaxActToBeSetoffThisYear>
+  <bd-i:LossThisYearInConnectionWithSetoff contextRef="PDD1" decimals="INF" unitRef="EUR">118974</bd-i:LossThisYearInConnectionWithSetoff>
+  <bd-i:SetoffLossThisTaxYear contextRef="PDD1" decimals="INF" unitRef="EUR">118975</bd-i:SetoffLossThisTaxYear>
+  <bd-i:RemainderLossThisTaxYear contextRef="PDD1" decimals="INF" unitRef="EUR">118973</bd-i:RemainderLossThisTaxYear>
+  <bd-i:BalanceProfitComparisonMethod contextRef="PDD1" decimals="INF" unitRef="EUR">118307</bd-i:BalanceProfitComparisonMethod>
+  <bd-i:CorporationTaxNonDeductibleAmountsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118985</bd-i:CorporationTaxNonDeductibleAmountsTotal>
+  <bd-i:CapitalComparisonDifferenceOfCapitalTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118309</bd-i:CapitalComparisonDifferenceOfCapitalTotal>
+  <bd-i:CorporationTaxWithdrawnFromEquityCapital contextRef="PDD1" decimals="INF" unitRef="EUR">520522</bd-i:CorporationTaxWithdrawnFromEquityCapital>
+  <bd-i:MinimumTax contextRef="PDD1" decimals="INF" unitRef="EUR">1777402</bd-i:MinimumTax>
+  <bd-i:SolidarityContribution contextRef="PDD1" decimals="INF" unitRef="EUR">1776219</bd-i:SolidarityContribution>
+  <bd-i:ForeignTaxAmountThisFinancialYearAppliedDoubleTaxAvoidance contextRef="PDD1" decimals="INF" unitRef="EUR">520527</bd-i:ForeignTaxAmountThisFinancialYearAppliedDoubleTaxAvoidance>
+  <bd-i:ProfitDistributionsByCooperationsNonDeductibelPart contextRef="PDD1" decimals="INF" unitRef="EUR">118995</bd-i:ProfitDistributionsByCooperationsNonDeductibelPart>
+  <bd-i:NonBusinessGiftsANBISBBI contextRef="PDD1" decimals="INF" unitRef="EUR">1777405</bd-i:NonBusinessGiftsANBISBBI>
+  <bd-i:ProfitDistributionOtherNonDeductibleAmount contextRef="PDD1" decimals="INF" unitRef="EUR">119000</bd-i:ProfitDistributionOtherNonDeductibleAmount>
+  <bd-i:SupervisoryDirectorsFeesBalanceNonDeductiblePart contextRef="PDD1" decimals="INF" unitRef="EUR">119002</bd-i:SupervisoryDirectorsFeesBalanceNonDeductiblePart>
+  <bd-i:ProfitSharingBonusesNonDeductiblePart contextRef="PDD1" decimals="INF" unitRef="EUR">119007</bd-i:ProfitSharingBonusesNonDeductiblePart>
+  <bd-i:CapitalProvisionPaymentsNonDeductiblePart contextRef="PDD1" decimals="INF" unitRef="EUR">119012</bd-i:CapitalProvisionPaymentsNonDeductiblePart>
+  <bd-i:PaymentsEnsuingFromArticlesOfAssociationEtcRegulationsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">119017</bd-i:PaymentsEnsuingFromArticlesOfAssociationEtcRegulationsTotal>
+  <bd-i:ResultTemporarilyPurchasedSharesEmployeeOptionsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">119019</bd-i:ResultTemporarilyPurchasedSharesEmployeeOptionsTotal>
+  <bd-i:CostsUponTaxEntityPurchaseRemainingSharesSubsidiaryInTaxEntityTotal contextRef="PDD1" decimals="INF" unitRef="EUR">119021</bd-i:CostsUponTaxEntityPurchaseRemainingSharesSubsidiaryInTaxEntityTotal>
+  <bd-i:ProfitDistributionsSubjectToDividendTaxTotalAmount contextRef="PDD1" decimals="INF" unitRef="EUR">118986</bd-i:ProfitDistributionsSubjectToDividendTaxTotalAmount>
+  <bd-i:BusinessCapitalTotalStartFinancialYearForComparisonMethod contextRef="PDD1" decimals="INF" unitRef="EUR">118338</bd-i:BusinessCapitalTotalStartFinancialYearForComparisonMethod>
+  <bd-i:CapitalContributionsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118340</bd-i:CapitalContributionsTotal>
+  <bd-i:InitialCapitalAndCapitalContributionsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118337</bd-i:InitialCapitalAndCapitalContributionsTotal>
+  <bd-i:BusinessCapitalTotalEndFinancialYearForComparisonMethod contextRef="PDD1" decimals="INF" unitRef="EUR">118313</bd-i:BusinessCapitalTotalEndFinancialYearForComparisonMethod>
+  <bd-i:CapitalChangesAndWithdrawalsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118315</bd-i:CapitalChangesAndWithdrawalsTotal>
+  <bd-i:FinalAssetsAndCapitalWithdrawalsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118312</bd-i:FinalAssetsAndCapitalWithdrawalsTotal>
+  <bd-i:ExemptedProfitComponentsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118354</bd-i:ExemptedProfitComponentsTotal>
+  <bd-i:ExemptionForIncomeFromForestryActivitiesAgriculturalActivities contextRef="PDD1" decimals="INF" unitRef="EUR">118355</bd-i:ExemptionForIncomeFromForestryActivitiesAgriculturalActivities>
+  <bd-i:ProfitExemptionAmountDueToDebtRemission contextRef="PDD1" decimals="INF" unitRef="EUR">118357</bd-i:ProfitExemptionAmountDueToDebtRemission>
+  <bd-i:ProfitExemptionSplitOffOrLegalMerger contextRef="PDD1" decimals="INF" unitRef="EUR">118359</bd-i:ProfitExemptionSplitOffOrLegalMerger>
+  <bd-i:ExemptedProfitGovernmentBusiness contextRef="PDD1" decimals="INF" unitRef="EUR">1751831</bd-i:ExemptedProfitGovernmentBusiness>
+  <bd-i:ExemptedProfitComponentsOther contextRef="PDD1" decimals="INF" unitRef="EUR">118363</bd-i:ExemptedProfitComponentsOther>
+  <bd-i:CostsAndWagesAndPenaltiesNonDeductibleOrSubjectToRestrictedDeductionTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118365</bd-i:CostsAndWagesAndPenaltiesNonDeductibleOrSubjectToRestrictedDeductionTotal>
+  <bd-i:FictitiousPersonnelCostsInstitutionsForGeneralPublicSocialInterestTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118367</bd-i:FictitiousPersonnelCostsInstitutionsForGeneralPublicSocialInterestTotal>
+  <bd-i:ProfitANBIFundRaisingActivities contextRef="PDD1" decimals="INF" unitRef="EUR">635829</bd-i:ProfitANBIFundRaisingActivities>
+  <bd-i:SeafaringProfitFinancialStatementMinusProfitTonnage contextRef="PDD1" decimals="INF" unitRef="EUR">1768828</bd-i:SeafaringProfitFinancialStatementMinusProfitTonnage>
+  <bd-i:InvestmentSchemesTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118370</bd-i:InvestmentSchemesTotal>
+  <bd-i:ReservesBalanceChange contextRef="PDD1" decimals="INF" unitRef="EUR">118378</bd-i:ReservesBalanceChange>
+  <bd-i:ReservesWithdrawalTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118379</bd-i:ReservesWithdrawalTotal>
+  <bd-i:ReservesAdditionTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118380</bd-i:ReservesAdditionTotal>
+  <bd-i:EqualizationReserveCostAddition contextRef="PDD1" decimals="INF" unitRef="EUR">118381</bd-i:EqualizationReserveCostAddition>
+  <bd-i:EqualizationReserveWithdrawalCost contextRef="PDD1" decimals="INF" unitRef="EUR">118382</bd-i:EqualizationReserveWithdrawalCost>
+  <bd-i:ReinvestmentReserveAddition contextRef="PDD1" decimals="INF" unitRef="EUR">118385</bd-i:ReinvestmentReserveAddition>
+  <bd-i:ReinvestmentReserveWithdrawal contextRef="PDD1" decimals="INF" unitRef="EUR">118386</bd-i:ReinvestmentReserveWithdrawal>
+  <bd-i:CompartmentReserveTaxedAddition contextRef="PDD1" decimals="INF" unitRef="EUR">641888</bd-i:CompartmentReserveTaxedAddition>
+  <bd-i:CompartmentReserveTaxedWithdrawal contextRef="PDD1" decimals="INF" unitRef="EUR">641889</bd-i:CompartmentReserveTaxedWithdrawal>
+  <bd-i:ReservesOtherAddition contextRef="PDD1" decimals="INF" unitRef="EUR">118393</bd-i:ReservesOtherAddition>
+  <bd-i:ReservesOtherWithdrawal contextRef="PDD1" decimals="INF" unitRef="EUR">118394</bd-i:ReservesOtherWithdrawal>
+  <bd-i:InterestAndRoyaltiesNonDeductiblePaidOrReceivedWithinTheGroupTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118406</bd-i:InterestAndRoyaltiesNonDeductiblePaidOrReceivedWithinTheGroupTotal>
+  <bd-i:InterestLoanNonDeductibleTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118409</bd-i:InterestLoanNonDeductibleTotal>
+  <bd-i:LoansRelatedArticle10VpbCompensationAndValueChangesAmount contextRef="PDD1" decimals="INF" unitRef="EUR">507317</bd-i:LoansRelatedArticle10VpbCompensationAndValueChangesAmount>
+  <bd-i:HybridMismatchesNonDeductible contextRef="PDD1" decimals="INF" unitRef="EUR">1769153</bd-i:HybridMismatchesNonDeductible>
+  <bd-i:HybridMismatchesProfitAddition contextRef="PDD1" decimals="INF" unitRef="EUR">1769156</bd-i:HybridMismatchesProfitAddition>
+  <bd-i:IncomeDoubleConsiderd contextRef="PDD1" decimals="INF" unitRef="EUR">1769154</bd-i:IncomeDoubleConsiderd>
+  <bd-i:HybridMismatchesStocksNeutralization contextRef="PDD1" decimals="INF" unitRef="EUR">1769075</bd-i:HybridMismatchesStocksNeutralization>
+  <bd-i:InnovationBoxBenefit contextRef="PDD1" decimals="INF" unitRef="EUR">1758486</bd-i:InnovationBoxBenefit>
+  <bd-i:ParticipatingInterestExemptionBalance contextRef="PDD1" decimals="INF" unitRef="EUR">118420</bd-i:ParticipatingInterestExemptionBalance>
+  <bd-i:ParticipatingInterestsBenefit contextRef="PDD1" decimals="INF" unitRef="EUR">118421</bd-i:ParticipatingInterestsBenefit>
+  <bd-i:ParticipatingInterestsNotQualifiedTaxedBenefitsAmount contextRef="PDD1" decimals="INF" unitRef="EUR">507332</bd-i:ParticipatingInterestsNotQualifiedTaxedBenefitsAmount>
+  <bd-i:AdditionConversionPermanentEstablishmentIntoParticipatingInterestTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118430</bd-i:AdditionConversionPermanentEstablishmentIntoParticipatingInterestTotal>
+  <bd-i:LiquidationLossAtShareMergerOrSplitOfOrMergerTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118436</bd-i:LiquidationLossAtShareMergerOrSplitOfOrMergerTotal>
+  <bd-i:BenefitNonExemptedAtShareMergerOrSplitOfOrMergerTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118434</bd-i:BenefitNonExemptedAtShareMergerOrSplitOfOrMergerTotal>
+  <bd-i:BenefitNonExempted contextRef="PDD1" decimals="INF" unitRef="EUR">1751834</bd-i:BenefitNonExempted>
+  <bd-i:ParticipatingInterestEngrossmentNotQualifyingTaxedInvestmentAmount contextRef="PDD1" decimals="INF" unitRef="EUR">507336</bd-i:ParticipatingInterestEngrossmentNotQualifyingTaxedInvestmentAmount>
+  <bd-i:ParticipatingInterestNotQualifyingTaxedNegativeBenefitInvestmentAmount contextRef="PDD1" decimals="INF" unitRef="EUR">507338</bd-i:ParticipatingInterestNotQualifyingTaxedNegativeBenefitInvestmentAmount>
+  <bd-i:BenefitsBalanceMainControlledCompanies contextRef="PDD1" decimals="INF" unitRef="EUR">1765149</bd-i:BenefitsBalanceMainControlledCompanies>
+  <bd-i:ObjectExemptionForeignBusinessProfit contextRef="PDD1" decimals="INF" unitRef="EUR">627937</bd-i:ObjectExemptionForeignBusinessProfit>
+  <bd-i:LossEngrossmentLowTaxationForeignInvestmentCompany contextRef="PDD1" decimals="INF" unitRef="EUR">627945</bd-i:LossEngrossmentLowTaxationForeignInvestmentCompany>
+  <bd-i:InterestDeductionLimitationConsideredPreviousYears contextRef="PDD1" decimals="INF" unitRef="EUR">1764468</bd-i:InterestDeductionLimitationConsideredPreviousYears>
+  <bd-i:InterestNonDeductiblePeriodAfterMomentChange contextRef="PDD1" decimals="INF" unitRef="EUR">1769225</bd-i:InterestNonDeductiblePeriodAfterMomentChange>
+  <bd-i:InterestNonDeductiblePeriodBeforeMomentChange contextRef="PDD1" decimals="INF" unitRef="EUR">1769226</bd-i:InterestNonDeductiblePeriodBeforeMomentChange>
+  <bd-i:InterestDeductionLimitation contextRef="PDD1" decimals="INF" unitRef="EUR">1764467</bd-i:InterestDeductionLimitation>
+  <bd-i:InterestNonDeductibleMinimumCapitalRegime contextRef="PDD1" decimals="INF" unitRef="EUR">1768955</bd-i:InterestNonDeductibleMinimumCapitalRegime>
+  <bd-i:GiftsDeductibleTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118438</bd-i:GiftsDeductibleTotal>
+  <bd-i:GiftsCulturalBaseCorporationTax contextRef="PDD1" decimals="INF" unitRef="EUR">627975</bd-i:GiftsCulturalBaseCorporationTax>
+  <bd-i:GiftsOther contextRef="PDD1" decimals="INF" unitRef="EUR">627976</bd-i:GiftsOther>
+  <bd-i:GiftsDeductionMargin contextRef="PDD1" decimals="INF" unitRef="EUR">1772120</bd-i:GiftsDeductionMargin>
+  <bd-i:GiftsCulturalCentreDeductionIncrease contextRef="PDD1" decimals="INF" unitRef="EUR">1772121</bd-i:GiftsCulturalCentreDeductionIncrease>
+  <bd-i:CapitalComparisonExplanationDescription contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:CapitalComparisonExplanationDescription>
+  <bd-i:TaxAmountBalance contextRef="PDD1" decimals="INF" unitRef="EUR">118440</bd-i:TaxAmountBalance>
+  <bd-i:TaxAmountIncludeTaxIncrease contextRef="PDD1" decimals="INF" unitRef="EUR">118441</bd-i:TaxAmountIncludeTaxIncrease>
+  <bd-i:TaxAccordingToOrdinaryRate contextRef="PDD1" decimals="INF" unitRef="EUR">118447</bd-i:TaxAccordingToOrdinaryRate>
+  <bd-i:ExchangeRateFinancialYearFunctionalCurrencySchemeAverage contextRef="PDD1" decimals="INF" unitRef="EUR">12.12345678</bd-i:ExchangeRateFinancialYearFunctionalCurrencySchemeAverage>
+  <bd-i:FunctionalCurrencySchemeCurrencyFactor contextRef="PDD1">1000</bd-i:FunctionalCurrencySchemeCurrencyFactor>
+  <bd-i:TaxableAmountBaseForTaxCalculation contextRef="PDD1" decimals="INF" unitRef="EUR">516231</bd-i:TaxableAmountBaseForTaxCalculation>
+  <bd-i:PensionOrEarlyRetirementProvisionCausingTaxIncreaseAmount contextRef="PDD1" decimals="INF" unitRef="EUR">118457</bd-i:PensionOrEarlyRetirementProvisionCausingTaxIncreaseAmount>
+  <bd-i:PensionOrEarlyRetirementProvisionTaxAmount contextRef="PDD1" decimals="INF" unitRef="EUR">118458</bd-i:PensionOrEarlyRetirementProvisionTaxAmount>
+  <bd-i:ComplianceRequirementsInstitutionsAndVentureCapitalCausingTaxIncreasePercentage contextRef="PDD1" decimals="INF" unitRef="pure">5.76</bd-i:ComplianceRequirementsInstitutionsAndVentureCapitalCausingTaxIncreasePercentage>
+  <bd-i:ComplianceRequirementsInstitutionsAndVentureCapitalCausingTaxIncreaseAmount contextRef="PDD1" decimals="INF" unitRef="EUR">118461</bd-i:ComplianceRequirementsInstitutionsAndVentureCapitalCausingTaxIncreaseAmount>
+  <bd-i:ComplianceRequirementsInstitutionsAndVentureCapitalTaxAmount contextRef="PDD1" decimals="INF" unitRef="EUR">118462</bd-i:ComplianceRequirementsInstitutionsAndVentureCapitalTaxAmount>
+  <bd-i:RightGivingEntitlementToPeriodicPaymentsCausingTaxIncreaseAmount contextRef="PDD1" decimals="INF" unitRef="EUR">118465</bd-i:RightGivingEntitlementToPeriodicPaymentsCausingTaxIncreaseAmount>
+  <bd-i:RightGivingEntitlementToPeriodicPaymentsTaxAmount contextRef="PDD1" decimals="INF" unitRef="EUR">118466</bd-i:RightGivingEntitlementToPeriodicPaymentsTaxAmount>
+  <bd-i:TaxationElsewhereDeduction contextRef="PDD1" decimals="INF" unitRef="EUR">118472</bd-i:TaxationElsewhereDeduction>
+  <bd-i:ParticipatingInterestSetoffCalculatedAmount contextRef="PDD1" decimals="INF" unitRef="EUR">507275</bd-i:ParticipatingInterestSetoffCalculatedAmount>
+  <bd-i:ParticipatingInterestSetoffToTransferToNextYear contextRef="PDD1" decimals="INF" unitRef="EUR">507276</bd-i:ParticipatingInterestSetoffToTransferToNextYear>
+  <bd-i:ParticipatingInterestSettled contextRef="PDD1" decimals="INF" unitRef="EUR">507277</bd-i:ParticipatingInterestSettled>
+  <bd-i:ForeignBusinessProfitSettledCalculated contextRef="PDD1" decimals="INF" unitRef="EUR">627951</bd-i:ForeignBusinessProfitSettledCalculated>
+  <bd-i:ForeignBusinessProfitSettledToTransfer contextRef="PDD1" decimals="INF" unitRef="EUR">627952</bd-i:ForeignBusinessProfitSettledToTransfer>
+  <bd-i:TaxForeignBusinessProfitSettled contextRef="PDD1" decimals="INF" unitRef="EUR">627954</bd-i:TaxForeignBusinessProfitSettled>
+  <bd-i:TaxBenefitsControlledCompaniesCalculatedSettled contextRef="PDD1" decimals="INF" unitRef="EUR">1764577</bd-i:TaxBenefitsControlledCompaniesCalculatedSettled>
+  <bd-i:TaxBenefitsControlledCompaniesSettled contextRef="PDD1" decimals="INF" unitRef="EUR">1762757</bd-i:TaxBenefitsControlledCompaniesSettled>
+  <bd-i:TaxBenefitsControlledCompaniesToTransfer contextRef="PDD1" decimals="INF" unitRef="EUR">1762758</bd-i:TaxBenefitsControlledCompaniesToTransfer>
+  <bd-i:TaxReductionsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">507278</bd-i:TaxReductionsTotal>
+  <bd-i:AdvanceLeviesTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118475</bd-i:AdvanceLeviesTotal>
+  <bd-i:GamblingtaxTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118476</bd-i:GamblingtaxTotal>
+  <bd-i:DividendTaxTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118477</bd-i:DividendTaxTotal>
+  <bd-i:AdvanceLeviesTransferForwardShiftingPreviousYears contextRef="PDD1" decimals="INF" unitRef="EUR">1773746</bd-i:AdvanceLeviesTransferForwardShiftingPreviousYears>
+  <bd-i:AdvanceLeviesAscribedSubsidiariesJoining contextRef="PDD1" decimals="INF" unitRef="EUR">1773833</bd-i:AdvanceLeviesAscribedSubsidiariesJoining>
+  <bd-i:AdvanceLeviesSettlementCalculated contextRef="PDD1" decimals="INF" unitRef="EUR">1773827</bd-i:AdvanceLeviesSettlementCalculated>
+  <bd-i:AdvanceLeviesSettled contextRef="PDD1" decimals="INF" unitRef="EUR">1773747</bd-i:AdvanceLeviesSettled>
+  <bd-i:AdvanceLeviesSettlementToTransfer contextRef="PDD1" decimals="INF" unitRef="EUR">1773748</bd-i:AdvanceLeviesSettlementToTransfer>
+  <bd-i:AdvanceLeviesAscribedSubsidiaryRemoval contextRef="PDD1" decimals="INF" unitRef="EUR">1773826</bd-i:AdvanceLeviesAscribedSubsidiaryRemoval>
+  <bd-i:RequestExplicitDecisionTaxAdministrationExists contextRef="PDD1">false</bd-i:RequestExplicitDecisionTaxAdministrationExists>
+  <bd-i:RequestExplicitDecisionTaxAdministrationDescription contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:RequestExplicitDecisionTaxAdministrationDescription>
+  <bd-i:InnovationBoxUsed contextRef="PDD1">false</bd-i:InnovationBoxUsed>
+  <bd-i:HoldingOrFinancialOrLicenceActivitiesExists contextRef="PDD1">true</bd-i:HoldingOrFinancialOrLicenceActivitiesExists>
+  <bd-i:InvestmentInstitutionsDecreeApplicationExists contextRef="PDD1">true</bd-i:InvestmentInstitutionsDecreeApplicationExists>
+  <bd-i:InvestmentFundReInvestmentReserveAddition contextRef="PDD1" decimals="INF" unitRef="EUR">512363</bd-i:InvestmentFundReInvestmentReserveAddition>
+  <bd-i:InvestmentFundReInvestmentReserveWithdrawal contextRef="PDD1" decimals="INF" unitRef="EUR">512364</bd-i:InvestmentFundReInvestmentReserveWithdrawal>
+  <bd-i:InvestmentFundRoundOffReserveAddition contextRef="PDD1" decimals="INF" unitRef="EUR">512365</bd-i:InvestmentFundRoundOffReserveAddition>
+  <bd-i:InvestmentFundRoundOffReserveWithdrawal contextRef="PDD1" decimals="INF" unitRef="EUR">512366</bd-i:InvestmentFundRoundOffReserveWithdrawal>
+  <bd-i:ProfitDeterminationAndReserveInsurersDecreeApplicationExists contextRef="PDD1">false</bd-i:ProfitDeterminationAndReserveInsurersDecreeApplicationExists>
+  <bd-i:InsuranceCalamityReserveAddition contextRef="PDD1" decimals="INF" unitRef="EUR">520523</bd-i:InsuranceCalamityReserveAddition>
+  <bd-i:InsuranceCalamityReserveWithdrawal contextRef="PDD1" decimals="INF" unitRef="EUR">520524</bd-i:InsuranceCalamityReserveWithdrawal>
+  <bd-i:BusinessActivitiesChangeExists contextRef="PDD1">false</bd-i:BusinessActivitiesChangeExists>
+  <bd-i:AssetsAndOrLiabilitiesValuationSystemChangeCorporationTaxExists contextRef="PDD1">false</bd-i:AssetsAndOrLiabilitiesValuationSystemChangeCorporationTaxExists>
+  <bd-i:BusinessAssetsRandomDepreciationNetherlandsCorporationtaxExists contextRef="PDD1">true</bd-i:BusinessAssetsRandomDepreciationNetherlandsCorporationtaxExists>
+  <bd-i:PensionSchemeNewOrChangedExists contextRef="PDD1">false</bd-i:PensionSchemeNewOrChangedExists>
+  <bd-i:PensionClaimReducedExists contextRef="PDD1">true</bd-i:PensionClaimReducedExists>
+  <bd-i:DisposalConversionDepreciatedReceivableExists contextRef="PDD1">true</bd-i:DisposalConversionDepreciatedReceivableExists>
+  <bd-i:DisposalSharesParticipatingInterestAtShareMergerOrSplitOffOrMergerExists contextRef="PDD1">true</bd-i:DisposalSharesParticipatingInterestAtShareMergerOrSplitOffOrMergerExists>
+  <bd-i:DeductableLossCurrencyParticipationAndParticipatingInterestExemption contextRef="PDD1">true</bd-i:DeductableLossCurrencyParticipationAndParticipatingInterestExemption>
+  <bd-i:EarnOutSchemeExists contextRef="PDD1">true</bd-i:EarnOutSchemeExists>
+  <bd-i:DivisionShareCapitalChanged contextRef="PDD1">false</bd-i:DivisionShareCapitalChanged>
+  <bd-i:TaxpayerConsiderablePositionChanged contextRef="PDD1">false</bd-i:TaxpayerConsiderablePositionChanged>
+  <bd-i:SetoffLossConstraintTransferYear contextRef="PDD1">false</bd-i:SetoffLossConstraintTransferYear>
+  <bd-i:CounterEvidenceSchemeLimitationInterestDeductionApplicationExists contextRef="PDD1">true</bd-i:CounterEvidenceSchemeLimitationInterestDeductionApplicationExists>
+  <bd-i:DebtsAffiliatedEntitiesOutsideTaxEntity contextRef="PDD1">true</bd-i:DebtsAffiliatedEntitiesOutsideTaxEntity>
+  <bd-i:KnowledgeCompensatingLevyInterestReceiver contextRef="PDD1">false</bd-i:KnowledgeCompensatingLevyInterestReceiver>
+  <bd-i:CompensatingLevyInterestDebtReceiver contextRef="PDD1">true</bd-i:CompensatingLevyInterestDebtReceiver>
+  <bd-i:InterestMinimumCapitalRegimeBankOrInsurer contextRef="PDD1">false</bd-i:InterestMinimumCapitalRegimeBankOrInsurer>
+  <bd-i:QualificationTaxableProfitExists contextRef="PDD1">false</bd-i:QualificationTaxableProfitExists>
+  <bd-i:LegalActionForeignShareholderOrLegalPersonExists contextRef="PDD1">false</bd-i:LegalActionForeignShareholderOrLegalPersonExists>
+  <bd-i:LegalActionForeignShareholderOrLegalPersonMaterialImmaterialAssetsPaidAmount contextRef="PDD1" decimals="INF" unitRef="EUR">512534</bd-i:LegalActionForeignShareholderOrLegalPersonMaterialImmaterialAssetsPaidAmount>
+  <bd-i:AdditionalDocumentationObligationScheme contextRef="PDD1">false</bd-i:AdditionalDocumentationObligationScheme>
+  <bd-i:InvolvementBusinessReorganisationOrTransferIntangibleAssets contextRef="PDD1">false</bd-i:InvolvementBusinessReorganisationOrTransferIntangibleAssets>
+  <bd-i:TrustCapitalCapitalContribution contextRef="PDD1">true</bd-i:TrustCapitalCapitalContribution>
+  <bd-i:TrustCapitalDirectOrIndirectShareholder contextRef="PDD1">true</bd-i:TrustCapitalDirectOrIndirectShareholder>
+  <bd-i:TrustCapitalOrLegalPersonTransactionPayment contextRef="PDD1">false</bd-i:TrustCapitalOrLegalPersonTransactionPayment>
+  <bd-i:FiscalTransparantEntityBenefit contextRef="PDD1">false</bd-i:FiscalTransparantEntityBenefit>
+  <bd-i:CorporationTaxGeneralDataDescription contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:CorporationTaxGeneralDataDescription>
+  <bd-i:JoiningExistingSubsidiariesExists contextRef="PDD1">true</bd-i:JoiningExistingSubsidiariesExists>
+  <bd-i:RemovalSubsidiariesExists contextRef="PDD1">false</bd-i:RemovalSubsidiariesExists>
+  <bd-i:SubsidiariesTerminationDissolutionSettlementSubsidiariesExists contextRef="PDD1">true</bd-i:SubsidiariesTerminationDissolutionSettlementSubsidiariesExists>
+  <bd-i:RequestTransferLossesDisjoinedSubsidiaryExists contextRef="PDD1">false</bd-i:RequestTransferLossesDisjoinedSubsidiaryExists>
+  <bd-i:RequestTransferForwardShiftingInterestDisjoinedSubsidiary contextRef="PDD1">false</bd-i:RequestTransferForwardShiftingInterestDisjoinedSubsidiary>
+  <bd-i:RequestAdvanceLeviesAscribedSubsidiaryRemoval contextRef="PDD1">true</bd-i:RequestAdvanceLeviesAscribedSubsidiaryRemoval>
+  <bd-i:RequestNonDivisionUnitTaxPurposesUponLegalMerger contextRef="PDD1">false</bd-i:RequestNonDivisionUnitTaxPurposesUponLegalMerger>
+  <bd-i:RequestTransferLossesAcquiringLegalPerson contextRef="PDD1">true</bd-i:RequestTransferLossesAcquiringLegalPerson>
+  <bd-i:RequestTransferForwardInterestChangeSubsidiary contextRef="PDD1">true</bd-i:RequestTransferForwardInterestChangeSubsidiary>
+  <bd-i:RequestNonDivisionUnitTaxPurposesUponDisappearingSubsidiaryLegalMerger contextRef="PDD1">true</bd-i:RequestNonDivisionUnitTaxPurposesUponDisappearingSubsidiaryLegalMerger>
+  <bd-i:RequestTransferLossesDisappearingSubsidiaryAcquringParty contextRef="PDD1">true</bd-i:RequestTransferLossesDisappearingSubsidiaryAcquringParty>
+  <bd-i:RequestTransferForwardInterestDisappearingSubsidiaryAcquringParty contextRef="PDD1">true</bd-i:RequestTransferForwardInterestDisappearingSubsidiaryAcquringParty>
+  <bd-i:RequestTransferDistributionLosses contextRef="PDD1">true</bd-i:RequestTransferDistributionLosses>
+  <bd-i:TaxEntityGeneralDataDescription contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:TaxEntityGeneralDataDescription>
+  <bd-i:InvestmentAllowanceEnvironmentalAndEnergyThisFinancialYearTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118550</bd-i:InvestmentAllowanceEnvironmentalAndEnergyThisFinancialYearTotal>
+  <bd-i:InvestmentAllowanceSmallScaleNetherlandsThisFinancialYear contextRef="PDD1" decimals="INF" unitRef="EUR">520486</bd-i:InvestmentAllowanceSmallScaleNetherlandsThisFinancialYear>
+  <bd-i:InvestmentAllowanceSmallScaleCaribeanKingdomOfTheNetherlandsThisFinancialYear contextRef="PDD1" decimals="INF" unitRef="EUR">520487</bd-i:InvestmentAllowanceSmallScaleCaribeanKingdomOfTheNetherlandsThisFinancialYear>
+  <bd-i:InvestmentAllowancesPreviousYearsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118549</bd-i:InvestmentAllowancesPreviousYearsTotal>
+  <bd-i:InvestmentAllowanceThisFinancialYearTotal contextRef="PDD1" decimals="INF" unitRef="EUR">520488</bd-i:InvestmentAllowanceThisFinancialYearTotal>
+  <bd-i:DisinvestmentAdditionAmount contextRef="PDD1" decimals="INF" unitRef="EUR">520511</bd-i:DisinvestmentAdditionAmount>
+  <bd-i:InvestmentDeductionCalculationReinvestementReserveAddition contextRef="PDD1">true</bd-i:InvestmentDeductionCalculationReinvestementReserveAddition>
+  <bd-i:InvestmentDeductionCompanyTakeOverLegacy contextRef="PDD1">false</bd-i:InvestmentDeductionCompanyTakeOverLegacy>
+  <bd-i:ParticipatingInterestCountExceedsNinetynineExplanation contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:ParticipatingInterestCountExceedsNinetynineExplanation>
+  <bd-i:BusinessProfitImmovableProperty contextRef="PDD1" decimals="INF" unitRef="EUR">1762225</bd-i:BusinessProfitImmovableProperty>
+  <bd-i:BusinessProfitSharesRightsNetherlandsDrivenCompany contextRef="PDD1" decimals="INF" unitRef="EUR">1762226</bd-i:BusinessProfitSharesRightsNetherlandsDrivenCompany>
+  <bd-i:BusinessProfitDebtReceivableNetherlandsPartnershipSubstantialInterest contextRef="PDD1" decimals="INF" unitRef="EUR">1762227</bd-i:BusinessProfitDebtReceivableNetherlandsPartnershipSubstantialInterest>
+  <bd-i:BusinessProfitActivitiesExecutiveCommisionarNetherlandsLegalPerson contextRef="PDD1" decimals="INF" unitRef="EUR">1762228</bd-i:BusinessProfitActivitiesExecutiveCommisionarNetherlandsLegalPerson>
+  <bd-i:BusinessProfitActivitiesNorthSeeAquiringArea contextRef="PDD1" decimals="INF" unitRef="EUR">1762229</bd-i:BusinessProfitActivitiesNorthSeeAquiringArea>
+  <bd-i:BusinessProfitOtherNetherlandsDrivenCompany contextRef="PDD1" decimals="INF" unitRef="EUR">1762230</bd-i:BusinessProfitOtherNetherlandsDrivenCompany>
+  <bd-i:TaxationElsewhereTotal contextRef="PDD1" decimals="INF" unitRef="EUR">507221</bd-i:TaxationElsewhereTotal>
+  <bd-i:TaxationElsewhereProportionalityMethodAbroadTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118826</bd-i:TaxationElsewhereProportionalityMethodAbroadTotal>
+  <bd-i:TaxationElsewhereProportionalityMethodAbroadDescription contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:TaxationElsewhereProportionalityMethodAbroadDescription>
+  <bd-i:TaxationElsewhereSetoffMethodAbroadTotal contextRef="PDD1" decimals="INF" unitRef="EUR">118828</bd-i:TaxationElsewhereSetoffMethodAbroadTotal>
+  <bd-i:CostsDeductionForeignTaxInsteadOfOffset contextRef="PDD1">true</bd-i:CostsDeductionForeignTaxInsteadOfOffset>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodWaiveJointMethod contextRef="PDD1">true</bd-i:DoubleTaxationAvoidanceSetoffMethodWaiveJointMethod>
+  <bd-i:DoubleTaxationAvoidanceFixedEstablishment contextRef="PDD1">false</bd-i:DoubleTaxationAvoidanceFixedEstablishment>
+  <bd-i:TaxationElsewhereSetoffMethodAbroadDescription contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:TaxationElsewhereSetoffMethodAbroadDescription>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodForeignTaxDividendInterestRoyaltiesOtherTotal contextRef="PDD1" decimals="INF" unitRef="EUR">1765229</bd-i:DoubleTaxationAvoidanceSetoffMethodForeignTaxDividendInterestRoyaltiesOtherTotal>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodDividendInterestRoyaltiesCorporationTax contextRef="PDD1" decimals="INF" unitRef="EUR">1765230</bd-i:DoubleTaxationAvoidanceSetoffMethodDividendInterestRoyaltiesCorporationTax>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodNonRecoverableTaxTotal contextRef="PDD1" decimals="INF" unitRef="EUR">623857</bd-i:DoubleTaxationAvoidanceSetoffMethodNonRecoverableTaxTotal>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodCarryForwardTotal contextRef="PDD1" decimals="INF" unitRef="EUR">623858</bd-i:DoubleTaxationAvoidanceSetoffMethodCarryForwardTotal>
+  <bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesForeignTaxTotal contextRef="PDD1" decimals="INF" unitRef="EUR">1765231</bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesForeignTaxTotal>
+  <bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesForeignTax contextRef="PDD1" decimals="INF" unitRef="EUR">1765232</bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesForeignTax>
+  <bd-i:SetoffActualLeviedTaxRequest contextRef="PDD1">false</bd-i:SetoffActualLeviedTaxRequest>
+  <bd-i:ProfitLowTaxationInvestmentCompanyEuroFunctionalCurrencyTotal contextRef="PDD1" decimals="INF" unitRef="EUR">627947</bd-i:ProfitLowTaxationInvestmentCompanyEuroFunctionalCurrencyTotal>
+  <bd-i:ForwardShiftingForeignResultNegativeNotSettled contextRef="PDD1" decimals="INF" unitRef="EUR">627948</bd-i:ForwardShiftingForeignResultNegativeNotSettled>
+  <bd-i:ActualLeviedForeignTax contextRef="PDD1" decimals="INF" unitRef="EUR">627949</bd-i:ActualLeviedForeignTax>
+  <bd-i:ForwardShiftingForeignTaxNotSettled contextRef="PDD1" decimals="INF" unitRef="EUR">627950</bd-i:ForwardShiftingForeignTaxNotSettled>
+  <bd-i:BenefitsControlledCompaniesForeignTaxQualifyingDomesticLevyTotal contextRef="PDD1" decimals="INF" unitRef="EUR">1777432</bd-i:BenefitsControlledCompaniesForeignTaxQualifyingDomesticLevyTotal>
+  <bd-i:BenefitsControlledCompaniesTransferNotSettledProfitTaxPreviousYearTotal contextRef="PDD1" decimals="INF" unitRef="EUR">1777434</bd-i:BenefitsControlledCompaniesTransferNotSettledProfitTaxPreviousYearTotal>
+  <bd-i:SeafaringProfitFinancialStatement contextRef="PDD1" decimals="INF" unitRef="EUR">1768827</bd-i:SeafaringProfitFinancialStatement>
+  <bd-i:SeafaringProfitTonnage contextRef="PDD1" decimals="INF" unitRef="EUR">118831</bd-i:SeafaringProfitTonnage>
+  <bd-i:CommercialActivitiesGroupRelatedActivities contextRef="PDD1">false</bd-i:CommercialActivitiesGroupRelatedActivities>
+  <bd-i:CommercialActivitiesInterestOrRoyaltyGuidelineAppeal contextRef="PDD1">true</bd-i:CommercialActivitiesInterestOrRoyaltyGuidelineAppeal>
+  <bd-i:CommercialActivitiesRequirementsPresenceNetherlands contextRef="PDD1">true</bd-i:CommercialActivitiesRequirementsPresenceNetherlands>
+  <bd-i:BalanceProfitModelB contextRef="PDD1" decimals="INF" unitRef="EUR">308952</bd-i:BalanceProfitModelB>
+  <bd-i:BalanceProfitOnHoldingActivitiesComparisonMethod contextRef="PDD1" decimals="INF" unitRef="EUR">308953</bd-i:BalanceProfitOnHoldingActivitiesComparisonMethod>
+  <bd-i:BalanceProfitOnLicencingActivitiesComparisonMethod contextRef="PDD1" decimals="INF" unitRef="EUR">308954</bd-i:BalanceProfitOnLicencingActivitiesComparisonMethod>
+  <bd-i:BalanceProfitOnFinancingActivitiesComparisonMethod contextRef="PDD1" decimals="INF" unitRef="EUR">308955</bd-i:BalanceProfitOnFinancingActivitiesComparisonMethod>
+  <bd-i:BalanceProfitOnOtherActivitiesComparisonMethod contextRef="PDD1" decimals="INF" unitRef="EUR">308956</bd-i:BalanceProfitOnOtherActivitiesComparisonMethod>
+  <bd-i:HoldingActivitiesCosts contextRef="PDD1" decimals="INF" unitRef="EUR">308957</bd-i:HoldingActivitiesCosts>
+  <bd-i:LicencingActivitiesCosts contextRef="PDD1" decimals="INF" unitRef="EUR">308958</bd-i:LicencingActivitiesCosts>
+  <bd-i:FinancingActivitiesCosts contextRef="PDD1" decimals="INF" unitRef="EUR">308959</bd-i:FinancingActivitiesCosts>
+  <bd-i:ActivitiesOtherCosts contextRef="PDD1" decimals="INF" unitRef="EUR">308960</bd-i:ActivitiesOtherCosts>
+  <bd-i:HoldingActivitiesRevenues contextRef="PDD1" decimals="INF" unitRef="EUR">308961</bd-i:HoldingActivitiesRevenues>
+  <bd-i:LicencingActivitiesRevenues contextRef="PDD1" decimals="INF" unitRef="EUR">308962</bd-i:LicencingActivitiesRevenues>
+  <bd-i:FinancingActivitiesRevenues contextRef="PDD1" decimals="INF" unitRef="EUR">308963</bd-i:FinancingActivitiesRevenues>
+  <bd-i:OtherActivitiesRevenues contextRef="PDD1" decimals="INF" unitRef="EUR">308964</bd-i:OtherActivitiesRevenues>
+  <bd-i:CapitalLeapParentAtTimeOfJoinAllSubsidiariesTotal contextRef="PDD1" decimals="INF" unitRef="EUR">507315</bd-i:CapitalLeapParentAtTimeOfJoinAllSubsidiariesTotal>
+  <bd-i:InnovationBoxStatementAgreement contextRef="PDD1">true</bd-i:InnovationBoxStatementAgreement>
+  <bd-i:InnovationBoxFlatRateArrangementExists contextRef="PDD1">false</bd-i:InnovationBoxFlatRateArrangementExists>
+  <bd-i:InnovationBoxBalanceThresholdEndFinancialYear contextRef="PDD1" decimals="INF" unitRef="EUR">507370</bd-i:InnovationBoxBalanceThresholdEndFinancialYear>
+  <bd-i:InnovationBoxBenefitsExceedingThreshold contextRef="PDD1" decimals="INF" unitRef="EUR">507391</bd-i:InnovationBoxBenefitsExceedingThreshold>
+  <bd-i:DebtsCostsTotalIncomeStatement contextRef="PDD1" decimals="INF" unitRef="EUR">1764535</bd-i:DebtsCostsTotalIncomeStatement>
+  <bd-i:InterestCostsPreviouslyCapitalizedInterest contextRef="PDD1" decimals="INF" unitRef="EUR">1769162</bd-i:InterestCostsPreviouslyCapitalizedInterest>
+  <bd-i:CostsOnDebtsCorrection contextRef="PDD1" decimals="INF" unitRef="EUR">1764536</bd-i:CostsOnDebtsCorrection>
+  <bd-i:InterestOnDebtsTotal contextRef="PDD1" decimals="INF" unitRef="EUR">1764537</bd-i:InterestOnDebtsTotal>
+  <bd-i:ReceivablesOnRevenuesTotalIncomeStatement contextRef="PDD1" decimals="INF" unitRef="EUR">1764555</bd-i:ReceivablesOnRevenuesTotalIncomeStatement>
+  <bd-i:ReceivablesOnRevenuesTotalCorrection contextRef="PDD1" decimals="INF" unitRef="EUR">1764556</bd-i:ReceivablesOnRevenuesTotalCorrection>
+  <bd-i:InterestOnReceivablesTotal contextRef="PDD1" decimals="INF" unitRef="EUR">1764557</bd-i:InterestOnReceivablesTotal>
+  <bd-i:InterestOnMoneyLoansProductionCostsActivated contextRef="PDD1" decimals="INF" unitRef="EUR">1764560</bd-i:InterestOnMoneyLoansProductionCostsActivated>
+  <bd-i:HybridMismatchesInterestNeutralization contextRef="PDD1" decimals="INF" unitRef="EUR">1772117</bd-i:HybridMismatchesInterestNeutralization>
+  <bd-i:ObjectExemptionInterest contextRef="PDD1" decimals="INF" unitRef="EUR">1772118</bd-i:ObjectExemptionInterest>
+  <bd-i:InterestBalance contextRef="PDD1" decimals="INF" unitRef="EUR">1764561</bd-i:InterestBalance>
+  <bd-i:ProfitWithoutInterestDeductionLimitation contextRef="PDD1" decimals="INF" unitRef="EUR">1764558</bd-i:ProfitWithoutInterestDeductionLimitation>
+  <bd-i:DepreciationsIncomeStatementTotal contextRef="PDD1" decimals="INF" unitRef="EUR">1764559</bd-i:DepreciationsIncomeStatementTotal>
+  <bd-i:TangibleAndIntangibleFixedAssetsValuationChanges contextRef="PDD1" decimals="INF" unitRef="EUR">1764563</bd-i:TangibleAndIntangibleFixedAssetsValuationChanges>
+  <bd-i:ProfitCorrected contextRef="PDD1" decimals="INF" unitRef="EUR">1764562</bd-i:ProfitCorrected>
+  <bd-i:InterestDeductionSpace contextRef="PDD1" decimals="INF" unitRef="EUR">1764469</bd-i:InterestDeductionSpace>
+  <bd-i:InterestTransferForwardShiftingPreviousYears contextRef="PDD1" decimals="INF" unitRef="EUR">1769224</bd-i:InterestTransferForwardShiftingPreviousYears>
+  <bd-i:InterestOnMoneyLoans contextRef="PDD1" decimals="INF" unitRef="EUR">1768953</bd-i:InterestOnMoneyLoans>
+  <bd-i:RatioLeverageOrCapitalBusiness contextRef="PDD1" decimals="INF" unitRef="pure">12.1</bd-i:RatioLeverageOrCapitalBusiness>
+  <bd-i:RatioEqual contextRef="PDD1" decimals="INF" unitRef="pure">12.1</bd-i:RatioEqual>
+  <bd-i:InterestMinimumCapitalRegimeCalculated contextRef="PDD1" decimals="INF" unitRef="EUR">1768954</bd-i:InterestMinimumCapitalRegimeCalculated>
+  <bd-i:BusinessName contextRef="PDD1">119034</bd-i:BusinessName>
+  <bd-i:BusinessActivitiesDescription contextRef="PDD1">507367</bd-i:BusinessActivitiesDescription>
+  <bd-i:AgriculturalActivitiesExist contextRef="PDD1">true</bd-i:AgriculturalActivitiesExist>
+  <bd-i:BalanceSheetAssetsDescription contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:BalanceSheetAssetsDescription>
+  <bd-i:BalanceSheetLiabilitiesDescription contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:BalanceSheetLiabilitiesDescription>
+  <bd-i:BalanceProfitCalculationForTaxPurposesFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119464</bd-i:BalanceProfitCalculationForTaxPurposesFiscal>
+  <bd-i:NormalBusinessActivitiesBusinessResultTotalFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">520483</bd-i:NormalBusinessActivitiesBusinessResultTotalFiscal>
+  <bd-i:BusinessRevenuesFiscalTotal contextRef="PDD1" decimals="INF" unitRef="EUR">119471</bd-i:BusinessRevenuesFiscalTotal>
+  <bd-i:TurnoverNetFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119474</bd-i:TurnoverNetFiscal>
+  <bd-i:StockAndWorkInProgressChangeFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119478</bd-i:StockAndWorkInProgressChangeFiscal>
+  <bd-i:CapitalizedProductionOwnBusinessFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119498</bd-i:CapitalizedProductionOwnBusinessFiscal>
+  <bd-i:RevenuesOtherFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119502</bd-i:RevenuesOtherFiscal>
+  <bd-i:BusinessExpenditureFiscalTotal contextRef="PDD1" decimals="INF" unitRef="EUR">520484</bd-i:BusinessExpenditureFiscalTotal>
+  <bd-i:RawAncillaryMaterialsPurchasePriceSalesFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119509</bd-i:RawAncillaryMaterialsPurchasePriceSalesFiscal>
+  <bd-i:OutsourcedWorkCostsAndOtherExternalCostsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119513</bd-i:OutsourcedWorkCostsAndOtherExternalCostsFiscal>
+  <bd-i:WagesSalariesFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119527</bd-i:WagesSalariesFiscal>
+  <bd-i:SocialSecurityCostsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119535</bd-i:SocialSecurityCostsFiscal>
+  <bd-i:PensionCostsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119539</bd-i:PensionCostsFiscal>
+  <bd-i:PersonnelCostsOtherFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119543</bd-i:PersonnelCostsOtherFiscal>
+  <bd-i:BenefitsAndWageSubsidiesReceivedFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119520</bd-i:BenefitsAndWageSubsidiesReceivedFiscal>
+  <bd-i:GoodwillDepreciationFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">520479</bd-i:GoodwillDepreciationFiscal>
+  <bd-i:IntangibleFixedAssetsOtherDepreciation contextRef="PDD1" decimals="INF" unitRef="EUR">520480</bd-i:IntangibleFixedAssetsOtherDepreciation>
+  <bd-i:BuildingsLandDepreciationFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">520481</bd-i:BuildingsLandDepreciationFiscal>
+  <bd-i:MachineryDepreciationFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119562</bd-i:MachineryDepreciationFiscal>
+  <bd-i:TangibleFixedAssetsOtherDepreciation contextRef="PDD1" decimals="INF" unitRef="EUR">520482</bd-i:TangibleFixedAssetsOtherDepreciation>
+  <bd-i:EnvironmentalBusinessAssetsDepreciation contextRef="PDD1" decimals="INF" unitRef="EUR">507441</bd-i:EnvironmentalBusinessAssetsDepreciation>
+  <bd-i:CompanyBuildingsDepreciationFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">1764459</bd-i:CompanyBuildingsDepreciationFiscal>
+  <bd-i:CompanySitesEtcDepreciationSpecificationAmountFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119558</bd-i:CompanySitesEtcDepreciationSpecificationAmountFiscal>
+  <bd-i:TangibleAndIntangibleFixedAssetsOtherValuationChangeAmount contextRef="PDD1" decimals="INF" unitRef="EUR">520477</bd-i:TangibleAndIntangibleFixedAssetsOtherValuationChangeAmount>
+  <bd-i:CurrentAssetsSpecialValuationDecreaseAmount contextRef="PDD1" decimals="INF" unitRef="EUR">520478</bd-i:CurrentAssetsSpecialValuationDecreaseAmount>
+  <bd-i:CarAndTransportCostsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119581</bd-i:CarAndTransportCostsFiscal>
+  <bd-i:AccommodationCostsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119585</bd-i:AccommodationCostsFiscal>
+  <bd-i:MaintenanceOtherTangibleFixedAssetsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119589</bd-i:MaintenanceOtherTangibleFixedAssetsFiscal>
+  <bd-i:SalesCostsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119593</bd-i:SalesCostsFiscal>
+  <bd-i:CostOtherFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119603</bd-i:CostOtherFiscal>
+  <bd-i:BusinessFinanciaResultFiscalTotal contextRef="PDD1" decimals="INF" unitRef="EUR">520476</bd-i:BusinessFinanciaResultFiscalTotal>
+  <bd-i:RevenuesOnReceivablesGroupCompanies contextRef="PDD1" decimals="INF" unitRef="EUR">520469</bd-i:RevenuesOnReceivablesGroupCompanies>
+  <bd-i:RevenuesOnReceivablesParticipatingInterestCompanies contextRef="PDD1" decimals="INF" unitRef="EUR">520470</bd-i:RevenuesOnReceivablesParticipatingInterestCompanies>
+  <bd-i:RevenuesOtherReceivablesFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119619</bd-i:RevenuesOtherReceivablesFiscal>
+  <bd-i:RevenuesBankCreditsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119615</bd-i:RevenuesBankCreditsFiscal>
+  <bd-i:DividendExceptParticipatingInterestDividendFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119623</bd-i:DividendExceptParticipatingInterestDividendFiscal>
+  <bd-i:ProfitDueToDebtRemission contextRef="PDD1" decimals="INF" unitRef="EUR">520471</bd-i:ProfitDueToDebtRemission>
+  <bd-i:ReceivablesValuationChangeAmount contextRef="PDD1" decimals="INF" unitRef="EUR">520472</bd-i:ReceivablesValuationChangeAmount>
+  <bd-i:StockValuationChangeAmount contextRef="PDD1" decimals="INF" unitRef="EUR">520473</bd-i:StockValuationChangeAmount>
+  <bd-i:CostsOnReceivablesGroupCompanies contextRef="PDD1" decimals="INF" unitRef="EUR">520474</bd-i:CostsOnReceivablesGroupCompanies>
+  <bd-i:CostsOnReceivablesParticipatingInterestCompanies contextRef="PDD1" decimals="INF" unitRef="EUR">520475</bd-i:CostsOnReceivablesParticipatingInterestCompanies>
+  <bd-i:InterestExpenditureEtcCostsDebtsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119635</bd-i:InterestExpenditureEtcCostsDebtsFiscal>
+  <bd-i:ParticipatingInterestResultTotalFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">520467</bd-i:ParticipatingInterestResultTotalFiscal>
+  <bd-i:ExtraordinaryBusinessResultsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">520468</bd-i:ExtraordinaryBusinessResultsFiscal>
+  <bd-i:BenefitsOrLossesRemovalSubsidiaryTerminationTaxEntityFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119669</bd-i:BenefitsOrLossesRemovalSubsidiaryTerminationTaxEntityFiscal>
+  <bd-i:AssetsBookProfitsFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119663</bd-i:AssetsBookProfitsFiscal>
+  <bd-i:ExtraordinaryIncomeBusinessOtherFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119674</bd-i:ExtraordinaryIncomeBusinessOtherFiscal>
+  <bd-i:ReinvestmentReservesWriteDownFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119688</bd-i:ReinvestmentReservesWriteDownFiscal>
+  <bd-i:AssetsBookLossFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">1762319</bd-i:AssetsBookLossFiscal>
+  <bd-i:PaymentsCharitiesFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">627935</bd-i:PaymentsCharitiesFiscal>
+  <bd-i:ExtraordinaryExpenditureBusinessOtherFiscal contextRef="PDD1" decimals="INF" unitRef="EUR">119706</bd-i:ExtraordinaryExpenditureBusinessOtherFiscal>
+  <bd-i:ProfitAndLossDescription contextRef="PDD1">zesduizendnegenhonderddertig tekens</bd-i:ProfitAndLossDescription>
+  <bd-i:ProfessionalAssociationForTaxServiceProvidersName contextRef="PDD1PASN1">642716</bd-i:ProfessionalAssociationForTaxServiceProvidersName>
+  <bd-i:TrustCapitalCountry contextRef="PDD1TCNnaamAPV">NLD</bd-i:TrustCapitalCountry>
+  <bd-i:TrustCapitalLegalForm contextRef="PDD1TCNnaamAPV">628001</bd-i:TrustCapitalLegalForm>
+  <bd-i:TrustCapitalOwnBusiness contextRef="PDD1TCNnaamAPV">false</bd-i:TrustCapitalOwnBusiness>
+  <bd-i:TrustCapitalBusinessActivitiesDescription contextRef="PDD1TCNnaamAPV">1759326</bd-i:TrustCapitalBusinessActivitiesDescription>
+  <bd-i:TrustCapitalSubjectToTaxation contextRef="PDD1TCNnaamAPV">true</bd-i:TrustCapitalSubjectToTaxation>
+  <bd-i:LossesToBeSettledTaxEntityThisFinancialYearCompanyIdentificationNumber contextRef="PDD1LTBSSN1">641279327</bd-i:LossesToBeSettledTaxEntityThisFinancialYearCompanyIdentificationNumber>
+  <bd-i:LossesToBeSettledTaxEntityThisFinancialYearStart contextRef="PDD1LTBSSN1">2023-12-12</bd-i:LossesToBeSettledTaxEntityThisFinancialYearStart>
+  <bd-i:LossesToBeSettledTaxEntityThisFinancialYearEnd contextRef="PDD1LTBSSN1">2023-12-12</bd-i:LossesToBeSettledTaxEntityThisFinancialYearEnd>
+  <bd-i:LossesToBeSettledTaxEntityThisFinancialYearCompany contextRef="PDD1LTBSSN1" decimals="INF" unitRef="EUR">641883</bd-i:LossesToBeSettledTaxEntityThisFinancialYearCompany>
+  <bd-i:BackwardLossesToBeSettledTaxEntityCompanyIdentificationNumber contextRef="PDD1BLTBSSN1">308334952</bd-i:BackwardLossesToBeSettledTaxEntityCompanyIdentificationNumber>
+  <bd-i:BackwardLossesToBeSettledTaxEntityLossToBeSettledPreviousFinancialYear contextRef="PDD1BLTBSSN1" decimals="INF" unitRef="EUR">641880</bd-i:BackwardLossesToBeSettledTaxEntityLossToBeSettledPreviousFinancialYear>
+  <bd-i:ProfitDistributionSubjectToDividendDate contextRef="PDD1PDDTSN1">2023-12-12</bd-i:ProfitDistributionSubjectToDividendDate>
+  <bd-i:DividendTaxReturnDate contextRef="PDD1PDDTSN1">2023-12-12</bd-i:DividendTaxReturnDate>
+  <bd-i:DividendTaxWithheldAmount contextRef="PDD1PDDTSN1" decimals="INF" unitRef="EUR">118989</bd-i:DividendTaxWithheldAmount>
+  <bd-i:ProfitDistributionAmount contextRef="PDD1PDDTSN1" decimals="INF" unitRef="EUR">118990</bd-i:ProfitDistributionAmount>
+  <bd-i:PenaltiesNonDeductibleTotal contextRef="PDD1PNDDomschrvanaftrekuitgeslotenboeten" decimals="INF" unitRef="EUR">119780</bd-i:PenaltiesNonDeductibleTotal>
+  <bd-i:CostsAndWagesNonDeductibleOrLimitedExemptedAmount contextRef="PDD1CAWNDOLEDomschrovkostenaftrekbeperktuitgesloten" decimals="INF" unitRef="EUR">119782</bd-i:CostsAndWagesNonDeductibleOrLimitedExemptedAmount>
+  <bd-i:AdvanceLeviesPreJoiningSubsidiaryIdentificationNumber contextRef="PDD1ALPJSSN1">339217638</bd-i:AdvanceLeviesPreJoiningSubsidiaryIdentificationNumber>
+  <bd-i:AdvanceLeviesPreJoiningSubsidiaryFinancialYearStartDate contextRef="PDD1ALPJSSN1">2023-12-12</bd-i:AdvanceLeviesPreJoiningSubsidiaryFinancialYearStartDate>
+  <bd-i:AdvanceLeviesPreJoiningSubsidiaryFinancialYearEndDate contextRef="PDD1ALPJSSN1">2023-12-12</bd-i:AdvanceLeviesPreJoiningSubsidiaryFinancialYearEndDate>
+  <bd-i:AdvanceLeviesPreJoiningSubsidiaryBalance contextRef="PDD1ALPJSSN1" decimals="INF" unitRef="EUR">1773752</bd-i:AdvanceLeviesPreJoiningSubsidiaryBalance>
+  <bd-i:AdvanceLeviesRemovalSubsidiaryIdentificationNumber contextRef="PDD1ALRSSN1">169170898</bd-i:AdvanceLeviesRemovalSubsidiaryIdentificationNumber>
+  <bd-i:AdvanceLeviesRemovalSubsidiaryFinancialYearStartDate contextRef="PDD1ALRSSN1">2023-12-12</bd-i:AdvanceLeviesRemovalSubsidiaryFinancialYearStartDate>
+  <bd-i:AdvanceLeviesRemovalSubsidiaryFinancialYearEndDate contextRef="PDD1ALRSSN1">2023-12-12</bd-i:AdvanceLeviesRemovalSubsidiaryFinancialYearEndDate>
+  <bd-i:AdvanceLeviesRemovalSubsidiaryBalance contextRef="PDD1ALRSSN1" decimals="INF" unitRef="EUR">1773757</bd-i:AdvanceLeviesRemovalSubsidiaryBalance>
+  <bd-i:InvestmentFundReInvestmentReserveFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">512358</bd-i:InvestmentFundReInvestmentReserveFiscal>
+  <bd-i:InvestmentFundRoundOffReserveFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">512361</bd-i:InvestmentFundRoundOffReserveFiscal>
+  <bd-i:InsuranceCalamityReserve contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520525</bd-i:InsuranceCalamityReserve>
+  <bd-i:AssetsTotalAmountFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119064</bd-i:AssetsTotalAmountFiscal>
+  <bd-i:IntangibleFixedAssetsTotalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119067</bd-i:IntangibleFixedAssetsTotalFiscal>
+  <bd-i:GoodwillFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119091</bd-i:GoodwillFiscal>
+  <bd-i:GoodwillPurchaseCostsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119092</bd-i:GoodwillPurchaseCostsFiscal>
+  <bd-i:IntangibleFixedAssetsOtherFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119105</bd-i:IntangibleFixedAssetsOtherFiscal>
+  <bd-i:IntangibleFixedAssetsOtherPurchaseOrProductionCostsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119106</bd-i:IntangibleFixedAssetsOtherPurchaseOrProductionCostsFiscal>
+  <bd-i:TangibleFixedAssetsFiscalTotal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119112</bd-i:TangibleFixedAssetsFiscalTotal>
+  <bd-i:BuildingsAndLandFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520514</bd-i:BuildingsAndLandFiscal>
+  <bd-i:EnvironmentalBusinessAssetsPurchaseCostsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">507424</bd-i:EnvironmentalBusinessAssetsPurchaseCostsFiscal>
+  <bd-i:EnvironmentalBusinessAssetsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">507425</bd-i:EnvironmentalBusinessAssetsFiscal>
+  <bd-i:EnvironmentalBusinessAssetsResidualValueFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">507426</bd-i:EnvironmentalBusinessAssetsResidualValueFiscal>
+  <bd-i:BuildingsPurchaseCostsWithoutDepreciationFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">507438</bd-i:BuildingsPurchaseCostsWithoutDepreciationFiscal>
+  <bd-i:BuildingsWithoutDepreciationFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">507439</bd-i:BuildingsWithoutDepreciationFiscal>
+  <bd-i:CompanyBuildingPurchaseOrProductionCostsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">1764460</bd-i:CompanyBuildingPurchaseOrProductionCostsFiscal>
+  <bd-i:CompanyBuildingSoilValueFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">1764463</bd-i:CompanyBuildingSoilValueFiscal>
+  <bd-i:CompanyBuildingResidualValueFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">1764462</bd-i:CompanyBuildingResidualValueFiscal>
+  <bd-i:CompanyBuildingsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">1764461</bd-i:CompanyBuildingsFiscal>
+  <bd-i:CompanySitesPurchaseCostsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119123</bd-i:CompanySitesPurchaseCostsFiscal>
+  <bd-i:CompanySitesFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119122</bd-i:CompanySitesFiscal>
+  <bd-i:CompanySitesResidualValueFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">507412</bd-i:CompanySitesResidualValueFiscal>
+  <bd-i:MachinesAndInstallationsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119129</bd-i:MachinesAndInstallationsFiscal>
+  <bd-i:MachineryPurchaseCostsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119130</bd-i:MachineryPurchaseCostsFiscal>
+  <bd-i:MachineryResidualValueFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">507413</bd-i:MachineryResidualValueFiscal>
+  <bd-i:FixedAssetsOtherFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520515</bd-i:FixedAssetsOtherFiscal>
+  <bd-i:FixedAssetsOtherPurchaseCostsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520516</bd-i:FixedAssetsOtherPurchaseCostsFiscal>
+  <bd-i:FixedAssetsOtherResidualValueFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520517</bd-i:FixedAssetsOtherResidualValueFiscal>
+  <bd-i:FinancialFixedAssetsTotalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119164</bd-i:FinancialFixedAssetsTotalFiscal>
+  <bd-i:ParticipatingInterests contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520510</bd-i:ParticipatingInterests>
+  <bd-i:LongTermReceivablesGroupCompaniesFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520512</bd-i:LongTermReceivablesGroupCompaniesFiscal>
+  <bd-i:LongTermReceivablesGroupCompaniesNominal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520520</bd-i:LongTermReceivablesGroupCompaniesNominal>
+  <bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520513</bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:LongTermReceivablesParticipatingInterestCompaniesNominal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520521</bd-i:LongTermReceivablesParticipatingInterestCompaniesNominal>
+  <bd-i:FinancialFixedAssetsOtherFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119197</bd-i:FinancialFixedAssetsOtherFiscal>
+  <bd-i:FinancialFixedAssetsOtherTaxNominalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119198</bd-i:FinancialFixedAssetsOtherTaxNominalFiscal>
+  <bd-i:StockTotalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119202</bd-i:StockTotalFiscal>
+  <bd-i:StockExcludingWorkInProgress contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520509</bd-i:StockExcludingWorkInProgress>
+  <bd-i:WorkInProgressFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119211</bd-i:WorkInProgressFiscal>
+  <bd-i:ReceivablesTotalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119229</bd-i:ReceivablesTotalFiscal>
+  <bd-i:TradeAccountsReceivableFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119232</bd-i:TradeAccountsReceivableFiscal>
+  <bd-i:TradeReceivablesNominal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119233</bd-i:TradeReceivablesNominal>
+  <bd-i:ValueAddedTaxReceivablesFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119242</bd-i:ValueAddedTaxReceivablesFiscal>
+  <bd-i:ShortTermReceivablesGroupCompaniesFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520505</bd-i:ShortTermReceivablesGroupCompaniesFiscal>
+  <bd-i:ShortTermReceivablesGroupCompaniesNominal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520518</bd-i:ShortTermReceivablesGroupCompaniesNominal>
+  <bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520506</bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:ShortTermReceivablesParticipatingInterestCompaniesNominal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520519</bd-i:ShortTermReceivablesParticipatingInterestCompaniesNominal>
+  <bd-i:ReceivablesOtherFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119271</bd-i:ReceivablesOtherFiscal>
+  <bd-i:SecuritiesFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119281</bd-i:SecuritiesFiscal>
+  <bd-i:LiquidAssetsTotalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119286</bd-i:LiquidAssetsTotalFiscal>
+  <bd-i:LiabilitiesTotalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119299</bd-i:LiabilitiesTotalFiscal>
+  <bd-i:EquityCapitalBusinessAssetsTotalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119302</bd-i:EquityCapitalBusinessAssetsTotalFiscal>
+  <bd-i:PaidCalledUpCapitalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119308</bd-i:PaidCalledUpCapitalFiscal>
+  <bd-i:InformalCapitalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119311</bd-i:InformalCapitalFiscal>
+  <bd-i:SharePremiumFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119315</bd-i:SharePremiumFiscal>
+  <bd-i:RetainedProfitsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119325</bd-i:RetainedProfitsFiscal>
+  <bd-i:EqualizationReserveCostsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119328</bd-i:EqualizationReserveCostsFiscal>
+  <bd-i:ReinvestmentReserveFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119337</bd-i:ReinvestmentReserveFiscal>
+  <bd-i:CompartmentReserveTaxed contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">641887</bd-i:CompartmentReserveTaxed>
+  <bd-i:TaxReservesOtherFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119352</bd-i:TaxReservesOtherFiscal>
+  <bd-i:ProvisionsTotalFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119363</bd-i:ProvisionsTotalFiscal>
+  <bd-i:WarrantyProvisionFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119366</bd-i:WarrantyProvisionFiscal>
+  <bd-i:ProvisionAnnuityPensionAndRightOfStanding contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520503</bd-i:ProvisionAnnuityPensionAndRightOfStanding>
+  <bd-i:ProvisionsOtherFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119389</bd-i:ProvisionsOtherFiscal>
+  <bd-i:LongTermDebtsTotal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520496</bd-i:LongTermDebtsTotal>
+  <bd-i:OldAgeObligation contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">1758485</bd-i:OldAgeObligation>
+  <bd-i:ConvertibleLoansFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119403</bd-i:ConvertibleLoansFiscal>
+  <bd-i:BondsFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119407</bd-i:BondsFiscal>
+  <bd-i:LongTermDebtsGroupCompanies contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520493</bd-i:LongTermDebtsGroupCompanies>
+  <bd-i:LongTermDebtsParticipatingInterestCompanies contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520494</bd-i:LongTermDebtsParticipatingInterestCompanies>
+  <bd-i:PayablesCreditInstitutionFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119411</bd-i:PayablesCreditInstitutionFiscal>
+  <bd-i:LongTermDebtsOther contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520495</bd-i:LongTermDebtsOther>
+  <bd-i:ShortTermDebtsTotal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520501</bd-i:ShortTermDebtsTotal>
+  <bd-i:AccountsPayableSuppliersTradeCreditors contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119415</bd-i:AccountsPayableSuppliersTradeCreditors>
+  <bd-i:ValueAddedTaxPayablesFiscal contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">119443</bd-i:ValueAddedTaxPayablesFiscal>
+  <bd-i:ValueAddedTaxPayableOrReceivablePartThisFinancialyear contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">516296</bd-i:ValueAddedTaxPayableOrReceivablePartThisFinancialyear>
+  <bd-i:ValueAddedTaxPayableOrReceivablePartPreviousFinancialyear contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">516297</bd-i:ValueAddedTaxPayableOrReceivablePartPreviousFinancialyear>
+  <bd-i:ValueAddedTaxPayableOrReceivablePartPrecedingPreviousFinancialyear contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">516298</bd-i:ValueAddedTaxPayableOrReceivablePartPrecedingPreviousFinancialyear>
+  <bd-i:WageTaxDebt contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520497</bd-i:WageTaxDebt>
+  <bd-i:ShortTermDebtsGroupCompanies contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520498</bd-i:ShortTermDebtsGroupCompanies>
+  <bd-i:ShortTermDebtsParticipatingInterestCompanies contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520499</bd-i:ShortTermDebtsParticipatingInterestCompanies>
+  <bd-i:ShortTermDebtsOther contextRef="PDD1TDE1" decimals="INF" unitRef="EUR">520500</bd-i:ShortTermDebtsOther>
+  <bd-i:InvestmentFundReInvestmentReserveFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">512358</bd-i:InvestmentFundReInvestmentReserveFiscal>
+  <bd-i:InvestmentFundRoundOffReserveFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">512361</bd-i:InvestmentFundRoundOffReserveFiscal>
+  <bd-i:InsuranceCalamityReserve contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520525</bd-i:InsuranceCalamityReserve>
+  <bd-i:AssetsTotalAmountFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119064</bd-i:AssetsTotalAmountFiscal>
+  <bd-i:IntangibleFixedAssetsTotalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119067</bd-i:IntangibleFixedAssetsTotalFiscal>
+  <bd-i:GoodwillFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119091</bd-i:GoodwillFiscal>
+  <bd-i:IntangibleFixedAssetsOtherFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119105</bd-i:IntangibleFixedAssetsOtherFiscal>
+  <bd-i:TangibleFixedAssetsFiscalTotal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119112</bd-i:TangibleFixedAssetsFiscalTotal>
+  <bd-i:BuildingsAndLandFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520514</bd-i:BuildingsAndLandFiscal>
+  <bd-i:MachinesAndInstallationsFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119129</bd-i:MachinesAndInstallationsFiscal>
+  <bd-i:FixedAssetsOtherFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520515</bd-i:FixedAssetsOtherFiscal>
+  <bd-i:FinancialFixedAssetsTotalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119164</bd-i:FinancialFixedAssetsTotalFiscal>
+  <bd-i:ParticipatingInterests contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520510</bd-i:ParticipatingInterests>
+  <bd-i:LongTermReceivablesGroupCompaniesFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520512</bd-i:LongTermReceivablesGroupCompaniesFiscal>
+  <bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520513</bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:FinancialFixedAssetsOtherFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119197</bd-i:FinancialFixedAssetsOtherFiscal>
+  <bd-i:StockTotalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119202</bd-i:StockTotalFiscal>
+  <bd-i:StockExcludingWorkInProgress contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520509</bd-i:StockExcludingWorkInProgress>
+  <bd-i:WorkInProgressFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119211</bd-i:WorkInProgressFiscal>
+  <bd-i:ReceivablesTotalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119229</bd-i:ReceivablesTotalFiscal>
+  <bd-i:TradeAccountsReceivableFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119232</bd-i:TradeAccountsReceivableFiscal>
+  <bd-i:ValueAddedTaxReceivablesFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119242</bd-i:ValueAddedTaxReceivablesFiscal>
+  <bd-i:ShortTermReceivablesGroupCompaniesFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520505</bd-i:ShortTermReceivablesGroupCompaniesFiscal>
+  <bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520506</bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:ReceivablesOtherFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119271</bd-i:ReceivablesOtherFiscal>
+  <bd-i:SecuritiesFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119281</bd-i:SecuritiesFiscal>
+  <bd-i:LiquidAssetsTotalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119286</bd-i:LiquidAssetsTotalFiscal>
+  <bd-i:LiabilitiesTotalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119299</bd-i:LiabilitiesTotalFiscal>
+  <bd-i:EquityCapitalBusinessAssetsTotalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119302</bd-i:EquityCapitalBusinessAssetsTotalFiscal>
+  <bd-i:PaidCalledUpCapitalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119308</bd-i:PaidCalledUpCapitalFiscal>
+  <bd-i:InformalCapitalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119311</bd-i:InformalCapitalFiscal>
+  <bd-i:SharePremiumFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119315</bd-i:SharePremiumFiscal>
+  <bd-i:RetainedProfitsFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119325</bd-i:RetainedProfitsFiscal>
+  <bd-i:EqualizationReserveCostsFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119328</bd-i:EqualizationReserveCostsFiscal>
+  <bd-i:ReinvestmentReserveFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119337</bd-i:ReinvestmentReserveFiscal>
+  <bd-i:CompartmentReserveTaxed contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">641887</bd-i:CompartmentReserveTaxed>
+  <bd-i:TaxReservesOtherFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119352</bd-i:TaxReservesOtherFiscal>
+  <bd-i:ProvisionsTotalFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119363</bd-i:ProvisionsTotalFiscal>
+  <bd-i:WarrantyProvisionFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119366</bd-i:WarrantyProvisionFiscal>
+  <bd-i:ProvisionAnnuityPensionAndRightOfStanding contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520503</bd-i:ProvisionAnnuityPensionAndRightOfStanding>
+  <bd-i:ProvisionsOtherFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119389</bd-i:ProvisionsOtherFiscal>
+  <bd-i:LongTermDebtsTotal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520496</bd-i:LongTermDebtsTotal>
+  <bd-i:OldAgeObligation contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">1758485</bd-i:OldAgeObligation>
+  <bd-i:ConvertibleLoansFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119403</bd-i:ConvertibleLoansFiscal>
+  <bd-i:BondsFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119407</bd-i:BondsFiscal>
+  <bd-i:LongTermDebtsGroupCompanies contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520493</bd-i:LongTermDebtsGroupCompanies>
+  <bd-i:LongTermDebtsParticipatingInterestCompanies contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520494</bd-i:LongTermDebtsParticipatingInterestCompanies>
+  <bd-i:PayablesCreditInstitutionFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119411</bd-i:PayablesCreditInstitutionFiscal>
+  <bd-i:LongTermDebtsOther contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520495</bd-i:LongTermDebtsOther>
+  <bd-i:ShortTermDebtsTotal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520501</bd-i:ShortTermDebtsTotal>
+  <bd-i:AccountsPayableSuppliersTradeCreditors contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119415</bd-i:AccountsPayableSuppliersTradeCreditors>
+  <bd-i:ValueAddedTaxPayablesFiscal contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">119443</bd-i:ValueAddedTaxPayablesFiscal>
+  <bd-i:WageTaxDebt contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520497</bd-i:WageTaxDebt>
+  <bd-i:ShortTermDebtsGroupCompanies contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520498</bd-i:ShortTermDebtsGroupCompanies>
+  <bd-i:ShortTermDebtsParticipatingInterestCompanies contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520499</bd-i:ShortTermDebtsParticipatingInterestCompanies>
+  <bd-i:ShortTermDebtsOther contextRef="PDD1TDB1" decimals="INF" unitRef="EUR">520500</bd-i:ShortTermDebtsOther>
+  <bd-i:BusinessAssetEnvironmentalEnergyInvestmentDescription contextRef="PDD1EEINNM123456789">118553</bd-i:BusinessAssetEnvironmentalEnergyInvestmentDescription>
+  <bd-i:BusinessAssetInvestmentAmount contextRef="PDD1EEINNM123456789" decimals="INF" unitRef="EUR">1772115</bd-i:BusinessAssetInvestmentAmount>
+  <bd-i:BusinessAssetMaximumInvestmentAmount contextRef="PDD1EEINNM123456789" decimals="INF" unitRef="EUR">118556</bd-i:BusinessAssetMaximumInvestmentAmount>
+  <bd-i:BusinessAssetEnvironmentalEnergyInvestmentPercentage contextRef="PDD1EEINNM123456789" decimals="INF" unitRef="pure">5.76</bd-i:BusinessAssetEnvironmentalEnergyInvestmentPercentage>
+  <bd-i:BusinessAssetEnvironmentalEnergyInvestmentAllowancePerInvestmentAmount contextRef="PDD1EEINNM123456789" decimals="INF" unitRef="EUR">118567</bd-i:BusinessAssetEnvironmentalEnergyInvestmentAllowancePerInvestmentAmount>
+  <bd-i:BusinessAssetEnvironmentalEnergyInvestmentInitialStartingDate contextRef="PDD1EEINNM123456789">2023-12-12</bd-i:BusinessAssetEnvironmentalEnergyInvestmentInitialStartingDate>
+  <bd-i:BusinessAssetEnvironmentalEnergyInvestmentPaidThisFinancialYear contextRef="PDD1EEINNM123456789" decimals="INF" unitRef="EUR">118560</bd-i:BusinessAssetEnvironmentalEnergyInvestmentPaidThisFinancialYear>
+  <bd-i:BusinessAssetEnvironmentalEnergyInvestmentAllowanceThisFinancialYear contextRef="PDD1EEINNM123456789" decimals="INF" unitRef="EUR">118569</bd-i:BusinessAssetEnvironmentalEnergyInvestmentAllowanceThisFinancialYear>
+  <bd-i:ParticipatingInterestIdentificationNumber contextRef="PDD1PINnaamvandedeelneming">855257165</bd-i:ParticipatingInterestIdentificationNumber>
+  <nl-cd:StreetNameNL contextRef="PDD1PINnaamvandedeelneming">1751953</nl-cd:StreetNameNL>
+  <nl-cd:HouseNumberNL contextRef="PDD1PINnaamvandedeelneming">6</nl-cd:HouseNumberNL>
+  <nl-cd:HouseLetterNL contextRef="PDD1PINnaamvandedeelneming">S</nl-cd:HouseLetterNL>
+  <nl-cd:HouseNumberAddition contextRef="PDD1PINnaamvandedeelneming">1458</nl-cd:HouseNumberAddition>
+  <nl-cd:PostalCodeNL contextRef="PDD1PINnaamvandedeelneming">6548NF</nl-cd:PostalCodeNL>
+  <nl-cd:PlaceOfResidenceNL contextRef="PDD1PINnaamvandedeelneming">507232</nl-cd:PlaceOfResidenceNL>
+  <bd-i:ParticipatingInterestPercentageInterest contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="pure">5.76</bd-i:ParticipatingInterestPercentageInterest>
+  <bd-i:InterestParticipatingInterestNominalValue contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507235</bd-i:InterestParticipatingInterestNominalValue>
+  <bd-i:ParticipatingInterestSacrificedAmount contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507237</bd-i:ParticipatingInterestSacrificedAmount>
+  <bd-i:SheetValuationParticipatingInterestBalance contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507238</bd-i:SheetValuationParticipatingInterestBalance>
+  <bd-i:ParticipatingInterestBenefits contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507239</bd-i:ParticipatingInterestBenefits>
+  <bd-i:ParticipatingInterestReceivableAmount contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507240</bd-i:ParticipatingInterestReceivableAmount>
+  <bd-i:InterestReceivedFromParticipatingInterest contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">520464</bd-i:InterestReceivedFromParticipatingInterest>
+  <bd-i:ParticipatingInterestPayableAmount contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507242</bd-i:ParticipatingInterestPayableAmount>
+  <bd-i:InterestPaidToParticipatingInterest contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">520465</bd-i:InterestPaidToParticipatingInterest>
+  <bd-i:ParticipatingInterestJoiningOrRemovalTaxEntityExists contextRef="PDD1PINnaamvandedeelneming">false</bd-i:ParticipatingInterestJoiningOrRemovalTaxEntityExists>
+  <bd-i:ParticipatingInterestObtainmentEnlargementExists contextRef="PDD1PINnaamvandedeelneming">false</bd-i:ParticipatingInterestObtainmentEnlargementExists>
+  <bd-i:ParticipatingInterestAlienationDiminutionExists contextRef="PDD1PINnaamvandedeelneming">false</bd-i:ParticipatingInterestAlienationDiminutionExists>
+  <bd-i:ParticipatingInterestLiquidationExists contextRef="PDD1PINnaamvandedeelneming">true</bd-i:ParticipatingInterestLiquidationExists>
+  <bd-i:ParticipatingInterestApplicationValuationInstructionArticle13aApplied contextRef="PDD1PINnaamvandedeelneming">true</bd-i:ParticipatingInterestApplicationValuationInstructionArticle13aApplied>
+  <bd-i:ParticipatingInterestQualificationAsNotQualified contextRef="PDD1PINnaamvandedeelneming">true</bd-i:ParticipatingInterestQualificationAsNotQualified>
+  <bd-i:ParticipatingInterestHiddenDividendReceived contextRef="PDD1PINnaamvandedeelneming">false</bd-i:ParticipatingInterestHiddenDividendReceived>
+  <bd-i:TaxEntityJoiningDate contextRef="PDD1PINnaamvandedeelneming">2023-12-12</bd-i:TaxEntityJoiningDate>
+  <bd-i:TaxEntityRemovalDate contextRef="PDD1PINnaamvandedeelneming">2023-12-12</bd-i:TaxEntityRemovalDate>
+  <bd-i:ParticipatingInterestObtainmentEnlargementPercentage contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="pure">5.76</bd-i:ParticipatingInterestObtainmentEnlargementPercentage>
+  <bd-i:ParticipatingInterestObtainmentEnlargementNominalValue contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507253</bd-i:ParticipatingInterestObtainmentEnlargementNominalValue>
+  <bd-i:ParticipatingInterestObtainmentEnlargementSacrificedAmount contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507254</bd-i:ParticipatingInterestObtainmentEnlargementSacrificedAmount>
+  <bd-i:ParticipatingInterestObtainedAffiliatedPerson contextRef="PDD1PINnaamvandedeelneming">true</bd-i:ParticipatingInterestObtainedAffiliatedPerson>
+  <bd-i:ParticipatingInterestObtainedGrossBenefits contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">1751832</bd-i:ParticipatingInterestObtainedGrossBenefits>
+  <bd-i:ParticipatingInterestObtainmentEnlargementCosts contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">1751833</bd-i:ParticipatingInterestObtainmentEnlargementCosts>
+  <bd-i:ParticipatingInterestAlienationDiminutionPercentage contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="pure">5.76</bd-i:ParticipatingInterestAlienationDiminutionPercentage>
+  <bd-i:ParticipatingInterestAlienationDiminutionNominalValue contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507257</bd-i:ParticipatingInterestAlienationDiminutionNominalValue>
+  <bd-i:ParticipatingInterestAlienationDiminutionRevenue contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507258</bd-i:ParticipatingInterestAlienationDiminutionRevenue>
+  <bd-i:ParticipatingInterestAlienationAffiliatedPerson contextRef="PDD1PINnaamvandedeelneming">true</bd-i:ParticipatingInterestAlienationAffiliatedPerson>
+  <bd-i:ParticipatingInterestAlienationGrossBenefits contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">1751835</bd-i:ParticipatingInterestAlienationGrossBenefits>
+  <bd-i:ParticipatingInterestAlienationCosts contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">1751836</bd-i:ParticipatingInterestAlienationCosts>
+  <bd-i:InterestsWithParticipatingInterestSettlementDate contextRef="PDD1PINnaamvandedeelneming">2023-12-12</bd-i:InterestsWithParticipatingInterestSettlementDate>
+  <bd-i:ParticipatingInterestLiquidationLoss contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507261</bd-i:ParticipatingInterestLiquidationLoss>
+  <bd-i:ParticipatingInterestEconomicValue contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507262</bd-i:ParticipatingInterestEconomicValue>
+  <bd-i:ParticipatingInterestPercentageFallenBelowTwentyFivePercent contextRef="PDD1PINnaamvandedeelneming">true</bd-i:ParticipatingInterestPercentageFallenBelowTwentyFivePercent>
+  <bd-i:ParticipatingInterestValueAtTimeOfShareChangeToBelowTwentyFivePercent contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507264</bd-i:ParticipatingInterestValueAtTimeOfShareChangeToBelowTwentyFivePercent>
+  <bd-i:ParticipatingInterestEngrossmentBenefit contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">507265</bd-i:ParticipatingInterestEngrossmentBenefit>
+  <bd-i:ParticipatingInterestCostsConsideredInDeterminationOfProfits contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">1764552</bd-i:ParticipatingInterestCostsConsideredInDeterminationOfProfits>
+  <bd-i:ParticipatingInterestEuropeanUnitProfitPaymentPartBenefit contextRef="PDD1PINnaamvandedeelneming">false</bd-i:ParticipatingInterestEuropeanUnitProfitPaymentPartBenefit>
+  <bd-i:ParticipatingInterestEngrossmentAndSetoffWithEffectiveTaxExists contextRef="PDD1PINnaamvandedeelneming">false</bd-i:ParticipatingInterestEngrossmentAndSetoffWithEffectiveTaxExists>
+  <bd-i:ParticipatingInterestProfitTaxOnProfitShareCharged contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">1764553</bd-i:ParticipatingInterestProfitTaxOnProfitShareCharged>
+  <bd-i:ParticipatingInterestDifferentSetoffWithAlreadyTaxedBenefitExists contextRef="PDD1PINnaamvandedeelneming">true</bd-i:ParticipatingInterestDifferentSetoffWithAlreadyTaxedBenefitExists>
+  <bd-i:ParticipatingInterestProfitTaxChargeOnBenefitTaxedPreviousYear contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">1764554</bd-i:ParticipatingInterestProfitTaxChargeOnBenefitTaxedPreviousYear>
+  <bd-i:DividendHidden contextRef="PDD1PINnaamvandedeelneming" decimals="INF" unitRef="EUR">1751813</bd-i:DividendHidden>
+  <bd-i:DividendHiddenOpinionDescription contextRef="PDD1PINnaamvandedeelneming">1751814</bd-i:DividendHiddenOpinionDescription>
+  <bd-i:DividendHiddenFinalParentCompanyName contextRef="PDD1PINnaamvandedeelneming">1751823</bd-i:DividendHiddenFinalParentCompanyName>
+  <bd-i:ParentCompanyHouseLetterNL contextRef="PDD1PINnaamvandedeelneming">X</bd-i:ParentCompanyHouseLetterNL>
+  <bd-i:ParentCompanyStreetNameNL contextRef="PDD1PINnaamvandedeelneming">1751824</bd-i:ParentCompanyStreetNameNL>
+  <bd-i:ParentCompanyHouseNumberAbroad contextRef="PDD1PINnaamvandedeelneming">1751824</bd-i:ParentCompanyHouseNumberAbroad>
+  <bd-i:ParentCompanyPostalCodeNL contextRef="PDD1PINnaamvandedeelneming">6548NF</bd-i:ParentCompanyPostalCodeNL>
+  <bd-i:ParentCompanyHouseNumberNL contextRef="PDD1PINnaamvandedeelneming">2</bd-i:ParentCompanyHouseNumberNL>
+  <bd-i:ParentCompanyHouseNumberAddition contextRef="PDD1PINnaamvandedeelneming">1458</bd-i:ParentCompanyHouseNumberAddition>
+  <bd-i:ParentCompanyPlaceOfResidenceNL contextRef="PDD1PINnaamvandedeelneming">1751825</bd-i:ParentCompanyPlaceOfResidenceNL>
+  <bd-i:ParticipatingInterestBenefitNotNoticedDirectly contextRef="PDD1PINnaamvandedeelneming">false</bd-i:ParticipatingInterestBenefitNotNoticedDirectly>
+  <nl-cd:StreetNameNL contextRef="PDD1BNNLPNnaamrechtspersoonvoordeelontgaan">1751818</nl-cd:StreetNameNL>
+  <nl-cd:HouseNumberNL contextRef="PDD1BNNLPNnaamrechtspersoonvoordeelontgaan">45</nl-cd:HouseNumberNL>
+  <nl-cd:HouseLetterNL contextRef="PDD1BNNLPNnaamrechtspersoonvoordeelontgaan">N</nl-cd:HouseLetterNL>
+  <nl-cd:HouseNumberAddition contextRef="PDD1BNNLPNnaamrechtspersoonvoordeelontgaan">1458</nl-cd:HouseNumberAddition>
+  <nl-cd:PostalCodeNL contextRef="PDD1BNNLPNnaamrechtspersoonvoordeelontgaan">6548NF</nl-cd:PostalCodeNL>
+  <nl-cd:PlaceOfResidenceNL contextRef="PDD1BNNLPNnaamrechtspersoonvoordeelontgaan">1751819</nl-cd:PlaceOfResidenceNL>
+  <nl-cd:StreetNameNL contextRef="PDD1SSN1">512376</nl-cd:StreetNameNL>
+  <nl-cd:HouseNumberNL contextRef="PDD1SSN1">8</nl-cd:HouseNumberNL>
+  <nl-cd:HouseLetterNL contextRef="PDD1SSN1">R</nl-cd:HouseLetterNL>
+  <nl-cd:HouseNumberAddition contextRef="PDD1SSN1">1458</nl-cd:HouseNumberAddition>
+  <nl-cd:PostalCodeNL contextRef="PDD1SSN1">6548NF</nl-cd:PostalCodeNL>
+  <nl-cd:PlaceOfResidenceNL contextRef="PDD1SSN1">118771</nl-cd:PlaceOfResidenceNL>
+  <bd-i:ParentCompanyHouseLetterNL contextRef="PDD1SSN1">Q</bd-i:ParentCompanyHouseLetterNL>
+  <bd-i:ParentCompanyStreetNameNL contextRef="PDD1SSN1">1751828</bd-i:ParentCompanyStreetNameNL>
+  <bd-i:ParentCompanyHouseNumberAbroad contextRef="PDD1SSN1">1751828</bd-i:ParentCompanyHouseNumberAbroad>
+  <bd-i:ParentCompanyPostalCodeNL contextRef="PDD1SSN1">6548NF</bd-i:ParentCompanyPostalCodeNL>
+  <bd-i:ParentCompanyHouseNumberNL contextRef="PDD1SSN1">13</bd-i:ParentCompanyHouseNumberNL>
+  <bd-i:ParentCompanyHouseNumberAddition contextRef="PDD1SSN1">1458</bd-i:ParentCompanyHouseNumberAddition>
+  <bd-i:ParentCompanyPlaceOfResidenceNL contextRef="PDD1SSN1">1751829</bd-i:ParentCompanyPlaceOfResidenceNL>
+  <bd-i:ShareholderDirectorLargeShareholderIdentificationNumber contextRef="PDD1SSN1">281601321</bd-i:ShareholderDirectorLargeShareholderIdentificationNumber>
+  <bd-i:ShareholderName contextRef="PDD1SSN1">118769</bd-i:ShareholderName>
+  <bd-i:ShareholderIssuedCapitalPercentage contextRef="PDD1SSN1" decimals="INF" unitRef="pure">5.76</bd-i:ShareholderIssuedCapitalPercentage>
+  <bd-i:ShareholderDirectorLargeShareholderDividendSubjectToDividendTax contextRef="PDD1SSN1" decimals="INF" unitRef="EUR">1762196</bd-i:ShareholderDirectorLargeShareholderDividendSubjectToDividendTax>
+  <bd-i:ShareholderInformalCapitalThroughOrByThisShareholder contextRef="PDD1SSN1">false</bd-i:ShareholderInformalCapitalThroughOrByThisShareholder>
+  <bd-i:ShareholderInformalCapitalSizeThroughOrByThisShareholder contextRef="PDD1SSN1" decimals="INF" unitRef="EUR">1751804</bd-i:ShareholderInformalCapitalSizeThroughOrByThisShareholder>
+  <bd-i:ShareholderInformalCapitalOpinionDescription contextRef="PDD1SSN1">1751805</bd-i:ShareholderInformalCapitalOpinionDescription>
+  <bd-i:ShareholderInformalCapitalFinalParentCompanyName contextRef="PDD1SSN1">1751827</bd-i:ShareholderInformalCapitalFinalParentCompanyName>
+  <bd-i:ShareholderDirectShareholderBenefiting contextRef="PDD1SSN1">false</bd-i:ShareholderDirectShareholderBenefiting>
+  <bd-i:ShareholderOrdinarySharesNominalValue contextRef="PDD1TDE1SSN1" decimals="INF" unitRef="EUR">118772</bd-i:ShareholderOrdinarySharesNominalValue>
+  <bd-i:ShareholderPrefenceSharesNominalValue contextRef="PDD1TDE1SSN1" decimals="INF" unitRef="EUR">635990</bd-i:ShareholderPrefenceSharesNominalValue>
+  <bd-i:ShareholderPrioritySharesNominalValue contextRef="PDD1TDE1SSN1" decimals="INF" unitRef="EUR">635978</bd-i:ShareholderPrioritySharesNominalValue>
+  <bd-i:ShareholderClaimTaxpayerOnShareholder contextRef="PDD1TDE1SSN1" decimals="INF" unitRef="EUR">118780</bd-i:ShareholderClaimTaxpayerOnShareholder>
+  <bd-i:ShareholderInterestReceived contextRef="PDD1TDE1SSN1" decimals="INF" unitRef="EUR">520462</bd-i:ShareholderInterestReceived>
+  <bd-i:ShareholderTaxpayerDebtToShareholder contextRef="PDD1TDE1SSN1" decimals="INF" unitRef="EUR">118782</bd-i:ShareholderTaxpayerDebtToShareholder>
+  <bd-i:ShareholderInterestPaid contextRef="PDD1TDE1SSN1" decimals="INF" unitRef="EUR">520463</bd-i:ShareholderInterestPaid>
+  <nl-cd:StreetNameNL contextRef="PDD1SBLPCNnaamrechtspersoondiebevoordelinggedaan">1751808</nl-cd:StreetNameNL>
+  <nl-cd:HouseNumberNL contextRef="PDD1SBLPCNnaamrechtspersoondiebevoordelinggedaan">89</nl-cd:HouseNumberNL>
+  <nl-cd:HouseLetterNL contextRef="PDD1SBLPCNnaamrechtspersoondiebevoordelinggedaan">V</nl-cd:HouseLetterNL>
+  <nl-cd:HouseNumberAddition contextRef="PDD1SBLPCNnaamrechtspersoondiebevoordelinggedaan">1458</nl-cd:HouseNumberAddition>
+  <nl-cd:PostalCodeNL contextRef="PDD1SBLPCNnaamrechtspersoondiebevoordelinggedaan">6548NF</nl-cd:PostalCodeNL>
+  <nl-cd:PlaceOfResidenceNL contextRef="PDD1SBLPCNnaamrechtspersoondiebevoordelinggedaan">1751809</nl-cd:PlaceOfResidenceNL>
+  <nl-cd:StreetNameNL contextRef="PDD1NDCNnaamonderneminginNederlandgedreven">1762236</nl-cd:StreetNameNL>
+  <nl-cd:HouseNumberNL contextRef="PDD1NDCNnaamonderneminginNederlandgedreven">32</nl-cd:HouseNumberNL>
+  <nl-cd:HouseLetterNL contextRef="PDD1NDCNnaamonderneminginNederlandgedreven">P</nl-cd:HouseLetterNL>
+  <nl-cd:HouseNumberAddition contextRef="PDD1NDCNnaamonderneminginNederlandgedreven">1458</nl-cd:HouseNumberAddition>
+  <nl-cd:PostalCodeNL contextRef="PDD1NDCNnaamonderneminginNederlandgedreven">6548NF</nl-cd:PostalCodeNL>
+  <nl-cd:PlaceOfResidenceNL contextRef="PDD1NDCNnaamonderneminginNederlandgedreven">1762240</nl-cd:PlaceOfResidenceNL>
+  <bd-i:NetherlandsDrivenCompanyActualActivitiesDescription contextRef="PDD1NDCNnaamonderneminginNederlandgedreven">1762250</bd-i:NetherlandsDrivenCompanyActualActivitiesDescription>
+  <nl-cd:StreetNameNL contextRef="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang">1762242</nl-cd:StreetNameNL>
+  <nl-cd:HouseNumberNL contextRef="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang">94</nl-cd:HouseNumberNL>
+  <nl-cd:HouseLetterNL contextRef="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang">U</nl-cd:HouseLetterNL>
+  <nl-cd:HouseNumberAddition contextRef="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang">1458</nl-cd:HouseNumberAddition>
+  <nl-cd:PostalCodeNL contextRef="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang">6548NF</nl-cd:PostalCodeNL>
+  <nl-cd:PlaceOfResidenceNL contextRef="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang">1762246</nl-cd:PlaceOfResidenceNL>
+  <bd-i:SubstantialInterestInNetherlandsPartnershipTypeOfShares contextRef="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang">1762247</bd-i:SubstantialInterestInNetherlandsPartnershipTypeOfShares>
+  <bd-i:SubstantialInterestInNetherlandsPartnershipNominalValueOfShares contextRef="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang" decimals="INF" unitRef="EUR">1762248</bd-i:SubstantialInterestInNetherlandsPartnershipNominalValueOfShares>
+  <bd-i:SubstantialInterestInNetherlandsPartnershipNumberOfProfitProofs contextRef="PDD1SIINPNnaamvennootschapinNederlandaanmerkelijkbelang" decimals="INF" unitRef="pure">1762249</bd-i:SubstantialInterestInNetherlandsPartnershipNumberOfProfitProofs>
+  <nl-cd:StreetNameNL contextRef="PDD1ESN1">1762258</nl-cd:StreetNameNL>
+  <nl-cd:HouseNumberNL contextRef="PDD1ESN1">46</nl-cd:HouseNumberNL>
+  <nl-cd:HouseLetterNL contextRef="PDD1ESN1">E</nl-cd:HouseLetterNL>
+  <nl-cd:HouseNumberAddition contextRef="PDD1ESN1">1458</nl-cd:HouseNumberAddition>
+  <nl-cd:PostalCodeNL contextRef="PDD1ESN1">6548NF</nl-cd:PostalCodeNL>
+  <nl-cd:PlaceOfResidenceNL contextRef="PDD1ESN1">1762264</nl-cd:PlaceOfResidenceNL>
+  <bd-i:ExecutiveInitials contextRef="PDD1ESN1">1762254</bd-i:ExecutiveInitials>
+  <bd-i:ExecutivePrefix contextRef="PDD1ESN1">1762255</bd-i:ExecutivePrefix>
+  <bd-i:ExecutiveSurname contextRef="PDD1ESN1">1762253</bd-i:ExecutiveSurname>
+  <bd-i:ExecutiveDateOfBirth contextRef="PDD1ESN1">2023-12-12</bd-i:ExecutiveDateOfBirth>
+  <bd-i:ExecutiveIdentificationNumber contextRef="PDD1ESN1">743965286</bd-i:ExecutiveIdentificationNumber>
+  <bd-i:ExecutiveSalaryRoyaltiesIncluded contextRef="PDD1ESN1" decimals="INF" unitRef="EUR">1762266</bd-i:ExecutiveSalaryRoyaltiesIncluded>
+  <bd-i:ExecutiveRoyaltiesPaidThisFinancialYear contextRef="PDD1ESN1" decimals="INF" unitRef="EUR">1762267</bd-i:ExecutiveRoyaltiesPaidThisFinancialYear>
+  <bd-i:ExecutiveRoyaltiesPaymentDate contextRef="PDD1ESN1">2023-12-12</bd-i:ExecutiveRoyaltiesPaymentDate>
+  <bd-i:ExecutiveRoyaltiesFinancialYearSettled contextRef="PDD1ESN1" decimals="INF" unitRef="EUR">1762269</bd-i:ExecutiveRoyaltiesFinancialYearSettled>
+  <bd-i:ExecutiveCarMadeAvailable contextRef="PDD1ESN1">true</bd-i:ExecutiveCarMadeAvailable>
+  <bd-i:ExecutiveCarMadeAvailableCarBrand contextRef="PDD1ESN1">1762271</bd-i:ExecutiveCarMadeAvailableCarBrand>
+  <bd-i:ExecutiveCarMadeAvailableCarType contextRef="PDD1ESN1">1762272</bd-i:ExecutiveCarMadeAvailableCarType>
+  <bd-i:ExecutiveCarMadeAvailableCarCataloguePrice contextRef="PDD1ESN1" decimals="INF" unitRef="EUR">1762273</bd-i:ExecutiveCarMadeAvailableCarCataloguePrice>
+  <bd-i:ExecutiveCarMadeAvailableCarConstructionYear contextRef="PDD1ESN1">2025</bd-i:ExecutiveCarMadeAvailableCarConstructionYear>
+  <bd-i:ExecutiveCarMadeAvailableCarExpensesAllowanceProvided contextRef="PDD1ESN1">true</bd-i:ExecutiveCarMadeAvailableCarExpensesAllowanceProvided>
+  <bd-i:ExecutiveCarMadeAvailableCarExpensesAllowance contextRef="PDD1ESN1" decimals="INF" unitRef="EUR">1762278</bd-i:ExecutiveCarMadeAvailableCarExpensesAllowance>
+  <bd-i:ExecutiveExpensesAllowancesOtherProvided contextRef="PDD1ESN1">true</bd-i:ExecutiveExpensesAllowancesOtherProvided>
+  <bd-i:ExecutiveExpensesAllowancesOther contextRef="PDD1ESN1" decimals="INF" unitRef="EUR">1762277</bd-i:ExecutiveExpensesAllowancesOther>
+  <bd-i:ExecutiveDebtToTaxpayerIndication contextRef="PDD1ESN1">true</bd-i:ExecutiveDebtToTaxpayerIndication>
+  <bd-i:ExecutiveDebtInterestPercentage contextRef="PDD1ESN1" decimals="INF" unitRef="pure">5.76</bd-i:ExecutiveDebtInterestPercentage>
+  <bd-i:ExecutiveDebtInterest contextRef="PDD1ESN1" decimals="INF" unitRef="EUR">1762281</bd-i:ExecutiveDebtInterest>
+  <bd-i:ExecutiveReceivableToTaxpayerIndication contextRef="PDD1ESN1">false</bd-i:ExecutiveReceivableToTaxpayerIndication>
+  <bd-i:ExecutiveReceivableInterestPercentage contextRef="PDD1ESN1" decimals="INF" unitRef="pure">5.76</bd-i:ExecutiveReceivableInterestPercentage>
+  <bd-i:ExecutiveReceivableInterest contextRef="PDD1ESN1" decimals="INF" unitRef="EUR">1762284</bd-i:ExecutiveReceivableInterest>
+  <bd-i:ExecutiveDebtEndFinancialYear contextRef="PDD1TDE1ESN1" decimals="INF" unitRef="EUR">1762285</bd-i:ExecutiveDebtEndFinancialYear>
+  <bd-i:ExecutiveReceivableEndFinancialYear contextRef="PDD1TDE1ESN1" decimals="INF" unitRef="EUR">1762286</bd-i:ExecutiveReceivableEndFinancialYear>
+  <bd-i:AgriculturalActivitiesBusinessName contextRef="PDD1AASN1">623909</bd-i:AgriculturalActivitiesBusinessName>
+  <bd-i:AgriculturalEnterpriseType contextRef="PDD1AASN1">119813</bd-i:AgriculturalEnterpriseType>
+  <bd-i:NationalAgriculturalStandardsDeviationExists contextRef="PDD1AASN1">true</bd-i:NationalAgriculturalStandardsDeviationExists>
+  <bd-i:SoilBelgiumOrGemanyExists contextRef="PDD1AASN1">false</bd-i:SoilBelgiumOrGemanyExists>
+  <bd-i:DisposalLandInConnectionWithAgriculturalActivitiesExists contextRef="PDD1AASN1">false</bd-i:DisposalLandInConnectionWithAgriculturalActivitiesExists>
+  <bd-i:DisposalPropertiesExists contextRef="PDD1AASN1">true</bd-i:DisposalPropertiesExists>
+  <bd-i:DisposalPropertiesFiscalReserveWriteOffExists contextRef="PDD1AASN1">false</bd-i:DisposalPropertiesFiscalReserveWriteOffExists>
+  <bd-i:DisposalLandToFarmerExists contextRef="PDD1AASN1">false</bd-i:DisposalLandToFarmerExists>
+  <bd-i:DemolitionInConnectionWithPurchaseOrDisposalLandToFarmerExists contextRef="PDD1AASN1">true</bd-i:DemolitionInConnectionWithPurchaseOrDisposalLandToFarmerExists>
+  <bd-i:AgrarianNatureManagementSubsidyFiscal contextRef="PDD1AASN1" decimals="INF" unitRef="EUR">119855</bd-i:AgrarianNatureManagementSubsidyFiscal>
+  <bd-i:WorkThirdPartiesFiscal contextRef="PDD1AASN1" decimals="INF" unitRef="EUR">119859</bd-i:WorkThirdPartiesFiscal>
+  <bd-i:CartageFiscal contextRef="PDD1AASN1" decimals="INF" unitRef="EUR">119863</bd-i:CartageFiscal>
+  <bd-i:ProductionRightsDepreciationFiscal contextRef="PDD1AASN1" decimals="INF" unitRef="EUR">119867</bd-i:ProductionRightsDepreciationFiscal>
+  <bd-i:ProductionRightsFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119871</bd-i:ProductionRightsFiscal>
+  <bd-i:ProductionRightsPurchaseOrProductionCostsFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119873</bd-i:ProductionRightsPurchaseOrProductionCostsFiscal>
+  <bd-i:AnimalsFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119881</bd-i:AnimalsFiscal>
+  <bd-i:AnimalsPurchaseOrProductionCostsFiscalAmount contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119882</bd-i:AnimalsPurchaseOrProductionCostsFiscalAmount>
+  <bd-i:AnimalsResidualValueFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">507417</bd-i:AnimalsResidualValueFiscal>
+  <bd-i:PlantsAndSeedsAndStandsFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119887</bd-i:PlantsAndSeedsAndStandsFiscal>
+  <bd-i:PlantsSeedsAndStandsPurchaseOrProductionCostsFiscalAmount contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119888</bd-i:PlantsSeedsAndStandsPurchaseOrProductionCostsFiscalAmount>
+  <bd-i:PlantsAndSeedsAndStandsResidualValueFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">507418</bd-i:PlantsAndSeedsAndStandsResidualValueFiscal>
+  <bd-i:AgriculturalAssetsOtherFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119894</bd-i:AgriculturalAssetsOtherFiscal>
+  <bd-i:AgriculturalAssetsOtherPurchaseOrProductionCostsFiscalAmount contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119895</bd-i:AgriculturalAssetsOtherPurchaseOrProductionCostsFiscalAmount>
+  <bd-i:AgriculturalAssetsOtherResidualValueFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">507419</bd-i:AgriculturalAssetsOtherResidualValueFiscal>
+  <bd-i:StockAnimalsFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119902</bd-i:StockAnimalsFiscal>
+  <bd-i:FlowerBulbsFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119908</bd-i:FlowerBulbsFiscal>
+  <bd-i:MushroomsFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119914</bd-i:MushroomsFiscal>
+  <bd-i:FieldEquipmentFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119920</bd-i:FieldEquipmentFiscal>
+  <bd-i:AgriculturalStockOtherFiscal contextRef="PDD1TDE1AASN1" decimals="INF" unitRef="EUR">119926</bd-i:AgriculturalStockOtherFiscal>
+  <bd-i:ProductionRightsFiscal contextRef="PDD1TDB1AASN1" decimals="INF" unitRef="EUR">119871</bd-i:ProductionRightsFiscal>
+  <bd-i:AnimalsFiscal contextRef="PDD1TDB1AASN1" decimals="INF" unitRef="EUR">119881</bd-i:AnimalsFiscal>
+  <bd-i:PlantsAndSeedsAndStandsFiscal contextRef="PDD1TDB1AASN1" decimals="INF" unitRef="EUR">119887</bd-i:PlantsAndSeedsAndStandsFiscal>
+  <bd-i:AgriculturalAssetsOtherFiscal contextRef="PDD1TDB1AASN1" decimals="INF" unitRef="EUR">119894</bd-i:AgriculturalAssetsOtherFiscal>
+  <bd-i:StockAnimalsFiscal contextRef="PDD1TDB1AASN1" decimals="INF" unitRef="EUR">119902</bd-i:StockAnimalsFiscal>
+  <bd-i:FlowerBulbsFiscal contextRef="PDD1TDB1AASN1" decimals="INF" unitRef="EUR">119908</bd-i:FlowerBulbsFiscal>
+  <bd-i:MushroomsFiscal contextRef="PDD1TDB1AASN1" decimals="INF" unitRef="EUR">119914</bd-i:MushroomsFiscal>
+  <bd-i:FieldEquipmentFiscal contextRef="PDD1TDB1AASN1" decimals="INF" unitRef="EUR">119920</bd-i:FieldEquipmentFiscal>
+  <bd-i:AgriculturalStockOtherFiscal contextRef="PDD1TDB1AASN1" decimals="INF" unitRef="EUR">119926</bd-i:AgriculturalStockOtherFiscal>
+  <bd-i:NationalAgriculturalStandardsDeviationAmount contextRef="PDD1NASDDomschrijvingafwijkinglandelijkelandbouwnormen" decimals="INF" unitRef="EUR">119815</bd-i:NationalAgriculturalStandardsDeviationAmount>
+  <bd-i:LandRegistryDetailsMunicipality contextRef="PDD1LDSN1">119818</bd-i:LandRegistryDetailsMunicipality>
+  <bd-i:LandRegistryDetailsSectionNumber contextRef="PDD1LDSN1">119819</bd-i:LandRegistryDetailsSectionNumber>
+  <bd-i:LandRegistryDetailsArea contextRef="PDD1LDSN1">119825</bd-i:LandRegistryDetailsArea>
+  <bd-i:LandDisposalDate contextRef="PDD1LDSN1">2023-12-12</bd-i:LandDisposalDate>
+  <bd-i:ParcelDisposedSalesPrice contextRef="PDD1LDSN1" decimals="INF" unitRef="EUR">512356</bd-i:ParcelDisposedSalesPrice>
+  <bd-i:SectionSoldBookValue contextRef="PDD1LDSN1" decimals="INF" unitRef="EUR">119828</bd-i:SectionSoldBookValue>
+  <bd-i:TransitionalArrangementsExemptedDueToForeignProfitsCountryCode contextRef="PDD1TAESN1">NLD</bd-i:TransitionalArrangementsExemptedDueToForeignProfitsCountryCode>
+  <bd-i:TransitionalArrangementsExemptedDueToForeignProfitsDeferredProfit contextRef="PDD1TAESN1" decimals="INF" unitRef="EUR">627939</bd-i:TransitionalArrangementsExemptedDueToForeignProfitsDeferredProfit>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodCountry contextRef="PDD1DTASMSN1">NLD</bd-i:DoubleTaxationAvoidanceSetoffMethodCountry>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossIncomeSportspersonArtist contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">1779177</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossIncomeSportspersonArtist>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossIncomeForeignTaxSportspersonArtist contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">1779181</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossIncomeForeignTaxSportspersonArtist>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossDividend contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">623847</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossDividend>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossInterest contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">623848</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossInterest>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRoyalties contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">623849</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRoyalties>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodOtherGrossAmounts contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">623850</bd-i:DoubleTaxationAvoidanceSetoffMethodOtherGrossAmounts>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodDeductibleCosts contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">623851</bd-i:DoubleTaxationAvoidanceSetoffMethodDeductibleCosts>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodCarryForwardAmount contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">623853</bd-i:DoubleTaxationAvoidanceSetoffMethodCarryForwardAmount>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodForeignTaxThisFinancialYear contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">623852</bd-i:DoubleTaxationAvoidanceSetoffMethodForeignTaxThisFinancialYear>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossDividendTaxConventionRatePercentage contextRef="PDD1DTASMSN1" decimals="INF" unitRef="pure">5.76</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossDividendTaxConventionRatePercentage>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossDividendForeignTax contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">1765278</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossDividendForeignTax>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossInterestTaxConventionRatePercentage contextRef="PDD1DTASMSN1" decimals="INF" unitRef="pure">5.76</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossInterestTaxConventionRatePercentage>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossInterestForeignTax contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">1765258</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossInterestForeignTax>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRoyaltiesTaxConventionRatePercentage contextRef="PDD1DTASMSN1" decimals="INF" unitRef="pure">5.76</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRoyaltiesTaxConventionRatePercentage>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRoyaltiesForeignTax contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">1764586</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRoyaltiesForeignTax>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRevenuesOtherTaxConventionRatePercentage contextRef="PDD1DTASMSN1" decimals="INF" unitRef="pure">5.76</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRevenuesOtherTaxConventionRatePercentage>
+  <bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRevenuesOtherForeignTax contextRef="PDD1DTASMSN1" decimals="INF" unitRef="EUR">1765259</bd-i:DoubleTaxationAvoidanceSetoffMethodGrossRevenuesOtherForeignTax>
+  <bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxCountryCode contextRef="PDD1DTAIBSN1">NLD</bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxCountryCode>
+  <bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxGrossRoyalties contextRef="PDD1DTAIBSN1" decimals="INF" unitRef="EUR">627941</bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxGrossRoyalties>
+  <bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesDeductibleCosts contextRef="PDD1DTAIBSN1" decimals="INF" unitRef="EUR">627942</bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesDeductibleCosts>
+  <bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesRatePercentage contextRef="PDD1DTAIBSN1" decimals="INF" unitRef="pure">5.76</bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesRatePercentage>
+  <bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxForeignTax contextRef="PDD1DTAIBSN1" decimals="INF" unitRef="EUR">627943</bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxForeignTax>
+  <bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesForwardShiftingForeignTaxPreviousYears contextRef="PDD1DTAIBSN1" decimals="INF" unitRef="EUR">627944</bd-i:DoubleTaxationAvoidanceSettlementInnovationBoxRoyaltiesForwardShiftingForeignTaxPreviousYears>
+  <bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodCountryIncorporationLowTaxedInvestmentCompanies contextRef="PDD1DTAFPSN1">NLD</bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodCountryIncorporationLowTaxedInvestmentCompanies>
+  <bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodLowTaxedInvestmentCompaniesEuroFunctionalCurrency contextRef="PDD1DTAFPSN1" decimals="INF" unitRef="EUR">1764565</bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodLowTaxedInvestmentCompaniesEuroFunctionalCurrency>
+  <bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodForwardShiftingForeignResultsNegativeNotSettledPerCountry contextRef="PDD1DTAFPSN1" decimals="INF" unitRef="EUR">1764566</bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodForwardShiftingForeignResultsNegativeNotSettledPerCountry>
+  <bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodActualLeviedForeignTaxCountry contextRef="PDD1DTAFPSN1" decimals="INF" unitRef="EUR">1764567</bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodActualLeviedForeignTaxCountry>
+  <bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodForwardShiftingForeignTaxPreviousYears contextRef="PDD1DTAFPSN1" decimals="INF" unitRef="EUR">1764568</bd-i:DoubleTaxationAvoidanceForeignProfitSetoffMethodForwardShiftingForeignTaxPreviousYears>
+  <bd-i:CountryForeignCompany contextRef="PDD1OEFBPSN1">NLD</bd-i:CountryForeignCompany>
+  <bd-i:ForeignBusinessProfitEuroFunctionalCurrency contextRef="PDD1OEFBPSN1" decimals="INF" unitRef="EUR">627955</bd-i:ForeignBusinessProfitEuroFunctionalCurrency>
+  <bd-i:LossBefore1January2012ToOvertake contextRef="PDD1OEFBPSN1" decimals="INF" unitRef="EUR">627956</bd-i:LossBefore1January2012ToOvertake>
+  <bd-i:LossCessationForeignCompany contextRef="PDD1OEFBPSN1" decimals="INF" unitRef="EUR">627957</bd-i:LossCessationForeignCompany>
+  <bd-i:ObjectExemptionForeignBusinessProfitPerCountry contextRef="PDD1OEFBPSN1" decimals="INF" unitRef="EUR">627958</bd-i:ObjectExemptionForeignBusinessProfitPerCountry>
+  <bd-i:ForeignBusinessProfitBalanceCumulative contextRef="PDD1OEFBPSN1" decimals="INF" unitRef="EUR">627959</bd-i:ForeignBusinessProfitBalanceCumulative>
+  <bd-i:BenefitsControlledCompaniesCompanyCountry contextRef="PDD1BCCCNnaamgecontroleerdlichaam">NLD</bd-i:BenefitsControlledCompaniesCompanyCountry>
+  <bd-i:BenefitsControlledCompaniesCompanyBenefits contextRef="PDD1BCCCNnaamgecontroleerdlichaam" decimals="INF" unitRef="EUR">1765160</bd-i:BenefitsControlledCompaniesCompanyBenefits>
+  <bd-i:BenefitsControlledCompaniesCompanyNegativeBenefitsPreviousYear contextRef="PDD1BCCCNnaamgecontroleerdlichaam" decimals="INF" unitRef="EUR">1765161</bd-i:BenefitsControlledCompaniesCompanyNegativeBenefitsPreviousYear>
+  <bd-i:BenefitsControlledCompaniesBenefitsBalanceControlledForeignCompany contextRef="PDD1BCCCNnaamgecontroleerdlichaam" decimals="INF" unitRef="EUR">1765162</bd-i:BenefitsControlledCompaniesBenefitsBalanceControlledForeignCompany>
+  <bd-i:BenefitsControlledCompaniesForeignTaxQualifyingDomesticLevy contextRef="PDD1BCCCNnaamgecontroleerdlichaam" decimals="INF" unitRef="EUR">1777429</bd-i:BenefitsControlledCompaniesForeignTaxQualifyingDomesticLevy>
+  <bd-i:BenefitsControlledCompaniesTransferNotSettledProfitTaxPreviousYear contextRef="PDD1BCCCNnaamgecontroleerdlichaam" decimals="INF" unitRef="EUR">1777430</bd-i:BenefitsControlledCompaniesTransferNotSettledProfitTaxPreviousYear>
+  <bd-i:BenefitsControlledCompaniesProfitTaxToBeSettOff contextRef="PDD1BCCCNnaamgecontroleerdlichaam" decimals="INF" unitRef="EUR">1777431</bd-i:BenefitsControlledCompaniesProfitTaxToBeSettOff>
+  <bd-i:TravelFlagCountry contextRef="PDD1SNnaamschip">NLD</bd-i:TravelFlagCountry>
+  <bd-i:NetTonnageShip contextRef="PDD1SNnaamschip" decimals="INF" unitRef="pure">520466</bd-i:NetTonnageShip>
+  <bd-i:ShipExploitationDaysCount contextRef="PDD1SNnaamschip" decimals="INF" unitRef="pure">316</bd-i:ShipExploitationDaysCount>
+  <bd-i:ProfitRatePerShipPerDay contextRef="PDD1SNnaamschip">Bybzfo</bd-i:ProfitRatePerShipPerDay>
+  <bd-i:ShipParticipatingInterestPercentage contextRef="PDD1SNnaamschip" decimals="INF" unitRef="pure">5.76</bd-i:ShipParticipatingInterestPercentage>
+  <bd-i:SeafaringProfitShipTonnage contextRef="PDD1SNnaamschip" decimals="INF" unitRef="EUR">118837</bd-i:SeafaringProfitShipTonnage>
+  <bd-i:DebtValuationBalanceSheetSubsidiary contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507279</bd-i:DebtValuationBalanceSheetSubsidiary>
+  <bd-i:BalanceSheetOtherCompanyReceivableValuation contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507280</bd-i:BalanceSheetOtherCompanyReceivableValuation>
+  <bd-i:TaxedDebtExpirationSubsidiary contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507281</bd-i:TaxedDebtExpirationSubsidiary>
+  <bd-i:DebtValuationBalanceSheetOtherCompany contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507282</bd-i:DebtValuationBalanceSheetOtherCompany>
+  <bd-i:BalanceSheetSubsidiaryReceivableValuation contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507283</bd-i:BalanceSheetSubsidiaryReceivableValuation>
+  <bd-i:TaxedDebtExpirationOtherCompany contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507284</bd-i:TaxedDebtExpirationOtherCompany>
+  <bd-i:ParticipatingInterestSubsidiaryCommercialValue contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507285</bd-i:ParticipatingInterestSubsidiaryCommercialValue>
+  <bd-i:ParticipatingInterestSubsidiaryBalanceSheetParentCompanyValuation contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507286</bd-i:ParticipatingInterestSubsidiaryBalanceSheetParentCompanyValuation>
+  <bd-i:EquityCapitalFiscalSubsidiary contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507287</bd-i:EquityCapitalFiscalSubsidiary>
+  <bd-i:RevaluationSubsidiaryInPreviousTaxreturnParent contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507288</bd-i:RevaluationSubsidiaryInPreviousTaxreturnParent>
+  <bd-i:CapitalLeapParentTimeOfJoin contextRef="PDD1SJNnaamgevoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507289</bd-i:CapitalLeapParentTimeOfJoin>
+  <bd-i:SubsidiaryRemovedSacrificedAmount contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507291</bd-i:SubsidiaryRemovedSacrificedAmount>
+  <bd-i:MutualReceivableOccasionRemovingSubsidiaryTaxEntityValuation contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507292</bd-i:MutualReceivableOccasionRemovingSubsidiaryTaxEntityValuation>
+  <bd-i:MutualDebtOccasionRemovingSubsidiaryTaxEntityValuation contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507293</bd-i:MutualDebtOccasionRemovingSubsidiaryTaxEntityValuation>
+  <bd-i:MutualReceivableOtherCompanyValuation contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507294</bd-i:MutualReceivableOtherCompanyValuation>
+  <bd-i:MutualDebtOtherCompanyValuation contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507295</bd-i:MutualDebtOtherCompanyValuation>
+  <bd-i:ReinvestmentReserveOccasionRemovingSubsidiaryTaxEntityExists contextRef="PDD1SRNnaamontvoegdedochtermaatschappij">true</bd-i:ReinvestmentReserveOccasionRemovingSubsidiaryTaxEntityExists>
+  <bd-i:ReinvestmentReserveReplacementIntentionOccasionRemovingSubsidiaryTaxEntityExists contextRef="PDD1SRNnaamontvoegdedochtermaatschappij">true</bd-i:ReinvestmentReserveReplacementIntentionOccasionRemovingSubsidiaryTaxEntityExists>
+  <bd-i:ApplicationArticle15aiExists contextRef="PDD1SRNnaamontvoegdedochtermaatschappij">true</bd-i:ApplicationArticle15aiExists>
+  <bd-i:CapitalComponentOwnedNewOwnerArticle15aiExists contextRef="PDD1SRNnaamontvoegdedochtermaatschappij">false</bd-i:CapitalComponentOwnedNewOwnerArticle15aiExists>
+  <bd-i:CapitalComponentNotOwnedNewOwnerArticle15aiExists contextRef="PDD1SRNnaamontvoegdedochtermaatschappij">true</bd-i:CapitalComponentNotOwnedNewOwnerArticle15aiExists>
+  <bd-i:CapitalComponentOccasionRemovalSubsidiaryTaxEntityCommercialValue contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507299</bd-i:CapitalComponentOccasionRemovalSubsidiaryTaxEntityCommercialValue>
+  <bd-i:CapitalComponentAtUseCounterEvidenceValuation contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507300</bd-i:CapitalComponentAtUseCounterEvidenceValuation>
+  <bd-i:CapitalComponentOccasionRemovalSubsidiaryBookValue contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507301</bd-i:CapitalComponentOccasionRemovalSubsidiaryBookValue>
+  <bd-i:TaxEntityProfitTransferCapitalComponent contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507302</bd-i:TaxEntityProfitTransferCapitalComponent>
+  <bd-i:ReinvestmentReserveBuildUpByNewOwnerExists contextRef="PDD1SRNnaamontvoegdedochtermaatschappij">false</bd-i:ReinvestmentReserveBuildUpByNewOwnerExists>
+  <bd-i:ReinvestmentReserveUsageByNewOwnerExists contextRef="PDD1SRNnaamontvoegdedochtermaatschappij">true</bd-i:ReinvestmentReserveUsageByNewOwnerExists>
+  <bd-i:ProfitTaxEntityDueToFormingReinvestmentReserveNewOwner contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507305</bd-i:ProfitTaxEntityDueToFormingReinvestmentReserveNewOwner>
+  <bd-i:ReplacingBusinessAssetsOccasionRemovalSubsidiaryTaxEntityCommercialValue contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507306</bd-i:ReplacingBusinessAssetsOccasionRemovalSubsidiaryTaxEntityCommercialValue>
+  <bd-i:ReplacingBusinessAssetsOccasionRemovalSubsidiaryBookValue contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507307</bd-i:ReplacingBusinessAssetsOccasionRemovalSubsidiaryBookValue>
+  <bd-i:ProfitRevaluationReplacingBusinessAssetsOccasionRemovalSubsidiaryTaxEntity contextRef="PDD1SRNnaamontvoegdedochtermaatschappij" decimals="INF" unitRef="EUR">507308</bd-i:ProfitRevaluationReplacingBusinessAssetsOccasionRemovalSubsidiaryTaxEntity>
+  <bd-i:SettlementDateSubsidiariesTerminationFromTaxentityByDissolutionAndSettlement contextRef="PDD1STNnaamontbondendochtermaatschappij">2023-12-12</bd-i:SettlementDateSubsidiariesTerminationFromTaxentityByDissolutionAndSettlement>
+  <bd-i:SettlementSubsidiaryUnpaidDebts contextRef="PDD1STNnaamontbondendochtermaatschappij" decimals="INF" unitRef="EUR">507311</bd-i:SettlementSubsidiaryUnpaidDebts>
+  <bd-i:InterestToBeSettledPreviousYearsTaxEntityCompanyIdentificationNumberInterestPlaced contextRef="PDD1ITBSSN1">242609995</bd-i:InterestToBeSettledPreviousYearsTaxEntityCompanyIdentificationNumberInterestPlaced>
+  <bd-i:InterestToBeSettledPreviousYearsTaxEntityInterestCompanyToBeSettledThisFinancialYearStartDate contextRef="PDD1ITBSSN1">2023-12-12</bd-i:InterestToBeSettledPreviousYearsTaxEntityInterestCompanyToBeSettledThisFinancialYearStartDate>
+  <bd-i:InterestToBeSettledPreviousYearsTaxEntityInterestCompanyToBeSettledThisFinancialYearEndDate contextRef="PDD1ITBSSN1">2023-12-12</bd-i:InterestToBeSettledPreviousYearsTaxEntityInterestCompanyToBeSettledThisFinancialYearEndDate>
+  <bd-i:InterestToBeSettledPreviousYearsTaxEntityInterestCompanyToBeSettledThisFinancialYear contextRef="PDD1ITBSSN1" decimals="INF" unitRef="EUR">1764466</bd-i:InterestToBeSettledPreviousYearsTaxEntityInterestCompanyToBeSettledThisFinancialYear>
+  <bd-i:BusinessName contextRef="PDH1">119034</bd-i:BusinessName>
+  <bd-i:BusinessActivitiesDescription contextRef="PDH1">507367</bd-i:BusinessActivitiesDescription>
+  <bd-i:BalanceSheetAssetsDescription contextRef="PDH1">zesduizendnegenhonderddertig tekens</bd-i:BalanceSheetAssetsDescription>
+  <bd-i:BalanceSheetLiabilitiesDescription contextRef="PDH1">zesduizendnegenhonderddertig tekens</bd-i:BalanceSheetLiabilitiesDescription>
+  <bd-i:BalanceProfitCalculationForTaxPurposesFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119464</bd-i:BalanceProfitCalculationForTaxPurposesFiscal>
+  <bd-i:NormalBusinessActivitiesBusinessResultTotalFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">520483</bd-i:NormalBusinessActivitiesBusinessResultTotalFiscal>
+  <bd-i:BusinessRevenuesFiscalTotal contextRef="PDH1" decimals="INF" unitRef="EUR">119471</bd-i:BusinessRevenuesFiscalTotal>
+  <bd-i:TurnoverNetFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119474</bd-i:TurnoverNetFiscal>
+  <bd-i:StockAndWorkInProgressChangeFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119478</bd-i:StockAndWorkInProgressChangeFiscal>
+  <bd-i:CapitalizedProductionOwnBusinessFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119498</bd-i:CapitalizedProductionOwnBusinessFiscal>
+  <bd-i:RevenuesOtherFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119502</bd-i:RevenuesOtherFiscal>
+  <bd-i:BusinessExpenditureFiscalTotal contextRef="PDH1" decimals="INF" unitRef="EUR">520484</bd-i:BusinessExpenditureFiscalTotal>
+  <bd-i:RawAncillaryMaterialsPurchasePriceSalesFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119509</bd-i:RawAncillaryMaterialsPurchasePriceSalesFiscal>
+  <bd-i:OutsourcedWorkCostsAndOtherExternalCostsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119513</bd-i:OutsourcedWorkCostsAndOtherExternalCostsFiscal>
+  <bd-i:WagesSalariesFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119527</bd-i:WagesSalariesFiscal>
+  <bd-i:SocialSecurityCostsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119535</bd-i:SocialSecurityCostsFiscal>
+  <bd-i:PensionCostsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119539</bd-i:PensionCostsFiscal>
+  <bd-i:PersonnelCostsOtherFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119543</bd-i:PersonnelCostsOtherFiscal>
+  <bd-i:BenefitsAndWageSubsidiesReceivedFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119520</bd-i:BenefitsAndWageSubsidiesReceivedFiscal>
+  <bd-i:GoodwillDepreciationFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">520479</bd-i:GoodwillDepreciationFiscal>
+  <bd-i:IntangibleFixedAssetsOtherDepreciation contextRef="PDH1" decimals="INF" unitRef="EUR">520480</bd-i:IntangibleFixedAssetsOtherDepreciation>
+  <bd-i:BuildingsLandDepreciationFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">520481</bd-i:BuildingsLandDepreciationFiscal>
+  <bd-i:MachineryDepreciationFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119562</bd-i:MachineryDepreciationFiscal>
+  <bd-i:TangibleFixedAssetsOtherDepreciation contextRef="PDH1" decimals="INF" unitRef="EUR">520482</bd-i:TangibleFixedAssetsOtherDepreciation>
+  <bd-i:TangibleAndIntangibleFixedAssetsOtherValuationChangeAmount contextRef="PDH1" decimals="INF" unitRef="EUR">520477</bd-i:TangibleAndIntangibleFixedAssetsOtherValuationChangeAmount>
+  <bd-i:CurrentAssetsSpecialValuationDecreaseAmount contextRef="PDH1" decimals="INF" unitRef="EUR">520478</bd-i:CurrentAssetsSpecialValuationDecreaseAmount>
+  <bd-i:CarAndTransportCostsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119581</bd-i:CarAndTransportCostsFiscal>
+  <bd-i:AccommodationCostsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119585</bd-i:AccommodationCostsFiscal>
+  <bd-i:MaintenanceOtherTangibleFixedAssetsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119589</bd-i:MaintenanceOtherTangibleFixedAssetsFiscal>
+  <bd-i:SalesCostsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119593</bd-i:SalesCostsFiscal>
+  <bd-i:CostOtherFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119603</bd-i:CostOtherFiscal>
+  <bd-i:BusinessFinanciaResultFiscalTotal contextRef="PDH1" decimals="INF" unitRef="EUR">520476</bd-i:BusinessFinanciaResultFiscalTotal>
+  <bd-i:RevenuesOnReceivablesGroupCompanies contextRef="PDH1" decimals="INF" unitRef="EUR">520469</bd-i:RevenuesOnReceivablesGroupCompanies>
+  <bd-i:RevenuesOnReceivablesParticipatingInterestCompanies contextRef="PDH1" decimals="INF" unitRef="EUR">520470</bd-i:RevenuesOnReceivablesParticipatingInterestCompanies>
+  <bd-i:RevenuesOtherReceivablesFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119619</bd-i:RevenuesOtherReceivablesFiscal>
+  <bd-i:RevenuesBankCreditsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119615</bd-i:RevenuesBankCreditsFiscal>
+  <bd-i:DividendExceptParticipatingInterestDividendFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119623</bd-i:DividendExceptParticipatingInterestDividendFiscal>
+  <bd-i:ProfitDueToDebtRemission contextRef="PDH1" decimals="INF" unitRef="EUR">520471</bd-i:ProfitDueToDebtRemission>
+  <bd-i:ReceivablesValuationChangeAmount contextRef="PDH1" decimals="INF" unitRef="EUR">520472</bd-i:ReceivablesValuationChangeAmount>
+  <bd-i:StockValuationChangeAmount contextRef="PDH1" decimals="INF" unitRef="EUR">520473</bd-i:StockValuationChangeAmount>
+  <bd-i:CostsOnReceivablesGroupCompanies contextRef="PDH1" decimals="INF" unitRef="EUR">520474</bd-i:CostsOnReceivablesGroupCompanies>
+  <bd-i:CostsOnReceivablesParticipatingInterestCompanies contextRef="PDH1" decimals="INF" unitRef="EUR">520475</bd-i:CostsOnReceivablesParticipatingInterestCompanies>
+  <bd-i:InterestExpenditureEtcCostsDebtsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119635</bd-i:InterestExpenditureEtcCostsDebtsFiscal>
+  <bd-i:ParticipatingInterestResultTotalFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">520467</bd-i:ParticipatingInterestResultTotalFiscal>
+  <bd-i:ExtraordinaryBusinessResultsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">520468</bd-i:ExtraordinaryBusinessResultsFiscal>
+  <bd-i:BenefitsOrLossesRemovalSubsidiaryTerminationTaxEntityFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119669</bd-i:BenefitsOrLossesRemovalSubsidiaryTerminationTaxEntityFiscal>
+  <bd-i:AssetsBookProfitsFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119663</bd-i:AssetsBookProfitsFiscal>
+  <bd-i:ExtraordinaryIncomeBusinessOtherFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119674</bd-i:ExtraordinaryIncomeBusinessOtherFiscal>
+  <bd-i:ReinvestmentReservesWriteDownFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119688</bd-i:ReinvestmentReservesWriteDownFiscal>
+  <bd-i:AssetsBookLossFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">1762319</bd-i:AssetsBookLossFiscal>
+  <bd-i:PaymentsCharitiesFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">627935</bd-i:PaymentsCharitiesFiscal>
+  <bd-i:ExtraordinaryExpenditureBusinessOtherFiscal contextRef="PDH1" decimals="INF" unitRef="EUR">119706</bd-i:ExtraordinaryExpenditureBusinessOtherFiscal>
+  <bd-i:BusinessName contextRef="PDS1">119034</bd-i:BusinessName>
+  <bd-i:BusinessActivitiesDescription contextRef="PDS1">507367</bd-i:BusinessActivitiesDescription>
+  <bd-i:SubsidiaryTaxEntityExists contextRef="PDS1">false</bd-i:SubsidiaryTaxEntityExists>
+  <bd-i:BalanceSheetAssetsDescription contextRef="PDS1">zesduizendnegenhonderddertig tekens</bd-i:BalanceSheetAssetsDescription>
+  <bd-i:BalanceSheetLiabilitiesDescription contextRef="PDS1">zesduizendnegenhonderddertig tekens</bd-i:BalanceSheetLiabilitiesDescription>
+  <bd-i:BalanceProfitCalculationForTaxPurposesFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119464</bd-i:BalanceProfitCalculationForTaxPurposesFiscal>
+  <bd-i:NormalBusinessActivitiesBusinessResultTotalFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">520483</bd-i:NormalBusinessActivitiesBusinessResultTotalFiscal>
+  <bd-i:BusinessRevenuesFiscalTotal contextRef="PDS1" decimals="INF" unitRef="EUR">119471</bd-i:BusinessRevenuesFiscalTotal>
+  <bd-i:TurnoverNetFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119474</bd-i:TurnoverNetFiscal>
+  <bd-i:StockAndWorkInProgressChangeFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119478</bd-i:StockAndWorkInProgressChangeFiscal>
+  <bd-i:CapitalizedProductionOwnBusinessFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119498</bd-i:CapitalizedProductionOwnBusinessFiscal>
+  <bd-i:RevenuesOtherFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119502</bd-i:RevenuesOtherFiscal>
+  <bd-i:BusinessExpenditureFiscalTotal contextRef="PDS1" decimals="INF" unitRef="EUR">520484</bd-i:BusinessExpenditureFiscalTotal>
+  <bd-i:RawAncillaryMaterialsPurchasePriceSalesFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119509</bd-i:RawAncillaryMaterialsPurchasePriceSalesFiscal>
+  <bd-i:OutsourcedWorkCostsAndOtherExternalCostsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119513</bd-i:OutsourcedWorkCostsAndOtherExternalCostsFiscal>
+  <bd-i:WagesSalariesFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119527</bd-i:WagesSalariesFiscal>
+  <bd-i:SocialSecurityCostsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119535</bd-i:SocialSecurityCostsFiscal>
+  <bd-i:PensionCostsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119539</bd-i:PensionCostsFiscal>
+  <bd-i:PersonnelCostsOtherFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119543</bd-i:PersonnelCostsOtherFiscal>
+  <bd-i:BenefitsAndWageSubsidiesReceivedFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119520</bd-i:BenefitsAndWageSubsidiesReceivedFiscal>
+  <bd-i:GoodwillDepreciationFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">520479</bd-i:GoodwillDepreciationFiscal>
+  <bd-i:IntangibleFixedAssetsOtherDepreciation contextRef="PDS1" decimals="INF" unitRef="EUR">520480</bd-i:IntangibleFixedAssetsOtherDepreciation>
+  <bd-i:BuildingsLandDepreciationFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">520481</bd-i:BuildingsLandDepreciationFiscal>
+  <bd-i:MachineryDepreciationFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119562</bd-i:MachineryDepreciationFiscal>
+  <bd-i:TangibleFixedAssetsOtherDepreciation contextRef="PDS1" decimals="INF" unitRef="EUR">520482</bd-i:TangibleFixedAssetsOtherDepreciation>
+  <bd-i:TangibleAndIntangibleFixedAssetsOtherValuationChangeAmount contextRef="PDS1" decimals="INF" unitRef="EUR">520477</bd-i:TangibleAndIntangibleFixedAssetsOtherValuationChangeAmount>
+  <bd-i:CurrentAssetsSpecialValuationDecreaseAmount contextRef="PDS1" decimals="INF" unitRef="EUR">520478</bd-i:CurrentAssetsSpecialValuationDecreaseAmount>
+  <bd-i:CarAndTransportCostsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119581</bd-i:CarAndTransportCostsFiscal>
+  <bd-i:AccommodationCostsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119585</bd-i:AccommodationCostsFiscal>
+  <bd-i:MaintenanceOtherTangibleFixedAssetsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119589</bd-i:MaintenanceOtherTangibleFixedAssetsFiscal>
+  <bd-i:SalesCostsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119593</bd-i:SalesCostsFiscal>
+  <bd-i:CostOtherFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119603</bd-i:CostOtherFiscal>
+  <bd-i:BusinessFinanciaResultFiscalTotal contextRef="PDS1" decimals="INF" unitRef="EUR">520476</bd-i:BusinessFinanciaResultFiscalTotal>
+  <bd-i:RevenuesOnReceivablesGroupCompanies contextRef="PDS1" decimals="INF" unitRef="EUR">520469</bd-i:RevenuesOnReceivablesGroupCompanies>
+  <bd-i:RevenuesOnReceivablesParticipatingInterestCompanies contextRef="PDS1" decimals="INF" unitRef="EUR">520470</bd-i:RevenuesOnReceivablesParticipatingInterestCompanies>
+  <bd-i:RevenuesOtherReceivablesFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119619</bd-i:RevenuesOtherReceivablesFiscal>
+  <bd-i:RevenuesBankCreditsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119615</bd-i:RevenuesBankCreditsFiscal>
+  <bd-i:DividendExceptParticipatingInterestDividendFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119623</bd-i:DividendExceptParticipatingInterestDividendFiscal>
+  <bd-i:ProfitDueToDebtRemission contextRef="PDS1" decimals="INF" unitRef="EUR">520471</bd-i:ProfitDueToDebtRemission>
+  <bd-i:ReceivablesValuationChangeAmount contextRef="PDS1" decimals="INF" unitRef="EUR">520472</bd-i:ReceivablesValuationChangeAmount>
+  <bd-i:StockValuationChangeAmount contextRef="PDS1" decimals="INF" unitRef="EUR">520473</bd-i:StockValuationChangeAmount>
+  <bd-i:CostsOnReceivablesGroupCompanies contextRef="PDS1" decimals="INF" unitRef="EUR">520474</bd-i:CostsOnReceivablesGroupCompanies>
+  <bd-i:CostsOnReceivablesParticipatingInterestCompanies contextRef="PDS1" decimals="INF" unitRef="EUR">520475</bd-i:CostsOnReceivablesParticipatingInterestCompanies>
+  <bd-i:InterestExpenditureEtcCostsDebtsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119635</bd-i:InterestExpenditureEtcCostsDebtsFiscal>
+  <bd-i:ParticipatingInterestResultTotalFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">520467</bd-i:ParticipatingInterestResultTotalFiscal>
+  <bd-i:ExtraordinaryBusinessResultsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">520468</bd-i:ExtraordinaryBusinessResultsFiscal>
+  <bd-i:BenefitsOrLossesRemovalSubsidiaryTerminationTaxEntityFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119669</bd-i:BenefitsOrLossesRemovalSubsidiaryTerminationTaxEntityFiscal>
+  <bd-i:AssetsBookProfitsFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119663</bd-i:AssetsBookProfitsFiscal>
+  <bd-i:ExtraordinaryIncomeBusinessOtherFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119674</bd-i:ExtraordinaryIncomeBusinessOtherFiscal>
+  <bd-i:ReinvestmentReservesWriteDownFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119688</bd-i:ReinvestmentReservesWriteDownFiscal>
+  <bd-i:AssetsBookLossFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">1762319</bd-i:AssetsBookLossFiscal>
+  <bd-i:PaymentsCharitiesFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">627935</bd-i:PaymentsCharitiesFiscal>
+  <bd-i:ExtraordinaryExpenditureBusinessOtherFiscal contextRef="PDS1" decimals="INF" unitRef="EUR">119706</bd-i:ExtraordinaryExpenditureBusinessOtherFiscal>
+  <bd-i:AssetsTotalAmountFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119064</bd-i:AssetsTotalAmountFiscal>
+  <bd-i:IntangibleFixedAssetsTotalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119067</bd-i:IntangibleFixedAssetsTotalFiscal>
+  <bd-i:GoodwillFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119091</bd-i:GoodwillFiscal>
+  <bd-i:IntangibleFixedAssetsOtherFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119105</bd-i:IntangibleFixedAssetsOtherFiscal>
+  <bd-i:TangibleFixedAssetsFiscalTotal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119112</bd-i:TangibleFixedAssetsFiscalTotal>
+  <bd-i:BuildingsAndLandFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520514</bd-i:BuildingsAndLandFiscal>
+  <bd-i:MachinesAndInstallationsFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119129</bd-i:MachinesAndInstallationsFiscal>
+  <bd-i:FixedAssetsOtherFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520515</bd-i:FixedAssetsOtherFiscal>
+  <bd-i:FinancialFixedAssetsTotalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119164</bd-i:FinancialFixedAssetsTotalFiscal>
+  <bd-i:ParticipatingInterests contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520510</bd-i:ParticipatingInterests>
+  <bd-i:LongTermReceivablesGroupCompaniesFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520512</bd-i:LongTermReceivablesGroupCompaniesFiscal>
+  <bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520513</bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:FinancialFixedAssetsOtherFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119197</bd-i:FinancialFixedAssetsOtherFiscal>
+  <bd-i:StockTotalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119202</bd-i:StockTotalFiscal>
+  <bd-i:StockExcludingWorkInProgress contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520509</bd-i:StockExcludingWorkInProgress>
+  <bd-i:WorkInProgressFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119211</bd-i:WorkInProgressFiscal>
+  <bd-i:ReceivablesTotalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119229</bd-i:ReceivablesTotalFiscal>
+  <bd-i:TradeAccountsReceivableFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119232</bd-i:TradeAccountsReceivableFiscal>
+  <bd-i:ValueAddedTaxReceivablesFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119242</bd-i:ValueAddedTaxReceivablesFiscal>
+  <bd-i:ShortTermReceivablesGroupCompaniesFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520505</bd-i:ShortTermReceivablesGroupCompaniesFiscal>
+  <bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520506</bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:ReceivablesOtherFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119271</bd-i:ReceivablesOtherFiscal>
+  <bd-i:SecuritiesFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119281</bd-i:SecuritiesFiscal>
+  <bd-i:LiquidAssetsTotalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119286</bd-i:LiquidAssetsTotalFiscal>
+  <bd-i:LiabilitiesTotalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119299</bd-i:LiabilitiesTotalFiscal>
+  <bd-i:EquityCapitalBusinessAssetsTotalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119302</bd-i:EquityCapitalBusinessAssetsTotalFiscal>
+  <bd-i:PaidCalledUpCapitalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119308</bd-i:PaidCalledUpCapitalFiscal>
+  <bd-i:InformalCapitalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119311</bd-i:InformalCapitalFiscal>
+  <bd-i:SharePremiumFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119315</bd-i:SharePremiumFiscal>
+  <bd-i:RetainedProfitsFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119325</bd-i:RetainedProfitsFiscal>
+  <bd-i:EqualizationReserveCostsFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119328</bd-i:EqualizationReserveCostsFiscal>
+  <bd-i:ReinvestmentReserveFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119337</bd-i:ReinvestmentReserveFiscal>
+  <bd-i:CompartmentReserveTaxed contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">641887</bd-i:CompartmentReserveTaxed>
+  <bd-i:TaxReservesOtherFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119352</bd-i:TaxReservesOtherFiscal>
+  <bd-i:ProvisionsTotalFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119363</bd-i:ProvisionsTotalFiscal>
+  <bd-i:WarrantyProvisionFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119366</bd-i:WarrantyProvisionFiscal>
+  <bd-i:ProvisionAnnuityPensionAndRightOfStanding contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520503</bd-i:ProvisionAnnuityPensionAndRightOfStanding>
+  <bd-i:ProvisionsOtherFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119389</bd-i:ProvisionsOtherFiscal>
+  <bd-i:LongTermDebtsTotal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520496</bd-i:LongTermDebtsTotal>
+  <bd-i:OldAgeObligation contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">1758485</bd-i:OldAgeObligation>
+  <bd-i:ConvertibleLoansFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119403</bd-i:ConvertibleLoansFiscal>
+  <bd-i:BondsFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119407</bd-i:BondsFiscal>
+  <bd-i:LongTermDebtsGroupCompanies contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520493</bd-i:LongTermDebtsGroupCompanies>
+  <bd-i:LongTermDebtsParticipatingInterestCompanies contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520494</bd-i:LongTermDebtsParticipatingInterestCompanies>
+  <bd-i:PayablesCreditInstitutionFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119411</bd-i:PayablesCreditInstitutionFiscal>
+  <bd-i:LongTermDebtsOther contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520495</bd-i:LongTermDebtsOther>
+  <bd-i:ShortTermDebtsTotal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520501</bd-i:ShortTermDebtsTotal>
+  <bd-i:AccountsPayableSuppliersTradeCreditors contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119415</bd-i:AccountsPayableSuppliersTradeCreditors>
+  <bd-i:ValueAddedTaxPayablesFiscal contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">119443</bd-i:ValueAddedTaxPayablesFiscal>
+  <bd-i:WageTaxDebt contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520497</bd-i:WageTaxDebt>
+  <bd-i:ShortTermDebtsGroupCompanies contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520498</bd-i:ShortTermDebtsGroupCompanies>
+  <bd-i:ShortTermDebtsParticipatingInterestCompanies contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520499</bd-i:ShortTermDebtsParticipatingInterestCompanies>
+  <bd-i:ShortTermDebtsOther contextRef="PDH1TDE1" decimals="INF" unitRef="EUR">520500</bd-i:ShortTermDebtsOther>
+  <bd-i:AssetsTotalAmountFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119064</bd-i:AssetsTotalAmountFiscal>
+  <bd-i:IntangibleFixedAssetsTotalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119067</bd-i:IntangibleFixedAssetsTotalFiscal>
+  <bd-i:GoodwillFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119091</bd-i:GoodwillFiscal>
+  <bd-i:IntangibleFixedAssetsOtherFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119105</bd-i:IntangibleFixedAssetsOtherFiscal>
+  <bd-i:TangibleFixedAssetsFiscalTotal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119112</bd-i:TangibleFixedAssetsFiscalTotal>
+  <bd-i:BuildingsAndLandFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520514</bd-i:BuildingsAndLandFiscal>
+  <bd-i:MachinesAndInstallationsFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119129</bd-i:MachinesAndInstallationsFiscal>
+  <bd-i:FixedAssetsOtherFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520515</bd-i:FixedAssetsOtherFiscal>
+  <bd-i:FinancialFixedAssetsTotalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119164</bd-i:FinancialFixedAssetsTotalFiscal>
+  <bd-i:ParticipatingInterests contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520510</bd-i:ParticipatingInterests>
+  <bd-i:LongTermReceivablesGroupCompaniesFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520512</bd-i:LongTermReceivablesGroupCompaniesFiscal>
+  <bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520513</bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:FinancialFixedAssetsOtherFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119197</bd-i:FinancialFixedAssetsOtherFiscal>
+  <bd-i:StockTotalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119202</bd-i:StockTotalFiscal>
+  <bd-i:StockExcludingWorkInProgress contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520509</bd-i:StockExcludingWorkInProgress>
+  <bd-i:WorkInProgressFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119211</bd-i:WorkInProgressFiscal>
+  <bd-i:ReceivablesTotalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119229</bd-i:ReceivablesTotalFiscal>
+  <bd-i:TradeAccountsReceivableFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119232</bd-i:TradeAccountsReceivableFiscal>
+  <bd-i:ValueAddedTaxReceivablesFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119242</bd-i:ValueAddedTaxReceivablesFiscal>
+  <bd-i:ShortTermReceivablesGroupCompaniesFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520505</bd-i:ShortTermReceivablesGroupCompaniesFiscal>
+  <bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520506</bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:ReceivablesOtherFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119271</bd-i:ReceivablesOtherFiscal>
+  <bd-i:SecuritiesFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119281</bd-i:SecuritiesFiscal>
+  <bd-i:LiquidAssetsTotalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119286</bd-i:LiquidAssetsTotalFiscal>
+  <bd-i:LiabilitiesTotalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119299</bd-i:LiabilitiesTotalFiscal>
+  <bd-i:EquityCapitalBusinessAssetsTotalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119302</bd-i:EquityCapitalBusinessAssetsTotalFiscal>
+  <bd-i:PaidCalledUpCapitalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119308</bd-i:PaidCalledUpCapitalFiscal>
+  <bd-i:InformalCapitalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119311</bd-i:InformalCapitalFiscal>
+  <bd-i:SharePremiumFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119315</bd-i:SharePremiumFiscal>
+  <bd-i:RetainedProfitsFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119325</bd-i:RetainedProfitsFiscal>
+  <bd-i:EqualizationReserveCostsFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119328</bd-i:EqualizationReserveCostsFiscal>
+  <bd-i:ReinvestmentReserveFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119337</bd-i:ReinvestmentReserveFiscal>
+  <bd-i:CompartmentReserveTaxed contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">641887</bd-i:CompartmentReserveTaxed>
+  <bd-i:TaxReservesOtherFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119352</bd-i:TaxReservesOtherFiscal>
+  <bd-i:ProvisionsTotalFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119363</bd-i:ProvisionsTotalFiscal>
+  <bd-i:WarrantyProvisionFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119366</bd-i:WarrantyProvisionFiscal>
+  <bd-i:ProvisionAnnuityPensionAndRightOfStanding contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520503</bd-i:ProvisionAnnuityPensionAndRightOfStanding>
+  <bd-i:ProvisionsOtherFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119389</bd-i:ProvisionsOtherFiscal>
+  <bd-i:LongTermDebtsTotal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520496</bd-i:LongTermDebtsTotal>
+  <bd-i:OldAgeObligation contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">1758485</bd-i:OldAgeObligation>
+  <bd-i:ConvertibleLoansFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119403</bd-i:ConvertibleLoansFiscal>
+  <bd-i:BondsFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119407</bd-i:BondsFiscal>
+  <bd-i:LongTermDebtsGroupCompanies contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520493</bd-i:LongTermDebtsGroupCompanies>
+  <bd-i:LongTermDebtsParticipatingInterestCompanies contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520494</bd-i:LongTermDebtsParticipatingInterestCompanies>
+  <bd-i:PayablesCreditInstitutionFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119411</bd-i:PayablesCreditInstitutionFiscal>
+  <bd-i:LongTermDebtsOther contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520495</bd-i:LongTermDebtsOther>
+  <bd-i:ShortTermDebtsTotal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520501</bd-i:ShortTermDebtsTotal>
+  <bd-i:AccountsPayableSuppliersTradeCreditors contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119415</bd-i:AccountsPayableSuppliersTradeCreditors>
+  <bd-i:ValueAddedTaxPayablesFiscal contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">119443</bd-i:ValueAddedTaxPayablesFiscal>
+  <bd-i:WageTaxDebt contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520497</bd-i:WageTaxDebt>
+  <bd-i:ShortTermDebtsGroupCompanies contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520498</bd-i:ShortTermDebtsGroupCompanies>
+  <bd-i:ShortTermDebtsParticipatingInterestCompanies contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520499</bd-i:ShortTermDebtsParticipatingInterestCompanies>
+  <bd-i:ShortTermDebtsOther contextRef="PDS1TDE1" decimals="INF" unitRef="EUR">520500</bd-i:ShortTermDebtsOther>
+  <bd-i:AssetsTotalAmountFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119064</bd-i:AssetsTotalAmountFiscal>
+  <bd-i:IntangibleFixedAssetsTotalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119067</bd-i:IntangibleFixedAssetsTotalFiscal>
+  <bd-i:GoodwillFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119091</bd-i:GoodwillFiscal>
+  <bd-i:IntangibleFixedAssetsOtherFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119105</bd-i:IntangibleFixedAssetsOtherFiscal>
+  <bd-i:TangibleFixedAssetsFiscalTotal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119112</bd-i:TangibleFixedAssetsFiscalTotal>
+  <bd-i:BuildingsAndLandFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520514</bd-i:BuildingsAndLandFiscal>
+  <bd-i:MachinesAndInstallationsFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119129</bd-i:MachinesAndInstallationsFiscal>
+  <bd-i:FixedAssetsOtherFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520515</bd-i:FixedAssetsOtherFiscal>
+  <bd-i:FinancialFixedAssetsTotalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119164</bd-i:FinancialFixedAssetsTotalFiscal>
+  <bd-i:ParticipatingInterests contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520510</bd-i:ParticipatingInterests>
+  <bd-i:LongTermReceivablesGroupCompaniesFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520512</bd-i:LongTermReceivablesGroupCompaniesFiscal>
+  <bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520513</bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:FinancialFixedAssetsOtherFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119197</bd-i:FinancialFixedAssetsOtherFiscal>
+  <bd-i:StockTotalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119202</bd-i:StockTotalFiscal>
+  <bd-i:StockExcludingWorkInProgress contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520509</bd-i:StockExcludingWorkInProgress>
+  <bd-i:WorkInProgressFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119211</bd-i:WorkInProgressFiscal>
+  <bd-i:ReceivablesTotalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119229</bd-i:ReceivablesTotalFiscal>
+  <bd-i:TradeAccountsReceivableFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119232</bd-i:TradeAccountsReceivableFiscal>
+  <bd-i:ValueAddedTaxReceivablesFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119242</bd-i:ValueAddedTaxReceivablesFiscal>
+  <bd-i:ShortTermReceivablesGroupCompaniesFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520505</bd-i:ShortTermReceivablesGroupCompaniesFiscal>
+  <bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520506</bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:ReceivablesOtherFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119271</bd-i:ReceivablesOtherFiscal>
+  <bd-i:SecuritiesFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119281</bd-i:SecuritiesFiscal>
+  <bd-i:LiquidAssetsTotalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119286</bd-i:LiquidAssetsTotalFiscal>
+  <bd-i:LiabilitiesTotalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119299</bd-i:LiabilitiesTotalFiscal>
+  <bd-i:EquityCapitalBusinessAssetsTotalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119302</bd-i:EquityCapitalBusinessAssetsTotalFiscal>
+  <bd-i:PaidCalledUpCapitalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119308</bd-i:PaidCalledUpCapitalFiscal>
+  <bd-i:InformalCapitalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119311</bd-i:InformalCapitalFiscal>
+  <bd-i:SharePremiumFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119315</bd-i:SharePremiumFiscal>
+  <bd-i:RetainedProfitsFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119325</bd-i:RetainedProfitsFiscal>
+  <bd-i:EqualizationReserveCostsFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119328</bd-i:EqualizationReserveCostsFiscal>
+  <bd-i:ReinvestmentReserveFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119337</bd-i:ReinvestmentReserveFiscal>
+  <bd-i:CompartmentReserveTaxed contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">641887</bd-i:CompartmentReserveTaxed>
+  <bd-i:TaxReservesOtherFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119352</bd-i:TaxReservesOtherFiscal>
+  <bd-i:ProvisionsTotalFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119363</bd-i:ProvisionsTotalFiscal>
+  <bd-i:WarrantyProvisionFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119366</bd-i:WarrantyProvisionFiscal>
+  <bd-i:ProvisionAnnuityPensionAndRightOfStanding contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520503</bd-i:ProvisionAnnuityPensionAndRightOfStanding>
+  <bd-i:ProvisionsOtherFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119389</bd-i:ProvisionsOtherFiscal>
+  <bd-i:LongTermDebtsTotal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520496</bd-i:LongTermDebtsTotal>
+  <bd-i:OldAgeObligation contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">1758485</bd-i:OldAgeObligation>
+  <bd-i:ConvertibleLoansFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119403</bd-i:ConvertibleLoansFiscal>
+  <bd-i:BondsFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119407</bd-i:BondsFiscal>
+  <bd-i:LongTermDebtsGroupCompanies contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520493</bd-i:LongTermDebtsGroupCompanies>
+  <bd-i:LongTermDebtsParticipatingInterestCompanies contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520494</bd-i:LongTermDebtsParticipatingInterestCompanies>
+  <bd-i:PayablesCreditInstitutionFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119411</bd-i:PayablesCreditInstitutionFiscal>
+  <bd-i:LongTermDebtsOther contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520495</bd-i:LongTermDebtsOther>
+  <bd-i:ShortTermDebtsTotal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520501</bd-i:ShortTermDebtsTotal>
+  <bd-i:AccountsPayableSuppliersTradeCreditors contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119415</bd-i:AccountsPayableSuppliersTradeCreditors>
+  <bd-i:ValueAddedTaxPayablesFiscal contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">119443</bd-i:ValueAddedTaxPayablesFiscal>
+  <bd-i:WageTaxDebt contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520497</bd-i:WageTaxDebt>
+  <bd-i:ShortTermDebtsGroupCompanies contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520498</bd-i:ShortTermDebtsGroupCompanies>
+  <bd-i:ShortTermDebtsParticipatingInterestCompanies contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520499</bd-i:ShortTermDebtsParticipatingInterestCompanies>
+  <bd-i:ShortTermDebtsOther contextRef="PDH1TDB1" decimals="INF" unitRef="EUR">520500</bd-i:ShortTermDebtsOther>
+  <bd-i:AssetsTotalAmountFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119064</bd-i:AssetsTotalAmountFiscal>
+  <bd-i:IntangibleFixedAssetsTotalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119067</bd-i:IntangibleFixedAssetsTotalFiscal>
+  <bd-i:GoodwillFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119091</bd-i:GoodwillFiscal>
+  <bd-i:IntangibleFixedAssetsOtherFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119105</bd-i:IntangibleFixedAssetsOtherFiscal>
+  <bd-i:TangibleFixedAssetsFiscalTotal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119112</bd-i:TangibleFixedAssetsFiscalTotal>
+  <bd-i:BuildingsAndLandFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520514</bd-i:BuildingsAndLandFiscal>
+  <bd-i:MachinesAndInstallationsFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119129</bd-i:MachinesAndInstallationsFiscal>
+  <bd-i:FixedAssetsOtherFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520515</bd-i:FixedAssetsOtherFiscal>
+  <bd-i:FinancialFixedAssetsTotalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119164</bd-i:FinancialFixedAssetsTotalFiscal>
+  <bd-i:ParticipatingInterests contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520510</bd-i:ParticipatingInterests>
+  <bd-i:LongTermReceivablesGroupCompaniesFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520512</bd-i:LongTermReceivablesGroupCompaniesFiscal>
+  <bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520513</bd-i:LongTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:FinancialFixedAssetsOtherFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119197</bd-i:FinancialFixedAssetsOtherFiscal>
+  <bd-i:StockTotalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119202</bd-i:StockTotalFiscal>
+  <bd-i:StockExcludingWorkInProgress contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520509</bd-i:StockExcludingWorkInProgress>
+  <bd-i:WorkInProgressFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119211</bd-i:WorkInProgressFiscal>
+  <bd-i:ReceivablesTotalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119229</bd-i:ReceivablesTotalFiscal>
+  <bd-i:TradeAccountsReceivableFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119232</bd-i:TradeAccountsReceivableFiscal>
+  <bd-i:ValueAddedTaxReceivablesFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119242</bd-i:ValueAddedTaxReceivablesFiscal>
+  <bd-i:ShortTermReceivablesGroupCompaniesFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520505</bd-i:ShortTermReceivablesGroupCompaniesFiscal>
+  <bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520506</bd-i:ShortTermReceivablesParticipatingInterestCompaniesFiscal>
+  <bd-i:ReceivablesOtherFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119271</bd-i:ReceivablesOtherFiscal>
+  <bd-i:SecuritiesFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119281</bd-i:SecuritiesFiscal>
+  <bd-i:LiquidAssetsTotalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119286</bd-i:LiquidAssetsTotalFiscal>
+  <bd-i:LiabilitiesTotalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119299</bd-i:LiabilitiesTotalFiscal>
+  <bd-i:EquityCapitalBusinessAssetsTotalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119302</bd-i:EquityCapitalBusinessAssetsTotalFiscal>
+  <bd-i:PaidCalledUpCapitalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119308</bd-i:PaidCalledUpCapitalFiscal>
+  <bd-i:InformalCapitalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119311</bd-i:InformalCapitalFiscal>
+  <bd-i:SharePremiumFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119315</bd-i:SharePremiumFiscal>
+  <bd-i:RetainedProfitsFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119325</bd-i:RetainedProfitsFiscal>
+  <bd-i:EqualizationReserveCostsFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119328</bd-i:EqualizationReserveCostsFiscal>
+  <bd-i:ReinvestmentReserveFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119337</bd-i:ReinvestmentReserveFiscal>
+  <bd-i:CompartmentReserveTaxed contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">641887</bd-i:CompartmentReserveTaxed>
+  <bd-i:TaxReservesOtherFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119352</bd-i:TaxReservesOtherFiscal>
+  <bd-i:ProvisionsTotalFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119363</bd-i:ProvisionsTotalFiscal>
+  <bd-i:WarrantyProvisionFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119366</bd-i:WarrantyProvisionFiscal>
+  <bd-i:ProvisionAnnuityPensionAndRightOfStanding contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520503</bd-i:ProvisionAnnuityPensionAndRightOfStanding>
+  <bd-i:ProvisionsOtherFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119389</bd-i:ProvisionsOtherFiscal>
+  <bd-i:LongTermDebtsTotal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520496</bd-i:LongTermDebtsTotal>
+  <bd-i:OldAgeObligation contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">1758485</bd-i:OldAgeObligation>
+  <bd-i:ConvertibleLoansFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119403</bd-i:ConvertibleLoansFiscal>
+  <bd-i:BondsFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119407</bd-i:BondsFiscal>
+  <bd-i:LongTermDebtsGroupCompanies contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520493</bd-i:LongTermDebtsGroupCompanies>
+  <bd-i:LongTermDebtsParticipatingInterestCompanies contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520494</bd-i:LongTermDebtsParticipatingInterestCompanies>
+  <bd-i:PayablesCreditInstitutionFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119411</bd-i:PayablesCreditInstitutionFiscal>
+  <bd-i:LongTermDebtsOther contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520495</bd-i:LongTermDebtsOther>
+  <bd-i:ShortTermDebtsTotal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520501</bd-i:ShortTermDebtsTotal>
+  <bd-i:AccountsPayableSuppliersTradeCreditors contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119415</bd-i:AccountsPayableSuppliersTradeCreditors>
+  <bd-i:ValueAddedTaxPayablesFiscal contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">119443</bd-i:ValueAddedTaxPayablesFiscal>
+  <bd-i:WageTaxDebt contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520497</bd-i:WageTaxDebt>
+  <bd-i:ShortTermDebtsGroupCompanies contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520498</bd-i:ShortTermDebtsGroupCompanies>
+  <bd-i:ShortTermDebtsParticipatingInterestCompanies contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520499</bd-i:ShortTermDebtsParticipatingInterestCompanies>
+  <bd-i:ShortTermDebtsOther contextRef="PDS1TDB1" decimals="INF" unitRef="EUR">520500</bd-i:ShortTermDebtsOther>
+  <bd-i:ReinvestmentReserveDisposedBusinessAssetYear contextRef="PDD1RRDBADomschrijvingvervreemdbedrijfsmiddel">2025</bd-i:ReinvestmentReserveDisposedBusinessAssetYear>
+  <bd-i:ReinvestmentReserveDisposedBusinessAssetDepreciationPercentage contextRef="PDD1RRDBADomschrijvingvervreemdbedrijfsmiddel" decimals="INF" unitRef="pure">5.76</bd-i:ReinvestmentReserveDisposedBusinessAssetDepreciationPercentage>
+  <bd-i:ReinvestmentReserveDisposedBusinessAssetBookProfit contextRef="PDD1TDE1RRDBADomschrijvingvervreemdbedrijfsmiddel" decimals="INF" unitRef="EUR">119339</bd-i:ReinvestmentReserveDisposedBusinessAssetBookProfit>
+  <bd-i:ReinvestmentReserveDisposedBusinessAssetBookValueAtTransferTime contextRef="PDD1TDE1RRDBADomschrijvingvervreemdbedrijfsmiddel" decimals="INF" unitRef="EUR">119341</bd-i:ReinvestmentReserveDisposedBusinessAssetBookValueAtTransferTime>
+  <bd-i:WarrantyProvisionAllocationAmount contextRef="PDD1TDE1WPDomschrsoortgarantievoorziening" decimals="INF" unitRef="EUR">119368</bd-i:WarrantyProvisionAllocationAmount>
+  <bd-i:WarrantyProvisionWithdrawal contextRef="PDD1TDE1WPDomschrsoortgarantievoorziening" decimals="INF" unitRef="EUR">119369</bd-i:WarrantyProvisionWithdrawal>
+  <bd-i:WarrantyProvisionFiscalAmount contextRef="PDD1TDE1WPDomschrsoortgarantievoorziening" decimals="INF" unitRef="EUR">119370</bd-i:WarrantyProvisionFiscalAmount>
+  <bd-i:ProvisionsOtherAllocation contextRef="PDD1TDE1PrODomschrsoortoverigevoorziening" decimals="INF" unitRef="EUR">119391</bd-i:ProvisionsOtherAllocation>
+  <bd-i:ProvisionsOtherWithdrawal contextRef="PDD1TDE1PrODomschrsoortoverigevoorziening" decimals="INF" unitRef="EUR">119392</bd-i:ProvisionsOtherWithdrawal>
+  <bd-i:ProvisionsOtherAmount contextRef="PDD1TDE1PrODomschrsoortoverigevoorziening" decimals="INF" unitRef="EUR">119393</bd-i:ProvisionsOtherAmount>
+  <bd-i:BusinessAssetsRandomDepreciationNetherlandsAmount contextRef="PDD1BARDNDomschrbedrijfsmiddelwillekeurigeafschrijving" decimals="INF" unitRef="EUR">119050</bd-i:BusinessAssetsRandomDepreciationNetherlandsAmount>
+  <bd-i:BusinessAssetsRandomDepreciationNetherlandsBookValue contextRef="PDD1BARDNDomschrbedrijfsmiddelwillekeurigeafschrijving" decimals="INF" unitRef="EUR">119051</bd-i:BusinessAssetsRandomDepreciationNetherlandsBookValue>
+</xbrli:xbrl>

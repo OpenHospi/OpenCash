@@ -1,0 +1,135 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<!--
+###
+Dutch Tax Taxonomy: NT21_20261209
+Repository:         NT21_BD2027_20261209
+Rules:              bg-nt21.0-20261209-OB-20261021.rer
+CustomFunctions:    Custom-functions_20260915.rec
+Generator:          MDA-RE, Release 2026.10.21.22988
+Generated:          2026-10-21T13:53:08
+Filename:           bd-ob-aangifte-2027-bg-for.xml
+GitInfo.Rer:        
+GitInfo.Rec:        
+###
+-->
+<link:linkbase xsi:schemaLocation="http://www.xbrl.org/2003/linkbase http://www.xbrl.org/2003/xbrl-linkbase-2003-12-31.xsd http://xbrl.org/2008/generic http://www.xbrl.org/2008/generic-link.xsd http://xbrl.org/2008/formula http://www.xbrl.org/2008/formula.xsd http://xbrl.org/2008/label http://www.xbrl.org/2008/generic-label.xsd http://xbrl.org/2008/reference http://www.xbrl.org/2008/generic-reference.xsd http://xbrl.org/2008/filter/boolean http://www.xbrl.org/2008/boolean-filter.xsd http://xbrl.org/2008/filter/concept http://www.xbrl.org/2008/concept-filter.xsd http://xbrl.org/2008/filter/dimension http://www.xbrl.org/2008/dimension-filter.xsd http://xbrl.org/2008/filter/entity http://www.xbrl.org/2008/entity-filter.xsd http://xbrl.org/2008/filter/general http://www.xbrl.org/2008/general-filter.xsd http://xbrl.org/2008/filter/boolean http://www.xbrl.org/2008/boolean-filter.xsd http://xbrl.org/2008/filter/match http://www.xbrl.org/2008/match-filter.xsd http://xbrl.org/2008/filter/period http://www.xbrl.org/2008/period-filter.xsd http://xbrl.org/2008/filter/relative http://www.xbrl.org/2008/relative-filter.xsd http://xbrl.org/2008/filter/segment-scenario http://www.xbrl.org/2008/segment-scenario-filter.xsd http://xbrl.org/2008/filter/tuple http://www.xbrl.org/2008/tuple-filter.xsd http://xbrl.org/2008/filter/unit http://www.xbrl.org/2008/unit-filter.xsd http://xbrl.org/2008/filter/value http://www.xbrl.org/2008/value-filter.xsd http://xbrl.org/2008/assertion/consistency http://www.xbrl.org/2008/consistency-assertion.xsd http://xbrl.org/2008/assertion/existence http://www.xbrl.org/2008/existence-assertion.xsd http://xbrl.org/2008/assertion/value http://www.xbrl.org/2008/value-assertion.xsd http://xbrl.org/2010/filter/aspect-cover http://www.xbrl.org/2010/aspect-cover-filter.xsd " xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:gen="http://xbrl.org/2008/generic" xmlns:formula="http://xbrl.org/2008/formula" xmlns:variable="http://xbrl.org/2008/variable" xmlns:label="http://xbrl.org/2008/label" xmlns:uf="http://xbrl.org/2008/filter/unit" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:va="http://xbrl.org/2008/assertion/value" xmlns:vf="http://xbrl.org/2008/filter/value" xmlns:xfi="http://www.xbrl.org/2008/function/instance" xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:tf="http://xbrl.org/2008/filter/tuple" xmlns:cf="http://xbrl.org/2008/filter/concept" xmlns:ea="http://xbrl.org/2008/assertion/existence" xmlns:validation="http://xbrl.org/2008/validation" xmlns:df="http://xbrl.org/2008/filter/dimension" xmlns:rf="http://xbrl.org/2008/filter/relative" xmlns:ca="http://xbrl.org/2008/assertion/consistency" xmlns:pf="http://xbrl.org/2008/filter/period" xmlns:gf="http://xbrl.org/2008/filter/general" xmlns:bf="http://xbrl.org/2008/filter/boolean" xmlns:mf="http://xbrl.org/2008/filter/match" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:acf="http://xbrl.org/2010/filter/aspect-cover" xmlns:fn="http://www.w3.org/2005/xpath-functions" xmlns:bd-i="http://www.nltaxonomie.nl/nt21/bd/20261209/dictionary/bd-data" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <link:roleRef roleURI="http://www.xbrl.org/2008/role/link" xlink:type="simple" xlink:href="http://www.xbrl.org/2008/generic-link.xsd#standard-link-role" />
+  <link:roleRef roleURI="http://www.xbrl.org/2010/role/message" xlink:type="simple" xlink:href="http://www.xbrl.org/2010/generic-message.xsd#standard-message" />
+  <link:arcroleRef arcroleURI="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="simple" xlink:href="http://www.xbrl.org/2008/variable.xsd#variable-filter" />
+  <link:arcroleRef arcroleURI="http://xbrl.org/arcrole/2008/variable-set" xlink:type="simple" xlink:href="http://www.xbrl.org/2008/variable.xsd#variable-set" />
+  <link:arcroleRef arcroleURI="http://xbrl.org/arcrole/2008/variable-set-precondition" xlink:type="simple" xlink:href="http://www.xbrl.org/2008/variable.xsd#variable-set-precondition" />
+  <link:arcroleRef arcroleURI="http://xbrl.org/arcrole/2008/variable-set-filter" xlink:type="simple" xlink:href="http://www.xbrl.org/2008/variable.xsd#variable-set-filter" />
+  <link:arcroleRef arcroleURI="http://xbrl.org/arcrole/2010/assertion-unsatisfied-message" xlink:type="simple" xlink:href="http://www.xbrl.org/2010/validation-message.xsd#assertion-unsatisfied-message" />
+  <link:arcroleRef arcroleURI="http://xbrl.org/arcrole/2008/boolean-filter" xlink:type="simple" xlink:href="http://www.xbrl.org/2008/boolean-filter.xsd#boolean-filter" />
+  <gen:link xlink:type="extended" xlink:role="http://www.xbrl.org/2008/role/link">
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxOwed_9029" xlink:title="conceptname_filter_ValueAddedTaxOwed" id="conceptname_filter_ValueAddedTaxOwed_9029">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxOwed</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <acf:aspectCover xlink:type="resource" xlink:label="unit_period__cover_filter" xlink:title="unit_period__cover_filter" id="unit_period__cover_filter">
+      <acf:aspect>unit</acf:aspect>
+      <acf:aspect>period</acf:aspect>
+    </acf:aspectCover>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxSuppliesServicesGeneralTariff_9032" xlink:title="conceptname_filter_ValueAddedTaxSuppliesServicesGeneralTariff" id="conceptname_filter_ValueAddedTaxSuppliesServicesGeneralTariff_9032">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxSuppliesServicesGeneralTariff</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxSuppliesServicesReducedTariff_9033" xlink:title="conceptname_filter_ValueAddedTaxSuppliesServicesReducedTariff" id="conceptname_filter_ValueAddedTaxSuppliesServicesReducedTariff_9033">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxSuppliesServicesReducedTariff</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxSuppliesServicesOtherRates_9028" xlink:title="conceptname_filter_ValueAddedTaxSuppliesServicesOtherRates" id="conceptname_filter_ValueAddedTaxSuppliesServicesOtherRates_9028">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxSuppliesServicesOtherRates</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxPrivateUse_9026" xlink:title="conceptname_filter_ValueAddedTaxPrivateUse" id="conceptname_filter_ValueAddedTaxPrivateUse_9026">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxPrivateUse</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxSuppliesServicesByWhichVATTaxationIsTransferred_9031" xlink:title="conceptname_filter_ValueAddedTaxSuppliesServicesByWhichVATTaxationIsTransferred" id="conceptname_filter_ValueAddedTaxSuppliesServicesByWhichVATTaxationIsTransferred_9031">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxSuppliesServicesByWhichVATTaxationIsTransferred</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesOutsideTheEC_9027" xlink:title="conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesOutsideTheEC" id="conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesOutsideTheEC_9027">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxOnSuppliesFromCountriesOutsideTheEC</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesWithinTheEC_9025" xlink:title="conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesWithinTheEC" id="conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesWithinTheEC_9025">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxOnSuppliesFromCountriesWithinTheEC</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxOwedToBePaidBack_9030" xlink:title="conceptname_filter_ValueAddedTaxOwedToBePaidBack" id="conceptname_filter_ValueAddedTaxOwedToBePaidBack_9030">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxOwedToBePaidBack</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_ValueAddedTaxOnInput_8995" xlink:title="conceptname_filter_ValueAddedTaxOnInput" id="conceptname_filter_ValueAddedTaxOnInput_8995">
+      <cf:concept>
+        <cf:qname>bd-i:ValueAddedTaxOnInput</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <cf:conceptName xlink:type="resource" xlink:label="conceptname_filter_TaxConsultantNumber_9014" xlink:title="conceptname_filter_TaxConsultantNumber" id="conceptname_filter_TaxConsultantNumber_9014">
+      <cf:concept>
+        <cf:qname>bd-i:TaxConsultantNumber</cf:qname>
+      </cf:concept>
+    </cf:conceptName>
+    <variable:factVariable xlink:type="resource" xlink:label="Verschuldigde_omzetbelasting_3" xlink:title="Verschuldigde_omzetbelasting_3" id="Verschuldigde_omzetbelasting_3" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Omzetbelasting_leveringen_diensten_algemeen_tarief_5" xlink:title="Omzetbelasting_leveringen_diensten_algemeen_tarief_5" id="Omzetbelasting_leveringen_diensten_algemeen_tarief_5" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Omzetbelasting_leveringen_diensten_verlaagd_tarief_7" xlink:title="Omzetbelasting_leveringen_diensten_verlaagd_tarief_7" id="Omzetbelasting_leveringen_diensten_verlaagd_tarief_7" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Omzetbelasting_leveringen_diensten_overige_tarieven_9" xlink:title="Omzetbelasting_leveringen_diensten_overige_tarieven_9" id="Omzetbelasting_leveringen_diensten_overige_tarieven_9" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Omzetbelasting_over_privegebruik_11" xlink:title="Omzetbelasting_over_privegebruik_11" id="Omzetbelasting_over_privegebruik_11" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd_13" xlink:title="Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd_13" id="Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd_13" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU_15" xlink:title="Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU_15" id="Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU_15" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU_17" xlink:title="Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU_17" id="Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU_17" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Totaal_te_betalen___terug_te_vragen_21" xlink:title="Totaal_te_betalen___terug_te_vragen_21" id="Totaal_te_betalen___terug_te_vragen_21" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Voorbelasting_23" xlink:title="Voorbelasting_23" id="Voorbelasting_23" bindAsSequence="false" fallbackValue="0" />
+    <variable:factVariable xlink:type="resource" xlink:label="Beconnummer_27" xlink:title="Beconnummer_27" id="Beconnummer_27" bindAsSequence="false" fallbackValue="()" />
+    <variable:precondition xlink:type="resource" xlink:label="BG_precon_29" xlink:title="BG_precon_29" id="BG_precon_29" test="($Beconnummer instance of node())" />
+    <va:valueAssertion xlink:type="resource" xlink:label="verschuldigde_OB_BG" xlink:title="verschuldigde_OB_BG" id="verschuldigde_OB_BG" test="$Verschuldigde_omzetbelasting = $Omzetbelasting_leveringen_diensten_algemeen_tarief + $Omzetbelasting_leveringen_diensten_verlaagd_tarief + $Omzetbelasting_leveringen_diensten_overige_tarieven + $Omzetbelasting_over_privegebruik + $Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd + $Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU + $Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU" aspectModel="dimensional" implicitFiltering="true" />
+    <va:valueAssertion xlink:type="resource" xlink:label="N1029314_BG" xlink:title="N1029314_BG" id="N1029314_BG" test="$Totaal_te_betalen___terug_te_vragen = $Verschuldigde_omzetbelasting - $Voorbelasting" aspectModel="dimensional" implicitFiltering="true" />
+    <va:valueAssertion xlink:type="resource" xlink:label="N2088315_BG" xlink:title="N2088315_BG" id="N2088315_BG" test="(string(number($Beconnummer)) != &quot;NaN&quot; and ends-with(string(sum(for $i in (1 to 5) return number(substring($Beconnummer, $i, 1)) * (7 - $i)) mod 11), substring($Beconnummer, 6, 1)))" aspectModel="dimensional" implicitFiltering="true" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="verschuldigde_OB_BG" xlink:to="Verschuldigde_omzetbelasting_3" xlink:title="from verschuldigde_OB_BG to Verschuldigde_omzetbelasting_3" name="Verschuldigde_omzetbelasting" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="verschuldigde_OB_BG" xlink:to="Omzetbelasting_leveringen_diensten_algemeen_tarief_5" xlink:title="from verschuldigde_OB_BG to Omzetbelasting_leveringen_diensten_algemeen_tarief_5" name="Omzetbelasting_leveringen_diensten_algemeen_tarief" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="verschuldigde_OB_BG" xlink:to="Omzetbelasting_leveringen_diensten_verlaagd_tarief_7" xlink:title="from verschuldigde_OB_BG to Omzetbelasting_leveringen_diensten_verlaagd_tarief_7" name="Omzetbelasting_leveringen_diensten_verlaagd_tarief" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="verschuldigde_OB_BG" xlink:to="Omzetbelasting_leveringen_diensten_overige_tarieven_9" xlink:title="from verschuldigde_OB_BG to Omzetbelasting_leveringen_diensten_overige_tarieven_9" name="Omzetbelasting_leveringen_diensten_overige_tarieven" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="verschuldigde_OB_BG" xlink:to="Omzetbelasting_over_privegebruik_11" xlink:title="from verschuldigde_OB_BG to Omzetbelasting_over_privegebruik_11" name="Omzetbelasting_over_privegebruik" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="verschuldigde_OB_BG" xlink:to="Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd_13" xlink:title="from verschuldigde_OB_BG to Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd_13" name="Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="verschuldigde_OB_BG" xlink:to="Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU_15" xlink:title="from verschuldigde_OB_BG to Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU_15" name="Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="verschuldigde_OB_BG" xlink:to="Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU_17" xlink:title="from verschuldigde_OB_BG to Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU_17" name="Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="N1029314_BG" xlink:to="Totaal_te_betalen___terug_te_vragen_21" xlink:title="from N1029314_BG to Totaal_te_betalen___terug_te_vragen_21" name="Totaal_te_betalen___terug_te_vragen" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="N1029314_BG" xlink:to="Verschuldigde_omzetbelasting_3" xlink:title="from N1029314_BG to Verschuldigde_omzetbelasting_3" name="Verschuldigde_omzetbelasting" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="N1029314_BG" xlink:to="Voorbelasting_23" xlink:title="from N1029314_BG to Voorbelasting_23" name="Voorbelasting" order="2.0" priority="0" />
+    <variable:variableArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set" xlink:type="arc" xlink:from="N2088315_BG" xlink:to="Beconnummer_27" xlink:title="from N2088315_BG to Beconnummer_27" name="Beconnummer" order="2.0" priority="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Verschuldigde_omzetbelasting_3" xlink:to="conceptname_filter_ValueAddedTaxOwed_9029" xlink:title="from Verschuldigde_omzetbelasting_3 to conceptname_filter_ValueAddedTaxOwed_9029" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Verschuldigde_omzetbelasting_3" xlink:to="unit_period__cover_filter" xlink:title="from Verschuldigde_omzetbelasting_3 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_algemeen_tarief_5" xlink:to="conceptname_filter_ValueAddedTaxSuppliesServicesGeneralTariff_9032" xlink:title="from Omzetbelasting_leveringen_diensten_algemeen_tarief_5 to conceptname_filter_ValueAddedTaxSuppliesServicesGeneralTariff_9032" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_algemeen_tarief_5" xlink:to="unit_period__cover_filter" xlink:title="from Omzetbelasting_leveringen_diensten_algemeen_tarief_5 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_verlaagd_tarief_7" xlink:to="conceptname_filter_ValueAddedTaxSuppliesServicesReducedTariff_9033" xlink:title="from Omzetbelasting_leveringen_diensten_verlaagd_tarief_7 to conceptname_filter_ValueAddedTaxSuppliesServicesReducedTariff_9033" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_verlaagd_tarief_7" xlink:to="unit_period__cover_filter" xlink:title="from Omzetbelasting_leveringen_diensten_verlaagd_tarief_7 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_overige_tarieven_9" xlink:to="conceptname_filter_ValueAddedTaxSuppliesServicesOtherRates_9028" xlink:title="from Omzetbelasting_leveringen_diensten_overige_tarieven_9 to conceptname_filter_ValueAddedTaxSuppliesServicesOtherRates_9028" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_overige_tarieven_9" xlink:to="unit_period__cover_filter" xlink:title="from Omzetbelasting_leveringen_diensten_overige_tarieven_9 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_over_privegebruik_11" xlink:to="conceptname_filter_ValueAddedTaxPrivateUse_9026" xlink:title="from Omzetbelasting_over_privegebruik_11 to conceptname_filter_ValueAddedTaxPrivateUse_9026" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_over_privegebruik_11" xlink:to="unit_period__cover_filter" xlink:title="from Omzetbelasting_over_privegebruik_11 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd_13" xlink:to="conceptname_filter_ValueAddedTaxSuppliesServicesByWhichVATTaxationIsTransferred_9031" xlink:title="from Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd_13 to conceptname_filter_ValueAddedTaxSuppliesServicesByWhichVATTaxationIsTransferred_9031" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd_13" xlink:to="unit_period__cover_filter" xlink:title="from Omzetbelasting_leveringen_diensten_waarbij_heffing_is_verlegd_13 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU_15" xlink:to="conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesOutsideTheEC_9027" xlink:title="from Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU_15 to conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesOutsideTheEC_9027" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU_15" xlink:to="unit_period__cover_filter" xlink:title="from Omzetbelasting_leveringen_diensten_uit_landen_buiten_de_EU_15 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU_17" xlink:to="conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesWithinTheEC_9025" xlink:title="from Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU_17 to conceptname_filter_ValueAddedTaxOnSuppliesFromCountriesWithinTheEC_9025" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU_17" xlink:to="unit_period__cover_filter" xlink:title="from Omzetbelasting_leveringen_diensten_uit_landen_binnen_EU_17 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Totaal_te_betalen___terug_te_vragen_21" xlink:to="conceptname_filter_ValueAddedTaxOwedToBePaidBack_9030" xlink:title="from Totaal_te_betalen___terug_te_vragen_21 to conceptname_filter_ValueAddedTaxOwedToBePaidBack_9030" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Totaal_te_betalen___terug_te_vragen_21" xlink:to="unit_period__cover_filter" xlink:title="from Totaal_te_betalen___terug_te_vragen_21 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Voorbelasting_23" xlink:to="conceptname_filter_ValueAddedTaxOnInput_8995" xlink:title="from Voorbelasting_23 to conceptname_filter_ValueAddedTaxOnInput_8995" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Voorbelasting_23" xlink:to="unit_period__cover_filter" xlink:title="from Voorbelasting_23 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Beconnummer_27" xlink:to="conceptname_filter_TaxConsultantNumber_9014" xlink:title="from Beconnummer_27 to conceptname_filter_TaxConsultantNumber_9014" cover="true" complement="false" priority="0" order="0" />
+    <variable:variableFilterArc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-filter" xlink:type="arc" xlink:from="Beconnummer_27" xlink:to="unit_period__cover_filter" xlink:title="from Beconnummer_27 to unit_period__cover_filter" cover="true" complement="false" priority="0" order="0" />
+    <gen:arc xlink:arcrole="http://xbrl.org/arcrole/2008/variable-set-precondition" xlink:type="arc" xlink:from="N2088315_BG" xlink:to="BG_precon_29" xlink:title="from N2088315_BG to BG_precon_29" order="2.0" priority="0" />
+  </gen:link>
+</link:linkbase>

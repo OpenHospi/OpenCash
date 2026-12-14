@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# OpenSSF Scorecard: an independent score of the repository's security
+# posture (pinned action digests, token permissions, dangerous workflow
+# patterns, code scanning, branch protection, dependency updates).
+#
+# Results go to the OpenSSF API (the source of the README badge, through
+# `publish_results`) and to code scanning, so a regression shows in the
+# Security tab. Code-Review and Maintained score low for a new repository
+# with one maintainer by construction.
+#
+# Docs: https://github.com/ossf/scorecard-action
+name: Scorecard
+
+on:
+  # Re-score when branch protection changes, which the Branch-Protection
+  # check reads.
+  branch_protection_rule:
+  # Weekly: most checks measure configuration, which a push does not change.
+  schedule:
+    - cron: "37 5 * * 1"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # publish_results works only from the default branch.
+    if: github.ref_name == github.event.repository.default_branch
+    permissions:
+      security-events: write # upload the SARIF into code scanning
+      id-token: write # publish to the OpenSSF API through OIDC
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run analysis
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          # Publishing makes the score public, including when it drops.
+          publish_results: true
+
+      - name: Upload the SARIF to code scanning
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: results.sarif

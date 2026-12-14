@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+# https://editorconfig.org
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Workflows, composite actions, Dependabot and the label file.
+[*.{yml,yaml}]
+indent_size = 2
+
+# Shell scripts follow the two-space style of the ported tooling.
+[*.sh]
+indent_size = 2
+
+[*.md]
+# A trailing double space is a hard line break in Markdown.
+trim_trailing_whitespace = false
+
+[Makefile]
+indent_style = tab

@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Every text file is stored and checked out with LF endings.
+* text=auto eol=lf
+
+# Diff drivers (from the scaffold).
+*.css diff=css
+*.html diff=html
+*.md diff=markdown
+*.rs diff=rust
+
+# Shell scripts must keep LF even on a Windows checkout, or bash refuses them.
+*.sh text eol=lf
+
+# Binary assets.
+*.ico binary
+*.png binary
+*.jpg binary
+*.woff2 binary
+
+# Generated or third-party: collapsed in GitHub diffs and left out of language
+# stats. The lockfiles still diff locally, so a dependency change stays reviewable.
+Cargo.lock linguist-generated=true
+package-lock.json linguist-generated=true
+docs/specs/** linguist-vendored=true
+
+# Vendored bytes are pinned by sha256: git must store and check them out unchanged.
+docs/specs/** -text

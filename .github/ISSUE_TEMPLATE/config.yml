@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/OpenHospi/OpenCash/security/advisories/new
+    about: >-
+      Report a vulnerability privately through GitHub Security Advisories. Do not
+      open a public issue for a security problem. See SECURITY.md.
+  - name: Ask a question
+    url: https://github.com/OpenHospi/OpenCash/blob/main/SUPPORT.md
+    about: Where to ask, and what support there is.

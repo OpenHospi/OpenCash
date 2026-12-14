@@ -1,0 +1,161 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# REUSE Specification 3.3: https://reuse.software/spec-3.3/
+#
+# Hand-written files carry their own SPDX header. This file covers what cannot
+# carry one (lockfiles, JSON, images, changelog fragments, generated files) and
+# the third-party material copied into the tree.
+#
+# Order matters: when several tables match a file, the LAST matching table
+# wins (spec 3.3). First-party globs use `closest`, so a file's own header
+# takes precedence; third-party globs use `override`, so a stray SPDX line
+# inside an upstream file cannot change the record.
+
+version = 1
+
+# ---- First-party files that take no comment -----------------------------
+
+# Machine-written lockfiles, tool configuration without comment syntax, and
+# NOTICE, which is plain text read as is.
+[[annotations]]
+path = [
+  "NOTICE",
+  "Cargo.lock",
+  "package-lock.json",
+  "package.json",
+  "tsconfig.json",
+  ".node-version",
+  ".mcp.json",
+  "database/schema/.gitkeep",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "OpenHospi"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# The scaffold's files that take no header of their own: its TypeScript
+# configuration, its environment template, its ignore file and its favicon.
+[[annotations]]
+path = ["tsconfig.json", ".env.example", ".gitignore", "public/favicon.ico"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Laravel Holdings Inc.", "OpenHospi"]
+SPDX-License-Identifier = "AGPL-3.0-only AND MIT"
+
+# Changelog fragments: their text moves into CHANGELOG.md, which has a header.
+[[annotations]]
+path = "changelog.d/*.md"
+precedence = "closest"
+SPDX-FileCopyrightText = "OpenHospi"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# Assistant instructions, skills and editor project files of the repository.
+[[annotations]]
+path = ["CLAUDE.md", "AGENTS.md", ".claude/**", ".agents/**", ".idea/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "OpenHospi"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# ---- Vendored third-party material (docs/specs/) ---------------------------
+# Each tree keeps its upstream terms, which its PROVENANCE.md quotes. A
+# cache-only tree commits its PROVENANCE.md alone.
+
+# Each PROVENANCE.md is written by a script of this repository.
+[[annotations]]
+path = "docs/specs/*/PROVENANCE.md"
+precedence = "override"
+SPDX-FileCopyrightText = "OpenHospi"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+path = "docs/specs/rfc/*.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "IETF Trust and the persons identified as the document authors"
+SPDX-License-Identifier = "LicenseRef-IETF-Trust-Legal-Provisions"
+
+# RFC 3986 (2005) predates the IETF Trust's notice and names its own holder.
+[[annotations]]
+path = "docs/specs/rfc/rfc3986.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "The Internet Society (2005)"
+SPDX-License-Identifier = "LicenseRef-IETF-Trust-Legal-Provisions"
+
+[[annotations]]
+path = [
+  "docs/specs/openid-connect-core/*.html",
+  "docs/specs/openid-connect-discovery/*.html",
+  "docs/specs/openid-connect-backchannel/*.html",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2023 The OpenID Foundation"
+SPDX-License-Identifier = "LicenseRef-OpenID-Foundation-Notice"
+
+[[annotations]]
+path = "docs/specs/openid-connect-rpinitiated/*.html"
+precedence = "override"
+SPDX-FileCopyrightText = "2022 The OpenID Foundation"
+SPDX-License-Identifier = "LicenseRef-OpenID-Foundation-Notice"
+
+[[annotations]]
+path = "docs/specs/owasp-asvs/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The OWASP Foundation, the ASVS project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "docs/specs/owasp-cheatsheets/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The OWASP Foundation, the Cheat Sheet Series project"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "docs/specs/nist-pqc/*.pdf"
+precedence = "override"
+SPDX-FileCopyrightText = "National Institute of Standards and Technology (a US government work)"
+SPDX-License-Identifier = "LicenseRef-US-Government-Work"
+
+[[annotations]]
+path = "docs/specs/laravel-rust-docs/crate/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Laravel Holdings Inc."
+SPDX-License-Identifier = "MIT"
+
+# The OpenAPI files are CC BY 4.0 by the README's licence notice. The
+# repository's LICENCE file (CC BY-ND 4.0, for the framework documents, which
+# are not vendored) is a licence file, which REUSE does not annotate.
+[[annotations]]
+path = "docs/specs/berlin-group-nextgenpsd2/repository/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The Berlin Group"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = "docs/specs/eur-lex/**"
+precedence = "override"
+SPDX-FileCopyrightText = "European Union"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = "docs/specs/belastingdienst/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Belastingdienst"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = "docs/specs/wetten-overheid/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Staat der Nederlanden (no copyright: Auteurswet article 11)"
+SPDX-License-Identifier = "LicenseRef-NL-Auteurswet-Article-11"
+
+# The PROVENANCE.md files again, after the tree globs above that also match
+# them: the last matching table wins.
+[[annotations]]
+path = [
+  "docs/specs/owasp-asvs/PROVENANCE.md",
+  "docs/specs/owasp-cheatsheets/PROVENANCE.md",
+  "docs/specs/eur-lex/PROVENANCE.md",
+  "docs/specs/belastingdienst/PROVENANCE.md",
+  "docs/specs/wetten-overheid/PROVENANCE.md",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "OpenHospi"
+SPDX-License-Identifier = "AGPL-3.0-only"
