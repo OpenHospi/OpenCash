@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Clippy reads the clippy.toml nearest to a crate's manifest and merges
+# nothing from a parent, so this file carries what the money crate needs of
+# the root one plus its own ban on floats (.claude/rules/reliability.md).
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+disallowed-types = [
+  { path = "f32", reason = "money is an integer number of cents, never a float" },
+  { path = "f64", reason = "money is an integer number of cents, never a float" },
+]
+
+doc-valid-idents = ["OpenCash", ".."]
