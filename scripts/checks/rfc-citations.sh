@@ -6,8 +6,7 @@
 # be vendored as docs/specs/rfc/rfcNNNN.txt, so a citation never names a
 # document the repository does not hold. A draft named with a suffix ("RFC 6265bis") is
 # not an RFC and is not matched. It runs offline. No specification governs
-# this: our own design (.claude/rules/vendored-inputs.md), ported from the
-# SMART on openEHR launcher. src/ and docs/ARCHITECTURE.md must exist;
+# this: our own design (.claude/rules/vendored-inputs.md). src/ and docs/ARCHITECTURE.md must exist;
 # .claude/agents/ and .claude/rules/ are read when present.
 #
 #   scripts/checks/rfc-citations.sh              check the tree

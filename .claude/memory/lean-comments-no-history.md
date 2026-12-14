@@ -12,7 +12,7 @@ A comment exists only when the code cannot say it: a citation, a
 non-obvious why, a constraint. It never describes the old way or a
 measurement history. When code changes, its comment is rewritten whole.
 
-**Why:** the owner's hard rule across his repositories: "we need lean and
+**Why:** the owner's hard rule across their repositories: "we need lean and
 small comments ... only a comment if it really needs it because the code
 should speak for itself".
 

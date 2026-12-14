@@ -15,7 +15,7 @@ moves in the same pull request. A removal aid (a named refusal of a removed
 config key, environment variable or route) lives for exactly one release
 and is then deleted.
 
-**Why:** the owner across his repositories: "we should never support
+**Why:** the owner across their repositories: "we should never support
 legacy".
 
 **How to apply:** published data stays readable: shipped migrations are

@@ -1,6 +1,6 @@
 ---
 name: owasp-lookup
-description: Finds the OWASP ASVS 5.0 requirement, Top 10:2025 or API Security Top 10 2023 category, or cheat sheet section for a security topic in the copies vendored under docs/specs/, and quotes it verbatim with its id and path. Use before designing, building or reviewing anything security-relevant (OIDC sign-in, sessions, tenant isolation, the admin boundary, encryption, webhooks, logging), or when a finding cites an ASVS id.
+description: Finds the OWASP ASVS 5.0 requirement, Top 10:2025 or API Security Top 10 2023 category, or cheat sheet section for a security topic in the copies vendored under docs/specs/, and quotes it verbatim with its id and path. Use before designing, building or reviewing anything security-relevant (sign-in by issuer or passkey, sessions, tenant isolation, the admin boundary, encryption, webhooks, logging), or when a finding cites an ASVS id.
 allowed-tools: Read, Grep, Glob, Bash(jq:*), Bash(grep:*), Bash(find:*)
 argument-hint: "<ASVS id, Top 10 id or topic, e.g. 8.2.2, A01, API1, multi-tenant, CSRF>"
 ---
@@ -36,7 +36,8 @@ If no OWASP tree is vendored yet, stop and say so: the row in
    Multi-Tenant Security, Authorization, Cryptographic Storage, Key
    Management, OAuth 2.0, Session Management, Logging and CSV Injection.
 3. **A Top 10:2025 category** (`A01` to `A10`) or **an API Security Top 10
-   2023 risk** (`API1` to `API10`): their files in the vendored trees.
+   2023 risk** (`API1` to `API10`): not vendored yet; say so, cite
+   owasp.org by URL, and quote nothing from memory.
 
 ## What to return
 
@@ -44,7 +45,7 @@ If no OWASP tree is vendored yet, stop and say so: the row in
   its section heading, and its path and line.
 - The most useful cheat-sheet section for it, quoted the same way.
 - How it bears on OpenCash's standing decisions (tenant isolation, the
-  admin boundary, OIDC only, post-quantum), and every gap: a requirement
+  admin boundary, e-mail-first sign-in by issuer or passkey, post-quantum), and every gap: a requirement
   that is ambiguous here or a topic no vendored document covers, as a
   question.
 

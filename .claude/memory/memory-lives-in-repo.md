@@ -11,7 +11,7 @@ metadata:
 Memories live in this directory, committed, one fact per file, with an
 entry in `MEMORY.md`.
 
-**Why:** the owner's standing rule across his repositories: a per-user note
+**Why:** the owner's standing rule across their repositories: a per-user note
 is invisible to the next session on another machine.
 
 **How to apply:** write the file here with the front matter and SPDX header

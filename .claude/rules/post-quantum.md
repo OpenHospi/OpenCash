@@ -19,9 +19,9 @@ Bookkeeping must stay confidential for at least its retention period.
 
 | Where | Requirement | Source |
 |---|---|---|
-| In transit | TLS 1.3 only, with the hybrid key exchange **X25519MLKEM768** preferred; classical-only key exchange only where a client cannot do better, and never between our own services | RFC 8446; NIST FIPS 203 (ML-KEM); the IETF hybrid key exchange draft for TLS 1.3 at the version `docs/VERSIONS.md` pins |
+| In transit | TLS 1.3 only, with the hybrid key exchange **X25519MLKEM768** preferred; classical-only key exchange only where a client cannot do better, and never between our own services | RFC 9846 (TLS 1.3); RFC 10024 (X25519MLKEM768); RFC 9954 (hybrid key exchange in TLS 1.3); NIST FIPS 203 (ML-KEM) |
 | At rest | **AES-256-GCM** (256-bit keys keep a security margin against Grover's algorithm) | NIST SP 800-38D; FIPS 197 |
-| Signatures | **ML-DSA** (FIPS 204) for the audit log and signed exports, hybrid with Ed25519 while ecosystem support matures, if the design records it | NIST FIPS 204 |
+| Signatures | **ML-DSA** (FIPS 204, ML-DSA-65) for the audit log and signed exports; a hybrid only with ECDSA P-384, if the design records it (the OWASP cheat sheet deprecates Ed25519) | NIST FIPS 204; OWASP Post-Quantum Cryptography Cheat Sheet |
 | Database traffic | TLS with the server certificate verified (`sslmode=verify-full`); never unencrypted, never unverified | `no-unencrypted-db-traffic.md` |
 
 ## Rules

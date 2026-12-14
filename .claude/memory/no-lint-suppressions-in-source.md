@@ -12,7 +12,7 @@ A lint finding is solved, not silenced. `#[allow(...)]` and `#[expect(...)]`
 do not appear in production code. A test file may carry one with a reason.
 The same holds for a `vp check` suppression in TypeScript.
 
-**Why:** the owner across his repositories: a suppression records that
+**Why:** the owner across their repositories: a suppression records that
 nobody dealt with the finding.
 
 **How to apply:** rewrite the code. The one exception is a lint firing

@@ -1,6 +1,6 @@
 ---
 name: sign-in-email-first
-description: Sign-in starts with the e-mail address only and routes to the vereniging's OIDC issuer (Congressus, Entra, Google, generic); without an issuer the user signs in with a passkey; no passwords, no magic-link login, no SAML (owner 2026-12-14)
+description: Sign-in starts with the e-mail address and routes a verified domain to the vereniging's OIDC issuer; each vereniging has its own sign-in link; otherwise a passkey; full-ledger roles add a passkey or security key, never TOTP; no passwords, magic links or SAML (owner 2026-12-14, 2026-12-15)
 metadata:
   type: project
 ---
@@ -9,21 +9,26 @@ metadata:
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 Sign-in is identifier-first: one e-mail field, no row of provider buttons.
-OpenCash routes a known user or a domain to the vereniging's configured OIDC
-issuer (Congressus, Microsoft Entra, the vereniging's own Google Workspace
+OpenCash routes a domain the vereniging verified (DNS TXT) to its configured
+OIDC issuer (Congressus, Microsoft Entra, the vereniging's own Google Workspace
 or any generic issuer); the vereniging registers that app itself. OpenCash
 registers no platform-wide Google or Microsoft app. Without an issuer
 the user signs in with a passkey (WebAuthn with user verification), which
 is how the first penningmeester signs up: confirm the e-mail address by a
-link, then create a passkey and receive recovery codes. Full-ledger roles
-signing in through an issuer add a passkey or TOTP in OpenCash
-([[tenant-key-model-option-b]] for the data side, issue #57).
+link, then create a passkey and receive recovery codes. Each vereniging also gets its
+own sign-in link that goes straight to its issuer (or the passkey), for
+members with a gmail or university address; invitations use it (owner,
+2026-12-15). Full-ledger roles signing in through an issuer add a passkey or
+a hardware security key in OpenCash, never TOTP (owner, 2026-12-15; ASVS
+5.0 6.3.3 at level 3; issue #57). Synced passkeys count, under the
+documented rationale and mitigating controls in `docs/ARCHITECTURE.md` 4.4
+(owner, 2026-12-15).
 
 There are no passwords, no SAML, and no sign-in by magic link or e-mail
 code: OWASP ASVS 5.0 6.3.6 (level 3, which applies to sign-in here) forbids
 e-mail as an authentication factor. An e-mail link only confirms an address
-or delivers an invitation. TOTP alone is one factor and is never the only
-sign-in. A computer without passkey support signs in with the phone as the
+or delivers an invitation. TOTP is never the only sign-in and never the second factor
+of a full-ledger role. A computer without passkey support signs in with the phone as the
 key (WebAuthn cross-device, a QR code) or a hardware security key; a lost
 device is covered by recovery codes or a reset by another board member.
 

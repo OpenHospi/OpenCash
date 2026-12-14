@@ -10,7 +10,9 @@ metadata:
 
 OpenCash's database backups are encrypted and kept in two Hetzner locations:
 Germany and Helsinki (Finland). The administration is kept for the period of
-the bewaarplicht (BW 2:10, AWR art. 52: 7 years).
+the bewaarplicht (BW 2:10 lid 3, AWR art. 52 lid 4: 7 years; Wet OB 1968
+art. 34a: 9 years after first use for real estate; the term starts when a
+record stops being current).
 
 **Why:** owner, 2026-12-14. Two locations of one EU provider keep a backup
 when one data centre fails, without a second provider.

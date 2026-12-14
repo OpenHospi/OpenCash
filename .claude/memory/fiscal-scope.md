@@ -17,7 +17,8 @@ employ staff, lotteries are incidental and small, and an ANBI serves the
 general good (usually a stichting), which a vereniging that serves its
 members rarely is.
 
-**How to apply:** do not vendor or build rules for these taxes. A later,
-small feature may track vrijwilligersvergoedingen per person per year with a
+**How to apply:** do not build rules for these taxes; the Wet LB 1964 is
+vendored only for the vrijwilligersvergoeding limit. A small feature may
+track vrijwilligersvergoedingen per person per year with a
 warning at the legal maximum (verify the amount in the vendored source when
 it is built). Related: [[reports-only-no-filing]], [[rules-as-code]].

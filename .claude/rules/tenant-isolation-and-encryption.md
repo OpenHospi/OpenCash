@@ -50,7 +50,7 @@ and scoped, and is visible to the vereniging.
 - **Admin code never decrypts tenant data** and holds no right on the key
   material. It reads no ledger table, through no view, export or backdoor.
 - **Break-glass support access** exists only as: an explicit, time-limited
-  consent the customer grants in the app, a logged record of who accessed
+  consent a board member of the vereniging signs in the app, a logged record of who accessed
   what and when, visible to the customer, and an automatic expiry. No
   standing support access, and no consent assumed.
 
@@ -69,7 +69,7 @@ and scoped, and is visible to the vereniging.
   the KMS runs are design decisions recorded in `docs/ARCHITECTURE.md` with
   the owner; until then, assume ledger amounts, descriptions, counterparties,
   IBANs, documents and personal data are encrypted.
-- Background jobs (bank sync, Mollie webhooks) need to write tenant data
+- Background jobs (Mollie webhooks, the daily Congressus sync) need to write tenant data
   while nobody is signed in; that is why the model is not zero-knowledge.
   The follow-up choices (key custodians, Shamir or HSM, the encrypted field
   list, break-glass rules, data on exit) are open owner questions: never

@@ -12,7 +12,7 @@ Run the local commands a change needs (`laravel migrate`, `laravel
 migrate:fresh` on the local database, `npm ci`, `cargo test`) and say what
 you ran.
 
-**Why:** the owner across his repositories: "you are allowed to run all the
+**Why:** the owner across their repositories: "you are allowed to run all the
 cli commands ... so you are not waiting for me".
 
 **How to apply:** the hard rules still hold: never read or edit an

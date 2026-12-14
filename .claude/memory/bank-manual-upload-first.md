@@ -1,6 +1,6 @@
 ---
 name: bank-manual-upload-first
-description: Bank data comes in by manual upload of bank statement files first; the PSD2 bank connection is future work (owner 2026-12-14)
+description: Bank data by manual statement upload from every bank that serves verenigingen, only the penningmeester imports, lines wait in a Te verwerken list; PSD2 is future work (owner 2026-12-14)
 metadata:
   type: project
 ---
@@ -27,7 +27,7 @@ are not booked at import: they wait in a "Te verwerken" list with a proposed
 booking, and a period closes only when the list is empty (docs/ARCHITECTURE.md
 section 6).
 
-**How to apply:** build the manual upload (camt.053 first) as the bank import path.
+**How to apply:** build the manual upload (camt.053 and MT940, with the bank profiles) as the bank import path.
 The owner supplies reusable code from elsewhere when it fits; never name or
 reference other private projects in this repository. Do not start PSD2 work.
 Related: [[integrations]], [[reference-repositories]].

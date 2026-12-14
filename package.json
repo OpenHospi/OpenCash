@@ -1,4 +1,5 @@
 {
+    "name": "opencash",
     "private": true,
     "type": "module",
     "scripts": {

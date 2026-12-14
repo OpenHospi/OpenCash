@@ -24,7 +24,7 @@ where it falls short; never settle an open point.
    document.
 2. **The project memories:** the OpenCash section of
    `.claude/memory/MEMORY.md` and the files it lists (verenigingen only,
-   audience, free forever, reports only, OIDC, admin boundary, post-quantum,
+   audience, free forever, reports only, e-mail-first sign-in (issuer or passkey), admin boundary, post-quantum,
    commissies, integrations, KvK, brand).
 3. **`docs/ARCHITECTURE.md`** (concept v0, Dutch): the proposals in its
    sections and the open questions it lists. A proposal is not a decision
@@ -40,7 +40,7 @@ where it falls short; never settle an open point.
   feature touches `commissies-as-cost-centres.md` and the isolation rule; a
   payment feature touches `free-forever-donations.md` and `integrations.md`).
 - **Flag, never fill.** Say so when the topic:
-  - is an open question (key-model follow-ups, retention and backups, the donation channel, the PSD2 aggregator);
+  - is an open question in section 7 of `docs/ARCHITECTURE.md`;
   - is only a proposal in `docs/ARCHITECTURE.md`;
   - is vague enough that two implementations could both claim to meet it;
   - conflicts with another decision or with the task;

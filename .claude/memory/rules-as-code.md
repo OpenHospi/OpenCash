@@ -10,7 +10,7 @@ metadata:
 
 The rules of the Belastingdienst and other bodies (VAT rates and exemptions,
 VPB rules for verenigingen, SBR and the Nederlandse
-Taxonomie, reporting guidance) are vendored under `docs/specs/` and turned
+Taxonomie) are vendored under `docs/specs/` and turned
 into generated code. Each generated rule carries its source citation and
 its validity period.
 
@@ -18,5 +18,5 @@ its validity period.
 traceable to their source.
 
 **How to apply:** `.claude/rules/vendored-inputs.md` (Rules as code). Never
-hand-edit generated output; change the data or the generator. Which sources
-exactly is still being researched (`docs/ARCHITECTURE.md` 4.6).
+hand-edit generated output; change the data or the generator. The source per rule
+area is in `docs/rules-as-code.md`; RJ 640 is not licensed and not cited.

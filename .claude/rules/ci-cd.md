@@ -50,9 +50,10 @@ comes from `rust-toolchain.toml` and `.node-version`, never a floating
 `changelog.d/` fragment unless it carries `no-changelog`.
 
 Pull requests merge with auto-merge armed (`gh pr merge <n> --auto`) once
-the required checks pass; `--admin` is denied in `.claude/settings.json`.
-Once the repository has a ruleset and a merge queue, `ci.yml` also runs on
-`merge_group` and one `conclusion` job is the required check.
+the required checks pass; `--admin` is refused by
+`.claude/hooks/block_dangerous.sh`. The `main` ruleset requires a merge
+queue and the single `conclusion` check of `ci.yml`, which also runs on
+`merge_group`.
 
 ## Supply chain
 

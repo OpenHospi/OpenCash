@@ -21,8 +21,8 @@
 #
 # Requires: curl, tar, shasum, jq.
 #
-# No specification governs this file: our own design, after the
-# owasp-cheatsheets.sh of eduLIMS, on the shared scripts/vendor/lib/corpus.sh.
+# No specification governs this file: our own design, on the shared
+# scripts/vendor/lib/corpus.sh.
 
 set -euo pipefail
 

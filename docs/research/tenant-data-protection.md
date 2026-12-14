@@ -3,7 +3,8 @@
 
 # Tenant data protection: zero-knowledge or isolated envelope encryption (decision document)
 
-Status: **research for an owner decision, nothing is decided.** This
+Status: **decided 2026-12-14: option B (D1).** D2 to D10 remain open
+(`docs/ARCHITECTURE.md` section 7, question 1). This
 document answers open question 1 in `docs/ARCHITECTURE.md` (section 4.1 and
 section 7). Facts were read from the cited sources on 2026-12-14. A claim
 marked **(unverified)** could not be confirmed at a primary source; check it
@@ -19,8 +20,8 @@ The owner's requirements:
 2. Post-quantum safe: ML-KEM and ML-DSA where asymmetric crypto is used,
    AES-256 at rest.
 3. The protection must not obstruct work that runs with no user present:
-   Mollie webhooks and Mollie Connect OAuth tokens, PSD2 bank sync through an
-   aggregator, Congressus sync, scheduled jobs, reports (BTW, VPB,
+   Mollie webhooks and Mollie Connect OAuth tokens, the bank import (PSD2
+   later), Congressus sync, scheduled jobs, reports (BTW, VPB,
    jaarrekening), and search and filtering in the app.
 
 The question: is zero-knowledge (the server cannot decrypt without a key the
@@ -113,7 +114,7 @@ organisational controls (separation of duties, audit, two-person rule);
 
 ### 3.3 The honest limit of server-side processing
 
-If the server processes data (webhooks, bank sync, reports, search), the
+If the server processes data (webhooks, bank import, reports, search), the
 code running on that server sees plaintext. Whoever controls that code (T6,
 T7) can read whatever passes through it. Zero-knowledge web apps do not
 escape this for a different reason: the server also delivers the client
@@ -398,7 +399,7 @@ admin DB role has `SELECT` there and no privilege on any other schema
 schema holds only values that reveal nothing about bookkeeping content:
 
 - tenant id, display name, KvK number, created and last-active dates, status
-  (onboarding, active, suspended);
+  (pending, active, rejected, suspended);
 - counts: users, commissies, entries per month (a count, not amounts),
   attachment bytes;
 - integration health per tenant: connected yes or no, last successful sync

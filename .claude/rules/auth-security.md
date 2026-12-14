@@ -13,19 +13,40 @@ paths:
 
 ## Sign-in: e-mail first, then the issuer or a passkey (owner, 2026-12-14)
 
-- **Identifier-first.** The sign-in page asks only for the e-mail address
-  and routes a known user or domain to the vereniging's OIDC issuer: Google,
-  Microsoft Entra ID, Congressus or any generic issuer, configured **per
-  tenant by the customer**. The answer never reveals whether an address
-  has an account (ASVS 5.0 6.3.8).
+- **Identifier-first.** The sign-in page asks only for the e-mail address.
+  Only the address's domain routes: a domain a vereniging verified goes to
+  that vereniging's OIDC issuer (Congressus, Microsoft Entra ID, Google
+  Workspace or any generic issuer), configured **per tenant by the
+  customer**. Every other address gets the same passkey prompt, whether or
+  not it has an account (ASVS 5.0 6.3.8).
+- **A routing domain is verified and exclusive.** A vereniging routes a
+  domain only after it proves control with a DNS TXT record; never a public
+  mail domain or one another vereniging verified (ASVS 5.0 6.8.1).
 - **Without an issuer the user signs in with a passkey** (WebAuthn, user
-  verification required), which counts as multi-factor (ASVS 5.0 6.3.3).
+  verification required). ASVS 5.0 V6.3 names device-bound passkeys as the
+  hardware-based factor Level 3 asks for (6.3.3); a synced passkey is not
+  device-bound, so the factor's strength follows the authenticator's
+  attestation and backup flags.
   Sign-up confirms the e-mail address by a single-use link, then enrols the
   passkey and issues recovery codes. A full-ledger role that signs in
-  through an issuer adds a passkey or TOTP in OpenCash.
+  through an issuer adds a passkey or a hardware security key in OpenCash,
+  never TOTP (owner, 2026-12-15), unless the issuer's `amr` proves a
+  phishing-resistant or multi-factor sign-in; otherwise the lowest strength
+  is assumed (ASVS 5.0 6.8.4). A synced passkey counts (owner,
+  2026-12-15), with the rationale and the mitigating controls ASVS 5.0
+  6.3.3 asks for recorded in `docs/ARCHITECTURE.md` 4.4: user verification
+  required, backup flags stored and shown, re-authentication and a
+  notification for every factor change (7.5.1, 6.3.7), notification of
+  suspicious sign-ins (6.3.5), revocable factors (6.5.6), short sessions
+  (7.3.1, 7.3.2), and an option for the vereniging to require a hardware
+  key.
+- **Each vereniging has its own sign-in link** that goes straight to its
+  issuer, or to the passkey prompt without one (owner, 2026-12-15); the
+  invitation e-mail uses it.
 - **No passwords, no SAML, no e-mail sign-in.** A link or code sent by
   e-mail never authenticates (ASVS 5.0 6.3.6); it only confirms an address
-  or carries an invitation. TOTP alone is never the only sign-in.
+  or carries an invitation. TOTP is never the only sign-in and never the
+  second factor of a full-ledger role.
 - **No platform-wide social login.** OpenCash registers no Google or
   Microsoft app of its own; Google and Entra are only a vereniging's own
   issuer, registered by the vereniging. A device without passkey support
@@ -36,14 +57,19 @@ paths:
   explicit flag is set, and a test proves it is off in a production build.
 - **Per-tenant configuration lives in the database,** not the environment:
   issuer URL (discovery), client id, client secret, allowed e-mail domains.
-  The framework's social login reads providers from the environment
-  (`social-login.md` in the bundled docs), so the per-tenant driver is built
-  on the `social::Driver` trait. Read that guide first.
+  The framework's social login registers providers at boot and reads their
+  client id and secret from the environment (`social-login.md` in the
+  bundled docs); its docs cover no `nonce` and no ID-token signature check.
+  Whether the per-tenant client fits on `social::Driver` or needs its own
+  OIDC client is decided in `docs/ARCHITECTURE.md` 4.4 before it is built;
+  the checks below are ours either way.
 - **Fixed security settings, never options:** the authorization code flow
   with PKCE S256, `state` and `nonce` checked, the ID token verified
   (signature against the issuer's JWKS, `iss`, `aud`, `exp`, `iat`,
   `nonce`), the `iss` response parameter checked where the provider sends
-  it (RFC 9207), scopes `openid email profile`. No implicit or password
+  it (RFC 9207), scopes `openid email profile`, plus `bank` for a
+  Congressus issuer only while the IBAN-prefill setting is on (ASVS 5.0
+  10.2.3). No implicit or password
   grant.
 - **Account linking is never by e-mail alone.** A user is keyed by issuer
   plus `sub`. An e-mail match links nothing unless the tenant's domain
@@ -82,7 +108,7 @@ encryption, for authentication and sessions, and for the tenant and admin
 boundary with its tamper-evident audit log (owner, 2026-12-14). Read it from the vendored copy under
 `docs/specs/` (`/owasp-lookup`), never from memory. Cite a requirement as
 `ASVS 5.0 <chapter>.<section>.<n>` after reading its text. The Top 10:2025
-is the checklist:
+(not vendored yet; cite owasp.org until it is) is the checklist:
 
 - **A01 Broken Access Control:** tenant, commissie and role checked in the
   handler and the query; no IDOR; the admin role reads no ledger data.
@@ -97,7 +123,8 @@ is the checklist:
   formula injection.
 - **A06 Insecure Design:** posted entries immutable, break-glass with
   consent, webhooks verified by fetching from the provider.
-- **A07 Authentication Failures:** OIDC as above.
+- **A07 Authentication Failures:** the issuer and passkey sign-in as above,
+  no e-mail login, a second factor for full-ledger roles.
 - **A08 Software or Data Integrity Failures:** CSRF protection on every
   state-changing request (`csrf.md` in the bundled docs); signed audit log;
   uploads parsed, never executed.

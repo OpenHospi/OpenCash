@@ -12,7 +12,7 @@ metadata:
 `rust-version` is the toolchain minus one minor (1.100.1 and 1.99 at the
 bootstrap). Both are rows in `docs/VERSIONS.md`.
 
-**Why:** the owner's toolchain rule across his Rust repositories.
+**Why:** the owner's toolchain rule across their Rust repositories.
 
 **How to apply:** check the newest stable release on
 <https://blog.rust-lang.org/> before any toolchain decision; never lower the

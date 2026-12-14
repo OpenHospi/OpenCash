@@ -4,7 +4,7 @@ description: >
   Implementation worker for well-specified UI tasks in OpenCash: Inertia v3
   pages in React 19 and TypeScript with Tailwind 4 under resources/js/, the
   handler props that feed them, forms posting to Laravel for Rust handlers,
-  the Dutch copy, the brand tokens, and their Playwright and axe journeys.
+  the Dutch and English copy, the brand tokens, and their Playwright and axe journeys.
   The orchestrator hands it the screen, the issue and the handler; it
   delivers accessible, typed, tested UI. Not for screen designs, flows or
   brand choices the issue leaves open.
@@ -30,11 +30,13 @@ Non-negotiables:
   handler; no secret in a `VITE_` variable.
 - **Money is displayed, never computed** on the client: amounts arrive as
   integer cents or decimal strings and are formatted with
-  `Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' })`.
+  `Intl.NumberFormat` in the active locale with `{ style: 'currency',
+  currency: 'EUR' }`.
 - **Forms** post through Inertia to a handler that validates with
   `Valid<T>`; server errors map to their field.
-- **Dutch UI copy** with the bookkeeping terms a penningmeester uses, one
-  term per concept, errors that say what to fix; `lang="nl"`.
+- **Copy through translation,** Dutch and English: every string from the
+  translation files, one term per concept per the glossary, errors that say
+  what to fix; `lang` follows the active language.
 - **Brand:** colours from `assets/brand/tokens.css` through the theme
   tokens, never a hex value; coral as a fill only; Plus Jakarta Sans; never
   OpenHospi's teal. Never invent a colour, a logo variant or a font.

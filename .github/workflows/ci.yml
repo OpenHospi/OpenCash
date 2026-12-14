@@ -97,6 +97,15 @@ jobs:
         run: |
           bash scripts/checks/post-quantum.sh --self-test
           bash scripts/checks/post-quantum.sh
+      # Every ASVS id and RFC cited in src/, the architecture, the agents and
+      # the rules is backed by the vendored copy.
+      - name: ASVS and RFC citations
+        if: ${{ !cancelled() }}
+        run: |
+          bash scripts/checks/asvs-citations.sh --self-test
+          bash scripts/checks/asvs-citations.sh
+          bash scripts/checks/rfc-citations.sh --self-test
+          bash scripts/checks/rfc-citations.sh
       - name: Conflict markers
         if: ${{ !cancelled() }}
         run: |
@@ -173,7 +182,7 @@ jobs:
         run: cargo fmt --all --check
       - name: clippy
         if: ${{ !cancelled() }}
-        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       # Advisories (RustSec), yanked crates, licences against the AGPL-3.0
       # compatible allowlist, bans and sources (deny.toml).
       - name: cargo-deny
@@ -198,7 +207,7 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: cargo test
-        run: cargo test --all-features --locked
+        run: cargo test --workspace --all-features --locked
       - name: Show the PostgreSQL log
         if: failure()
         run: docker logs postgres-tls

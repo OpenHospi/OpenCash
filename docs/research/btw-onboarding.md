@@ -22,9 +22,9 @@ These rules shape what any package needs to model.
 - A stichting or vereniging is likely a btw-ondernemer if it regularly supplies goods or services for payment. Whether it aims to make a profit does not matter. **[confirmed]** https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/omzet-en-btw
 - A btw-ondernemer still files no btw-aangifte in two cases. Either its activities are vrijgesteld, or it uses the KOR. **[confirmed]** same URL.
 - If unsure, the Belastingdienst points to its "check voor stichtingen en verenigingen". **[confirmed]** same URL, and https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/hulpmiddel-check-voor-stichtingen-en-verenigingen
-- **Aangiftetijdvak** (maand, kwartaal or jaar) is set by the Belastingdienst, which informs you by letter. Monthly filing can be requested, or imposed after late filing. **[snippet]** https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/wijziging-aangiftetijdvak-btw
+- **Aangiftetijdvak** (maand, kwartaal or jaar) is set by the Belastingdienst, which informs you by letter. For a vereniging only kwartaal or maand apply; a yearly aangifte is open only to natural persons and partnerships of natural persons (Belastingdienst page `btw-aangiftetijdvak`, vendored). Monthly filing can be requested, or imposed after late filing. **[snippet]** https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/wijziging-aangiftetijdvak-btw
 - **Btw-id vs omzetbelastingnummer** are two numbers. The btw-id is public and goes on invoices. The ob-nummer is used towards the Belastingdienst. For an eenmanszaak they differ: the ob-nummer is BSN + B + 2 digits. For other legal forms Moneybird uses the btw-id. **[confirmed]** https://www.moneybird.nl/helpcenter/nl/articles/207655-omzetbelastingnummer-voor-btw-aangifte
-  - Consequence for verenigingen and stichtingen: generally one number in practice. This is inferred from the Moneybird page; the Belastingdienst page was not checked.
+  - Consequence for verenigingen: the Belastingdienst page `btw-id` (vendored) says the two numbers differ for a zzp'er and names no difference for a vereniging.
 
 ---
 

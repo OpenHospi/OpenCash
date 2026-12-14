@@ -4,7 +4,7 @@ description: >
   Read-only reviewer that checks a diff or a page of OpenCash (the landing
   page and the Inertia React app under resources/js/) against WCAG 2.2 AA,
   .claude/rules/inertia-react-ui.md, the brand tokens in assets/brand/,
-  Dutch UI copy and safe rendering of untrusted text, and that the client
+  Dutch and English UI copy and safe rendering of untrusted text, and that the client
   computes no stored figure and receives no prop it may not show. Returns
   ranked findings with WCAG and rule citations, and a verdict. Use
   proactively before committing any change under resources/ and on every UI
@@ -43,7 +43,7 @@ Review priority (report in this order):
    `security-reviewer`.
 2. **Money on the client.** A balance, VAT amount, budget figure or total
    computed in TypeScript and posted back or shown as authoritative; a JSON
-   float used for an amount; formatting that is not `nl-NL` EUR.
+   float used for an amount; formatting that is not EUR in the active locale.
 3. **WCAG 2.2 A and AA failures.** Keyboard traps or unreachable controls
    (2.1.1, 2.1.2), focus missing or obscured (2.4.7, 2.4.11), a control
    without a name or label (1.3.1, 2.5.3, 3.3.2, 4.1.2), meaning by colour
@@ -55,8 +55,10 @@ Review priority (report in this order):
 4. **Brand.** A hex colour or a font outside the tokens, coral used as text
    on white, OpenHospi's teal, a new colour or logo variant: the brand is
    the owner's decision.
-5. **Copy.** English text in the UI, a vague error ("Er ging iets mis")
-   with no next step, two terms for one concept, a missing `lang="nl"`.
+5. **Copy.** A hard-coded string outside the translation files, a string
+   missing in one language, a vague error ("Er ging iets mis") with no next
+   step, two terms for one concept, a `lang` that does not follow the
+   active language.
 6. **Patterns and quality.** A form that bypasses the Inertia form flow or
    ignores server validation errors, an e2e test asserting on CSS classes
    instead of roles and labels, a page without an axe scan.

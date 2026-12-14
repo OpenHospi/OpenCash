@@ -19,7 +19,7 @@ No specification governs this file: our own design.
 | Rust MSRV | 1.99 (the `rust-version` the Laravel for Rust scaffold sets) | `Cargo.toml` |
 | Laravel CLI | 0.5.5 (the scaffold was generated with it on 2026-12-14) | — |
 | laravel-rust crate | 0.3 (beta; breaking changes before 1.0) | `Cargo.toml`, `Cargo.lock` |
-| Node.js | 26.15.0 | `.node-version`, `package.json` `engines` |
+| Node.js | 26.15.0 | `.node-version` (`package.json` `engines` keeps the scaffold's range) |
 
 ## Specifications
 
@@ -63,8 +63,8 @@ No specification governs this file: our own design.
 | Congressus API | v30 (`https://api.congressus.nl/v30`, OpenAPI `info.version` 3.0; bearer API key per administration); cache only | `docs/specs/congressus-api/PROVENANCE.md` |
 | KvK API | Zoeken 2.1.0 (`/api/v2/zoeken`), Basisprofiel 1.5.0 and Vestigingsprofiel 1.4.0 (`/api/v1`), header `apikey`; cache only | `docs/specs/kvk-api/PROVENANCE.md` |
 | OpenKvK (overheid.io) | v3 (`https://api.overheid.io/v3/openkvk`, header `ovio-api-key`); no OpenAPI document published; cache only | `docs/specs/openkvk/PROVENANCE.md` |
-| bedrijfsdata.nl KvK lookup | `https://free.bedrijfsdata.nl/v1.1/kvk?kvk=<nr>` (undocumented; in use until OpenKvK v3 or the KvK API replaces it); cache only | `docs/specs/bedrijfsdata-kvk/PROVENANCE.md` |
-| Bank statement formats | ISO 20022 camt.053.001.02 and .001.08 XSDs, the Betaalvereniging IG camt.053 v2.0, and the camt.053 descriptions of ABN AMRO, de Volksbank, Triodos, ING and Rabobank (editions in the provenance); cache only | `docs/specs/bank-formats/PROVENANCE.md` |
+| bedrijfsdata.nl KvK lookup | `https://free.bedrijfsdata.nl/v1.1/kvk?kvk=<nr>` (undocumented; in use until OpenKvK v3 replaces it); cache only | `docs/specs/bedrijfsdata-kvk/PROVENANCE.md` |
+| Bank statement formats | ISO 20022 camt.053.001.02 and .001.08 XSDs, the Betaalvereniging IG camt.053 v2.0 and v1.1, the camt.053 descriptions of ABN AMRO, de Volksbank (ASN, SNS, RegioBank), Triodos, ING and Rabobank, ING's MT940/MT942 description and Codification Annex, and Rabobank's transaction sort codes (editions in the provenance); cache only | `docs/specs/bank-formats/PROVENANCE.md` |
 | Berlin Group NextGenPSD2 XS2A Framework | OpenAPI 1.3.16 (2025-11-27; Implementation Guidelines 1.3.16, not vendored); the PSD2 aggregator is not chosen (`docs/research/psd2-aggregators.md`) | `docs/specs/berlin-group-nextgenpsd2/PROVENANCE.md` |
 
 ### Framework documentation

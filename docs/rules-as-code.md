@@ -44,9 +44,10 @@ Guidance never overrides law; a disagreement is an issue to raise.
 | OB aangifte rubrieken (1a to 5g) and their content rules | ODB gegevensspecificatie and Berichtpresentatie (`belastingdienst/odb/...`) | NT21 OB entry point (`sbr-nt`, cache only) |
 | Vpb-plicht and vrijstelling of a vereniging | Wet Vpb 1969 art. 2 lid 1 sub e and lid 8, art. 6 (`wetten-overheid`) | `sv-winst-en-vpb`, `vpb-sv-*` pages |
 | Vpb aangifte lines and rules | ODB VPB gegevensspecificatie incl. RegelSpraak and its parameters sheet (`belastingdienst/odb/...`) | NT21 VPB entry point |
-| Administratie- and bewaarplicht (7 years) | AWR art. 52; BW 2:10 (`wetten-overheid`) | `administratie-*` pages |
-| Jaarrekening of the vereniging: balans and staat van baten en lasten to the ALV within six months; Titel 9 only when it runs an onderneming above the art. 2:360 lid 3 test | BW 2:48, 2:49, 2:360 (`wetten-overheid`); Besluit modellen jaarrekening | RJ 640 / RJk C1 (withheld: cited by paragraph only); NT21 KVK entry point for organisaties-zonder-winststreven |
-| Chart of accounts mapping | RGS 3.9 (`sbr-nt`, cache only) | NT21 |
+| Administratie- and bewaarplicht (7 years; 9 years after the year of first use for data on onroerende zaken; the term starts when a record stops being current) | AWR art. 52 lid 4; BW 2:10 lid 3; Wet OB 1968 art. 34a (`wetten-overheid`) | `administratie-bewaren` page |
+| Jaarrekening of the vereniging: balans and staat van baten en lasten to the ALV within six months; Titel 9 only when it runs an onderneming above the art. 2:360 lid 3 test | BW 2:48, 2:49, 2:360 (`wetten-overheid`); Besluit modellen jaarrekening | NT21 KVK entry point for organisaties-zonder-winststreven (RJ 640 and RJk C1 not licensed, not cited; owner 2026-12-14) |
+| Chart of accounts: RGS codes, levels and entity filters | RGS 3.9 workbook (`sbr-nt`, cache only) | the mapping onto the NT entry points is in the RGS Taxonomie only (#30) |
+| Rounding of the OB aangifte rubrieken (whole euros; omzetbelasting rounded down) | ODB gegevensspecificatie OB, rubrieken 1a and 1b (`belastingdienst/odb/...`) | `btw-aangifte-invullen` page |
 | Volunteer allowances | Wet LB 1964, Uitvoeringsregeling LB 2011 (`wetten-overheid`) | `sv-vrijwilligers*` pages |
 | btw-id validation | Verordening 904/2010 art. 31 (`eur-lex`); VIES contract (`vies`, cache only) | `btw-id` page |
 | Bank data, consent | AVG, PSD2 and its RTS (`eur-lex`); Wft art. 1:1, 2:3a, 2:3b (`wetten-overheid`) | — |
@@ -100,16 +101,17 @@ give:
   a year (page `btw-kor-meedoen`). Exempt turnover counts towards the limit
   only for the categories art. 25 lid 1 sub a lists.
 - **Two numbers.** The btw-id (`NL` + 9 digits + `B` + 2 digits) is for
-  invoices and customers; the ob-nummer (9 digits + `B` + 2 digits, built
-  on the RSIN for a rechtspersoon) is for contact with the Belastingdienst
-  (page `btw-id`). They differ in their digits only for a zzp'er; for a
+  invoices and customers; the ob-nummer (the fiscaal nummer, bsn or RSIN, then
+  `B` and 2 digits; ODB gegevensspecificatie OB, element 621088) is for
+  contact with the Belastingdienst (page `btw-id`). They differ in their digits only for a zzp'er; for a
   vereniging the page implies the same digits. VIES confirms a btw-id,
   never an ob-nummer. The ODB gegevensspecificatie checks the RSIN in the
   ob-nummer with a modulus-11 test; no vendored source specifies a checksum
   for the btw-id itself, so OpenCash validates the format and asks VIES.
 - **Aangiftetijdvak.** Uitvoeringsregeling AWR 1994 art. 25 lid 1: the
   kalenderkwartaal, or the kalendermaand when the inspecteur demands it or
-  the ondernemer files monthly. A yearly aangifte is open only to natural
+  the ondernemer files monthly; with a boekjaar that is not the calendar
+  year, boekjaarkwartalen and -maanden (lid 2). A yearly aangifte is open only to natural
   persons and partnerships of natural persons (page `btw-aangiftetijdvak`),
   so never to a vereniging. Payment is due within one month after the
   tijdvak (AWR art. 19 lid 1).
@@ -128,7 +130,7 @@ art. 6`, `belastingplichtig`, `uitgenodigd`). OpenCash then warns when the
 bookkeeping contradicts the status (turnover near € 20.000 under KOR,
 taxed activity while `geen ondernemer`).
 
-## Verenigingen without notarial statutes (owner question)
+## Verenigingen without notarial statutes
 
 - A vereniging is formed by a meerzijdige rechtshandeling (BW 2:26 lid 2);
   the notarial deed is optional (2:27 lid 1 "Wordt een vereniging opgericht
@@ -145,9 +147,9 @@ taxed activity while `geen ondernemer`).
   (Handelsregisterwet art. 5 sub a).
 - Fiscally it is a lichaam like any other (AWR art. 52 lid 2 sub a; Wet Vpb
   art. 2 lid 1 sub e). So an unregistered informal vereniging can lawfully
-  exist and can owe btw or vpb; it simply has no KvK number. Whether
-  OpenCash accepts it (and what replaces the KvK number at sign-up) is an
-  owner decision.
+  exist and can owe btw or vpb; it has no KvK number. OpenCash accepts
+  it without the KvK check; at sign-up "geen KvK-nummer" is an explicit
+  choice (owner, 2026-12-14).
 
 ## Out of scope by decision
 

@@ -33,7 +33,8 @@ check`, `npm audit`).
 OpenCash holds the bookkeeping of verenigingen. The owner's standing
 decisions (`AGENTS.md`, `.claude/memory/`) are security requirements: the
 platform admin never reads a tenant's books, tenant data is under per-tenant
-envelope encryption, sign-in is OIDC only, and post-quantum safety is
+envelope encryption, sign-in is e-mail first, then the vereniging's OIDC
+issuer or a passkey with no passwords, and post-quantum safety is
 mandatory. Read `AGENTS.md` and, in `.claude/rules/`,
 `tenant-isolation-and-encryption.md`, `auth-security.md`,
 `post-quantum.md`, `reliability.md` and `ci-cd.md`.
@@ -42,7 +43,8 @@ The authorities, read from the vendored copies under `docs/specs/`, never
 from memory or a blog: OWASP ASVS 5.0 (cite `ASVS 5.0
 <chapter>.<section>.<n>` only after reading its text; `/owasp-lookup`), the
 OWASP Cheat Sheet Series, RFC 6749, 6750, 7636, 7519, 8725, 9207 and 9700,
-OpenID Connect Core 1.0, RFC 8446, NIST FIPS 203 and 204, SP 800-38D, the
+OpenID Connect Core 1.0, RFC 9846, RFC 10024 and RFC 9954, NIST FIPS 203
+and 204, SP 800-38D, the
 provider API references for webhook verification, and the Markdown docs of
 the installed `laravel-rust` (`authentication.md`, `authorization.md`,
 `csrf.md`, `encryption.md`, `social-login.md`). If a source is not vendored
@@ -59,7 +61,7 @@ Review priority (report in this order):
 2. **The admin boundary.** No admin or platform code path selects from a
    ledger, document or key table, calls a decrypt function or reaches a
    tenant key; the admin database user's grants are metadata only and a test
-   asserts them; break-glass requires the customer's recorded consent, is
+   asserts them; break-glass requires a consent signed by a board member, is
    time-limited and logged.
 3. **Encryption and keys (ASVS V11, V13, V14).** AES-256-GCM with a unique
    nonce per encryption and the tenant and record bound as associated data;
@@ -69,12 +71,16 @@ Review priority (report in this order):
    X25519MLKEM768 where we terminate; no downgrade between our own services;
    database traffic TLS with `verify-full`; ML-DSA (FIPS 204) for the audit
    log and exports as designed; no hand-rolled primitive.
-5. **OIDC sign-in (ASVS V6, V7, V10).** Code flow with PKCE S256, `state`
+5. **Sign-in: the issuer or a passkey (ASVS V6, V7, V10).** Passkeys
+   (WebAuthn): origin, challenge, user verification and signature counter
+   checked; no e-mail link or code as a factor (ASVS 5.0 6.3.6); no answer
+   that shows whether an account exists (ASVS 5.0 6.3.8); routing domains
+   verified by DNS. Code flow with PKCE S256, `state`
    and `nonce`; ID token signature, `iss`, `aud`, `exp`; RFC 9207 `iss`
    checked when sent; account linking by issuer and `sub`, never e-mail
    alone; per-tenant client secrets encrypted; issuer and JWKS fetches
    protected against SSRF; session fixation, cookie flags and sign-out
-   invalidation; no SAML, no production password login.
+   invalidation; no SAML, no password.
 6. **Financial integrity (ASVS V2 business logic).** Entries balance and are
    immutable once posted; amounts are never floats; audit records are
    written in the same transaction and tamper-evident; a closed year takes
