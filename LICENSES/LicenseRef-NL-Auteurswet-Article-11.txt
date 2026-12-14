@@ -1,0 +1,13 @@
+No copyright: Auteurswet, article 11
+
+The Dutch legislation under docs/specs/wetten-overheid/ (wetten, algemene
+maatregelen van bestuur and ministeriële regelingen, as published on
+wetten.overheid.nl) is free of copyright under article 11 of the Dutch
+Copyright Act (Auteurswet, BWBR0001886):
+
+  "Er bestaat geen auteursrecht op wetten, besluiten en verordeningen, door
+  de openbare macht uitgevaardigd, noch op rechterlijke uitspraken en
+  administratieve beslissingen."
+
+(There is no copyright in laws, decrees and ordinances issued by public
+authorities, nor in judicial decisions and administrative rulings.)

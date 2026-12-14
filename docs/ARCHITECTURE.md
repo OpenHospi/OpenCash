@@ -1,0 +1,152 @@
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+# OpenCash: architectuur (concept v0)
+
+> Status: we verzamelen nog requirements. Alles hieronder is een voorstel. De open vragen staan onderaan.
+
+## 1. Product in één zin
+
+Boekhouding als SaaS (opencash.nl) voor Nederlandse **verenigingen**, vooral studie- en studentenverenigingen met commissies. Geen stichtingen, BV's of ZZP'ers. Altijd gratis. Gehost bij Hetzner. Bedrijfsbeheerders mogen **nooit** in de boekhouding van een klant kunnen kijken.
+
+## 2. Stack
+
+| Onderdeel | Keuze | Opmerking |
+|---|---|---|
+| Framework | **Laravel for Rust** (gescaffold met `laravel new opencash --rust`, Laravel CLI 0.5.5, crate `laravel-rust` 0.3) | Nog **beta (0.x)**: API's kunnen tot 1.0 breken. Versies pinnen en upgrades plannen. |
+| Frontend app | Inertia + React + TypeScript + Tailwind (standaard scaffold) | |
+| Landingspagina | Zelfde Laravel Rust app, aparte route-groep/layout | Of later los (statisch) als SEO/snelheid dat vraagt. |
+| Database | PostgreSQL (standaard) | Row-level security per tenant als extra slot. |
+| Queue | `database` om te starten, `redis` later | Voor bank-sync, Mollie-webhooks en KvK-checks. |
+| Hosting | Hetzner Cloud (EU, DE/FI) | Zelf gehost: binary + `queue:work` + cron `schedule:run`. Docker staat niet in de docs, dus die maken we zelf. |
+| Bestanden | Hetzner Object Storage (S3-compatibel) | Lokale `storage/` is niet persistent. |
+
+## 3. Overzicht
+
+```mermaid
+flowchart LR
+  subgraph Public
+    L[Landingspagina opencash.nl]
+  end
+  subgraph Klant["Klant-app (app.opencash.nl)"]
+    UI[Inertia/React UI]
+  end
+  subgraph Core["Laravel Rust backend"]
+    AUTH[Auth + SSO per tenant\nGoogle / Microsoft / OIDC]
+    LEDGER[Grootboek-kern\ndubbel boekhouden]
+    RULES[Regels-engine\ngegenereerd uit bronregels]
+    COMM[Commissies\nkostenplaatsen + budgetten]
+    INT[Integraties]
+    Q[(Queue workers)]
+  end
+  subgraph Data
+    DB[(PostgreSQL\ntenant-data versleuteld)]
+    KMS[Sleutelbeheer\nper-tenant sleutels]
+    S3[(Object storage)]
+  end
+  subgraph Admin["Admin-dashboard (apart)"]
+    ADM[Alleen metadata:\nabonnement, gebruik, status]
+  end
+  subgraph Extern
+    KVK[KvK: free.bedrijfsdata.nl\nlater OpenKvK]
+    MOL[Mollie]
+    CON[Congressus\nledenadministratie]
+    PSD2[Bank via PSD2-aggregator]
+  end
+  UI --> AUTH --> LEDGER
+  LEDGER --> RULES
+  LEDGER --> COMM
+  INT --> Q --> LEDGER
+  INT --- KVK & MOL & CON & PSD2
+  LEDGER --> DB
+  DB -. sleutels .- KMS
+  ADM -->|geen toegang tot boekhouding| DB
+```
+
+## 4. Kernbeslissingen
+
+### 4.1 Admin zonder toegang tot boekhoudingen
+- Het admin-dashboard is een **aparte app/rol met een eigen DB-gebruiker**. Die gebruiker heeft alleen `SELECT` op metadata-tabellen of views, niet op de boekhoudtabellen.
+- Boekhouddata wordt **per tenant versleuteld (envelope encryption)**. De sleutels staan in een sleutelbeheerder waar de admin-app geen rechten op heeft.
+- Supporttoegang alleen via **"break-glass"**: de klant geeft expliciet en tijdelijk toestemming, en dat wordt gelogd.
+- **Besloten (2026-12-14): optie B, geen zero-knowledge.** Per vereniging eigen AES-256-sleutels, ingepakt door een eigen sleuteldienst (OpenBao op aparte Hetzner-servers). De app kan ze gebruiken, admins niet. Break-glass alleen met passkey-toestemming van het bestuur. Onderbouwing: `docs/research/tenant-data-protection.md`.
+- ~~Open keuze:~~ wil je *zero-knowledge*, waarbij zelfs de server de data niet zonder de gebruiker kan ontsleutelen? Dat is veel strenger, maar het botst met achtergrondtaken (bank-sync, Mollie-webhooks) die de data moeten kunnen schrijven terwijl niemand is ingelogd.
+
+### 4.2 Post-quantum
+- **In transit:** TLS 1.3 met hybride key exchange **X25519MLKEM768** (rustls ondersteunt dit). TLS zelf termineren (rustls/Caddy), niet op een load balancer die geen PQ ondersteunt. Dat moet nog geverifieerd worden voor de Hetzner LB.
+- **At rest:** AES-256-GCM. Symmetrische crypto met 256-bit sleutels geldt als PQ-bestendig.
+- **Handtekeningen** (audit-log, exports): ML-DSA (FIPS 204), eventueel hybride met Ed25519.
+- Grootste risico is "harvest now, decrypt later". Daarom heeft PQ-TLS de hoogste prioriteit.
+
+### 4.3 Onboarding en KvK-check
+- Nu: `GET https://free.bedrijfsdata.nl/v1.1/kvk?kvk=…`. Die geeft `name`, `city`, `type` ("Rechtspersoon") en `active`. We accepteren alleen `type == "Rechtspersoon"` en `active == 1`.
+- Beperkingen: geen rechtsvorm, geen SBI, geen adres, en geen gedocumenteerde voorwaarden of rate limit. Behandelen als *best effort*, met een fallback naar handmatige review.
+- Later: OpenKvK v3 (`api.overheid.io/v3/openkvk/{id}`) geeft `rechtsvormCode`/`rechtsvormOmschrijving`, `sbi` en adres. Achter één `KvkProvider`-trait zetten, zodat we makkelijk kunnen wisselen.
+
+### 4.4 SSO per tenant
+- Laravel Rust heeft Google, GitHub en Microsoft (Entra, `MICROSOFT_TENANT`) ingebouwd. Custom OIDC kan via de `social::Driver`-trait.
+- De docs configureren providers via env (globaal). Wij hebben **per-tenant config** in de DB nodig (eigen Entra-tenant of eigen OIDC-issuer). Dat moeten we zelf bouwen.
+- **Besluit: alleen OIDC, geen SAML.** Google en Microsoft zijn ook OIDC-providers; klanten met een eigen IdP (Okta, Keycloak, Authentik, …) koppelen via een generieke OIDC-driver (issuer-URL + discovery, client-id/secret per tenant).
+- Let op: account-linking gaat standaard op geverifieerd e-mailadres. Per tenant moeten we een domein-allowlist toevoegen.
+
+### 4.5 Commissies (verenigingen)
+Voorstel: **Tenant (vereniging) → Commissies**.
+- Een commissie is een **kostenplaats/dimensie** in hetzelfde grootboek, dus geen aparte administratie. Zo blijft de jaarrekening één geheel.
+- Per commissie: een budget per boekjaar, de stand ten opzichte van het budget, en eigen rollen (commissie-penningmeester ziet en boekt alleen de eigen commissie).
+- Declaraties en inkoop worden per commissie goedgekeurd, en daarna door de hoofdpenningmeester.
+
+### 4.6 Regels van Belastingdienst en andere instanties ("rules as code")
+- Bronnen, nog uit te zoeken: **SBR / Nederlandse Taxonomie (XBRL)** is machineleesbaar en zou een kandidaat zijn voor de codegenerator. Daarnaast BTW-tarieven en vrijstellingen (verenigingen zijn vaak (deels) vrijgesteld), VPB-regels voor verenigingen en stichtingen, en het RJ 640 model voor organisaties zonder winststreven.
+- Aanpak: de regels als versiebeheerde data (YAML/JSON per jaar) en een **build-time codegen** naar Rust-types en validaties. Elke regel krijgt een bronverwijzing en een geldigheidsperiode.
+
+### 4.7 BTW-status van de vereniging (concept)
+- De eigenaar wil dat de vereniging aangeeft of ze een BTW-nummer heeft. Zonder BTW-nummer zijn er geen BTW-aangiftes.
+- Voorstel: vragen bij de **onboarding**, met "Nee / weet ik niet" als veilige standaard, en later aanpasbaar in de **instellingen**. Verenigingen worden vaak pas later BTW-plichtig, bijvoorbeeld door een kantine of sponsoring. Een wijziging krijgt een ingangsdatum, zodat oude boekingen kloppen.
+- Het is meer dan ja/nee:
+  - KOR: wel geregistreerd, maar geen aangifte.
+  - Btw-id en omzetbelastingnummer zijn verschillende nummers.
+  - Aangifteperiode: kwartaal of maand. Een jaaraangifte staat voor een vereniging nooit open (bron: fiscale vendoring, `docs/rules-as-code.md`).
+  - Een vereniging is ondernemer door wat ze doet, niet door een inschrijving (Wet OB art. 7). Ze kan dus btw-plichtig zijn zonder btw-nummer.
+  - Gedeeltelijke vrijstelling.
+- **VPB-plicht staat los van de BTW.** Geen BTW-nummer betekent niet dat er geen enkele aangifte is.
+- Het btw-id controleren kan via EU VIES (onderzoek loopt).
+- **Andere pakketten** (`docs/research/btw-onboarding.md`): bijna allemaal regelen ze de BTW in de instellingen, niet bij de aanmelding. Alleen Davilex vraagt het in de wizard. AFAS is het duidelijkste model: btw-plichtig of vrijgesteld, met een reden (KOR of vrijgestelde activiteiten). BTW-functies blijven verborgen tot de status btw-plichtig is.
+- **Voorstel:**
+  - Bij de aanmelding één optionele vraag ("Doet jullie vereniging btw-aangifte? Ja / Nee / Weet ik niet"), die de aanmelding niet blokkeert.
+  - In de instellingen een status met ingangsdatum, nooit binnen een periode waarvoor al aangifte is gedaan.
+  - De VIES-controle geeft een waarschuwing, maar blokkeert niet.
+
+## 5. Integraties
+
+| Koppeling | Doel | Aandachtspunt |
+|---|---|---|
+| Mollie | Contributie-/ticketbetalingen binnenhalen en automatisch boeken | Webhooks via de queue. OAuth (Mollie Connect) per tenant. |
+| Congressus | Leden en contributies | API-toegang en voorwaarden: zie `docs/specs/` en `docs/VERSIONS.md`. |
+| Bankafschriften | **Eerst handmatige upload** van bankbestanden (camt.053, eventueel MT940/CSV). | PSD2-koppeling komt pas later (besluit 2026-12-14), via een partij met vergunning. |
+| KvK | Rechtspersoon-check bij aanmelding | Zie 4.3. |
+
+## 6. Besluiten (eigenaar, 2026-12-14)
+
+- **Licentie:** AGPL-3.0-only, copyright OpenHospi. Een OSI-licentie mag verkoop niet verbieden; AGPL dwingt dat elke gehoste of aangepaste versie zijn bron publiceert. Bijdragen via een CLA, zodat dual licensing mogelijk blijft.
+- **SSO:** alleen OIDC, geen SAML.
+- **Alleen verenigingen:** geen stichtingen, BV's of andere rechtsvormen. De boekhouding van een stichting werkt anders: er zijn geen leden en geen contributie. Doelgroep zijn vooral studie- en studentenverenigingen.
+  - Gevolg voor de KvK-check: het gratis endpoint zegt alleen "Rechtspersoon" en kan een vereniging dus niet van een stichting of BV onderscheiden. Tot OpenKvK (met `rechtsvormOmschrijving`) wordt dat niet gecontroleerd. Dat is in lijn met het eerdere besluit.
+  - Open: een vereniging met beperkte rechtsbevoegdheid ("informele vereniging") hoeft niet ingeschreven te staan bij de KvK. Mogen die ook meedoen, zonder KvK-nummer?
+- **Fiscale scope: BTW, VPB en de jaarrekening.** Loonheffingen, kansspelbelasting en ANBI vallen erbuiten. Studieverenigingen hebben bijna nooit personeel, een loterij is incidenteel en gaat op een gewone grootboekrekening, en een vereniging is vrijwel nooit een ANBI.
+  - Idee voor later: vrijwilligersvergoedingen per persoon per jaar bijhouden, met een waarschuwing bij het wettelijke maximum.
+- **Bank: eerst handmatig.** De app moet eerst zelfstandig werken, met een handmatige upload van bankafschriften. De PSD2-koppeling is voor later.
+- **Alleen rapporteren, niet indienen:** OpenCash maakt de overzichten en cijfers voor de BTW- en VPB-aangifte, maar dient niets in bij de Belastingdienst. Er komt dus geen koppeling met Digipoort/SBR.
+- **Altijd gratis:** geen abonnementen of betaalde plannen, nooit. OpenCash wordt gefinancierd met donaties. Mollie is er dus alleen voor de betalingen van verenigingen zelf, niet voor onze eigen facturatie.
+- **Specificaties zijn het orakel:** alle bronnen (wet- en regelgeving, Belastingdienst/SBR, security/OIDC/PQC, integratie-API's, Laravel for Rust docs) worden gevendord onder `docs/specs/`, gepind in `docs/VERSIONS.md`.
+
+## 7. Open vragen
+
+1. ~~Zero-knowledge?~~ Besloten: optie B. Nog open: wie de sleutelhouders zijn, Shamir of HSM, welke velden versleuteld worden, de regels voor break-glass, en wat er met de data gebeurt als een vereniging vertrekt (zie het onderzoek).
+2. ~~Welke rechtsvormen?~~ Besloten: alleen verenigingen. Open: verenigingen zonder KvK-inschrijving toelaten?
+3. Commissies: hebben ze soms een **eigen bankrekening**? Zo ja, dan gaan we van kostenplaats naar sub-administratie.
+4. ~~Aangiftes indienen?~~ Besloten: alleen rapporteren, niet indienen.
+5. ~~SAML nodig?~~ Besloten: alleen OIDC.
+6. Is de beta-status van Laravel Rust acceptabel voor een financieel product? Wat is ons plan als er een breaking change komt?
+7. Bewaarplicht (7 jaar), AVG, verwerkersovereenkomst, back-ups: alleen bij Hetzner of ook off-site?
+8. BTW-status: verplicht bij aanmelding, of mag het later? Wat is de standaard?
+9. ~~Prijsmodel?~~ Besloten: altijd gratis, gefinancierd met donaties. Open vraag: via welk kanaal (bijvoorbeeld Open Collective, zoals OpenHospi)?

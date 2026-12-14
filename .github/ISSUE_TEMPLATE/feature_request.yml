@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Feature request
+description: Propose a capability or an improvement.
+type: Feature
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What your vereniging is trying to do, and what stops you.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What OpenCash would do, and which part (ledger, budgets, members, payments, bank, reporting) it changes.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Legal or fiscal reference
+      description: The law, regulation or guidance this relates to (BW Boek 2, AWR, a Belastingdienst page), if any.
+    validations:
+      required: false

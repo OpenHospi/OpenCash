@@ -1,0 +1,94 @@
+naam;identificatienummer;middel;definitie;toelichting;formaat;domein;heeftrelatiemet;bron;specificatienaam;bmgspecificatie;specificatieomschrijving
+messageID;516659;OB+OBSUP;Identificatie van het bericht door de aangever respectievelijk verzender van het aangiftebericht.;Het messageID moet gevuld worden met een unieke identificatie van het bericht. De software van de verzender/aangever van het XBRL-bericht kent deze identificatie toe.;an..20;;;;1029316;Gevuld([516659] <<messageID>>);
+Code Softwareontwikkelaar;516660;OB+OBSUP;Het relatienummer (SWOxxxxx), dat door OSWO is uitgegeven aan de ontwikkelaar die de programmatuur heeft ontwikkeld, waarmee de gegevens in het elektronische bericht zijn samengesteld.;"Het relatienummer wordt alleen uitgegeven bij een ondersteuningsabonnement. 
+Het relatienummer en de versie programmatuur (zie hierna) maken het mogelijk om communicatie tussen Belastingdienst/OSWO en de ontwikkelaar snel en efficiënt plaats te laten vinden. In bepaalde gevallen (bijv. productieverstoringen) kan dit leiden tot een structurele oplossing van problemen. 
+";an8;;;;1029328;gevuld [516660] <<Code Softwareontwikkelaar>>;
+Naam softwarepakket;640009;OB+OBSUP;De naam van het gebruikte softwarepakket;;an..30;;;;1029333;gevuld [640009] <<Naam softwarepakket>>;
+Versie softwarepakket;516661;OB+OBSUP;De door de ontwikkelaar toegekende versienaam en het toegekende versienummer van de programmatuur.;De versie programmatuur, evt. aangevuld met zoveel mogelijk andere relevante informatie en het relatienummer (zie hierboven) maken het mogelijk om communicatie tussen Belastingdienst/OSWO en de ontwikkelaar snel en efficiënt plaats te laten vinden. In bepaalde gevallen (bijv. productieverstoringen) kan dit leiden tot een structurele oplossing van problemen.;an..20;;;;1029329;gevuld [516661] <<Versie softwarepakket>>;
+datum tijd aanmaak bericht;508151;OB+OBSUP;De datum en het tijdstip van aanmaak van de aangifte.;;;EEJJMMDDuumm;;;1029317;Gevuld([508151] <<datum tijd aanmaak bericht>>);
+soort contactpersoon;624489;OB+OBSUP;Identificatie van de soort contactpersoon;"Deze rubriek is optioneel. Indien gevuld mag alleen een van de volgende waarden zijn gebruikt:
+BPL (belastingplichtige) of INT (intermediair) 
+ 
+De rubriek kan worden gevuld met BPL (belastingplichtige) indien de belastingplichtige als individuele ondernemer aangifte Omzetbelasting doet. 
+De rubriek moet worden gevuld met INT (intermediair) indien de aangifte of suppletie Omzetbelasting door een intermediair wordt gedaan.";a3;;624490;;1029326;Gevuld [624489] <<soort contactpersoon>>, als de aangifte of suppletie door een intermediair wordt gedaan.;
+contactpersoonID;624490;OB+OBSUP;Indentificatie opgenomen van de soort contactpersoon.;"Voor de BPL kan dit veld worden gevuld met zijn/haar omzetbelastingnummer. 
+Voor de INT moet dit veld worden gevuld met het beconnummer. (TaxConsultancyNumber, een identificatie die de Belastingdienst heeft toegekend aan een intermediair.)";an..17;;;;2088061;Als [624489] <<soort contactpersoon>> is INT dan [624490] <<contactpersoonID>> gevuld met BECONNR in formaat n6;
+contactpersoonID;624490;;;;;;;;2088315;Als [624489] <<soort contactpersoon>> is INT dan moet [624490] <<contactpersoonID>> (BECONNR) voldoen aan de Elfproef;
+contactpersoon naam;508144;OB+OBSUP;De naam van de contactpersoon.;;an..200;;;;;;
+contactpersoon voorletters;641897;OB+OBSUP;De voorletters van de contactpersoon;;an..10;;;;;;
+contactpersoon tussenvoegsel;641898;OB+OBSUP;Het tussenvoegsel in de naam van de contactpersoon;;an..10;;;;;;
+contactpersoon telefoonnummer;508145;OB+OBSUP;Het telefoonnummer van de contactpersoon.;Voor XBRL-berichten geldt dat voor een telefoonnummer niet meer dan 14 posities mogen worden gebruikt.;an..25;;;;;;
+naam koepelorganisatie fiscale dienstverlener;637574;OB+OBSUP;de naam van de overkoepelende organisatie, waar de fiscale dienstverlener lid van is.;;an..20;;;;;;
+omzetbelastingnummer ondernemer;621088;OB+OBSUP;Het Omzetbelastingnummer van de aangever.;"Het omzetbelastingnummer (OB-nummer) in de aangifte moet bestaan en correct zijn. Het nummer bestaat uit het 'Fiscaal 
+nummer (finr.) / burgerservicenummer (bsn) / Rechtspersonen en Samenwerkingsverbanden Informatienummer (rsin)' plus de letter 'B' plus een subnummer. 
+Het OB-nummer moet voldoen aan de volgende voorwaarden: 
+ 
+Het finr./bsn/rsin wordt standaard gecontroleerd door middel van een modulus-11.";;OBnr;;;1029324;elfproef [621088] <<omzetbelastingnummer ondernemer>> op het deel dat het fiscaal nummer bevat.;
+omzetbelastingnummer ondernemer;621088;;;;;;;;1029325;Gevuld [621088] <<omzetbelastingnummer ondernemer>>;
+omzetbelastingnummer ondernemer;621088;;;;;;;;2082151;Opbouw [621088] <<omzetbelastingnummer ondernemer>> in de aangifte moet bestaan en correct zijn. Het nummer bestaat uit het 'Fiscaal nummer (finr.) / burgerservicenummer (bsn) / Rechtspersonen en Samenwerkingsverbanden Informatienummer (rsin)' plus de letter 'B' plus een subnummer.;Opbouw OB-nummer
+omzetbelastingnummer ondernemer;621088;;;;;;;;2082152;Numeriek [621088] <<omzetbelastingnummer ondernemer>> De eerste negen tekens (het finr./bsn/rsin) moeten numeriek zijn en een geldig finr./bsn/rsin vormen.;
+omzetbelastingnummer ondernemer;621088;;;;;;;;2082153;Niet '000' [621088] <<omzetbelastingnummer ondernemer>> Het finr./bsn/rsin mag niet met '000' beginnen.;
+omzetbelastingnummer ondernemer;621088;;;;;;;;2082154;B voor Omzetbelasing [621088] <<omzetbelastingnummer ondernemer>> Na het finr./bsn/rsin moet een hoofdletter B staan.;
+omzetbelastingnummer ondernemer;621088;;;;;;;;2082155;Subnummer numeriek [621088] <<omzetbelastingnummer ondernemer>> De laatste twee tekens moeten numeriek zijn en de laatste twee tekens mogen niet gelijk zijn aan '00'.;
+omzetbelastingnummer ondernemer;621088;;;;;;;;2088069;Het [621088] <<omzetbelastingnummer ondernemer>> moet voorkomen in het Omzetbelastingsysteem;
+valutacode;508147;OB+OBSUP;Valutacode van de in de aangifte opgenomen bedragen.;"Code moet ""EUR"" zijn.";a3;;;;1029321;Gevuld [508147] <<valutacode>>;
+begindatum periode;637575;OB+OBSUP;De begindatum van het aangifte- of suppletietijdvak;Zie de paragraaf ‘Uitgangspunten’ in het hoofdstuk ‘Toelichting behorende bij de specificatie van de berichtstructuur’.;;Datum EEJJMMDD;637576;;1029330;gevuld [637575] <<begindatum periode>>;
+begindatum periode;637575;;;;;;;;1029331;Dag in [637575] <<begindatum periode>> is altijd 01;
+einddatum periode;637576;OB+OBSUP;De einddatum van het aangifte- of suppletietijdvak;Zie de paragraaf ‘Uitgangspunten’ in het hoofdstuk ‘Toelichting behorende bij de specificatie van de berichtstructuur’.;;Datum EEJJMMDD;;;1029332;gevuld [637576] <<einddatum periode>>;
+einddatum periode;637576;;;;;;;;1029334;[637576] <<einddatum periode>> ligt na [637575] <<begindatum periode>>;
+einddatum periode;637576;;;;;;;;1029336;Periode van [637575] <<begindatum periode>> tot en met [637576] <<einddatum periode>> mag niet langer zijn dan 1 jaar;
+einddatum periode;637576;;;;;;;;1029337;[637576] <<einddatum periode>> is de laatste dag van een kalendermaand;
+einddatum periode;637576;;;;;;;;2089485;Een aangifte kan niet vóór de 24e van de maand van de [637576] <<einddatum periode>> worden ingediend;
+einddatum periode;637576;;;;;;;;2091647;Een Suppletie kan niet worden ingediend als de [637576] <<einddatum periode>> in de toekomst ligt;
+leveringen/diensten belast naar het algemene tarief;509382;OB+OBSUP;De omzet waarover omzetbelasting volgens het algemene tarief is verschuldigd.;"Bij een tariefwijziging gedurende een aangifte- of suppletietijdvak zal een deel van de omzet belast zijn naar het oude tarief en een deel naar het nieuwe tarief. Hier wordt het cumulatieve omzetbedrag vermeld in de periode waarover aangifte of suppletie wordt gedaan. 
+Op www.belastingdienst.nl staat de hoogte van de tarieven met de ingangsdatum daarvan beschreven.";;Bedrag 10;;;;;
+omzetbelasting algemene tarief leveringen/diensten;509383;OB+OBSUP;De omzetbelasting volgens het algemene tarief welke is verschuldigd.;"Bij berekening wordt omzetbelasting naar beneden afgerond. 
+Bij een tariefwijziging gedurende een aangifte- of suppletietijdvak zal een deel van de omzet belast zijn naar het oude tarief en een deel naar het nieuwe tarief. Hier wordt het cumulatieve belastingbedrag vermeld in de periode waarover aangifte of suppletie wordt gedaan. 
+Op www.belastingdienst.nl staat de hoogte van de tarieven met de ingangsdatum daarvan beschreven.";;Bedrag 9;509406;;;;
+leveringen/diensten belast naar het verlaagde tarief;509384;OB+OBSUP;De omzet waarover omzetbelasting volgens het verlaagde tarief is verschuldigd.;"Bij een tariefwijziging gedurende een aangifte- of suppletietijdvak zal een deel van de omzet belast zijn naar het oude tarief en een deel naar het nieuwe tarief. Hier wordt het cumulatieve omzetbedrag vermeld in de periode waarover aangifte of suppletie wordt gedaan. 
+Op www.belastingdienst.nl staat de hoogte van de tarieven met de ingangsdatum daarvan beschreven.";;Bedrag 10;;;;;
+omzetbelasting verlaagd tarief leveringen/diensten;509385;OB+OBSUP;De omzetbelasting volgens het verlaagde tarief welke is verschuldigd.;"Bij berekening wordt omzetbelasting naar beneden afgerond. 
+Bij een tariefwijziging gedurende een aangifte- of suppletietijdvak zal een deel van de omzet belast zijn naar het oude tarief en een deel naar het nieuwe tarief. Hier wordt het cumulatieve belastingbedrag vermeld in de periode waarover aangifte of suppletie wordt gedaan. 
+Op www.belastingdienst.nl staat de hoogte van de tarieven met de ingangsdatum daarvan beschreven.";;Bedrag 9;509406;;;;
+levering/diensten belast naar overige tarieven;509386;OB+OBSUP;De omzet waarover omzetbelasting naar overige tarieven wordt berekend, uitgezonderd de omzet welke naar het nul-tarief is belast.;;;Bedrag 10;;;;;
+omzetbelasting overige tarieven leveringen/diensten;509387;OB+OBSUP;Het bedrag van de omzetbelasting naar overige tarieven welke is verschuldigd.;;;Bedrag 9;509406;;;;
+privegebruik;509388;OB+OBSUP;Het privegebruik waarover omzetbelasting wordt berekend.;;;Bedrag 10;;;;;
+omzetbelasting over privegebruik;509389;OB+OBSUP;De berekende omzetbelasting over privegebruik.;;;Bedrag 9;509406;;;;
+leveringen/diensten met 0 procent of niet belast;509390;OB+OBSUP;Het bedrag van de leveringen en diensten welke volgens het 0%-tarief of niet zijn belast.;;;Bedrag 10;;;;;
+omzet leveringen/diensten waarbij heffing is verlegd;509393;OB+OBSUP;Bedrag van de leveringen en diensten waarbij de heffing van omzetbelasting naar de aangever is verlegd.;;;Bedrag 10;;;;;
+omzetbelasting leveringen/diensten heffing verlegd;509395;OB+OBSUP;Bedrag van de omzetbelasting over leveringen en diensten waarbij de heffing van omzetbelasting naar de aangever is verlegd.;;;Bedrag 9;509406;;;;
+leveringen naar landen buiten EU;509400;OB+OBSUP;Bedrag van de leveringen naar landen buiten de EU.;;;Bedrag 10;;;;;
+leveringen naar/diensten in landen binnen EU;509398;OB+OBSUP;Bedrag van de leveringen naar en diensten in landen binnen de EU.;;;Bedrag 10;;;;;
+installatie/afstandsverk. binnen de EU;509401;OB+OBSUP;Het bedrag van de installaties en afstandsverkopen binnen de EU.;;;Bedrag 10;;;;;
+omzet belaste leveringen/diensten uit landen buiten EU;509402;OB+OBSUP;Bedrag van de leveringen en diensten uit landen buiten de EU welke aan de aangever zijn verricht.;;;Bedrag 10;;;;;
+omzetbelasting leveringen/diensten uit landen buiten EU;509403;OB+OBSUP;Bedrag van de omzetbelasting over leveringen en diensten uit landen buiten de EU welke aan de aangever zijn verricht.;;;Bedrag 9;509406;;;;
+omzet leveringen/diensten uit landen binnen EU;509404;OB+OBSUP;Bedrag van de leveringen en diensten uit landen binnen de EU welke aan de aangever zijn verricht.;;;Bedrag 10;;;;;
+omzetbelasting leveringen/diensten uit landen binnen EU;509405;OB+OBSUP;Bedrag van de omzetbelasting over leveringen en diensten uit landen binnen de EU welke aan de aangever zijn verricht.;;;Bedrag 9;509406;;;;
+verschuldigde omzetbelasting;509406;OB+OBSUP;Het totaal van de verschuldigde omzetbelasting.;;;Bedrag 10;637578, 509408;;verschuldigde OB;"[509406] <<verschuldigde omzetbelasting>>totaal van 
+[509383] <<omzetbelasting algemene tarief leveringen/diensten>>+/+ 
+[509385] <<omzetbelasting verlaagd tarief leveringen/diensten>>+/+ 
+[509387] <<omzetbelasting overige tarieven leveringen/diensten>>+/+ 
+[509389] <<omzetbelasting over privegebruik>>+/+ 
+[509395] <<omzetbelasting leveringen/diensten heffing verlegd>>+/+ 
+[509403] <<omzetbelasting leveringen/diensten uit landen buiten EU>>+/+ 
+[509405] <<omzetbelasting leveringen/diensten uit landen binnen EU>>";
+verschuldigde omzetbelasting;509406;;;;;;;;1029323;Gevuld [509406] <<verschuldigde omzetbelasting>>;
+voorbelasting;509407;OB+OBSUP;Het bedrag van de aftrekbare voorbelasting.;;;Bedrag 10;637578, 509408;;;;
+totaal te betalen/terug te vragen;509408;OB;Het totaal van de terug te vragen respectievelijk de te betalen omzetbelasting.;"Deze rubriek moet worden gevuld bij een berichttype Aangifte OB, deze rubriek komt niet voor bij een Suppletie OB. 
+In deze rubriek wordt het totaal verschuldigde of het totaal terug te vragen bedrag van de aangifte vermeld.";;Bedrag 9;;;1029314;"[509408] <<totaal te betalen/terug te vragen>> = totaal van 
+[509406] <<verschuldigde omzetbelasting>>-/- 
+[509407] <<voorbelasting>>";
+totaal te betalen/terug te vragen;509408;;;;;;;;1029342;Gevuld [509408] <<totaal te betalen/terug te vragen>> als berichttype Aangifte OB is.;
+nieuw totaal bedrag;637578;OBSUP;Eindbedrag van de gecorrigeerde gegevens bij een suppletie.;"Deze rubriek moet worden gevuld bij een berichttype Suppletie OB, deze rubriek komt niet voor bij een Aangifte OB. 
+In dit bedrag is nog geen rekening gehouden met het bedrag dat al is aangegeven in de periode waarover de suppletie gaat.";;Bedrag 10;643303;;1029338;"[637578] <<nieuw totaal bedrag>> = totaal van 
+[509406] <<verschuldigde omzetbelasting>> -/- 
+[509407] <<voorbelasting>>";
+oud totaal bedrag;637579;OBSUP;Bedrag dat al is aangegeven in de periode waar de suppletie betrekking op heeft.;"Deze rubriek moet worden gevuld bij een berichttype Suppletie OB, deze rubriek komt niet voor bij een Aangifte OB. 
+Hier wordt het totaalbedrag vermeld van de aangifte of aangiften die zijn gedaan over de totale periode waarop de suppletie betrekking heeft.";;Bedrag 10;643303;;;;
+totaal bij te betalen/terug te vragen;643303;OBSUP;Het totaal van de terug te vragen, respectievelijk bij te betalen omzetbelasting over het tijdvak van de suppletie OB.;"Deze rubriek moet worden gevuld bij een berichttype Suppletie OB, deze rubriek komt niet voor bij een Aangifte OB. 
+In deze rubriek wordt het totaal meer verschuldigde bedrag of het totaal terug te vragen bedrag van de suppletie vermeld.";;Bedrag 9;;;1029339;"[643303] <<totaal bij te betalen/terug te vragen>> = totaal van 
+[637578] <<nieuw totaal bedrag>> -/- 
+[637579] <<oud totaal bedrag>>";
+totaal bij te betalen/terug te vragen;643303;;;;;;;;2088071;Gevuld [643303] <<totaal bij te betalen/terug te vragen>> als berichttype Suppletie OB is;
+totaal bij te betalen/terug te vragen;643303;;;;;;;;2088072;Gevuld [637579] <<oud totaal bedrag>> als is gevuld [643303] <<totaal bij te betalen/terug te vragen>>;
+totaal bij te betalen/terug te vragen;643303;;;;;;;;2088073;Gevuld [637578] <<nieuw totaal bedrag>> als is gevuld [643303] <<totaal bij te betalen/terug te vragen>>;

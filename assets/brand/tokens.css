@@ -1,0 +1,42 @@
+/* SPDX-FileCopyrightText: OpenHospi */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/*
+ * OpenCash brand tokens, v0 ("B · Euro"). The light theme is the default; the
+ * dark theme applies under prefers-color-scheme: dark, or on an element with
+ * data-theme="dark".
+ *
+ * Contrast rules: white text on --oc-primary; ink text on --oc-accent and on
+ * the dark theme's --oc-primary. --oc-accent is a fill colour only and is
+ * never used for text on a light ground.
+ */
+:root {
+    --oc-primary: #1838f0; /* cobalt */
+    --oc-on-primary: #ffffff;
+    --oc-accent: #ff6b4a; /* coral, fill only */
+    --oc-on-accent: #0a1033;
+    --oc-ink: #0a1033;
+    --oc-ground: #f4f6ff;
+    --oc-surface: #ffffff;
+    --oc-text: var(--oc-ink);
+    --oc-font-display: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --oc-wordmark-weight: 800;
+    --oc-wordmark-tracking: -0.035em;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+        --oc-primary: #7c93ff; /* primary on dark */
+        --oc-on-primary: #0a1033;
+        --oc-ground: #070b24;
+        --oc-surface: #111838;
+        --oc-text: #ffffff;
+    }
+}
+
+[data-theme='dark'] {
+    --oc-primary: #7c93ff;
+    --oc-on-primary: #0a1033;
+    --oc-ground: #070b24;
+    --oc-surface: #111838;
+    --oc-text: #ffffff;
+}

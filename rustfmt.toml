@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Stable rustfmt options only. max_width is the scaffold's value.
+edition = "2024"
+style_edition = "2024"
+max_width = 120
+newline_style = "Unix"
+use_field_init_shorthand = true
+use_try_shorthand = true

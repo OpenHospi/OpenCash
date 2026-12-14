@@ -1,0 +1,20 @@
+---
+name: post-quantum-required
+description: Post-quantum safety is a hard requirement: hybrid TLS X25519MLKEM768, AES-256-GCM at rest, ML-DSA (FIPS 204) signatures (owner 2026-12-14)
+metadata:
+  type: project
+---
+
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+Post-quantum safety is a hard requirement: TLS 1.3 with the hybrid key
+exchange X25519MLKEM768 in transit, AES-256-GCM at rest, ML-DSA (FIPS 204)
+for signatures (the audit log, exports).
+
+**Why:** owner decision, 2026-12-14; "harvest now, decrypt later" threatens
+bookkeeping that must stay confidential for years.
+
+**How to apply:** `.claude/rules/post-quantum.md`. Never hand-roll a
+primitive; prove the negotiated group in a test; never claim post-quantum
+safety for a path no test shows.

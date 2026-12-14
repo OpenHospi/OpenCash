@@ -1,0 +1,96 @@
+---
+paths:
+  - "src/**"
+  - "tests/**"
+  - "resources/**"
+  - ".env.example"
+---
+
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+# Authentication, authorisation and the OWASP baseline
+
+## Sign-in: OIDC only (owner, 2026-12-14)
+
+- **OpenID Connect is the only sign-in.** Google, Microsoft Entra ID and any
+  generic OIDC issuer, configured **per tenant by the customer**. No SAML,
+  and no local password sign-in in production. A temporary local sign-in for
+  development, if one exists, is off unless the environment is local and an
+  explicit flag is set, and a test proves it is off in a production build.
+- **Per-tenant configuration lives in the database,** not the environment:
+  issuer URL (discovery), client id, client secret, allowed e-mail domains.
+  The framework's social login reads providers from the environment
+  (`social-login.md` in the bundled docs), so the per-tenant driver is built
+  on the `social::Driver` trait. Read that guide first.
+- **Fixed security settings, never options:** the authorization code flow
+  with PKCE S256, `state` and `nonce` checked, the ID token verified
+  (signature against the issuer's JWKS, `iss`, `aud`, `exp`, `iat`,
+  `nonce`), the `iss` response parameter checked where the provider sends
+  it (RFC 9207), scopes `openid email profile`. No implicit or password
+  grant.
+- **Account linking is never by e-mail alone.** A user is keyed by issuer
+  plus `sub`. An e-mail match links nothing unless the tenant's domain
+  allowlist admits the domain and the issuer marks the address verified;
+  two issuers never take over each other's accounts.
+- **Secrets at rest:** a tenant's OIDC client secret is encrypted
+  (`tenant-isolation-and-encryption.md`), write-only in the UI, never in a
+  response or a log.
+- **SSRF:** an issuer or JWKS URL a customer enters is fetched only over
+  https, never to a private, loopback, link-local or metadata address after
+  DNS resolution, with a timeout and a size cap.
+- **Sessions:** a new session id at sign-in, an `HttpOnly`, `Secure`,
+  `SameSite=Lax` cookie, server-side invalidation at sign-out, an idle and an
+  absolute timeout. No token in `localStorage`.
+
+## Authorisation
+
+- Checked on the server in every handler, before any data is read, with
+  policies (`#[policy]`, the `auth-and-authorization` skill). A hidden button
+  is UX, never the boundary.
+- Roles are per tenant (hoofdpenningmeester, commissie-penningmeester,
+  board member, viewer, as the requirements settle them) and per commissie.
+  The role model is draft: do not invent a role the requirements do not
+  name; ask (`requirements-are-draft.md`).
+- Deny by default; no role implies another unless the requirements say so.
+- Tenant and commissie scope: `tenant-isolation-and-encryption.md`.
+
+## The OWASP baseline
+
+The baseline is OWASP ASVS 5.0, Level 2 (L3 for the key management and the
+admin boundary where the owner sets it), read from the vendored copy under
+`docs/specs/` (`/owasp-lookup`), never from memory. Cite a requirement as
+`ASVS 5.0 <chapter>.<section>.<n>` after reading its text. The Top 10:2025
+is the checklist:
+
+- **A01 Broken Access Control:** tenant, commissie and role checked in the
+  handler and the query; no IDOR; the admin role reads no ledger data.
+- **A02 Security Misconfiguration:** security headers (CSP, HSTS,
+  `X-Content-Type-Options`, `frame-ancestors`), no debug output in
+  production, no default credentials.
+- **A03 Software Supply Chain Failures:** exact pins, lockfiles,
+  cargo-deny, `npm audit`, pinned action SHAs (`ci-cd.md`).
+- **A04 Cryptographic Failures:** `post-quantum.md`.
+- **A05 Injection:** bound parameters only, React escaping, no
+  `dangerouslySetInnerHTML`, CSV and export cells neutralised against
+  formula injection.
+- **A06 Insecure Design:** posted entries immutable, break-glass with
+  consent, webhooks verified by fetching from the provider.
+- **A07 Authentication Failures:** OIDC as above.
+- **A08 Software or Data Integrity Failures:** CSRF protection on every
+  state-changing request (`csrf.md` in the bundled docs); signed audit log;
+  uploads parsed, never executed.
+- **A09 Security Logging and Alerting Failures:** failed sign-ins, refused
+  authorisation, break-glass use and admin actions logged, without personal
+  or ledger data.
+- **A10 Mishandling of Exceptional Conditions:** fail closed; no stack trace
+  or SQL in a response.
+
+## Personal data (AVG/GDPR)
+
+- No real personal or financial data in code, fixtures, seeds, logs,
+  screenshots, issues or PRs. The repository and tracker are public.
+- Data minimisation: OpenCash stores what bookkeeping and the law need;
+  member data from Congressus is limited to what a booking needs.
+- Logs carry ids, never names, e-mail addresses, IBANs or amounts tied to a
+  person.

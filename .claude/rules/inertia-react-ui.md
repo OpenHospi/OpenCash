@@ -1,0 +1,89 @@
+---
+paths:
+  - "resources/**"
+  - "vite.config.ts"
+  - "tsconfig.json"
+  - "package.json"
+  - "src/http/middleware/handle_inertia_requests.rs"
+  - "assets/brand/**"
+---
+
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+# Inertia, React and the UI
+
+The frontend is Inertia v3 with React 19, strict TypeScript and Tailwind 4,
+built and checked by Vite Plus (`vp`), installed with npm. The
+`inertia-frontend` skill and the bundled `inertia.md`, `views.md` and
+`head.md` docs are the framework authority; the Inertia, React and Tailwind
+docs at the pinned versions are the library authority (the `context7` MCP
+server helps you find them).
+
+## Data and boundaries
+
+- The server decides what a page may show. Page props come from the
+  handler; a component never calls an API of its own to fetch tenant data
+  the handler did not give it. Props carry only what the screen shows: no
+  field the user may not see, no key, no token, no internal id of another
+  tenant (`tenant-isolation-and-encryption.md`).
+- Forms post through Inertia to a handler that validates with `Valid<T>`;
+  the server's validation errors map to their field. Client-side checks are
+  convenience, never the boundary.
+- Amounts arrive as integer cents or a decimal string and are formatted for
+  display only (`Intl.NumberFormat('nl-NL', { style: 'currency',
+  currency: 'EUR' })`). The client never computes a balance, a VAT amount
+  or a total that is stored; the server does (`reliability.md`).
+
+## TypeScript
+
+- `strict` stays on. No `any`, no non-null `!`, no cast that lies; `import
+  type` for types. Page prop types mirror the handler's serialised props.
+- `npm run types:check` and `npm run check` (`vp check`: format, lint with
+  `denyWarnings`, type-aware lint) are the gate. A suppression has a written
+  reason at the smallest scope; a config relaxation needs the owner.
+- `package.json` carries exact versions (`versions_guard.sh`).
+
+## Language and copy
+
+- The UI is Dutch; code, identifiers and comments are English. Bookkeeping
+  terms are the Dutch terms a penningmeester uses (grootboek, journaalpost,
+  kostenplaats, commissie, declaratie, btw). Keep one term per concept.
+- Error messages are specific and say what to fix ("Debet en credit
+  verschillen € 12,50", never "Er ging iets mis").
+- The root document carries `lang="nl"`.
+
+## Brand
+
+The brand is direction "B · Euro" (`brand-identity.md`).
+`assets/brand/tokens.css` is the source of truth for colours; Tailwind theme
+tokens derive from it, and components use the tokens, never a hex value.
+Coral is a fill only, never text on white. OpenHospi's teal never appears.
+Plus Jakarta Sans is the typeface. A new colour, logo variant or font is an
+owner decision.
+
+## Accessibility: WCAG 2.2 AA
+
+- Keyboard operable with a visible focus that nothing hides; a skip link,
+  landmarks, one `h1` and ordered headings; a title per page through the
+  head metadata.
+- Contrast 4.5:1 for text and 3:1 for controls; targets at least 24 by 24
+  px; never colour alone (a negative amount, an over-budget commissie or a
+  failed import shows an icon or a sign and text as well).
+- Every control has a label; errors are announced and tied to their field;
+  a result of an action is announced through a live region.
+- Tables of entries have real `<th>` headers and a caption; numbers are
+  right-aligned with tabular figures.
+- Reflow at 320 px without horizontal scrolling of the page (a wide ledger
+  table scrolls in its own region).
+- Every page has an automated axe check with the WCAG 2.2 A and AA tags in
+  the end-to-end suite, and a known violation is fixed, never excluded
+  (`testing.md`).
+
+## Safety
+
+- Untrusted text (a description, a counterparty name from a bank import, a
+  member name from Congressus) is rendered as text. `dangerouslySetInnerHTML`
+  is banned. A URL built from data has its scheme checked before it goes in
+  an `href` or `src`.
+- No secret in a `VITE_` variable; everything `VITE_` is public.

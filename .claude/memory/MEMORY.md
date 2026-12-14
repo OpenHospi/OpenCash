@@ -1,0 +1,90 @@
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+# Memory index
+
+One line per memory, one fact per file. OpenCash's own decisions come first, then the working rules carried over from the owner's other repositories.
+
+## OpenCash
+
+- [opencash-purpose](opencash-purpose.md): OpenCash is free accounting software (boekhouding) offered as a service at opencash.nl for Dutch verenigingen with commissies, mainly student associations; repo OpenHospi/OpenCash (owner 2026-12-14)
+- [verenigingen-only](verenigingen-only.md): OpenCash is for verenigingen only (mainly studie- en studentenverenigingen), never stichtingen, BVs, other legal forms, ZZP or eenmanszaak; Dutch market only; whether verenigingen without KvK registration may join is open (owner 2026-12-14)
+- [target-audience-student-associations](target-audience-student-associations.md): The main audience is studie- en studentenverenigingen; the motto is "Voor studenten, door studenten." (owner 2026-12-14)
+- [free-forever-donations](free-forever-donations.md): OpenCash is free forever, financed by donations: never subscriptions, paid plans, paywalls or feature tiers; Mollie is never used to bill OpenCash customers; the donation channel is open (owner 2026-12-14)
+- [reports-only-no-filing](reports-only-no-filing.md): OpenCash only reports figures and overviews for BTW, VPB and the jaarrekening; it never files aangiftes with the Belastingdienst, so no Digipoort or SBR filing integration (owner 2026-12-14)
+- [requirements-are-draft](requirements-are-draft.md): The requirements are a draft still being gathered and docs/ARCHITECTURE.md is concept v0; never invent or complete a requirement, flag it and ask the owner
+- [opencash-stack](opencash-stack.md): Stack: Laravel for Rust (laravel-rust 0.3, beta, Axum and Tokio), Inertia v3 + React 19 + TypeScript + Tailwind 4, Vite Plus, npm, PostgreSQL; scaffolded with Laravel CLI 0.5.5 (owner 2026-12-14)
+- [laravel-rust-is-beta](laravel-rust-is-beta.md): laravel-rust is 0.x beta: pin it, upgrade in its own PR with the bundled upgrade guide, report framework defects upstream; the risk for a financial product is an open owner question
+- [hosting-hetzner-eu](hosting-hetzner-eu.md): OpenCash is hosted at Hetzner in the EU; the landing page and the app are one Laravel for Rust app (owner 2026-12-14)
+- [licence-agpl-cla](licence-agpl-cla.md): Licence AGPL-3.0-only, copyright holder OpenHospi; contributions under a CLA so dual licensing stays possible (owner 2026-12-14)
+- [spdx-headers](spdx-headers.md): Every hand-written file opens with SPDX-FileCopyrightText: OpenHospi and SPDX-License-Identifier: AGPL-3.0-only; Markdown as HTML comments after front matter
+- [repo-english-ui-dutch](repo-english-ui-dutch.md): Repository text is English; the user-facing UI and landing page are Dutch; the owner writes Dutch and English mixed
+- [brand-identity](brand-identity.md): OpenCash has its own brand, direction "B · Euro": open ring reading O, C and €; cobalt #1838F0, coral #FF6B4A (fill only), Plus Jakarta Sans; assets/brand/tokens.css is the colour source; never OpenHospi teal (owner 2026-12-14)
+- [oidc-only-no-saml](oidc-only-no-saml.md): Sign-in is OIDC only (Google, Microsoft Entra, any generic OIDC issuer), configured per tenant by the customer; no SAML (owner 2026-12-14)
+- [admin-never-reads-ledger](admin-never-reads-ledger.md): The platform admin dashboard shows metadata only and can never read a tenant bookkeeping: own role and DB user, per-tenant envelope encryption, break-glass only with logged customer consent (owner 2026-12-14)
+- [owner-code-is-openhospi](owner-code-is-openhospi.md): Code the owner brings from their own earlier work is copyright OpenHospi, gets only the OpenHospi AGPL header and no origin notice (owner 2026-12-14)
+- [no-private-projects-in-repo](no-private-projects-in-repo.md): Never name, path or describe the owner's private projects, or any local path, in this public repo (owner 2026-12-14)
+- [fiscal-scope](fiscal-scope.md): Fiscal scope is BTW, VPB and the jaarrekening; no loonheffingen, kansspelbelasting or ANBI; vrijwilligersvergoeding tracking later (owner 2026-12-14)
+- [bank-manual-upload-first](bank-manual-upload-first.md): Bank data by manual statement upload first; PSD2 is future work (owner 2026-12-14)
+- [tenant-key-model-option-b](tenant-key-model-option-b.md): Not zero-knowledge: per-vereniging AES-256 keys wrapped by self-hosted OpenBao, usable by the app, never by admins; break-glass only with board consent (owner 2026-12-14)
+- [post-quantum-required](post-quantum-required.md): Post-quantum safety is a hard requirement: hybrid TLS X25519MLKEM768, AES-256-GCM at rest, ML-DSA (FIPS 204) signatures (owner 2026-12-14)
+- [commissies-as-cost-centres](commissies-as-cost-centres.md): Commissies are cost centres (dimensions) in one ledger with per-year budgets and per-commissie roles; whether a commissie can have its own bank account is open (owner 2026-12-14)
+- [integrations](integrations.md): Integrations: Mollie (payments), Congressus (member administration), the bank through PSD2 via an aggregator not yet chosen (owner 2026-12-14)
+- [kvk-check-provider](kvk-check-provider.md): KvK check at onboarding uses free.bedrijfsdata.nl now (only type Rechtspersoon and active, it cannot tell a vereniging apart); OpenKvK v3 later adds the rechtsvorm so only verenigingen pass; one provider trait
+- [rules-as-code](rules-as-code.md): Rules of the Belastingdienst and other bodies are vendored and turned into generated Rust (rules as code), each rule with its source and validity period
+- [observability-sentry-eu](observability-sentry-eu.md): Errors and traces go to Sentry org stichting-openhospi in the EU region (de.sentry.io); never send ledger data, amounts tied to people, or personal data (owner 2026-12-14)
+- [milestones-only-no-board](milestones-only-no-board.md): OpenCash plans with GitHub milestones and issues only; no project board (owner 2026-12-14)
+- [reference-repositories](reference-repositories.md): OpenCash is not a FerroHEALTH product but follows the same working conventions; the launcher, eduLIMS, FerroSYS and FerroEHR checkouts are read-only prior art
+
+## Working rules
+
+- [act-on-the-named-scope](act-on-the-named-scope.md): A bulk action on issues, PRs or repositories covers only the repository or set the owner named
+- [active-milestone-only](active-milestone-only.md): Every workable issue goes into the release milestone being worked now; a far milestone only holds work blocked on another release or upstream
+- [autonomous-loop](autonomous-loop.md): The orchestrator never stops just to wait; it keeps working the issue list while PRs drain and answers its own questions from the sources, the code and the tracker
+- [concurrent-sessions-shared-tree](concurrent-sessions-shared-tree.md): Several sessions and agents may share this checkout: stage and commit explicit paths only, check the branch before committing, and give parallel agents worktrees
+- [decide-dont-ask](decide-dont-ask.md): Decide engineering, tracker, milestone and release questions yourself and act; never hand the owner a command you can run; product requirements, brand and legal acts stay the owner's
+- [design-record-updated-in-the-same-turn](design-record-updated-in-the-same-turn.md): A decision that changes a design is written into docs/ARCHITECTURE.md, the issue and every affected issue in the same turn it is made
+- [efficiency-first-rust](efficiency-first-rust.md): Stable, fast and low on CPU, RAM and storage; idiomatic Rust without needless clones, allocations or forwarding layers
+- [en-route-findings-always-filed](en-route-findings-always-filed.md): Every finding outside the task gets a tracker issue, and a tractable one is fixed in the same branch; filing is the record, never a parking lot
+- [env-file-workflow](env-file-workflow.md): A session never reads or edits the local environment file; a change that adds, renames or retires a variable edits .env.example and the report names the variables the owner must set
+- [file-upstream-reports](file-upstream-reports.md): Defects, contradictions and silences in a published source or in Laravel for Rust are drafted for the upstream's own tracker after an independent re-check; posting is the owner's call
+- [findings-drive-redesign](findings-drive-redesign.md): A real scenario or test the design cannot handle is a design finding, never something to work around in a fixture or probe
+- [lean-comments-no-history](lean-comments-no-history.md): Comments are rare, short and describe only the code as it is; never history or the former design; a changed comment is rewritten whole
+- [memory-lives-in-repo](memory-lives-in-repo.md): Every learning is a tracked file in .claude/memory/ with an index line in MEMORY.md, never a per-user note
+- [mermaid-diagrams](mermaid-diagrams.md): Every diagram is a mermaid block, never ASCII art; render each fence before a pull request
+- [never-delete-tags](never-delete-tags.md): A pushed release tag is never deleted or moved; a wrong tag is superseded by the next patch version
+- [new-design-no-legacy](new-design-no-legacy.md): In a redesign, build the new design in full and keep nothing of the old one; never relay a "kept for compatibility" choice to the owner as a question
+- [next-milestone-always](next-milestone-always.md): Keep a next milestone open, with a due date, after the active one so work that cannot finish in time has a home
+- [no-ai-attribution](no-ai-attribution.md): No AI or Claude attribution anywhere: no Co-Authored-By trailer, no Generated-with footer, no robot emoji, in commits, PRs, issues, releases or code; enforced by no_attribution_guard.sh
+- [no-ai-tells-in-prose](no-ai-tells-in-prose.md): Issues, PR bodies, comments and pages are written the way a person writes to a colleague; the AI words, transitions, hedges and padding in writing-style.md are banned
+- [no-compat-shims](no-compat-shims.md): Refactors break internal APIs freely and leave nothing of the old shape: no deprecated aliases, shims, stubs or legacy modules; a removal aid lives one release only
+- [no-half-solutions](no-half-solutions.md): Build every issue the proper way it asks for; validate the need against its consumer first; never shape a design to dodge a version bump
+- [no-lint-suppressions-in-source](no-lint-suppressions-in-source.md): Never silence a lint with #[allow] or #[expect] in production code; fix the code; suppressions are for test files only, with a reason
+- [no-personal-data-in-requests](no-personal-data-in-requests.md): No session or worker sends the owner's name, e-mail or other personal contact to an external service, User-Agent included; use a neutral agent string such as opencash-check
+- [no-stacked-prs](no-stacked-prs.md): Never stack a PR on another open PR's branch; land one at a time, or let the top PR carry the stack and close every issue it delivers
+- [no-unencrypted-db-traffic](no-unencrypted-db-traffic.md): No shipped config, compose file or deployment connects to PostgreSQL without TLS and a verified server certificate
+- [no-vague-later](no-vague-later.md): Never file or describe needed work as "later": plan it into the current milestone and order it by real dependencies
+- [no-workflows-for-workers](no-workflows-for-workers.md): Start workers with the Agent tool only, never the Workflow tool, because a workflow agent cannot be messaged
+- [official-cli-tooling-first](official-cli-tooling-first.md): Use the official CLI for every artefact a tool manages (laravel make:migration, laravel make:*, cargo add, npm install, gh) instead of doing it by hand
+- [official-specs-lead](official-specs-lead.md): The official sources (Dutch law, Belastingdienst, SBR, OWASP, IETF, OpenID, NIST, provider API docs, the bundled framework docs) lead every design; the architecture document only records
+- [one-milestone-at-a-time](one-milestone-at-a-time.md): Every worker works the current release milestone until it is cut; an issue found en route goes in the current milestone and is fixed before the cut
+- [owner-work-style](owner-work-style.md): Research first, evidence-based, from first principles; foundational decisions confirmed before code; defer nothing
+- [pr-auto-merge](pr-auto-merge.md): Arm every pull request with gh pr merge <n> --auto the moment it opens, as its own command; never --admin; watch it until merged
+- [pr-backlog-discipline](pr-backlog-discipline.md): Several open PRs are fine when each merges cleanly: parallel PRs touch disjoint files, nothing is stacked, every open PR is tracked to its merge
+- [recheck-blocked-issues](recheck-blocked-issues.md): Blocked and upstream-report issues are re-checked against upstream on a cadence and the result is applied on the tracker; the open list never only grows
+- [release-closes-milestone](release-closes-milestone.md): A release is cut only when its milestone is empty, and the milestone is closed when the release succeeds
+- [remove-worktrees-after-merge](remove-worktrees-after-merge.md): Remove a worktree, its local branch and its build output as soon as its PR merges; never one whose worker is still running
+- [respond-in-english](respond-in-english.md): Always answer the owner in English, even when the owner writes or pastes Dutch
+- [run-commands-yourself](run-commands-yourself.md): Run every needed local command yourself (migrations, builds, installs, checks) instead of handing it to the owner; respect the permission system and the hooks
+- [spec-over-test-suites](spec-over-test-suites.md): External test suites and sample files are regression signals, never the oracle; the governing source decides
+- [subagent-reports-to-file](subagent-reports-to-file.md): A subagent writes its long report to a file in its own scratch subfolder and replies with the path
+- [toolchain-newest-stable](toolchain-newest-stable.md): The Rust toolchain pins the newest stable release and the MSRV is the toolchain minus one minor; an MSRV is only raised
+- [verify-before-implementing-old-issues](verify-before-implementing-old-issues.md): Before building an older issue, check it against current main and the current sources; close what is done or obsolete with evidence
+- [verify-versions-live](verify-versions-live.md): Verify every crate and npm version, and every claim about a tool's capabilities, against a live source before pinning or writing it down
+- [worker-cap-ten](worker-cap-ten.md): Up to 10 implementation workers may run at once, each on disjoint files
+- [worker-scratch-subfolders](worker-scratch-subfolders.md): Each worker writes scratch files under its own subfolder of the session scratchpad, checks a file is its own before publishing it, and re-reads every PR body after setting it
+- [worker-wait-loops](worker-wait-loops.md): Never poll with a pgrep -f whose pattern the loop contains; run long commands in the background; push a finished branch; stop a process by PID, never pkill
+- [workers-never-idle-on-merge-queue](workers-never-idle-on-merge-queue.md): A worker whose PR waits on checks or a queue starts its next independent issue in a fresh worktree instead of waiting
+- [workers-on-opus-only](workers-on-opus-only.md): Every subagent runs on Opus, research, planning and review included; never Fable, Sonnet or Haiku as a worker model
+- [workers-own-every-open-pr](workers-own-every-open-pr.md): Every worker drives every PR it opened to merge; the orchestrator checks every open PR after each merge and hand-back, a red main first
+- [worktrees-in-repo](worktrees-in-repo.md): Every git worktree lives at <repo>/.claude/worktrees/<name>, never as a sibling folder and never in the session scratchpad

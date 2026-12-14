@@ -1,0 +1,21 @@
+---
+name: bank-manual-upload-first
+description: Bank data comes in by manual upload of bank statement files first; the PSD2 bank connection is future work (owner 2026-12-14)
+metadata:
+  type: project
+---
+
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+The application must first work on its own: bank transactions arrive through
+a manual upload of the bank's statement file. The PSD2 connection (through a
+licensed provider) comes later and is not built now.
+
+**Why:** owner, 2026-12-14: "die bank koppeling staat voor in de toekomst ...
+eerst moet de applicatie het zelf gewoon doen en de handmatige upload".
+
+**How to apply:** build the manual upload (camt.053 first) as the bank import path.
+The owner supplies reusable code from elsewhere when it fits; never name or
+reference other private projects in this repository. Do not start PSD2 work.
+Related: [[integrations]], [[reference-repositories]].

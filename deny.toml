@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# cargo-deny configuration. Run: cargo deny check
+# Docs: https://embarkstudios.github.io/cargo-deny/
+#
+# The one advisory gate for Rust: it reads the RustSec database and adds
+# yanked crates, licences, bans and sources.
+
+# Every feature of every crate is in the graph, so a dependency an optional
+# feature links is checked as one a default build links.
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+# An unmaintained crate anywhere in the graph is a finding, not only a direct
+# dependency (cargo-deny 0.22 narrowed the default to the workspace).
+unmaintained = "all"
+# An exception is dated and names the event that deletes it.
+ignore = []
+
+[licenses]
+version = 2
+# Dev-dependencies are compiled here and in CI, so their licences are read too.
+include-dev = true
+# OpenCash is distributed under AGPL-3.0-only, and OpenHospi may offer it under
+# other terms through the CLA. So a dependency's licence must be compatible with
+# AGPL-3.0 distribution AND must not force the whole work under its own terms:
+# permissive licences only. No GPL, LGPL, AGPL, SSPL, BUSL, Commons Clause or
+# OpenSSL licence. MPL-2.0 is file-level copyleft and GPL-compatible; it is
+# allowed because a dependency's MPL files stay MPL without reaching ours.
+# A licence joins the list the day a dependency needs it, with its reason.
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "MIT",
+  "MIT-0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "BSL-1.0",
+  "0BSD",
+  "Unlicense",
+  "CC0-1.0",
+  "MPL-2.0",
+  # The ICU data crates url links through idna.
+  "Unicode-3.0",
+  # The Mozilla root store webpki-roots carries.
+  "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+exceptions = []
+
+# OpenCash itself (publish = false) is not checked against the list above.
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+# TLS stacks that cannot negotiate the hybrid ML-KEM key exchange never enter
+# the graph: the post-quantum requirement (scripts/checks/post-quantum.sh) is
+# held at the dependency level too. SHA-1 is not banned: aws-config, which
+# the scaffold's `sqs` feature of laravel-rust links, depends on it; first-party
+# code never hashes with it.
+deny = [
+  { crate = "openssl", reason = "TLS goes through rustls with a post-quantum hybrid key exchange; no OpenSSL bindings" },
+  { crate = "openssl-sys", reason = "TLS goes through rustls with a post-quantum hybrid key exchange; no OpenSSL bindings" },
+  { crate = "native-tls", reason = "the platform TLS stacks do not offer the hybrid ML-KEM key exchange everywhere" },
+  { crate = "rust-crypto", reason = "unmaintained and unaudited" },
+]
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

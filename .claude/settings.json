@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(cargo build)",
+      "Bash(cargo build *)",
+      "Bash(cargo check)",
+      "Bash(cargo check *)",
+      "Bash(cargo test)",
+      "Bash(cargo test *)",
+      "Bash(cargo clippy)",
+      "Bash(cargo clippy *)",
+      "Bash(cargo fmt)",
+      "Bash(cargo fmt *)",
+      "Bash(cargo run)",
+      "Bash(cargo run -- *)",
+      "Bash(cargo tree *)",
+      "Bash(cargo metadata *)",
+      "Bash(cargo search *)",
+      "Bash(cargo info *)",
+      "Bash(cargo add * --dry-run)",
+      "Bash(cargo deny check *)",
+      "Bash(cargo audit)",
+      "Bash(rustfmt *)",
+      "Bash(laravel route:list *)",
+      "Bash(laravel list)",
+      "Bash(laravel help *)",
+      "Bash(laravel make:*)",
+      "Bash(laravel migrate)",
+      "Bash(laravel migrate:status)",
+      "Bash(laravel migrate:status *)",
+      "Bash(laravel migrate:fresh)",
+      "Bash(laravel migrate:fresh --seed)",
+      "Bash(npm ci)",
+      "Bash(npm install)",
+      "Bash(npm run build)",
+      "Bash(npm run build:ssr)",
+      "Bash(npm run check)",
+      "Bash(npm run check:fix)",
+      "Bash(npm run types:check)",
+      "Bash(npm ls *)",
+      "Bash(npm view *)",
+      "Bash(npm outdated)",
+      "Bash(npm audit)",
+      "Bash(npm audit *)",
+      "Bash(npx vp check)",
+      "Bash(npx vp check *)",
+      "Bash(npx playwright test *)",
+      "Bash(node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs)",
+      "Bash(shellcheck *)",
+      "Bash(actionlint *)",
+      "Bash(zizmor *)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git branch *)",
+      "Bash(git fetch *)",
+      "Bash(git switch *)",
+      "Bash(git add *)",
+      "Bash(git rev-parse *)",
+      "Bash(git ls-files *)",
+      "Bash(git check-ignore *)",
+      "Bash(git worktree list)",
+      "Bash(git worktree add .claude/worktrees/*)",
+      "Bash(gh issue list *)",
+      "Bash(gh issue view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr merge * --auto)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "Bash(gh repo view *)",
+      "Bash(gh release list *)",
+      "Bash(gh release view *)",
+      "Bash(gh auth status)",
+      "Bash(.claude/hooks/session_start_issues.sh)",
+      "Bash(scripts/gh/fields.sh show *)",
+      "Bash(scripts/gh/rel.sh tree *)",
+      "Bash(bash scripts/checks/*)",
+      "Bash(scripts/checks/*)"
+    ],
+    "deny": [
+      "Bash(sudo *)",
+      "Bash(su *)",
+      "Bash(rm -rf /)",
+      "Bash(rm -rf /*)",
+      "Bash(rm -rf ~)",
+      "Bash(rm -rf ~/*)",
+      "Bash(cargo publish *)",
+      "Bash(laravel migrate --force*)",
+      "Bash(laravel migrate:fresh --force*)",
+      "Bash(gh pr merge *--admin*)",
+      "Bash(gh pr merge *-R *)",
+      "Bash(gh pr merge *--repo*)",
+      "Bash(gh repo delete *)",
+      "Bash(gh release delete *)",
+      "Bash(git push --force *main*)",
+      "Bash(git push -f *main*)",
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.production)",
+      "Read(./.env.development)",
+      "Read(./.env.testing)",
+      "Read(./.env.test)",
+      "Read(./.cargo/config.local.toml)",
+      "Edit(./.env)",
+      "Edit(./.env.local)",
+      "Edit(./.env.*.local)",
+      "Edit(./.env.production)",
+      "Edit(./.env.development)",
+      "Edit(./.env.testing)",
+      "Edit(./.env.test)"
+    ]
+  },
+  "enabledMcpjsonServers": ["context7", "playwright", "postgres"],
+  "disabledMcpjsonServers": ["mollie"],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/no_attribution_guard.sh\"" },
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/block_dangerous.sh\"" },
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/conflict_markers_guard.sh\"" },
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/env_guard.sh\"" }
+        ]
+      },
+      {
+        "matcher": "Read|Edit|Write",
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/env_guard.sh\"" }]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/generated_file_guard.sh\"" }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/format_edit.sh\"" },
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/versions_guard.sh\"" }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/session_start_issues.sh\"" }]
+      }
+    ]
+  }
+}

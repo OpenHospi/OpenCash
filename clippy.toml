@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Clippy configuration. CI runs `cargo clippy --all-targets -- -D warnings`;
+# the MSRV comes from `rust-version` in Cargo.toml. The panicking and stdio
+# lints a crate opts into stay hard in application code and relax in tests.
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-dbg-in-tests = true
+allow-print-in-tests = true
+check-incompatible-msrv-in-tests = true
+
+# Compile-time API bans. A legitimate exception site carries a scoped
+# #[expect(clippy::disallowed_methods, reason = "...")].
+disallowed-methods = [
+  { path = "std::env::set_var", reason = "not thread-safe; configuration is read once at boot" },
+  { path = "std::env::remove_var", reason = "not thread-safe; configuration is read once at boot" },
+]
+
+# Product, organisation and standard names are words, not code, in
+# documentation.
+doc-valid-idents = ["OpenCash", "OpenHospi", "PostgreSQL", "OAuth", "OpenID", "TypeScript", "JavaScript", "ML-KEM", "ML-DSA", "KvK", "PSD2", ".."]

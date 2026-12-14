@@ -1,0 +1,13 @@
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- The OpenCash app icon, brand v0: a cobalt rounded square (rx 22%) with
+     the white ring and the coral bars. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="OpenCash">
+  <title>OpenCash</title>
+  <rect width="48" height="48" rx="10.56" fill="#1838F0"/>
+  <g transform="translate(7.2 7.2) scale(0.7)">
+    <path d="M35.5 14.4A15 15 0 1 0 35.5 33.6" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+    <rect x="3" y="18" width="23" height="4.5" rx="2.25" fill="#FF6B4A"/>
+    <rect x="3" y="25.5" width="23" height="4.5" rx="2.25" fill="#FF6B4A"/>
+  </g>
+</svg>
