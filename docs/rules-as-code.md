@@ -163,21 +163,22 @@ taxed activity while `geen ondernemer`).
   does not; it is not vendored. It would apply if OpenCash ever keeps books
   or prepares aangiftes for verenigingen as a service.
 
-## Open decisions for the owner
+## Owner decisions
 
-1. Accept verenigingen without notarial statutes and without a KvK number?
-2. The btw and vpb status model above, and whether OpenCash asks for the
-   ob-nummer at all (it never files, so only the btw-id on invoices may be
-   needed).
-3. Bank data: use a licensed AISP, or become one? Being one needs a DNB
-   licence (Wft art. 2:3a, with art. 2:3b lid 5 for an AIS-only licence);
-   art. 1:5a lid 2 sub j keeps AIS outside the technical-service-provider
-   exclusion. If an AISP is used, the Wft copy can be dropped.
-4. RJ: license RJk-bundel (and RJ-bundel) editie 2026 or 2027 so RJk C1
-   and RJ 640 can be cited by paragraph.
-5. Confirm the EUR-Lex legal notice in a browser (automated clients get a
-   bot challenge) and the VIES disclaimer; VIES could then move from cache
-   only to vendored.
-6. Scope additions found: loonheffingen for paid staff, kansspelbelasting
-   for loterijen, ANBI status (Uitvoeringsregeling AWR 1994 art. 1a) for
-   verenigingen that seek it. Which are in scope?
+1. Verenigingen without notarial statutes and without a KvK number may join,
+   without the KvK check (owner, 2026-12-14).
+2. The btw status is one optional question at sign-up (Ja / Nee / Weet ik
+   niet), changed later in settings with an effective date (owner,
+   2026-12-14). Still open: whether OpenCash asks for the ob-nummer at all
+   (it never files, so only the btw-id on invoices may be needed).
+3. Bank data comes in by manual upload of bank statement files first; the
+   PSD2 connection is future work (owner, 2026-12-14). Who provides it, and
+   so whether the Wft copy stays, is decided then.
+4. RJ 640 and RJk C1 are not licensed (owner, 2026-12-14). They stay
+   withheld and are not cited by paragraph; the jaarrekening follows BW
+   Boek 2 and the Belastingdienst sources.
+5. The EUR-Lex legal notice and the VIES disclaimer are not checked further
+   (owner, 2026-12-14). EUR-Lex stays vendored under Decision 2011/833/EU;
+   VIES stays cache only.
+6. Loonheffingen, kansspelbelasting and ANBI are out of scope (owner,
+   2026-12-14).
