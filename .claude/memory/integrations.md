@@ -9,8 +9,9 @@ metadata:
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 OpenCash integrates with Mollie (the vereniging's own contribution and
-ticket payments, booked through a Mollie-saldo clearing account in the RGS
-group `BLimKru` (Kruisposten), gross (Wet OB 1968 art. 8), with the
+ticket payments, booked through a Mollie-saldo tussenrekening under the
+vorderingen on RGS `BVorTusTon` (never liquide middelen: BW 2:372 lid 1,
+Wft art. 3:29c lid 2; owner 2026-12-15), gross (Wet OB 1968 art. 8), with the
 settlement transfer proposed in "Te verwerken" (`docs/ARCHITECTURE.md`
 5.1); Mollie Connect per tenant; never
 billing of OpenCash customers, [[free-forever-donations]]), Congressus and the
