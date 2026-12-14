@@ -28,6 +28,7 @@
 **Quality and security**<br>
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/OpenHospi/OpenCash?label=openssf%20scorecard&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTEyIDJsOCAzdjZjMCA1LTMuNSA5LjUtOCAxMS00LjUtMS41LTgtNi04LTExVjVaTTguNSAxMmwyLjUgMi41IDQuNS01Ii8%2BPC9zdmc%2B)](https://scorecard.dev/viewer/?uri=github.com/OpenHospi/OpenCash)
 [![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-green)](REUSE.toml)
+[![CLA assistant](https://cla-assistant.io/readme/badge/OpenHospi/OpenCash)](https://cla-assistant.io/OpenHospi/OpenCash)
 [![Security policy](https://img.shields.io/badge/security-policy-brightgreen?logo=github)](SECURITY.md)
 
 <sub>Self-tested and self-assessed; none is a certification.</sub><br>

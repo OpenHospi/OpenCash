@@ -18,9 +18,11 @@ under other terms besides the AGPL, and OpenHospi promises in return that
 every version with your contribution stays available under the AGPL or
 another OSI-approved licence.
 
-- **As an individual:** sign Part A once. On your first pull request, follow
-  the CLA check's instructions and post the sentence it asks for; the
-  signature covers every later pull request.
+- **As an individual:** sign Part A once. On your first pull request, the
+  CLA Assistant bot (<https://cla-assistant.io/OpenHospi/OpenCash>) posts a
+  comment with a link; open it, sign in with GitHub and accept the
+  agreement. The `license/cla` status on the pull request turns green, and
+  the signature covers every later pull request.
 - **For an organisation:** if your employer or another organisation owns what
   you write, that organisation signs Part B and lists you on Schedule A.
   Contact the maintainer ([MAINTAINERS.md](MAINTAINERS.md)) to arrange it
