@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[package]
+name = "opencash-money"
+version = "0.1.0"
+description = "Euro amounts as integer cents with checked arithmetic and explicit rounding"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror = "2"
+
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+
+# Money never wraps, never panics and never touches a float; clippy.toml in
+# this directory bans the float types themselves.
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+as_conversions = "deny"
+disallowed_types = "deny"
+expect_used = "deny"
+float_arithmetic = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"
