@@ -11,11 +11,27 @@ paths:
 
 # Authentication, authorisation and the OWASP baseline
 
-## Sign-in: OIDC only (owner, 2026-12-14)
+## Sign-in: e-mail first, then the issuer or a passkey (owner, 2026-12-14)
 
-- **OpenID Connect is the only sign-in.** Google, Microsoft Entra ID and any
-  generic OIDC issuer, configured **per tenant by the customer**. No SAML,
-  and no local password sign-in in production. A temporary local sign-in for
+- **Identifier-first.** The sign-in page asks only for the e-mail address
+  and routes a known user or domain to the vereniging's OIDC issuer: Google,
+  Microsoft Entra ID, Congressus or any generic issuer, configured **per
+  tenant by the customer**. The answer never reveals whether an address
+  has an account (ASVS 5.0 6.3.8).
+- **Without an issuer the user signs in with a passkey** (WebAuthn, user
+  verification required), which counts as multi-factor (ASVS 5.0 6.3.3).
+  Sign-up confirms the e-mail address by a single-use link, then enrols the
+  passkey and issues recovery codes. A full-ledger role that signs in
+  through an issuer adds a passkey or TOTP in OpenCash.
+- **No passwords, no SAML, no e-mail sign-in.** A link or code sent by
+  e-mail never authenticates (ASVS 5.0 6.3.6); it only confirms an address
+  or carries an invitation. TOTP alone is never the only sign-in.
+- **No platform-wide social login.** OpenCash registers no Google or
+  Microsoft app of its own; Google and Entra are only a vereniging's own
+  issuer, registered by the vereniging. A device without passkey support
+  uses the phone as the key (WebAuthn hybrid transport, a QR code) or a
+  hardware security key; recovery is by recovery code or a reset by
+  another board member. A temporary local sign-in for
   development, if one exists, is off unless the environment is local and an
   explicit flag is set, and a test proves it is off in a production build.
 - **Per-tenant configuration lives in the database,** not the environment:
