@@ -10,8 +10,8 @@ metadata:
 
 Reply in English, whatever language the owner's message is in.
 
-**Why:** the owner's standing preference across his repositories.
+**Why:** the owner's standing preference across their repositories.
 
 **How to apply:** English for chat, issues, PRs and docs; quoted Dutch
-source text stays verbatim in quotes. The OpenCash UI itself is Dutch
-([[repo-english-ui-dutch]]).
+source text stays verbatim in quotes. The OpenCash UI itself is
+multilingual ([[repo-english-ui-multilingual]]).

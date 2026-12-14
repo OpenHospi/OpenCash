@@ -47,12 +47,19 @@ server helps you find them).
 
 ## Language and copy
 
-- The UI is Dutch; code, identifiers and comments are English. Bookkeeping
-  terms are the Dutch terms a penningmeester uses (grootboek, journaalpost,
-  kostenplaats, commissie, declaratie, btw). Keep one term per concept.
+- The UI is Dutch and English, with German possibly later; code,
+  identifiers and comments are English. Every user-facing string, the
+  server's validation and error messages included, goes through translation:
+  no hard-coded copy in a component or a handler. A new language is new
+  translation files, never a change per screen.
+- Each language keeps one term per concept in a glossary. Dutch uses the terms
+  a penningmeester uses (grootboek, journaalpost, kostenplaats, commissie,
+  declaratie, btw); English names the same concept once and keeps a Dutch
+  legal term where no English one is exact (btw, kascommissie, aangifte).
 - Error messages are specific and say what to fix ("Debet en credit
-  verschillen € 12,50", never "Er ging iets mis").
-- The root document carries `lang="nl"`.
+  verschillen € 12,50", never "Er ging iets mis"), in every language.
+- The root document's `lang` follows the active language, and amounts and
+  dates are formatted with that language's `Intl` locale.
 
 ## Brand
 

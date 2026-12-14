@@ -19,7 +19,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [hosting-hetzner-eu](hosting-hetzner-eu.md): OpenCash is hosted at Hetzner in the EU; the landing page and the app are one Laravel for Rust app (owner 2026-12-14)
 - [licence-agpl-cla](licence-agpl-cla.md): Licence AGPL-3.0-only, copyright holder OpenHospi; contributions under a CLA so dual licensing stays possible (owner 2026-12-14)
 - [spdx-headers](spdx-headers.md): Every hand-written file opens with SPDX-FileCopyrightText: OpenHospi and SPDX-License-Identifier: AGPL-3.0-only; Markdown as HTML comments after front matter
-- [repo-english-ui-dutch](repo-english-ui-dutch.md): Repository text is English; the user-facing UI and landing page are Dutch; the owner writes Dutch and English mixed
+- [repo-english-ui-multilingual](repo-english-ui-multilingual.md): Repository text is English; the UI and landing page are Dutch and English, German possibly later; the owner writes Dutch and English mixed (owner 2026-12-14)
 - [brand-identity](brand-identity.md): OpenCash has its own brand, direction "B · Euro": open ring reading O, C and €; cobalt #1838F0, coral #FF6B4A (fill only), Plus Jakarta Sans; assets/brand/tokens.css is the colour source; never OpenHospi teal (owner 2026-12-14)
 - [oidc-only-no-saml](oidc-only-no-saml.md): Sign-in is OIDC only (Google, Microsoft Entra, any generic OIDC issuer), configured per tenant by the customer; no SAML (owner 2026-12-14)
 - [admin-never-reads-ledger](admin-never-reads-ledger.md): The platform admin dashboard shows metadata only and can never read a tenant bookkeeping: own role and DB user, per-tenant envelope encryption, break-glass only with logged customer consent (owner 2026-12-14)
