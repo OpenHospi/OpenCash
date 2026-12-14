@@ -48,8 +48,12 @@ paths:
 - Checked on the server in every handler, before any data is read, with
   policies (`#[policy]`, the `auth-and-authorization` skill). A hidden button
   is UX, never the boundary.
-- Roles are per tenant (hoofdpenningmeester, commissie-penningmeester,
-  board member, viewer, as the requirements settle them) and per commissie.
+- Roles are per tenant and per commissie, as docs/ARCHITECTURE.md 4.5
+  records them: the penningmeester (books, imports bank statements, approves
+  declaraties), the commissie-penningmeester (opt-in per commissie: reads the
+  own budget and postings, submits declaraties, never posts), a declaratie
+  submitter (sees only the own declaraties), and the kascommissie (reads one
+  financial year, changes nothing, time-boxed).
   The role model is draft: do not invent a role the requirements do not
   name; ask (`requirements-are-draft.md`).
 - Deny by default; no role implies another unless the requirements say so.

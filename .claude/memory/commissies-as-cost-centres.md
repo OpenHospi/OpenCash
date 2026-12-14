@@ -10,13 +10,18 @@ metadata:
 
 A commissie is a cost centre (a dimension) in the tenant's one ledger, not a
 separate administration, so the annual accounts stay one whole. Each
-commissie has a budget per financial year and its own roles: a
-commissie-penningmeester sees and posts only the own commissie. A commissie
+commissie has a budget per financial year. The penningmeester of the
+vereniging books everything and approves every declaratie; per commissie the
+vereniging can let a commissie-penningmeester read the own budget and
+postings and submit declaraties, never post. The vereniging chooses who may
+submit declaraties (commissie-penningmeesters, commissieleden or all leden),
+and a kascommissie reads one financial year read-only. "Penningmeester"
+alone always means the vereniging's (docs/ARCHITECTURE.md 4.5). A commissie
 has no bank account of its own and is never a sub-administration: every bank
 account belongs to the vereniging (owner, 2026-12-14).
 
 **Why:** owner decision and `docs/ARCHITECTURE.md` 4.5, 2026-12-14.
 
 **How to apply:** scope every commissie query and policy as
-`.claude/rules/tenant-isolation-and-encryption.md` says. Do not model own
-bank accounts per commissie until the owner answers.
+`.claude/rules/tenant-isolation-and-encryption.md` says. A commissie never
+has a bank account of its own.
