@@ -244,4 +244,6 @@ Load the skill under `.agents/skills/` (visible to Claude Code through
   "Generated with" line.
 - Never force-push `main`, skip a gate with `--no-verify`, or weaken a test
   to go green.
+- Never make an unsigned commit or tag: no `commit.gpgsign=false`, no
+  `--no-gpg-sign`, no `--no-sign`.
 - Never change another repository from here.

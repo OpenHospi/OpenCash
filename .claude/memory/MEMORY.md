@@ -81,6 +81,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [remove-worktrees-after-merge](remove-worktrees-after-merge.md): Remove a worktree, its local branch and its build output as soon as its PR merges; never one whose worker is still running
 - [respond-in-dutch](respond-in-dutch.md): Answer the owner in Dutch in chat; repository text (code, docs, rules, memory, commits, PRs, issues) stays English (owner 2026-12-15)
 - [run-commands-yourself](run-commands-yourself.md): Run every needed local command yourself (migrations, builds, installs, checks) instead of handing it to the owner; respect the permission system and the hooks
+- [signed-commits-only](signed-commits-only.md): Every commit and tag is signed with the configured key; never turn signing off with commit.gpgsign=false, --no-gpg-sign or --no-sign (owner 2026-12-15)
 - [spec-over-test-suites](spec-over-test-suites.md): External test suites and sample files are regression signals, never the oracle; the governing source decides
 - [subagent-reports-to-file](subagent-reports-to-file.md): A worker writes its long report to a file in its scratch subfolder; a read-only agent returns it and the orchestrator saves it
 - [toolchain-newest-stable](toolchain-newest-stable.md): The Rust toolchain pins the newest stable release and the MSRV is the toolchain minus one minor; an MSRV is only raised
