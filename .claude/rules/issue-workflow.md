@@ -81,7 +81,7 @@ and a `Task` carries exactly one work-kind label. Labels come from
 - **Area:** `ledger`, `commissies`, `members`, `reporting`,
   `rules-as-code`, `tenancy`, `admin`, `auth`, `crypto`,
   `integration:mollie`, `integration:bank`, `integration:congressus`,
-  `integration:kvk`, `landing`, `ui`, `accessibility`, `deploy`, plus
+  `integration:kvk`, `landing`, `ui`, `accessibility`, `i18n`, `deploy`, plus
   `security` and `dependencies`.
 - **Source:** `spec:fiscal` (Belastingdienst, SBR, the Nederlandse
   Taxonomie), `spec:law` (Dutch and EU law), `spec:owasp`, `spec:oidc`,

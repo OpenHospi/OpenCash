@@ -88,6 +88,9 @@ labels:
   - name: accessibility
     color: "f143ab"
     description: "A barrier for people with disabilities (WCAG 2.2 AA)."
+  - name: i18n
+    color: "bfd4f2"
+    description: "Translations and locale handling: Dutch and English, German later."
   - name: deploy
     color: "bfdadc"
     description: "Hosting at Hetzner, the runtime image and the operations around it."
@@ -166,5 +169,3 @@ retired:
   - invalid
   - question
   - wontfix
-  # The UI is Dutch only.
-  - i18n
