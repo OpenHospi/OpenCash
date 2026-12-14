@@ -1,6 +1,6 @@
 ---
 name: verenigingen-only
-description: OpenCash is for verenigingen only (mainly studie- en studentenverenigingen), never stichtingen, BVs, other legal forms, ZZP or eenmanszaak; Dutch market only; whether verenigingen without KvK registration may join is open (owner 2026-12-14)
+description: OpenCash is for verenigingen only (mainly studie- en studentenverenigingen), never stichtingen, BVs, other legal forms, ZZP or eenmanszaak; Dutch market only; verenigingen without KvK registration may join without the check (owner 2026-12-14)
 metadata:
   type: project
 ---
@@ -25,8 +25,7 @@ contributions and commissies.
   the vereniging check comes with the OpenKvK rechtsvorm later
   ([[kvk-check-provider]]). Until then, never claim the onboarding enforces
   "vereniging only".
-- **Open question:** whether a vereniging without KvK registration
-  (beperkte rechtsbevoegdheid) may join. Do not build either answer until
-  the owner decides.
+- **Without KvK:** a vereniging without KvK registration (beperkte
+  rechtsbevoegdheid) may join, without the KvK check (owner, 2026-12-14).
 
 Related: [[target-audience-student-associations]], [[opencash-purpose]].

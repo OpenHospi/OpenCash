@@ -40,9 +40,7 @@ where it falls short; never settle an open point.
   feature touches `commissies-as-cost-centres.md` and the isolation rule; a
   payment feature touches `free-forever-donations.md` and `integrations.md`).
 - **Flag, never fill.** Say so when the topic:
-  - is an open question (key-model follow-ups, verenigingen without KvK
-    registration, commissie bank accounts, retention and backups, BTW status
-    at onboarding, the donation channel, the PSD2 aggregator);
+  - is an open question (key-model follow-ups, retention and backups, the donation channel, the PSD2 aggregator);
   - is only a proposal in `docs/ARCHITECTURE.md`;
   - is vague enough that two implementations could both claim to meet it;
   - conflicts with another decision or with the task;

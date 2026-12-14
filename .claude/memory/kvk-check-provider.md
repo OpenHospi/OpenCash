@@ -21,5 +21,7 @@ BV. OpenKvK v3 (`api.overheid.io/v3/openkvk/{id}`) comes later with
 **Why:** owner decisions, 2026-12-14 (`docs/ARCHITECTURE.md` 4.3).
 
 **How to apply:** put both behind one `KvkProvider` trait so the source can
-change; never treat a failed or unknown answer as a pass. Whether a
-vereniging without KvK registration may join is an open owner question.
+change; never treat a failed or unknown answer as a pass. A vereniging
+without KvK registration may join without the check (owner, 2026-12-14):
+onboarding offers "no KvK number" as an explicit choice, and a KvK number
+that is entered is always checked.

@@ -8,13 +8,13 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 ## OpenCash
 
 - [opencash-purpose](opencash-purpose.md): OpenCash is free accounting software (boekhouding) offered as a service at opencash.nl for Dutch verenigingen with commissies, mainly student associations; repo OpenHospi/OpenCash (owner 2026-12-14)
-- [verenigingen-only](verenigingen-only.md): OpenCash is for verenigingen only (mainly studie- en studentenverenigingen), never stichtingen, BVs, other legal forms, ZZP or eenmanszaak; Dutch market only; whether verenigingen without KvK registration may join is open (owner 2026-12-14)
+- [verenigingen-only](verenigingen-only.md): OpenCash is for verenigingen only (mainly studie- en studentenverenigingen), never stichtingen, BVs, other legal forms, ZZP or eenmanszaak; Dutch market only; verenigingen without KvK registration may join without the check (owner 2026-12-14)
 - [target-audience-student-associations](target-audience-student-associations.md): The main audience is studie- en studentenverenigingen; the motto is "Voor studenten, door studenten." (owner 2026-12-14)
 - [free-forever-donations](free-forever-donations.md): OpenCash is free forever, financed by donations: never subscriptions, paid plans, paywalls or feature tiers; Mollie is never used to bill OpenCash customers; the donation channel is open (owner 2026-12-14)
 - [reports-only-no-filing](reports-only-no-filing.md): OpenCash only reports figures and overviews for BTW, VPB and the jaarrekening; it never files aangiftes with the Belastingdienst, so no Digipoort or SBR filing integration (owner 2026-12-14)
 - [requirements-are-draft](requirements-are-draft.md): The requirements are a draft still being gathered and docs/ARCHITECTURE.md is concept v0; never invent or complete a requirement, flag it and ask the owner
 - [opencash-stack](opencash-stack.md): Stack: Laravel for Rust (laravel-rust 0.3, beta, Axum and Tokio), Inertia v3 + React 19 + TypeScript + Tailwind 4, Vite Plus, npm, PostgreSQL; scaffolded with Laravel CLI 0.5.5 (owner 2026-12-14)
-- [laravel-rust-is-beta](laravel-rust-is-beta.md): laravel-rust is 0.x beta: pin it, upgrade in its own PR with the bundled upgrade guide, report framework defects upstream; the risk for a financial product is an open owner question
+- [laravel-rust-is-beta](laravel-rust-is-beta.md): laravel-rust is 0.x beta: pin it, upgrade in its own PR with the bundled upgrade guide, report framework defects upstream; the beta is accepted with no extra rules (owner 2026-12-14)
 - [npm-caret-ranges-allowed](npm-caret-ranges-allowed.md): package.json may use caret ranges as the Laravel scaffold does; the lockfile and npm ci pin; wider ranges and tags refused (owner 2026-12-14)
 - [hosting-hetzner-eu](hosting-hetzner-eu.md): OpenCash is hosted at Hetzner in the EU; the landing page and the app are one Laravel for Rust app (owner 2026-12-14)
 - [licence-agpl-cla](licence-agpl-cla.md): Licence AGPL-3.0-only, copyright holder OpenHospi; contributions under a CLA so dual licensing stays possible (owner 2026-12-14)
@@ -29,7 +29,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [bank-manual-upload-first](bank-manual-upload-first.md): Bank data by manual statement upload first; PSD2 is future work (owner 2026-12-14)
 - [tenant-key-model-option-b](tenant-key-model-option-b.md): Not zero-knowledge: per-vereniging AES-256 keys wrapped by self-hosted OpenBao, usable by the app, never by admins; break-glass only with board consent (owner 2026-12-14)
 - [post-quantum-required](post-quantum-required.md): Post-quantum safety is a hard requirement: hybrid TLS X25519MLKEM768, AES-256-GCM at rest, ML-DSA (FIPS 204) signatures (owner 2026-12-14)
-- [commissies-as-cost-centres](commissies-as-cost-centres.md): Commissies are cost centres (dimensions) in one ledger with per-year budgets and per-commissie roles; whether a commissie can have its own bank account is open (owner 2026-12-14)
+- [commissies-as-cost-centres](commissies-as-cost-centres.md): Commissies are cost centres (dimensions) in one ledger with per-year budgets and per-commissie roles; no bank account of its own (owner 2026-12-14)
 - [integrations](integrations.md): Integrations: Mollie (payments), Congressus (member administration), the bank through PSD2 via an aggregator not yet chosen (owner 2026-12-14)
 - [kvk-check-provider](kvk-check-provider.md): KvK check at onboarding uses free.bedrijfsdata.nl now (only type Rechtspersoon and active, it cannot tell a vereniging apart); OpenKvK v3 later adds the rechtsvorm so only verenigingen pass; one provider trait
 - [rules-as-code](rules-as-code.md): Rules of the Belastingdienst and other bodies are vendored and turned into generated Rust (rules as code), each rule with its source and validity period
