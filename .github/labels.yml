@@ -43,42 +43,51 @@ labels:
   - name: ledger
     color: "1d76db"
     description: "Double-entry bookkeeping: accounts, journals, entries, periods and year-end closing."
-  - name: budgets
+  - name: commissies
     color: "0e8a16"
-    description: "Commissies, their budgets and the spending against them."
+    description: "Commissies as cost centres: their budgets, roles and the spending against them."
   - name: members
     color: "5319e7"
-    description: "Members, roles and the permissions they hold within a vereniging."
+    description: "Leden and contributie: members, roles and their permissions within a vereniging."
+  - name: reporting
+    color: "d4c5f9"
+    description: "Figures and overviews for BTW, VPB and the jaarrekening, and exports."
+  - name: rules-as-code
+    color: "fef2c0"
+    description: "Fiscal rules generated from the vendored sources, with their validity periods."
   - name: tenancy
     color: "006b75"
     description: "Tenant isolation: one vereniging's data never reaches another, nor the operator."
+  - name: admin
+    color: "d93f0b"
+    description: "The platform admin dashboard: metadata only, never a vereniging's bookkeeping."
   - name: auth
     color: "b60205"
     description: "Sign-in, sessions and OIDC single sign-on per vereniging."
-  - name: payments
-    color: "1f883d"
-    description: "Incoming payments and payment links (Mollie)."
-  - name: bank
-    color: "c5def5"
-    description: "Bank statements and account information (PSD2, CAMT.053 imports)."
-  - name: integrations
-    color: "bfd4f2"
-    description: "Member administration and other integrations (Congressus, KvK)."
-  - name: reporting
-    color: "d4c5f9"
-    description: "Balance sheet, statement of income and expenses, and exports."
   - name: crypto
     color: "5319e7"
     description: "Cryptography: post-quantum TLS, signatures, key management and encryption at rest."
+  - name: integration:mollie
+    color: "1f883d"
+    description: "Incoming payments and payment links through Mollie."
+  - name: integration:bank
+    color: "c5def5"
+    description: "Bank statements: manual camt.053 upload now, PSD2 later."
+  - name: integration:congressus
+    color: "bfd4f2"
+    description: "Member administration through Congressus."
+  - name: integration:kvk
+    color: "bfd4f2"
+    description: "The KvK check at onboarding (free.bedrijfsdata.nl, later OpenKvK)."
+  - name: landing
+    color: "fbca04"
+    description: "The public website at opencash.nl."
   - name: ui
     color: "e6c3a5"
     description: "Shared interface components, layout, and styling (Inertia, React, Tailwind)."
   - name: accessibility
     color: "f143ab"
     description: "A barrier for people with disabilities (WCAG 2.2 AA)."
-  - name: i18n
-    color: "bfd4f2"
-    description: "Translations and locale handling (Dutch first, English second)."
   - name: deploy
     color: "bfdadc"
     description: "Hosting at Hetzner, the runtime image and the operations around it."
@@ -92,10 +101,22 @@ labels:
   # The source a change is read against.
   - name: spec:fiscal
     color: "fef2c0"
-    description: "Dutch fiscal and legal sources: BW Boek 2, AWR, Belastingdienst guidance."
-  - name: spec:security
+    description: "Belastingdienst guidance, SBR and the Nederlandse Taxonomie."
+  - name: spec:law
+    color: "fef2c0"
+    description: "Dutch and EU law: BW Boek 2, AWR, Wet OB 1968, Wet Vpb 1969, AVG, PSD2."
+  - name: spec:owasp
     color: "d93f0b"
-    description: "Security, identity and cryptography standards: OWASP ASVS, OIDC, NIST FIPS 203/204."
+    description: "OWASP ASVS 5.0, the Top 10 lists and the Cheat Sheet Series."
+  - name: spec:oidc
+    color: "d93f0b"
+    description: "OAuth 2.0 and OpenID Connect: the RFCs and the OpenID specifications."
+  - name: spec:pqc
+    color: "5319e7"
+    description: "Post-quantum cryptography: NIST FIPS 203 and 204, hybrid TLS key exchange."
+  - name: spec:laravel-rust
+    color: "1d76db"
+    description: "The documentation bundled with the pinned laravel-rust crate."
   - name: research
     color: "d4c5f9"
     description: "An investigation whose deliverable is cited evidence and a recommendation."
@@ -112,6 +133,9 @@ labels:
     description: "PR escape hatch: no issue tracks the change."
 
   # Workflow and triage.
+  - name: requirements
+    color: "e99695"
+    description: "Waits on an owner answer about a draft requirement."
   - name: on-hold
     color: "e4e669"
     description: "Parked: waits on an input nobody in the repository can provide."
@@ -129,6 +153,11 @@ labels:
     description: "Extra attention is needed."
 
 renamed:
+  - budgets: commissies
+  - payments: integration:mollie
+  - bank: integration:bank
+  - integrations: integration:congressus
+  - spec:security: spec:owasp
 
 # GitHub's default labels that repeat the native issue type or say nothing.
 retired:
@@ -137,3 +166,5 @@ retired:
   - invalid
   - question
   - wontfix
+  # The UI is Dutch only.
+  - i18n
