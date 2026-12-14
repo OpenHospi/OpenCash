@@ -12,6 +12,13 @@ body:
     validations:
       required: true
   - type: textarea
+    id: context
+    attributes:
+      label: Context and sources
+      description: Why it is needed, and the specification, issue or file it follows from.
+    validations:
+      required: false
+  - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria

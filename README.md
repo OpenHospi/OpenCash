@@ -16,7 +16,8 @@
 [Architecture](docs/ARCHITECTURE.md) ·
 [Versions](docs/VERSIONS.md) ·
 [Roadmap](https://github.com/OpenHospi/OpenCash/milestones) ·
-[Contributing](CONTRIBUTING.md)
+[Contributing](CONTRIBUTING.md) ·
+[Accessibility](ACCESSIBILITY.md)
 
 **Project**<br>
 [![CI](https://img.shields.io/github/actions/workflow/status/OpenHospi/OpenCash/ci.yml?branch=main&logo=githubactions&logoColor=white&label=CI)](https://github.com/OpenHospi/OpenCash/actions/workflows/ci.yml)
@@ -185,6 +186,11 @@ matches its pin.
 - [docs/VERSIONS.md](docs/VERSIONS.md): every pinned version and source.
 - [CHANGELOG.md](CHANGELOG.md): what changed, once there are releases.
 - [assets/brand/](assets/brand/README.md): the brand, version 0.
+
+## Accessibility
+
+OpenCash aims for WCAG 2.2 AA. [ACCESSIBILITY.md](ACCESSIBILITY.md) says what
+that covers, what has been tested and how to report a barrier.
 
 ## Security
 

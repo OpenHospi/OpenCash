@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Wrong bookkeeping or tax rule
+description: OpenCash applies a rule of the law or the Belastingdienst differently from the source.
+type: Bug
+labels: ["spec:fiscal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        OpenCash follows the published sources (the law, Belastingdienst
+        guidance, the Nederlandse Taxonomie), never another bookkeeping
+        package. Point to the source and the fix follows it. You may write
+        in Dutch or English.
+
+        OpenCash produces figures and overviews; it never files an aangifte.
+        Never paste real financial data, member names or IBANs.
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Topic
+      options:
+        - BTW (omzetbelasting)
+        - VPB (vennootschapsbelasting)
+        - Jaarrekening and annual reporting
+        - Bookkeeping rules (BW Boek 2, administratieplicht, bewaarplicht)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: period
+    attributes:
+      label: Year or period
+      description: Rules change per year; the period decides which version applies.
+      placeholder: 2026, or Q3 2026
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What OpenCash does
+      description: The figure, rubriek, rate or step OpenCash shows, with a small example.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: What the source says
+      description: The rule as the source states it, with a link or citation (Wet OB 1968 art. 11, a Belastingdienst page, a taxonomy element).
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Worked example
+      description: Made-up numbers that show the difference.
+      placeholder: |
+        Bar takings € 121,00 including 21% btw.
+        OpenCash shows btw € 25,41; it should be € 21,00.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Data check
+      options:
+        - label: The example uses made-up numbers and no real member or bank data.
+          required: true

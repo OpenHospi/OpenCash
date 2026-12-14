@@ -1,23 +1,73 @@
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: AGPL-3.0-only
 name: Feature request
-description: Propose a capability or an improvement.
+description: Propose something OpenCash should do for your vereniging.
 type: Feature
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. You may write in Dutch or English. Describe the
+        problem first; the solution can follow from it.
+
+        OpenCash is free bookkeeping for Dutch verenigingen and their
+        commissies. It stays free (no paid plans or tiers), and it produces
+        reports for BTW, VPB and the jaarrekening without filing them. A
+        request outside that scope is closed with an explanation.
   - type: textarea
     id: problem
     attributes:
       label: Problem
-      description: What your vereniging is trying to do, and what stops you.
+      description: What your vereniging is trying to do, and what stops you today.
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Who needs it
+      multiple: true
+      options:
+        - Penningmeester
+        - Bestuur
+        - Commissie (treasurer or member)
+        - Kascommissie
+        - Lid
+        - Accountant or advisor
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of OpenCash
+      options:
+        - Ledger and journal entries
+        - Commissies and budgets
+        - Members and contributie
+        - Bank statements and import
+        - Payments (Mollie)
+        - Member administration (Congressus)
+        - Reports (BTW, VPB, jaarrekening)
+        - Signing in and user accounts
+        - Onboarding and the KvK check
+        - The website (opencash.nl)
+        - Something new
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Proposed solution
-      description: What OpenCash would do, and which part (ledger, budgets, members, payments, bank, reporting) it changes.
+      label: What OpenCash would do
+      description: How you would use it, step by step.
     validations:
       required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How you do it now
+      description: A spreadsheet, another package, by hand. What works and what does not.
+    validations:
+      required: false
   - type: textarea
     id: source
     attributes:
