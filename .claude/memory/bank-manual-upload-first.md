@@ -16,7 +16,12 @@ licensed provider) comes later and is not built now.
 eerst moet de applicatie het zelf gewoon doen en de handmatige upload".
 
 Every bank that offers an account to a vereniging and lets it export
-transactions is supported, each with its own format built in Rust. Only the
+transactions is supported, each with its own format built in Rust, only for
+accounts in the vereniging's name (never a board member's private account),
+and only against a published format description, never observed exports, so
+no CSV. In scope: ABN AMRO, ING, Rabobank, de Volksbank, Triodos, bunq and
+Qonto; the owner supplies the descriptions of sites that refuse automated
+clients. Only the
 vereniging's penningmeester imports and books bank statements. Imported lines
 are not booked at import: they wait in a "Te verwerken" list with a proposed
 booking, and a period closes only when the list is empty (docs/ARCHITECTURE.md
