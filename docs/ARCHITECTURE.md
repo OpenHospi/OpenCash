@@ -88,18 +88,21 @@ flowchart LR
 - De docs configureren providers via env (globaal). Wij hebben **per-tenant config** in de DB nodig (eigen Entra-tenant of eigen OIDC-issuer). Dat moeten we zelf bouwen.
 - **Besluit: alleen OIDC, geen SAML.** Google en Microsoft zijn ook OIDC-providers; klanten met een eigen IdP (Okta, Keycloak, Authentik, …) koppelen via een generieke OIDC-driver (issuer-URL + discovery, client-id/secret per tenant).
 - Let op: account-linking gaat standaard op geverifieerd e-mailadres. Per tenant moeten we een domein-allowlist toevoegen.
+- **Inloggen met Congressus (eigenaar, 2026-12-14).** Congressus is een OAuth2- en OpenID Connect-provider met een eigen discovery-URL per vereniging (`https://<website van de vereniging>/.well-known/openid-configuration`; Congressus-kennisbank, "Introduction: Log in with Congressus"). Een vereniging die Congressus gebruikt, koppelt die als OIDC-uitgever, zodat leden met hun verenigingsaccount inloggen om declaraties in te dienen, zonder nieuw account.
 
 ### 4.5 Commissies (verenigingen)
 Besloten: **Tenant (vereniging) → Commissies**.
 - Een commissie is een **kostenplaats/dimensie** in hetzelfde grootboek, dus geen aparte administratie. Zo blijft de jaarrekening één geheel.
 - Een commissie heeft geen eigen bankrekening; alle rekeningen zijn van de vereniging (eigenaar, 2026-12-14).
 - Per commissie: een budget per boekjaar en de stand ten opzichte van het budget.
-- **Rollen (eigenaar, 2026-12-14).** De **penningmeester** is de penningmeester van de vereniging en eindverantwoordelijk voor alles financieel: hij importeert bankafschriften, boekt, betaalt en keurt declaraties goed. Elk ander gebruik heet naar zijn rol:
+- **Rollen (eigenaar, 2026-12-14).** De **penningmeester** is de penningmeester van de vereniging en eindverantwoordelijk voor alles financieel en importeert bankafschriften, boekt, betaalt en keurt declaraties goed. Elk ander gebruik heet naar zijn rol:
   - **Commissie-penningmeester:** per commissie aan te zetten door de vereniging, standaard uit. Ziet het eigen budget, de eigen boekingsregels en wat er over is, nooit de bank, saldi of andere commissies. Dient declaraties in. Boekt niet.
   - **Indieners van declaraties:** wie geld voorschiet, kan een declaratie met bon indienen. De vereniging kiest wie dat mag: commissie-penningmeesters, commissieleden, of alle leden. Een indiener ziet alleen de eigen declaraties en hun status.
   - **Kascommissie:** leest de hele administratie van één boekjaar voor de controle (BW 2:48 lid 2), wijzigt niets, en verliest de toegang na de controle. Het bestuur nodigt de leden uit.
 - **Declaraties:** de penningmeester keurt goed, betaalt en boekt; de commissie-penningmeester keurt niet goed. Een bon wordt bewaard zolang de bewaarplicht geldt (BW 2:10 lid 3).
-- Elke gebruiker logt in via de OIDC-uitgever van de vereniging; toegang via een link zonder account is er niet.
+- Elke gebruiker logt in via de OIDC-uitgever van de vereniging (bijvoorbeeld Congressus, zie 4.4); toegang via een link zonder account is er niet.
+- **Declaratieportaal (eigenaar, 2026-12-14).** Een indiener vult in: de bon of factuur (foto of PDF, verplicht), datum van de uitgave, bedrag, eventueel het btw-bedrag van de bon, de reden of het doel, de commissie, en het IBAN met de tenaamstelling voor de terugbetaling, plus een verklaring dat de kosten voor de vereniging zijn gemaakt. De bon is het bewijsstuk dat de vereniging zeven jaar bewaart (BW 2:10 lid 3). Wil de vereniging btw aftrekken, dan moet de bon aan de factuureisen van Wet OB 1968 art. 35a voldoen; OpenCash waarschuwt als het btw-bedrag of de leverancier ontbreekt. Het IBAN is een persoonsgegeven: alleen de penningmeester ziet het, het staat versleuteld, en het wordt opnieuw gebruikt alleen als de indiener dat kiest. De penningmeester keurt goed of af, met een reden.
+- **Uitbetalen:** de penningmeester kiest in de instellingen of OpenCash van goedgekeurde declaraties een SEPA-betaalbestand (pain.001) maakt om bij de bank te uploaden, of dat de penningmeester zelf betaalt. In beide gevallen sluit het bankafschrift de declaratie daarna af.
 
 ### 4.8 Rekeningschema op RGS (eigenaar, 2026-12-14)
 
@@ -112,6 +115,21 @@ Besloten: **Tenant (vereniging) → Commissies**.
 - Voor de vpb is een vereniging alleen belastingplichtig voor zover zij een onderneming drijft (Wet Vpb 1969 art. 2 lid 8). Of een post bij de onderneming hoort, is een standaard per rekening die per boekingsregel aan te passen is; de RGS-koppeling met de vpb maakt die splitsing niet.
 - Elk boekjaar legt vast welke RGS-versie geldt. Bij een nieuwe versie stelt OpenCash de overstap voor het volgende boekjaar voor en bevestigt de penningmeester die.
 - De baten en lasten volgen de categoriale indeling (RGS `WBed`-codes); RJ 640 wordt niet aangeschaft.
+
+### 4.9 Boekjaar en bestuursperiodes (eigenaar, 2026-12-14)
+
+- Het boekjaar is het kalenderjaar, tenzij de statuten een ander boekjaar aanwijzen (BW 2:10a). Veel verenigingen lopen van september tot augustus; elke vereniging stelt de begindatum in.
+- Een boekjaar duurt twaalf maanden. Alleen bij een wijziging van de statuten is er één overgangsjaar dat korter of langer is. Het bestuur maakt binnen zes maanden na afloop van het boekjaar de balans en de staat van baten en lasten (BW 2:10 lid 2). Voor de vpb geldt het boekjaar als jaar (Wet Vpb 1969 art. 7 lid 4).
+- Een halfjaarlijks bestuur verandert het boekjaar niet. Een **bestuursperiode** is een periode binnen het boekjaar met een eigen overzicht en een overdrachtsrapport (stand van de rekeningen, open declaraties, open posten, budgetten per commissie) bij de wissel van bestuur.
+- De btw-tijdvakken volgen het kalenderjaar; bij een boekjaar van twaalf maanden dat niet met het kalenderjaar samenvalt, gelden boekjaarkwartalen en -maanden (Uitvoeringsregeling AWR 1994 art. 25 lid 2). OpenCash toont de cijfers per tijdvak dat voor de vereniging geldt.
+
+### 4.10 Bijlagen en documentarchief (eigenaar, 2026-12-14)
+
+- Elke bon, factuur, declaratie en elk bankafschrift komt in één archief per vereniging, te doorzoeken en te filteren op datum, bedrag, tegenpartij, commissie, boekjaar en status (gekoppeld aan een boeking of nog niet).
+- PDF's en foto's zijn in de browser te bekijken naast de boeking, zonder te downloaden.
+- Een postvak "Nog te koppelen" toont documenten zonder boeking; OpenCash stelt een koppeling voor met een bankregel op bedrag en datum.
+- Een document dat bij een geboekte post hoort, is niet te verwijderen zolang de bewaarplicht loopt (BW 2:10 lid 3). Documenten staan versleuteld onder de sleutel van de vereniging.
+- Tekstherkenning (bedrag, datum en leverancier van een bon aflezen) draait alleen op onze eigen servers; een document gaat nooit naar een externe dienst.
 
 ### 4.6 Regels van Belastingdienst en andere instanties ("rules as code")
 - Bronnen, nog uit te zoeken: **SBR / Nederlandse Taxonomie (XBRL)** is machineleesbaar en zou een kandidaat zijn voor de codegenerator. Daarnaast BTW-tarieven en vrijstellingen (verenigingen zijn vaak (deels) vrijgesteld), VPB-regels voor verenigingen en stichtingen, en het RJ 640 model voor organisaties zonder winststreven.
@@ -140,7 +158,7 @@ Besloten: **Tenant (vereniging) → Commissies**.
 |---|---|---|
 | Mollie | Contributie-/ticketbetalingen binnenhalen en automatisch boeken | Webhooks via de queue. OAuth (Mollie Connect) per tenant. |
 | Congressus | Leden, contributiefacturen en SEPA-incasso | Congressus beheert de machtigingen en maakt het incassobestand; de vereniging uploadt dat zelf bij de bank. OpenCash maakt nooit een incassobestand: het leest de incassobatch en storno's van het bankafschrift en koppelt ze aan de Congressus-facturen. |
-| Bankafschriften | **Eerst handmatige upload** van het exportbestand van elke bank die een rekening voor verenigingen aanbiedt; per bank wordt het formaat in Rust gebouwd. Alleen de penningmeester van de vereniging importeert. | PSD2-koppeling komt pas later (besluit 2026-12-14), via een partij met vergunning. |
+| Bankafschriften | **Eerst handmatige upload** van het exportbestand van elke bank die een rekening voor verenigingen aanbiedt; per bank wordt het formaat in Rust gebouwd: camt.053 waar de bank het biedt, MT940 waar niet (bunq heeft geen camt.053; de Volksbank biedt geen MT940 meer). Alleen de penningmeester van de vereniging importeert. | PSD2-koppeling komt pas later (besluit 2026-12-14), via een partij met vergunning. |
 | KvK | Rechtspersoon-check bij aanmelding | Zie 4.3. |
 
 ## 6. Besluiten (eigenaar, 2026-12-14)
