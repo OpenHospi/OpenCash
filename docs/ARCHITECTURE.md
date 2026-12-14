@@ -88,8 +88,18 @@ flowchart LR
 - De docs configureren providers via env (globaal). Wij hebben **per-tenant config** in de DB nodig (eigen Entra-tenant of eigen OIDC-issuer). Dat moeten we zelf bouwen.
 - **Besluit: alleen OIDC, geen SAML.** Google en Microsoft zijn ook OIDC-providers; klanten met een eigen IdP (Okta, Keycloak, Authentik, …) koppelen via een generieke OIDC-driver (issuer-URL + discovery, client-id/secret per tenant).
 - Let op: account-linking gaat standaard op geverifieerd e-mailadres. Per tenant moeten we een domein-allowlist toevoegen.
-- **Inloggen met Congressus (eigenaar, 2026-12-14).** Congressus is een OAuth2- en OpenID Connect-provider met een eigen discovery-URL per vereniging (`https://<website van de vereniging>/.well-known/openid-configuration`; Congressus-kennisbank, "Introduction: Log in with Congressus"). Een vereniging die Congressus gebruikt, kan die als haar OIDC-uitgever voor iedereen koppelen: bestuur, penningmeester, kascommissie en leden loggen dan in met hun verenigingsaccount, zonder nieuw account. De rollen in OpenCash worden in OpenCash zelf toegekend, niet afgeleid uit Congressus.
-  - Inloggen als penningmeester of bestuurslid geeft toegang tot de hele boekhouding (ASVS niveau 3 voor inloggen). Of Congressus meldt dat er met een tweede factor is ingelogd (de `amr`- of `acr`-claim), is nog niet nagelezen; dat bepaalt of OpenCash die rollen een tweede factor laat eisen.
+- **Inloggen met Congressus (eigenaar, 2026-12-14).** Congressus is een OAuth2- en OpenID Connect-provider. Elke website van een vereniging is een eigen uitgever; de discovery-URL is `https://<website van de vereniging>/.well-known/openid-configuration` (Congressus-kennisbank <https://support.congressus.nl/nl/articles/18356268>; de nummers hieronder zijn artikelen in die kennisbank). Een vereniging die Congressus gebruikt, kan die als haar OIDC-uitgever voor iedereen koppelen: bestuur, penningmeester, kascommissie en leden loggen dan in met hun verenigingsaccount, zonder nieuw account.
+  - **Koppelen:** de vereniging maakt zelf in Congressus Manager een OAuth2-app aan (Instellingen > Apps), van het type vertrouwelijk en op "OpenID Connect", met de redirect-URI van OpenCash, en zet de maximale scopes open die OpenCash vraagt; een nieuwe app mag alleen `openid` (kennisbank 2579968, 2637210). Dynamische registratie bestaat niet. OpenCash gebruikt de authorization code flow met PKCE S256 en controleert ID-tokens met RS256 (kennisbank 2743284, 18356268).
+  - **Scopes (AVG art. 5 lid 1 onder c):** OpenCash vraagt `openid email profile`, en `bank` alleen als de vereniging het vooraf invullen van het IBAN aanzet (4.5). Nooit `address`, `phone`, `profile_custom` of `organisations`.
+  - **Geen tweede factor uit Congressus:** `acr` en `amr` zijn altijd `urn:c2id:acr:silver` en `["pwd"]` (kennisbank 2743284), en tweestapsverificatie in Congressus geldt alleen voor gebruikers van Congressus Manager (kennisbank 1163422). Daarom vraagt OpenCash zelf een tweede factor (passkey of authenticator-app) van iedereen die de hele boekhouding ziet: penningmeester, bestuur en kascommissie (ASVS 5.0 6.3.3 en 6.8.4; niveau 3 voor inloggen).
+  - **Uitloggen en intrekken:** Congressus heeft een revocation-endpoint maar geen `end_session_endpoint`. Een refresh token werkt niet meer zodra het lid niet meer actief is (kennisbank 2743284); OpenCash controleert dat steeds na de levensduur van het access token (standaard 240 seconden) en beëindigt dan de sessie.
+- **Rollen uit Congressus-groepen (eigenaar, 2026-12-14).** De rollen worden in OpenCash vastgelegd; Congressus-groepen zijn een bron van voorstellen. De `groups`-claim gebruikt een slug die de vereniging kan wijzigen, toont alleen gepubliceerde groepen en geeft geen functie of datum (kennisbank 2637210, 1722960); de API geeft per groep een vast id en per lidmaatschap de functie en de start- en einddatum. Daarom:
+  - Een groep geeft automatisch alleen de rollen **indiener van declaraties** en **commissielid** (de commissie staat dan al ingevuld bij een declaratie).
+  - **Commissie-penningmeester, kascommissie, bestuur en penningmeester** stelt OpenCash voor op grond van een gekoppelde groep; de penningmeester bevestigt (bij de eerste penningmeester het bestuurslid dat de vereniging aanmeldt).
+  - De koppeling gaat op het groeps- of map-id uit de API, nooit op de slug of de naam. Een koppeling op een map ("Bestuur") neemt de nieuwe jaargroep ("Bestuur 26/27") mee, en bij de bestuurswissel stelt OpenCash de nieuwe rollen voor (4.9).
+  - Een rol vervalt meteen als de penningmeester hem intrekt. Eindigt een gekoppeld lidmaatschap, dan vervalt een automatische rol vanzelf en meldt OpenCash een bevestigde rol de penningmeester dezelfde dag; OpenCash verwerkt de ondertekende webhooks van Congressus en synchroniseert dagelijks. Elke toekenning, bevestiging en intrekking staat in het auditlog.
+  - Zonder Congressus werkt hetzelfde model; alle rollen worden dan met de hand toegekend.
+- **Congressus-API (eigenaar, 2026-12-14).** Een vereniging kan OpenCash optioneel een API-sleutel van Congressus geven (één sleutel per administratie, rechten via een gebruikersgroep, met een vervaldatum; kennisbank 2781242). Inloggen werkt zonder; met een sleutel komen de koppeling op groeps-id's, de webhooks en het inlezen van verkoopfacturen en betalingen erbij. Bedragen in de API zijn JSON-getallen en worden exact als decimaal ingelezen, nooit als float.
 
 ### 4.5 Commissies (verenigingen)
 Besloten: **Tenant (vereniging) → Commissies**.
@@ -102,6 +112,7 @@ Besloten: **Tenant (vereniging) → Commissies**.
   - **Kascommissie:** leest de hele administratie van één boekjaar voor de controle (BW 2:48 lid 2), wijzigt niets, en verliest de toegang na de controle. Het bestuur nodigt de leden uit.
 - **Declaraties:** de penningmeester keurt goed, betaalt en boekt; de commissie-penningmeester keurt niet goed. Een bon wordt bewaard zolang de bewaarplicht geldt (BW 2:10 lid 3).
 - Elke gebruiker logt in via de OIDC-uitgever van de vereniging (bijvoorbeeld Congressus, zie 4.4); toegang via een link zonder account is er niet.
+- **Declaraties naast Congressus (eigenaar, 2026-12-14).** Congressus heeft geen declaratiemodule: het regelt alleen wat de vereniging ontvangt (facturen, incasso, betalingen), en de API heeft geen endpoints voor declaraties, crediteuren, grootboekrekeningen of kostenplaatsen. OpenCash vult dat aan. Wie met Congressus inlogt, krijgt naam en e-mail vooraf ingevuld, en de commissie als het lid in een gekoppelde groep zit. Het IBAN en de BIC komen uit Congressus als de vereniging dat aanzet (een instelling, standaard aan); het lid bevestigt ze. Congressus geeft geen tenaamstelling, dus het lid vult die zelf in of bevestigt de voorgestelde naam, en een IBAN uit Congressus kan verouderd zijn (kennisbank 4449174).
 - **Declaratieportaal (eigenaar, 2026-12-14).** Een indiener vult in: de bon of factuur (foto of PDF, verplicht), datum van de uitgave, bedrag, eventueel het btw-bedrag van de bon, de reden of het doel, de commissie, en het IBAN met de tenaamstelling voor de terugbetaling, plus een verklaring dat de kosten voor de vereniging zijn gemaakt. De bon is het bewijsstuk dat de vereniging zeven jaar bewaart (BW 2:10 lid 3). Wil de vereniging btw aftrekken, dan moet de bon aan de factuureisen van Wet OB 1968 art. 35a voldoen; OpenCash waarschuwt als het btw-bedrag of de leverancier ontbreekt. Het IBAN is een persoonsgegeven: alleen de penningmeester ziet het, het staat versleuteld, en het wordt opnieuw gebruikt alleen als de indiener dat kiest. De penningmeester keurt goed of af, met een reden.
 - **Uitbetalen:** de penningmeester kiest in de instellingen of OpenCash van goedgekeurde declaraties een SEPA-betaalbestand (pain.001) maakt om bij de bank te uploaden, of dat de penningmeester zelf betaalt. In beide gevallen sluit het bankafschrift de declaratie daarna af.
 
@@ -158,9 +169,42 @@ Besloten: **Tenant (vereniging) → Commissies**.
 | Koppeling | Doel | Aandachtspunt |
 |---|---|---|
 | Mollie | Contributie-/ticketbetalingen binnenhalen en automatisch boeken | Webhooks via de queue. OAuth (Mollie Connect) per tenant. |
-| Congressus | Leden, contributiefacturen en SEPA-incasso | Congressus beheert de machtigingen en maakt het incassobestand; de vereniging uploadt dat zelf bij de bank. OpenCash maakt nooit een incassobestand: het leest de incassobatch en storno's van het bankafschrift en koppelt ze aan de Congressus-facturen. |
+| Congressus | Leden, contributiefacturen en SEPA-incasso | Congressus beheert de machtigingen en maakt het incassobestand; de vereniging uploadt dat zelf bij de bank. OpenCash maakt nooit een incassobestand: het leest de incassobatch en storno's van het bankafschrift en koppelt ze aan de Congressus-facturen. Met een optionele API-sleutel leest OpenCash ook de verkoopfacturen met btw per tarief, de betalingen en de groepen voor de rollen (4.4). |
 | Bankafschriften | **Eerst handmatige upload** van het exportbestand van elke bank die een rekening voor verenigingen aanbiedt; per bank wordt het formaat in Rust gebouwd: camt.053 waar de bank het biedt, MT940 waar niet (bunq heeft geen camt.053; de Volksbank biedt geen MT940 meer). Alleen rekeningen op naam van de vereniging, geen privérekening van een bestuurslid. Een lezer wordt alleen gebouwd tegen een gepubliceerde formaatbeschrijving, nooit tegen voorbeeldexports; CSV wordt daarom niet gebouwd. In scope: ABN AMRO, ING, Rabobank, de Volksbank (ASN, SNS, RegioBank), Triodos, bunq (zodra bunq een MT940-beschrijving levert) en Qonto (eigenaar, 2026-12-14). Alleen de penningmeester van de vereniging importeert. | PSD2-koppeling komt pas later (besluit 2026-12-14), via een partij met vergunning. |
 | KvK | Rechtspersoon-check bij aanmelding | Zie 4.3. |
+
+### 5.1 Mollie-betalingen en kruisposten
+
+Een lid betaalt een ticket of contributie via Mollie, bijvoorbeeld in de webshop of bij een evenement in Congressus. Mollie houdt het geld eerst vast op het Mollie-saldo van de vereniging en maakt het later in één bedrag over naar de bank, na aftrek van de kosten. Hoe vaak, stelt de vereniging zelf in bij Mollie: elke dag, wekelijks op een vaste dag, maandelijks of op een vaste omzetdag, eventueel pas boven een drempelbedrag; een overboeking in het weekend schuift naar de volgende werkdag (Mollie API, `balance-transfer-frequency` en `transferThreshold`). Tussen de betaling en de overboeking is het geld van de vereniging, maar nog niet op de bank. Daarvoor is een kruispost: een rekening voor geld dat onderweg is.
+
+- **Het Mollie-saldo is een eigen rekening** onder de liquide middelen, op RGS `BLimKru` (Kruisposten, 1003000). Na elke overboeking staat er alleen nog op wat Mollie nog vasthoudt, en dat is gelijk aan het saldo dat de Balances API van Mollie geeft. Een periode sluit pas als die twee gelijk zijn.
+- **Bruto boeken.** De opbrengst komt voor het volle bedrag op omzet of debiteuren, de kosten van Mollie apart op de kosten met hun btw. De uitbetaling van Mollie (een *settlement*) geeft per periode de `revenue` en de `costs` met `amountVat`. Netto boeken zou opbrengst en kosten tegen elkaar wegstrepen, terwijl de btw over de hele vergoeding gaat (Wet OB 1968 art. 8 lid 1).
+- **Eén boeking per gebeurtenis:** de verkoop, de betaling, de kosten en terugbetalingen per settlement, en de overboeking naar de bank. De overboeking verschijnt als regel in "Te verwerken" en OpenCash stelt de boeking op het Mollie-saldo voor aan de hand van de settlement.
+- **Eén betaling wordt één keer geboekt.** Een betaling die via Congressus loopt, is zichtbaar in Congressus (`SaleInvoice.payments`) en bij Mollie. OpenCash boekt hem op het betaal-id van Mollie, met een unieke sleutel per vereniging (`.claude/rules/reliability.md`). Of Congressus dat betaal-id meegeeft, staat in geen bron (open vraag 12).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Lid
+    participant C as Congressus
+    participant M as Mollie
+    participant B as Bank
+    participant O as OpenCash
+    C->>O: Verkoopfactuur ticket € 10,00
+    Note over O: Debiteuren 10,00<br/>aan Omzet evenementen 10,00
+    Lid->>M: Betaalt € 10,00 met iDEAL
+    M->>O: Betaling (webhook, daarna opgehaald bij Mollie)
+    Note over O: Mollie-saldo (kruispost) 10,00<br/>aan Debiteuren 10,00
+    M->>M: Settlement: opbrengst min kosten
+    M->>O: Settlement met kosten en btw
+    Note over O: Kosten betalingsverkeer 0,29<br/>Te vorderen btw 0,06<br/>aan Mollie-saldo 0,35
+    M->>B: Overboeking € 9,65
+    B->>O: Bankafschrift, regel in "Te verwerken"
+    Note over O: Bank 9,65<br/>aan Mollie-saldo 9,65
+    Note over O: Mollie-saldo is weer 0,00<br/>en gelijk aan het saldo bij Mollie
+```
+
+Kan de vereniging de btw niet aftrekken, dan gaat de btw op de kosten mee in de kosten (4.7). Een terugbetaling of chargeback boekt het omgekeerde, ten laste van het Mollie-saldo.
 
 ## 6. Besluiten (eigenaar, 2026-12-14)
 
@@ -174,7 +218,7 @@ Besloten: **Tenant (vereniging) → Commissies**.
 - **Meertalig: Nederlands en Engels, later mogelijk Duits.** Elke tekst in de app en op de website loopt via vertalingen; een nieuwe taal is nieuwe vertaalbestanden, geen aanpassing per scherm. Nederlands is de standaard; elke gebruiker kiest zelf een taal. Laravel for Rust 0.3 heeft geen eigen vertaalsysteem (de validatiemeldingen zijn vaste Engelse teksten), dus de opzet is een ontwerpkeuze.
 - **Geen verdere juridische controles van bronnen:** RJ 640 wordt niet aangeschaft, en de voorwaarden van de KvK-bron, bedrijfsdata.nl, EUR-Lex en VIES worden niet verder nagelezen (eigenaar, 2026-12-14). De jaarrekening volgt BW Boek 2 en de bronnen van de Belastingdienst.
 - **ASVS 5.0:** niveau 2 als basis, niveau 3 voor sleutelbeheer en versleuteling, voor inloggen en sessies, en voor de scheiding tussen verenigingen en de beheerder met een logboek dat niet te vervalsen is.
-- **Bankimport werkt met een lijst "Te verwerken":** een geïmporteerde regel wordt pas geboekt als de penningmeester hem verwerkt. OpenCash stelt per regel een boeking voor (een openstaande factuur, een Congressus-factuur of incassobatch, een Mollie-uitbetaling, of een regel die eerder hetzelfde werd verwerkt), die met één klik wordt bevestigd. Het scherm toont het banksaldo, het saldo in de boekhouding en het verschil met het aantal open regels. Een periode of boekjaar sluit pas als de lijst leeg is; een regel die echt niet te plaatsen is, gaat met een waarschuwing naar de tussenrekening "Nog te verwerken", zodat de balans altijd met het afschrift klopt.
+- **Bankimport werkt met een lijst "Te verwerken":** een geïmporteerde regel wordt pas geboekt als de penningmeester hem verwerkt. OpenCash stelt per regel een boeking voor (een openstaande factuur, een Congressus-factuur of incassobatch, een Mollie-uitbetaling, of een regel die eerder hetzelfde werd verwerkt), die met één klik wordt bevestigd. Het scherm toont het banksaldo, het saldo in de boekhouding en het verschil met het aantal open regels. Een periode of boekjaar sluit pas als de lijst leeg is; een regel die echt niet te plaatsen is, gaat met een waarschuwing naar de tussenrekening "Nog te verwerken" (RGS `BVorTusTovTvp`, Tussenrekening vraagposten), zodat de balans altijd met het afschrift klopt.
 - **E-facturen (UBL / Peppol) inlezen:** niet nu, wel later (backlog).
 - **Bank: eerst handmatig.** De app moet eerst zelfstandig werken, met een handmatige upload van bankafschriften. De PSD2-koppeling is voor later.
 - **Alleen rapporteren, niet indienen:** OpenCash maakt de overzichten en cijfers voor de BTW- en VPB-aangifte, maar dient niets in bij de Belastingdienst. Er komt dus geen koppeling met Digipoort/SBR.
@@ -193,3 +237,5 @@ Besloten: **Tenant (vereniging) → Commissies**.
 8. ~~BTW-status bij aanmelding?~~ Besloten: optioneel bij de aanmelding (Ja / Nee / Weet ik niet), later te wijzigen in de instellingen met een ingangsdatum (zie 4.7).
 9. ~~Prijsmodel?~~ Besloten: altijd gratis, gefinancierd met donaties via Open Collective, beheerd door Stichting OpenHospi zelf. Open: een independent collective vraagt een eigen bankrekening van de stichting; zonder die rekening kan alleen een fiscal host het geld beheren.
 10. ~~Taal?~~ Besloten: Nederlands is de standaard en elke gebruiker kiest zelf een taal. Open: wanneer komt Duits?
+11. **Bankmutaties bij Congressus of bij OpenCash?** Congressus leest zelf CAMT.053 in en koppelt bankregels aan zijn facturen, ook Mollie-uitbetalingen (kennisbank 9665410; pakket Pro of Enterprise). OpenCash doet hetzelfde voor de boekhouding. Open: uploadt de penningmeester het afschrift in beide, of leest OpenCash de koppelstatus uit Congressus (`GET /v30/bank`, `SaleInvoice.payments`)?
+12. **Geeft Congressus het betaal-id van Mollie door?** Zonder dat id kan OpenCash een Congressus-betaling en de Mollie-betaling niet zeker aan elkaar koppelen. Na te gaan met een testomgeving van Congressus met Mollie in testmodus.

@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: Integrations: Mollie (the vereniging's own payments), Congressus (members, contributie invoices and SEPA direct debit, which Congressus produces), bank statements by manual upload first and PSD2 later (owner 2026-12-14)
+description: Integrations: Mollie (own payments), Congressus (sign-in, members, contributie and SEPA direct debit which Congressus makes, groups proposing roles, optional API key; no declaraties in Congressus), bank statements by upload first, PSD2 later (owner 2026-12-14)
 metadata:
   type: project
 ---
@@ -20,6 +20,18 @@ vereniging uploads to its bank itself (Congressus API v3.0 `SDDMandate`,
 "Incasseren van facturen"). OpenCash never produces a SEPA direct-debit file:
 it reads the collected batch and any storno from the bank statement and
 matches them to the Congressus invoices.
+
+Sign-in with Congressus (OIDC, one issuer per website) and an optional
+Congressus API key per vereniging. Congressus has no declaraties module and
+no ledger, so OpenCash adds declaraties next to it, prefilling name, e-mail,
+commissie and (a per-vereniging setting, default on) IBAN and BIC; the
+member confirms the IBAN and gives the tenaamstelling, which Congressus does
+not hold. Congressus groups grant only the submitter and commissielid roles
+automatically; commissie-penningmeester, kascommissie, bestuur and
+penningmeester are proposed from a group mapped by its API id and confirmed
+by the penningmeester. Congressus always reports `amr: ["pwd"]`, so OpenCash
+asks its own second factor of every full-ledger role (owner, 2026-12-14;
+`docs/ARCHITECTURE.md` 4.4 and 4.5).
 
 Bank data arrives by manual statement upload first ([[bank-manual-upload-first]]);
 PSD2 is future work, through a licensed provider chosen then.
