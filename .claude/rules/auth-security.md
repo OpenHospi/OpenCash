@@ -32,8 +32,14 @@ paths:
   through an issuer adds a passkey or a hardware security key in OpenCash,
   never TOTP (owner, 2026-12-15), unless the issuer's `amr` proves a
   phishing-resistant or multi-factor sign-in; otherwise the lowest strength
-  is assumed (ASVS 5.0 6.8.4). Whether a synced passkey counts is open
-  (`docs/ARCHITECTURE.md` section 7, question 15).
+  is assumed (ASVS 5.0 6.8.4). A synced passkey counts (owner,
+  2026-12-15), with the rationale and the mitigating controls ASVS 5.0
+  6.3.3 asks for recorded in `docs/ARCHITECTURE.md` 4.4: user verification
+  required, backup flags stored and shown, re-authentication and a
+  notification for every factor change (7.5.1, 6.3.7), notification of
+  suspicious sign-ins (6.3.5), revocable factors (6.5.6), short sessions
+  (7.3.1, 7.3.2), and an option for the vereniging to require a hardware
+  key.
 - **Each vereniging has its own sign-in link** that goes straight to its
   issuer, or to the passkey prompt without one (owner, 2026-12-15); the
   invitation e-mail uses it.

@@ -20,7 +20,9 @@ own sign-in link that goes straight to its issuer (or the passkey), for
 members with a gmail or university address; invitations use it (owner,
 2026-12-15). Full-ledger roles signing in through an issuer add a passkey or
 a hardware security key in OpenCash, never TOTP (owner, 2026-12-15; ASVS
-5.0 6.3.3 at level 3; issue #57).
+5.0 6.3.3 at level 3; issue #57). Synced passkeys count, under the
+documented rationale and mitigating controls in `docs/ARCHITECTURE.md` 4.4
+(owner, 2026-12-15).
 
 There are no passwords, no SAML, and no sign-in by magic link or e-mail
 code: OWASP ASVS 5.0 6.3.6 (level 3, which applies to sign-in here) forbids
