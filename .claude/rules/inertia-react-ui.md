@@ -42,7 +42,8 @@ server helps you find them).
 - `npm run types:check` and `npm run check` (`vp check`: format, lint with
   `denyWarnings`, type-aware lint) are the gate. A suppression has a written
   reason at the smallest scope; a config relaxation needs the owner.
-- `package.json` carries exact versions (`versions_guard.sh`).
+- `package.json` carries an exact version or a caret range on one; the
+  lockfile decides what is installed (`versions_guard.sh`).
 
 ## Language and copy
 

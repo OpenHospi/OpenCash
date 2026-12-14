@@ -15,6 +15,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [requirements-are-draft](requirements-are-draft.md): The requirements are a draft still being gathered and docs/ARCHITECTURE.md is concept v0; never invent or complete a requirement, flag it and ask the owner
 - [opencash-stack](opencash-stack.md): Stack: Laravel for Rust (laravel-rust 0.3, beta, Axum and Tokio), Inertia v3 + React 19 + TypeScript + Tailwind 4, Vite Plus, npm, PostgreSQL; scaffolded with Laravel CLI 0.5.5 (owner 2026-12-14)
 - [laravel-rust-is-beta](laravel-rust-is-beta.md): laravel-rust is 0.x beta: pin it, upgrade in its own PR with the bundled upgrade guide, report framework defects upstream; the risk for a financial product is an open owner question
+- [npm-caret-ranges-allowed](npm-caret-ranges-allowed.md): package.json may use caret ranges as the Laravel scaffold does; the lockfile and npm ci pin; wider ranges and tags refused (owner 2026-12-14)
 - [hosting-hetzner-eu](hosting-hetzner-eu.md): OpenCash is hosted at Hetzner in the EU; the landing page and the app are one Laravel for Rust app (owner 2026-12-14)
 - [licence-agpl-cla](licence-agpl-cla.md): Licence AGPL-3.0-only, copyright holder OpenHospi; contributions under a CLA so dual licensing stays possible (owner 2026-12-14)
 - [spdx-headers](spdx-headers.md): Every hand-written file opens with SPDX-FileCopyrightText: OpenHospi and SPDX-License-Identifier: AGPL-3.0-only; Markdown as HTML comments after front matter

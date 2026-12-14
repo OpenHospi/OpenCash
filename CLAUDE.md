@@ -30,7 +30,7 @@ per-user note.
 | `env_guard.sh` | before Bash, Read, Edit, Write | keeps `.env` files out of the session and out of git |
 | `generated_file_guard.sh` | before Edit, Write | refuses hand edits of lockfiles, vendored specs, schema dumps, framework skills, build output and `@generated` files |
 | `format_edit.sh` | after Edit, Write | rustfmt for `.rs`, `vp check --fix` for TypeScript and CSS, shellcheck for `.sh` |
-| `versions_guard.sh` | after Edit, Write | exact npm pins, and the toolchain pins agree with `docs/VERSIONS.md` |
+| `versions_guard.sh` | after Edit, Write | npm versions exact or caret, and the toolchain pins agree with `docs/VERSIONS.md` |
 | `session_start_issues.sh` | session start | the open issues with their relationships, git status, the last commits |
 
 A hook that blocks says why; fix the cause, never route around it. When the

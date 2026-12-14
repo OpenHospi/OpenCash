@@ -7,8 +7,9 @@
 # After an edit of package.json, .node-version, rust-toolchain.toml,
 # Cargo.toml or docs/VERSIONS.md, checks the pins that repeat each other:
 #   - every package.json dependency, devDependency and optionalDependency is
-#     an exact version (1.2.3, 1.2.3-rc.1, or an npm: alias to one), never a
-#     range or a tag; the same for `overrides`
+#     an exact version or a caret range on one (1.2.3, ^1.2.3, 1.2.3-rc.1, or
+#     an npm: alias to one), never a wider range or a tag; the same for
+#     `overrides`. package-lock.json holds the installed version.
 #   - .node-version equals the Node.js row of docs/VERSIONS.md
 #   - the rust-toolchain.toml channel equals the Rust toolchain row
 #   - the Cargo.toml rust-version equals the Rust MSRV row
@@ -38,7 +39,7 @@ if [[ -f "$pkg" ]]; then
   if ! jq -e . "$pkg" >/dev/null 2>&1; then
     findings+=$'\n'"  package.json is not valid JSON"
   else
-    exact='^(npm:[^@]+@)?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+    exact='^(npm:(@[^/]+/)?[^@]+@)?\^?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
     findings+=$'\n'"$(jq -r --arg re "$exact" '
       [ (.dependencies // {}), (.devDependencies // {}), (.optionalDependencies // {}), (.overrides // {}) ]
       | add // {}
@@ -46,7 +47,7 @@ if [[ -f "$pkg" ]]; then
       | select((.value | type) == "string")
       | select((.value | test("^(file:|link:)")) | not)
       | select((.value | test($re)) | not)
-      | "  package.json \(.key): \"\(.value)\" is not an exact version"' "$pkg")"
+      | "  package.json \(.key): \"\(.value)\" is neither an exact version nor a caret range on one"' "$pkg")"
   fi
 fi
 
@@ -74,7 +75,7 @@ findings="$(printf '%s' "$findings" | sed '/^[[:space:]]*$/d')"
 if [[ -n "$findings" ]]; then
   echo "versions_guard: the version pins disagree (.claude/rules/ci-cd.md, Supply chain):" >&2
   printf '%s\n' "$findings" >&2
-  echo "Pin the exact version you checked on the registry (npm install <pkg>@<version> --save-exact) and keep docs/VERSIONS.md and the files that repeat it in step." >&2
+  echo "Use the version you checked on the registry, exact or as a caret range (npm install <pkg>@<version>) and keep docs/VERSIONS.md and the files that repeat it in step." >&2
   exit 2
 fi
 exit 0
