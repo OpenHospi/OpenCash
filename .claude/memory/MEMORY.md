@@ -17,6 +17,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [laravel-rust-is-beta](laravel-rust-is-beta.md): laravel-rust is 0.x beta: pin it, upgrade in its own PR with the bundled upgrade guide, report framework defects upstream; the beta is accepted with no extra rules (owner 2026-12-14)
 - [npm-caret-ranges-allowed](npm-caret-ranges-allowed.md): package.json may use caret ranges as the Laravel scaffold does; the lockfile and npm ci pin; wider ranges and tags refused (owner 2026-12-14)
 - [hosting-hetzner-eu](hosting-hetzner-eu.md): OpenCash is hosted at Hetzner in the EU; the landing page and the app are one Laravel for Rust app (owner 2026-12-14)
+- [backups-two-hetzner-locations](backups-two-hetzner-locations.md): Encrypted backups in two Hetzner locations, Germany and Helsinki; 7-year bewaarplicht (owner 2026-12-14)
 - [licence-agpl-cla](licence-agpl-cla.md): Licence AGPL-3.0-only, copyright holder OpenHospi; contributions under a CLA so dual licensing stays possible (owner 2026-12-14)
 - [spdx-headers](spdx-headers.md): Every hand-written file opens with SPDX-FileCopyrightText: OpenHospi and SPDX-License-Identifier: AGPL-3.0-only; Markdown as HTML comments after front matter
 - [repo-english-ui-multilingual](repo-english-ui-multilingual.md): Repository text is English; the UI and landing page are Dutch and English, German possibly later, Dutch by default, each user picks; the owner writes Dutch and English mixed (owner 2026-12-14)
@@ -26,7 +27,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [owner-code-is-openhospi](owner-code-is-openhospi.md): Code the owner brings from their own earlier work is copyright OpenHospi, gets only the OpenHospi AGPL header and no origin notice (owner 2026-12-14)
 - [no-private-projects-in-repo](no-private-projects-in-repo.md): Never name, path or describe the owner's private projects, or any local path, in this public repo (owner 2026-12-14)
 - [fiscal-scope](fiscal-scope.md): Fiscal scope is BTW, VPB and the jaarrekening; no loonheffingen, kansspelbelasting or ANBI; vrijwilligersvergoeding tracking later (owner 2026-12-14)
-- [bank-manual-upload-first](bank-manual-upload-first.md): Bank data by manual statement upload first; PSD2 is future work (owner 2026-12-14)
+- [bank-manual-upload-first](bank-manual-upload-first.md): Bank data by manual statement upload from every bank that serves verenigingen, only the penningmeester imports, lines wait in a Te verwerken list; PSD2 is future work (owner 2026-12-14)
 - [tenant-key-model-option-b](tenant-key-model-option-b.md): Not zero-knowledge: per-vereniging AES-256 keys wrapped by self-hosted OpenBao, usable by the app, never by admins; break-glass only with board consent (owner 2026-12-14)
 - [post-quantum-required](post-quantum-required.md): Post-quantum safety is a hard requirement: hybrid TLS X25519MLKEM768, AES-256-GCM at rest, ML-DSA (FIPS 204) signatures (owner 2026-12-14)
 - [commissies-as-cost-centres](commissies-as-cost-centres.md): Commissies are cost centres (dimensions) in one ledger with per-year budgets and per-commissie roles; no bank account of its own (owner 2026-12-14)

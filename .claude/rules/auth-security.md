@@ -57,8 +57,9 @@ paths:
 
 ## The OWASP baseline
 
-The baseline is OWASP ASVS 5.0, Level 2 (L3 for the key management and the
-admin boundary where the owner sets it), read from the vendored copy under
+The baseline is OWASP ASVS 5.0 Level 2, with Level 3 for key management and
+encryption, for authentication and sessions, and for the tenant and admin
+boundary with its tamper-evident audit log (owner, 2026-12-14). Read it from the vendored copy under
 `docs/specs/` (`/owasp-lookup`), never from memory. Cite a requirement as
 `ASVS 5.0 <chapter>.<section>.<n>` after reading its text. The Top 10:2025
 is the checklist:
