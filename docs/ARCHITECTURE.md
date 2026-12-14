@@ -96,6 +96,18 @@ Besloten: **Tenant (vereniging) → Commissies**.
 - Per commissie: een budget per boekjaar, de stand ten opzichte van het budget, en eigen rollen (commissie-penningmeester ziet en boekt alleen de eigen commissie).
 - Declaraties en inkoop worden per commissie goedgekeurd, en daarna door de hoofdpenningmeester.
 
+### 4.8 Rekeningschema op RGS (eigenaar, 2026-12-14)
+
+- Elke grootboekrekening van een vereniging draagt een code uit het Referentie Grootboekschema (RGS). De rapporten voor de jaarrekening en de VPB draaien op die code (en de bovenliggende codes), nooit op het nummer of de naam. De vereniging kiest zelf nummer, naam en vertaling. RGS staat eigen nummering en omschrijvingen toe, zolang de referentiecode zelf niet verandert (referentiegrootboekschema.nl, "Opbouw RGS").
+- Een nieuwe vereniging start met een korte standaardlijst van 50 tot 80 rekeningen, samengesteld voor studie- en studentenverenigingen (contributie, sponsoring, subsidies, activiteiten, bar, vooruitontvangen contributie, bestemmingsreserves en dergelijke). RGS 3.9 heeft geen selectie voor verenigingen; deze lijst is ons eigen ontwerp, door de eigenaar nagekeken voor hij uitkomt.
+- De penningmeester past het schema aan: elke andere RGS-rekening aanzetten uit de volledige lijst, eigen rekeningen toevoegen onder een RGS-code, hernoemen, vertalen en uitzetten. Rekeningen voor btw, voorraad en vpb verschijnen alleen als de status van de vereniging erom vraagt.
+- Wat niet mag: een rekening verwijderen waarop ooit geboekt is (wel uitzetten bij saldo nul), de RGS-code wijzigen nadat een boekjaar met boekingen erop is afgesloten (dan een nieuwe rekening), en samenvoegen anders dan met een overboeking. Geboekte posten veranderen nooit.
+- Commissies blijven een dimensie op de boekingsregel, geen eigen rekeningen.
+- De btw-rubriek komt van een btw-code per boekingsregel, niet van de rekening: de RGS-koppeling met de omzetbelasting kent de verenigingscodes (zoals contributie) niet.
+- Voor de vpb is een vereniging alleen belastingplichtig voor zover zij een onderneming drijft (Wet Vpb 1969 art. 2 lid 8). Of een post bij de onderneming hoort, is een standaard per rekening die per boekingsregel aan te passen is; de RGS-koppeling met de vpb maakt die splitsing niet.
+- Elk boekjaar legt vast welke RGS-versie geldt. Bij een nieuwe versie stelt OpenCash de overstap voor het volgende boekjaar voor en bevestigt de penningmeester die.
+- De baten en lasten volgen de categoriale indeling (RGS `WBed`-codes); RJ 640 wordt niet aangeschaft.
+
 ### 4.6 Regels van Belastingdienst en andere instanties ("rules as code")
 - Bronnen, nog uit te zoeken: **SBR / Nederlandse Taxonomie (XBRL)** is machineleesbaar en zou een kandidaat zijn voor de codegenerator. Daarnaast BTW-tarieven en vrijstellingen (verenigingen zijn vaak (deels) vrijgesteld), VPB-regels voor verenigingen en stichtingen, en het RJ 640 model voor organisaties zonder winststreven.
 - Aanpak: de regels als versiebeheerde data (YAML/JSON per jaar) en een **build-time codegen** naar Rust-types en validaties. Elke regel krijgt een bronverwijzing en een geldigheidsperiode.
