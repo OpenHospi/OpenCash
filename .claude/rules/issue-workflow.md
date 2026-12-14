@@ -78,22 +78,27 @@ and a `Task` carries exactly one work-kind label. Labels come from
 
 - **Work kind, on a `Task` only, exactly one:** `documentation`, `chore`,
   `refactor`, `perf`, `test`, `ci`.
-- **Area:** `ledger`, `commissies`, `tenancy`, `auth`, `admin`, `crypto`,
-  `rules-as-code`, `integration:mollie`, `integration:congressus`,
-  `integration:bank`, `integration:kvk`, `landing`, `ui`, `accessibility`,
-  `deploy`.
-- **Source:** `spec:fiscal` (Belastingdienst, SBR), `spec:law`, `spec:owasp`,
-  `spec:oidc`, `spec:pqc`, `spec:laravel-rust`, and `research` (the
-  deliverable is cited evidence).
+- **Area:** `ledger`, `commissies`, `members`, `reporting`,
+  `rules-as-code`, `tenancy`, `admin`, `auth`, `crypto`,
+  `integration:mollie`, `integration:bank`, `integration:congressus`,
+  `integration:kvk`, `landing`, `ui`, `accessibility`, `deploy`, plus
+  `security` and `dependencies`.
+- **Source:** `spec:fiscal` (Belastingdienst, SBR, the Nederlandse
+  Taxonomie), `spec:law` (Dutch and EU law), `spec:owasp`, `spec:oidc`,
+  `spec:pqc`, `spec:laravel-rust`, and `research` (the deliverable is cited
+  evidence).
 - **Workflow:** `requirements` (waits on an owner answer about a draft
-  requirement), `security`, `dependencies`, `on-hold`, `blocked-upstream`,
-  and the PR escape hatches `no-changelog` and `no-issue`.
+  requirement), `on-hold`, `blocked-upstream`, the PR escape hatches
+  `no-changelog` and `no-issue`, and the triage labels `duplicate`,
+  `good first issue` and `help wanted`.
 - **Outbound:** `upstream-report`, a defect, contradiction or silence in a
   published source or in the Laravel for Rust framework, drafted for the
   upstream's own tracker (`file-upstream-reports.md`). It carries no
   milestone.
 
-A new label goes into `.github/labels.yml` in the change that first uses it.
+`.github/labels.yml` is the single source: a new label goes into it in the
+change that first uses it, a renamed one goes under `renamed:` so issues keep
+it, and `scripts/gh/labels.sh` syncs the repository.
 
 ## Milestones are releases
 
