@@ -29,13 +29,18 @@ paths:
   attestation and backup flags.
   Sign-up confirms the e-mail address by a single-use link, then enrols the
   passkey and issues recovery codes. A full-ledger role that signs in
-  through an issuer adds a second factor in OpenCash unless the issuer's
-  `amr` proves a phishing-resistant or multi-factor sign-in; otherwise the
-  lowest strength is assumed (ASVS 5.0 6.8.4). Whether TOTP meets Level 3
-  is open (`docs/ARCHITECTURE.md` section 7).
+  through an issuer adds a passkey or a hardware security key in OpenCash,
+  never TOTP (owner, 2026-12-15), unless the issuer's `amr` proves a
+  phishing-resistant or multi-factor sign-in; otherwise the lowest strength
+  is assumed (ASVS 5.0 6.8.4). Whether a synced passkey counts is open
+  (`docs/ARCHITECTURE.md` section 7, question 15).
+- **Each vereniging has its own sign-in link** that goes straight to its
+  issuer, or to the passkey prompt without one (owner, 2026-12-15); the
+  invitation e-mail uses it.
 - **No passwords, no SAML, no e-mail sign-in.** A link or code sent by
   e-mail never authenticates (ASVS 5.0 6.3.6); it only confirms an address
-  or carries an invitation. TOTP alone is never the only sign-in.
+  or carries an invitation. TOTP is never the only sign-in and never the
+  second factor of a full-ledger role.
 - **No platform-wide social login.** OpenCash registers no Google or
   Microsoft app of its own; Google and Entra are only a vereniging's own
   issuer, registered by the vereniging. A device without passkey support
