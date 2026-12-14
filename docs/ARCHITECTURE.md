@@ -93,8 +93,13 @@ flowchart LR
 Besloten: **Tenant (vereniging) → Commissies**.
 - Een commissie is een **kostenplaats/dimensie** in hetzelfde grootboek, dus geen aparte administratie. Zo blijft de jaarrekening één geheel.
 - Een commissie heeft geen eigen bankrekening; alle rekeningen zijn van de vereniging (eigenaar, 2026-12-14).
-- Per commissie: een budget per boekjaar, de stand ten opzichte van het budget, en eigen rollen (commissie-penningmeester ziet en boekt alleen de eigen commissie).
-- Declaraties en inkoop worden per commissie goedgekeurd, en daarna door de hoofdpenningmeester.
+- Per commissie: een budget per boekjaar en de stand ten opzichte van het budget.
+- **Rollen (eigenaar, 2026-12-14).** De **penningmeester** is de penningmeester van de vereniging en eindverantwoordelijk voor alles financieel: hij importeert bankafschriften, boekt, betaalt en keurt declaraties goed. Elk ander gebruik heet naar zijn rol:
+  - **Commissie-penningmeester:** per commissie aan te zetten door de vereniging, standaard uit. Ziet het eigen budget, de eigen boekingsregels en wat er over is, nooit de bank, saldi of andere commissies. Dient declaraties in. Boekt niet.
+  - **Indieners van declaraties:** wie geld voorschiet, kan een declaratie met bon indienen. De vereniging kiest wie dat mag: commissie-penningmeesters, commissieleden, of alle leden. Een indiener ziet alleen de eigen declaraties en hun status.
+  - **Kascommissie:** leest de hele administratie van één boekjaar voor de controle (BW 2:48 lid 2), wijzigt niets, en verliest de toegang na de controle. Het bestuur nodigt de leden uit.
+- **Declaraties:** de penningmeester keurt goed, betaalt en boekt; de commissie-penningmeester keurt niet goed. Een bon wordt bewaard zolang de bewaarplicht geldt (BW 2:10 lid 3).
+- Elke gebruiker logt in via de OIDC-uitgever van de vereniging; toegang via een link zonder account is er niet.
 
 ### 4.8 Rekeningschema op RGS (eigenaar, 2026-12-14)
 
