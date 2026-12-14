@@ -31,8 +31,8 @@ server helps you find them).
   the server's validation errors map to their field. Client-side checks are
   convenience, never the boundary.
 - Amounts arrive as integer cents or a decimal string and are formatted for
-  display only (`Intl.NumberFormat('nl-NL', { style: 'currency',
-  currency: 'EUR' })`). The client never computes a balance, a VAT amount
+  display only (`Intl.NumberFormat` in the active locale with
+  `{ style: 'currency', currency: 'EUR' }`). The client never computes a balance, a VAT amount
   or a total that is stored; the server does (`reliability.md`).
 
 ## TypeScript

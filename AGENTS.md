@@ -38,9 +38,12 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
   PostgreSQL. Rust and Node are pinned in `docs/VERSIONS.md`.
 - **Licence:** AGPL-3.0-only, copyright holder OpenHospi. Contributions come
   in under a CLA so dual licensing stays possible.
-- **Sign-in is OIDC only** (Google, Microsoft Entra, any generic OIDC
-  issuer), configured per tenant by the customer. No SAML, no local
-  passwords in production.
+- **Sign-in starts with the e-mail address** and routes to the
+  vereniging's own OIDC issuer (Congressus, Microsoft Entra, Google
+  Workspace, any generic issuer), which the vereniging registers and
+  configures; OpenCash runs no platform-wide Google or Microsoft login.
+  Without an issuer the user signs in with a passkey (phone or security key
+  as fallback). No passwords, no magic-link login (ASVS 5.0 6.3.6), no SAML.
 - **The platform admin never reads a tenant's bookkeeping.** The admin
   dashboard shows metadata only, through its own role and database user.
   Tenant data is under per-tenant envelope encryption. Support access is
@@ -50,12 +53,13 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
   cannot (`docs/research/tenant-data-protection.md`).
 - **Post-quantum safety is a hard requirement:** hybrid TLS key exchange
   X25519MLKEM768, AES-256-GCM at rest, ML-DSA (FIPS 204) for signatures.
-- **Integrations:** Mollie, Congressus, the bank through PSD2 (aggregator
-  not chosen), and a KvK check (free.bedrijfsdata.nl now, OpenKvK v3
+- **Integrations:** Mollie, Congressus, bank statements by manual upload
+  first (camt.053, MT940, bank-specific profiles; PSD2 later), and a KvK
+  check (free.bedrijfsdata.nl now, OpenKvK v3
   later). The rules of the Belastingdienst and other bodies are vendored
   and turned into generated code ("rules as code").
 - **Own brand identity, direction "B · Euro"** (not derived from
-  OpenHospi, FerroHEALTH or other projects): an open ring that reads as O,
+  OpenHospi or any other project): an open ring that reads as O,
   C and €; cobalt primary, coral accent (fill only), Plus Jakarta Sans.
   `assets/brand/tokens.css` is the source of truth for colours; never use
   OpenHospi's teal. A brand change is an owner decision.
@@ -65,7 +69,9 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
 - **Free forever, financed by donations.** Never subscriptions, paid
   plans, paywalls or feature tiers; no agent designs pricing or billing.
   Mollie serves only the verenigingen's own payments, never billing of
-  OpenCash customers. The donation channel is an open question.
+  OpenCash customers. Donations go through Open Collective, managed by
+  Stichting OpenHospi; whether it is an independent collective or uses a
+  fiscal host is open.
 - **Reports only, no filing.** OpenCash produces the figures and
   overviews for BTW, VPB and the jaarrekening; it never files an aangifte
   with the Belastingdienst (no Digipoort or SBR filing integration).

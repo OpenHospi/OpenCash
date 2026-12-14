@@ -22,7 +22,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [spdx-headers](spdx-headers.md): Every hand-written file opens with SPDX-FileCopyrightText: OpenHospi and SPDX-License-Identifier: AGPL-3.0-only; Markdown as HTML comments after front matter
 - [repo-english-ui-multilingual](repo-english-ui-multilingual.md): Repository text is English; the UI and landing page are Dutch and English, German possibly later, Dutch by default, each user picks; the owner writes Dutch and English mixed (owner 2026-12-14)
 - [brand-identity](brand-identity.md): OpenCash has its own brand, direction "B · Euro": open ring reading O, C and €; cobalt #1838F0, coral #FF6B4A (fill only), Plus Jakarta Sans; assets/brand/tokens.css is the colour source; never OpenHospi teal (owner 2026-12-14)
-- [oidc-only-no-saml](oidc-only-no-saml.md): Sign-in is OIDC only (Google, Microsoft Entra, any generic OIDC issuer), configured per tenant by the customer; no SAML (owner 2026-12-14)
+- [sign-in-email-first](sign-in-email-first.md): Sign-in starts with the e-mail address and routes to the vereniging's OIDC issuer; without one a passkey; no passwords, no magic-link login, no SAML (owner 2026-12-14)
 - [admin-never-reads-ledger](admin-never-reads-ledger.md): The platform admin dashboard shows metadata only and can never read a tenant bookkeeping: own role and DB user, per-tenant envelope encryption, break-glass only with logged customer consent (owner 2026-12-14)
 - [owner-code-is-openhospi](owner-code-is-openhospi.md): Code the owner brings from their own earlier work is copyright OpenHospi, gets only the OpenHospi AGPL header and no origin notice (owner 2026-12-14)
 - [no-private-projects-in-repo](no-private-projects-in-repo.md): Never name, path or describe the owner's private projects, or any local path, in this public repo (owner 2026-12-14)
@@ -39,7 +39,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [rules-as-code](rules-as-code.md): Rules of the Belastingdienst and other bodies are vendored and turned into generated Rust (rules as code), each rule with its source and validity period
 - [observability-sentry-eu](observability-sentry-eu.md): Errors and traces go to Sentry org stichting-openhospi in the EU region (de.sentry.io); never send ledger data, amounts tied to people, or personal data (owner 2026-12-14)
 - [milestones-only-no-board](milestones-only-no-board.md): OpenCash plans with GitHub milestones and issues only; no project board (owner 2026-12-14)
-- [reference-repositories](reference-repositories.md): OpenCash is not a FerroHEALTH product but follows the same working conventions; the launcher, eduLIMS, FerroSYS and FerroEHR checkouts are read-only prior art
+- [reference-repositories](reference-repositories.md): The owner's earlier projects are read-only prior art for process and tooling, never the oracle, and are never named or pathed in this repository
 
 ## Working rules
 
@@ -82,7 +82,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [respond-in-english](respond-in-english.md): Always answer the owner in English, even when the owner writes or pastes Dutch
 - [run-commands-yourself](run-commands-yourself.md): Run every needed local command yourself (migrations, builds, installs, checks) instead of handing it to the owner; respect the permission system and the hooks
 - [spec-over-test-suites](spec-over-test-suites.md): External test suites and sample files are regression signals, never the oracle; the governing source decides
-- [subagent-reports-to-file](subagent-reports-to-file.md): A subagent writes its long report to a file in its own scratch subfolder and replies with the path
+- [subagent-reports-to-file](subagent-reports-to-file.md): A worker writes its long report to a file in its scratch subfolder; a read-only agent returns it and the orchestrator saves it
 - [toolchain-newest-stable](toolchain-newest-stable.md): The Rust toolchain pins the newest stable release and the MSRV is the toolchain minus one minor; an MSRV is only raised
 - [verify-before-implementing-old-issues](verify-before-implementing-old-issues.md): Before building an older issue, check it against current main and the current sources; close what is done or obsolete with evidence
 - [readme-versions-checked](readme-versions-checked.md): The README's version badges and stack table must match the pinned versions; scripts/checks/readme-versions.sh fails CI on a stale minor, so a bump updates the README in the same PR

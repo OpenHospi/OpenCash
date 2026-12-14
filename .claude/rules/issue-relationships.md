@@ -4,8 +4,8 @@
 # Issue relationships (GitHub native sub-issues + dependencies)
 
 The tracker is GitHub Issues (`issue-workflow.md`). GitHub exposes
-four native issue relationships; we use them as first-class tracker structure
-rather than describing structure in prose. This file is the **policy** (when to
+four native issue relationships, and they are the tracker's structure; prose
+never restates them. This file is the **policy** (when to
 use each) and the **canonical commands** (how, with zero guessing). The one
 sanctioned write path is `scripts/gh/rel.sh`.
 

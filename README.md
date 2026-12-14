@@ -80,8 +80,8 @@ and it will be hosted in the EU, at Hetzner, as
 - **Study and student associations** (studieverenigingen and
   studentenverenigingen) first: associations with a board, a treasurer and
   committees that each spend their own budget.
-- **Other Dutch associations** of the same shape: a vereniging registered
-  with the KvK.
+- **Other Dutch associations** of the same shape, with or without KvK
+  registration.
 
 OpenCash is not for foundations (stichtingen), companies (BV, NV) or the
 self-employed (ZZP). It is built for one legal form.
@@ -108,18 +108,22 @@ Everything below is **planned**, not built.
 - **Bookkeeping:** a double-entry ledger with journals, periods and year-end
   closing, and the reports a general meeting approves.
 - **Committees and budgets:** each committee is a cost centre in the one
-  ledger, with a budget per financial year and a committee treasurer who sees
-  and books only their own committee. Expense claims (declaraties) are
-  approved by the committee and then by the treasurer.
+  ledger, with a budget per financial year. A committee treasurer sees the
+  committee's own budget and postings and submits expense claims
+  (declaraties); the association's treasurer approves, pays and books every
+  claim.
 - **Payments:** payment links and incoming payments through Mollie.
 - **Members:** member and contribution data from Congressus, the member
   administration many study associations use.
-- **Bank:** bank transactions through a PSD2 account-information provider
-  (not chosen yet).
-- **Onboarding:** a KvK check that the association is a registered legal
-  entity.
-- **Sign-in:** OpenID Connect single sign-on per association (Google,
-  Microsoft, or the association's own identity provider).
+- **Bank:** the treasurer uploads the bank's statement file (camt.053, or
+  MT940 where a bank offers no camt.053), and each line waits in a
+  to-process list until it is booked. A PSD2 connection follows later.
+- **Onboarding:** an association starts at once; invitations and
+  integrations open after a review by the OpenCash team, with a KvK check
+  when the association is registered.
+- **Sign-in:** type your e-mail address and go to your association's own
+  identity provider (Congressus, Microsoft Entra, Google Workspace or any
+  OpenID Connect issuer), or sign in with a passkey. No passwords.
 - **Post-quantum security:** TLS 1.3 with the hybrid X25519MLKEM768 key
   exchange, AES-256-GCM at rest, and ML-DSA signatures for the audit log and
   exports.
@@ -206,9 +210,9 @@ merged. Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Support OpenCash
 
-OpenCash is free for every association and is funded by donations. The
-donation channel is not chosen yet; this section will say how to give once
-it is.
+OpenCash is free for every association and is funded by donations.
+Donations will come in through Open Collective, managed by Stichting
+OpenHospi; this section links the page once it exists.
 
 ## Licence
 

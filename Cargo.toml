@@ -4,7 +4,7 @@
 
 [workspace]
 members = ["crates/*"]
-# Plain `cargo build`, `cargo clippy` and `cargo test` cover every crate.
+# Plain cargo commands cover the crates listed here; CI passes --workspace.
 default-members = [".", "crates/opencash-money"]
 
 [workspace.package]

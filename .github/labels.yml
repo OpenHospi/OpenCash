@@ -63,7 +63,7 @@ labels:
     description: "The platform admin dashboard: metadata only, never a vereniging's bookkeeping."
   - name: auth
     color: "b60205"
-    description: "Sign-in, sessions and OIDC single sign-on per vereniging."
+    description: "Sign-in (the vereniging's OIDC issuer or a passkey) and sessions."
   - name: crypto
     color: "5319e7"
     description: "Cryptography: post-quantum TLS, signatures, key management and encryption at rest."
@@ -72,7 +72,7 @@ labels:
     description: "Incoming payments and payment links through Mollie."
   - name: integration:bank
     color: "c5def5"
-    description: "Bank statements: manual camt.053 upload now, PSD2 later."
+    description: "Bank statements: manual upload (camt.053, MT940) now, PSD2 later."
   - name: integration:congressus
     color: "bfd4f2"
     description: "Member administration through Congressus."

@@ -46,17 +46,14 @@ Method:
      verbatim quote for load-bearing sentences;
    - (b) what is open: each gap, ambiguity or conflict as a question the
      owner can answer in one line, with why it matters for the build. Name
-     the open question of `docs/ARCHITECTURE.md` it belongs to when there is
-     one (the key-model follow-ups, retention
-     and backups, the donation channel, the PSD2
-     aggregator);
+     the open question in section 7 of `docs/ARCHITECTURE.md` it belongs to
+     when there is one;
    - (c) what the law or a specification decides regardless of the draft.
 3. Never propose a number, a role, a rule or a scope as if the draft
    contained it. Product questions are the owner's; engineering questions
    the sources settle are not (`decide-dont-ask.md`).
 
-Write your full report to the file the prompt names in your scratch
-subfolder and reply with its path and a short summary.
+Return your full report in your final message; the orchestrator saves it.
 
 ## En-route findings are never dropped
 

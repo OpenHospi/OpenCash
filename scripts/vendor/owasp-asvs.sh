@@ -18,8 +18,7 @@
 #
 # Requires: curl, tar, shasum, jq.
 #
-# No specification governs this file: our own design, ported from the SMART
-# on openEHR launcher.
+# No specification governs this file: our own design.
 
 set -euo pipefail
 

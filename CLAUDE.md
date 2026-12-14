@@ -52,7 +52,10 @@ permission system refuses a command, say so.
 `ui-implementer`, `test-writer`, `security-reviewer`, `ui-reviewer`. Start
 workers with the Agent tool (`model: 'opus'`), never the Workflow tool. Each
 gets its own worktree under `.claude/worktrees/<name>` and its own scratch
-subfolder, and writes a long report to a file.
+subfolder. A worker writes its long report to a file; the read-only
+agents (`spec-researcher`, `requirements-researcher`, `security-reviewer`,
+`ui-reviewer`) return theirs in the final message and the orchestrator
+saves it.
 
 ### MCP servers (`.mcp.json`)
 

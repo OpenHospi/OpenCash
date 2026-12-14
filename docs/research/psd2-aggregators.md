@@ -3,8 +3,9 @@
 
 # PSD2 account access for Dutch associations: aggregator comparison (draft)
 
-Status: **draft research, nothing is decided.** No aggregator has been
-chosen. The facts below were read from the cited public pages on
+Status: **draft research.** The owner decided on 2026-12-14 that bank
+data comes in by manual statement upload first; PSD2 is future work and no
+aggregator is chosen. The facts below were read from the cited public pages on
 2026-12-14; no account was created and no authenticated API was called.
 "Unverified" means the claim could not be confirmed at the source, usually
 because the coverage page only renders with JavaScript. Re-check every row
@@ -12,7 +13,7 @@ before deciding anything.
 
 The question: which provider would let OpenCash read the transactions of a
 vereniging's business current account at ING, Rabobank, ABN AMRO, bunq,
-ASN/SNS (de Volksbank), Triodos and Knab, through PSD2 account information
+ASN/SNS (de Volksbank), Triodos, Qonto, and Knab for comparison, through PSD2 account information
 services (AIS), and on whose licence.
 
 The interface standard most of these banks implement is the Berlin Group
@@ -105,8 +106,8 @@ AISP licence (licence-as-a-service). See finding 2 for the caveat.
   <https://myponto.com/en/pricing/partner-paying-model/>; in a Dutch
   bookkeeping product
   <https://support.accounting.nmbrs.com/en/settings/bank/ponto-psd2-links>;
-  bank directory <https://www.isabel.eu/en/banks>; API
-  <https://documentation.isabel.eu/ponto-connect/api>.
+  bank directory <https://www.isabel.eu/en/banks>; the API documentation link is to be re-found (the former
+  `documentation.isabel.eu/ponto-connect/api` answers 404 on 2026-12-14).
 - **finAPI**: <https://www.finapi.io/en/prices/>,
   <https://www.finapi.io/en/finapi-increases-its-presence-in-europe/>.
 - **Plaid**: <https://plaid.com/en-gb/pricing/>; consent renewal
@@ -144,7 +145,9 @@ AISP licence (licence-as-a-service). See finding 2 for the caveat.
   accounts; whether it needs a licence is unverified
   (<https://developer.abnamro.com/api-products/business-account-insight/overview>).
 - **Manual import** (CAMT.053 or MT940 statements downloaded by the
-  treasurer) needs no licence and no aggregator, and works for every bank.
+  treasurer) needs no licence and no aggregator; OpenCash builds a reader
+  only for a bank that publishes its format description
+  (`docs/ARCHITECTURE.md` 5).
 
 ## Trade-offs (for the owner to weigh)
 

@@ -12,7 +12,7 @@ Every database connection OpenCash ships uses TLS with the server verified
 (`sslmode=verify-full` with a root certificate): deployment, compose files,
 probes. A local development database may use a development CA.
 
-**Why:** the owner rejected unencrypted database traffic across his
+**Why:** the owner rejected unencrypted database traffic across their
 repositories; for bookkeeping it would also undercut
 [[post-quantum-required]].
 

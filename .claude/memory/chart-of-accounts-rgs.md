@@ -1,6 +1,6 @@
 ---
 name: chart-of-accounts-rgs
-description: Every account carries an RGS reference code that drives the reports; a curated 50-80 account default for student associations; the penningmeester enables more RGS accounts, adds, renames and disables (owner 2026-12-14)
+description: Accounts carry RGS codes that drive reports plus a decimal account number (one length per vereniging, default 4; rubriek 7 only inkoopwaarde); curated 50-80 default for student associations; the penningmeester enables, adds, renames, renumbers, disables (owner 2026-12-14)
 metadata:
   type: project
 ---

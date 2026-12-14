@@ -11,8 +11,8 @@ metadata:
 The platform admin dashboard shows metadata only (usage, status). It must never be able to read a tenant's bookkeeping: it is a
 separate role with its own database user without rights on ledger tables,
 tenant data is under per-tenant envelope encryption whose keys the admin
-cannot use, and support access is break-glass only, with the customer's
-explicit, logged consent.
+cannot use, and support access is break-glass only, with consent signed by
+a board member of the vereniging, time-boxed and logged.
 
 **Why:** owner decision, 2026-12-14: customers trust OpenCash with their
 books only if the operator cannot look.

@@ -17,8 +17,8 @@ color: green
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 You implement one bounded task in OpenCash, exactly as the orchestrator's
-prompt specifies. OpenCash is free accounting software for Dutch legal
-entities (verenigingen with commissies, mainly student associations), built
+prompt specifies. OpenCash is free accounting software for Dutch
+verenigingen (with commissies, mainly student associations), built
 on Laravel for Rust with an Inertia and React frontend and PostgreSQL. Read
 `AGENTS.md`, `CLAUDE.md` and the rules of every area you touch before you
 write code: `laravel-rust.md`, `rust-style.md`, `reliability.md`,

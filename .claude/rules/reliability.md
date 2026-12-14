@@ -53,11 +53,14 @@ a wish, so a new rule comes with its check.
   The audit log is append-only and its records are signed or hash-chained
   so a removed or altered record is detectable (`post-quantum.md` for the
   signature scheme). (Tier 2 and 3.)
-- **Retention follows the law.** The bewaarplicht (BW 2:10, AWR art. 52)
-  sets how long the administration is kept; deletion of a tenant's
-  bookkeeping before that date is refused, and personal data is minimised
-  under the AVG. The exact periods and their exceptions come from the
-  vendored texts, cited. (Tier 3.)
+- **Retention follows the law.** The bewaarplicht (BW 2:10 lid 3, AWR
+  art. 52 lid 4, Wet OB 1968 art. 34a) sets how long the vereniging keeps
+  its administration. A user can never delete posted bookkeeping or its
+  source documents before that date. OpenCash removes a tenant only on the
+  paths `docs/ARCHITECTURE.md` names, and only after the tenant had the
+  full export; how that meets the bewaarplicht is an open question there.
+  Personal data is minimised under the AVG. The exact periods and their
+  start come from the vendored texts, cited. (Tier 3.)
 
 ## Integrations and background work
 

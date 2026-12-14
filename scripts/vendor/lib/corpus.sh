@@ -18,9 +18,7 @@
 #
 # Requires: curl, tar, shasum, jq (the fetch); shasum and awk (the check).
 #
-# No specification governs this file: our own design, ported from the
-# SMART on openEHR launcher, itself ported from the vendoring scripts of
-# FerroHEALTH/FerroSMART.
+# No specification governs this file: our own design.
 
 corpus_ua="opencash-vendor (scripts/vendor)"
 corpus_matrix="docs/VERSIONS.md"

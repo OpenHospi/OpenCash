@@ -13,7 +13,7 @@ A design starts from the official sources and maps the code onto them.
 source asks for, or disagrees with one, the source wins and the document
 changes.
 
-**Why:** the owner across his repositories: products accumulate concepts no
+**Why:** the owner across their repositories: products accumulate concepts no
 specification needs, which is complexity.
 
 **How to apply:** every design or review brief names the sources of

@@ -21,9 +21,9 @@ changes (`official-specs-lead.md`).
    exemptions, filing periods and forms for the year in question, and the
    Nederlandse Taxonomie (XBRL) for machine-readable reporting. These are
    the inputs of rules as code (`vendored-inputs.md`).
-3. **Reporting guidance** that applies to the entity, such as RJ 640
-   (organisations without a profit motive), where its licence allows
-   vendoring; otherwise cited by section.
+3. **Reporting guidance:** RJ 640 (organisations without a profit motive)
+   is not licensed (owner, 2026-12-14) and is not cited by paragraph; the
+   jaarrekening follows BW Boek 2 Titel 9.
 4. **OWASP ASVS 5.0** (Level 2, Level 3 for crypto, sign-in and the tenant
    and admin boundary; `auth-security.md`), the
    OWASP Top 10:2025, the API Security Top 10 2023 and the Cheat Sheet
@@ -33,7 +33,7 @@ changes (`official-specs-lead.md`).
    BCP), OpenID Connect Core 1.0 and Discovery 1.0.
 6. **Post-quantum and symmetric cryptography:** NIST FIPS 203 (ML-KEM),
    FIPS 204 (ML-DSA), the IETF hybrid key exchange for TLS 1.3
-   (X25519MLKEM768), RFC 8446 (TLS 1.3), NIST SP 800-38D (GCM)
+   (X25519MLKEM768), RFC 9846 (TLS 1.3), NIST SP 800-38D (GCM)
    (`post-quantum.md`).
 7. **The integration specifications:** the Mollie API reference, the
    Congressus API, the PSD2 regulatory technical standards and the API of

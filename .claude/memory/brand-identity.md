@@ -9,7 +9,7 @@ metadata:
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 OpenCash has a completely new brand identity (huisstijl) of its own, not
-derived from FerroHEALTH, OpenHospi or any other project. The owner chose
+derived from OpenHospi or any other project. The owner chose
 direction "B · Euro":
 
 - **Mark:** an open ring that reads as O, C and € (Open, Cash, money).

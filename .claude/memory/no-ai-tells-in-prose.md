@@ -18,4 +18,4 @@ discount the content.
 
 **How to apply:** write facts in order, cite files and links, stop when the
 facts stop; check a draft against the banned lists before posting. Text the
-owner sends under his own name is short and plain, with few headings.
+owner sends under their own name is short and plain, with few headings.

@@ -14,8 +14,7 @@
 # A section or requirement id cited without the edition ("ASVS 3.5.1") is
 # refused, because ASVS renumbers between editions (0x03-What-is-the-ASVS.md,
 # "Requirement identifiers"). It runs offline. No specification governs
-# this: our own design (.claude/rules/vendored-inputs.md), ported from the
-# SMART on openEHR launcher. src/ and docs/ARCHITECTURE.md must exist;
+# this: our own design (.claude/rules/vendored-inputs.md). src/ and docs/ARCHITECTURE.md must exist;
 # .claude/agents/ and .claude/rules/ are read when present.
 #
 #   scripts/checks/asvs-citations.sh              check the tree

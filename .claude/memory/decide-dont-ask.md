@@ -14,7 +14,7 @@ whether an issue is obsolete, milestone moves, design rulings the sources
 settle, and performance trade-offs (pick fewer allocations and less data
 moved).
 
-**Why:** the owner across his repositories: "you are in control, so you
+**Why:** the owner across their repositories: "you are in control, so you
 decide and just do things".
 
 **How to apply:** make the call the sources support, record it with its

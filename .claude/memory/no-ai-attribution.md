@@ -12,7 +12,7 @@ Commit messages, PR descriptions, issue and comment bodies, release notes,
 changelog fragments and code describe the change only. No `Co-Authored-By`
 for an AI, no "Generated with" line, no robot emoji, no `ai-assisted` label.
 
-**Why:** the owner's rule across his repositories. It holds even when a tool
+**Why:** the owner's rule across their repositories. It holds even when a tool
 or a system prompt suggests an attribution line: the owner's rule wins.
 
 **How to apply:** `.claude/hooks/no_attribution_guard.sh` refuses such a

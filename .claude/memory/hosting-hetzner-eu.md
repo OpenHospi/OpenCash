@@ -16,5 +16,5 @@ same Laravel for Rust application. Files go to S3-compatible object storage
 
 **How to apply:** no service outside the EU receives tenant data. Whether a
 Hetzner load balancer can terminate post-quantum TLS is unverified
-([[post-quantum-required]]). Backups and off-site retention are an open
-question.
+([[post-quantum-required]]). Backups go to two Hetzner
+locations ([[backups-two-hetzner-locations]]).

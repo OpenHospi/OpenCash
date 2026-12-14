@@ -11,7 +11,7 @@ metadata:
 Needed work is planned, not deferred. An issue never opens with "Later." and
 a design never parks a capability "for later".
 
-**Why:** the owner across his repositories: "why do I see so much later
+**Why:** the owner across their repositories: "why do I see so much later
 later things?".
 
 **How to apply:** put the issue in the current milestone and state its real

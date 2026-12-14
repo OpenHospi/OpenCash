@@ -1,6 +1,6 @@
 ---
 name: repo-english-ui-multilingual
-description: Repository text is English; the user-facing UI and landing page are multilingual, Dutch and English, with German possibly later; the owner writes Dutch and English mixed
+description: Repository text is English; the UI and landing page are Dutch and English, German possibly later, Dutch by default, each user picks; the owner writes Dutch and English mixed (owner 2026-12-14)
 metadata:
   type: project
 ---

@@ -1,6 +1,6 @@
 ---
 name: reference-repositories
-description: OpenCash is not a FerroHEALTH product but follows the same working conventions; the launcher, eduLIMS, FerroSYS and FerroEHR checkouts are read-only prior art
+description: The owner's earlier projects are read-only prior art for process and tooling, never the oracle, and are never named or pathed in this repository
 metadata:
   type: project
 ---
@@ -8,19 +8,13 @@ metadata:
 <!-- SPDX-FileCopyrightText: OpenHospi -->
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
-OpenCash is an OpenHospi product, not part of the FerroHEALTH family. It
-follows the same working conventions. These checkouts are read-only prior
-art for process and tooling:
+OpenCash is an OpenHospi product. It follows working conventions the owner
+brings from earlier projects: rules, hooks, agents, skills and Rust style.
 
-- `~/WebstormProjects/SMART-on-openEHR-launcher-v2`: the closest web-app
-  template (rules, hooks, agents, skills).
-- `~/WebstormProjects/eduLIMS`: requirements-as-draft, auth, database and
-  integration rules, the lookup skills.
-- `~/RustroverProjects/FerroSYS`, `~/RustroverProjects/FerroEHR`: Rust style
-  and the family memories.
+**Why:** owner instruction at the bootstrap, 2026-12-14, and
+[[no-private-projects-in-repo]].
 
-**Why:** owner instruction at the bootstrap, 2026-12-14.
-
-**How to apply:** read them freely; never change them from here. Their
-healthcare-specific rules (openEHR, SMART, EHDS) do not apply. A sibling's
-behaviour is evidence, never the oracle.
+**How to apply:** those projects are prior art for process only, never for
+behaviour; the specifications decide ([[official-specs-lead]]). Never name
+them, path them or describe them here, in an issue or in a pull request.
+Never change them from here.
