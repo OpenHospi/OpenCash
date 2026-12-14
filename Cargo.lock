@@ -3293,7 +3293,6 @@ version = "0.1.0"
 dependencies = [
  "laravel-rust",
  "mimalloc",
- "opencash-money",
  "sentry",
  "serde",
  "serde_json",

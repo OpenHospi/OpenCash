@@ -28,7 +28,6 @@ name = "app"
 [dependencies]
 laravel-rust = { version = "0.3", features = ["database-postgres", "opentelemetry", "redis", "sqs"] }
 mimalloc = "0.1"
-opencash-money = { version = "0.1.0", path = "crates/opencash-money" }
 # Panics to Sentry over rustls; traces go through laravel-rust's own OTLP export.
 sentry = { version = "0.49.6", default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls"] }
 serde = { version = "1", features = ["derive"] }
