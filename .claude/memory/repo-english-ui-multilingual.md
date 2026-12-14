@@ -19,9 +19,9 @@ only.
 
 **How to apply:** every user-facing string goes through translation from the
 first screen; no hard-coded copy in a component or handler. Adding a language
-is adding its translation files, never a code change per screen. Which
-language is the default, and how a user or vereniging picks one, are open
-owner questions (docs/ARCHITECTURE.md). Rules: `.claude/rules/writing-style.md`
+is adding its translation files, never a code change per screen. Dutch is the
+default, and every user picks their own language (owner, 2026-12-14); a
+vereniging does not set one for all its members. When German comes is open. Rules: `.claude/rules/writing-style.md`
 (Languages) and `.claude/rules/inertia-react-ui.md` (Language and copy).
 Answer the owner in English ([[respond-in-english]]); quote Dutch sources
 verbatim.

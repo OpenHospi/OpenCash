@@ -134,7 +134,7 @@ Voorstel: **Tenant (vereniging) → Commissies**.
   - Open: een vereniging met beperkte rechtsbevoegdheid ("informele vereniging") hoeft niet ingeschreven te staan bij de KvK. Mogen die ook meedoen, zonder KvK-nummer?
 - **Fiscale scope: BTW, VPB en de jaarrekening.** Loonheffingen, kansspelbelasting en ANBI vallen erbuiten. Studieverenigingen hebben bijna nooit personeel, een loterij is incidenteel en gaat op een gewone grootboekrekening, en een vereniging is vrijwel nooit een ANBI.
   - Idee voor later: vrijwilligersvergoedingen per persoon per jaar bijhouden, met een waarschuwing bij het wettelijke maximum.
-- **Meertalig: Nederlands en Engels, later mogelijk Duits.** Elke tekst in de app en op de website loopt via vertalingen; een nieuwe taal is nieuwe vertaalbestanden, geen aanpassing per scherm. Laravel for Rust 0.3 heeft geen eigen vertaalsysteem, dus de opzet is een ontwerpkeuze.
+- **Meertalig: Nederlands en Engels, later mogelijk Duits.** Elke tekst in de app en op de website loopt via vertalingen; een nieuwe taal is nieuwe vertaalbestanden, geen aanpassing per scherm. Nederlands is de standaard; elke gebruiker kiest zelf een taal. Laravel for Rust 0.3 heeft geen eigen vertaalsysteem (de validatiemeldingen zijn vaste Engelse teksten), dus de opzet is een ontwerpkeuze.
 - **Bank: eerst handmatig.** De app moet eerst zelfstandig werken, met een handmatige upload van bankafschriften. De PSD2-koppeling is voor later.
 - **Alleen rapporteren, niet indienen:** OpenCash maakt de overzichten en cijfers voor de BTW- en VPB-aangifte, maar dient niets in bij de Belastingdienst. Er komt dus geen koppeling met Digipoort/SBR.
 - **Altijd gratis:** geen abonnementen of betaalde plannen, nooit. OpenCash wordt gefinancierd met donaties. Mollie is er dus alleen voor de betalingen van verenigingen zelf, niet voor onze eigen facturatie.
@@ -151,4 +151,4 @@ Voorstel: **Tenant (vereniging) → Commissies**.
 7. Bewaarplicht (7 jaar), AVG, verwerkersovereenkomst, back-ups: alleen bij Hetzner of ook off-site?
 8. BTW-status: verplicht bij aanmelding, of mag het later? Wat is de standaard?
 9. ~~Prijsmodel?~~ Besloten: altijd gratis, gefinancierd met donaties. Open vraag: via welk kanaal (bijvoorbeeld Open Collective, zoals OpenHospi)?
-10. Taal: wat is de standaardtaal (Nederlands?), kiest elke gebruiker zelf een taal of de vereniging voor iedereen, en wanneer komt Duits?
+10. ~~Taal?~~ Besloten: Nederlands is de standaard en elke gebruiker kiest zelf een taal. Open: wanneer komt Duits?
