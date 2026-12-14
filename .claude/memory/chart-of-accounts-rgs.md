@@ -15,8 +15,18 @@ translations. A new vereniging starts from a curated default of 50 to 80
 accounts for student and study associations; the penningmeester can enable any
 other RGS account, add own accounts under an RGS code, rename and disable.
 
+Every account also has a required number in the decimal system (first digit
+is the rubriek): digits only, one length per vereniging (4, 5 or 6, default
+4), unique per vereniging, changeable with an audit record; postings
+reference the account, never the number. Rubriek 7 holds only inkoopwaarde
+(bar, merchandise, books); all other costs go in 4 by nature, with the
+commissie as dimension. An imported per-commissie account maps to an
+account by nature plus the commissie, confirmed by the penningmeester.
+
 **Why:** owner, 2026-12-14. RGS is the Dutch standard accountants know, and
-reports keep working whatever a vereniging calls its accounts.
+reports keep working whatever a vereniging calls its accounts. Penningmeesters
+work with decimal numbers (8000 Contributie); every Dutch package keeps such
+a number next to the RGS code, and RGS allows it (research 2026-12-14).
 
 **How to apply:** follow docs/ARCHITECTURE.md section 4.8. Never delete an
 account with postings or change its RGS code after a closed year; the btw
