@@ -22,6 +22,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [brand-identity](brand-identity.md): OpenCash has its own brand, direction "B · Euro": open ring reading O, C and €; cobalt #1838F0, coral #FF6B4A (fill only), Plus Jakarta Sans; assets/brand/tokens.css is the colour source; never OpenHospi teal (owner 2026-12-14)
 - [oidc-only-no-saml](oidc-only-no-saml.md): Sign-in is OIDC only (Google, Microsoft Entra, any generic OIDC issuer), configured per tenant by the customer; no SAML (owner 2026-12-14)
 - [admin-never-reads-ledger](admin-never-reads-ledger.md): The platform admin dashboard shows metadata only and can never read a tenant bookkeeping: own role and DB user, per-tenant envelope encryption, break-glass only with logged customer consent (owner 2026-12-14)
+- [owner-code-is-openhospi](owner-code-is-openhospi.md): Code the owner brings from their own earlier work is copyright OpenHospi, gets only the OpenHospi AGPL header and no origin notice (owner 2026-12-14)
 - [no-private-projects-in-repo](no-private-projects-in-repo.md): Never name, path or describe the owner's private projects, or any local path, in this public repo (owner 2026-12-14)
 - [fiscal-scope](fiscal-scope.md): Fiscal scope is BTW, VPB and the jaarrekening; no loonheffingen, kansspelbelasting or ANBI; vrijwilligersvergoeding tracking later (owner 2026-12-14)
 - [bank-manual-upload-first](bank-manual-upload-first.md): Bank data by manual statement upload first; PSD2 is future work (owner 2026-12-14)
