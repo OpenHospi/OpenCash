@@ -122,7 +122,7 @@ Besloten: **Tenant (vereniging) → Commissies**.
 | Koppeling | Doel | Aandachtspunt |
 |---|---|---|
 | Mollie | Contributie-/ticketbetalingen binnenhalen en automatisch boeken | Webhooks via de queue. OAuth (Mollie Connect) per tenant. |
-| Congressus | Leden en contributies | API-toegang en voorwaarden: zie `docs/specs/` en `docs/VERSIONS.md`. |
+| Congressus | Leden, contributiefacturen en SEPA-incasso | Congressus beheert de machtigingen en maakt het incassobestand; de vereniging uploadt dat zelf bij de bank. OpenCash maakt nooit een incassobestand: het leest de incassobatch en storno's van het bankafschrift en koppelt ze aan de Congressus-facturen. |
 | Bankafschriften | **Eerst handmatige upload** van bankbestanden (camt.053, eventueel MT940/CSV). | PSD2-koppeling komt pas later (besluit 2026-12-14), via een partij met vergunning. |
 | KvK | Rechtspersoon-check bij aanmelding | Zie 4.3. |
 
@@ -152,5 +152,5 @@ Besloten: **Tenant (vereniging) → Commissies**.
 6. ~~Beta-status van Laravel Rust?~~ Besloten: geaccepteerd, zonder extra regels bovenop de gewone omgang met afhankelijkheden.
 7. Bewaarplicht (7 jaar), AVG, verwerkersovereenkomst, back-ups: alleen bij Hetzner of ook off-site?
 8. ~~BTW-status bij aanmelding?~~ Besloten: optioneel bij de aanmelding (Ja / Nee / Weet ik niet), later te wijzigen in de instellingen met een ingangsdatum (zie 4.7).
-9. ~~Prijsmodel?~~ Besloten: altijd gratis, gefinancierd met donaties. Open vraag: via welk kanaal (bijvoorbeeld Open Collective, zoals OpenHospi)?
+9. ~~Prijsmodel?~~ Besloten: altijd gratis, gefinancierd met donaties via Open Collective, beheerd door Stichting OpenHospi zelf. Open: een independent collective vraagt een eigen bankrekening van de stichting; zonder die rekening kan alleen een fiscal host het geld beheren.
 10. ~~Taal?~~ Besloten: Nederlands is de standaard en elke gebruiker kiest zelf een taal. Open: wanneer komt Duits?
