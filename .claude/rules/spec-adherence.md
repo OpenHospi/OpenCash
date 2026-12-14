@@ -24,7 +24,8 @@ changes (`official-specs-lead.md`).
 3. **Reporting guidance** that applies to the entity, such as RJ 640
    (organisations without a profit motive), where its licence allows
    vendoring; otherwise cited by section.
-4. **OWASP ASVS 5.0** (Level 2 unless the owner sets another level), the
+4. **OWASP ASVS 5.0** (Level 2, Level 3 for crypto, sign-in and the tenant
+   and admin boundary; `auth-security.md`), the
    OWASP Top 10:2025, the API Security Top 10 2023 and the Cheat Sheet
    Series (`auth-security.md`).
 5. **OAuth and OpenID Connect:** RFC 6749, 6750, 7636 (PKCE), 7519 (JWT),

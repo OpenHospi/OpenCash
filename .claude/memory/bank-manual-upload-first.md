@@ -15,6 +15,13 @@ licensed provider) comes later and is not built now.
 **Why:** owner, 2026-12-14: "die bank koppeling staat voor in de toekomst ...
 eerst moet de applicatie het zelf gewoon doen en de handmatige upload".
 
+Every bank that offers an account to a vereniging and lets it export
+transactions is supported, each with its own format built in Rust. Only the
+vereniging's penningmeester imports and books bank statements. Imported lines
+are not booked at import: they wait in a "Te verwerken" list with a proposed
+booking, and a period closes only when the list is empty (docs/ARCHITECTURE.md
+section 6).
+
 **How to apply:** build the manual upload (camt.053 first) as the bank import path.
 The owner supplies reusable code from elsewhere when it fits; never name or
 reference other private projects in this repository. Do not start PSD2 work.
