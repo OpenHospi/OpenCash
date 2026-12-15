@@ -1,6 +1,6 @@
 ---
 name: chart-of-accounts-rgs
-description: Accounts carry RGS codes that drive reports plus a decimal account number (one length per vereniging, default 4; rubriek 7 only inkoopwaarde); curated 50-80 default for student associations; the penningmeester enables, adds, renames, renumbers, disables (owner 2026-12-14)
+description: Accounts carry RGS codes that drive reports plus a decimal account number (one length per vereniging, default 4; rubriek 7 only inkoopwaarde); curated 76-account default (docs/research/default-chart-of-accounts.md, owner 2026-12-15) for student associations; the penningmeester enables, adds, renames, renumbers, disables (owner 2026-12-14)
 metadata:
   type: project
 ---
@@ -11,8 +11,8 @@ metadata:
 Each vereniging's chart of accounts is built on the Referentie Grootboekschema
 (RGS): every account carries an RGS reference code, and the jaarrekening and
 vpb reports run on that code. The vereniging picks its own number, name and
-translations. A new vereniging starts from a curated default of 50 to 80
-accounts for student and study associations; the penningmeester can enable any
+translations. A new vereniging starts from the curated default of 76
+accounts in docs/research/default-chart-of-accounts.md (owner 2026-12-15); the penningmeester can enable any
 other RGS account, add own accounts under an RGS code, rename and disable.
 
 Every account also has a required number in the decimal system (first digit
