@@ -55,5 +55,5 @@ timeout 120 bash -c 'until docker exec postgres-tls pg_isready -q -U postgres -h
 timeout 60 bash -c "until docker exec postgres-tls psql -U postgres -h localhost -d '$DATABASE' -c 'select 1' >/dev/null 2>&1; do sleep 1; done"
 
 # The application connects as opencash, which owns its tables and bypasses no policy.
-docker exec -i postgres-tls psql -q -U postgres -v ON_ERROR_STOP=1 -c "ALTER ROLE opencash CREATEDB" <"$GITHUB_WORKSPACE/database/roles.sql"
+docker exec -i postgres-tls psql -q -U postgres -v ON_ERROR_STOP=1 -f - -c "ALTER ROLE opencash CREATEDB" <"$GITHUB_WORKSPACE/database/roles.sql"
 echo "DATABASE_URL=postgres://opencash@localhost:5432/${DATABASE}?sslmode=verify-full&sslrootcert=${dir}/ca.crt" >>"${GITHUB_ENV:?}"
