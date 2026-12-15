@@ -4,13 +4,20 @@
 
 Usage: python3 -I scripts/rgs/check-default-chart.py <Definitieve_versie_RGS_3.9.xlsx> docs/research/default-chart-of-accounts.csv
 
-Per row: the code exists and is active; the referentienummer, the short omschrijving,
-D/C and B/W match the workbook; the level is bookable (4 or 5; a W code must be a leaf;
-a B code at level 4 may carry level-5 mutatie codes); the number is 4 digits, unique, and
-its first digit fits the side (0-3 balans, 4-9 W&V). Also prints the RGS selection flags.
+Per row: the code exists and is active (an Inactief cell holding only whitespace counts
+as active); the referentienummer, the short omschrijving, D/C and B/W match the workbook;
+the level is bookable (4 or 5; a W code must be a leaf; a B code at level 4 may carry
+level-5 mutatie codes); the number is 4 digits, unique, and its first digit fits the side
+(0-3 balans, 4-9 W&V); Voorwaarde and Standaard aan hold a known value. The accounts on by
+default number 50 to 80. Also prints the RGS selection flags.
 """
 import csv, sys
 import openpyxl
+
+CONDITIONS = {"altijd", "btw-plichtig", "vpb-plichtig", "voorraad", "boekverkoop"}
+
+def filled(v):
+    return v is not None and str(v).strip() not in ("", "0")
 
 def norm_ref(v):
     if v is None:
@@ -50,12 +57,17 @@ def main(xlsx, chart):
             problems.append("duplicate number")
         seen.add(n)
         per_rubriek[n[0]] = per_rubriek.get(n[0], 0) + 1
+        if row["Voorwaarde"] not in CONDITIONS:
+            problems.append(f"unknown Voorwaarde {row['Voorwaarde']}")
+        if row["Standaard aan"] not in ("ja", "nee"):
+            problems.append(f"Standaard aan {row['Standaard aan']} is not ja or nee")
+        notes.append("on" if row["Standaard aan"] == "ja" else "off")
         r = rgs.get(code)
         if r is None:
             problems.append("code not in RGS 3.9")
         else:
             level = r[7]
-            if r[inactive_col]:
+            if filled(r[inactive_col]):
                 problems.append("code is inactive")
             if norm_ref(r[3]) != norm_ref(row["RGS referentienummer"]):
                 problems.append(f"referentienummer {norm_ref(r[3])} != {row['RGS referentienummer']}")
@@ -75,7 +87,7 @@ def main(xlsx, chart):
             first = int(n[0]) if n[:1].isdigit() else -1
             if (code[0] == "B") != (0 <= first <= 3):
                 problems.append("first digit does not match balans/W&V side")
-            flags = [name for i, name in flag_cols.items() if i != inactive_col and r[i] not in (None, "", 0)]
+            flags = [name for i, name in flag_cols.items() if i != inactive_col and filled(r[i])]
             notes.append("level " + str(level))
             notes.append("in MKB sheet" if code in mkb else "not in MKB sheet")
             notes.append("flags: " + (",".join(flags) if flags else "none"))
@@ -83,14 +95,17 @@ def main(xlsx, chart):
         fails += bool(problems)
         print(f"{status} {n} {code:<15} " + "; ".join(problems + notes))
     total = len(data)
+    on = [r for r in data if r["Standaard aan"] == "ja"]
+    plain = [r for r in on if r["Voorwaarde"] == "altijd"]
     print()
     print("accounts per rubriek: " + ", ".join(f"{k}: {v}" for k, v in sorted(per_rubriek.items())))
-    print(f"total {total} (target 50 to 80): {'PASS' if 50 <= total <= 80 else 'FAIL'}")
+    print(f"rows {total}; on by default {len(on)} (target 50 to 80): {'PASS' if 50 <= len(on) <= 80 else 'FAIL'}")
+    print(f"on by default for a vereniging without btw, vpb or stock: {len(plain)}")
     vereniging_cols = [h for h in hdr if "veren" in h.lower()]
     print("selection columns in the workbook: " + ", ".join(h for h in hdr[8:] if h))
     print("vereniging selection column: " + (", ".join(vereniging_cols) if vereniging_cols else "none"))
     print(f"result: {total - fails} pass, {fails} fail")
-    return 1 if fails or not (50 <= total <= 80) else 0
+    return 1 if fails or not (50 <= len(on) <= 80) else 0
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1], sys.argv[2]))

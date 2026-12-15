@@ -1,6 +1,6 @@
 ---
 name: backups-two-hetzner-locations
-description: Encrypted database backups go to two Hetzner locations, Germany and Helsinki (Finland); retention follows the 7-year bewaarplicht (owner 2026-12-14)
+description: Encrypted database backups go to two Hetzner locations, Germany and Helsinki (Finland); what is kept follows OpenCash's own retention schedule, and a deleted tenant's backups become unreadable when its key is destroyed (owner 2026-12-14, 2026-12-15)
 metadata:
   type: project
 ---
@@ -9,13 +9,15 @@ metadata:
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 OpenCash's database backups are encrypted and kept in two Hetzner locations:
-Germany and Helsinki (Finland). The administration is kept for the period of
-the bewaarplicht (BW 2:10 lid 3, AWR art. 52 lid 4: 7 years; Wet OB 1968
-art. 34a: 9 years after first use for real estate; the term starts when a
-record stops being current).
+Germany and Helsinki (Finland). How long tenant data is kept follows
+OpenCash's own retention schedule ([[retention-and-exit]]), not the
+vereniging's bewaarplicht, which stays with the vereniging. When a tenant
+is deleted, its key is destroyed and its data in the backups can no longer
+be read; the backups age out on their own rotation.
 
 **Why:** owner, 2026-12-14. Two locations of one EU provider keep a backup
-when one data centre fails, without a second provider.
+when one data centre fails, without a second provider. Owner, 2026-12-15:
+OpenCash keeps nothing for a vereniging that leaves.
 
 **How to apply:** a backup holds tenant data only as ciphertext under the
 per-vereniging keys ([[tenant-key-model-option-b]]); the backup keys are not

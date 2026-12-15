@@ -1,6 +1,6 @@
 ---
 name: chart-of-accounts-rgs
-description: Accounts carry RGS codes that drive reports plus a decimal account number (one length per vereniging, default 4; rubriek 7 only inkoopwaarde); curated 76-account default (docs/research/default-chart-of-accounts.md, owner 2026-12-15) for student associations; the penningmeester enables, adds, renames, renumbers, disables (owner 2026-12-14)
+description: Accounts carry RGS codes that drive reports plus a decimal account number (one length per vereniging, default 4; rubriek 7 only inkoopwaarde); curated default for student associations of 85 accounts, about 72 on and the rest one click away (docs/research/default-chart-of-accounts.md, owner 2026-12-15); reservations are bestemmingsreserves, never costs; the penningmeester enables, adds, renames, renumbers, disables (owner 2026-12-14)
 metadata:
   type: project
 ---
@@ -11,9 +11,13 @@ metadata:
 Each vereniging's chart of accounts is built on the Referentie Grootboekschema
 (RGS): every account carries an RGS reference code, and the jaarrekening and
 vpb reports run on that code. The vereniging picks its own number, name and
-translations. A new vereniging starts from the curated default of 76
-accounts in docs/research/default-chart-of-accounts.md (owner 2026-12-15); the penningmeester can enable any
-other RGS account, add own accounts under an RGS code, rename and disable.
+translations. A new vereniging starts from the curated default in
+docs/research/default-chart-of-accounts.md: 85 accounts, 72 on and 13 one
+click away (owner 2026-12-15, after the jaarverslagen of 11 verenigingen);
+the penningmeester can enable any other RGS account, add own accounts under
+an RGS code, rename and disable. A reservation the bestuur or ALV decides
+is a bestemmingsreserve in equity (BW 2:373 lid 1), shown as
+resultaatbestemming, never a cost line.
 
 Every account also has a required number in the decimal system (first digit
 is the rubriek): digits only, one length per vereniging (4, 5 or 6, default

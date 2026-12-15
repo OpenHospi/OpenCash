@@ -51,8 +51,11 @@ paths:
   Microsoft app of its own; Google and Entra are only a vereniging's own
   issuer, registered by the vereniging. A device without passkey support
   uses the phone as the key (WebAuthn hybrid transport, a QR code) or a
-  hardware security key; recovery is by recovery code or a reset by
-  another board member. A temporary local sign-in for
+  hardware security key. Recovery always takes two methods (NIST SP
+  800-63B-4 §4.2.2.2, ASVS 5.0 6.4.4): a recovery code plus an e-mailed
+  code or the issuer sign-in, or a code from a board member with a 24-hour
+  wait the rest of the bestuur can stop; the OpenCash team never grants
+  access (`docs/ARCHITECTURE.md` 4.4). A temporary local sign-in for
   development, if one exists, is off unless the environment is local and an
   explicit flag is set, and a test proves it is off in a production build.
 - **Per-tenant configuration lives in the database,** not the environment:
@@ -92,10 +95,14 @@ paths:
   is UX, never the boundary.
 - Roles are per tenant and per commissie, as docs/ARCHITECTURE.md 4.5
   records them: the penningmeester (books, imports bank statements, approves
-  declaraties), the commissie-penningmeester (opt-in per commissie: reads the
-  own budget and postings, submits declaraties, never posts), a declaratie
-  submitter (sees only the own declaraties), and the kascommissie (reads one
-  financial year, changes nothing, time-boxed).
+  declaraties), the bestuur (every bestuurslid reads the whole ledger; the
+  bestuur decides who else books), the commissie-penningmeester (opt-in per
+  commissie: reads the own budget and postings, submits declaraties, never
+  posts), the commissielid (sees the own budget, a setting), a declaratie
+  submitter (sees only the own declaraties), the kascommissie (appointed by
+  the ALV, reads while appointed, changes nothing, never a bestuurslid), and
+  an optional read-only advisory body. Nobody grants more rights than they
+  hold.
   The role model is draft: do not invent a role the requirements do not
   name; ask (`requirements-are-draft.md`).
 - Deny by default; no role implies another unless the requirements say so.

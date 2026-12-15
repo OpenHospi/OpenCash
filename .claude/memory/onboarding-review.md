@@ -1,6 +1,6 @@
 ---
 name: onboarding-review
-description: A new vereniging starts at once in a pending state; invitations, e-mail and integrations wait for a person of the OpenCash team (target 1 working day); fast lane on KvK plus Congressus issuer; never an automatic rejection; one administration per KvK number (owner 2026-12-14)
+description: A new vereniging starts at once in a pending state; invitations, e-mail and integrations wait for a person of the OpenCash team (target 1 working day); a passing KvK check plus Congressus sign-in only moves the application up the review queue; never an automatic rejection; one administration per KvK number (owner 2026-12-14)
 metadata:
   type: project
 ---
@@ -13,8 +13,13 @@ can set up and book. Everything that reaches third parties (invitations and
 other e-mail, Mollie and the Congressus API, the full upload quota) waits
 until a person of the OpenCash team approves, from metadata only
 ([[admin-never-reads-ledger]]). The target is 1 working day. A passing KvK
-check plus sign-in through the vereniging's Congressus issuer (later the
-OpenKvK rechtsvorm vereniging) activates at once. Checks approve or route
+check plus sign-in through the vereniging's Congressus issuer moves the
+application to the front of the review queue; it never activates by itself,
+because a Congressus sign-in does not prove the site belongs to the KvK
+number (owner, 2026-12-15). A new board takes over an existing
+administration through a current role holder, the issuer group mapped to
+the board, a domain proof or a person comparing the KvK bestuurders; the
+OpenCash team never grants access itself. Checks approve or route
 to review, never reject; a rejection is a person's, with a reason, 30 days
 for export and appeal, decided by a second admin. One administration per KvK
 number; a second claim goes to review. No invite codes, no captcha at launch.
