@@ -29,6 +29,7 @@ path = [
   ".mcp.json",
   "database/schema/.gitkeep",
   "docs/research/default-chart-of-accounts.csv",
+  "database/rgs/rgs-3.9.csv",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"

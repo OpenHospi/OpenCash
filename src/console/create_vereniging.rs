@@ -7,7 +7,9 @@ use laravel::model::create;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
-use crate::models::{AuditAction, AuditRecord, Boekjaar, Length, Role, RoleKind, User, Vereniging, VerenigingId};
+use crate::models::{
+    Account, AuditAction, AuditRecord, Boekjaar, Length, Role, RoleKind, User, Vereniging, VerenigingId,
+};
 
 /// Create a vereniging with the account of its first penningmeester and its first boekjaar.
 #[command("vereniging:create")]
@@ -50,6 +52,7 @@ async fn create_vereniging(
             statuten_on: boekjaar_start,
         });
         Boekjaar::open_first(boekjaar_start, length).await?;
+        Account::create_default().await?;
 
         AuditRecord::write(None, AuditAction::RoleGranted, role.id).await
     })

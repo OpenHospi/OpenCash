@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
+mod account;
 mod audit_record;
 mod boekjaar;
 mod role;
 mod user;
 mod vereniging;
 
+pub use account::{Account, AccountChange, AccountId, NewAccount, ShowWhen};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use boekjaar::{Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length};
 pub use role::{Grant, LedgerPolicy, Role, RoleKind, RolePolicy};

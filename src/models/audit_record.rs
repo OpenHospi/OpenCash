@@ -27,6 +27,13 @@ pub enum AuditAction {
     BoekjaarReopened,
     /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.
     BoekjaarVastgesteld,
+    /// An account was added to the chart; the subject is the account.
+    AccountAdded,
+    /// An account was renamed, renumbered, moved, linked, enabled or disabled; the subject is the
+    /// account.
+    AccountChanged,
+    /// Every account number got longer; the subject is the vereniging.
+    AccountNumbersLengthened,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

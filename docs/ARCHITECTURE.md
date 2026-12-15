@@ -244,7 +244,7 @@ Besloten: **Tenant (vereniging) → Commissies**.
 - Voor de vpb is een vereniging alleen belastingplichtig voor zover zij een onderneming drijft (Wet Vpb 1969 art. 2 lid 8). Of een post bij de onderneming hoort, is een standaard per rekening die per boekingsregel aan te passen is.
 - Elk boekjaar legt vast welke RGS-versie geldt. Bij een nieuwe versie stelt OpenCash de overstap voor het volgende boekjaar voor en bevestigt de penningmeester die.
 - De baten en lasten volgen de categoriale indeling: de `W`-codes van RGS naar hun aard (zoals `WOmz`, `WOvb`, `WKpr`, `WPer`, `WAfs`, `WBed`, `WFbe`); RJ 640 wordt niet aangeschaft.
-- RGS 3.9 heeft geen selectie voor verenigingen, en codes als contributie, donaties, sponsoring, subsidies en bestemmingsreserves staan niet in de MKB-selectie. OpenCash laadt daarom het volledige RGS-schema.
+- RGS 3.9 heeft geen selectie voor verenigingen, en codes als contributie, donaties, sponsoring, subsidies en bestemmingsreserves staan niet in de MKB-selectie. OpenCash laadt daarom het volledige RGS-schema. Het RGS-werkboek is alleen cache: `scripts/rgs/generate-codes.py` schrijft er `database/rgs/rgs-3.9.csv` uit, met per code alleen de bovenliggende code, het niveau, D/C, de omslagcode en of een rekening die code mag dragen, en een migratie laadt dat bestand in `rgs_codes`. De omschrijvingen van RGS komen niet mee, omdat RGS geen voorwaarden voor hergebruik noemt; de rekening heeft haar eigen naam.
 
 ### 4.9 Boekjaar en bestuursperiodes (eigenaar, 2026-12-14)
 
