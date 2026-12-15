@@ -15,7 +15,7 @@ its own. The owner's decision (2026-12-14): **the platform admin dashboard
 shows metadata only and must never be able to read a tenant's bookkeeping.**
 **Not zero-knowledge** (owner, 2026-12-14, option B of
 `docs/research/tenant-data-protection.md`): per-vereniging AES-256 data keys,
-wrapped by a self-hosted OpenBao on separate hosts. The app runtime may
+wrapped by a self-hosted OpenBao on its own host. The app runtime may
 unwrap them; the admin dashboard and operators hold no decrypt right.
 Break-glass needs signed consent of the bestuur, is time-boxed and scoped,
 and is visible to the vereniging.
@@ -93,8 +93,8 @@ and is visible to the vereniging.
   while nobody is signed in; that is why the model is not zero-knowledge.
 - **A legal hold** on a tenant blocks every deletion of its data and the
   destruction of its key (`docs/ARCHITECTURE.md` 4.11).
-- No recovery key per vereniging exists. The HSM route for the unseal is
-  open (#96): never decide it in code.
+- No recovery key per vereniging exists. How OpenBao is
+  unsealed, and the HSM route, are open (#96): never decide them in code.
 
 ## Never
 

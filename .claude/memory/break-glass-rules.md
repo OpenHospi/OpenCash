@@ -18,6 +18,9 @@ bestuur and kascommissie notified, the access log visible to the
 vereniging. With one bestuurslid: one approval plus a 24-hour wait and a
 notice to the role address.
 
+The owner is reconsidering these rules (2026-12-15): do not build them before
+`docs/ARCHITECTURE.md` section 7, question 1 settles it.
+
 **Why:** owner, 2026-12-15. The voorzitter has no extra rights, so no single
 office approves.
 

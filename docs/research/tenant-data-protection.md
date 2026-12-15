@@ -3,9 +3,10 @@
 
 # Tenant data protection: zero-knowledge or isolated envelope encryption (decision document)
 
-Status: **decided 2026-12-14: option B (D1).** D2 to D5 and D8 to D10
-decided 2026-12-15 (`docs/ARCHITECTURE.md` 4.1, 4.11 and 4.14). D6, D7 and
-the HSM route of D3 (#96) remain open (section 7, question 1). This
+Status: **decided 2026-12-14: option B (D1).** D4, D5 and D8 to D10
+decided 2026-12-15 (`docs/ARCHITECTURE.md` 4.1, 4.11 and 4.14); the owner is
+reconsidering D5 and the demand register of D9. D2, D3, D6 and D7 remain
+open (section 7, question 1). This
 document answers open question 1 in `docs/ARCHITECTURE.md` (section 4.1 and
 section 7). Facts were read from the cited sources on 2026-12-14. A claim
 marked **(unverified)** could not be confirmed at a primary source; check it
@@ -221,7 +222,7 @@ web-only app (3.3).
   key for blind indexes.
 - DEKs are stored wrapped in PostgreSQL. The wrapping key (KEK) for each
   tenant is a named key in the OpenBao Transit engine (`aes256-gcm96`) on
-  separate hosts. The app sends a wrapped DEK to Transit and gets the
+  a separate host. The app sends a wrapped DEK to Transit and gets the
   plaintext DEK back, cached in memory for a short TTL.
 - Every ciphertext carries an algorithm id and key version (crypto agility,
   `.claude/rules/post-quantum.md`), and binds tenant id, table, row id and
@@ -300,7 +301,7 @@ OpenCash runs its own.
 
 | Option | What it is | Admin without decrypt rights | PQ status | Fit |
 |---|---|---|---|---|
-| **OpenBao** (Linux Foundation fork of Vault, MPL-2.0) | Self-hosted on 3 separate Hetzner servers (Raft), Transit engine for wrap/unwrap | Policies deny `transit/decrypt` to operators; Shamir or HSM seal; quorum for root | v2.7.3 (2026-11-19): ML-DSA in Transit and PKI, PQ TLS listeners with `tls_key_exchange_preferences` including `X25519MLKEM768` ([OpenBao CHANGELOG](https://github.com/openbao/openbao/blob/main/CHANGELOG.md)). ML-KEM in Transit: the PQC roadmap says Transit "needs ML-KEM" ([OpenBao PQC RFC](https://openbao.org/community/rfcs/pqc/)); InfoQ reports ML-KEM in Transit in 2.7 ([InfoQ, 2026-11-06](https://infoq.com/news/2026/11/vault-fork-openbao-27)) but the changelog does not list it **(conflicting, treat as absent)** | **Recommended.** Licence fits an AGPL project; PKCS#11 seal available as a KMS plugin from 2.6.0 ([OpenBao PKCS#11 seal](https://openbao.org/docs/configuration/seal/pkcs11/)) |
+| **OpenBao** (Linux Foundation fork of Vault, MPL-2.0) | Self-hosted on one separate Hetzner server (owner, 2026-12-15), Transit engine for wrap/unwrap | Policies deny `transit/decrypt` to operators; Shamir or HSM seal; quorum for root | v2.7.3 (2026-11-19): ML-DSA in Transit and PKI, PQ TLS listeners with `tls_key_exchange_preferences` including `X25519MLKEM768` ([OpenBao CHANGELOG](https://github.com/openbao/openbao/blob/main/CHANGELOG.md)). ML-KEM in Transit: the PQC roadmap says Transit "needs ML-KEM" ([OpenBao PQC RFC](https://openbao.org/community/rfcs/pqc/)); InfoQ reports ML-KEM in Transit in 2.7 ([InfoQ, 2026-11-06](https://infoq.com/news/2026/11/vault-fork-openbao-27)) but the changelog does not list it **(conflicting, treat as absent)** | **Recommended.** Licence fits an AGPL project; PKCS#11 seal available as a KMS plugin from 2.6.0 ([OpenBao PKCS#11 seal](https://openbao.org/docs/configuration/seal/pkcs11/)) |
 | HashiCorp Vault | Same model | Same | Community v2.2.2 (latest tag on 2026-12-14). Transit ML-DSA (experimental in Enterprise 1.19), SLH-DSA in 1.20.1 ([HashiCorp blog](https://www.hashicorp.com/blog/nist-s-post-quantum-cryptography-standards-our-plans)) | Business Source License since 2023; HSM seal is Enterprise-only. No advantage here. |
 | Network HSM: Nitrokey NetHSM | Open-source HSM made in Germany | HSM roles separate admin from operator | ML-KEM/ML-DSA "via software updates" later, no version or date ([Nitrokey NetHSM](https://www.nitrokey.com/node/414)) **(not shipped as far as found)** | Good as OpenBao seal backend later; needs colocation or a host with the device. |
 | YubiHSM 2 | USB HSM | Same | No PQ found; Yubico's PQC beta is for YubiKey, not YubiHSM ([Yubico PQC beta](https://www.yubico.com/pqc-beta-program)) | Cheap seal backend; USB in a rented server is awkward. |
@@ -323,25 +324,21 @@ ML-DSA is needed for consent signatures and the audit log.
   denied `transit/decrypt` and `transit/export`, tenant keys created with
   `exportable=false`); *deployer* (CI pipeline and app hosts, no OpenBao
   login of their own).
-- **Root is a quorum (decided 2026-12-15):** OpenBao is initialised with
-  Shamir 2-of-3. Each share is encrypted to the OpenPGP key on a holder's
-  hardware token (`pgp_keys`). The holders are the key-service operator, a
-  bestuurslid of Stichting OpenHospi and a third trusted person; the
-  deployer holds none. The root token is revoked after setup and
-  regenerated only with a quorum, which is logged.
-- **Unsealing and availability:** with a Shamir seal "each node must be
-  unsealed with the required threshold of shares" after a restart
-  ([OpenBao seal concepts](https://openbao.org/docs/concepts/seal/)). A
-  3-node Raft cluster over the two Hetzner locations keeps serving while one
-  node restarts. Raft needs a majority, so losing two nodes, or the location
-  that holds two, stops the key service until one is back
-  ([OpenBao integrated storage](https://openbao.org/docs/internals/integrated-storage/)).
-  A written and rehearsed unseal runbook covers this (OWASP Secrets
-  Management Cheat Sheet §2.9).
+- **Root is a quorum:** the root token is revoked after setup and
+  regenerated only with a quorum of the unseal or recovery keys, which is
+  logged.
+- **Unsealing:** OpenBao runs on one server (owner, 2026-12-15) and is sealed
+  after every restart
+  ([OpenBao seal concepts](https://openbao.org/docs/concepts/seal/)). How it
+  unseals is open: two of three key holders by hand, or automatically with a
+  key on that server. By hand, the app waits for two people. Automatically,
+  whoever gets the server or its disk also gets the key. Either way there is
+  a written and rehearsed unseal runbook (OWASP Secrets Management Cheat
+  Sheet §2.9).
 - **ASVS 5.0 level 3 deviations:** 13.3.1 asks "a hardware-backed solution
   such as an HSM" and 13.3.3 asks that "all cryptographic operations are
-  performed using an isolated security module". Shamir is not
-  hardware-backed and the app caches plaintext DEKs. `docs/ARCHITECTURE.md`
+  performed using an isolated security module". Neither way of
+  unsealing is hardware-backed, and the app caches plaintext DEKs. `docs/ARCHITECTURE.md`
   section 6 records the rationale and the controls; #96 tracks the HSM route
   and Transit-direct encryption.
 - **The residual hole:** a key-service operator with root on the OpenBao
@@ -377,10 +374,10 @@ hosts.
 
 ```mermaid
 flowchart TB
-  subgraph Custodians["Unseal custodians (people, not the deployer)"]
-    S1["Shamir share 1..3\n(2-of-3 quorum)\non OpenPGP hardware tokens"]
+  subgraph Custodians["Unseal (open question)"]
+    S1["Unseal after a restart\n(open: 2 of 3 holders by hand,\nor a key on the server)"]
   end
-  subgraph KeyHosts["Key service: OpenBao cluster on 3 Hetzner servers in 2 locations\noperated by the key-service operator"]
+  subgraph KeyHosts["Key service: OpenBao on one separate Hetzner server\noperated by the key-service operator"]
     ROOT["OpenBao root key\n(sealed; HSM seal open, #96)"]
     KEK["Per-tenant KEK\ntransit key tenant-<id>\naes256-gcm96, exportable=false, rotated yearly"]
     SIG["Platform signing key\ntransit ml-dsa-65 (optionally + ECDSA P-384)\nconsent receipts, audit log"]
@@ -538,11 +535,11 @@ Adopt **option B** as the base design, with these parts:
 
 1. Per-tenant DEKs (ledger, documents, credentials, index HMAC) in
    PostgreSQL, wrapped by per-tenant non-exportable Transit KEKs in OpenBao
-   2.7.x on three separate Hetzner servers, TLS with X25519MLKEM768 between
+   2.7.x on one separate Hetzner server, TLS with X25519MLKEM768 between
    app and OpenBao.
 2. Three roles with separate people where staffing allows: platform admin
-   (metadata only), deployer, key-service operator. Shamir 2-of-3 unseal
-   keys on hardware tokens, none held by the deployer.
+   (metadata only), deployer, key-service operator. How OpenBao is
+   unsealed is open (D3).
 3. Break-glass that the key service enforces through the signed
    consent of the tenant's bestuur; visible access log for the vereniging.
 4. RLS, tenant-scoped queries and the metadata-only admin DB role as
@@ -579,8 +576,8 @@ Adopt **option B** as the base design, with these parts:
 - Metadata leaks: row counts, sizes, timestamps, plaintext amounts and
   structural fields, and blind-index equality. A DBA or a leaked dump shows
   amounts per account and commissie, without names or descriptions.
-- The key service stops when two of its three nodes are down, and every
-  restarted node waits for two share holders.
+- One OpenBao server is a single point of failure: while it is down or
+  sealed, the app reads and writes no encrypted field.
 - A legal order to OpenCash can be complied with technically.
 - Integration partners (Mollie, the aggregator, Congressus) hold their own
   copies of the data.
@@ -593,8 +590,8 @@ Adopt **option B** as the base design, with these parts:
 | # | Decision | Recommended answer |
 |---|---|---|
 | D1 | Is zero-knowledge a hard requirement for the whole ledger? | No. Option B, with zero-knowledge possible per field or attachment later. |
-| D2 | Who holds which role? The deployer and the key-service operator must be different people for the admin guarantee to hold against insiders. Who are the unseal custodians? | Decided 2026-12-15: three holders, the key-service operator, a bestuurslid of Stichting OpenHospi and a third trusted person; the deployer holds no share. Publish the role split. |
-| D3 | Seal backend: Shamir now, HSM (Nitrokey NetHSM or an EU cloud HSM) later? | Decided 2026-12-15: Shamir 2-of-3, each share encrypted to a hardware OpenPGP token, on a 3-node Raft cluster over two locations. The ASVS 5.0 13.3.1 and 13.3.3 level 3 deviations are recorded; the HSM route and its cost are open (#96). |
+| D2 | Who holds which role? The deployer and the key-service operator must be different people for the admin guarantee to hold against insiders. Who are the unseal custodians? | Open, with D3. If holders unseal by hand: three holders, and the deployer holds no share. Publish the role split. |
+| D3 | How is OpenBao unsealed: two of three holders by hand, or automatically with a key on the server? An HSM (Nitrokey NetHSM or an EU cloud HSM) later? | Open with the owner. Decided 2026-12-15: one OpenBao server. The ASVS 5.0 13.3.1 and 13.3.3 level 3 deviations are recorded; the HSM route and its cost are in #96. |
 | D4 | Which fields are encrypted, which stay plaintext for indexing? Are amounts encrypted? | Decided 2026-12-15: encrypted are descriptions and memo text, counterparty names, IBANs, every person field, documents and integration credentials. Blind indexes only on IBAN, invoice number and member number. Plaintext are amounts (`bigint` cents, so the database checks the balance), dates, financial year, account and commissie ids, status and tenant id. |
 | D5 | Break-glass rules: who may approve (one or two board members), maximum duration, scopes, notification. | Decided 2026-12-15: two bestuursleden; one only for a narrow scope when the statuten let a bestuurder act alone (BW 2:45 lid 2); the whole ledger always two. A fresh passkey assertion over the consent hash, read-only, at most 72 hours, revocable by any bestuurslid, the bestuur and kascommissie notified. One bestuurslid: one approval plus 24 hours. |
 | D6 | Admin dashboard detail: per-tenant counts and last-active dates, or only aggregates? | Per-tenant health and counts, no amounts; document it in the privacy statement. |

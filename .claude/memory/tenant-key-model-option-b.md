@@ -9,7 +9,7 @@ metadata:
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 OpenCash is **not** zero-knowledge. Each vereniging gets its own AES-256 data
-keys (envelope encryption), wrapped by OpenBao on separate Hetzner hosts. The
+keys (envelope encryption), wrapped by OpenBao on a separate Hetzner host. The
 app runtime may unwrap them; the admin dashboard and operators hold no decrypt
 right. There is no recovery key per vereniging (owner, 2026-12-15).
 
@@ -20,7 +20,7 @@ tokens, PSD2 sync, Congressus), and a lost key under zero-knowledge breaks the
 7-year bewaarplicht (AWR art. 52, BW 2:10) while student boards change yearly.
 
 **How to apply:** design key handling, integrations and the admin dashboard on
-this model. Still open: the HSM route (#96), the admin dashboard detail and
+this model. Still open: how OpenBao unseals, the HSM route (#96), the admin dashboard detail and
 confidential computing (`docs/ARCHITECTURE.md` section 7, question 1). Never
-decide them in code. Related: [[encryption-scope]], [[openbao-custody]],
+decide them in code. Related: [[encryption-scope]], [[openbao-single-server]],
 [[break-glass-rules]], [[admin-never-reads-ledger]], [[post-quantum-required]].

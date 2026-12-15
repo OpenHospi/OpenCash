@@ -17,6 +17,9 @@ asks otherwise (art. 5 lid 7); otherwise it is told before processing. An
 ML-DSA-signed register is readable only by the stichting bestuur. A legal
 hold on a tenant blocks deletion and key destruction.
 
+The owner is reconsidering the register (2026-12-15); see
+`docs/ARCHITECTURE.md` section 7, question 1.
+
 **Why:** owner, 2026-12-15; Sv 126ni and Regulation (EU) 2023/1543 art. 10
 and 11 order data kept.
 
