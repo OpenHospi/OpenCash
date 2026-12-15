@@ -1,0 +1,404 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use app::models::{Commissie, Grant, LedgerPolicy, Role, RoleKind, User, UserId, Vereniging, VerenigingId};
+use laravel::auth::Authorizable;
+use laravel::config::database::{ConnectionConfig, Source};
+use laravel::db::{self, DatabaseManager};
+use laravel::model::{create, update};
+use laravel::testing::prelude::*;
+use laravel::time::civil::{Date, date};
+
+const ALV: Date = date(2026, 10, 1);
+
+/// Creates a vereniging through the console command and returns its penningmeester.
+async fn vereniging(app: &Application, name: &str) -> laravel::Result<(VerenigingId, User)> {
+    app.command_args(["vereniging:create", name, "Pen", "pen@example.test"])
+        .await
+        .assert_successful();
+    let id = db::query!("SELECT last_value FROM verenigingen_id_seq")
+        .scalar::<VerenigingId>()
+        .await?
+        .expect("a sequence has a value");
+    let user = id.scope(async || User::query().first_or_fail().await).await?;
+
+    Ok((id, user))
+}
+
+async fn member(name: &str) -> laravel::Result<User> {
+    create!(User {
+        name,
+        email: format!("{name}@example.test")
+    })
+    .await
+}
+
+async fn count(table: &str) -> laravel::Result<u64> {
+    db::table(table).count().await
+}
+
+fn assert_forbidden<T: std::fmt::Debug>(result: laravel::Result<T>) {
+    assert_eq!(result.unwrap_err().status(), 403);
+}
+
+#[laravel::test]
+async fn the_command_creates_a_vereniging_with_its_penningmeester(app: Application) -> laravel::Result<()> {
+    let (id, pen) = vereniging(&app, "Synthetica").await?;
+
+    id.scope(async || {
+        assert_eq!(Vereniging::find_or_fail(id).await?.name, "Synthetica");
+        assert_eq!(pen.email, "pen@example.test");
+        let role = pen.vereniging_role().await?.expect("a role");
+        assert_eq!(role.kind, RoleKind::Penningmeester);
+        assert!(pen.can(LedgerPolicy::book, ()).await?);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let commissie_b = b.scope(async || create!(Commissie { name: "Feest" }).await).await?;
+
+    a.scope(async || {
+        assert!(Vereniging::find(b).await?.is_none());
+        assert!(User::find(pen_b.id).await?.is_none());
+        assert!(Commissie::find(commissie_b.id).await?.is_none());
+        assert_eq!(update!(User::query() { name: "Changed" }).await?, 1);
+        assert_eq!(Commissie::query().delete().await?, 0);
+        assert!(pen_b.vereniging_role().await?.is_none());
+        assert_forbidden(Role::grant(&pen_b, pen_b.id, Grant::Bestuur).await);
+
+        Ok(())
+    })
+    .await?;
+    let smuggled = a
+        .scope(async || {
+            create!(Commissie {
+                name: "X",
+                vereniging_id: b
+            })
+            .await
+        })
+        .await;
+    assert!(smuggled.unwrap_err().to_string().contains("row-level security"));
+
+    b.scope(async || {
+        assert_eq!(User::find_or_fail(pen_b.id).await?.name, "Pen");
+        assert_eq!(count("commissies").await?, 1);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_role_cannot_point_into_another_vereniging(app: Application) -> laravel::Result<()> {
+    let (a, pen_a) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let commissie_b = b.scope(async || create!(Commissie { name: "Feest" }).await).await?;
+
+    for (user, grant) in [
+        (pen_b.id, Grant::Bestuur),
+        (pen_a.id, Grant::Commissielid(commissie_b.id)),
+    ] {
+        let granted = a.scope(async || Role::grant(&pen_a, user, grant).await).await;
+        assert!(db::is_foreign_key_violation(&granted.unwrap_err()));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn without_a_vereniging_every_tenant_table_is_empty(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || create!(Commissie { name: "Feest" }).await).await?;
+
+    for table in ["verenigingen", "users", "commissies", "roles"] {
+        assert_eq!(count(table).await?, 0, "{table}");
+    }
+    assert_eq!(update!(User::query() { name: "Changed" }).await?, 0);
+    assert!(member("nobody").await.is_err());
+    assert!(a.scope(async || User::find(pen.id).await).await?.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_nested_scope_gives_the_outer_one_its_vereniging_back(app: Application) -> laravel::Result<()> {
+    let (a, pen_a) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+
+    a.scope(async || {
+        assert_eq!(
+            b.scope(async || User::query().first_or_fail().await).await?.id,
+            pen_b.id
+        );
+        assert_eq!(User::query().first_or_fail().await?.id, pen_a.id);
+        assert!(b.scope(async || User::find_or_fail(pen_a.id).await).await.is_err());
+        assert_eq!(User::query().first_or_fail().await?.id, pen_a.id);
+
+        Ok(())
+    })
+    .await
+}
+
+#[db::seeder]
+async fn two_verenigingen() -> laravel::Result<()> {
+    for id in [1, 2] {
+        db::transaction(async |_| {
+            let id = id.to_string();
+            db::query!("SELECT set_config('opencash.vereniging_id', {id}, true)")
+                .statement()
+                .await?;
+            db::query!("INSERT INTO verenigingen (id, name) VALUES (current_vereniging(), 'V')")
+                .insert()
+                .await?;
+            member("pen").await
+        })
+        .await?;
+    }
+
+    Ok(())
+}
+
+fn with_committed_rows() -> Application {
+    app::testing::configure().seed_once(two_verenigingen).create()
+}
+
+/// Returns the credentials and the rest of the URL of the database this test borrowed.
+async fn borrowed_database(app: &Application) -> laravel::Result<(String, String)> {
+    let Source::Url(url) = &app.config().database.connections["postgres"].source else {
+        panic!("DATABASE_URL is a URL");
+    };
+    let name = db::query!("SELECT current_database()::text").scalar::<String>().await?;
+    let name = name.expect("a connection has a database");
+    let (credentials, rest) = url.trim_start_matches("postgres://").split_once('@').expect("a user");
+    let (server, path) = rest.split_once('/').expect("a database");
+    let options = path.find('?').map_or("", |at| &path[at..]);
+
+    Ok((credentials.to_owned(), format!("{server}/{name}{options}")))
+}
+
+/// The other tests run in one open transaction; this one commits on a real pool of one.
+#[laravel::test(app = with_committed_rows)]
+async fn a_pooled_connection_forgets_the_vereniging(app: Application) -> laravel::Result<()> {
+    let (credentials, database) = borrowed_database(&app).await?;
+    let pooled = app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("DATABASE_URL", format!("postgres://{credentials}@{database}")),
+            ("DB_MAX_CONNECTIONS", "1".to_owned()),
+        ])
+        .create();
+
+    pooled
+        .scope(async || {
+            let backend = async || db::query!("SELECT pg_backend_pid()").scalar::<i32>().await;
+            let names = async || User::query().pluck(User::vereniging_id).await;
+            let first = backend().await?;
+            let [a, b]: [VerenigingId; 2] = ["1", "2"].map(|id| serde_json::from_str(id).expect("an id"));
+
+            assert_eq!(a.scope(names).await?, [a]);
+            assert_eq!(names().await?, []);
+            assert_eq!(b.scope(names).await?, [b]);
+            assert_eq!(names().await?, []);
+            let failed = a.scope(async || Err::<(), _>(laravel::abort(500))).await;
+            assert!(failed.is_err());
+            assert_eq!(names().await?, []);
+            assert_eq!(backend().await?, first, "the pool reused its one connection");
+
+            Ok(())
+        })
+        .await
+}
+
+#[laravel::test]
+async fn every_table_is_a_framework_table_or_forces_row_level_security(_app: Application) -> laravel::Result<()> {
+    let open = db::query!(
+        "SELECT c.relname::text FROM pg_class c
+         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+           AND NOT (c.relrowsecurity AND c.relforcerowsecurity
+                    AND EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid))
+         ORDER BY 1"
+    )
+    .select_as::<String>()
+    .await?;
+
+    assert_eq!(
+        open,
+        [
+            "cache",
+            "cache_locks",
+            "failed_jobs",
+            "job_batch_jobs",
+            "job_batches",
+            "jobs",
+            "migrations",
+            "refreshed_database",
+            "sessions",
+        ]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> {
+    let (_, database) = borrowed_database(&app).await?;
+    let admin = app
+        .resolve::<DatabaseManager>()
+        .await
+        .connect(ConnectionConfig::new(format!("postgres://opencash_admin@{database}")))?;
+    for table in ["verenigingen", "users", "commissies", "roles"] {
+        let refused = admin.table(table).count().await.unwrap_err();
+        assert!(refused.to_string().contains("permission denied"), "{refused}");
+    }
+
+    let granted = db::query!(
+        "SELECT c.relname::text FROM pg_class c
+         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+           AND (has_table_privilege('opencash_admin', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+                OR has_any_column_privilege('opencash_admin', c.oid, 'SELECT, INSERT, UPDATE'))"
+    )
+    .select_as::<String>()
+    .await?;
+    assert_eq!(granted, Vec::<String>::new());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_bestuur_gives_roles(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let feest = create!(Commissie { name: "Feest" }).await?.id;
+        let bestuurslid = member("bestuurslid").await?;
+        Role::grant(&pen, bestuurslid.id, Grant::Bestuur).await?;
+        let newcomer = member("newcomer").await?;
+
+        for (name, grant) in [
+            ("kascommissie", Grant::Kascommissie { appointed_on: ALV }),
+            ("commissiepenningmeester", Grant::CommissiePenningmeester(feest)),
+            ("commissielid", Grant::Commissielid(feest)),
+        ] {
+            let holder = member(name).await?;
+            Role::grant(&bestuurslid, holder.id, grant).await?;
+            assert_forbidden(Role::grant(&holder, newcomer.id, Grant::Commissielid(feest)).await);
+            assert_forbidden(Role::propose_penningmeester(&holder, bestuurslid.id).await);
+            assert_forbidden(Role::set_may_book(&holder, bestuurslid.id, true).await);
+        }
+        assert_forbidden(Role::grant(&newcomer, newcomer.id, Grant::Bestuur).await);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn the_bestuur_and_the_kascommissie_read_everything(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let feest = create!(Commissie { name: "Feest" }).await?.id;
+        for (name, grant, reads) in [
+            ("bestuurslid", Grant::Bestuur, true),
+            ("kascommissie", Grant::Kascommissie { appointed_on: ALV }, true),
+            ("commissiepenningmeester", Grant::CommissiePenningmeester(feest), false),
+            ("commissielid", Grant::Commissielid(feest), false),
+        ] {
+            let holder = member(name).await?;
+            let role = Role::grant(&pen, holder.id, grant).await?;
+            assert_eq!(holder.can(LedgerPolicy::view, ()).await?, reads, "{name}");
+            assert!(!holder.can(LedgerPolicy::book, ()).await?, "{name}");
+            assert_eq!(role.appointed_on.is_some(), role.kind == RoleKind::Kascommissie);
+        }
+        assert!(pen.can(LedgerPolicy::view, ()).await?);
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: BW 2:48 lid 2: the members of the kascommissie "geen deel van het bestuur mogen uitmaken".
+#[laravel::test]
+async fn a_bestuurslid_cannot_join_the_kascommissie(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let kascommissie = Grant::Kascommissie { appointed_on: ALV };
+    let (bestuurslid, controller) = a
+        .scope(async || {
+            let (one, two) = (member("one").await?, member("two").await?);
+            Role::grant(&pen, one.id, Grant::Bestuur).await?;
+            Role::grant(&pen, two.id, kascommissie).await?;
+
+            Ok((one.id, two.id))
+        })
+        .await?;
+
+    for (user, grant) in [
+        (pen.id, kascommissie),
+        (bestuurslid, kascommissie),
+        (controller, Grant::Bestuur),
+    ] {
+        let granted = a.scope(async || Role::grant(&pen, user, grant).await).await;
+        assert!(db::is_unique_violation(&granted.unwrap_err()));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn who_may_book_decides_who_else_may(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let (one, two) = (member("one").await?, member("two").await?);
+        Role::grant(&pen, one.id, Grant::Bestuur).await?;
+        Role::grant(&pen, two.id, Grant::Kascommissie { appointed_on: ALV }).await?;
+
+        assert_forbidden(Role::set_may_book(&one, one.id, true).await);
+        assert_eq!(Role::set_may_book(&pen, two.id, true).await.unwrap_err().status(), 404);
+        Role::set_may_book(&pen, one.id, true).await?;
+        assert!(one.can(LedgerPolicy::book, ()).await?);
+        Role::set_may_book(&pen, one.id, false).await?;
+        assert!(!one.can(LedgerPolicy::book, ()).await?);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_second_bestuurslid_confirms_a_new_penningmeester(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let (one, two) = (member("one").await?, member("two").await?);
+        Role::grant(&pen, one.id, Grant::Bestuur).await?;
+        Role::grant(&pen, two.id, Grant::Bestuur).await?;
+        let confirm = async |actor: &User, user: UserId| {
+            Role::confirm_penningmeester(actor, user)
+                .await
+                .map_err(|error| error.status())
+        };
+
+        assert_eq!(confirm(&pen, one.id).await.unwrap_err(), 404, "nobody proposed yet");
+        Role::propose_penningmeester(&two, one.id).await?;
+        assert!(!one.can(LedgerPolicy::book, ()).await?, "a proposal gives no right");
+        assert_eq!(
+            confirm(&two, one.id).await.unwrap_err(),
+            404,
+            "the proposer is not a second"
+        );
+        assert!(confirm(&pen, one.id).await.is_ok());
+        let role = one.vereniging_role().await?.expect("a role");
+        assert_eq!((role.kind, role.may_book), (RoleKind::Penningmeester, true));
+
+        Ok(())
+    })
+    .await
+}

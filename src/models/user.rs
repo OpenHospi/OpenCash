@@ -1,41 +1,40 @@
-// SPDX-FileCopyrightText: Laravel Holdings Inc.
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only AND MIT
+// SPDX-License-Identifier: AGPL-3.0-only
 
-use laravel::auth::{Authenticatable, RememberToken};
-use laravel::hash::PasswordHash;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
-use laravel::time::Timestamp;
+use laravel::auth::Authorizable;
+use laravel::model::model;
 
-#[model]
-#[derive(Authenticatable)]
-pub struct User {
-    pub id: u64,
-    pub name: String,
-    pub email: String,
-    pub email_verified_at: Option<Timestamp>,
-    #[serde(skip)]
-    pub password: PasswordHash,
-    #[serde(skip)]
-    pub remember_token: Option<RememberToken>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
+use crate::models::{Role, VerenigingId};
+
+super::id! {
+    /// Identifies a user.
+    UserId
 }
 
-#[factory(User)]
-pub struct UserFactory;
+/// A person's account in one vereniging.
+#[model]
+pub struct User {
+    pub id: UserId,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub name: String,
+    pub email: String,
+}
 
-impl UserFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<User> {
-        create!(User {
-            name: fake.name(),
-            email: fake.unique().email(),
-            email_verified_at: laravel::now(),
-            password: "password",
-        })
-    }
+impl Authorizable for User {}
 
-    pub fn unverified(self) -> Self {
-        self.state(|user, _| user.email_verified_at(None::<Timestamp>))
+impl User {
+    /// Returns the role the user holds in the whole vereniging, outside any commissie.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn vereniging_role(&self) -> laravel::Result<Option<Role>> {
+        Role::query()
+            .filter(Role::vereniging_id.eq(self.vereniging_id))
+            .filter(Role::user_id.eq(self.id))
+            .filter(Role::commissie_id.is_null())
+            .first()
+            .await
     }
 }
