@@ -1,6 +1,6 @@
 ---
 name: justice-demands-and-legal-hold
-description: Every justice demand is checked first and only what is compelled is given; no notice to the vereniging for a Dutch Sv 126nc to 126ni demand; a person starts every deletion and never during a preservation order; the software builds nothing for demands (owner 2026-12-15)
+description: Every demand is checked first and only what is compelled is given; bookkeeping data only with a rechter-commissaris authorisation (Sv 126ng); no notice for Sv 126n, 126na, 126nc to 126ni; the Belastingdienst under AWR art. 48 is told to the vereniging first; one fixed sentence about deletion for all; the software builds nothing (owner 2026-12-15)
 metadata:
   type: project
 ---
@@ -11,15 +11,25 @@ metadata:
 The bestuur of the stichting handles every demand with a one-page procedure
 (#117): check form, legal
 basis, rechter-commissaris authorisation and scope, then give only what is
-compelled, and decrypt only under an order that compels it. A Dutch demand
-under Sv 126nc to 126ni is kept secret from the vereniging (Sv 126bb lid 5);
+compelled, and decrypt only under a written order that names its basis.
+OpenCash counts as a communication service (Sv 138g), so bookkeeping data
+needs the rechter-commissaris (Sv 126ng lid 2 and 4), and so does data on
+religion, politics or health (126nf). A Dutch demand under Sv 126n, 126na
+or 126nc to 126ni is kept secret from the vereniging (Sv 126bb lid 5);
 under Regulation (EU) 2023/1543 the vereniging is told unless the authority
-asks otherwise (art. 5 lid 7); otherwise it is told before processing. The
+asks otherwise (art. 5 lid 7); otherwise it is told before processing. A
+tax inspector may demand the books from OpenCash (AWR art. 48): OpenCash
+tells the vereniging first and asks it to hand over the export. Every
+vereniging reads the same sentence on delayed deletion in the
+verwerkersovereenkomst (art. 14 lid 4), and an asking vereniging gets only
+"Jullie verzoek is ontvangen. Jullie krijgen bericht zodra het verwijderen
+klaar is." No 24-hour duty: OpenCash serves only the Netherlands
+(Directive (EU) 2023/1544 art. 1 lid 5). The
 software holds no register of demands. A
 person starts every deletion of a tenant, and not while a preservation order
 runs.
 
-**Why:** owner, 2026-12-15; Sv 126ni and Regulation (EU) 2023/1543 art. 10
+**Why:** owner, 2026-12-15; the legal answers on #118; Sv 126ni and Regulation (EU) 2023/1543 art. 10
 and 11 order data kept.
 
 **How to apply:** `docs/ARCHITECTURE.md` 4.11 and 4.14. Build nothing for
