@@ -17,8 +17,8 @@ shows metadata only and must never be able to read a tenant's bookkeeping.**
 `docs/research/tenant-data-protection.md`): per-vereniging AES-256 data keys,
 wrapped by a self-hosted OpenBao on its own host. The app runtime may
 unwrap them; the admin dashboard and operators hold no decrypt right.
-Break-glass needs signed consent of the bestuur, is time-boxed and scoped,
-and is visible to the vereniging.
+The OpenCash team has no support access to a tenant's books (owner,
+2026-12-15).
 
 ## Isolation inside the application
 
@@ -49,22 +49,14 @@ and is visible to the vereniging.
   test asserts it.
 - **Admin code never decrypts tenant data** and holds no right on the key
   material. It reads no ledger table, through no view, export or backdoor.
-- **Break-glass support access** (owner, 2026-12-15; `docs/ARCHITECTURE.md`
-  4.1) needs the consent of two bestuursleden. One is enough only for one
-  document, one commissie or one boekjaar, and only when the bestuur
-  recorded that its statuten let one bestuurder act alone (BW 2:45 lid 2);
-  the whole ledger always takes two (ASVS 5.0 2.3.5). With a single
-  bestuurslid: one approval plus a 24-hour wait and a notice to the role
-  address. Each approval is a fresh passkey assertion with user
-  verification over the hash of the consent record (ASVS 5.0 7.5.3); the
-  broker's receipt is ML-DSA. Access is read-only, lasts at most 72 hours,
-  can be revoked by any bestuurslid, notifies the bestuur and the
-  kascommissie, and shows in an access log in the vereniging's settings. No
-  standing support access, and no consent assumed.
-- **A justice demand** is handled by the stichting's legal contact
-  (`docs/ARCHITECTURE.md` 4.14), never by support or admin code. The
-  technical route for an order that compels decryption is not designed;
-  build none.
+- **No support access, no break-glass** (owner, 2026-12-15;
+  `docs/ARCHITECTURE.md` 4.1). The OpenCash team has no path into a tenant's
+  bookkeeping, not even temporary or with consent. For support the
+  penningmeester shares their own screen. Never build an impersonation,
+  "view as" or support-token feature.
+- **A justice demand** is handled by the bestuur of the stichting
+  (`docs/ARCHITECTURE.md` 4.14). The software has only the legal hold; build
+  no decrypt function for a demand.
 
 ## Envelope encryption
 
@@ -93,8 +85,11 @@ and is visible to the vereniging.
   while nobody is signed in; that is why the model is not zero-knowledge.
 - **A legal hold** on a tenant blocks every deletion of its data and the
   destruction of its key (`docs/ARCHITECTURE.md` 4.11).
-- No recovery key per vereniging exists. How OpenBao is
-  unsealed, and the HSM route, are open (#96): never decide them in code.
+- No recovery key per vereniging exists.
+- OpenBao unseals itself with a static key held only on its own server. That
+  key never goes into a backup, a repository, a CI secret or the app's
+  environment. Whoever has root on that server can reach the keys: a recorded
+  deviation from ASVS 5.0 13.3.1 and 13.3.3 at level 3.
 
 ## Never
 

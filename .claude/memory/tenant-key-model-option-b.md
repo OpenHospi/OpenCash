@@ -1,6 +1,6 @@
 ---
 name: tenant-key-model-option-b
-description: Tenant data protection is option B, not zero-knowledge - per-vereniging AES-256 data keys wrapped by a self-hosted OpenBao key service the app can use and admins cannot; break-glass only with board consent (owner 2026-12-14)
+description: Tenant data protection is option B, not zero-knowledge - per-vereniging AES-256 data keys wrapped by a self-hosted OpenBao key service the app can use and admins cannot (owner 2026-12-14)
 metadata:
   type: project
 ---
@@ -20,7 +20,7 @@ tokens, PSD2 sync, Congressus), and a lost key under zero-knowledge breaks the
 7-year bewaarplicht (AWR art. 52, BW 2:10) while student boards change yearly.
 
 **How to apply:** design key handling, integrations and the admin dashboard on
-this model. Still open: how OpenBao unseals, the HSM route (#96), the admin dashboard detail and
+this model. Still open: the admin dashboard detail and
 confidential computing (`docs/ARCHITECTURE.md` section 7, question 1). Never
 decide them in code. Related: [[encryption-scope]], [[openbao-single-server]],
-[[break-glass-rules]], [[admin-never-reads-ledger]], [[post-quantum-required]].
+[[no-support-access]], [[admin-never-reads-ledger]], [[post-quantum-required]].

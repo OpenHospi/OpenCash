@@ -22,6 +22,6 @@ OpenCash keeps nothing for a vereniging that leaves.
 
 **How to apply:** a backup holds the encrypted fields only as ciphertext under the
 per-vereniging keys ([[tenant-key-model-option-b]]); the backup keys are not
-the tenant keys. A scheduled job tests a restore every month and a person
-rehearses one every quarter (owner, 2026-12-15). Related:
+the tenant keys. A scheduled job tests a restore every month and
+alerts on failure (owner, 2026-12-15). Related:
 [[hosting-hetzner-eu]].

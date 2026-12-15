@@ -143,15 +143,15 @@ boundary with its tamper-evident audit log (owner, 2026-12-14). Read it from the
 - **A05 Injection:** bound parameters only, React escaping, no
   `dangerouslySetInnerHTML`, CSV and export cells neutralised against
   formula injection.
-- **A06 Insecure Design:** posted entries immutable, break-glass with
-  consent, webhooks verified by fetching from the provider.
+- **A06 Insecure Design:** posted entries immutable, no support access
+  to a tenant's books, webhooks verified by fetching from the provider.
 - **A07 Authentication Failures:** the issuer and passkey sign-in as above,
   no e-mail login, a second factor for full-ledger roles.
 - **A08 Software or Data Integrity Failures:** CSRF protection on every
   state-changing request (`csrf.md` in the bundled docs); signed audit log;
   uploads parsed, never executed.
 - **A09 Security Logging and Alerting Failures:** failed sign-ins, refused
-  authorisation, break-glass use and admin actions logged, without personal
+  authorisation and admin actions logged, without personal
   or ledger data.
 - **A10 Mishandling of Exceptional Conditions:** fail closed; no stack trace
   or SQL in a response.

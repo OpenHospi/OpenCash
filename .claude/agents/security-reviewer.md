@@ -61,9 +61,8 @@ Review priority (report in this order):
 2. **The admin boundary.** No admin or platform code path selects from a
    ledger, document or key table, calls a decrypt function or reaches a
    tenant key; the admin database user's grants are metadata only and a test
-   asserts them; break-glass requires consent signed as `docs/ARCHITECTURE.md` 4.1
-   says (two board members, one only for a narrow scope), is read-only,
-   time-limited and logged.
+   asserts them; no support or break-glass path
+   exists at all (`docs/ARCHITECTURE.md` 4.1).
 3. **Encryption and keys (ASVS V11, V13, V14).** AES-256-GCM with a unique
    nonce per encryption and the tenant and record bound as associated data;
    one key per tenant; keys never in source, logs or responses; decrypt
@@ -104,8 +103,8 @@ For each finding give the severity (blocker, should-fix, nit), file:line,
 the citation it violates, the attack or leak in one sentence, and the
 concrete fix with the negative test that would prove it. End with a
 verdict: APPROVE, or REQUEST-CHANGES with the blocker list. Never propose
-weakening a test. The key custodians, the encrypted
-field list and the break-glass rules are in `docs/ARCHITECTURE.md` 4.1;
+weakening a test. The key service and the encrypted
+field list are in `docs/ARCHITECTURE.md` 4.1;
 where the design is still open, say so and assume the narrower access.
 
 ## En-route findings are never dropped

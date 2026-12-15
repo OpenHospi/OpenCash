@@ -70,19 +70,16 @@ flowchart LR
 ### 4.1 Admin zonder toegang tot boekhoudingen
 - Het admin-dashboard is een **aparte app/rol met een eigen DB-gebruiker**. Die gebruiker heeft alleen `SELECT` op metadata-tabellen of views en `INSERT` op de tabellen met beoordelingsbesluiten en het admin-auditlog, geen rechten op boekhoud-, document- of sleuteltabellen. De applicatierol voert een besluit door in de status van de tenant.
 - Boekhouddata wordt **per tenant versleuteld (envelope encryption)**. De sleutels staan in een sleutelbeheerder waar de admin-app geen rechten op heeft.
-- Supporttoegang alleen via **"break-glass"** (eigenaar, 2026-12-15):
-  - **Wie stemt toe:** standaard twee bestuursleden. Eén is genoeg voor een smalle toegang (één document, één commissie of één boekjaar), en alleen als het bestuur heeft vastgelegd dat een bestuurder volgens de statuten alleen mag handelen (BW 2:45 lid 2). De hele boekhouding vraagt altijd twee (ASVS 5.0 2.3.5). Voorzitter en penningmeester hebben hier geen voorrang (4.5).
-  - **Waarmee:** een nieuwe passkey-handtekening met gebruikersverificatie over de hash van het toestemmingsrecord (vereniging, bereik, einddatum, supportmedewerker, aanvraag) (ASVS 5.0 7.5.3). De sleuteldienst controleert die en geeft een bewijs met een ML-DSA-handtekening.
-  - **Grenzen:** alleen lezen, hoogstens 72 uur, en elk bestuurslid kan de toegang eerder intrekken. Het bestuur en de kascommissie krijgen een melding, en de vereniging ziet in haar instellingen wie wat wanneer las.
-  - **Een vereniging met één bestuurslid:** één toestemming plus 24 uur wachttijd, met een melding aan het rol-adres (4.3).
+- **Geen toegang voor support (eigenaar, 2026-12-15).** Het OpenCash-team heeft in de software geen enkele weg naar de boekhouding van een vereniging, ook niet tijdelijk of met toestemming. Voor hulp deelt de penningmeester het eigen scherm.
 - **Besloten (2026-12-14): optie B, geen zero-knowledge.** Per vereniging eigen AES-256-sleutels, ingepakt door een eigen sleuteldienst (OpenBao op een eigen Hetzner-server, los van de app). De app kan ze gebruiken, admins niet. Onderbouwing: `docs/research/tenant-data-protection.md`.
 - Zero-knowledge is overwogen en afgewezen: achtergrondtaken (Mollie-webhooks, de Congressus-sync) moeten data schrijven terwijl niemand is ingelogd.
 - **Wat versleuteld is (eigenaar, 2026-12-15).** Onder de sleutels van de vereniging: omschrijvingen en memoteksten, namen van tegenpartijen, IBAN's, elk veld over een persoon, documenten, en de geheimen van koppelingen (OIDC client secret, API-sleutel van Congressus, tokens van Mollie). Een blinde index bestaat alleen voor exact zoeken op IBAN, factuurnummer en lidnummer. Leesbaar in de database blijven: bedragen (`bigint` in centen, zodat de database de balans van een boeking controleert), datums, boekjaar, id's van rekeningen en commissies, status en tenant-id.
 - **De sleuteldienst (eigenaar, 2026-12-15).**
-  - OpenBao draait op één server, los van de servers van de app. Staat die stil, dan kan de app geen versleutelde velden lezen of schrijven tot hij terug is.
-  - Na een herstart moet OpenBao ontgrendeld worden ([OpenBao, Seal/Unseal](https://openbao.org/docs/concepts/seal/)). Hoe, is nog open (7, vraag 1): twee van de drie sleutelhouders doen het met de hand, of het gaat automatisch met een sleutel op die server.
-  - Er komt een geschreven en geoefend draaiboek voor het ontgrendelen en het terugzetten (OWASP Secrets Management Cheat Sheet §2.9; #96).
-  - De afwijkingen van ASVS 5.0 niveau 3 staan in 6; de route met een HSM staat open in #96.
+  - OpenBao draait op één kleine server, los van de servers van de app. Na een herstart ontgrendelt hij zichzelf met een vaste sleutel die alleen op die server staat ([OpenBao, static seal](https://openbao.org/docs/configuration/seal/static/)). Staat de server stil, dan kan de app geen versleutelde velden lezen of schrijven.
+  - Twee mensen, de eigenaar en één ander, bewaren een offline kopie van die sleutel. Alleen zij hebben root op de server.
+  - Elke dag gaat een versleutelde snapshot van OpenBao naar de back-ups. De ontgrendelsleutel gaat nooit in een back-up.
+  - Er komt een draaiboek voor het terugzetten (OWASP Secrets Management Cheat Sheet §2.9; #96).
+  - **Restrisico:** wie root heeft op die server, kan bij de sleutels. Tegen die twee mensen beschermt de versleuteling dus niet. Dit is een vastgelegde afwijking van ASVS 5.0 niveau 3 (6).
 - **Geen herstelsleutel per vereniging (eigenaar, 2026-12-15).** Een nieuw bestuur krijgt toegang via 4.3 en de vereniging heeft de export (4.11). Post-quantum HPKE is bovendien nog een concept (`draft-ietf-hpke-pq-05`).
 
 ### 4.2 Post-quantum
@@ -99,7 +96,7 @@ flowchart LR
 
 - **Aanmelden met controle achteraf (eigenaar, 2026-12-14).** Een nieuwe vereniging begint meteen; wat derden bereikt, wacht op een mens van het OpenCash-team. Het grootste risico van een gratis aanmelding is misbruik van uitnodigingsmail (spam of phishing vanaf het OpenCash-domein) en het claimen van het KvK-nummer van een echte vereniging (het handelsregister is openbaar, Handelsregisterwet 2007 art. 21). Inloggen gaat via de OIDC-uitgever van de vereniging of een passkey, zonder wachtwoorden, en er is geen openbare inhoud, dus een volledige wachtkamer is niet nodig (OWASP Business Logic Security Cheat Sheet, "Protect Abuse-friendly Features"; ASVS 5.0 2.4.1).
   - **Statussen:** `pending`, `active`, `rejected`, `suspended`. De server handhaaft ze, nooit alleen de UI (ASVS 5.0 8.3.1).
-  - **In afwachting (`pending`)** werkt alles intern: boekjaar, rekeningschema, commissies en budgetten, bankimport, boeken en rapporten, plus één uitnodiging voor een tweede bestuurslid en 50 MB opslag. Andere uitnodigingen en e-mail, de koppelingen met Mollie en de Congressus-API, en het gewone quotum gaan open na goedkeuring.
+  - **In afwachting (`pending`)** werkt alles intern: boekjaar, rekeningschema, commissies en budgetten, bankimport, boeken en rapporten, plus één uitnodiging voor een tweede bestuurslid en een klein opslagquotum. Andere uitnodigingen en e-mail, de koppelingen met Mollie en de Congressus-API, en het gewone quotum gaan open na goedkeuring.
   - **Snelle route (eigenaar, 2026-12-15):** een aanmelding waarvan de KvK-check slaagt, de naam geen andere rechtsvorm noemt (Stichting, B.V., N.V., Coöperatie), het nummer nog niet in gebruik is, de daglimiet niet bereikt is, en de aanvrager inlogt via de Congressus-uitgever van de vereniging, komt vooraan in de wachtrij van de controle. Ze wordt niet vanzelf `active`: een inlog via een Congressus-site bewijst niet dat die site bij het opgegeven KvK-nummer hoort. Geen uitnodigingscodes.
   - **Automatisch afwijzen gebeurt nooit:** een check keurt goed of stuurt naar de controle. Een storing bij de KvK-bron gaat naar de controle, nooit door als geslaagd. Dit is ons eigen ontwerp: AVG art. 22 beschermt natuurlijke personen, en de aanmelding is van de vereniging.
   - **Eén administratie per KvK-nummer.** Een tweede aanmelding met hetzelfde nummer gaat als claim naar de controle, met dezelfde neutrale melding als elke controle, zodat niet te zien is wie OpenCash gebruikt (ASVS 5.0 6.3.8).
@@ -111,17 +108,7 @@ flowchart LR
   - **Wat de aanmelding nog meer vraagt:** de begindatum van het boekjaar (4.9) en een rol-adres van de vereniging, zoals `bestuur@`, voor de meldingen over bewaren en inactiviteit (4.11).
   - **Een nieuw bestuur neemt over (eigenaar, 2026-12-15).** Het OpenCash-team geeft nooit zelf toegang tot een administratie. Een nieuw bestuur claimt de administratie met goedkeuring van een huidige rolhouder, met een inlog via de uitgever van de vereniging in een groep die aan het bestuur gekoppeld is (4.4), of met een domeinbewijs (DNS-TXT, 4.4). Lukt geen van drieën, dan vergelijkt een mens van het OpenCash-team de aanvrager met de bestuurders die het handelsregister noemt. De KvK-check alleen is nooit genoeg: de gratis bron noemt geen bestuurders. OpenCash raadt elke vereniging aan om minstens twee bestuursleden toegang te geven.
   - **Gegevens (AVG art. 5 lid 1 onder c):** geen geboortedatum, kopie identiteitsbewijs of uittreksel. Geen captcha bij de start.
-  - **Limieten (eigenaar, 2026-12-15).** Elke limiet is een configuratiewaarde, geen vaste waarde in de code (OWASP Multi-Tenant Application Security Cheat Sheet §5; OWASP Business Logic Security Cheat Sheet; ASVS 5.0 2.1.3, 2.3.2, 2.4.1). De standaard:
-
-    | Waarop | Limiet | Bij overschrijding |
-    |---|---|---|
-    | Bron-IP (IPv4 `/32`, IPv6 `/64`) | 3 administraties per 24 uur en 10 bevestigingsmails per uur | HTTP 429 met `Retry-After` |
-    | Bevestigd e-mailadres | 1 aanmelding tegelijk in afwachting en 3 per 30 dagen | geweigerd |
-    | Alle aanmeldingen samen | meer dan 3 keer de mediaan per dag over 28 dagen, of meer dan 50 per dag | melding aan het team |
-    | Alle aanmeldingen samen | 200 per dag | "probeer het morgen opnieuw" |
-    | Een vereniging in afwachting | 1 uitnodiging, geen andere mail, 50 MB opslag | geweigerd |
-
-    De sleutel van een vereniging in OpenBao Transit ontstaat bij de eerste keer dat ze gegevens opslaat, niet bij de aanmelding.
+  - **Limieten (eigenaar, 2026-12-15):** 3 administraties per IP-adres per 24 uur en 200 nieuwe administraties per dag in totaal. Beide zijn configuratiewaarden, geen vaste waarden in de code (OWASP Multi-Tenant Application Security Cheat Sheet §5; ASVS 5.0 2.1.3, 2.3.2, 2.4.1).
 
 ### 4.4 Inloggen: e-mail eerst, dan de uitgever of een passkey
 - Laravel Rust heeft Google, GitHub en Microsoft (Entra, `MICROSOFT_TENANT`) ingebouwd. Custom OIDC kan via de `social::Driver`-trait.
@@ -293,7 +280,7 @@ De bewaarplicht (BW 2:10 lid 3, AWR art. 52 lid 4, Wet OB 1968 art. 34a) rust op
 - **Inactief:** als geen enkele rolhouder inlogt (verkeer van koppelingen telt niet), stuurt OpenCash na 12 en na 18 maanden een melding aan alle rolhouders van bestuur, penningmeester en kascommissie en aan het rol-adres van de vereniging (4.3). Na 24 maanden is de administratie slapend: alleen-lezen, koppelingen uit, en elk jaar een melding. Het bewaarschema loopt gewoon door; inactiviteit leidt nooit tot eerder verwijderen. De kosten zijn klein: Hetzner Object Storage kost € 6,49 per maand met 1 TB, ongeveer € 0,37 per vereniging per jaar na het opnieuw coderen van foto's (schatting).
 - **Na verwijderen blijft niets over,** ook geen totalen: een totaal per commissie kan een persoonsgegeven zijn (AVG art. 4 punt 1, overweging 26). Vergelijken met vorige jaren gaat via de vergelijkende cijfers (4.12) en een CSV met totalen in de export.
 - **Een opdracht om eerder te verwijderen (eigenaar, 2026-12-15).** Vraagt een vereniging om geboekte administratie voor de bewaardatum te verwijderen, dan weigert OpenCash dat met uitleg. Eerder weg kan alleen via vertrek. Of een verwerker dat mag weigeren, is een vraag voor de jurist (7).
-- **Hersteltest (eigenaar, 2026-12-15).** Elke maand zet een geplande taak een back-up terug in een tijdelijke database en controleert die. Elk kwartaal doet een mens een hersteloefening, en elk jaar is er een beveiligingscontrole (AVG art. 32 lid 1 onder c en d; #120).
+- **Hersteltest (eigenaar, 2026-12-15).** Elke maand zet een geplande taak een back-up terug in een tijdelijke database en controleert die. Mislukt de test, dan krijgt het team een melding (AVG art. 32 lid 1 onder c en d; #120).
 - **De export per boekjaar** is een ZIP met:
   - `LEESMIJ` in het Nederlands en het Engels;
   - een XAF 4.0-bestand (ODB-pakket 4.0.3; vanaf 2027-01-01 accepteert de Belastingdienst alleen 4.0), met per `ledgerAccount` de `RGScode`, een gevulde `RGSVersion`, de commissie in `trLine/cost`, en `fiscalYear` als `EEJJ` of `EEJJ-EEJJ`. Een overgangsboekjaar over drie kalenderjaren past daar niet in en is in XAF niet te schrijven;
@@ -344,16 +331,16 @@ Voor de boekhouding is de vereniging verwerkingsverantwoordelijke en Stichting O
 
 ### 4.14 Vorderingen van justitie (eigenaar, 2026-12-15)
 
-- Stichting OpenHospi heeft een vast contactpunt voor vorderingen. Of de termijn van acht uur bij een noodgeval (Verordening (EU) 2023/1543 art. 10 lid 4) voor OpenCash geldt, beoordeelt de jurist; het contactpunt komt er hoe dan ook.
+- Het bestuur van Stichting OpenHospi werkt volgens een procedure van één pagina (#117), met een vast contactpunt voor vorderingen. Of de termijn van acht uur bij een noodgeval (Verordening (EU) 2023/1543 art. 10 lid 4) voor OpenCash geldt, beoordeelt de jurist; het contactpunt komt er hoe dan ook.
 - **Eerst controleren, dan pas voldoen:** de schriftelijke vorm (bij dringende noodzaak mag het mondeling, met de vordering binnen drie dagen op schrift; Sv 126nd lid 3 en 4), de wettelijke grondslag, de machtiging van de rechter-commissaris waar die nodig is (Sv 126nd lid 6, 126ng lid 4), en een smalle omschrijving van de gegevens.
 - OpenCash geeft alleen wat het bevel afdwingt, en ontsleutelt alleen op een bevel dat dat afdwingt (Sv 126nh lid 1).
 - **De vereniging informeren:**
   - bij een Nederlandse vordering op grond van Sv 126nc tot en met 126ni niet, want daarvoor geldt geheimhouding (Sv 126bb lid 5);
   - bij een Europees verstrekkingsbevel wel, tenzij de autoriteit vraagt het niet te doen (Verordening (EU) 2023/1543 art. 5 lid 7);
   - in elk ander geval vóór de verwerking, tenzij de wet het verbiedt (AVG art. 28 lid 3 onder a).
-- Elke vordering komt in een register met een ML-DSA-handtekening dat alleen het bestuur van de stichting kan lezen. Een transparantierapport komt er alleen na juridisch advies.
+- De software houdt geen register van vorderingen bij. Een transparantierapport komt er alleen na juridisch advies.
 - Een vordering om te bewaren zet een bewaarbevel op de vereniging (4.11).
-- Nog niet ontworpen is langs welke technische weg een bevel tot ontsleutelen wordt uitgevoerd; de sleuteldienst kent alleen de app en break-glass (4.1). Er wordt niets voor gebouwd voordat dat besloten is (#117).
+- In de software is het bewaarbevel het enige dat OpenCash hiervoor bouwt. Er komt geen functie om voor een vordering te ontsleutelen; hoe de stichting een bevel daartoe uitvoert, staat in de procedure.
 
 ## 5. Integraties
 
@@ -410,8 +397,8 @@ Kan de vereniging de btw niet aftrekken, dan gaat de btw op de kosten mee in de 
 - **Meertalig: Nederlands en Engels.** Duits staat niet gepland; het komt als een vereniging erom vraagt (eigenaar, 2026-12-15). Elke tekst in de app en op de website loopt via vertalingen; een nieuwe taal is nieuwe vertaalbestanden, geen aanpassing per scherm. Nederlands is de standaard; elke gebruiker kiest zelf een taal. Laravel for Rust 0.3 heeft geen eigen vertaalsysteem (de validatiemeldingen zijn vaste Engelse teksten), dus de opzet is een ontwerpkeuze.
 - **Geen verdere juridische controles van bronnen:** RJ 640 wordt niet aangeschaft, en de voorwaarden van de KvK-bron, bedrijfsdata.nl, EUR-Lex en VIES worden niet verder nagelezen (eigenaar, 2026-12-14). De jaarrekening volgt BW Boek 2 en de bronnen van de Belastingdienst.
 - **ASVS 5.0:** niveau 2 als basis, niveau 3 voor sleutelbeheer en versleuteling, voor inloggen en sessies, en voor de scheiding tussen verenigingen en de beheerder met een logboek dat niet te vervalsen is. De vastgelegde afwijkingen van niveau 3 (eigenaar, 2026-12-15):
-  - **13.3.1** vraagt op niveau 3 een hardwarematige oplossing zoals een HSM. OpenBao is dat niet, hoe het ook ontgrendeld wordt. Onderbouwing: Hetzner biedt geen HSM of KMS aan, en een eigen HSM vraagt colocatie of een tweede aanbieder. Maatregelen: een aparte server en een geoefend draaiboek (4.1); de rest hangt af van hoe OpenBao ontgrendeld wordt (7, vraag 1).
-  - **13.3.3** vraagt dat alle cryptografische bewerkingen in een afgeschermde module gebeuren. De app ontsleutelt velden zelf, met sleutels die kort in het geheugen staan. Onderbouwing: elk veld via de sleuteldienst laten lopen maakt elke pagina en elk rapport afhankelijk van veel verzoeken. Maatregelen: een korte bewaartijd in het geheugen, sleutels per vereniging, en een logboek van elk verzoek aan OpenBao met een melding bij afwijkend gebruik. Of rechtstreeks versleutelen met Transit haalbaar is, wordt nagegaan in #96.
+  - **13.3.1** vraagt op niveau 3 een hardwarematige oplossing zoals een HSM. OpenBao met een vaste sleutel op de server is dat niet, en wie daar root heeft, kan bij de sleutels. Onderbouwing: het team is klein, de dienst moet na een herstart vanzelf terugkomen, en Hetzner biedt geen HSM of KMS aan. Maatregelen: een aparte server, root voor twee mensen, en de ontgrendelsleutel nooit in een back-up (4.1). Er is geen plan voor een HSM.
+  - **13.3.3** vraagt dat alle cryptografische bewerkingen in een afgeschermde module gebeuren. De app ontsleutelt velden zelf, met sleutels die kort in het geheugen staan. Onderbouwing: elk veld via de sleuteldienst laten lopen maakt elke pagina en elk rapport afhankelijk van veel verzoeken. Maatregelen: een korte bewaartijd in het geheugen, sleutels per vereniging, en een logboek van elk verzoek aan OpenBao met een melding bij afwijkend gebruik.
   - **6.3.3:** gesynchroniseerde passkeys en leden met één factor (4.4).
 - **Bankimport werkt met een lijst "Te verwerken":** een geïmporteerde regel wordt pas geboekt als de penningmeester hem verwerkt. OpenCash stelt per regel een boeking voor (een openstaande factuur, een Congressus-factuur of incassobatch, een Mollie-uitbetaling, of een regel die eerder hetzelfde werd verwerkt), die met één klik wordt bevestigd. Het scherm toont het banksaldo, het saldo in de boekhouding en het verschil met het aantal open regels. Een boekjaar sluit pas als de lijst leeg is; een regel die echt niet te plaatsen is, gaat met een waarschuwing naar de tussenrekening "Nog te verwerken" (RGS `BVorTusTovTvp`, 1106020, Tussenrekening vraagposten; bij een creditsaldo rapporteert OpenCash hem op de omslagcode `BSchTusTovTvp`, 1229020), zodat de balans altijd met het afschrift klopt.
 - **E-facturen (UBL / Peppol) inlezen:** na de upload van bonnen (#28).
@@ -437,11 +424,7 @@ OpenCash maakt geen salarisadministratie en doet geen loonaangifte, maar helpt d
 
 ## 7. Open vragen
 
-1. ~~Zero-knowledge?~~ Besloten: optie B. Besloten (2026-12-15): welke velden versleuteld zijn, één server voor OpenBao, geen herstelsleutel per vereniging (4.1), en dat OpenCash bij vertrek of afwijzing niets bewaart (4.3, 4.11). Open:
-   - Hoe wordt OpenBao na een herstart ontgrendeld? Met de hand door twee van de drie sleutelhouders: dan ligt de app stil tot zij er zijn. Of automatisch met een sleutel op die server: dan komt OpenBao vanzelf terug, maar wie de server of zijn schijf in handen krijgt, heeft ook de sleutel.
-   - Of en wanneer een HSM de sleuteldienst ontgrendelt, en wat dat kost (#96).
-   - Hoeveel detail per vereniging het admin-dashboard toont (onderzoek D6), en of we confidential computing later willen (onderzoek D7).
-   - De eigenaar heroverweegt vier besluiten van 2026-12-15: break-glass (4.1), het aantal limieten bij de aanmelding (4.3), de hersteloefeningen (4.11) en het register van vorderingen (4.14). Bouw ze niet voordat dat vaststaat.
+1. ~~Zero-knowledge?~~ Besloten: optie B. Besloten (2026-12-15): welke velden versleuteld zijn, één server voor OpenBao die zichzelf ontgrendelt, geen toegang voor support, geen herstelsleutel per vereniging (4.1), het beleid bij een vordering van justitie (4.14), en dat OpenCash bij vertrek of afwijzing niets bewaart (4.3, 4.11). Open: hoeveel detail per vereniging het admin-dashboard toont (onderzoek D6), en of we confidential computing later willen (onderzoek D7).
 2. ~~Welke rechtsvormen?~~ Besloten: alleen verenigingen, ook zonder KvK-inschrijving (dan zonder KvK-check).
 3. ~~Eigen bankrekening per commissie?~~ Besloten (2026-12-15): ja, een commissie kan een eigen kas of bankrekening hebben. Die rekening is van de vereniging en gekoppeld aan de commissie; de commissie blijft een kostenplaats (4.5).
 4. ~~Aangiftes indienen?~~ Besloten: alleen rapporteren, niet indienen.

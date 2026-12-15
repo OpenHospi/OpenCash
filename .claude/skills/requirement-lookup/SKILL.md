@@ -2,7 +2,7 @@
 name: requirement-lookup
 description: Finds what the draft OpenCash requirements and the owner's decisions say about a topic (docs/ARCHITECTURE.md concept v0 and its open questions, the project memories in .claude/memory/, owner decisions on issues), quotes it with its source, and flags where it is open, unclear, missing or in conflict with the task. Use before planning, implementing, testing or reviewing behaviour a requirement covers.
 allowed-tools: Read, Grep, Glob, Bash(gh issue list:*), Bash(gh issue view:*)
-argument-hint: "<topic, e.g. commissie budget, BTW status, break-glass, KvK check>"
+argument-hint: "<topic, e.g. commissie budget, BTW status, support access, KvK check>"
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
