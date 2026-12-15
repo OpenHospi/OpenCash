@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
+mod create_vereniging;
 mod inspire;
 
 use laravel::schedule::{self, Schedule};

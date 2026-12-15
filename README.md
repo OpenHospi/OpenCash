@@ -143,6 +143,7 @@ git clone https://github.com/OpenHospi/OpenCash.git
 cd OpenCash
 npm ci                       # the frontend dependencies, from package-lock.json
 cargo run -- key:generate    # writes your local environment file from .env.example, with a fresh APP_KEY
+psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash CREATEDB"   # once per PostgreSQL server
 cargo run -- migrate         # creates the database DATABASE_URL names, and its tables
 npm run dev                  # the server, a queue worker and Vite together
 ```
