@@ -254,6 +254,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/postgres-tls
+      # The action's database belongs to postgres; `migrate` creates this one
+      # for opencash, which then owns its schema.
+      - name: Use a database the application owns
+        run: echo "DATABASE_URL=${DATABASE_URL/\/opencash\?//opencash_e2e?}" >>"$GITHUB_ENV"
       - uses: ./.github/actions/setup-rust
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
