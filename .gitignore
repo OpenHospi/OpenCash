@@ -12,6 +12,10 @@ rustc-ice-*.txt
 /.vite
 vite.config.ts.timestamp-*
 
+# Playwright
+/test-results
+/playwright-report
+
 # Laravel for Rust runtime
 /storage/framework/sessions/
 /.cargo/config.local.toml
