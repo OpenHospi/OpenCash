@@ -3,6 +3,7 @@
 
 mod api;
 mod audit;
+mod boekjaren;
 mod language;
 mod tls;
 mod verenigingen;

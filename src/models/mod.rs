@@ -3,11 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
 mod audit_record;
+mod boekjaar;
 mod role;
 mod user;
 mod vereniging;
 
 pub use audit_record::{AuditAction, AuditRecord};
+pub use boekjaar::{Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length};
 pub use role::{Grant, LedgerPolicy, Role, RoleKind, RolePolicy};
 pub use user::{User, UserId};
 pub use vereniging::{Commissie, CommissieId, Vereniging, VerenigingId};
@@ -33,6 +35,12 @@ macro_rules! id {
 
             fn from_str(id: &str) -> Result<Self, Self::Err> {
                 id.parse().map(Self)
+            }
+        }
+
+        impl From<$name> for i64 {
+            fn from(id: $name) -> Self {
+                id.0
             }
         }
     };

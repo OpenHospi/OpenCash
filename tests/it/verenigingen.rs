@@ -13,7 +13,7 @@ const ALV: Date = date(2026, 10, 1);
 
 /// Creates a vereniging through the console command and returns its penningmeester.
 pub(crate) async fn vereniging(app: &Application, name: &str) -> laravel::Result<(VerenigingId, User)> {
-    app.command_args(["vereniging:create", name, "Pen", "pen@example.test"])
+    app.command_args(["vereniging:create", name, "Pen", "pen@example.test", "2026-09-01"])
         .await
         .assert_successful();
     let id = db::query!("SELECT last_value FROM verenigingen_id_seq")
