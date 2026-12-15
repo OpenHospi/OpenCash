@@ -155,7 +155,7 @@ Besloten: **Tenant (vereniging) → Commissies**.
   - Een vereniging is ondernemer door wat ze doet, niet door een inschrijving (Wet OB art. 7). Ze kan dus btw-plichtig zijn zonder btw-nummer.
   - Gedeeltelijke vrijstelling.
 - **VPB-plicht staat los van de BTW.** Geen BTW-nummer betekent niet dat er geen enkele aangifte is.
-- Het btw-id controleren kan via EU VIES (onderzoek loopt).
+- **Het btw-id controleren via VIES (eigenaar, 2026-12-15).** OpenCash vraagt de REST-dienst van VIES met `POST /check-vat-number` (`countryCode`, `vatNumber`), zoals het gepubliceerde contract "Vies on-the-Web Endpoint" 1.0.0 beschrijft (cache, `docs/specs/vies/PROVENANCE.md`). Tests gebruiken `POST /check-vat-test-service`. De kortere `GET /ms/<land>/vat/<nummer>` die de VIES-website gebruikt, werkt ook (live gecontroleerd op 2026-12-15), maar staat niet in het contract en heeft andere veldnamen (`isValid` in plaats van `valid`); OpenCash gebruikt hem daarom niet. Geeft VIES geen antwoord of een fout, zoals een lidstaat die tijdelijk onbereikbaar is, dan toont OpenCash "VIES is niet bereikbaar" en nooit "ongeldig".
 - **Andere pakketten** (`docs/research/btw-onboarding.md`): bijna allemaal regelen ze de BTW in de instellingen, niet bij de aanmelding. Alleen Davilex vraagt het in de wizard. AFAS is het duidelijkste model: btw-plichtig of vrijgesteld, met een reden (KOR of vrijgestelde activiteiten). BTW-functies blijven verborgen tot de status btw-plichtig is.
 - **Besloten (eigenaar, 2026-12-14):**
   - Bij de aanmelding één optionele vraag ("Doet jullie vereniging btw-aangifte? Ja / Nee / Weet ik niet"), die de aanmelding niet blokkeert.
