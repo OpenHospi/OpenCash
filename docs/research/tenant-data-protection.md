@@ -331,8 +331,8 @@ ML-DSA is needed for the audit log and the exports.
 - **Unsealing (decided 2026-12-15):** OpenBao runs on one small server and
   unseals itself after a restart with a static key that exists on that
   server only ([OpenBao static seal](https://openbao.org/docs/configuration/seal/static/)).
-  Two people, the owner and one other, keep an offline copy, and only they
-  have root there. A daily encrypted snapshot goes to the backups; the unseal
+  The owner alone has root there for now and keeps offline copies in two
+  places; a second person may follow. A daily encrypted snapshot goes to the backups; the unseal
   key never does.
 - **Residual risk:** whoever has root on that server can reach the keys.
 - **ASVS 5.0 level 3 deviations:** 13.3.1 asks "a hardware-backed solution
@@ -374,7 +374,7 @@ hosts.
 ```mermaid
 flowchart TB
   subgraph Custodians["Unseal (automatic after a restart)"]
-    S1["Static unseal key\non the OpenBao server only,\noffline copy with two people"]
+    S1["Static unseal key\non the OpenBao server only,\noffline copies with the owner"]
   end
   subgraph KeyHosts["Key service: OpenBao on one separate Hetzner server\noperated by the key-service operator"]
     ROOT["OpenBao root key\n(static seal)"]
@@ -585,7 +585,7 @@ Adopt **option B** as the base design, with these parts:
 | # | Decision | Recommended answer |
 |---|---|---|
 | D1 | Is zero-knowledge a hard requirement for the whole ledger? | No. Option B, with zero-knowledge possible per field or attachment later. |
-| D2 | Who holds which role? The deployer and the key-service operator must be different people for the admin guarantee to hold against insiders. Who are the unseal custodians? | Decided 2026-12-15: the owner and one other person have root on the OpenBao server and keep an offline copy of the unseal key. Encryption gives no guarantee against those two. |
+| D2 | Who holds which role? The deployer and the key-service operator must be different people for the admin guarantee to hold against insiders. Who are the unseal custodians? | Decided 2026-12-15: for now only the owner has root on the OpenBao server and keeps offline copies of the unseal key in two places. Encryption gives no guarantee against that person. |
 | D3 | Seal backend: Shamir, a static key, or an HSM? | Decided 2026-12-15: one small OpenBao server with a static key on that server only; no Shamir, no cluster, no HSM plan. The unseal key never goes into a backup. Recorded as a deviation from ASVS 5.0 13.3.1 and 13.3.3 at level 3. |
 | D4 | Which fields are encrypted, which stay plaintext for indexing? Are amounts encrypted? | Decided 2026-12-15: encrypted are descriptions and memo text, counterparty names, IBANs, every person field, documents and integration credentials. Blind indexes only on IBAN, invoice number and member number. Plaintext are amounts (`bigint` cents, so the database checks the balance), dates, financial year, account and commissie ids, status and tenant id. |
 | D5 | Break-glass rules: who may approve (one or two board members), maximum duration, scopes, notification. | Superseded 2026-12-15: not built. The OpenCash team has no path into a tenant's bookkeeping; for support the penningmeester shares their own screen. |
