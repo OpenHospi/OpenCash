@@ -36,11 +36,25 @@ on the tracker, never settled by picking a value.
 
 | Level | What | Tool | Where |
 |---|---|---|---|
-| Unit | money arithmetic and rounding, the double-entry invariant, VAT and other generated rules with their validity periods, budget checks, key wrapping and signature verification | `cargo test` | inline `#[cfg(test)]` or `tests/` |
-| Feature | handlers through HTTP (`app.get`, `app.post`) with the framework fakes (`queue::fake`, `mail::fake`), per role and per tenant | `#[laravel::test]` | `tests/` |
-| Isolation | a user of tenant A reaches nothing of tenant B; a commissie-penningmeester reaches only the own commissie; the admin role reads no ledger table | `#[laravel::test]` | `tests/` |
-| Integration | Mollie, Congressus, PSD2 and KvK clients against recorded, synthetic responses at the HTTP layer; webhooks replayed twice | `cargo test` | `tests/` |
+| Unit | money arithmetic and rounding, the double-entry invariant, VAT and other generated rules with their validity periods, budget checks, key wrapping and signature verification | `cargo test` | `tests/it/` of the crate, or `src/<module>/tests.rs` for a private rule |
+| Feature | handlers through HTTP (`app.get`, `app.post`) with the framework fakes (`queue::fake`, `mail::fake`), per role and per tenant | `#[laravel::test]` | `tests/it/` |
+| Isolation | a user of tenant A reaches nothing of tenant B; a commissie-penningmeester reaches only the own commissie; the admin role reads no ledger table | `#[laravel::test]` | `tests/it/` |
+| Integration | Mollie, Congressus, PSD2 and KvK clients against recorded, synthetic responses at the HTTP layer; webhooks replayed twice | `cargo test` | `tests/it/` |
 | End to end and accessibility | the main journeys in a browser, with the axe scan (WCAG 2.2 A and AA) on every page | Playwright | `tests/e2e/` |
+
+Where a Rust test goes (owner, 2026-12-15):
+
+- **`tests/it/<topic>.rs` by default,** and always for `#[laravel::test]`
+  (`testing.md` of the framework: "Place integration tests in the `tests/`
+  directory"). `tests/it/main.rs` only declares the modules. One binary
+  links once and runs in parallel; every other file directly under `tests/`
+  would be a crate of its own.
+- **`src/<module>/tests.rs` when the rule under test is private** and the
+  public API cannot reach its cases. The source holds one line,
+  `#[cfg(test)] mod tests;`. Rust lets only a unit test see private items
+  (The Rust Programming Language, chapter 11.3), and an item never becomes
+  `pub` only for a test.
+- **Never a test body between the code** of a source file.
 
 Direct tests cover jobs, listeners and scheduled logic in their own test
 files, as the `testing-laravel-rust-apps` skill describes. Do not test the

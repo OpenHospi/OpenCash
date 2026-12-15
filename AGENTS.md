@@ -104,7 +104,8 @@ Another bookkeeping package is prior art, never the oracle.
 - `src/events/` and `src/listeners/`: events and listeners.
 - `database/migrations/`: migrations, compiled into the binary.
 - `resources/js/pages/`: Inertia React pages.
-- `tests/`: feature and direct component tests (`#[laravel::test]`).
+- `tests/it/`: the Rust tests, one file per topic
+  (`.claude/rules/testing.md` has the one exception).
 - `docs/specs/`, `docs/VERSIONS.md`: vendored sources and the pin matrix.
 
 ## Commands

@@ -3,15 +3,6 @@
 
 //! Property tests of the money arithmetic against an `i128` reference.
 
-#![allow(
-    clippy::arithmetic_side_effects,
-    reason = "the reference arithmetic runs in i128, where these values cannot overflow"
-)]
-#![allow(
-    clippy::unwrap_used,
-    reason = "the strategies only produce values the constructors accept"
-)]
-
 use std::num::{NonZeroI64, NonZeroU32};
 
 use opencash_money::{Amount, Balance, Cents, Overflow, Side, Signed};
