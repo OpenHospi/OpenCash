@@ -19,7 +19,7 @@ In OpenCash staan gegevens van mensen: leden, leveranciers, vrijwilligers. De pr
 
 1. Twee bestuursleden accepteren, voordat er gegevens van mensen in OpenCash staan. Vragen jullie statuten om meer handtekeningen, dan accepteren al die bestuursleden.
 2. Dat kan in de app, na opnieuw inloggen, of door deze tekst te ondertekenen en naar ons te sturen.
-3. Ieder vermeldt zijn naam, zijn functie en of hij de vereniging alleen of samen met anderen mag vertegenwoordigen. Wij vergelijken dat één keer met het handelsregister. Staan jullie daar niet in, dan vragen wij wie het bestuur vormt.
+3. Ieder vermeldt naam, functie en of die persoon de vereniging alleen of samen met anderen mag vertegenwoordigen. Wij vergelijken dat één keer met het handelsregister. Staan jullie daar niet in, dan vragen wij wie het bestuur vormt.
 4. Daarna mailen wij een bevestiging met deze overeenkomst aan beide bestuursleden en aan het algemene adres van jullie vereniging. Bewaar die mail. Klopt er iets niet, laat het ons dan meteen weten.
 5. De overeenkomst geldt voor de vereniging en blijft dus gelden als er een nieuw bestuur komt. Geef haar door bij de overdracht.
 6. De Nederlandse tekst geldt. Een vertaling is alleen om mee te lezen.
@@ -57,7 +57,7 @@ Wij verwerken de gegevens alleen om jullie boekhouding te laten werken, zolang j
 
 ## 8. Geheimhouding en beveiliging
 
-1. Iedereen in het OpenCash-team heeft een geheimhoudingsverklaring getekend voordat hij toegang krijgt. De geheimhouding blijft gelden als iemand stopt.
+1. Iedereen in het OpenCash-team heeft een geheimhoudingsverklaring getekend voordat die persoon toegang krijgt. De geheimhouding blijft gelden als iemand stopt.
 2. Het OpenCash-team heeft in de software geen toegang tot jullie boekhouding, ook niet om te helpen. Vragen jullie hulp, dan delen jullie zelf jullie scherm.
 3. Bijlage III noemt hoe wij de gegevens beveiligen, en ook wat die beveiliging niet kan. Wij mogen een maatregel vervangen door een die minstens zo goed is.
 
@@ -78,7 +78,7 @@ Wij verwerken de gegevens alleen om jullie boekhouding te laten werken, zolang j
 
 ## 11. Vragen van mensen over hun gegevens
 
-1. Iemand kan vragen welke gegevens jullie van hem hebben, of vragen om ze te verbeteren of te verwijderen. Jullie beantwoorden dat, meestal binnen een maand (AVG art. 12 lid 3).
+1. Iemand kan vragen welke gegevens jullie over die persoon hebben, of vragen om ze te verbeteren of te verwijderen. Jullie beantwoorden dat, meestal binnen een maand (AVG art. 12 lid 3).
 2. Krijgen wij zo'n vraag, dan sturen wij die binnen 5 werkdagen aan jullie door. Wij geven zelf geen antwoord over jullie boekhouding.
 3. Jullie zoeken de gegevens van iemand op in de app of in de export. Een fout in een boeking verbeteren jullie met een nieuwe boeking. Lukt iets niet, dan leggen wij uit hoe het werkt.
 
@@ -195,7 +195,7 @@ Dit schema is jullie opdracht aan ons.
 - **Versleutelen.** Elke vereniging heeft een eigen sleutel (AES-256-GCM). Daarmee versleutelen wij omschrijvingen, namen, rekeningnummers, andere gegevens over personen, documenten en de wachtwoorden van koppelingen. De sleutels staan op een aparte server.
 - **Scheiden.** De database laat een vereniging alleen haar eigen gegevens zien. Het beheerscherm van OpenCash heeft geen toegang tot boekhoudingen, documenten of sleutels.
 - **Inloggen.** OpenCash heeft geen wachtwoorden. Jullie loggen in met een passkey of via het inlogsysteem van de vereniging. Wie de hele boekhouding ziet, gebruikt altijd een passkey of een beveiligingssleutel.
-- **Verbindingen.** Het verkeer tussen jullie en OpenCash, is versleuteld met TLS 1.3. Ook de verbinding tussen onze servers en de database is versleuteld.
+- **Verbindingen.** Het verkeer tussen jullie en OpenCash is versleuteld met TLS 1.3. Ook de verbinding tussen onze servers en de database is versleuteld.
 - **Vastleggen.** Een logboek houdt bij wie wat wijzigde. Achteraf iets in dat logboek veranderen valt op.
 - **Back-ups.** Ze zijn versleuteld en staan op twee plekken, in Duitsland en in Finland. Elke maand testen wij of terugzetten lukt.
 - **Foutmeldingen en e-mail.** Daarin staan geen bedragen of boekingen van jullie.
@@ -203,7 +203,7 @@ Dit schema is jullie opdracht aan ons.
 **Wat jullie moeten weten:**
 
 - Bedragen, datums, boekjaren, nummers van rekeningen in het rekeningschema en van commissies, en de status van een boeking zijn niet met jullie eigen sleutel versleuteld. De database rekent ermee.
-- Eén persoon van het team beheert de server met de sleutels. Die persoon kan technisch bij de sleutels en dus bij jullie gegevens. De software kan dat niet verhinderen. Hij heeft een geheimhoudingsverklaring getekend en mag dit alleen doen als de wet ons ertoe verplicht.
+- Eén persoon van het team beheert de server met de sleutels. Die persoon kan technisch bij de sleutels en dus bij jullie gegevens. De software kan dat niet verhinderen. Die persoon heeft een geheimhoudingsverklaring getekend en mag dit alleen doen als de wet ons ertoe verplicht.
 - Gaan die server en alle kopieën van de sleutel waarmee die server opstart verloren, dan is wat versleuteld is voorgoed onleesbaar. Maak daarom regelmatig een export.
 
 ## Bijlage IV: de bedrijven die ons helpen
