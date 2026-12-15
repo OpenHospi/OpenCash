@@ -34,3 +34,7 @@ clause 7.7 e) needs a third-party beneficiary right Hetzner does not sign.
 **How to apply:** `docs/ARCHITECTURE.md` 4.13. A new service that receives
 tenant personal data is a sub-processor and an owner decision. Related:
 [[retention-and-exit]], [[observability-sentry-eu]].
+
+The accounts at Hetzner, Google and Sentry are in the name of Stichting
+OpenHospi, and the stichting concluded each processing agreement (owner,
+2026-12-15).

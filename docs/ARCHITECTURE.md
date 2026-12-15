@@ -457,7 +457,7 @@ OpenCash maakt geen salarisadministratie en doet geen loonaangifte, maar helpt d
 26. ~~Bankimport: MT940?~~ Besloten (2026-12-15): camt.053 voor elke bank, MT940 alleen voor bunq; de penningmeester verklaart dat de rekening van de vereniging is en OpenCash controleert per afschrift; een gat tussen afschriften is een waarschuwing (5, 4.12). Open: welke bank levert export als ZIP (geen gevendorde beschrijving noemt het)?
 27. ~~Juridische vragen?~~ Besloten (2026-12-15): voorlopig geen jurist; de antwoorden uit de wetteksten staan op #118 en zijn verwerkt in 4.11, 4.13, 4.14 en de eerste verwerkersovereenkomst. Open:
     - de eigenaar vult in de verwerkersovereenkomst en de geheimhoudingsverklaring in: adres, KvK-nummer en contact van de stichting, wie namens haar tekent, de termijn als OpenCash stopt, de keuze over aansprakelijkheid, de bewaartermijnen bij Google en Sentry, en de pagina over het rechtsgebied (Data Act art. 28);
-    - of de verwerkersovereenkomsten met Hetzner, Google en Sentry gesloten zijn, en of die van Google en Sentry dezelfde verplichtingen opleggen (AVG art. 28 lid 4); alleen die van Hetzner is vergeleken;
+    - of de verwerkersovereenkomsten van Google en Sentry dezelfde verplichtingen opleggen als de onze (AVG art. 28 lid 4); alleen die van Hetzner is vergeleken. Dat de stichting de verwerkersovereenkomsten met Hetzner, Google en Sentry heeft gesloten, bevestigde de eigenaar op 2026-12-15;
     - hoe een gegeven dat weg moet uit een geboekte post of bijlage verdwijnt (4.11); dat beslist de eigenaar bij het eerste geval;
     - of een verwerker "buiten die instantie" is (AVG art. 9 lid 2 onder d); de proef ontwijkt de vraag (4.13);
     - wie verantwoordelijk is na de vereffening als er geen bewaarder is (BW 2:24).
