@@ -13,6 +13,14 @@ void createInertiaApp({
     },
 });
 
+// The root view sets `lang` on the first page. A visit that returns to the same URL fires
+// only `success`, and a step through the history only `navigate`.
+for (const event of ['success', 'navigate'] as const) {
+    router.on(event, ({ detail }) => {
+        document.documentElement.lang = detail.page.props.locale;
+    });
+}
+
 if (import.meta.env.DEV && typeof document !== 'undefined') {
     document.addEventListener('laravel:restarted', (event) => {
         event.preventDefault();

@@ -1,0 +1,1 @@
+- OpenCash shows its pages in Dutch or English. Dutch is the default, and a button on each page switches to the other language for the rest of the visit.

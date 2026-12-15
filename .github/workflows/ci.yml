@@ -13,7 +13,7 @@
 #   3. rust-test: cargo test against a PostgreSQL that speaks TLS 1.3 only,
 #      verified (.github/actions/postgres-tls).
 #   4. frontend: npm ci, `npm run check` (Vite Plus), `npm run types:check`
-#      and `npm run build`.
+#      and `npm run build`; e2e: the Playwright journeys with the axe scan.
 #   5. Supply chain: dependency review on a pull request; cargo-deny in 2.
 #   6. Pull-request guards: a Conventional Commits title, a linked issue and
 #      a changelog fragment. Each reads the pull request from the API when it
@@ -239,6 +239,38 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm audit --omit=dev --audit-level=high
 
+  # ---- 4b. Browser journeys -------------------------------------------------
+  # Playwright drives the built app in Chromium, light and dark, with the axe
+  # scan (WCAG 2.2 A and AA) on every page (.claude/rules/testing.md). The
+  # server runs against the TLS PostgreSQL of rust-test (scripts/e2e/serve.sh).
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/postgres-tls
+      # The action's database belongs to postgres; `migrate` creates this one
+      # for opencash, which then owns its schema.
+      - name: Use a database the application owns
+        run: echo "DATABASE_URL=${DATABASE_URL/\/opencash\?//opencash_e2e?}" >>"$GITHUB_ENV"
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: ./.github/actions/setup-node
+      # The Chromium build that the locked @playwright/test release names.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      # Built ahead so the journeys' 10-minute server timeout covers the start alone.
+      - name: Build the server
+        run: cargo build --locked
+      - name: Playwright journeys with the axe scan
+        run: npm run test:e2e
+
   # ---- 5. Supply chain -----------------------------------------------------
   # Pull requests only: the action compares the dependency graph of base and
   # head. The licence policy for Rust lives in deny.toml.
@@ -370,6 +402,7 @@ jobs:
       - rust-lint
       - rust-test
       - frontend
+      - e2e
       - dependency-review
       - pr-title
       - linked-issue
