@@ -107,7 +107,8 @@ give:
   vereniging the page implies the same digits. VIES confirms a btw-id,
   never an ob-nummer. The ODB gegevensspecificatie checks the RSIN in the
   ob-nummer with a modulus-11 test; no vendored source specifies a checksum
-  for the btw-id itself, so OpenCash validates the format and asks VIES.
+  for the btw-id itself, so OpenCash validates the format and asks VIES
+  through the documented `POST /check-vat-number` (ARCHITECTURE 4.7).
 - **Aangiftetijdvak.** Uitvoeringsregeling AWR 1994 art. 25 lid 1: the
   kalenderkwartaal, or the kalendermaand when the inspecteur demands it or
   the ondernemer files monthly; with a boekjaar that is not the calendar
