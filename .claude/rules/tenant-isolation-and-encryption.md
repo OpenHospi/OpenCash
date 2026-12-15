@@ -15,10 +15,10 @@ its own. The owner's decision (2026-12-14): **the platform admin dashboard
 shows metadata only and must never be able to read a tenant's bookkeeping.**
 **Not zero-knowledge** (owner, 2026-12-14, option B of
 `docs/research/tenant-data-protection.md`): per-vereniging AES-256 data keys,
-wrapped by a self-hosted OpenBao on separate hosts. The app runtime may
+wrapped by a self-hosted OpenBao on its own host. The app runtime may
 unwrap them; the admin dashboard and operators hold no decrypt right.
-Break-glass needs consent signed by a board member (passkey), is time-boxed
-and scoped, and is visible to the vereniging.
+The OpenCash team has no support access to a tenant's books (owner,
+2026-12-15).
 
 ## Isolation inside the application
 
@@ -49,10 +49,14 @@ and scoped, and is visible to the vereniging.
   test asserts it.
 - **Admin code never decrypts tenant data** and holds no right on the key
   material. It reads no ledger table, through no view, export or backdoor.
-- **Break-glass support access** exists only as: an explicit, time-limited
-  consent a board member of the vereniging signs in the app, a logged record of who accessed
-  what and when, visible to the customer, and an automatic expiry. No
-  standing support access, and no consent assumed.
+- **No support access, no break-glass** (owner, 2026-12-15;
+  `docs/ARCHITECTURE.md` 4.1). The OpenCash team has no path into a tenant's
+  bookkeeping, not even temporary or with consent. For support the
+  penningmeester shares their own screen. Never build an impersonation,
+  "view as" or support-token feature.
+- **A justice demand** is handled by the bestuur of the stichting
+  (`docs/ARCHITECTURE.md` 4.14). The software has only the legal hold; build
+  no decrypt function for a demand.
 
 ## Envelope encryption
 
@@ -65,15 +69,27 @@ and scoped, and is visible to the vereniging.
   another tenant or row.
 - Key rotation re-wraps data keys without downtime; a decrypt failure fails
   closed and is logged without the ciphertext or the key.
-- Which columns are encrypted, which stay searchable (and how), and where
-  the KMS runs are design decisions recorded in `docs/ARCHITECTURE.md` with
-  the owner; until then, assume ledger amounts, descriptions, counterparties,
-  IBANs, documents and personal data are encrypted.
+- **What is encrypted** (owner, 2026-12-15; `docs/ARCHITECTURE.md` 4.1),
+  under the tenant's keys: descriptions and memo text, counterparty names,
+  IBANs, every person field, documents, and integration credentials (OIDC
+  client secret, Congressus API key, Mollie tokens).
+- **Blind indexes** exist only for exact match on IBAN, invoice number and
+  member number.
+- **What stays plaintext:** amounts (`bigint` cents, so the database checks
+  that an entry balances, `reliability.md`), dates, the financial year,
+  account and commissie ids, status and the tenant id. A field on neither
+  list is encrypted until `docs/ARCHITECTURE.md` names it.
+- A plaintext amount is still ledger data: the admin role cannot read it,
+  and it never goes to a log or to telemetry.
 - Background jobs (Mollie webhooks, the daily Congressus sync) need to write tenant data
   while nobody is signed in; that is why the model is not zero-knowledge.
-  The follow-up choices (key custodians, Shamir or HSM, the encrypted field
-  list, break-glass rules, data on exit) are open owner questions: never
-  decide them in code.
+- **A legal hold** on a tenant blocks every deletion of its data and the
+  destruction of its key (`docs/ARCHITECTURE.md` 4.11).
+- No recovery key per vereniging exists.
+- OpenBao unseals itself with a static key held only on its own server. That
+  key never goes into a backup, a repository, a CI secret or the app's
+  environment. Whoever has root on that server can reach the keys: a recorded
+  deviation from ASVS 5.0 13.3.1 and 13.3.3 at level 3.
 
 ## Never
 

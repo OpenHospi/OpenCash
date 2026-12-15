@@ -47,9 +47,9 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
   as fallback). No passwords, no magic-link login (ASVS 5.0 6.3.6), no SAML.
 - **The platform admin never reads a tenant's bookkeeping.** The admin
   dashboard shows metadata only, through its own role and database user.
-  Tenant data is under per-tenant envelope encryption. Support access is
-  break-glass only, with consent signed by a board member, time-boxed and
-  logged. Not zero-knowledge (owner, 2026-12-14): per-vereniging AES-256
+  Tenant data is under per-tenant envelope encryption. The OpenCash
+  team has no support access to a tenant's books; the penningmeester shares
+  their own screen. Not zero-knowledge (owner, 2026-12-14): per-vereniging AES-256
   data keys wrapped by a self-hosted OpenBao the app can use and admins
   cannot (`docs/research/tenant-data-protection.md`).
 - **Post-quantum safety is a hard requirement:** hybrid TLS key exchange
@@ -70,9 +70,8 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
 - **Free forever, financed by donations.** Never subscriptions, paid
   plans, paywalls or feature tiers; no agent designs pricing or billing.
   Mollie serves only the verenigingen's own payments, never billing of
-  OpenCash customers. Donations go through Open Collective, managed by
-  Stichting OpenHospi; whether it is an independent collective or uses a
-  fiscal host is open.
+  OpenCash customers. Donations go through Open Collective
+  through a fiscal host; which one is open.
 - **Reports only, no filing.** OpenCash produces the figures and
   overviews for BTW, VPB and the jaarrekening; it never files an aangifte
   with the Belastingdienst (no Digipoort or SBR filing integration).
@@ -217,14 +216,14 @@ Load the skill under `.agents/skills/` (visible to Claude Code through
   `SPDX-License-Identifier: AGPL-3.0-only`) opens every hand-written file;
   Markdown carries it as HTML comments.
 <!-- REUSE-IgnoreEnd -->
-- Repository text is English. The user-facing UI is Dutch and English,
-  German possibly later; every UI string goes through translation.
+- Repository text is English. The user-facing UI is Dutch and English
+  (no German planned); every UI string goes through translation.
 
 ## Never
 
 - Never let admin or platform code read a tenant's ledger data, keys or
   documents; never add a code path that decrypts tenant data without the
-  tenant's own key context or a logged break-glass consent.
+  tenant's own key context, and never build support access.
 - Never store money as a float; never post an unbalanced journal entry;
   never update or delete a posted entry (correct it with a new one).
 - Never commit a secret, a key, a token, a `.env` file, or real financial or

@@ -40,6 +40,21 @@ paths:
   suspicious sign-ins (6.3.5), revocable factors (6.5.6), short sessions
   (7.3.1, 7.3.2), and an option for the vereniging to require a hardware
   key.
+- **A member signed in with a single factor** (Congressus always sends
+  `amr` `["pwd"]`) submits and reads only the own declaraties and sees only
+  the own commissie's budget total. Everything that shows another person's
+  data or posting lines needs a passkey, or an issuer `amr` of `mfa`, `hwk`
+  or `swk` (RFC 8176; ASVS 5.0 6.8.4). This is a documented relaxation of
+  ASVS 5.0 6.3.3 (owner, 2026-12-15) with the controls of
+  `docs/ARCHITECTURE.md` 4.4: a "nieuw IBAN" warning to the
+  penningmeester (no step-up), a mail to the member per declaratie, short
+  sessions (7.3.1, 7.3.2), a submission rate limit (2.4.1), and the `amr`
+  recorded per sign-in.
+- **One account per vereniging** (owner, 2026-12-15). A browser session may
+  hold several (tenant, account) entries, each with its own sign-in time,
+  factors and timeouts. The switcher selects only an entry that is already
+  authenticated; the server re-derives tenant and membership on every
+  request (ASVS 5.0 6.8.1, 8.4.1).
 - **Each vereniging has its own sign-in link** that goes straight to its
   issuer, or to the passkey prompt without one (owner, 2026-12-15); the
   invitation e-mail uses it.
@@ -128,15 +143,15 @@ boundary with its tamper-evident audit log (owner, 2026-12-14). Read it from the
 - **A05 Injection:** bound parameters only, React escaping, no
   `dangerouslySetInnerHTML`, CSV and export cells neutralised against
   formula injection.
-- **A06 Insecure Design:** posted entries immutable, break-glass with
-  consent, webhooks verified by fetching from the provider.
+- **A06 Insecure Design:** posted entries immutable, no support access
+  to a tenant's books, webhooks verified by fetching from the provider.
 - **A07 Authentication Failures:** the issuer and passkey sign-in as above,
   no e-mail login, a second factor for full-ledger roles.
 - **A08 Software or Data Integrity Failures:** CSRF protection on every
   state-changing request (`csrf.md` in the bundled docs); signed audit log;
   uploads parsed, never executed.
 - **A09 Security Logging and Alerting Failures:** failed sign-ins, refused
-  authorisation, break-glass use and admin actions logged, without personal
+  authorisation and admin actions logged, without personal
   or ledger data.
 - **A10 Mishandling of Exceptional Conditions:** fail closed; no stack trace
   or SQL in a response.

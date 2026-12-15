@@ -38,7 +38,8 @@ asks its own second factor of every full-ledger role (owner, 2026-12-14;
 `docs/ARCHITECTURE.md` 4.4 and 4.5).
 
 OpenCash reads Congressus `GET /v30/bank` only as a hint and writes nothing
-back to Congressus; Congressus invoices stay proposals until Congressus
+back to Congressus (a vereniging that wants its Congressus invoices marked
+paid uploads the statement there too); Congressus invoices stay proposals until Congressus
 documents a final status, and a Mollie settlement is one proposal confirmed
 with one click, fully automatic only as a setting that is off by default
 (owner, 2026-12-15; `docs/ARCHITECTURE.md` 4.12).

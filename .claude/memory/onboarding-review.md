@@ -24,6 +24,11 @@ to review, never reject; a rejection is a person's, with a reason, 30 days
 for export and appeal, decided by a second admin. One administration per KvK
 number; a second claim goes to review. No invite codes, no captcha at launch.
 
+There are two signup limits, both configuration values: 3 administrations
+per IP address per 24 hours and 200 per day in total. At least two volunteers review, with a signed
+confidentiality commitment and a hardware security key; they see the
+applicant's name only for a claim (owner, 2026-12-15).
+
 **Why:** owner decision, 2026-12-14, after research into the abuse risks
 of a free signup (invitation spam, KvK squatting) and ASVS 5.0 2.4.1.
 

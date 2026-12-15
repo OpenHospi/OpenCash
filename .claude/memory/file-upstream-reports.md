@@ -14,6 +14,9 @@ reference) or in the Laravel for Rust framework and its shipped skills. It
 is re-checked against the current upstream text, de-duplicated against the
 upstream's open issues, and drafted for the upstream's own tracker.
 
+A trivial slip in someone else's documentation that does not affect OpenCash
+(a wrong version number in one line) gets no issue (owner, 2026-12-15).
+
 **Why:** the owner wants to contribute back; a report kept in our tracker
 never reaches the people who can fix it.
 

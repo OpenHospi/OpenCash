@@ -12,6 +12,9 @@ Anything wrong found outside the task at hand (a stale claim, a missing
 test, code in the wrong place) is filed as an issue. A finding whose fix is
 tractable in the current branch is fixed there and closed by the same PR.
 
+The one exception is a trivial slip in someone else's documentation that does
+not affect OpenCash ([[file-upstream-reports]]; owner, 2026-12-15).
+
 **Why:** unreported observations are lost work; the owner defers nothing.
 
 **How to apply:** workers report findings with file:line evidence and a
