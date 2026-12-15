@@ -28,6 +28,7 @@ path = [
   ".node-version",
   ".mcp.json",
   "database/schema/.gitkeep",
+  "docs/research/default-chart-of-accounts.csv",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"

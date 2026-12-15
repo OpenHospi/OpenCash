@@ -1,0 +1,77 @@
+Nummer,Naam (NL),Name (EN),RGS code,RGS referentienummer,RGS omschrijving,B/W,D/C,Voorwaarde,Toelichting
+0100,Inventaris,Furniture and equipment (cost),BMvaBeiVvp,0215010,Verkrijgings- of vervaardigingsprijs,B,D,altijd,"Bar, kamer and stage equipment above the capitalisation threshold; BW 2:366 materiële vaste activa"
+0110,Afschrijving inventaris,Accumulated depreciation equipment,BMvaBeiCae,0215020,Cumulatieve afschrijvingen en waardeverminderingen,B,C,altijd,Contra account of 0100; yearly charge on 4700
+0500,Algemene reserve,General reserve,BEivOvrAlr,0506001,Algemene reserve,B,C,altijd,Free equity of the vereniging; result is allocated here (mutatie BEivOvrAlrAvh)
+0510,Bestemmingsreserve lustrum,Earmarked reserve lustrum,BEivBerBer,0505020,Bestemmingsreserve,B,C,altijd,"Board-earmarked part of equity; additions via resultaatbestemming (BEivBerBerAvh), never a cost"
+0590,Resultaat boekjaar,Result for the year,BEivOreRvh,0506020,Resultaat van het boekjaar,B,C,altijd,Holds the closed year's result until the ALV approves the resultaatbestemming
+1000,Kas,Cash,BLimKasKas,1001010,Kas,B,D,altijd,"Cash box, incl. bar cash"
+1100,Bank,Bank current account,BLimBanRba,1002010,Rekening-courant bank,B,D,altijd,Every bank account is the vereniging's (ARCHITECTURE 4.5); one account per IBAN
+1110,Spaarrekening,Savings account,BLimBanSpa,1002070,(Bedrijfs)spaarrekening,B,D,altijd,"Savings, often where the lustrum reserve is kept"
+1200,Debiteuren,Trade receivables,BVorDebHad,1101010,Handelsdebiteuren nominaal,B,D,altijd,"Sponsors, partners and other non-members"
+1210,Debiteuren leden,Member receivables,BVorOvrLek,1103180,Ledenrekeningen,B,D,altijd,Open contributie and activity invoices of leden (Congressus invoices)
+1220,Nog te ontvangen subsidies,Subsidies receivable,BVorTskTvs,1103060,Te vorderen overige subsidies,B,D,altijd,Granted subsidy not yet paid at year end
+1230,Nog te ontvangen bedragen,Accrued income,BVorOvaOoa,1104060,Overige overlopende activa,B,D,altijd,Other income earned but not yet received
+1240,Vooruitbetaalde kosten,Prepaid expenses,BVorOvaVan,1104240,Vooruitbetaalde andere kosten,B,D,altijd,"Deposits on next year's venues, travel and gala"
+1250,Waarborgsommen,Deposits paid,BVorOvrWbs,1103010,Waarborgsommen,B,D,altijd,Borg paid to a landlord or venue
+1260,Rekening-courant bestuursleden,Current account board members,BVorOvrRcb,1103140,Rekening-courant bestuurders,B,D,altijd,Advances to and from board members; RGS has a separate credit code BSchOvsRcb
+1400,Crediteuren,Trade payables,BSchCreHac,1203010,Handelscrediteuren nominaal,B,C,altijd,Supplier invoices
+1410,Te betalen declaraties,Expense claims payable,BSchOvsLed,1209145,Ledenrekeningen,B,C,altijd,Approved declaraties of leden awaiting payment (ARCHITECTURE 4.5)
+1420,Vooruitontvangen contributie,Contributions received in advance,BSchOpaNbi,1210100,Nog te betalen  / vooruitontvangen bijdragen,B,C,altijd,Contributie for a later boekjaar; matches the September to August year (4.9)
+1430,Vooruitontvangen subsidies,Subsidies received in advance,BSchOpaVsu,1210300,Vooruitontvangen subsidies,B,C,altijd,Subsidy received for a later period or not yet spent
+1440,Nog te betalen kosten,Accrued expenses,BSchOpaNtb,1210020,Nog te betalen andere kosten,B,C,altijd,Costs of this year invoiced next year
+1450,Ontvangen borg,Deposits received,BSchOvsWaa,1209135,Waarborgsommen,B,C,altijd,"Borg received from leden or renters (keys, materiaal)"
+1600,Te betalen btw,VAT payable,BSchBepBtw,1205010,Te betalen Omzetbelasting,B,C,btw-plichtig,Output VAT; the aangifte rubriek comes from the btw code per line (4.8)
+1610,Te vorderen btw,Input VAT,BSchBepBoo,1205027,5b Voorbelasting,B,D,btw-plichtig,"Voorbelasting, rubriek 5b; Wet OB 1968 art. 15"
+1650,Te betalen vennootschapsbelasting,Corporate income tax payable,BSchBepVpb,1207010,Te betalen vennootschapsbelasting,B,C,vpb-plichtig,Only when the vereniging drives an onderneming (Wet Vpb 1969 art. 2 lid 8)
+2000,Kruisposten,Money in transit,BLimKruSto,1003010,Stortingen onderweg,B,D,altijd,Transfers between own accounts and cash deposits on the way
+2010,Mollie-saldo,Mollie balance,BVorTusTon,1105900,Tussenrekeningen ontvangsten,B,D,altijd,"Claim on Mollie (e-money institution) until the payout reaches the bank; vorderingen, not liquide middelen (BW 2:372 lid 1, Wft 3:29c lid 2); omslagcode BSchTusTon when negative"
+2020,Pinbetalingen onderweg,Card payments in transit,BLimKruPib,1003020,PIN betalingen,B,D,altijd,"Bar pin terminal settlements (SumUp, Zettle and the like)"
+2100,Nog te verwerken,Suspense (unresolved items),BVorTusTovTvp,1106020,Tussenrekening vraagposten,B,D,altijd,"Bank lines that cannot be placed (ARCHITECTURE 6, Te verwerken)"
+3000,Voorraad bar,Bar stock,BVrdHanVoo,3001010,"Handelsgoederen, bruto",B,D,voorraad,Drinks and snacks at cost at year end
+3010,Voorraad merchandise en boeken,Merchandise and book stock,BVrdHanVoo,3001010,"Handelsgoederen, bruto",B,D,voorraad,Merchandise and study books at cost
+4000,Zaal- en locatiehuur,Venue hire,WBedHuiBeh,4201040,Betaalde huur,W,D,altijd,"Venues for borrels, symposium, gala, lustrum; the commissie is the dimension"
+4010,Eten en drinken,Food and drinks at activities,WBedOrgWrc,4207995,Bedrijfsrestaurant en verstrekkingen consumpties werkvloer,W,D,altijd,"Catering and consumpties at activities, not resold through the bar"
+4020,"Vervoer, reis en verblijf",Travel and accommodation,WBedVkkRev,4203070,Reis- en verblijfkosten,W,D,altijd,"Studiereis, excursies, bus hire, accommodation"
+4030,Inhuur derden,Third-party services,WBedEemWdd,4202230,"Werk door derden, overig",W,D,altijd,"Speakers, artists, DJ, photographer, sound and light"
+4040,Materialen en decoratie,Materials and decoration,WBedEemKai,4202040,Kleine aanschaffingen inventaris,W,D,altijd,Small purchases for activities below the capitalisation threshold
+4050,Prijzen en cadeaus,Prizes and gifts,WBedVkkRel,4203040,Relatiegeschenken,W,D,altijd,"Prizes, bedankjes for speakers and volunteers"
+4090,Overige activiteitskosten,Other activity costs,WBedAlkOal,4215010,Algemene kosten,W,D,altijd,What fits no other activity account
+4100,Barbenodigdheden,Bar supplies,WBedEemOee,4202280,Overige exploitatie- en machinekosten,W,D,altijd,"Cups, cleaning, CO2 and other bar costs; inkoopwaarde stays in 7"
+4200,Huur verenigingsruimte,Rent of the society room,WBedHuiBeh,4201040,Betaalde huur,W,D,altijd,"Kamer, sociëteit or kantoor"
+4290,Overige huisvestingskosten,Other housing costs,WBedHuiOhvOhv,4201270.01,Overige huisvestingskosten,W,D,altijd,"Cleaning, small repairs, energy when billed separately"
+4300,Drukwerk,Printing,WBedKanDru,4206050,Drukwerk,W,D,altijd,"Posters, flyers, ledenpassen"
+4310,Almanak en verenigingsblad,Yearbook and magazine,WBedKanDru,4206050,Drukwerk,W,D,altijd,Often the largest print cost; own account so it stays visible
+4320,"ICT, website en software","IT, website and software",WBedKanSof,4206115,Kosten software abonnementen,W,D,altijd,"Congressus subscription, domain, hosting, software"
+4330,Promotie en ledenwerving,Promotion and recruitment,WBedVkkRea,4203010,Reclame- en advertentiekosten,W,D,altijd,"Introductieweek, merch given away, advertising"
+4400,Bestuurskosten,Board costs,WBedOrgOok,4207060,Overige organisatiekosten,W,D,altijd,"Board meetings, constitutieborrel, board clothing"
+4410,Kosten ALV,General meeting costs,WBedOrgOok,4207060,Overige organisatiekosten,W,D,altijd,"Room, drinks and printing for the ALV"
+4420,Kosten kascommissie,Audit committee costs,WBedOrgKvt,4207015,Kosten van toezicht,W,D,altijd,Kascontrole (BW 2:48 lid 2); RGS 'kosten van toezicht'
+4430,Representatie,Representation,WBedVkkRep,4203060,Representatiekosten,W,D,altijd,"Gifts and visits to other verenigingen, recepties"
+4440,KvK en leges,Chamber of Commerce and fees,WBedOrgLgv,4207040,Leges / vergunningen,W,D,altijd,"KvK registration and changes, permits (evenementenvergunning)"
+4500,Verzekeringen,Insurance,WBedAssBea,4208010,Bedrijfsaansprakelijkheidsverzekering,W,D,altijd,Aansprakelijkheid incl. bestuurdersaansprakelijkheid and evenementen
+4600,Bankkosten,Bank charges,WBedAdlBan,4210040,Bankkosten,W,D,altijd,"Account fees, incasso charges"
+4610,Mollie-kosten,Mollie fees,WBedAdlBan,4210040,Bankkosten,W,D,altijd,Booked gross per settlement with their btw (ARCHITECTURE 5.1)
+4620,Kasverschillen,Cash differences,WBedAdlKav,4210030,Kasverschillen,W,D,altijd,Differences on the bar and cash counts
+4630,Oninbare contributie,Bad debts,WBedVkkAdd,4203170,Afboeking dubieuze debiteuren,W,D,altijd,Written-off contributie and activity invoices
+4650,Niet-aftrekbare btw,Non-deductible VAT,WBedAdlNbo,4210100,Niet-verrekenbare BTW op kosten,W,D,btw-plichtig,Btw on costs of exempt activities; without btw status the btw stays in the cost itself
+4700,Afschrijving inventaris,Depreciation equipment,WAfsAmvBei,4102090,Afschrijvingen Inventaris,W,D,altijd,Yearly depreciation of 0100
+4900,Algemene kosten,General expenses,WBedAlkOal,4215010,Algemene kosten,W,D,altijd,Office supplies and what fits nowhere else
+7000,Inkoop bar,Cost of bar sales,WKprInhInh,7005010,Inkoopwaarde handelsgoederen,W,D,altijd,Drinks and snacks bought for resale
+7010,Inkoop merchandise,Cost of merchandise sold,WKprInhInh,7005010,Inkoopwaarde handelsgoederen,W,D,altijd,Merchandise bought for resale
+7020,Inkoop boeken,Cost of books sold,WKprInhInh,7005010,Inkoopwaarde handelsgoederen,W,D,altijd,Study books bought for resale to leden
+7090,Voorraadverschillen,Stock differences,WKprInhVrv,7005020,Voorraadverschillen handelsgoederen,W,D,voorraad,Difference between counted and booked stock
+8000,Contributie,Membership fees,WOvbSgbBvlBvl,8214210,Bijdragen van leden,W,C,altijd,Yearly contributie; RGS 'bijdragen van leden' (selection OZW)
+8020,Donaties,Donations,WOvbSgbBvdBvd,8214110,Bijdragen van donateurs,W,C,altijd,"Donateurs, oud-leden, reünisten"
+8100,Deelnemersbijdragen activiteiten,Participant fees,WOvbLpdLpdDnb,8215010.01,Deelnemersbijdragen,W,C,altijd,"Tickets and fees for activities, studiereis, gala, symposium; commissie as dimension"
+8200,Sponsoring en partners,Sponsorship and partners,WOvbSpdSpd,8216010,Sponsorbijdragen,W,C,altijd,Sponsor and partner contracts; with a tegenprestatie this is a btw-belaste dienst
+8210,Bedrijfsevenementen,Company events,WOmzNodOdh,8003010,1a. Netto-omzet uit verleende diensten belast met hoog tarief,W,C,altijd,"Lunchlezingen, inhousedagen, carrièrebeurs fees paid by companies"
+8300,Subsidie universiteit,University subsidy,WOvbOrsOsuSoo,8207050.03,Subsidiebaten van overige overheden,W,C,altijd,Institutional subsidy from university or faculty
+8310,Subsidie gemeente,Municipal subsidy,WOvbOrsOsuSov,8207050.02,Subsidiebaten van overheden,W,C,altijd,Municipal grants
+8320,Bijdragen fondsen,Grants from foundations,WOvbOrsOsuSpo,8207050.06,Subsidiebaten van private organisaties,W,C,altijd,Fondsen and other private organisations
+8400,Omzet bar hoog tarief,Bar sales standard rate,WOmzNohOlh,8002010,1a. Netto-omzet uit verkoop van handelsgoederen belast met hoog tarief,W,C,altijd,Alcoholic drinks (21%)
+8410,Omzet bar laag tarief,Bar sales reduced rate,WOmzNohOlv,8002020,1b. Netto-omzet uit verkoop van handelsgoederen belast met laag tarief,W,C,altijd,Soft drinks and food (9%)
+8420,Omzet merchandise,Merchandise sales,WOmzNohOlh,8002010,1a. Netto-omzet uit verkoop van handelsgoederen belast met hoog tarief,W,C,altijd,Merchandise (21%)
+8430,Omzet boeken,Book sales,WOmzNohOlv,8002020,1b. Netto-omzet uit verkoop van handelsgoederen belast met laag tarief,W,C,altijd,Study books (9%)
+8900,Overige opbrengsten,Other income,WOvbOvoOvo,8213010,Overige opbrengsten niet elders genoemd,W,C,altijd,"Lotteries at a gala (fiscal-scope), small incidental income"
+9000,Rentebaten,Interest income,WFbeRlmObr,8402020,Rentebaten bankrekeningen,W,C,altijd,Interest on bank and savings
+9200,Vennootschapsbelasting,Corporate income tax,WBelBgrBgr,9101010,Belastingen uit huidig boekjaar,W,D,vpb-plichtig,Vpb over the onderneming part (Wet Vpb 1969 art. 2 lid 8)
