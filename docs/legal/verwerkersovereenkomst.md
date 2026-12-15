@@ -1,0 +1,250 @@
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+
+# Verwerkersovereenkomst OpenCash
+
+> **Eerste concept, 15 december 2026. Geen jurist heeft deze tekst nagekeken en niemand kan hem al accepteren.**
+> Wat tussen `[IN TE VULLEN: ...]` staat, vult Stichting OpenHospi nog in. De tekst beschrijft OpenCash zoals het bij de start van de proef moet zijn. Werkt een maatregel dan nog niet, dan gaat hij uit de tekst voordat een vereniging accepteert.
+
+In OpenCash staan gegevens van mensen: leden, leveranciers, vrijwilligers. De privacywet (AVG) vraagt dat jullie daarover afspraken maken met wie die gegevens voor jullie bewaart. Dat zijn deze afspraken.
+
+## 1. Wie zijn wij en wie zijn jullie
+
+1. **Jullie** zijn de vereniging die deze overeenkomst accepteert. Jullie beslissen welke gegevens in de boekhouding staan en waarom. De AVG noemt jullie de verwerkingsverantwoordelijke.
+2. **OpenCash** ("wij") is een dienst van Stichting OpenHospi. Wij bewaren en verwerken de gegevens voor jullie. De AVG noemt ons de verwerker. De gegevens van beide partijen staan in bijlage I.
+3. Voor aanmeldingen, accounts en beveiligingslogs is de stichting zelf verantwoordelijk. Daarover gaat de privacyverklaring van OpenCash, niet deze overeenkomst.
+4. OpenCash is alleen voor verenigingen die in Nederland gevestigd zijn.
+
+## 2. Accepteren
+
+1. Twee bestuursleden accepteren, voordat er gegevens van mensen in OpenCash staan. Vragen jullie statuten om meer handtekeningen, dan accepteren al die bestuursleden.
+2. Dat kan in de app, na opnieuw inloggen, of door deze tekst te ondertekenen en naar ons te sturen.
+3. Ieder vermeldt zijn naam, zijn functie en of hij de vereniging alleen of samen met anderen mag vertegenwoordigen. Wij vergelijken dat één keer met het handelsregister. Staan jullie daar niet in, dan vragen wij wie het bestuur vormt.
+4. Daarna mailen wij een bevestiging met deze overeenkomst aan beide bestuursleden en aan het algemene adres van jullie vereniging. Bewaar die mail. Klopt er iets niet, laat het ons dan meteen weten.
+5. De overeenkomst geldt voor de vereniging en blijft dus gelden als er een nieuw bestuur komt. Geef haar door bij de overdracht.
+6. De Nederlandse tekst geldt. Een vertaling is alleen om mee te lezen.
+
+## 3. Waar het over gaat
+
+Wij verwerken de gegevens alleen om jullie boekhouding te laten werken, zolang jullie OpenCash gebruiken en tot alles verwijderd is. Bijlage II noemt de gegevens, de mensen om wie het gaat en hoelang alles blijft.
+
+## 4. Wat jullie doen
+
+1. Jullie zorgen dat jullie de gegevens mogen gebruiken en dat leden weten dat jullie OpenCash gebruiken.
+2. Jullie zetten niet meer in OpenCash dan de boekhouding nodig heeft. Maak op een bon zwart wat er niet toe doet, zoals medische gegevens. Zet er nooit een burgerservicenummer in.
+3. Jullie bepalen wie toegang heeft en trekken die in als iemand stopt. Wij raden aan dat minstens twee bestuursleden toegang hebben.
+4. Jullie houden het algemene e-mailadres van de vereniging actueel. Daar komen onze belangrijke berichten aan.
+
+## 5. Wij doen alleen wat jullie vragen
+
+1. Wij verwerken de gegevens alleen volgens jullie opdracht, en nooit voor een eigen doel. Jullie opdracht bestaat uit deze overeenkomst met het bewaarschema in bijlage II, wat jullie in de app doen en instellen, en wat een bestuurslid ons schriftelijk vraagt.
+2. Verplicht de wet ons tot iets anders, dan vertellen wij jullie dat vooraf, tenzij de wet dat verbiedt (artikel 14).
+3. Denken wij dat een opdracht in strijd is met de privacywet, dan zeggen wij dat meteen. Wij voeren haar niet uit tot jullie haar bevestigen, aanpassen of intrekken. Wij werken niet mee aan iets dat de wet verbiedt.
+4. Vragen jullie om geboekte administratie te verwijderen voordat de bewaartijd om is, dan voeren wij dat niet uit en leggen wij uit waarom: jullie moeten die administratie zelf bewaren (artikel 6). Willen jullie het toch, dan kunnen jullie altijd vertrekken (artikel 15). Dan verwijderen wij alles. Voor gegevens die echt weg moeten, geldt artikel 7.
+
+## 6. De bewaarplicht is van jullie
+
+1. De wet verplicht jullie bestuur om de administratie zeven jaar te bewaren, en stukken over een gebouw of grond soms langer (BW 2:10 lid 3, AWR art. 52 lid 4, Wet OB 1968 art. 34a). Die plicht ligt niet bij OpenCash.
+2. Zolang jullie OpenCash gebruiken, helpt het bewaarschema in bijlage II daarbij. Vertrekken jullie, dan is de export jullie administratie.
+3. Bewaar de ondertekende balans en staat van baten en lasten op papier. De export vervangt die niet (BW 2:10 lid 4).
+4. Doen jullie mee aan de proef, dan houden jullie tijdens de proef ook jullie huidige boekhouding bij.
+
+## 7. Gegevens die echt weg moeten
+
+1. Soms moet een gegeven weg terwijl de boeking blijft. Bijvoorbeeld omdat de wet, een rechter of de Autoriteit Persoonsgegevens (AP) dat eist, of omdat er iets op een bon staat dat de boekhouding niet nodig heeft.
+2. Schrijf ons dan om welke boeking en welk gegeven het gaat. Stuur het gegeven zelf niet mee. Wij halen het met de hand weg of maken het onleesbaar. De boeking blijft staan.
+3. In back-ups is het binnen 35 dagen daarna verdwenen.
+
+## 8. Geheimhouding en beveiliging
+
+1. Iedereen in het OpenCash-team heeft een geheimhoudingsverklaring getekend voordat hij toegang krijgt. De geheimhouding blijft gelden als iemand stopt.
+2. Het OpenCash-team heeft in de software geen toegang tot jullie boekhouding, ook niet om te helpen. Vragen jullie hulp, dan delen jullie zelf jullie scherm.
+3. Bijlage III noemt hoe wij de gegevens beveiligen, en ook wat die beveiliging niet kan. Wij mogen een maatregel vervangen door een die minstens zo goed is.
+
+## 9. Gevoelige gegevens
+
+1. OpenCash vraagt niet om gegevens over gezondheid, geloof, politieke voorkeur of lidmaatschap van een vakbond. Ze kunnen er wel in staan, bijvoorbeeld op een bon.
+2. Heeft jullie vereniging een religieus, politiek of vakbondsdoel, dan verraadt een contributiebetaling al iets over een lid. Meld dat voordat jullie accepteren. Jullie leggen dan zelf vast waarom jullie deze gegevens mogen verwerken (AVG art. 9 lid 2).
+3. Voor deze gegevens gelden alle maatregelen van bijlage III. Wij geven ze aan niemand anders dan de bedrijven in bijlage IV.
+
+## 10. Bedrijven die ons helpen
+
+1. Wij gebruiken andere bedrijven, bijvoorbeeld voor de servers. Ze heten subverwerkers en staan in bijlage IV. Jullie geven ons toestemming voor deze bedrijven, en voor nieuwe op de manier hieronder.
+2. Willen wij zelf een nieuwe of andere subverwerker, dan mailen wij jullie minstens 14 dagen van tevoren.
+3. Neemt een bedrijf uit bijlage IV zelf een nieuw bedrijf in dienst, dan mailen wij jullie zodra wij het horen. Hoeveel tijd er dan is, bepaalt dat bedrijf. Bij Hetzner is dat meestal 14 dagen, en in bijzondere gevallen korter.
+4. Zijn jullie het er niet mee eens, laat het ons dan binnen die tijd weten. Wij zoeken een oplossing. Een uitzondering voor één vereniging kunnen wij meestal niet maken. Lukt het niet, dan kunnen jullie meteen en gratis vertrekken (artikel 15).
+5. Met elke subverwerker hebben wij een overeenkomst die de gegevens op dezelfde manier beschermt als deze. Houdt een subverwerker zich er niet aan, dan blijven wij daarvoor verantwoordelijk tegenover jullie.
+6. De boekhouding, de documenten en de back-ups staan in de Europese Unie. Alleen e-mail en foutmeldingen kunnen buiten Europa terechtkomen. Bijlage IV noemt per bedrijf hoe dat geregeld is.
+
+## 11. Vragen van mensen over hun gegevens
+
+1. Iemand kan vragen welke gegevens jullie van hem hebben, of vragen om ze te verbeteren of te verwijderen. Jullie beantwoorden dat, meestal binnen een maand (AVG art. 12 lid 3).
+2. Krijgen wij zo'n vraag, dan sturen wij die binnen 5 werkdagen aan jullie door. Wij geven zelf geen antwoord over jullie boekhouding.
+3. Jullie zoeken de gegevens van iemand op in de app of in de export. Een fout in een boeking verbeteren jullie met een nieuwe boeking. Lukt iets niet, dan leggen wij uit hoe het werkt.
+
+## 12. Als er iets misgaat
+
+1. Ontdekken wij een datalek met gegevens uit jullie boekhouding, dan mailen wij dat binnen 24 uur aan het bestuur en aan het algemene adres van de vereniging.
+2. In die mail staat wat er gebeurd is, om welke gegevens en ongeveer hoeveel mensen het gaat, wat de gevolgen kunnen zijn, wat wij eraan doen en wie jullie kunnen bereiken. Weten wij nog niet alles, dan volgt de rest later.
+3. Wij sturen een concept mee voor jullie melding bij de AP. Jullie beslissen of jullie melden en doen dat zelf, als het kan binnen 72 uur nadat jullie het weten (AVG art. 33 lid 1). Als het nodig is, vertellen jullie het ook aan de mensen zelf.
+
+## 13. Hulp en controle
+
+1. Wij geven jullie de informatie die jullie nodig hebben om aan de privacywet te voldoen. Dat geldt ook als jullie de privacyrisico's onderzoeken (een DPIA) of de AP om advies vragen.
+2. Elk jaar sturen wij alle verenigingen een korte samenvatting van de beveiliging: wat er veranderd is, wat er misging en wat wij testten.
+3. Jullie mogen controleren of wij ons aan deze afspraken houden, of dat door iemand laten doen. Maak daarvoor een afspraak. Eén keer per jaar kan altijd, en vaker als er een reden voor is, zoals een datalek.
+4. Jullie betalen de controleur die jullie inhuren. Wij rekenen niets voor onze hulp. Gegevens van andere verenigingen laten wij niet zien, en voor een bezoek aan een datacenter gelden de regels van Hetzner.
+
+## 14. Als politie, justitie of de Belastingdienst iets vraagt
+
+1. Wij controleren eerst of wij verplicht zijn om mee te werken. Wij geven nooit meer dan moet.
+2. Wij vertellen het jullie vooraf, tenzij de wet dat verbiedt. Bij een strafrechtelijk onderzoek is dat vaak zo.
+3. De Belastingdienst mag gegevens uit jullie administratie ook bij ons opvragen (AWR art. 48). De inspecteur moet jullie dat dan laten weten. Wij vertellen het jullie ook, en vragen jullie om de export zelf te geven.
+4. Voor elke vereniging geldt: **Verwijderen start iemand van ons met de hand. Een wettelijke plicht kan dat uitstellen. Wij mogen jullie dan soms niet vertellen waarom. Jullie gegevens zijn pas verwijderd als jullie onze bevestiging hebben.**
+
+## 15. Vertrekken of overstappen
+
+1. Jullie kunnen altijd vertrekken, zonder reden en zonder kosten. Er is geen opzegtermijn.
+2. Het bestuur kiest zelf de einddatum: vandaag of later. Tot die dag blijft alles werken. Jullie mogen de datum verzetten zolang hij niet voorbij is.
+3. Bij het vertrek bevestigt het bestuur dat de vereniging de administratie zelf bewaart (artikel 6).
+4. Na de einddatum kunnen jullie nog 30 dagen alles bekijken en de export downloaden, maar niets meer wijzigen. Wat er in de export zit, staat in bijlage V. Wij helpen met vragen, ook van wie jullie helpt met overstappen.
+5. Daarna verwijderen wij alles (artikel 16).
+6. Wijzen wij jullie aanmelding af, dan krijgen jullie ook 30 dagen om de export te downloaden. Zolang jullie bezwaar loopt, verwijderen wij niets.
+7. Wij kunnen deze overeenkomst alleen beëindigen als jullie je er ernstig niet aan houden, als jullie blijven vragen om iets dat de wet verbiedt, of als OpenCash stopt (artikel 18). Ook dan krijgen jullie minstens 30 dagen voor de export.
+
+## 16. Verwijderen
+
+1. Na de laatste dag voor de export start iemand van ons het verwijderen, zo snel als kan.
+2. Eerst vernietigen wij de sleutel van jullie vereniging. Daarna verwijderen wij de administratie en de documenten.
+3. In back-ups blijven nog resten staan. Die verdwijnen binnen 35 dagen na het verwijderen. Tot die tijd zijn bedragen, datums en nummers daarin leesbaar, en zit ook de sleutel nog in een versleutelde back-up. Wij gebruiken deze back-ups alleen als er een storing is. Zetten wij er dan een terug, dan verwijderen wij jullie gegevens opnieuw.
+4. Pas als ook de back-ups weg zijn, mailen wij dat alles verwijderd is. Wij bewaren niets van jullie boekhouding, ook geen totalen.
+
+## 17. Als jullie vereniging ophoudt te bestaan
+
+1. Een ontbonden vereniging bestaat nog zolang zij haar zaken afwikkelt (de vereffening). In die tijd werkt OpenCash gewoon door. De vereffenaar beslist dan in plaats van het bestuur.
+2. Laat ons weten dat jullie ontbonden zijn en wie de administratie gaat bewaren. Die bewaarder moet dat doen tot zeven jaar nadat de vereniging is opgehouden te bestaan (BW 2:24). Download de export meteen.
+3. Meldt de vereffenaar dat de vereffening klaar is, of zien wij in het handelsregister dat de vereniging niet meer bestaat, dan kan de vereffenaar of de bewaarder nog 90 dagen de export downloaden. Daarna verwijderen wij alles.
+4. Dit is jullie opdracht vooraf. Zij blijft gelden als de vereniging er niet meer is.
+
+## 18. Als OpenCash stopt
+
+Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minstens `[IN TE VULLEN: aantal maanden; voorstel 3 maanden]` van tevoren. Tot die dag blijft alles werken. Daarna gelden artikel 15 lid 4 en artikel 16. Een volledige export kunnen jullie ook nu al op elk moment maken; wij raden aan dat minstens elk jaar te doen.
+
+## 19. Wijzigingen
+
+1. Verandert deze overeenkomst, dan mailen wij de nieuwe tekst met wat er anders is. Zij geldt pas als jullie haar accepteren zoals in artikel 2. Tot die tijd geldt de oude.
+2. Een nieuwe subverwerker gaat volgens artikel 10, en een betere beveiliging volgens artikel 8. Daarvoor hoeven jullie niets opnieuw te accepteren.
+
+## 20. Schade, recht en voorrang
+
+1. Wie schade veroorzaakt, is daarvoor verantwoordelijk zoals de wet dat regelt. Deze overeenkomst beperkt dat niet. Rechten van leden en andere mensen kan zij nooit beperken (AVG art. 82). `[IN TE VULLEN: keuze van de stichting. Blijft dit zo, of komt er een maximum voor schade tussen de stichting en de vereniging?]`
+2. Nederlands recht geldt. Komen wij er samen niet uit, dan beslist de Nederlandse rechter.
+3. Zeggen andere voorwaarden van OpenCash iets anders over persoonsgegevens, dan gaat deze overeenkomst voor.
+
+---
+
+## Bijlage I: de partijen
+
+| | OpenCash | De vereniging |
+|---|---|---|
+| Naam | Stichting OpenHospi | vullen jullie in bij het accepteren |
+| Adres | `[IN TE VULLEN: adres van de stichting]` | vullen jullie in |
+| KvK-nummer | `[IN TE VULLEN: KvK-nummer van de stichting]` | vullen jullie in, of "geen" |
+| Contact over privacy en datalekken | `[IN TE VULLEN: e-mailadres en telefoonnummer]` | het algemene e-mailadres van de vereniging |
+| Namens de partij | `[IN TE VULLEN: naam en functie van wie de stichting mag vertegenwoordigen]` | twee bestuursleden: naam, functie, alleen of samen bevoegd, datum |
+
+De stichting heeft geen functionaris gegevensbescherming.
+
+## Bijlage II: de gegevens en hoelang ze blijven
+
+**Waarvoor:** de boekhouding van de vereniging bijhouden. Daar horen declaraties, betalingen, het budget per commissie, de controle door de kascommissie, de cijfers voor btw, vennootschapsbelasting en jaarrekening, en de export bij.
+
+**Wat wij ermee doen:** opslaan, ordenen, bankregels bij boekingen zoeken, tonen aan wie jullie toegang geven, overzichten en exports maken, berichten mailen en verwijderen.
+
+**Van wie:** leden en oud-leden, bestuursleden en commissieleden, vrijwilligers, donateurs, en mensen die iets aan de vereniging leveren, betalen of van haar krijgen.
+
+**Welke gegevens:**
+
+- naam, e-mailadres, adres en lidnummer;
+- rekeningnummer en naam van de rekeninghouder;
+- wat iemand betaalde, kreeg of declareerde, met datum en omschrijving;
+- bankafschriften, bonnen, facturen en andere documenten, met alles wat daarop staat;
+- vergoedingen aan vrijwilligers en andere betalingen aan personen;
+- de rol van gebruikers en wie wanneer wat deed in de boekhouding;
+- een geboortedatum, alleen als de Belastingdienst die van jullie vraagt voor een betaling aan iemand.
+
+**Hoelang:**
+
+| Wat | Hoelang |
+|---|---|
+| Een boekjaar met de documenten | 7 jaar na het einde van het boekjaar, daarna nog 1 jaar alleen als export. Dan verwijderen wij het. Het bestuur krijgt 3 maanden, 1 maand en 1 week vooraf bericht. |
+| Een document dat nog nodig is, zoals een lopend contract of een openstaande factuur | 7 jaar na het einde van het boekjaar waarin het afliep, daarna nog 1 jaar als export |
+| Documenten over een gebouw of grond, als jullie btw-ondernemer zijn | tot 9 jaar na het jaar waarin jullie het gingen gebruiken, als dat later is dan hierboven; daarna nog 1 jaar als export |
+| Een afgewezen declaratie | de bon en het rekeningnummer 12 maanden, de beslissing 7 jaar |
+| Jullie gebruiken OpenCash lang niet | wij verwijderen daarom niets eerder |
+| Jullie vertrekken | 30 dagen na de einddatum, dan verwijderen (artikel 15 en 16) |
+| De vereniging bestaat niet meer | 90 dagen na de vereffening, dan verwijderen (artikel 17) |
+| Back-ups | hoogstens 35 dagen |
+
+Dit schema is jullie opdracht aan ons.
+
+## Bijlage III: de beveiliging
+
+**Wat wij doen:**
+
+- **Versleutelen.** Elke vereniging heeft een eigen sleutel (AES-256-GCM). Daarmee versleutelen wij omschrijvingen, namen, rekeningnummers, andere gegevens over personen, documenten en de wachtwoorden van koppelingen. De sleutels staan op een aparte server.
+- **Scheiden.** De database laat een vereniging alleen haar eigen gegevens zien. Het beheerscherm van OpenCash heeft geen toegang tot boekhoudingen, documenten of sleutels.
+- **Inloggen.** OpenCash heeft geen wachtwoorden. Jullie loggen in met een passkey of via het inlogsysteem van de vereniging. Wie de hele boekhouding ziet, gebruikt altijd een passkey of een beveiligingssleutel.
+- **Verbindingen.** Het verkeer tussen jullie en OpenCash, is versleuteld met TLS 1.3. Ook de verbinding tussen onze servers en de database is versleuteld.
+- **Vastleggen.** Een logboek houdt bij wie wat wijzigde. Achteraf iets in dat logboek veranderen valt op.
+- **Back-ups.** Ze zijn versleuteld en staan op twee plekken, in Duitsland en in Finland. Elke maand testen wij of terugzetten lukt.
+- **Foutmeldingen en e-mail.** Daarin staan geen bedragen of boekingen van jullie.
+
+**Wat jullie moeten weten:**
+
+- Bedragen, datums, boekjaren, nummers van rekeningen in het rekeningschema en van commissies, en de status van een boeking zijn niet met jullie eigen sleutel versleuteld. De database rekent ermee.
+- Eén persoon van het team beheert de server met de sleutels. Die persoon kan technisch bij de sleutels en dus bij jullie gegevens. De software kan dat niet verhinderen. Hij heeft een geheimhoudingsverklaring getekend en mag dit alleen doen als de wet ons ertoe verplicht.
+- Gaan die server en alle kopieën van de sleutel waarmee die server opstart verloren, dan is wat versleuteld is voorgoed onleesbaar. Maak daarom regelmatig een export.
+
+## Bijlage IV: de bedrijven die ons helpen
+
+| Bedrijf | Waarvoor en hoelang | Waar | Buiten Europa? |
+|---|---|---|---|
+| Hetzner Online GmbH, Industriestraße 25, 91710 Gunzenhausen, Duitsland, met Hetzner Finland Oy, Huurrekuja 10, 04360 Tuusula, Finland | servers, database, sleutels, documenten en back-ups, zolang jullie OpenCash gebruiken en tot de back-ups weg zijn | Duitsland en Finland | Nee |
+| Google Cloud EMEA Limited, Ierland (Google Workspace) | e-mail van OpenCash: namen, e-mailadressen en de tekst van berichten. `[IN TE VULLEN: hoelang verzonden e-mail bewaard blijft]` | Google kiest zelf de plek, ook buiten Europa | Ja. Google is aangesloten bij het EU-US Data Privacy Framework. Waar dat niet geldt, gelden de standaardbepalingen van de Europese Commissie. |
+| Functional Software, Inc. (Sentry), Verenigde Staten | foutmeldingen. Er horen geen gegevens uit jullie boekhouding in te staan; wij noemen Sentry voor de zekerheid. `[IN TE VULLEN: hoelang foutmeldingen bewaard blijven]` | opslag in de EU | Mogelijk, want het is een Amerikaans bedrijf. Sentry is aangesloten bij het EU-US Data Privacy Framework. Vervalt dat, dan gelden de standaardbepalingen van de Europese Commissie. |
+
+Mollie, Congressus en jullie bank horen hier niet bij. Met hen hebben jullie zelf een overeenkomst.
+
+Op welke plek en onder welk recht onze servers vallen, staat ook op `[IN TE VULLEN: adres van de pagina op opencash.nl]` (Data Act, Verordening (EU) 2023/2854, art. 28).
+
+## Bijlage V: wat er in de export zit
+
+De export is een ZIP-bestand per boekjaar. Jullie kunnen het zonder OpenCash lezen:
+
+- tabellen (CSV) met rekeningen, beginbalans, boekingen, relaties, btw-codes, commissies met budgetten, declaraties en het logboek van wijzigingen;
+- de rapporten (PDF);
+- alle documenten en bankbestanden zoals jullie ze hebben; een foto van een bon kan verkleind zijn;
+- een lijst die elk document aan zijn boeking koppelt, een controlelijst en een leesmij-bestand.
+
+Adressen en rekeningnummers zitten erin. Bewaar de export dus veilig.
+
+Niet in de export zitten de sleutels, de wachtwoorden van koppelingen, de inloggegevens van gebruikers en de technische logs van onze servers. Die horen bij de werking van OpenCash.
+
+## Bijlage VI: waar staat wat de wet vraagt
+
+| De wet | Hier |
+|---|---|
+| AVG art. 28 lid 3, aanhef: onderwerp, duur, doel, gegevens, rechten en plichten | artikel 3 en 4, bijlage II |
+| onder a: alleen op jullie opdracht, ook bij doorgifte buiten Europa | artikel 5, 10 en 14, bijlage IV |
+| onder b: geheimhouding | artikel 8 |
+| onder c: beveiliging (art. 32) | artikel 8, bijlage III |
+| onder d, en lid 2 en 4: subverwerkers | artikel 10, bijlage IV |
+| onder e: vragen van mensen over hun gegevens | artikel 7 en 11 |
+| onder f: hulp bij beveiliging, datalekken en DPIA (art. 32 tot en met 36) | artikel 12 en 13 |
+| onder g: verwijderen of teruggeven | artikel 15 tot en met 17 |
+| onder h: informatie en controle; slot: waarschuwen bij een verboden opdracht | artikel 13; artikel 5 lid 3 |
+| AVG art. 28 lid 9: schriftelijk of elektronisch | artikel 2 |
+| Data Act art. 25, 28 en 29: overstappen | artikel 15 en 16, bijlage IV en V |
+
+De standaardbepalingen van de Europese Commissie (Besluit (EU) 2021/915) waren het voorbeeld voor deze tekst. Eén onderdeel staat er bewust niet in: het recht om onze leveranciers rechtstreeks aan te spreken als OpenCash wegvalt (bepaling 7.7 onder e). Hetzner spreekt dat niet af. Daarom kunnen jullie op elk moment alles exporteren, en geldt artikel 18.

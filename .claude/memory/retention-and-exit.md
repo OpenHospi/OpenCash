@@ -1,6 +1,6 @@
 ---
 name: retention-and-exit
-description: OpenCash keeps each boekjaar 7 years after its end plus 1 export-only year, documents still current longer; leaving means 30 days read-only then deletion and key destruction (90 days after dissolution); inactivity makes a tenant dormant, never deleted early; nothing kept after deletion (owner 2026-12-15)
+description: OpenCash keeps each boekjaar 7 years after its end plus 1 export-only year, documents still current longer; leaving means an end date the vereniging picks, then 30 days read-only, then deletion with the key first and "deleted" only after the last backup; 90 days after the liquidation ends; early deletion is suspended, never refused; nothing kept after deletion (owner 2026-12-15)
 metadata:
   type: project
 ---
@@ -22,10 +22,15 @@ end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
   and for real estate of a btw-ondernemer the year of first use plus 9;
   then the export year (Belastingdienst "Hoelang moet u gegevens
   bewaren?").
-- Leaving: 30 days read-only with download, the bestuur confirms it carries
-  the bewaarplicht, then destruction of the tenant key and deletion;
-  backups age out within 35 days. Dissolved per the KvK: the same with 90 days, for the
-  bewaarder (BW 2:24).
+- Leaving (Data Act, Regulation (EU) 2023/2854, art. 25): the bestuur picks
+  its own end date and everything works until then; then 30 days read-only
+  with download, the bestuur confirms it carries the bewaarplicht, then the
+  tenant key is destroyed and the data deleted. The data counts as deleted
+  only when the last backup, the OpenBao snapshot included, has expired
+  (within 35 days); the confirmation goes out after that.
+- Dissolved: the vereniging works on during the liquidation (BW 2:19 lid
+  5); the 90 days for the vereffenaar or bewaarder (BW 2:24) start when the
+  liquidation ends, never at dissolution.
 - Inactive (no sign-in by any role holder): notices at 12 and 18 months, at
   24 months dormant (read-only, integrations off, a yearly notice); the
   schedule continues and inactivity never deletes early.
@@ -33,17 +38,19 @@ end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
   can be personal data (AVG art. 4 punt 1, recital 26).
 - A person of the OpenCash team starts a deletion, never while a
   preservation order runs ([[justice-demands-and-legal-hold]]). An instruction to delete posted
-  bookkeeping early is refused with an explanation (lawyer review).
+  bookkeeping early is suspended with an explanation and a pointer to
+  leaving; data that must go (law, court, AP, or not needed for the books)
+  is removed by hand while the booking stays (EDPB 07/2020 para. 149).
 - Deletion after the schedule and the dormancy notices are not built yet:
   the first boekjaar is due around 2034 (owner, 2026-12-15). Exit is built.
 - The export is complete, addresses and IBANs included: after leaving it is
   the vereniging's only copy (owner, 2026-12-15).
 - No setting keeps data 5 more years for a naheffing.
 
-**Why:** owner, 2026-12-15 (decisions J3 to J8, A6).
+**Why:** owner, 2026-12-15 (decisions J3 to J8, A6); the legal answers on #118.
 
-**How to apply:** follow docs/ARCHITECTURE.md 4.11; never build a path that
+**How to apply:** follow docs/ARCHITECTURE.md 4.11 and `docs/legal/verwerkersovereenkomst.md` art. 15 to 17; never build a path that
 keeps tenant data after the schedule or the exit flow ends, and never one
-that deletes posted bookkeeping outside them. Related:
+that deletes posted bookkeeping outside them, the by-hand removal aside. Related:
 [[backups-two-hetzner-locations]], [[tenant-key-model-option-b]],
 [[admin-never-reads-ledger]].
