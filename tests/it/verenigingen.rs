@@ -12,7 +12,7 @@ use laravel::time::civil::{Date, date};
 const ALV: Date = date(2026, 10, 1);
 
 /// Creates a vereniging through the console command and returns its penningmeester.
-async fn vereniging(app: &Application, name: &str) -> laravel::Result<(VerenigingId, User)> {
+pub(crate) async fn vereniging(app: &Application, name: &str) -> laravel::Result<(VerenigingId, User)> {
     app.command_args(["vereniging:create", name, "Pen", "pen@example.test"])
         .await
         .assert_successful();
@@ -25,7 +25,7 @@ async fn vereniging(app: &Application, name: &str) -> laravel::Result<(Verenigin
     Ok((id, user))
 }
 
-async fn member(name: &str) -> laravel::Result<User> {
+pub(crate) async fn member(name: &str) -> laravel::Result<User> {
     create!(User {
         name,
         email: format!("{name}@example.test")
@@ -165,12 +165,12 @@ async fn two_verenigingen() -> laravel::Result<()> {
     Ok(())
 }
 
-fn with_committed_rows() -> Application {
+pub(crate) fn with_committed_rows() -> Application {
     app::testing::configure().seed_once(two_verenigingen).create()
 }
 
 /// Returns the credentials and the rest of the URL of the database this test borrowed.
-async fn borrowed_database(app: &Application) -> laravel::Result<(String, String)> {
+pub(crate) async fn borrowed_database(app: &Application) -> laravel::Result<(String, String)> {
     let Source::Url(url) = &app.config().database.connections["postgres"].source else {
         panic!("DATABASE_URL is a URL");
     };

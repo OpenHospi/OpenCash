@@ -2,10 +2,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
+mod audit_record;
 mod role;
 mod user;
 mod vereniging;
 
+pub use audit_record::{AuditAction, AuditRecord};
 pub use role::{Grant, LedgerPolicy, Role, RoleKind, RolePolicy};
 pub use user::{User, UserId};
 pub use vereniging::{Commissie, CommissieId, Vereniging, VerenigingId};
@@ -23,6 +25,14 @@ macro_rules! id {
         impl std::fmt::Display for $name {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 self.0.fmt(f)
+            }
+        }
+
+        impl std::str::FromStr for $name {
+            type Err = std::num::ParseIntError;
+
+            fn from_str(id: &str) -> Result<Self, Self::Err> {
+                id.parse().map(Self)
             }
         }
     };

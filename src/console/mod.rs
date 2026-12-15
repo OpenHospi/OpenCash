@@ -4,6 +4,7 @@
 
 mod create_vereniging;
 mod inspire;
+mod verify_audit_chain;
 
 use laravel::schedule::{self, Schedule};
 

@@ -6,7 +6,7 @@ use laravel::db;
 use laravel::model::create;
 use laravel::prelude::*;
 
-use crate::models::{Role, RoleKind, User, Vereniging, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User, Vereniging, VerenigingId};
 
 /// Create a vereniging with the account of its first penningmeester.
 #[command("vereniging:create")]
@@ -32,14 +32,14 @@ async fn create_vereniging(
             email
         })
         .await?;
-        create!(Role {
+        let role = create!(Role {
             user_id: user.id,
             kind: RoleKind::Penningmeester,
             may_book: true
         })
         .await?;
 
-        Ok(())
+        AuditRecord::write(None, AuditAction::RoleGranted, role.id).await
     })
     .await?;
     console.success(format!("Vereniging `{id}` created."));
