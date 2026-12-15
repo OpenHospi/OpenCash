@@ -96,7 +96,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           bash scripts/checks/post-quantum.sh --self-test
-          bash scripts/checks/post-quantum.sh
+          bash scripts/checks/post-quantum.sh --strict
       # Every ASVS id and RFC cited in src/, the architecture, the agents and
       # the rules is backed by the vendored copy.
       - name: ASVS and RFC citations
