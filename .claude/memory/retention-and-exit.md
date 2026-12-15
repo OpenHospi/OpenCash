@@ -31,9 +31,13 @@ end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
   schedule continues and inactivity never deletes early.
 - Nothing is kept after deletion, not even totals: a total per commissie
   can be personal data (AVG art. 4 punt 1, recital 26).
-- A legal hold stops deletion and key destruction
-  ([[justice-demands-and-legal-hold]]). An instruction to delete posted
+- A person of the OpenCash team starts a deletion, never while a
+  preservation order runs ([[justice-demands-and-legal-hold]]). An instruction to delete posted
   bookkeeping early is refused with an explanation (lawyer review).
+- Deletion after the schedule and the dormancy notices are not built yet:
+  the first boekjaar is due around 2034 (owner, 2026-12-15). Exit is built.
+- The export is complete, addresses and IBANs included: after leaving it is
+  the vereniging's only copy (owner, 2026-12-15).
 - No setting keeps data 5 more years for a naheffing.
 
 **Why:** owner, 2026-12-15 (decisions J3 to J8, A6).

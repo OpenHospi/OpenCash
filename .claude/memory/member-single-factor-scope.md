@@ -12,8 +12,8 @@ A member signed in with a single factor only submits and reads the own
 declaraties and sees the own commissie's budget total. Everything that shows
 another person's data or posting lines needs a passkey or an issuer `amr` of
 `mfa`, `hwk` or `swk`. A new IBAN is a warning to the penningmeester, never
-a step-up. An account belongs to one vereniging; a browser session may hold
-several accounts and switches only between authenticated ones.
+a step-up. An account belongs to one vereniging; someone in two signs in to
+each, without a switcher.
 
 **Why:** owner, 2026-12-15. Congressus always sends `amr` `["pwd"]`; this is
 a documented relaxation of ASVS 5.0 6.3.3 with mitigating controls.

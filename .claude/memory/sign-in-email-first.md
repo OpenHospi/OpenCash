@@ -30,7 +30,7 @@ e-mail as an authentication factor. An e-mail link only confirms an address
 or delivers an invitation. TOTP is never the only sign-in and never the second factor
 of a full-ledger role. A computer without passkey support signs in with the phone as the
 key (WebAuthn cross-device, a QR code) or a hardware security key; a lost
-device is covered by recovery codes or a reset by another board member.
+device is covered by recovery codes or a new invitation from a board member.
 
 **Why:** owner decision, 2026-12-14: sign-in like claude.ai without
 provider buttons, and the first penningmeester signs up before any issuer

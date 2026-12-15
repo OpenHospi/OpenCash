@@ -46,9 +46,10 @@ Guidance never overrides law; a disagreement is an issue to raise.
 | Vpb aangifte lines and rules | ODB VPB gegevensspecificatie incl. RegelSpraak and its parameters sheet (`belastingdienst/odb/...`) | NT21 VPB entry point |
 | Administratie- and bewaarplicht (7 years; 9 years after the year of first use for data on onroerende zaken; the term starts when a record stops being current) | AWR art. 52 lid 4; BW 2:10 lid 3; Wet OB 1968 art. 34a (`wetten-overheid`) | `administratie-bewaren` page |
 | Jaarrekening of the vereniging: balans and staat van baten en lasten to the ALV within six months; Titel 9 only when it runs an onderneming above the art. 2:360 lid 3 test | BW 2:48, 2:49, 2:360 (`wetten-overheid`); Besluit modellen jaarrekening | NT21 KVK entry point for organisaties-zonder-winststreven (RJ 640 and RJk C1 not licensed, not cited; owner 2026-12-14) |
-| Chart of accounts: RGS codes, levels and entity filters | RGS 3.9 workbook (`sbr-nt`, cache only) | the mapping onto the NT entry points is in the RGS Taxonomie only (#30) |
+| Chart of accounts: RGS codes, levels and entity filters | RGS 3.9 workbook (`sbr-nt`, cache only) | the mapping onto the NT entry points is in the RGS Taxonomie only (#72) |
+| Herziening of btw on investeringsdiensten of € 30.000 or more, over the four following boekjaren, from 2026-01-01 | Uitvoeringsbeschikking OB 1968 art. 13 lid 1 onder c and lid 3 (`wetten-overheid`) | none |
 | Rounding of the OB aangifte rubrieken (whole euros; omzetbelasting rounded down) | ODB gegevensspecificatie OB, rubrieken 1a and 1b (`belastingdienst/odb/...`) | `btw-aangifte-invullen` page |
-| Volunteer allowances | Wet LB 1964, Uitvoeringsregeling LB 2011 (`wetten-overheid`) | `sv-vrijwilligers*` pages |
+| Volunteer allowances | Wet LB 1964 art. 2 lid 6 (the limits) and lid 7 (their yearly replacement) (`wetten-overheid`) | `sv-vrijwilligers*` pages |
 | btw-id validation | Verordening 904/2010 art. 31 (`eur-lex`); VIES contract (`vies`, cache only) | `btw-id` page |
 | Bank data, consent | AVG, PSD2 and its RTS (`eur-lex`); Wft art. 1:1, 2:3a, 2:3b (`wetten-overheid`) | — |
 
@@ -103,12 +104,19 @@ give:
 - **Two numbers.** The btw-id (`NL` + 9 digits + `B` + 2 digits) is for
   invoices and customers; the ob-nummer (the fiscaal nummer, bsn or RSIN, then
   `B` and 2 digits; ODB gegevensspecificatie OB, element 621088) is for
-  contact with the Belastingdienst (page `btw-id`). They differ in their digits only for a zzp'er; for a
-  vereniging the page implies the same digits. VIES confirms a btw-id,
+  contact with the Belastingdienst (page `btw-id`). The page says the digits
+  differ for a zzp'er and says nothing about a vereniging, so an ob-nummer
+  that differs from the RSIN is a warning, never a refusal. VIES confirms a btw-id,
   never an ob-nummer. The ODB gegevensspecificatie checks the RSIN in the
-  ob-nummer with a modulus-11 test; no vendored source specifies a checksum
+  ob-nummer with a modulus-11 test (rules 2082151 to 2082155 and 1029324: weights 9 down
+  to 2 on digits 1 to 8, and the sum mod 11 equals digit 9); no vendored source specifies a checksum
   for the btw-id itself, so OpenCash validates the format and asks VIES
   through the documented `POST /check-vat-number` (ARCHITECTURE 4.7).
+- **Corrections.** A btw correction of € 1.000 or less goes into the next
+  aangifte; a larger one is a suppletie for its own tijdvak, within 8 weeks
+  after the mistake was found (Belastingdienst, "Btw-aangifte corrigeren",
+  read 2026-12-15; AWR art. 10a lid 1). The page and the Uitvoeringsbesluit
+  that names the cases are still to be vendored (#72).
 - **Aangiftetijdvak.** Uitvoeringsregeling AWR 1994 art. 25 lid 1: the
   kalenderkwartaal, or the kalendermaand when the inspecteur demands it or
   the ondernemer files monthly; with a boekjaar that is not the calendar
@@ -172,8 +180,8 @@ taxed activity while `geen ondernemer`).
    without the KvK check (owner, 2026-12-14).
 2. The btw status is one optional question at sign-up (Ja / Nee / Weet ik
    niet), changed later in settings with an effective date (owner,
-   2026-12-14). Still open: whether OpenCash asks for the ob-nummer at all
-   (it never files, so only the btw-id on invoices may be needed).
+   2026-12-14). The ob-nummer and the btw-id are optional and live in the
+   settings (owner, 2026-12-15).
 3. Bank data comes in by manual upload of bank statement files first; the
    PSD2 connection is future work (owner, 2026-12-14). Who provides it, and
    so whether the Wft copy stays, is decided then.

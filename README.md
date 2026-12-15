@@ -125,8 +125,7 @@ Everything below is **planned**, not built.
   identity provider (Congressus, Microsoft Entra, Google Workspace or any
   OpenID Connect issuer), or sign in with a passkey. No passwords.
 - **Post-quantum security:** TLS 1.3 with the hybrid X25519MLKEM768 key
-  exchange, AES-256-GCM at rest, and ML-DSA signatures for the audit log and
-  exports.
+  exchange, and AES-256-GCM at rest.
 - **Privacy from the operator:** each association's books are encrypted
   with its own keys, and the operator's admin dashboard sees metadata only;
   it cannot read a ledger.

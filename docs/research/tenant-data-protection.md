@@ -488,8 +488,8 @@ this by changing app code (section 3.3).
   the processor does tell the controller, unless the issuing authority asks
   it not to. Art. 126nh lid 1 lets the officier van justitie order help with
   decryption. Art. 126ni (90 days, extendable once by 90) and Regulation
-  (EU) 2023/1543 art. 10 and 11 order data kept, so a per-tenant legal hold
-  blocks deletion and key destruction. The policy is in
+  (EU) 2023/1543 art. 10 and 11 order data kept, so the person who starts a
+  deletion checks first that no such order runs. The policy is in
   `docs/ARCHITECTURE.md` 4.11 and 4.14. Read in BWBR0001903 at 2026-07-01
   and CELEX 32023R1543 on 2026-12-15; neither is vendored yet (#72).
 - **Fiscal bewaarplicht:** AWR art. 52(4) requires administratieplichtigen
@@ -523,7 +523,8 @@ this by changing app code (section 3.3).
   bewaarplicht stays with the vereniging (BW 2:10 lid 3, AWR art. 52 lid 4),
   and OpenCash as processor deletes or returns at the end of the service
   (GDPR art. 28 lid 3 onder g). The key goes first, the backups age out
-  within 35 days, and a legal hold stops both.
+  within 35 days. A person starts the deletion, never while a preservation
+  order runs.
 
 ## 8. Recommendation
 
@@ -591,7 +592,7 @@ Adopt **option B** as the base design, with these parts:
 | D6 | Admin dashboard detail: per-tenant counts and last-active dates, or only aggregates? | Per-tenant health and counts, no amounts; document it in the privacy statement. |
 | D7 | Confidential computing: accept Hetzner without a TEE, or plan a move of app and key service to an EU provider with SEV-SNP (IONOS) for attestation-gated key release? | Accept for launch; revisit when Hetzner or the chosen provider offers SEV-SNP or TDX as a product. |
 | D8 | Offer a tenant-held recovery key and sealed exports? | Decided 2026-12-15: no. Option B restores access for a new board and the export covers continuity; PQ HPKE (`draft-ietf-hpke-pq-05`) is not an RFC. |
-| D9 | Law-enforcement policy: notify the vereniging unless prohibited, publish a yearly transparency report? | Decided 2026-12-15: check every demand first and give only what is compelled. No notice for a Dutch 126nc to 126ni demand (Sv 126bb lid 5); notice under Regulation (EU) 2023/1543 unless the authority asks otherwise; otherwise notice before processing. A one-page procedure for the bestuur of the stichting, a legal hold, no register in the software, and a transparency report only after legal advice (`docs/ARCHITECTURE.md` 4.14). |
+| D9 | Law-enforcement policy: notify the vereniging unless prohibited, publish a yearly transparency report? | Decided 2026-12-15: check every demand first and give only what is compelled. No notice for a Dutch 126nc to 126ni demand (Sv 126bb lid 5); notice under Regulation (EU) 2023/1543 unless the authority asks otherwise; otherwise notice before processing. A one-page procedure for the bestuur of the stichting, no hold switch and no register in the software, and a transparency report only after legal advice (`docs/ARCHITECTURE.md` 4.14). |
 | D10 | Retention after a vereniging leaves: keep encrypted data for the remainder of seven years, or crypto-shred after a confirmed export? | Decided 2026-12-15: OpenCash keeps nothing. 30 days read-only with download (90 after dissolution), the board confirms it carries the bewaarplicht, then deletion and key destruction (`docs/ARCHITECTURE.md` 4.11). |
 
 ## Sources
