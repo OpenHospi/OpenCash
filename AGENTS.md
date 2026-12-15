@@ -31,8 +31,9 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
   apart yet; OpenKvK's rechtsvorm will. A vereniging without KvK
   registration may join too, without the KvK check.
 - **Commissies** are cost centres (dimensions) in one ledger, with a budget per
-  financial year and per-commissie roles. A commissie has no bank account
-  of its own: all money runs through the vereniging's accounts.
+  financial year and per-commissie roles. A commissie may have its own kas
+  or bank account, which is still an account of the vereniging linked to
+  the commissie (owner, 2026-12-15).
 - **Stack:** Laravel for Rust (`laravel-rust` 0.3, beta, on Axum and Tokio),
   Inertia v3 with React 19, TypeScript and Tailwind 4, Vite Plus, npm,
   PostgreSQL. Rust and Node are pinned in `docs/VERSIONS.md`.

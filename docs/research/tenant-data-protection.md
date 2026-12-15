@@ -3,7 +3,8 @@
 
 # Tenant data protection: zero-knowledge or isolated envelope encryption (decision document)
 
-Status: **decided 2026-12-14: option B (D1).** D2 to D10 remain open
+Status: **decided 2026-12-14: option B (D1).** D10 decided 2026-12-15
+(`docs/ARCHITECTURE.md` 4.11). D2 to D9 remain open
 (`docs/ARCHITECTURE.md` section 7, question 1). This
 document answers open question 1 in `docs/ARCHITECTURE.md` (section 4.1 and
 section 7). Facts were read from the cited sources on 2026-12-14. A claim
@@ -480,13 +481,21 @@ this by changing app code (section 3.3).
   estimate the tax (the burden-of-proof consequences of failing art. 52 are
   outside this document; check with a tax adviser). Student association
   boards change every year, so every year carries a handover risk. Under
-  option B, OpenCash can always restore access for a newly authorised board,
-  after checking authority (for example a KvK extract naming the new
-  bestuurders).
+  option B a newly authorised board can always regain access, through the
+  claim path of `docs/ARCHITECTURE.md` 4.3 (owner, 2026-12-15): approval by
+  a current role holder, a sign-in through the vereniging's issuer in a
+  group mapped to the board, or a domain proof; otherwise a person of the
+  OpenCash team compares the applicant with the bestuurders the
+  handelsregister names. OpenCash asks no KvK extract, and the KvK check
+  alone never suffices, because the free provider names no bestuurders.
 - **Exit and erasure:** under B, deleting a tenant's KEK crypto-shreds all its
-  data, including in backups. Do that only after the vereniging has received
-  a full export (sealed to its recovery key if it has one) or after seven
-  years, whichever the verwerkersovereenkomst specifies.
+  data, including in backups. Decided 2026-12-15 (`docs/ARCHITECTURE.md`
+  4.11): a vereniging that leaves gets 30 days read-only with download (90
+  days when the KvK shows it dissolved, so the bewaarder of BW 2:24 can take
+  the export); then OpenCash deletes the data and destroys the key. The
+  bewaarplicht stays with the vereniging (BW 2:10 lid 3, AWR art. 52 lid 4),
+  and OpenCash as processor deletes or returns at the end of the service
+  (GDPR art. 28 lid 3 onder g).
 
 ## 8. Recommendation
 
@@ -554,7 +563,7 @@ Adopt **option B** as the base design, with these parts:
 | D7 | Confidential computing: accept Hetzner without a TEE, or plan a move of app and key service to an EU provider with SEV-SNP (IONOS) for attestation-gated key release? | Accept for launch; revisit when Hetzner or the chosen provider offers SEV-SNP or TDX as a product. |
 | D8 | Offer a tenant-held recovery key and sealed exports? | Yes, optional, as exit and continuity insurance. |
 | D9 | Law-enforcement policy: notify the vereniging unless prohibited, publish a yearly transparency report? | Yes to both. |
-| D10 | Retention after a vereniging leaves: keep encrypted data for the remainder of seven years, or crypto-shred after a confirmed export? | Shred after a confirmed export and written confirmation from the board; otherwise keep until seven years pass. |
+| D10 | Retention after a vereniging leaves: keep encrypted data for the remainder of seven years, or crypto-shred after a confirmed export? | Decided 2026-12-15: OpenCash keeps nothing. 30 days read-only with download (90 after dissolution), the board confirms it carries the bewaarplicht, then deletion and key destruction (`docs/ARCHITECTURE.md` 4.11). |
 
 ## Sources
 
