@@ -47,7 +47,7 @@ server helps you find them).
 
 ## Language and copy
 
-- The UI is Dutch and English, with German possibly later; code,
+- The UI is Dutch and English (no German planned); code,
   identifiers and comments are English. Every user-facing string, the
   server's validation and error messages included, goes through translation:
   no hard-coded copy in a component or a handler. A new language is new

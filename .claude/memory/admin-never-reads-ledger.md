@@ -12,7 +12,7 @@ The platform admin dashboard shows metadata only (usage, status). It must never 
 separate role with its own database user without rights on ledger tables,
 tenant data is under per-tenant envelope encryption whose keys the admin
 cannot use, and support access is break-glass only, with consent signed by
-a board member of the vereniging, time-boxed and logged.
+the bestuur of the vereniging, time-boxed and logged ([[break-glass-rules]]).
 
 **Why:** owner decision, 2026-12-14: customers trust OpenCash with their
 books only if the operator cannot look.

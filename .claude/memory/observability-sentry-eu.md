@@ -12,6 +12,9 @@ Observability uses Sentry, organisation `stichting-openhospi`, in the EU
 region (`de.sentry.io`), fed through the OpenTelemetry exporter the
 framework provides.
 
+Sentry is listed as a sub-processor for safety, with its AI features off and
+a short retention (owner, 2026-12-15; [[verwerkersovereenkomst-and-processors]]).
+
 **Why:** owner decision, 2026-12-14; EU data residency, and telemetry is
 outside the tenant encryption boundary.
 

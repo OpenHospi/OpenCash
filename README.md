@@ -211,8 +211,8 @@ merged. Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Support OpenCash
 
 OpenCash is free for every association and is funded by donations.
-Donations will come in through Open Collective, managed by Stichting
-OpenHospi; this section links the page once it exists.
+Donations will come in through Open Collective; this section links the
+page once it exists.
 
 ## Licence
 

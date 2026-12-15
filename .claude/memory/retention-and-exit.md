@@ -23,14 +23,17 @@ end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
   then the export year (Belastingdienst "Hoelang moet u gegevens
   bewaren?").
 - Leaving: 30 days read-only with download, the bestuur confirms it carries
-  the bewaarplicht, then deletion and destruction of the tenant key;
-  backups age out. Dissolved per the KvK: the same with 90 days, for the
+  the bewaarplicht, then destruction of the tenant key and deletion;
+  backups age out within 35 days. Dissolved per the KvK: the same with 90 days, for the
   bewaarder (BW 2:24).
 - Inactive (no sign-in by any role holder): notices at 12 and 18 months, at
   24 months dormant (read-only, integrations off, a yearly notice); the
   schedule continues and inactivity never deletes early.
 - Nothing is kept after deletion, not even totals: a total per commissie
   can be personal data (AVG art. 4 punt 1, recital 26).
+- A legal hold stops deletion and key destruction
+  ([[justice-demands-and-legal-hold]]). An instruction to delete posted
+  bookkeeping early is refused with an explanation (lawyer review).
 - No setting keeps data 5 more years for a naheffing.
 
 **Why:** owner, 2026-12-15 (decisions J3 to J8, A6).

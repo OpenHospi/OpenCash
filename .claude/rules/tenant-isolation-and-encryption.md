@@ -17,8 +17,8 @@ shows metadata only and must never be able to read a tenant's bookkeeping.**
 `docs/research/tenant-data-protection.md`): per-vereniging AES-256 data keys,
 wrapped by a self-hosted OpenBao on separate hosts. The app runtime may
 unwrap them; the admin dashboard and operators hold no decrypt right.
-Break-glass needs consent signed by a board member (passkey), is time-boxed
-and scoped, and is visible to the vereniging.
+Break-glass needs signed consent of the bestuur, is time-boxed and scoped,
+and is visible to the vereniging.
 
 ## Isolation inside the application
 
@@ -49,10 +49,22 @@ and scoped, and is visible to the vereniging.
   test asserts it.
 - **Admin code never decrypts tenant data** and holds no right on the key
   material. It reads no ledger table, through no view, export or backdoor.
-- **Break-glass support access** exists only as: an explicit, time-limited
-  consent a board member of the vereniging signs in the app, a logged record of who accessed
-  what and when, visible to the customer, and an automatic expiry. No
+- **Break-glass support access** (owner, 2026-12-15; `docs/ARCHITECTURE.md`
+  4.1) needs the consent of two bestuursleden. One is enough only for one
+  document, one commissie or one boekjaar, and only when the bestuur
+  recorded that its statuten let one bestuurder act alone (BW 2:45 lid 2);
+  the whole ledger always takes two (ASVS 5.0 2.3.5). With a single
+  bestuurslid: one approval plus a 24-hour wait and a notice to the role
+  address. Each approval is a fresh passkey assertion with user
+  verification over the hash of the consent record (ASVS 5.0 7.5.3); the
+  broker's receipt is ML-DSA. Access is read-only, lasts at most 72 hours,
+  can be revoked by any bestuurslid, notifies the bestuur and the
+  kascommissie, and shows in an access log in the vereniging's settings. No
   standing support access, and no consent assumed.
+- **A justice demand** is handled by the stichting's legal contact
+  (`docs/ARCHITECTURE.md` 4.14), never by support or admin code. The
+  technical route for an order that compels decryption is not designed;
+  build none.
 
 ## Envelope encryption
 
@@ -65,15 +77,24 @@ and scoped, and is visible to the vereniging.
   another tenant or row.
 - Key rotation re-wraps data keys without downtime; a decrypt failure fails
   closed and is logged without the ciphertext or the key.
-- Which columns are encrypted, which stay searchable (and how), and where
-  the KMS runs are design decisions recorded in `docs/ARCHITECTURE.md` with
-  the owner; until then, assume ledger amounts, descriptions, counterparties,
-  IBANs, documents and personal data are encrypted.
+- **What is encrypted** (owner, 2026-12-15; `docs/ARCHITECTURE.md` 4.1),
+  under the tenant's keys: descriptions and memo text, counterparty names,
+  IBANs, every person field, documents, and integration credentials (OIDC
+  client secret, Congressus API key, Mollie tokens).
+- **Blind indexes** exist only for exact match on IBAN, invoice number and
+  member number.
+- **What stays plaintext:** amounts (`bigint` cents, so the database checks
+  that an entry balances, `reliability.md`), dates, the financial year,
+  account and commissie ids, status and the tenant id. A field on neither
+  list is encrypted until `docs/ARCHITECTURE.md` names it.
+- A plaintext amount is still ledger data: the admin role cannot read it,
+  and it never goes to a log or to telemetry.
 - Background jobs (Mollie webhooks, the daily Congressus sync) need to write tenant data
   while nobody is signed in; that is why the model is not zero-knowledge.
-  The follow-up choices (key custodians, Shamir or HSM, the encrypted field
-  list, break-glass rules, data on exit) are open owner questions: never
-  decide them in code.
+- **A legal hold** on a tenant blocks every deletion of its data and the
+  destruction of its key (`docs/ARCHITECTURE.md` 4.11).
+- No recovery key per vereniging exists. The HSM route for the unseal is
+  open (#96): never decide it in code.
 
 ## Never
 

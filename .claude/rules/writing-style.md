@@ -15,7 +15,7 @@ Write plainly, so the text reads like a person wrote it for another person.
 
 Repository text is English: code, identifiers, comments, docs, rules,
 memory, commits, PRs and issues. The user-facing UI and the landing page are
-Dutch and English, with German possibly later. Quoted Dutch source text (a law article, an owner's message) stays
+Dutch and English; German is not planned. Quoted Dutch source text (a law article, an owner's message) stays
 verbatim inside quotes. Chat replies to the owner are in Dutch; what
 goes into the repository or onto the tracker stays English
 (`respond-in-dutch.md`).

@@ -3,9 +3,9 @@
 
 # Tenant data protection: zero-knowledge or isolated envelope encryption (decision document)
 
-Status: **decided 2026-12-14: option B (D1).** D10 decided 2026-12-15
-(`docs/ARCHITECTURE.md` 4.11). D2 to D9 remain open
-(`docs/ARCHITECTURE.md` section 7, question 1). This
+Status: **decided 2026-12-14: option B (D1).** D2 to D5 and D8 to D10
+decided 2026-12-15 (`docs/ARCHITECTURE.md` 4.1, 4.11 and 4.14). D6, D7 and
+the HSM route of D3 (#96) remain open (section 7, question 1). This
 document answers open question 1 in `docs/ARCHITECTURE.md` (section 4.1 and
 section 7). Facts were read from the cited sources on 2026-12-14. A claim
 marked **(unverified)** could not be confirmed at a primary source; check it
@@ -32,8 +32,8 @@ break-glass with explicit, logged customer consent" enough?
 **Recommendation:** do not make zero-knowledge a hard requirement. Build
 option B (section 4): per-tenant data keys wrapped by a separate key service
 (OpenBao) that the application runtime can use and the admin role cannot,
-with break-glass that the key service only honours when a vereniging board
-member has signed a consent. Keep the design open for zero-knowledge on
+with break-glass that the key service only honours when the bestuur of the
+vereniging has signed a consent. Keep the design open for zero-knowledge on
 specific fields or attachments later. Requirement 3 rules out full
 zero-knowledge in practice, and the 7-year bewaarplicht plus the yearly
 turnover of student boards makes key loss under zero-knowledge a legal risk
@@ -51,7 +51,7 @@ deploys, audit). Section 3 is explicit about this.
 - `docs/ARCHITECTURE.md` 4.1 already proposes a separate admin app with its
   own PostgreSQL user, per-tenant envelope encryption, and break-glass.
 - `docs/ARCHITECTURE.md` 4.2 sets TLS 1.3 with X25519MLKEM768, AES-256-GCM at
-  rest, and ML-DSA (optionally hybrid with Ed25519) for signatures.
+  rest, and ML-DSA (optionally hybrid with ECDSA P-384) for signatures.
 - `.claude/rules/tenant-isolation-and-encryption.md` fixes the interim
   rules: tenant-scoped queries, PostgreSQL row-level security (RLS) as a
   second lock, an admin DB role without ledger privileges, envelope
@@ -102,11 +102,11 @@ organisational controls (separation of duties, audit, two-person rule);
 | Actor | A: full zero-knowledge | B: envelope encryption, separate key service | C: plain DB + RLS + access control | B + confidential computing |
 |---|---|---|---|---|
 | T1 admin dashboard | Yes | Yes | Yes (DB grants) | Yes |
-| T2 DBA | Yes | Yes (sees ciphertext only) | **No** | Yes |
+| T2 DBA | Yes | Yes for encrypted fields; plaintext amounts, dates and ids are visible (D4) | **No** | Yes |
 | T3 Hetzner, disk / backup | Yes | Yes | No (unless disk encryption, which Hetzner's hypervisor can still bypass in memory) | Yes |
 | T3 Hetzner, live memory of app host | Partial (only data in flight to integrations) | **No** | No | Yes, within TEE limits (see 3.4) |
-| T4 backup operator | Yes | Yes, if key-service backups are kept apart | No | Yes |
-| T5 DB dump | Yes | Yes | No | Yes |
+| T4 backup operator | Yes | As T2, if key-service backups are kept apart | No | Yes |
+| T5 DB dump | Yes | As T2 | No | Yes |
 | T6 app RCE | Partial: sees integration data in flight and anything a signed-in user decrypts while the attacker controls served code | **Partial:** reads tenants whose keys the app unwraps during the compromise; rate limits and audit alerts bound the damage | No | Partial (RCE inside the TEE is still RCE) |
 | T7 malicious deployer | **No for a web app:** the server ships the JavaScript that holds the user's key | **Org** | Org | Partial: attestation shows which build runs, if customers or a key-release policy check it |
 | T8 key-service operator | Yes | **Org** (must be a different person from T7) | n/a | Yes if the key service also runs in a TEE |
@@ -216,8 +216,8 @@ web-only app (3.3).
 
 **How it works:**
 
-- Each tenant gets data-encryption keys (DEKs, AES-256-GCM): one for ledger
-  fields, one for documents, one for integration credentials, and one HMAC
+- Each tenant gets data-encryption keys (DEKs, AES-256-GCM): one for the
+  encrypted ledger fields (D4), one for documents, one for integration credentials, and one HMAC
   key for blind indexes.
 - DEKs are stored wrapped in PostgreSQL. The wrapping key (KEK) for each
   tenant is a named key in the OpenBao Transit engine (`aes256-gcm96`) on
@@ -232,20 +232,20 @@ web-only app (3.3).
   lifecycle (create, rotate, configure) but are denied `decrypt` on tenant
   keys; root-token generation needs a quorum of unseal-key custodians.
 - Break-glass (section 6) issues a short-lived OpenBao token for one tenant
-  only after the key service verifies a consent signed by a board member of
-  that tenant.
+  only after the key service verifies the consent that tenant's bestuur
+  signed (D5).
 
 **Integrations under B:**
 
 | Integration | How it works |
 |---|---|
-| Mollie webhook | The webhook job unwraps the tenant's credentials DEK, refreshes the access token if needed, fetches the payment, matches it to an open receivable, posts the entry encrypted with the ledger DEK. All server-side, no user present. |
+| Mollie webhook | The webhook job unwraps the tenant's credentials DEK, refreshes the access token if needed, fetches the payment, matches it to an open receivable, posts the entry with its text and person fields encrypted under the ledger DEK (amounts stay plaintext, D4). All server-side, no user present. |
 | Mollie Connect OAuth | Refresh token stored encrypted under the credentials DEK. Rotation of the access token every hour is a server job. |
 | PSD2 sync | Consent or requisition id and any tokens under the credentials DEK; the scheduled job pulls, categorises and matches server-side; re-consent prompts go to the treasurer. |
 | Congressus sync | Bearer token under the credentials DEK; scheduled job upserts members and contribution data. |
 | Scheduled jobs | Run with the app identity; each unwrap is logged with the job name and tenant. |
 | Reports | Server-side with the rules engine; decrypted in memory per tenant. |
-| Search / filter | Structural fields stay plaintext and indexable (dates, ledger account ids, commissie ids, journal and status fields). Exact-match lookups on encrypted values (IBAN, invoice number, member number) use blind indexes: an HMAC of the normalised value under the tenant's index key, optionally truncated so distinct values collide, the same technique as AWS "beacons" ([AWS Database Encryption SDK, beacons](https://docs.aws.amazon.com/database-encryption-sdk/latest/devguide/beacons.html); multi-tenant variant with a distinct beacon key per tenant: [searchable encryption for multitenant databases](https://docs.aws.amazon.com/database-encryption-sdk/latest/devguide/searchable-encryption-multitenant.html)). Free-text search on descriptions decrypts the tenant's rows in memory and filters; a student association books thousands of entries a year, not millions, so this is cheap **(volume estimate, to be measured)**. |
+| Search / filter | Structural fields stay plaintext and indexable (amounts, dates, financial year, ledger account ids, commissie ids, status, tenant id). Exact-match lookups on encrypted values (IBAN, invoice number, member number) use blind indexes: an HMAC of the normalised value under the tenant's index key, optionally truncated so distinct values collide, the same technique as AWS "beacons" ([AWS Database Encryption SDK, beacons](https://docs.aws.amazon.com/database-encryption-sdk/latest/devguide/beacons.html); multi-tenant variant with a distinct beacon key per tenant: [searchable encryption for multitenant databases](https://docs.aws.amazon.com/database-encryption-sdk/latest/devguide/searchable-encryption-multitenant.html)). Free-text search on descriptions decrypts the tenant's rows in memory and filters; a student association books thousands of entries a year, not millions, so this is cheap **(volume estimate, to be measured)**. |
 | Support | Break-glass only. |
 
 **Optional zero-knowledge islands inside B:** a tenant may choose to seal
@@ -312,7 +312,8 @@ DEKs). Grover's algorithm only halves the effective key length, so AES-256
 keeps a 128-bit margin (NIST treats AES-256 as fine post-quantum; see FIPS
 197 and the hybrid guidance in NIST SP 800-227, vendored under
 `docs/specs/nist-pqc/`). ML-KEM is needed only where a public key wraps a
-secret: the optional tenant-held recovery key and zero-knowledge islands.
+secret: possible zero-knowledge islands (there is no tenant-held recovery
+key, D8).
 ML-DSA is needed for consent signatures and the audit log.
 
 ### 5.3 Keeping an admin role without decrypt rights
@@ -322,9 +323,27 @@ ML-DSA is needed for consent signatures and the audit log.
   denied `transit/decrypt` and `transit/export`, tenant keys created with
   `exportable=false`); *deployer* (CI pipeline and app hosts, no OpenBao
   login of their own).
-- **Root is a quorum:** OpenBao initialised with Shamir 3-of-5 (or recovery
-  keys with an HSM seal); the root token is revoked after setup and
+- **Root is a quorum (decided 2026-12-15):** OpenBao is initialised with
+  Shamir 2-of-3. Each share is encrypted to the OpenPGP key on a holder's
+  hardware token (`pgp_keys`). The holders are the key-service operator, a
+  bestuurslid of Stichting OpenHospi and a third trusted person; the
+  deployer holds none. The root token is revoked after setup and
   regenerated only with a quorum, which is logged.
+- **Unsealing and availability:** with a Shamir seal "each node must be
+  unsealed with the required threshold of shares" after a restart
+  ([OpenBao seal concepts](https://openbao.org/docs/concepts/seal/)). A
+  3-node Raft cluster over the two Hetzner locations keeps serving while one
+  node restarts. Raft needs a majority, so losing two nodes, or the location
+  that holds two, stops the key service until one is back
+  ([OpenBao integrated storage](https://openbao.org/docs/internals/integrated-storage/)).
+  A written and rehearsed unseal runbook covers this (OWASP Secrets
+  Management Cheat Sheet §2.9).
+- **ASVS 5.0 level 3 deviations:** 13.3.1 asks "a hardware-backed solution
+  such as an HSM" and 13.3.3 asks that "all cryptographic operations are
+  performed using an isolated security module". Shamir is not
+  hardware-backed and the app caches plaintext DEKs. `docs/ARCHITECTURE.md`
+  section 6 records the rationale and the controls; #96 tracks the HSM route
+  and Transit-direct encryption.
 - **The residual hole:** a key-service operator with root on the OpenBao
   hosts can read process memory. Policies stop the operator through the API,
   not through the OS. Only TEEs or HSM-resident keys with non-exportable
@@ -340,14 +359,15 @@ ML-DSA is needed for consent signatures and the audit log.
 | `ml-kem` (RustCrypto) | 0.3.8 | Pure-Rust ML-KEM | README: "has never been independently audited! USE AT YOUR OWN RISK!" ([RustCrypto/KEMs](https://github.com/RustCrypto/KEMs/tree/master/ml-kem)) |
 | `ml-dsa` (RustCrypto) | 0.1.3 | ML-DSA signatures | Early 0.1 line **(audit status not checked)** |
 | `libcrux-ml-kem` | 0.0.13 | Formally verified ML-KEM (Cryspen) | 0.0.x API **(verification claims not re-checked)** |
-| `hpke-rs` | 0.8.2 | HPKE for the tenant-held recovery key | PQ HPKE is still a draft: `draft-ietf-hpke-pq-05` (X25519 + ML-KEM-768 among its KEMs) and X-Wing `draft-connolly-cfrg-xwing-kem-11` ([HPKE-PQ draft](https://www.ietf.org/ietf-ftp/internet-drafts/draft-ietf-hpke-pq-05.txt), [X-Wing](https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/)) |
+| `hpke-rs` | 0.8.2 | HPKE, for possible zero-knowledge islands only (D8) | PQ HPKE is still a draft: `draft-ietf-hpke-pq-05` (X25519 + ML-KEM-768 among its KEMs) and X-Wing `draft-connolly-cfrg-xwing-kem-11` ([HPKE-PQ draft](https://www.ietf.org/ietf-ftp/internet-drafts/draft-ietf-hpke-pq-05.txt), [X-Wing](https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/)) |
 | `aes-gcm` | 0.11.1 | Fallback AEAD | Prefer `aws-lc-rs` for one audited provider |
 | `vaultrs` | 0.8.0 | OpenBao/Vault HTTP client | Works against OpenBao's Vault-compatible API **(compatibility with 2.7 not tested)** |
 
 Recommendation: one crypto provider, `aws-lc-rs`, for AES-GCM, ML-KEM and
 TLS; ML-DSA for consent and audit signatures through OpenBao Transit
-(`ml-dsa-65`) so the signing key stays in the key service, hybrid with
-Ed25519 as `ARCHITECTURE.md` 4.2 proposes. Whether PostgreSQL negotiates
+(`ml-dsa-65`) so the signing key stays in the key service, if hybrid then
+with ECDSA P-384, as `ARCHITECTURE.md` 4.2 records (the OWASP
+Post-Quantum Cryptography Cheat Sheet deprecates Ed25519). Whether PostgreSQL negotiates
 X25519MLKEM768 depends on the server's OpenSSL version and group settings
 **(unverified for the PostgreSQL version OpenCash will run)**; whether the
 Hetzner load balancer can is also unverified, so TLS terminates on our own
@@ -358,12 +378,12 @@ hosts.
 ```mermaid
 flowchart TB
   subgraph Custodians["Unseal custodians (people, not the deployer)"]
-    S1["Shamir share 1..5\n(3-of-5 quorum)"]
+    S1["Shamir share 1..3\n(2-of-3 quorum)\non OpenPGP hardware tokens"]
   end
-  subgraph KeyHosts["Key service: OpenBao cluster on 3 separate Hetzner servers\noperated by the key-service operator"]
-    ROOT["OpenBao root key\n(sealed; later: HSM seal via PKCS#11)"]
+  subgraph KeyHosts["Key service: OpenBao cluster on 3 Hetzner servers in 2 locations\noperated by the key-service operator"]
+    ROOT["OpenBao root key\n(sealed; HSM seal open, #96)"]
     KEK["Per-tenant KEK\ntransit key tenant-<id>\naes256-gcm96, exportable=false, rotated yearly"]
-    SIG["Platform signing key\ntransit ml-dsa-65 (+ Ed25519)\nconsent receipts, audit log"]
+    SIG["Platform signing key\ntransit ml-dsa-65 (optionally + ECDSA P-384)\nconsent receipts, audit log"]
     POL["Policies:\napp = encrypt/decrypt tenant keys\noperator = sys/* , no decrypt\nbreak-glass = one tenant, TTL ≤ 72 h"]
   end
   subgraph App["App hosts (Laravel for Rust), deployer role"]
@@ -375,9 +395,8 @@ flowchart TB
     BIDX["Blind indexes\nHMAC-SHA-256 under index key"]
     META["Metadata tables\n(admin DB role: SELECT only here)"]
   end
-  subgraph Tenant["Vereniging (optional)"]
-    REC["Tenant recovery / ZK key pair\nX25519 + ML-KEM-768 (HPKE)\nheld by the board"]
-    CONSENT["Board member signs break-glass consent\n(passkey / WebAuthn)"]
+  subgraph Tenant["Vereniging"]
+    CONSENT["Two board members sign break-glass consent\n(passkey / WebAuthn)"]
   end
   S1 --> ROOT --> KEK
   ROOT --> SIG
@@ -385,7 +404,6 @@ flowchart TB
   WDEK -- sent for unwrap --> KEK
   CACHE --> DATA
   CACHE --> BIDX
-  REC -. seals exports and ZK islands .-> DATA
   CONSENT -- verified by key service --> POL
   SIG -- signs --> CONSENT
 ```
@@ -420,22 +438,26 @@ should accept that or reduce the dashboard to aggregates (decision D6).
 1. **Request:** a support engineer opens a request in the admin app naming a
    tenant, a reason, a scope (read-only; whole ledger, one fiscal year, one
    commissie, or one document) and a duration.
-2. **Consent:** board members of the tenant with the treasurer or chair role
-   see the request in OpenCash and by e-mail. A board member approves it
-   with a fresh passkey (WebAuthn) assertion. The app forms a consent record
-   (tenant, scope, expiry, support engineer, request id) and the board
-   member's signature. Optional stricter mode: two board members must
-   approve.
+2. **Consent (decided 2026-12-15):** the bestuursleden see the request in
+   OpenCash and by e-mail. The app forms a consent record (tenant, scope,
+   expiry, support engineer, request id), and each approver signs its hash
+   with a fresh passkey (WebAuthn) assertion with user verification (ASVS
+   5.0 7.5.3). Two bestuursleden approve by default, and always for the
+   whole ledger (ASVS 5.0 2.3.5). One is enough for one document, one
+   commissie or one boekjaar when the bestuur recorded that its statuten let
+   one bestuurder act alone (BW 2:45 lid 2). A vereniging with one
+   bestuurslid gives one approval and waits 24 hours, with a notice to its
+   role address.
 3. **Issuance:** a small consent broker on the key-service hosts verifies the
    signature and the record, then creates an OpenBao token with a policy for
-   that one tenant's keys, `ttl` equal to the consent expiry (maximum 72
-   hours is a proposed default), and a use counter. The platform ML-DSA key
+   that one tenant's keys, `ttl` equal to the consent expiry (at most 72
+   hours), and a use counter. The platform ML-DSA key
    signs a receipt. The admin app itself never holds tenant keys.
 4. **Access:** the support engineer reads through a dedicated read-only
    support view in the main app, under the consent token. Every view is
    logged to an append-only, ML-DSA-signed audit log.
 5. **Visibility:** the vereniging sees an access log (who, what, when) in its
-   own settings, and gets a summary e-mail when the session ends.
+   own settings. The bestuur and the kascommissie are notified.
 6. **Expiry and revocation:** the token expires on its own; any board member
    can revoke it earlier; OpenBao revokes the token and the broker records
    the revocation.
@@ -457,15 +479,26 @@ this by changing app code (section 3.3).
   anyone.
 - **Art. 28 processor role:** for member and personal data the vereniging is
   the controller and OpenCash the processor. Art. 28(3)(a) limits processing
-  to "documented instructions from the controller"; a signed break-glass
+  to "schriftelijke instructies van de verwerkingsverantwoordelijke"; a signed break-glass
   consent is such an instruction and should be referenced in the
   verwerkersovereenkomst. Art. 28(3)(b) requires confidentiality commitments
   from staff; 28(3)(h) requires making information available for audits. If
   Union or member-state law compels disclosure (T9), 28(3)(a) requires
-  informing the controller first "unless that law prohibits such information
-  on important grounds of public interest". Hetzner states it accepts orders
+  informing the controller first, "tenzij die wetgeving deze kennisgeving om
+  gewichtige redenen van algemeen belang verbiedt". Hetzner states it accepts orders
   only from German (Falkenstein, Nuremberg) and Finnish (Helsinki) authorities
   ([Hetzner data protection FAQ](https://docs.hetzner.com/general/company-and-policy/data-protection-at-hetzner)).
+- **Justice demands (T9, decided 2026-12-15):** whoever receives a demand
+  under Wetboek van Strafvordering art. 126nc to 126ni "neemt in het belang
+  van het onderzoek geheimhouding in acht" (art. 126bb lid 5), so OpenCash
+  does not tell the vereniging. Under Regulation (EU) 2023/1543 art. 5 lid 7
+  the processor does tell the controller, unless the issuing authority asks
+  it not to. Art. 126nh lid 1 lets the officier van justitie order help with
+  decryption. Art. 126ni (90 days, extendable once by 90) and Regulation
+  (EU) 2023/1543 art. 10 and 11 order data kept, so a per-tenant legal hold
+  blocks deletion and key destruction. The policy is in
+  `docs/ARCHITECTURE.md` 4.11 and 4.14. Read in BWBR0001903 at 2026-07-01
+  and CELEX 32023R1543 on 2026-12-15; neither is vendored yet (#72).
 - **Fiscal bewaarplicht:** AWR art. 52(4) requires administratieplichtigen
   (lichamen, so verenigingen) to keep the records for seven years; art. 52(5)
   allows conversion to another medium only if the data "gedurende de
@@ -488,14 +521,16 @@ this by changing app code (section 3.3).
   OpenCash team compares the applicant with the bestuurders the
   handelsregister names. OpenCash asks no KvK extract, and the KvK check
   alone never suffices, because the free provider names no bestuurders.
-- **Exit and erasure:** under B, deleting a tenant's KEK crypto-shreds all its
-  data, including in backups. Decided 2026-12-15 (`docs/ARCHITECTURE.md`
+- **Exit and erasure:** under B, deleting a tenant's KEK crypto-shreds its
+  encrypted fields, including in backups; plaintext amounts, dates and ids
+  stay in a backup until it ages out. Decided 2026-12-15 (`docs/ARCHITECTURE.md`
   4.11): a vereniging that leaves gets 30 days read-only with download (90
   days when the KvK shows it dissolved, so the bewaarder of BW 2:24 can take
   the export); then OpenCash deletes the data and destroys the key. The
   bewaarplicht stays with the vereniging (BW 2:10 lid 3, AWR art. 52 lid 4),
   and OpenCash as processor deletes or returns at the end of the service
-  (GDPR art. 28 lid 3 onder g).
+  (GDPR art. 28 lid 3 onder g). The key goes first, the backups age out
+  within 35 days, and a legal hold stops both.
 
 ## 8. Recommendation
 
@@ -506,25 +541,25 @@ Adopt **option B** as the base design, with these parts:
    2.7.x on three separate Hetzner servers, TLS with X25519MLKEM768 between
    app and OpenBao.
 2. Three roles with separate people where staffing allows: platform admin
-   (metadata only), deployer, key-service operator. Shamir 3-of-5 unseal
-   keys held by custodians outside the deployer role.
-3. Break-glass that the key service enforces through a tenant board
-   member's signed consent; visible access log for the vereniging.
+   (metadata only), deployer, key-service operator. Shamir 2-of-3 unseal
+   keys on hardware tokens, none held by the deployer.
+3. Break-glass that the key service enforces through the signed
+   consent of the tenant's bestuur; visible access log for the vereniging.
 4. RLS, tenant-scoped queries and the metadata-only admin DB role as
    additional locks.
 5. Signed, reproducible builds; required second reviewer on deploys; OpenBao
    audit log with alerts on unwraps without a session or job.
-6. Optional tenant-held recovery key (X25519 + ML-KEM-768) for signed,
-   encrypted exports and for future zero-knowledge islands.
 
 **Why:**
 
 - It meets requirement 1 against the admin dashboard, DBAs, backups, disk
-  access at Hetzner and database dumps by cryptography, and against
-  operators by separation of duties.
+  access at Hetzner and database dumps by cryptography for every encrypted
+  field (amounts, dates and ids stay plaintext, D4), and against operators
+  by separation of duties.
 - It meets requirement 2: storage is AES-256 end to end; asymmetric parts
-  (consent signatures, audit log, recovery key, TLS) use ML-DSA and ML-KEM
-  hybrids.
+  (consent receipts, audit log, TLS) use ML-DSA and ML-KEM hybrids. The
+  passkey assertions under a consent are classical (ES256), the exception
+  `docs/ARCHITECTURE.md` 4.2 records.
 - It meets requirement 3: Mollie, PSD2 and Congressus jobs, reports and
   search run server-side with no user present.
 - It keeps the vereniging able to meet its bewaarplicht after a board
@@ -541,8 +576,11 @@ Adopt **option B** as the base design, with these parts:
   compromise. Audit alerts and short DEK cache TTLs limit the window.
 - Hetzner or a party with hypervisor access can read app memory; no
   confidential computing product exists at Hetzner.
-- Metadata leaks: row counts, sizes, timestamps, plaintext structural fields
-  and blind-index equality.
+- Metadata leaks: row counts, sizes, timestamps, plaintext amounts and
+  structural fields, and blind-index equality. A DBA or a leaked dump shows
+  amounts per account and commissie, without names or descriptions.
+- The key service stops when two of its three nodes are down, and every
+  restarted node waits for two share holders.
 - A legal order to OpenCash can be complied with technically.
 - Integration partners (Mollie, the aggregator, Congressus) hold their own
   copies of the data.
@@ -555,14 +593,14 @@ Adopt **option B** as the base design, with these parts:
 | # | Decision | Recommended answer |
 |---|---|---|
 | D1 | Is zero-knowledge a hard requirement for the whole ledger? | No. Option B, with zero-knowledge possible per field or attachment later. |
-| D2 | Who holds which role? The deployer and the key-service operator must be different people for the admin guarantee to hold against insiders. Who are the 5 unseal custodians (for example OpenHospi board members)? | At least two people in distinct roles before production; publish the role split. |
-| D3 | Seal backend: Shamir now, HSM (Nitrokey NetHSM or an EU cloud HSM) later? | Shamir 3-of-5 now; reassess an HSM when the tenant count justifies colocation. |
-| D4 | Which fields are encrypted, which stay plaintext for indexing? Are amounts encrypted (costs SQL aggregation, server aggregates in memory instead)? | Encrypt descriptions, counterparties, IBANs, personal data, documents, credentials; decide on amounts (recommend encrypt, given small per-tenant volumes). |
-| D5 | Break-glass rules: who may approve (one or two board members), maximum duration, scopes, notification. | One treasurer or chair approves; two for whole-ledger scope; maximum 72 hours; read-only; whole board notified. |
+| D2 | Who holds which role? The deployer and the key-service operator must be different people for the admin guarantee to hold against insiders. Who are the unseal custodians? | Decided 2026-12-15: three holders, the key-service operator, a bestuurslid of Stichting OpenHospi and a third trusted person; the deployer holds no share. Publish the role split. |
+| D3 | Seal backend: Shamir now, HSM (Nitrokey NetHSM or an EU cloud HSM) later? | Decided 2026-12-15: Shamir 2-of-3, each share encrypted to a hardware OpenPGP token, on a 3-node Raft cluster over two locations. The ASVS 5.0 13.3.1 and 13.3.3 level 3 deviations are recorded; the HSM route and its cost are open (#96). |
+| D4 | Which fields are encrypted, which stay plaintext for indexing? Are amounts encrypted? | Decided 2026-12-15: encrypted are descriptions and memo text, counterparty names, IBANs, every person field, documents and integration credentials. Blind indexes only on IBAN, invoice number and member number. Plaintext are amounts (`bigint` cents, so the database checks the balance), dates, financial year, account and commissie ids, status and tenant id. |
+| D5 | Break-glass rules: who may approve (one or two board members), maximum duration, scopes, notification. | Decided 2026-12-15: two bestuursleden; one only for a narrow scope when the statuten let a bestuurder act alone (BW 2:45 lid 2); the whole ledger always two. A fresh passkey assertion over the consent hash, read-only, at most 72 hours, revocable by any bestuurslid, the bestuur and kascommissie notified. One bestuurslid: one approval plus 24 hours. |
 | D6 | Admin dashboard detail: per-tenant counts and last-active dates, or only aggregates? | Per-tenant health and counts, no amounts; document it in the privacy statement. |
 | D7 | Confidential computing: accept Hetzner without a TEE, or plan a move of app and key service to an EU provider with SEV-SNP (IONOS) for attestation-gated key release? | Accept for launch; revisit when Hetzner or the chosen provider offers SEV-SNP or TDX as a product. |
-| D8 | Offer a tenant-held recovery key and sealed exports? | Yes, optional, as exit and continuity insurance. |
-| D9 | Law-enforcement policy: notify the vereniging unless prohibited, publish a yearly transparency report? | Yes to both. |
+| D8 | Offer a tenant-held recovery key and sealed exports? | Decided 2026-12-15: no. Option B restores access for a new board and the export covers continuity; PQ HPKE (`draft-ietf-hpke-pq-05`) is not an RFC. |
+| D9 | Law-enforcement policy: notify the vereniging unless prohibited, publish a yearly transparency report? | Decided 2026-12-15: check every demand first and give only what is compelled. No notice for a Dutch 126nc to 126ni demand (Sv 126bb lid 5); notice under Regulation (EU) 2023/1543 unless the authority asks otherwise; otherwise notice before processing. An ML-DSA-signed register, a legal hold, and a transparency report only after legal advice (`docs/ARCHITECTURE.md` 4.14). |
 | D10 | Retention after a vereniging leaves: keep encrypted data for the remainder of seven years, or crypto-shred after a confirmed export? | Decided 2026-12-15: OpenCash keeps nothing. 30 days read-only with download (90 after dissolution), the board confirms it carries the bewaarplicht, then deletion and key destruction (`docs/ARCHITECTURE.md` 4.11). |
 
 ## Sources
