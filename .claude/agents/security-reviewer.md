@@ -69,8 +69,8 @@ Review priority (report in this order):
    failures fail closed; algorithm identifiers stored for agility.
 4. **Post-quantum transport and signatures (ASVS V12).** TLS 1.3 with
    X25519MLKEM768 where we terminate; no downgrade between our own services;
-   database traffic TLS with `verify-full`; ML-DSA (FIPS 204) for the audit
-   log and exports as designed; no hand-rolled primitive.
+   database traffic TLS with `verify-full`; ML-DSA (FIPS 204) for any
+   signature OpenCash makes itself; no hand-rolled primitive.
 5. **Sign-in: the issuer or a passkey (ASVS V6, V7, V10).** Passkeys
    (WebAuthn): origin, challenge, user verification and signature counter
    checked; no e-mail link or code as a factor (ASVS 5.0 6.3.6); no answer

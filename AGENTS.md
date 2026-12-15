@@ -53,7 +53,7 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
   data keys wrapped by a self-hosted OpenBao the app can use and admins
   cannot (`docs/research/tenant-data-protection.md`).
 - **Post-quantum safety is a hard requirement:** hybrid TLS key exchange
-  X25519MLKEM768, AES-256-GCM at rest, ML-DSA (FIPS 204) for signatures.
+  X25519MLKEM768, AES-256-GCM at rest, ML-DSA (FIPS 204) for any signature OpenCash makes.
 - **Integrations:** Mollie, Congressus, bank statements by manual upload
   first (camt.053, MT940, bank-specific profiles; PSD2 later), and a KvK
   check (free.bedrijfsdata.nl now, OpenKvK v3
@@ -75,6 +75,9 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
 - **Reports only, no filing.** OpenCash produces the figures and
   overviews for BTW, VPB and the jaarrekening; it never files an aangifte
   with the Belastingdienst (no Digipoort or SBR filing integration).
+- **The core first, then a pilot** (owner, 2026-12-15): v0.1.0 is the core,
+  v0.2.0 a pilot with two or three verenigingen, v0.3.0 everything after it.
+  Keep every design as simple as a small volunteer team can run.
 - **Milestones and issues are the plan**; no project board.
 
 ## The specifications are the oracle

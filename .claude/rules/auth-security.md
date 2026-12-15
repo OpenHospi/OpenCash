@@ -50,11 +50,10 @@ paths:
   penningmeester (no step-up), a mail to the member per declaratie, short
   sessions (7.3.1, 7.3.2), a submission rate limit (2.4.1), and the `amr`
   recorded per sign-in.
-- **One account per vereniging** (owner, 2026-12-15). A browser session may
-  hold several (tenant, account) entries, each with its own sign-in time,
-  factors and timeouts. The switcher selects only an entry that is already
-  authenticated; the server re-derives tenant and membership on every
-  request (ASVS 5.0 6.8.1, 8.4.1).
+- **One account per vereniging** (owner, 2026-12-15). Someone in two
+  verenigingen signs in to each through its own link; there is no switcher.
+  The server re-derives tenant and membership on every request (ASVS 5.0
+  6.8.1, 8.4.1).
 - **Each vereniging has its own sign-in link** that goes straight to its
   issuer, or to the passkey prompt without one (owner, 2026-12-15); the
   invitation e-mail uses it.
@@ -66,11 +65,10 @@ paths:
   Microsoft app of its own; Google and Entra are only a vereniging's own
   issuer, registered by the vereniging. A device without passkey support
   uses the phone as the key (WebAuthn hybrid transport, a QR code) or a
-  hardware security key. Recovery always takes two methods (NIST SP
-  800-63B-4 §4.2.2.2, ASVS 5.0 6.4.4): a recovery code plus an e-mailed
-  code or the issuer sign-in, or a code from a board member with a 24-hour
-  wait the rest of the bestuur can stop; the OpenCash team never grants
-  access (`docs/ARCHITECTURE.md` 4.4). A temporary local sign-in for
+  hardware security key. Recovery is a recovery code plus an e-mailed code
+  or the issuer sign-in (NIST SP 800-63B-4 §4.2.2.2, ASVS 5.0 6.4.4), or a
+  board member revokes the account and invites the person again, with a
+  notice to the rest of the bestuur; the OpenCash team never grants access (`docs/ARCHITECTURE.md` 4.4). A temporary local sign-in for
   development, if one exists, is off unless the environment is local and an
   explicit flag is set, and a test proves it is off in a production build.
 - **Per-tenant configuration lives in the database,** not the environment:

@@ -50,9 +50,8 @@ a wish, so a new rule comes with its check.
 
 - **Every change to financial data leaves an audit record:** who, when,
   what, from which request or job, in the same transaction as the change.
-  The audit log is append-only and its records are signed or hash-chained
-  so a removed or altered record is detectable (`post-quantum.md` for the
-  signature scheme). (Tier 2 and 3.)
+  The audit log is append-only and its records are hash-chained, so a
+  removed or altered record is detectable. (Tier 2 and 3.)
 - **Retention follows OpenCash's schedule.** The bewaarplicht (BW 2:10
   lid 3, AWR art. 52 lid 4, Wet OB 1968 art. 34a) rests on the vereniging;
   OpenCash keeps each boekjaar and each document until its retention date
@@ -61,8 +60,9 @@ a wish, so a new rule comes with its check.
   documents. Only two paths remove them: the retention schedule after its
   notices, and the exit or rejection flow, which gives the full export
   first and has the bestuur confirm that the vereniging carries the
-  bewaarplicht itself. A legal hold on a tenant stops both until it ends
-  (`docs/ARCHITECTURE.md` 4.11). Personal data is minimised under the AVG. The exact
+  bewaarplicht itself. A person of the OpenCash team starts the exit
+  deletion, and never while a preservation order runs
+  (`docs/ARCHITECTURE.md` 4.11 and 4.14). Personal data is minimised under the AVG. The exact
   periods and their start come from the vendored texts, cited. (Tier 3.)
 - **The audit chain holds ids, not personal data.** A chained or signed
   audit record names the user, the tenant and the row by id, so personal

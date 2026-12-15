@@ -21,7 +21,7 @@ Bookkeeping must stay confidential for at least its retention period.
 |---|---|---|
 | In transit | TLS 1.3 only, with the hybrid key exchange **X25519MLKEM768** preferred; classical-only key exchange only where a client cannot do better, and never between our own services | RFC 9846 (TLS 1.3); RFC 10024 (X25519MLKEM768); RFC 9954 (hybrid key exchange in TLS 1.3); NIST FIPS 203 (ML-KEM) |
 | At rest | **AES-256-GCM** (256-bit keys keep a security margin against Grover's algorithm) | NIST SP 800-38D; FIPS 197 |
-| Signatures | **ML-DSA** (FIPS 204, ML-DSA-65) for the audit log and signed exports; a hybrid only with ECDSA P-384, if the design records it (the OWASP cheat sheet deprecates Ed25519) | NIST FIPS 204; OWASP Post-Quantum Cryptography Cheat Sheet |
+| Signatures | OpenCash signs nothing itself today (the audit log is hash-chained, the export carries checksums; owner, 2026-12-15). A signature it adds is **ML-DSA** (FIPS 204, ML-DSA-65); a hybrid only with ECDSA P-384, if the design records it (the OWASP cheat sheet deprecates Ed25519) | NIST FIPS 204; OWASP Post-Quantum Cryptography Cheat Sheet |
 | Database traffic | TLS with the server certificate verified (`sslmode=verify-full`); never unencrypted, never unverified | `no-unencrypted-db-traffic.md` |
 
 ## Rules

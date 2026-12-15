@@ -55,8 +55,8 @@ The OpenCash team has no support access to a tenant's books (owner,
   penningmeester shares their own screen. Never build an impersonation,
   "view as" or support-token feature.
 - **A justice demand** is handled by the bestuur of the stichting
-  (`docs/ARCHITECTURE.md` 4.14). The software has only the legal hold; build
-  no decrypt function for a demand.
+  (`docs/ARCHITECTURE.md` 4.14). Build nothing for it: no decrypt function, no
+  register.
 
 ## Envelope encryption
 
@@ -83,8 +83,9 @@ The OpenCash team has no support access to a tenant's books (owner,
   and it never goes to a log or to telemetry.
 - Background jobs (Mollie webhooks, the daily Congressus sync) need to write tenant data
   while nobody is signed in; that is why the model is not zero-knowledge.
-- **A legal hold** on a tenant blocks every deletion of its data and the
-  destruction of its key (`docs/ARCHITECTURE.md` 4.11).
+- **A person starts every deletion of a tenant** and checks first that no
+  preservation order runs (`docs/ARCHITECTURE.md` 4.14). Deletion that runs
+  by itself needs a hold per tenant first.
 - No recovery key per vereniging exists.
 - OpenBao unseals itself with a static key held only on its own server. That
   key never goes into a backup, a repository, a CI secret or the app's
