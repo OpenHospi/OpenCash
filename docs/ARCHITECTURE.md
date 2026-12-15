@@ -81,7 +81,7 @@ flowchart LR
 - **De sleuteldienst (eigenaar, 2026-12-15).**
   - OpenBao wordt ontgrendeld met Shamir 2-van-3. Elk deel is versleuteld met de OpenPGP-sleutel op de hardwaretoken van een houder (`pgp_keys`). De houders zijn de beheerder van de sleuteldienst, een bestuurslid van Stichting OpenHospi en een derde vertrouwd persoon. Wie de app uitrolt, heeft geen deel.
   - OpenBao draait als cluster van drie knooppunten (Raft) over de twee locaties. Herstart één knooppunt, dan hoeft alleen dat knooppunt ontgrendeld te worden en werkt het cluster door; elk knooppunt vraagt zelf om de twee delen ([OpenBao, Seal/Unseal](https://openbao.org/docs/concepts/seal/)). Raft vraagt een meerderheid: met twee van de drie knooppunten weg staat de sleuteldienst stil, dus ook als de locatie met twee knooppunten uitvalt ([OpenBao, Integrated storage](https://openbao.org/docs/internals/integrated-storage/)).
-  - Er is een geschreven en geoefend draaiboek voor het ontgrendelen en het terugzetten (OWASP Secrets Management Cheat Sheet §2.9).
+  - Er is een geschreven en geoefend draaiboek voor het ontgrendelen en het terugzetten (OWASP Secrets Management Cheat Sheet §2.9; #119).
   - De afwijkingen van ASVS 5.0 niveau 3 staan in 6; de route met een HSM staat open in #96.
 - **Geen herstelsleutel per vereniging (eigenaar, 2026-12-15).** Een nieuw bestuur krijgt toegang via 4.3 en de vereniging heeft de export (4.11). Post-quantum HPKE is bovendien nog een concept (`draft-ietf-hpke-pq-05`).
 
@@ -293,7 +293,7 @@ De bewaarplicht (BW 2:10 lid 3, AWR art. 52 lid 4, Wet OB 1968 art. 34a) rust op
 - **Inactief:** als geen enkele rolhouder inlogt (verkeer van koppelingen telt niet), stuurt OpenCash na 12 en na 18 maanden een melding aan alle rolhouders van bestuur, penningmeester en kascommissie en aan het rol-adres van de vereniging (4.3). Na 24 maanden is de administratie slapend: alleen-lezen, koppelingen uit, en elk jaar een melding. Het bewaarschema loopt gewoon door; inactiviteit leidt nooit tot eerder verwijderen. De kosten zijn klein: Hetzner Object Storage kost € 6,49 per maand met 1 TB, ongeveer € 0,37 per vereniging per jaar na het opnieuw coderen van foto's (schatting).
 - **Na verwijderen blijft niets over,** ook geen totalen: een totaal per commissie kan een persoonsgegeven zijn (AVG art. 4 punt 1, overweging 26). Vergelijken met vorige jaren gaat via de vergelijkende cijfers (4.12) en een CSV met totalen in de export.
 - **Een opdracht om eerder te verwijderen (eigenaar, 2026-12-15).** Vraagt een vereniging om geboekte administratie voor de bewaardatum te verwijderen, dan weigert OpenCash dat met uitleg. Eerder weg kan alleen via vertrek. Of een verwerker dat mag weigeren, is een vraag voor de jurist (7).
-- **Hersteltest (eigenaar, 2026-12-15).** Elke maand zet een geplande taak een back-up terug in een tijdelijke database en controleert die. Elk kwartaal doet een mens een hersteloefening, en elk jaar is er een beveiligingscontrole (AVG art. 32 lid 1 onder c en d).
+- **Hersteltest (eigenaar, 2026-12-15).** Elke maand zet een geplande taak een back-up terug in een tijdelijke database en controleert die. Elk kwartaal doet een mens een hersteloefening, en elk jaar is er een beveiligingscontrole (AVG art. 32 lid 1 onder c en d; #120).
 - **De export per boekjaar** is een ZIP met:
   - `LEESMIJ` in het Nederlands en het Engels;
   - een XAF 4.0-bestand (ODB-pakket 4.0.3; vanaf 2027-01-01 accepteert de Belastingdienst alleen 4.0), met per `ledgerAccount` de `RGScode`, een gevulde `RGSVersion`, de commissie in `trLine/cost`, en `fiscalYear` als `EEJJ` of `EEJJ-EEJJ`. Een overgangsboekjaar over drie kalenderjaren past daar niet in en is in XAF niet te schrijven;
@@ -318,7 +318,7 @@ De bewaarplicht (BW 2:10 lid 3, AWR art. 52 lid 4, Wet OB 1968 art. 34a) rust op
 
 Voor de boekhouding is de vereniging verwerkingsverantwoordelijke en Stichting OpenHospi verwerker (AVG art. 4 punt 7 en 8). Voor aanmeldingen, accounts en beveiligingslogs is de stichting zelf verantwoordelijk.
 
-- **De verwerkersovereenkomst** is een eigen tekst met de standaardbepalingen van Besluit (EU) 2021/915 als model (AVG art. 28 lid 6: "geheel of ten dele"). Ongewijzigd overnemen kan niet: bepaling 7.7 onder e vraagt een derdenbeding met elke subverwerker, en Hetzner wijzigt zijn overeenkomst niet per klant. De Nederlandse tekst bindt, de Engelse is ter informatie. Een jurist kijkt de tekst na.
+- **De verwerkersovereenkomst** is een eigen tekst met de standaardbepalingen van Besluit (EU) 2021/915 als model (AVG art. 28 lid 6: "geheel of ten dele"). Ongewijzigd overnemen kan niet: bepaling 7.7 onder e vraagt een derdenbeding met elke subverwerker, en Hetzner wijzigt zijn overeenkomst niet per klant. De Nederlandse tekst bindt, de Engelse is ter informatie. Een jurist kijkt de tekst na (#114, #118).
 - **Subverwerkers:**
 
   | Partij | Waarvoor |
@@ -338,8 +338,8 @@ Voor de boekhouding is de vereniging verwerkingsverantwoordelijke en Stichting O
 - **Accepteren** doet een bevoegd bestuurslid (BW 2:45) in de app, met een nieuwe inlog via de eigen route: de uitgever of een passkey. Vragen de statuten om gezamenlijke vertegenwoordiging, dan bevestigt een tweede bestuurslid. OpenCash legt naam, rol, tijdstip, versie en hash van het document vast (AVG art. 28 lid 9). Een nieuwe versie wordt opnieuw in de app geaccepteerd.
 - **Geheimhouding:** iedereen in het OpenCash-team tekent een geheimhoudingsverklaring (AVG art. 28 lid 3 onder b).
 - **Twee registers van verwerkingen,** als verantwoordelijke en als verwerker (AVG art. 30 lid 1 en 2; #110). De uitzondering van lid 5 geldt niet, want de verwerking is niet incidenteel.
-- **De privacyverklaring van OpenCash** (AVG art. 13): de grondslag is de overeenkomst voor accounts en aanmeldingen, en het gerechtvaardigd belang voor beveiligingslogs. De landingspagina heeft geen tracking cookies en geen analytics. Adres, KvK-nummer en contactgegevens van de stichting vult de eigenaar in. Let op: art. 6 lid 1 onder b geldt alleen voor een overeenkomst "waarbij de betrokkene partij is", en bij de aanmelding is de vereniging de partij; dat gaat mee naar de jurist (7).
-- **Hulp voor verenigingen:** een model-DPIA (AVG art. 35 lid 7, art. 28 lid 3 onder f), een modelparagraaf voor de eigen privacyverklaring en een model voor het register van art. 30. Een DPIA is voor een gewone vereniging niet verplicht: ze voldoet aan één criterium van WP248 rev.01, en de richtlijn legt de grens meestal bij twee. Een vereniging met een religieus of politiek doel (AVG art. 9), heel veel leden of minderjarige leden kan er twee halen (lijst van de AP, Stcrt. 2019, 64418).
+- **De privacyverklaring van OpenCash** (AVG art. 13; #115): de grondslag is de overeenkomst voor accounts en aanmeldingen, en het gerechtvaardigd belang voor beveiligingslogs. De landingspagina heeft geen tracking cookies en geen analytics. Adres, KvK-nummer en contactgegevens van de stichting vult de eigenaar in. Let op: art. 6 lid 1 onder b geldt alleen voor een overeenkomst "waarbij de betrokkene partij is", en bij de aanmelding is de vereniging de partij; dat gaat mee naar de jurist (7).
+- **Hulp voor verenigingen:** een model-DPIA (AVG art. 35 lid 7, art. 28 lid 3 onder f), een modelparagraaf voor de eigen privacyverklaring en een model voor het register van art. 30 (#116). Een DPIA is voor een gewone vereniging niet verplicht: ze voldoet aan één criterium van WP248 rev.01, en de richtlijn legt de grens meestal bij twee. Een vereniging met een religieus of politiek doel (AVG art. 9), heel veel leden of minderjarige leden kan er twee halen (lijst van de AP, Stcrt. 2019, 64418).
 - Een functionaris gegevensbescherming komt later.
 
 ### 4.14 Vorderingen van justitie (eigenaar, 2026-12-15)
@@ -353,7 +353,7 @@ Voor de boekhouding is de vereniging verwerkingsverantwoordelijke en Stichting O
   - in elk ander geval vóór de verwerking, tenzij de wet het verbiedt (AVG art. 28 lid 3 onder a).
 - Elke vordering komt in een register met een ML-DSA-handtekening dat alleen het bestuur van de stichting kan lezen. Een transparantierapport komt er alleen na juridisch advies.
 - Een vordering om te bewaren zet een bewaarbevel op de vereniging (4.11).
-- Nog niet ontworpen is langs welke technische weg een bevel tot ontsleutelen wordt uitgevoerd; de sleuteldienst kent alleen de app en break-glass (4.1). Er wordt niets voor gebouwd voordat dat besloten is.
+- Nog niet ontworpen is langs welke technische weg een bevel tot ontsleutelen wordt uitgevoerd; de sleuteldienst kent alleen de app en break-glass (4.1). Er wordt niets voor gebouwd voordat dat besloten is (#117).
 
 ## 5. Integraties
 
@@ -445,7 +445,7 @@ OpenCash maakt geen salarisadministratie en doet geen loonaangifte, maar helpt d
 6. ~~Beta-status van Laravel Rust?~~ Besloten: geaccepteerd, zonder extra regels bovenop de gewone omgang met afhankelijkheden.
 7. ~~Back-ups en bewaren?~~ Besloten: versleutelde back-ups in twee Hetzner-locaties, Duitsland en Helsinki (Finland). Besloten (2026-12-15): OpenCash volgt een eigen bewaarschema per boekjaar en per document, en verwijdert bij vertrek (4.11). Besloten (2026-12-15): de opzet van de verwerkersovereenkomst, en back-ups die binnen 35 dagen verlopen (4.13).
 8. ~~BTW-status bij aanmelding?~~ Besloten: optioneel bij de aanmelding (Ja / Nee / Weet ik niet), later te wijzigen in de instellingen met een ingangsdatum (zie 4.7).
-9. ~~Prijsmodel?~~ Besloten: altijd gratis, gefinancierd met donaties via Open Collective. Besloten (2026-12-15): via een fiscal host, want Stichting OpenHospi heeft geen bankrekening en opent er nu geen: er zijn nog geen inkomsten en een rekening kost geld. Open: welke fiscal host.
+9. ~~Prijsmodel?~~ Besloten: altijd gratis, gefinancierd met donaties via Open Collective. Besloten (2026-12-15): via een fiscal host, want Stichting OpenHospi heeft geen bankrekening en opent er nu geen: er zijn nog geen inkomsten en een rekening kost geld. Open: welke fiscal host. Kandidaat is Open Source Europe (Open Collective Europe ASBL, Brussel), niet de aparte Open Collective Europe Foundation. Die vraagt voor gewone fiscal hosting "no separate legal entity" ([voorwaarden](https://opensourceeurope.org/docs/getting-started/how-to-apply/eligibility/), 2026-11-24), dus ze moet eerst zeggen of ze een project achter Stichting OpenHospi aanneemt.
 10. ~~Taal?~~ Besloten: Nederlands is de standaard en elke gebruiker kiest zelf een taal. Besloten (2026-12-15): Duits staat niet gepland; het komt als een vereniging erom vraagt (6).
 11. ~~Bankmutaties bij Congressus of bij OpenCash?~~ Besloten (2026-12-15): de penningmeester uploadt het afschrift in OpenCash. OpenCash leest `GET /v30/bank` alleen als hint en schrijft niets terug. Een vereniging die haar facturen in Congressus op betaald wil hebben, uploadt het afschrift daar ook (5; kennisbank 9665410).
 12. **Geeft Congressus het betaal-id van Mollie door?** Zonder dat id kan OpenCash een Congressus-betaling en de Mollie-betaling niet zeker aan elkaar koppelen. Na te gaan met een testomgeving van Congressus met Mollie in testmodus; die vragen we aan als de bouw van de Congressus-koppeling begint (eigenaar, 2026-12-15).
@@ -463,7 +463,7 @@ OpenCash maakt geen salarisadministratie en doet geen loonaangifte, maar helpt d
 24. ~~Btw-details?~~ Besloten (2026-12-15): elke inkoopregel krijgt een bestemming, pro-rata na #82, het omzetbelastingnummer en btw-id zijn optioneel in de instellingen, en de vpb-vraag staat in de instellingen (4.7).
 25. ~~Declaraties en privacy?~~ Besloten (2026-12-15): de kascommissie ziet het IBAN (BW 2:48 lid 2); van een afgewezen declaratie gaan bon en IBAN na 12 maanden weg, de beslissing blijft 7 jaar (4.5).
 26. ~~Bankimport: MT940?~~ Besloten (2026-12-15): camt.053 voor elke bank, MT940 alleen voor bunq; de penningmeester verklaart dat de rekening van de vereniging is en OpenCash controleert per afschrift; een gat tussen afschriften is een waarschuwing (5, 4.12). Open: welke bank levert export als ZIP (geen gevendorde beschrijving noemt het)?
-27. **Vragen voor de jurist (privacy en strafvordering).** Wie dat is en of het pro bono kan, beslist de eigenaar.
+27. **Vragen voor de jurist (privacy en strafvordering; #118).** Wie dat is en of het pro bono kan, beslist de eigenaar.
     - Is accepteren in de app geldig, en hoe toont een bestuurslid zijn bevoegdheid aan (BW 2:45; BW 3:15a en 6:227a zijn nog niet gevendord)?
     - Klopt de eigen verwerkersovereenkomst (4.13)?
     - Is OpenCash een aanbieder van een communicatiedienst (Sv 138g), wat vraagt Richtlijn (EU) 2023/1544, en geldt de termijn van acht uur (4.14)?
@@ -471,4 +471,5 @@ OpenCash maakt geen salarisadministratie en doet geen loonaangifte, maar helpt d
     - Is een verwerker "buiten die instantie" in de zin van AVG art. 9 lid 2 onder d?
     - Wie is verwerkingsverantwoordelijke tussen de ontbinding en het moment dat de bewaarder de export haalt (BW 2:24)?
     - Draagt de overeenkomst met de vereniging de verwerking van de gegevens van de aanvrager (AVG art. 6 lid 1 onder b), of is dat het gerechtvaardigd belang?
+    - Geldt het vernietigen van de sleutel als verwijderen van kopieën (AVG art. 28 lid 3 onder g), terwijl bedragen, datums en id's nog hoogstens 35 dagen leesbaar in de back-ups staan (4.11)?
     - Wat mag OpenCash een vereniging vertellen als een bewaarbevel het verwijderen tegenhoudt en geheimhouding geldt (Sv 126bb lid 5)?

@@ -14,7 +14,10 @@ serves only the verenigingen's own payments (contributies, tickets), never
 billing of OpenCash customers. Donations come in through Open Collective,
 through a fiscal host: Stichting OpenHospi has no bank account and opens
 none now, because there is no income yet and an account costs money (owner,
-2026-12-15). Which fiscal host is open.
+2026-12-15). Which fiscal host is open. The candidate is Open Source Europe
+(Open Collective Europe ASBL, Brussels), not the separate Open Collective
+Europe Foundation; it asks for "no separate legal entity", so it first has
+to say whether a project behind the stichting is accepted.
 
 **Why:** owner decision, 2026-12-14.
 
