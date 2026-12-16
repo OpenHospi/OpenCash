@@ -3,8 +3,10 @@
 
 # Rules as code: from vendored sources to generated rules
 
-> **DRAFT PROPOSAL, pending owner decisions.** Nothing here is built yet.
-> The open decisions are listed at the end. It records two owner decisions
+> **DRAFT PROPOSAL, pending owner decisions.** The first generator is built:
+> `scripts/rules/btw-rubrieken.py` writes the OB aangifte rubrieken into
+> `src/rules/btw_rubrieken.rs` and `resources/js/lib/btw-rubrieken.ts`. The
+> open decisions are listed at the end. It records two owner decisions
 > of 2026-12-14: OpenCash **reports** (the figures for the btw and vpb
 > aangifte and the jaarrekening) and **never files** with the
 > Belastingdienst; and OpenCash serves **verenigingen only**.
