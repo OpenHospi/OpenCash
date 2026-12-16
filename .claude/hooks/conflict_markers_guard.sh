@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 #
 # Claude Code PreToolUse hook (matcher: Bash).
-# Blocks a `git commit` BEFORE it runs while a staged file of the checkout the
+# Blocks a `git commit` (one that runs, not one a heredoc or a quoted
+# argument mentions) BEFORE it runs while a staged file of the checkout the
 # command runs in holds a merge-conflict marker. It reads the staged blob
 # (`git show :<path>`), so what is checked is what would be committed.
 #
@@ -16,7 +17,11 @@ source "$(dirname "$0")/lib.sh"
 read_payload || exit 0
 cmd="$(field '.tool_input.command')"
 [[ -n "$cmd" ]] || exit 0
-grep -qE 'git[[:space:]]+([^;&|]*[[:space:]])?commit' <<<"$cmd" || exit 0
+commits=0
+while IFS= read -r segment; do
+  [[ "$(git_subcommand "$segment")" == commit ]] && commits=1
+done < <(simple_commands "$cmd")
+((commits)) || exit 0
 
 # The checkout the command runs in: a leading `cd <dir>`, a `git -C <dir>`,
 # else the session's working directory.
@@ -25,6 +30,7 @@ dir="$(sed -nE 's/^[[:space:]]*cd[[:space:]]+([^&;[:space:]]+).*/\1/p' <<<"$cmd"
 cwd="$(field '.cwd')"
 dir="${dir:-${cwd:-${CLAUDE_PROJECT_DIR:-.}}}"
 dir="${dir//[\"\']/}"
+[[ "$dir" == /* || -z "$cwd" ]] || dir="$cwd/$dir"
 git -C "$dir" rev-parse --show-toplevel >/dev/null 2>&1 || exit 0
 
 found=0
