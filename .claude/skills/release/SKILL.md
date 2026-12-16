@@ -11,43 +11,22 @@ disable-model-invocation: true
 
 # /release
 
-The procedure of record is `docs/release.md`; read it in full and follow it
-in order. If it does not exist yet, stop and say so: a release without its
-checklist is not cut, and writing that checklist is its own issue.
+The procedure of record is `docs/release.md`. Read it in full and run its
+steps in order for `$ARGUMENTS`, running every command yourself. Stop at the
+first step that fails: report it with its output and do not run a later
+step. Never retag; a bad cut is fixed by a new patch version
+(`.claude/memory/never-delete-tags.md`).
 
-## Before the cut
-
-1. **The milestone** `$ARGUMENTS` exists and holds no open issue or PR:
-   `gh api repos/OpenHospi/OpenCash/milestones --jq '.[] | select(.title ==
-   "<vX.Y.Z>") | {open_issues, closed_issues, due_on}'`. A straggler moves to
-   the next milestone with a comment saying why
-   (`.claude/memory/next-milestone-always.md`).
-2. **`main` is green:** every workflow on main's head concluded `success`
-   (`gh run list --branch main -L 5`).
-3. **The changelog fragments** under `changelog.d/` assemble into a valid
-   section (`.claude/rules/changelog.md`); every `security` fragment names
-   its advisory.
-4. **The pins agree:** `scripts/checks/versions.sh` passes, and
-   `laravel-rust`, Rust and Node match `docs/VERSIONS.md`.
-5. **No claim without a test:** nothing in the release notes or on the
-   landing page claims a property (post-quantum, isolation, a tax rule) that
-   no test shows.
-
-## The cut
-
-Follow `docs/release.md`: assemble the changelog, set the version in
-`Cargo.toml` with the release script, tag `vX.Y.Z` on the merge commit, and
-let the release workflow build the binary and assets, attest provenance and
-the SBOM, and publish (`.claude/rules/ci-cd.md`). Never retag; a bad cut is
-fixed by a new patch version (`.claude/memory/never-delete-tags.md`).
-
-## After the cut
-
-- Verify the attestation of each artefact (`gh attestation verify`).
-- Deployment to Hetzner follows `docs/release.md`, by the owner or with the
-  owner's go-ahead. Production migrations run once, from one host, with the
-  compiled binary, inside the deployment script; a session never runs them.
-- Check the milestone is closed and the next one exists.
+- Steps 1 and 2 (milestone, green `main`, pins, changelog preview) only read.
+- Step 3 opens the `release/vX.Y.Z` pull request and waits for its merge.
+- Step 4 pushes the signed tag only after step 3 merged; the tag starts
+  `.github/workflows/release.yml`, which builds, writes the SBOM, attests
+  provenance and the SBOM with `actions/attest`, publishes the immutable
+  release and closes the milestone; it refuses a tag whose milestone is not
+  empty.
+- Step 6 verifies the checksums, both attestations and immutability; step 7
+  checks the milestone is closed.
+- Deployment is not part of the cut; it needs the owner's go-ahead.
 
 ## Report
 
