@@ -39,8 +39,11 @@ server helps you find them).
 
 The UI is shadcn/ui on Base UI (`components.json`, `ui-shadcn-base-ui.md`).
 A screen uses a shadcn block or component first, added with
-`npx shadcn add <name>`; generated files change only to apply the brand,
-the translations and these rules. Own code is the last resort.
+`npx shadcn@<version> add <name>` at the version of the "shadcn Tailwind
+CSS" row of `docs/VERSIONS.md`; generated files change only to apply the
+brand, the translations and these rules. `app.css` imports the vendored
+`resources/css/vendor/shadcn/tailwind.css`, never the `shadcn` package,
+which is not a dependency. Own code is the last resort.
 
 ## TypeScript
 

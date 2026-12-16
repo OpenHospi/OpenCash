@@ -3,7 +3,39 @@
 
 use laravel::testing::prelude::*;
 
-// The fixture pages exist only for the browser journeys, which run the app as `local`.
+// The fixture pages exist only for the browser journeys and the design preview, which run the app
+// as `local`. `refresh_database` runs only under `testing`, so this app has no database of its own.
+fn local() -> Application {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "local"),
+            ("CACHE_STORE", "memory"),
+            ("INERTIA_SSR", "false"),
+            ("MAIL_MAILER", "log"),
+            ("OTEL_SDK_DISABLED", "true"),
+            ("SESSION_DRIVER", "memory"),
+        ])
+        .create()
+}
+
+#[laravel::test(app = local)]
+async fn the_fixture_routes_exist_locally(app: Application) {
+    app.command("route:list --path=_fixtures")
+        .await
+        .assert_successful()
+        .assert_output_contains("_fixtures/home");
+    app.get("/_fixtures/mail/code?lang=en").await.assert_ok();
+}
+
+#[laravel::test]
+async fn no_fixture_route_is_registered_outside_local(app: Application) {
+    app.command("route:list")
+        .await
+        .assert_successful()
+        .assert_output_missing("_fixtures");
+}
+
 #[laravel::test]
 async fn the_fixture_pages_exist_only_locally(app: Application) {
     for page in [

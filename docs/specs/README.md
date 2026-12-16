@@ -24,7 +24,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `mollie-api` | Mollie API OpenAPI document |
 | `mollie-docs` | Mollie documentation pages (Connect, webhooks, idempotency, rate limits) |
 | `ncsc-tls` | NCSC-NL TLS guidelines (cache only) |
-| `nist-pqc` | the NIST post-quantum cryptography standards |
+| `nist-pqc` | the NIST cryptography and digital identity standards (post-quantum, AES and GCM, SP 800-63-4) |
 | `openid-connect-backchannel` | OpenID Connect Back-Channel Logout 1.0 |
 | `openid-connect-core` | OpenID Connect Core 1.0 |
 | `openid-connect-discovery` | OpenID Connect Discovery 1.0 |
@@ -32,6 +32,8 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `openkvk` | OpenKvK v3 on overheid.io (documentation, API key, terms, prices) |
 | `owasp-asvs` | OWASP Application Security Verification Standard 5.0.0 |
 | `owasp-cheatsheets` | OWASP Cheat Sheet Series (the sheets OpenCash reads) |
+| `owasp-top10` | OWASP Top 10:2025 and API Security Top 10 2023 |
+| `web-standards` | W3C Web Authentication Level 3, XML 1.0 Fifth Edition, the IANA COSE registries |
 | `rfc` | the IETF RFCs |
 | `rj` | Richtlijnen voor de Jaarverslaggeving (withheld) |
 | `sbr-nt` | Nederlandse Taxonomie and Referentie Grootboekschema (cache only) |

@@ -35,9 +35,11 @@ If no OWASP tree is vendored yet, stop and say so: the row in
    V16 logging and errors. For OpenCash the cheat sheets used most are
    Multi-Tenant Security, Authorization, Cryptographic Storage, Key
    Management, OAuth 2.0, Session Management, Logging and CSV Injection.
-3. **A Top 10:2025 category** (`A01` to `A10`) or **an API Security Top 10
-   2023 risk** (`API1` to `API10`): not vendored yet; say so, cite
-   owasp.org by URL, and quote nothing from memory.
+3. **A Top 10:2025 category** (`A01` to `A10`): read
+   `docs/specs/owasp-top10/Top10/2025/docs/en/A<NN>_2025-*.md`. **An API
+   Security Top 10 2023 risk** (`API1` to `API10`): read
+   `docs/specs/owasp-top10/API-Security/editions/2023/en/0xa<N>-*.md`
+   (`0xaa` is API10).
 
 ## What to return
 
