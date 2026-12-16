@@ -18,6 +18,7 @@ vite.config.ts.timestamp-*
 
 # Laravel for Rust runtime
 /storage/framework/sessions/
+/storage/certs/
 /.cargo/config.local.toml
 *.log
 
