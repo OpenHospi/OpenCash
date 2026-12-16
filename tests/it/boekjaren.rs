@@ -3,8 +3,8 @@
 
 use app::encryption::{self, KeyError};
 use app::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, Grant, Length, ReopenedNotice, Role, User,
-    Vereniging, VerenigingId,
+    AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, Grant, Length, ReopenedMail, ReopenedNotice, Role,
+    User, Vereniging, VerenigingId,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -259,14 +259,16 @@ async fn the_penningmeester_closes_reopens_and_records_the_alv(app: Application)
             Ok((id, bestuurslid.person().await?.email))
         })
         .await?;
-    mail.assert_sent_times::<mail::Message>(1);
-    mail.assert_sent_where::<mail::Message>(|notice| {
+    mail.assert_sent_times::<ReopenedMail>(1);
+    mail.assert_sent_where::<ReopenedMail>(|notice| {
         notice.subject() == "Boekjaar 2026-09-01 tot en met 2027-08-31 is heropend"
             && notice.has_to("pen@example.test")
             && notice.has_to(&bestuurslid)
             && !notice.has_to("kas@example.test")
             && notice.text().is_some_and(|text| {
-                text.contains("Pen heeft het boekjaar") && text.contains("Reden: Late bon van de feestcommissie")
+                text.contains("Pen heeft het boekjaar")
+                    && text.contains("Reden")
+                    && text.contains("Late bon van de feestcommissie")
             })
     });
 
@@ -348,7 +350,7 @@ async fn the_queued_notice_holds_ids_and_the_encrypted_reason_only(app: Applicat
     let reason = "Late bon van de feestcommissie";
     let job = reopened(&pen, reason).await?;
 
-    mail.assert_queued_times::<mail::Message>(0).assert_nothing_sent();
+    mail.assert_queued_times::<ReopenedMail>(0).assert_nothing_sent();
     let payload = format!("{job:?}");
     for secret in ["Pen", "pen@example.test", "bestuurslid", reason] {
         assert!(!payload.contains(secret), "{secret} in {payload}");
@@ -362,13 +364,13 @@ async fn the_queued_notice_holds_ids_and_the_encrypted_reason_only(app: Applicat
     assert_eq!(encryption::decrypt(a, &record, &job.reason).await?, reason.as_bytes());
 
     app.job(job).await.assert_succeeded();
-    mail.assert_sent_times::<mail::Message>(1);
-    mail.assert_sent_where::<mail::Message>(|notice| {
+    mail.assert_sent_times::<ReopenedMail>(1);
+    mail.assert_sent_where::<ReopenedMail>(|notice| {
         notice.has_to("pen@example.test")
             && notice.has_to("bestuurslid@example.test")
             && notice
                 .text()
-                .is_some_and(|text| text.contains("Reden: Late bon van de feestcommissie"))
+                .is_some_and(|text| text.contains("Reden") && text.contains("Late bon van de feestcommissie"))
     });
 
     Ok(())

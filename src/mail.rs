@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! The `smtp` mail transport, which sends through an SMTP relay that knows the server by its IPv4
-//! address (Google Workspace's `smtp-relay.gmail.com`).
+//! The strings of the e-mails, and the `smtp` mail transport, which sends through an SMTP relay
+//! that knows the server by its IPv4 address (Google Workspace's `smtp-relay.gmail.com`).
 
 use std::net::Ipv4Addr;
 use std::time::Duration;
@@ -13,6 +13,36 @@ use lettre::Address;
 use lettre::address::{AddressError, Envelope};
 use lettre::transport::smtp::client::{AsyncSmtpConnection, TlsParameters};
 use lettre::transport::smtp::extension::ClientId;
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::http::handlers::language::Locale;
+
+/// Returns the e-mail strings of `locale` (`lang/<locale>/mail.json`) with the subject of `mail`.
+///
+/// The mail views have no translation helper, so each mailable passes the strings as `t`, and
+/// the subject and the footer's [`why`] as text of their own.
+///
+/// # Errors
+///
+/// Returns an error when the file is no valid JSON or `mail` has no subject.
+pub fn strings(locale: Locale, mail: &str) -> laravel::Result<(Value, String)> {
+    let t: Value = serde_json::from_str(match locale {
+        Locale::Nl => include_str!("../lang/nl/mail.json"),
+        Locale::En => include_str!("../lang/en/mail.json"),
+    })?;
+    let subject = String::deserialize(&t[mail]["subject"])?;
+    Ok((t, subject))
+}
+
+/// Returns the footer line of `mail` that says why the recipient gets it.
+///
+/// # Errors
+///
+/// Returns an error when `mail` has no such line in `t`.
+pub fn why(t: &Value, mail: &str) -> laravel::Result<String> {
+    Ok(String::deserialize(&t[mail]["why"])?)
+}
 
 /// How long one delivery may take, from the connection to the relay's reply to the message.
 const TIMEOUT: Duration = Duration::from_secs(60);

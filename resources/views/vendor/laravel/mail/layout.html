@@ -1,0 +1,60 @@
+{#-
+    SPDX-FileCopyrightText: Laravel Holdings Inc.
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: AGPL-3.0-only AND MIT
+
+    The framework's `laravel::mail.layout` in the OpenCash light theme: the logo on the ground, the
+    body on one card, the footer below it. Mail clients read no CSS variables, so the colours are
+    the values of assets/brand/tokens.css, written out.
+-#}
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{ app_name }}</title>
+<style>
+body { margin: 0; padding: 0; background-color: #eceffa; }
+.content h1 { margin: 0 0 16px; color: #0a1033; font-size: 24px; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; }
+.content h2 { margin: 32px 0 16px; color: #0a1033; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.content h3 { margin: 24px 0 12px; color: #0a1033; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.content p { margin: 0 0 16px; }
+.content a, .fine-print a { color: #1838f0; text-decoration: underline; word-wrap: break-word; overflow-wrap: anywhere; }
+.content strong, .content b { color: #0a1033; font-weight: 700; }
+.content ul, .content ol { margin: 0 0 16px; padding-left: 24px; }
+.content li { margin: 0 0 4px; }
+.content .table table { width: 100%; border-collapse: collapse; margin: 0 0 16px; }
+.content .table th { border-bottom: 1px solid #eceffa; padding: 8px 12px 8px 0; color: #0a1033; font-size: 14px; font-weight: 600; text-align: left; }
+.content .table td { border-bottom: 1px solid #eceffa; padding: 10px 12px 10px 0; color: #0a1033; text-align: left; }
+@media only screen and (max-width: 620px) {
+.inner { width: 100% !important; }
+.card { padding: 24px !important; }
+}
+</style>
+{% block head %}{% endblock %}
+</head>
+<body style="margin: 0; padding: 0; background-color: #eceffa;">
+<table class="wrapper" width="100%" cellpadding="0" cellspacing="0" role="presentation" bgcolor="#eceffa" style="background-color: #eceffa;">
+<tr>
+<td align="center" style="padding: 32px 12px;">
+<table class="inner" width="600" cellpadding="0" cellspacing="0" role="presentation" style="width: 600px; max-width: 100%; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0a1033;">
+{% block header %}{% endblock %}
+<tr>
+<td class="card content" bgcolor="#f7f8fd" style="padding: 40px; border-radius: 16px; background-color: #f7f8fd; color: #0a1033; font-size: 16px; line-height: 1.6; text-align: left;">
+{% block content %}{% endblock %}
+{% block subcopy %}{% endblock %}
+</td>
+</tr>
+<tr>
+<td class="fine-print" style="padding: 24px 8px 0; color: #0a1033; font-size: 13px; line-height: 1.6; text-align: left;">
+{% block footer %}{% endblock %}
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: AGPL-3.0-only
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.invitation -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.greeting|replace(":name", name) }}</p>
+<p>{{ m.body|replace(":hours", hours|string)|replace(":vereniging", vereniging) }}</p>
+{{ mail.button(m.button, enrol) }}
+<p>{{ m.sign_in }} <a href="{{ sign_in }}">{{ sign_in }}</a></p>
+{% endblock %}
+
+{% block subcopy %}{% if not mail_text %}{% call mail.subcopy() %}{{ t.fallback }}<br><a href="{{ enrol }}">{{ enrol }}</a>{% endcall %}{% endif %}{% endblock %}

@@ -39,8 +39,9 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "aanmelden",
         "overnemen",
         "admin",
-        "mail",
-        "mail?soort=code",
+        "mail/uitnodiging",
+        "mail/boekjaar-heropend",
+        "mail/code?lang=en",
     ] {
         app.get(format!("/_fixtures/{page}")).await.assert_not_found();
     }

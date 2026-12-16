@@ -30,6 +30,7 @@ path = [
   "database/schema/.gitkeep",
   "docs/research/default-chart-of-accounts.csv",
   "database/rgs/rgs-3.9.csv",
+  "lang/*/mail.json",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
@@ -57,9 +58,9 @@ precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
-# The favicons scripts/brand/favicons.sh renders from assets/brand/favicon.svg.
+# The favicons and the e-mail logo scripts/brand/favicons.sh renders from assets/brand/.
 [[annotations]]
-path = ["public/favicon.ico", "public/apple-touch-icon.png"]
+path = ["public/favicon.ico", "public/apple-touch-icon.png", "public/mail/opencash-lockup.png"]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "AGPL-3.0-only"

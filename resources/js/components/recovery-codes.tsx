@@ -67,7 +67,9 @@ export function RecoveryCodesList({
                 className="grid gap-1 rounded-md bg-muted p-4 text-center font-mono text-sm tabular-nums"
             >
                 {shown.map((code) => (
-                    <li key={code}>{code}</li>
+                    <li key={code} className="whitespace-nowrap">
+                        {code}
+                    </li>
                 ))}
             </ol>
             <div className="grid w-full gap-2 sm:grid-cols-2">

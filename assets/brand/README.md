@@ -58,6 +58,7 @@ unchanged.
 | [`opencash-lockup-auto.svg`](opencash-lockup-auto.svg) | One file for both themes, through `prefers-color-scheme`. |
 | [`opencash-icon.svg`](opencash-icon.svg) | App icon: cobalt rounded square (rx 22%), white ring, coral bars. |
 | [`favicon.svg`](favicon.svg) | The app icon as a favicon. `scripts/brand/favicons.sh` writes `public/favicon.svg`, `public/favicon.ico` (16, 32 and 48 px) and `public/apple-touch-icon.png` (180 px) from it; rerun it after a change. |
+| `public/mail/opencash-lockup.png` | The light lockup 64 px tall for the e-mail header, written by the same script; Gmail and Outlook show no SVG. |
 | [`tokens.css`](tokens.css) | The colours as CSS custom properties. |
 
 The root README shows the light and dark lockups through a `<picture>`

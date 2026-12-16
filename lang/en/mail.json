@@ -1,0 +1,28 @@
+{
+    "questions": "Questions?",
+    "fallback": "Button not working? Open this link:",
+    "invitation": {
+        "subject": "Your account at :vereniging in OpenCash",
+        "title": "You are invited",
+        "greeting": "Hi :name,",
+        "body": "You are invited to the administration of :vereniging. Create a passkey; the link works for :hours hours and once only.",
+        "button": "Create passkey",
+        "sign_in": "After that, sign in at",
+        "why": "You get this e-mail because :vereniging invites you to OpenCash."
+    },
+    "boekjaar_reopened": {
+        "subject": "Financial year :from to :to has been reopened",
+        "title": "Financial year reopened",
+        "body": ":actor reopened the financial year :from to :to.",
+        "reason": "Reason",
+        "why": "You get this e-mail because you are on the board of :vereniging."
+    },
+    "signup_code": {
+        "subject": "Your code for OpenCash",
+        "title": "Your code for OpenCash",
+        "body": "Enter this code to confirm your e-mail address.",
+        "valid": "Valid for :minutes minutes.",
+        "ignore": "Did not ask for it? Ignore this e-mail.",
+        "why": "You get this e-mail because someone signs up an association at OpenCash with this address."
+    }
+}

@@ -13,6 +13,9 @@ process.env.APP_KEY ??= `base64:${randomBytes(32).toString('base64')}`;
 process.env.APP_URL = `http://localhost:${port}`;
 process.env.APP_ENV = 'local';
 process.env.SESSION_DRIVER = 'database';
+// The e-mail previews show the logo the server itself serves from public/mail/, named after the app.
+process.env.APP_NAME = 'OpenCash';
+process.env.MAIL_LOGO_URL = `http://localhost:${port}/mail/opencash-lockup.png`;
 
 export default defineConfig({
     testDir: 'tests/e2e',

@@ -6,6 +6,8 @@
 # (180 px). rsvg-convert renders the sizes; the .ico holds them as PNG images,
 # which every browser reads since Windows Vista, packed by the few lines of
 # Python below (ICO header, one 16-byte entry per image, then the images).
+# It also writes public/mail/opencash-lockup.png, the light lockup 64 px tall
+# for the e-mail header (MAIL_LOGO_URL), since Gmail and Outlook show no SVG.
 #
 # Usage: scripts/brand/favicons.sh   (needs rsvg-convert and python3)
 set -euo pipefail
@@ -18,6 +20,7 @@ trap 'rm -r "$tmp"' EXIT
 
 cp "$svg" "$out/favicon.svg"
 rsvg-convert -w 180 -h 180 "$svg" -o "$out/apple-touch-icon.png"
+rsvg-convert -h 64 "$root/assets/brand/opencash-lockup-light.svg" -o "$out/mail/opencash-lockup.png"
 for size in 16 32 48; do
   rsvg-convert -w "$size" -h "$size" "$svg" -o "$tmp/$size.png"
 done

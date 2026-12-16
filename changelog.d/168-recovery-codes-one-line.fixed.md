@@ -1,0 +1,1 @@
+- On a phone each recovery code stays on one line.

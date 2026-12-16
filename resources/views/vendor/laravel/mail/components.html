@@ -1,0 +1,63 @@
+{#-
+    SPDX-FileCopyrightText: Laravel Holdings Inc.
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: AGPL-3.0-only AND MIT
+
+    The framework's `laravel::mail.components` in the OpenCash light theme. Styles stay inline,
+    because some mail clients ignore `<style>` blocks; the colours are the values of
+    assets/brand/tokens.css. `mail_text` is true in the render that becomes the plain-text part.
+-#}
+
+{% macro button(label, url, color="primary", align="left") -%}
+{%- if mail_text -%}
+<p><a href="{{ url }}">{{ label }}</a></p>
+{%- else -%}
+{%- set secondary = color == "secondary" -%}
+<table class="action" align="{{ align }}" cellpadding="0" cellspacing="0" role="presentation" style="margin: 8px 0 24px;">
+<tr>
+<td class="button-cell" align="center" bgcolor="{{ '#f7f8fd' if secondary else '#1838f0' }}" style="border-radius: 8px; background-color: {{ '#f7f8fd' if secondary else '#1838f0' }};{% if secondary %} border: 1px solid #1838f0;{% endif %}">
+<a href="{{ url }}" class="button button-{{ color }}" target="_blank" rel="noopener" style="display: inline-block; padding: 14px 24px; border-radius: 8px; color: {{ '#0a1033' if secondary else '#ffffff' }}; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 700; line-height: 1; text-decoration: none;">{{ label }}</a>
+</td>
+</tr>
+</table>
+<div style="clear: both; line-height: 0; font-size: 0;">&nbsp;</div>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro panel() -%}
+{%- if mail_text -%}
+<blockquote>{{ caller() }}</blockquote>
+{%- else -%}
+<table class="panel" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin: 0 0 16px;">
+<tr>
+<td class="panel-content" bgcolor="#eceffa" style="padding: 16px 20px; border-radius: 8px; background-color: #eceffa; color: #0a1033; font-size: 15px; line-height: 1.6;">{{ caller() }}</td>
+</tr>
+</table>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro table() -%}
+<div class="table" style="margin: 0 0 24px;">{{ caller() }}</div>
+{%- endmacro %}
+
+{% macro subcopy() -%}
+<div class="subcopy" style="margin: 8px 0 0; padding-top: 16px; border-top: 1px solid #eceffa; color: #0a1033; font-size: 14px; line-height: 1.6; word-break: break-word;">{{ caller() }}</div>
+{%- endmacro %}
+
+{% macro header(name, url, logo=none) -%}
+<tr>
+<td class="header" style="padding: 0 8px 24px;">
+<a href="{{ url }}" style="color: #0a1033; font-size: 22px; font-weight: 800; letter-spacing: -0.035em; text-decoration: none;">
+{%- if logo -%}
+<img src="{{ logo }}" alt="{{ name }}" height="32" style="display: block; height: 32px; width: auto; border: 0;">
+{%- else -%}
+{{ name }}
+{%- endif -%}
+</a>
+</td>
+</tr>
+{%- endmacro %}
+
+{% macro footer() -%}
+<div class="footer" style="color: #0a1033; font-size: 13px; line-height: 1.6;">{{ caller() }}</div>
+{%- endmacro %}
