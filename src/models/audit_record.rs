@@ -21,6 +21,12 @@ pub enum AuditAction {
     BookingAllowed,
     /// A bestuurslid may no longer book; the subject is the role.
     BookingWithdrawn,
+    /// The penningmeester closed a boekjaar; the subject is the boekjaar.
+    BoekjaarClosed,
+    /// The penningmeester opened a closed boekjaar again; the subject is the boekjaar.
+    BoekjaarReopened,
+    /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.
+    BoekjaarVastgesteld,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

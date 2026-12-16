@@ -1,0 +1,200 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use laravel::auth::{Authorizable, policy};
+use laravel::db;
+use laravel::mail::{self, Message};
+use laravel::model::{model, update};
+use laravel::prelude::*;
+use laravel::time::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User, VerenigingId};
+
+super::id! {
+    /// Identifies a boekjaar.
+    BoekjaarId
+}
+
+/// Where a boekjaar stands. Only an afgesloten boekjaar opens again; a vastgesteld one is final.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum BoekjaarState {
+    Open,
+    Afgesloten,
+    Vastgesteld,
+}
+
+/// A boekjaar of a vereniging. Each one starts the day after the one before.
+#[model(table = "boekjaren")]
+pub struct Boekjaar {
+    pub id: BoekjaarId,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub starts_on: Date,
+    pub ends_on: Date,
+    /// The date of the founding or the statuten change that gives this boekjaar another length
+    /// than twelve months.
+    pub statuten_on: Option<Date>,
+    /// The last day of the boekjaar before; none for the first.
+    pub follows: Option<Date>,
+    #[default]
+    pub state: BoekjaarState,
+    /// The date of the ALV that adopted the jaarstukken.
+    pub vastgesteld_on: Option<Date>,
+}
+
+/// How long a new boekjaar lasts.
+#[derive(Clone, Copy, Debug)]
+pub enum Length {
+    /// Twelve months, as the statuten set the boekjaar.
+    TwelveMonths,
+    /// A shorter or longer first or transition year, after the founding or the statuten change
+    /// on `statuten_on`.
+    Until { ends_on: Date, statuten_on: Date },
+}
+
+impl Boekjaar {
+    /// Opens the first boekjaar of the current vereniging, when it is set up.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, such as a check violation when the vereniging has a
+    /// boekjaar already.
+    pub async fn open_first(starts_on: Date, length: Length) -> laravel::Result<Self> {
+        Self::open(Some(starts_on), length).await
+    }
+
+    /// Opens the boekjaar after the last one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and the database's error.
+    pub async fn open_next(actor: &User, length: Length) -> laravel::Result<Self> {
+        actor.authorize(BoekjaarPolicy::manage, ()).await?;
+
+        Self::open(None, length).await
+    }
+
+    // NOTE: BW 2:10a: the statuten set the boekjaar; the database refuses another length
+    // than twelve months without the date of the founding or the statuten change.
+    async fn open(starts_on: Option<Date>, length: Length) -> laravel::Result<Self> {
+        let (ends_on, statuten_on) = match length {
+            Length::TwelveMonths => (None, None),
+            Length::Until { ends_on, statuten_on } => (Some(ends_on), Some(statuten_on)),
+        };
+        let id = db::query!(
+            "INSERT INTO boekjaren (starts_on, ends_on, statuten_on, follows)
+             SELECT starts_on, coalesce({ends_on}, months_after(starts_on, 12) - 1), {statuten_on}, last
+             FROM (SELECT coalesce({starts_on}, max(ends_on) + 1) AS starts_on, max(ends_on) AS last
+                   FROM boekjaren) previous
+             RETURNING id"
+        )
+        .scalar::<BoekjaarId>()
+        .await?
+        .or_abort(500)?;
+
+        Self::find_or_fail(id).await
+    }
+
+    /// Closes an open boekjaar.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and a `404` when the boekjaar is
+    /// not open.
+    pub async fn close(actor: &User, id: BoekjaarId) -> laravel::Result<()> {
+        Self::change(actor, id, BoekjaarState::Open, BoekjaarState::Afgesloten, None).await
+    }
+
+    /// Records that the ALV adopted the jaarstukken of a closed boekjaar, which makes it final.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` when the boekjaar is not
+    /// afgesloten, and a check violation when the ALV was not after the boekjaar ended.
+    pub async fn vaststellen(actor: &User, id: BoekjaarId, alv_on: Date) -> laravel::Result<()> {
+        Self::change(
+            actor,
+            id,
+            BoekjaarState::Afgesloten,
+            BoekjaarState::Vastgesteld,
+            Some(alv_on),
+        )
+        .await
+    }
+
+    /// Opens a closed boekjaar again and tells the bestuur why by e-mail.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `422` without a reason, a `403` when `actor` is not the penningmeester, and a
+    /// `404` when the boekjaar is not afgesloten.
+    pub async fn reopen(actor: &User, id: BoekjaarId, reason: &str) -> laravel::Result<()> {
+        let reason = reason.trim();
+        (!reason.is_empty()).then_some(()).or_abort(422)?;
+        Self::change(actor, id, BoekjaarState::Afgesloten, BoekjaarState::Open, None).await?;
+        let boekjaar = Self::find_or_fail(id).await?;
+        let bestuur = Role::query()
+            .filter(Role::vereniging_id.eq(actor.vereniging_id))
+            .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
+            .select_column(Role::user_id);
+        let bestuur = User::query()
+            .filter(User::vereniging_id.eq(actor.vereniging_id))
+            .filter(User::id.is_in(bestuur))
+            .get()
+            .await?;
+        let notice = Message::new()
+            .subject(format!(
+                "Boekjaar {} tot en met {} is heropend",
+                boekjaar.starts_on, boekjaar.ends_on
+            ))
+            .text(format!(
+                "{} heeft het boekjaar {} tot en met {} heropend.\n\nReden: {reason}",
+                actor.name, boekjaar.starts_on, boekjaar.ends_on
+            ));
+
+        mail::to(&bestuur).queue(notice).await
+    }
+
+    async fn change(
+        actor: &User,
+        id: BoekjaarId,
+        from: BoekjaarState,
+        to: BoekjaarState,
+        vastgesteld_on: Option<Date>,
+    ) -> laravel::Result<()> {
+        actor.authorize(BoekjaarPolicy::manage, ()).await?;
+        let boekjaar = Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id))
+            .filter(Self::id.eq(id))
+            .filter(Self::state.eq(from));
+        let changed = update!(boekjaar {
+            state: to,
+            vastgesteld_on
+        })
+        .await?;
+        (changed == 1).then_some(()).or_abort(404)?;
+        let action = match to {
+            BoekjaarState::Open => AuditAction::BoekjaarReopened,
+            BoekjaarState::Afgesloten => AuditAction::BoekjaarClosed,
+            BoekjaarState::Vastgesteld => AuditAction::BoekjaarVastgesteld,
+        };
+
+        AuditRecord::write(Some(actor.id), action, id.into()).await
+    }
+}
+
+/// Who may open, close, reopen and adopt a boekjaar.
+pub struct BoekjaarPolicy;
+
+#[policy]
+impl BoekjaarPolicy {
+    /// Allows the penningmeester.
+    pub async fn manage(user: &User) -> laravel::Result<bool> {
+        Ok(user
+            .vereniging_role()
+            .await?
+            .is_some_and(|role| role.kind == RoleKind::Penningmeester))
+    }
+}

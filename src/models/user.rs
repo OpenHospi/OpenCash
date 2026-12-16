@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use laravel::auth::Authorizable;
+use laravel::mail::Address;
 use laravel::model::model;
 
 use crate::models::{Role, VerenigingId};
@@ -36,5 +37,11 @@ impl User {
             .filter(Role::commissie_id.is_null())
             .first()
             .await
+    }
+}
+
+impl From<&User> for Address {
+    fn from(user: &User) -> Self {
+        Address::new(&user.email).with_name(&user.name)
     }
 }

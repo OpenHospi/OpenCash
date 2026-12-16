@@ -1,0 +1,396 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use app::models::{
+    AuditAction, AuditRecord, Boekjaar, BoekjaarState, Commissie, Grant, Length, Role, User, Vereniging, VerenigingId,
+};
+use laravel::db;
+use laravel::mail;
+use laravel::model::{create, update};
+use laravel::testing::prelude::*;
+use laravel::time::civil::{Date, date};
+
+/// Creates a vereniging whose first boekjaar starts on `start`, and returns its penningmeester.
+async fn vereniging(app: &Application, args: &[&str]) -> laravel::Result<(VerenigingId, User)> {
+    let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test"];
+    command.extend_from_slice(args);
+    app.command_args(command).await.assert_successful();
+    let id = db::query!("SELECT last_value FROM verenigingen_id_seq")
+        .scalar::<VerenigingId>()
+        .await?
+        .expect("a sequence has a value");
+    let pen = id.scope(async || User::query().first_or_fail().await).await?;
+
+    Ok((id, pen))
+}
+
+async fn member(pen: &User, name: &str, grant: Grant) -> laravel::Result<User> {
+    let user = create!(User {
+        name,
+        email: format!("{name}@example.test")
+    })
+    .await?;
+    Role::grant(pen, user.id, grant).await?;
+
+    Ok(user)
+}
+
+async fn boekjaren() -> laravel::Result<Vec<(Date, Date)>> {
+    Ok(Boekjaar::query()
+        .order_by(Boekjaar::starts_on)
+        .get()
+        .await?
+        .into_iter()
+        .map(|boekjaar| (boekjaar.starts_on, boekjaar.ends_on))
+        .collect())
+}
+
+/// Lists the btw-tijdvakken of a boekjaar as `first..last` days.
+async fn tijdvakken(starts_on: Date, ends_on: Date) -> laravel::Result<String> {
+    Ok(db::query!(
+        "SELECT string_agg(lower(t) || '..' || (upper(t) - 1), ' ' ORDER BY t)
+         FROM btw_tijdvakken({starts_on}, {ends_on}) t"
+    )
+    .scalar::<String>()
+    .await?
+    .expect("a boekjaar has tijdvakken"))
+}
+
+fn status<T: std::fmt::Debug>(result: laravel::Result<T>) -> u16 {
+    result.unwrap_err().status().as_u16()
+}
+
+// NOTE: BW 2:10a: the statuten set the boekjaar, so setup asks its start and assumes none.
+#[laravel::test]
+async fn setup_needs_the_start_of_the_boekjaar(app: Application) -> laravel::Result<()> {
+    app.command_args(["vereniging:create", "V", "Pen", "pen@example.test"])
+        .await
+        .assert_failed();
+
+    let (a, _) = vereniging(&app, &["2026-09-01"]).await?;
+    let (b, _) = vereniging(&app, &["2027-01-01"]).await?;
+    assert_eq!(a.scope(boekjaren).await?, [(date(2026, 9, 1), date(2027, 8, 31))]);
+    assert_eq!(b.scope(boekjaren).await?, [(date(2027, 1, 1), date(2027, 12, 31))]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn twelve_months_end_the_day_before_the_same_day_a_year_later(app: Application) -> laravel::Result<()> {
+    for (start, end) in [
+        (date(2027, 3, 1), date(2028, 2, 29)),
+        (date(2028, 3, 1), date(2029, 2, 28)),
+        (date(2027, 2, 28), date(2028, 2, 27)),
+        (date(2028, 2, 29), date(2029, 2, 28)),
+        (date(2027, 1, 31), date(2028, 1, 30)),
+    ] {
+        let (id, _) = vereniging(&app, &[&start.to_string()]).await?;
+        assert_eq!(id.scope(boekjaren).await?, [(start, end)], "{start}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_vereniging_may_start_with_a_shorter_or_longer_year(app: Application) -> laravel::Result<()> {
+    for (founded, end) in [
+        (date(2026, 11, 14), date(2027, 8, 31)),
+        (date(2026, 3, 1), date(2027, 8, 31)),
+    ] {
+        let (id, _) = vereniging(&app, &[&founded.to_string(), "--first-ends-on", &end.to_string()]).await?;
+        let first = id.scope(async || Boekjaar::query().first_or_fail().await).await?;
+        assert_eq!(
+            (first.starts_on, first.ends_on, first.statuten_on),
+            (founded, end, Some(founded))
+        );
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_boekjaar_follows_the_one_before(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
+
+    a.scope(async || {
+        Boekjaar::open_next(&pen, Length::TwelveMonths).await?;
+        // A statuten change on 2028-05-20 moves the boekjaar to the calendar year.
+        let transition = Boekjaar::open_next(
+            &pen,
+            Length::Until {
+                ends_on: date(2028, 12, 31),
+                statuten_on: date(2028, 5, 20),
+            },
+        )
+        .await?;
+        assert_eq!(transition.follows, Some(date(2028, 8, 31)));
+        Boekjaar::open_next(&pen, Length::TwelveMonths).await?;
+        assert_eq!(
+            boekjaren().await?,
+            [
+                (date(2026, 9, 1), date(2027, 8, 31)),
+                (date(2027, 9, 1), date(2028, 8, 31)),
+                (date(2028, 9, 1), date(2028, 12, 31)),
+                (date(2029, 1, 1), date(2029, 12, 31)),
+            ]
+        );
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn the_database_refuses_a_boekjaar_out_of_line(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, &["2026-09-01"]).await?;
+
+    for (starts_on, ends_on, statuten_on, follows) in [
+        // Not twelve months, and no founding or statuten change.
+        (date(2027, 9, 1), date(2028, 6, 30), None, Some(date(2027, 8, 31))),
+        // A gap after the one before.
+        (date(2027, 9, 2), date(2028, 9, 1), None, Some(date(2027, 8, 31))),
+        // An overlap.
+        (date(2027, 8, 1), date(2028, 7, 31), None, Some(date(2027, 7, 31))),
+        // A second first boekjaar.
+        (date(2025, 9, 1), date(2026, 8, 31), None, None),
+        // A boekjaar that ends before it starts.
+        (
+            date(2027, 9, 1),
+            date(2027, 8, 1),
+            Some(date(2027, 9, 1)),
+            Some(date(2027, 8, 31)),
+        ),
+    ] {
+        let refused = a
+            .scope(async || {
+                create!(Boekjaar {
+                    starts_on,
+                    ends_on,
+                    statuten_on,
+                    follows
+                })
+                .await
+            })
+            .await;
+        assert!(refused.is_err(), "{starts_on}..{ends_on}");
+    }
+    assert_eq!(a.scope(boekjaren).await?.len(), 1);
+
+    Ok(())
+}
+
+// NOTE: Uitvoeringsregeling AWR 1994 art. 25 lid 1 and 2: calendar quarters, or boekjaarkwartalen
+// for a boekjaar of twelve months that is not the calendar year.
+#[laravel::test]
+async fn btw_tijdvakken_follow_the_boekjaar(_app: Application) -> laravel::Result<()> {
+    for (starts_on, ends_on, expected) in [
+        (
+            date(2027, 9, 1),
+            date(2028, 8, 31),
+            "2027-09-01..2027-11-30 2027-12-01..2028-02-29 2028-03-01..2028-05-31 2028-06-01..2028-08-31",
+        ),
+        (
+            date(2027, 1, 1),
+            date(2027, 12, 31),
+            "2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-09-30 2027-10-01..2027-12-31",
+        ),
+        (
+            date(2027, 1, 31),
+            date(2028, 1, 30),
+            "2027-01-31..2027-04-30 2027-05-01..2027-07-30 2027-07-31..2027-10-30 2027-10-31..2028-01-30",
+        ),
+        (
+            date(2028, 2, 29),
+            date(2029, 2, 28),
+            "2028-02-29..2028-05-28 2028-05-29..2028-08-28 2028-08-29..2028-11-28 2028-11-29..2029-02-28",
+        ),
+        // A transition or first year: calendar quarters, cut at its ends.
+        (
+            date(2028, 9, 1),
+            date(2028, 12, 31),
+            "2028-09-01..2028-09-30 2028-10-01..2028-12-31",
+        ),
+        (
+            date(2026, 11, 14),
+            date(2027, 8, 31),
+            "2026-11-14..2026-12-31 2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-08-31",
+        ),
+    ] {
+        assert_eq!(tijdvakken(starts_on, ends_on).await?, expected, "{starts_on}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_penningmeester_closes_reopens_and_records_the_alv(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let mail = mail::fake();
+    let (id, bestuurslid) = a
+        .scope(async || {
+            let bestuurslid = member(&pen, "bestuurslid", Grant::Bestuur).await?;
+            member(
+                &pen,
+                "kas",
+                Grant::Kascommissie {
+                    appointed_on: date(2027, 10, 1),
+                },
+            )
+            .await?;
+            let id = Boekjaar::query().first_or_fail().await?.id;
+
+            assert_eq!(
+                status(Boekjaar::reopen(&pen, id, "Late bon").await),
+                404,
+                "an open year"
+            );
+            Boekjaar::close(&pen, id).await?;
+            assert_eq!(Boekjaar::find_or_fail(id).await?.state, BoekjaarState::Afgesloten);
+            assert_eq!(status(Boekjaar::close(&pen, id).await), 404);
+            assert_eq!(status(Boekjaar::reopen(&pen, id, "  ").await), 422);
+            Boekjaar::reopen(&pen, id, "Late bon van de feestcommissie").await?;
+            assert_eq!(Boekjaar::find_or_fail(id).await?.state, BoekjaarState::Open);
+            Boekjaar::close(&pen, id).await?;
+
+            Ok((id, bestuurslid))
+        })
+        .await?;
+    mail.assert_queued_times::<mail::Message>(1);
+    mail.assert_queued_where::<mail::Message>(|notice| {
+        notice.has_to("pen@example.test")
+            && notice.has_to(&bestuurslid.email)
+            && !notice.has_to("kas@example.test")
+            && notice
+                .text()
+                .is_some_and(|text| text.contains("Reden: Late bon van de feestcommissie"))
+    });
+
+    let early = a
+        .scope(async || Boekjaar::vaststellen(&pen, id, date(2027, 8, 31)).await)
+        .await;
+    assert!(
+        db::is_check_violation(&early.unwrap_err()),
+        "the ALV comes after the boekjaar"
+    );
+    a.scope(async || {
+        Boekjaar::vaststellen(&pen, id, date(2027, 11, 20)).await?;
+        assert_eq!(Boekjaar::find_or_fail(id).await?.state, BoekjaarState::Vastgesteld);
+        assert_eq!(status(Boekjaar::reopen(&pen, id, "Te laat").await), 404);
+        let actions = AuditRecord::query()
+            .filter(AuditRecord::subject_id.eq(i64::from(id)))
+            .filter(AuditRecord::action.is_in([
+                AuditAction::BoekjaarClosed,
+                AuditAction::BoekjaarReopened,
+                AuditAction::BoekjaarVastgesteld,
+            ]))
+            .order_by(AuditRecord::id.asc())
+            .get()
+            .await?
+            .into_iter()
+            .map(|record| (record.actor_id, record.action))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            actions,
+            [
+                AuditAction::BoekjaarClosed,
+                AuditAction::BoekjaarReopened,
+                AuditAction::BoekjaarClosed,
+                AuditAction::BoekjaarVastgesteld,
+            ]
+            .map(|action| (Some(pen.id), action)),
+            "every change of state is in the audit log, refusals are not"
+        );
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_vastgesteld_boekjaar_is_final_in_the_database(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let moved = a
+        .scope(async || update!(Boekjaar::query() { statuten_on: Some(date(2026, 5, 1)) }).await)
+        .await;
+    assert!(moved.is_err(), "the dates never change");
+    let id = a
+        .scope(async || {
+            let id = Boekjaar::query().first_or_fail().await?.id;
+            Boekjaar::close(&pen, id).await?;
+            Boekjaar::vaststellen(&pen, id, date(2027, 11, 20)).await?;
+
+            Ok(id)
+        })
+        .await?;
+
+    let reopened = a
+        .scope(async || update!(Boekjaar::query() { state: BoekjaarState::Open }).await)
+        .await;
+    assert!(reopened.is_err());
+    assert!(a.scope(async || Boekjaar::query().delete().await).await.is_err());
+    assert_eq!(
+        a.scope(async || Boekjaar::find_or_fail(id).await).await?.state,
+        BoekjaarState::Vastgesteld
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_penningmeester_manages_the_boekjaar(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let (b, pen_b) = vereniging(&app, &["2026-09-01"]).await?;
+
+    a.scope(async || {
+        let feest = create!(Commissie { name: "Feest" }).await?.id;
+        let id = Boekjaar::query().first_or_fail().await?.id;
+        for (name, grant) in [
+            ("bestuurslid", Grant::Bestuur),
+            (
+                "kas",
+                Grant::Kascommissie {
+                    appointed_on: date(2027, 10, 1),
+                },
+            ),
+            ("commissiepenningmeester", Grant::CommissiePenningmeester(feest)),
+            ("commissielid", Grant::Commissielid(feest)),
+        ] {
+            let holder = member(&pen, name, grant).await?;
+            assert_eq!(status(Boekjaar::close(&holder, id).await), 403, "{name}");
+            assert_eq!(
+                status(Boekjaar::open_next(&holder, Length::TwelveMonths).await),
+                403,
+                "{name}"
+            );
+            assert_eq!(status(Boekjaar::reopen(&holder, id, "x").await), 403, "{name}");
+            assert_eq!(
+                status(Boekjaar::vaststellen(&holder, id, date(2027, 11, 20)).await),
+                403,
+                "{name}"
+            );
+        }
+        assert_eq!(
+            status(Boekjaar::close(&pen_b, id).await),
+            403,
+            "another vereniging's penningmeester"
+        );
+
+        Ok(())
+    })
+    .await?;
+
+    let id_a = a.scope(async || Boekjaar::query().first_or_fail().await).await?.id;
+    b.scope(async || {
+        assert!(Vereniging::find(a).await?.is_none());
+        assert!(Boekjaar::find(id_a).await?.is_none());
+        assert_eq!(status(Boekjaar::close(&pen_b, id_a).await), 404);
+        assert_eq!(boekjaren().await?.len(), 1);
+
+        Ok(())
+    })
+    .await?;
+    let state = a.scope(async || Boekjaar::find_or_fail(id_a).await).await?.state;
+    assert_eq!(state, BoekjaarState::Open);
+
+    Ok(())
+}
