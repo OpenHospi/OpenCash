@@ -1,26 +1,33 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! The kostenplaatsen with their figures, activiteiten and lines, for the report, the Overzicht
+//! The kostenplaatsen with their figures, subkostenplaatsen and lines, for the report, the Overzicht
 //! and each kostenplaats's own page (docs/ARCHITECTURE.md 4.5).
 
 use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, render, shell};
+use super::{SUBKOSTENPLAATSEN, Variant, numbered, render, shell};
 
-/// Id, name, whether it is a commissie, budget and net booked costs, in cents.
-const PLACES: [(u32, &str, bool, i64, i64); 6] = [
-    (1, "Algemeen", false, 450000, 212350),
-    (2, "Almanakcommissie", true, 150000, 98000),
-    (3, "Activiteitencommissie", true, 80000, 91240),
-    (4, "Reiscommissie", true, 120000, 57500),
-    (5, "Borrel", false, 40000, 31500),
-    (6, "Bar", false, 30000, 12000),
+/// A kostenplaats: id, number, name, whether it is a commissie and whether it is active.
+type Place = (u32, &'static str, &'static str, bool, bool);
+
+/// Its budget, its net booked costs and those of the previous boekjaar, in cents.
+type Figures = (i64, i64, i64);
+
+/// The kostenplaatsen in number order; the inactive Lustrumcommissie only has last year's figures.
+const PLACES: [(Place, Figures); 7] = [
+    ((1, "100", "Algemeen", false, true), (450000, 212350, 198000)),
+    ((5, "210", "Borrel", false, true), (40000, 31500, 28500)),
+    ((6, "220", "Bar", false, true), (30000, 12000, 14000)),
+    ((3, "310", "Activiteitencommissie", true, true), (80000, 91240, 86000)),
+    ((4, "320", "Reiscommissie", true, true), (120000, 57500, 61000)),
+    ((7, "330", "Lustrumcommissie", true, false), (0, 0, 184000)),
+    ((2, "340", "Almanakcommissie", true, true), (150000, 98000, 104500)),
 ];
 
-/// Kostenplaats, activiteit (none: zonder activiteit), baten and lasten, in cents.
+/// Kostenplaats, subkostenplaats (none: zonder subkostenplaats), baten and lasten, in cents.
 const SPLIT: [(u32, Option<&str>, i64, i64); 11] = [
     (1, None, 1250000, 1462350),
     (2, None, 15000, 113000),
@@ -35,7 +42,7 @@ const SPLIT: [(u32, Option<&str>, i64, i64); 11] = [
     (6, None, 45000, 57000),
 ];
 
-/// Kostenplaats, activiteit, entry, date, description, account and amount (baten positive).
+/// Kostenplaats, subkostenplaats, entry, date, description, account and amount (baten positive).
 type Line = (
     u32,
     Option<&'static str>,
@@ -213,67 +220,73 @@ fn totals(id: u32) -> (i64, i64) {
         .fold((0, 0), |(b, l), row| (b + row.2, l + row.3))
 }
 
-/// The activiteiten of a kostenplaats with their figures and "Zonder activiteit" last, or null
+/// The subkostenplaatsen of a kostenplaats with their figures and "Zonder subkostenplaats" last, or null
 /// when the vereniging has them off or the kostenplaats has none.
 fn split(variant: &Variant, id: u32) -> Value {
     let rows: Vec<_> = SPLIT
         .iter()
         .filter(|row| row.0 == id && (row.2, row.3) != (0, 0))
         .collect();
-    if variant.activiteiten == "uit" || rows.iter().all(|row| row.1.is_none()) {
+    if variant.subkostenplaatsen == "uit" || rows.iter().all(|row| row.1.is_none()) {
         return Value::Null;
     }
     rows.iter()
         .map(|&&(_, name, baten, lasten)| {
             let query = name.map_or("zonder".to_owned(), |name| name.replace(' ', "+"));
-            json!({ "name": name, "baten": baten, "lasten": lasten, "saldo": baten - lasten, "href": format!("{}?activiteit={query}", href(id)) })
+            let number = name.and_then(|name| SUBKOSTENPLAATSEN.iter().find(|sub| sub.2 == name)).map(|sub| sub.1);
+            json!({ "number": number, "name": name, "baten": baten, "lasten": lasten, "saldo": baten - lasten, "href": format!("{}?subkostenplaats={query}", href(id)) })
         })
         .collect()
 }
 
 /// The rows of the Kostenplaatsen report: budget, booked and what is left, each expanding to its
-/// activiteiten. The parts sum to the kostenplaats (docs/ARCHITECTURE.md 4.5).
+/// subkostenplaatsen. The parts sum to the kostenplaats (docs/ARCHITECTURE.md 4.5).
 pub fn report(variant: &Variant) -> Value {
     let rows: Vec<Value> = PLACES
         .iter()
-        .map(|&(id, name, _, budget, booked)| {
-            json!({ "kostenplaats": name, "href": href(id), "budget": budget, "booked": booked, "left": budget - booked, "percent": booked * 100 / budget, "activiteiten": split(variant, id) })
+        .map(|&((id, number, name, _, active), (budget, booked, previous))| {
+            let percent = if budget == 0 { 0 } else { booked * 100 / budget };
+            json!({ "number": number, "kostenplaats": name, "active": active, "href": href(id), "budget": budget, "booked": booked, "left": budget - booked, "percent": percent, "previous": previous, "subkostenplaatsen": split(variant, id) })
         })
         .collect();
-    let (budget, booked) = PLACES.iter().fold((0, 0), |(b, k), place| (b + place.3, k + place.4));
-    json!({ "rows": rows, "total": { "budget": budget, "booked": booked, "left": budget - booked } })
+    let (budget, booked, previous) = PLACES.iter().fold((0, 0, 0), |(b, k, p), (_, figures)| {
+        (b + figures.0, k + figures.1, p + figures.2)
+    });
+    json!({ "rows": rows, "total": { "budget": budget, "booked": booked, "left": budget - booked, "previous": previous } })
 }
 
-/// The commissies among the kostenplaatsen, for their cards on the Overzicht.
+/// The active commissies among the kostenplaatsen, for their cards on the Overzicht.
 pub fn commissies() -> Value {
     PLACES
         .iter()
-        .filter(|place| place.2)
-        .map(|&(id, name, ..)| {
+        .filter(|((.., commissie, active), _)| *commissie && *active)
+        .map(|&((id, number, name, ..), _)| {
             let (baten, lasten) = totals(id);
-            json!({ "name": name, "href": href(id), "baten": baten, "lasten": lasten, "saldo": baten - lasten })
+            json!({ "number": number, "name": name, "href": href(id), "baten": baten, "lasten": lasten, "saldo": baten - lasten })
         })
         .collect()
 }
 
-/// Picks one activiteit's lines: its name, or `zonder` for the lines without one.
+/// Picks one subkostenplaats's lines: its name, or `zonder` for the lines without one.
 #[laravel::query]
 pub struct Drill {
     #[default]
-    activiteit: String,
+    subkostenplaats: String,
 }
 
-/// Shows one kostenplaats: its totals, its activiteiten and its recent lines, or one activiteit's.
+/// Shows one kostenplaats: its totals, its subkostenplaatsen and its recent lines, or one subkostenplaats's.
 pub async fn show(
     Params(id): Params<u32>,
     Query(drill): Query<Drill>,
     Query(variant): Query<Variant>,
 ) -> laravel::Result<Page> {
-    let Some(&(id, name, commissie, budget, _)) = PLACES.iter().find(|place| place.0 == id) else {
+    let Some(&((id, number, name, commissie, active), (budget, ..))) = PLACES.iter().find(|(place, _)| place.0 == id)
+    else {
         return Err(laravel::abort(404));
     };
-    let activiteiten = split(&variant, id);
-    let filter = (!activiteiten.is_null() && !drill.activiteit.is_empty()).then_some(drill.activiteit.as_str());
+    let subkostenplaatsen = split(&variant, id);
+    let filter =
+        (!subkostenplaatsen.is_null() && !drill.subkostenplaats.is_empty()).then_some(drill.subkostenplaats.as_str());
     let lines: Vec<Value> = LINES
         .iter()
         .filter(|line| line.0 == id)
@@ -282,8 +295,8 @@ pub async fn show(
             Some("zonder") => line.1.is_none(),
             Some(name) => line.1 == Some(name),
         })
-        .map(|&(_, activiteit, number, date, description, account, cents)| {
-            json!({ "number": number, "date": date, "description": description, "account": account, "activiteit": activiteit, "cents": cents })
+        .map(|&(_, subkostenplaats, number, date, description, account, cents)| {
+            json!({ "number": number, "date": date, "description": description, "account": account, "subkostenplaats": subkostenplaats.map(numbered), "cents": cents })
         })
         .collect();
     let (baten, lasten) = totals(id);
@@ -291,10 +304,10 @@ pub async fn show(
         "Fixtures/Kostenplaats",
         props! {
             shell => shell(&variant),
-            kostenplaats => json!({ "id": id, "name": name, "commissie": commissie }),
+            kostenplaats => json!({ "id": id, "number": number, "name": name, "commissie": commissie, "active": active }),
             boekjaar => "2026-2027",
             totals => json!({ "budget": budget, "baten": baten, "lasten": lasten, "saldo": baten - lasten }),
-            activiteiten,
+            subkostenplaatsen,
             filter,
             lines,
         },

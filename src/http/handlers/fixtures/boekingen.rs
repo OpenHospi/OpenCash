@@ -7,7 +7,7 @@ use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{KOSTENPLAATSEN, Variant, accounts, activiteiten, render, shell};
+use super::{Variant, accounts, kostenplaatsen, render, shell, subkostenplaatsen};
 
 const BOEKJAREN: [&str; 3] = ["2026-2027", "2025-2026", "2024-2025"];
 
@@ -199,7 +199,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
     };
     let document =
         (query.document == "d1").then(|| json!({ "name": "bon-supermarkt.jpg", "date": "2026-10-04", "cents": 3495 }));
-    let split = |account: &str, kostenplaats: &str, btw: &str, cents: i64| json!({ "account": account, "kostenplaats": kostenplaats, "activiteit": (kostenplaats == "Activiteitencommissie").then_some("Gala"), "btw": btw, "cents": cents });
+    let split = |account: &str, kostenplaats: &str, btw: &str, cents: i64| json!({ "account": account, "kostenplaats": kostenplaats, "subkostenplaats": (kostenplaats == "Activiteitencommissie").then_some("Gala"), "btw": btw, "cents": cents });
     let lines_money = match (query.state.as_str(), query.correctie.as_str(), query.concept.as_str()) {
         ("split", _, _) => json!([
             split("4010", "Activiteitencommissie", "laag", 2245),
@@ -230,8 +230,8 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
                 { "number": "1000", "name": "Kas" },
                 { "number": "1101", "name": "Bank Almanakcommissie" },
             ]),
-            kostenplaatsen => KOSTENPLAATSEN,
-            activiteiten => activiteiten(&variant),
+            kostenplaatsen => kostenplaatsen(),
+            subkostenplaatsen => subkostenplaatsen(&variant),
             btw => query.btw != "nee",
             today => "2026-10-05",
             lines => lines_money,
@@ -416,7 +416,7 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
             lines,
             "hideCorrected" => hide_corrected,
             boekjaren => BOEKJAREN,
-            kostenplaatsen => KOSTENPLAATSEN,
+            kostenplaatsen => kostenplaatsen(),
         },
     )
 }

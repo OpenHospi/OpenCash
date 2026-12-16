@@ -3,7 +3,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
 import { Link, router, usePage } from '@inertiajs/react';
-import { ChevronsUpDownIcon, LanguagesIcon, LogOutIcon, MonitorSmartphoneIcon, UserRoundCogIcon } from 'lucide-react';
+import {
+    ChevronsUpDownIcon,
+    LanguagesIcon,
+    LogOutIcon,
+    MonitorIcon,
+    MonitorSmartphoneIcon,
+    MoonIcon,
+    SunIcon,
+    SunMoonIcon,
+    UserRoundCogIcon,
+} from 'lucide-react';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -12,17 +22,26 @@ import {
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuSeparator,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
+import { isTheme, themes, useTheme } from '@/components/theme-provider';
 import { useMessages } from '@/lang';
 
+const themeIcons = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
+
 // shadcn/ui block sidebar-07's user menu, with what OpenCash offers: the user's own settings, the
-// other language, signing out here and signing out on every device.
+// other language, the theme, signing out here and signing out on every device.
 export function NavUser({ user, account }: { user: { name: string; email: string }; account: string | null }) {
     const t = useMessages();
     const { isMobile } = useSidebar();
+    const { theme, setTheme } = useTheme();
     const path = usePage().url.split('?')[0];
     const onAccount = account !== null && (path === account || path.startsWith(`${account}/`));
     const initials = user.name
@@ -78,6 +97,28 @@ export function NavUser({ user, account }: { user: { name: string; email: string
                             <LanguagesIcon />
                             {t.language.switch}
                         </DropdownMenuItem>
+                        <DropdownMenuSub>
+                            <DropdownMenuSubTrigger>
+                                <SunMoonIcon />
+                                {t.myAccount.theme}
+                            </DropdownMenuSubTrigger>
+                            <DropdownMenuSubContent>
+                                <DropdownMenuRadioGroup
+                                    value={theme}
+                                    onValueChange={(value: string) => isTheme(value) && setTheme(value)}
+                                >
+                                    {themes.map((option) => {
+                                        const Icon = themeIcons[option];
+                                        return (
+                                            <DropdownMenuRadioItem key={option} value={option} closeOnClick>
+                                                <Icon />
+                                                {t.myAccount.themes[option]}
+                                            </DropdownMenuRadioItem>
+                                        );
+                                    })}
+                                </DropdownMenuRadioGroup>
+                            </DropdownMenuSubContent>
+                        </DropdownMenuSub>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => router.delete('/sign-in')}>
                             <LogOutIcon />

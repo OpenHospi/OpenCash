@@ -19,6 +19,7 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "declaraties/beoordelen",
         "declaraties/19",
         "kostenplaatsen/3",
+        "kostenplaatsen/7",
         "rapporten/balans",
         "rapporten/grootboek",
         "rapporten/saldibalans",

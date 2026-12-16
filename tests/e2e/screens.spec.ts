@@ -88,40 +88,43 @@ test('the signup waits for the recovery codes to be kept', async ({ page, contex
     await expect(next).toHaveAttribute('href', '/_fixtures/aanmelden?stap=5');
 });
 
-test('a kostenplaats in the report opens to its activiteiten', async ({ page }) => {
+test('a kostenplaats in the report opens to its subkostenplaatsen', async ({ page }) => {
     await page.goto('/_fixtures/rapporten/kostenplaatsen');
-    const gala = page.getByRole('link', { name: 'Gala' });
+    const gala = page.getByRole('link', { name: '310.01 Gala' });
     await expect(gala).toBeHidden();
-    await page.getByRole('button', { name: 'Activiteiten van Activiteitencommissie' }).click();
-    await expect(page.getByRole('link', { name: 'Zonder activiteit' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /330 Lustrumcommissie Inactief/ })).toContainText('€ 1.840,00');
+    await page.getByRole('button', { name: 'Subkostenplaatsen van Activiteitencommissie' }).click();
+    await expect(page.getByRole('link', { name: 'Zonder subkostenplaats' })).toBeVisible();
     await gala.click();
-    await expect(page).toHaveURL(/kostenplaatsen\/3\?activiteit=Gala$/);
+    await expect(page).toHaveURL(/kostenplaatsen\/3\?subkostenplaats=Gala$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('310 Activiteitencommissie');
     await expect(page.getByRole('heading', { name: 'Regels van Gala' })).toBeVisible();
 });
 
-test('the activiteit of a line follows its kostenplaats', async ({ page }) => {
+test('the subkostenplaats of a line follows its kostenplaats and leaves out inactive ones', async ({ page }) => {
     await page.goto('/_fixtures/boekingen/nieuw?soort=uit&state=split');
-    const activiteit = page.getByRole('combobox', { name: 'Activiteit Regel 1' });
-    await expect(activiteit).toContainText('Gala');
-    await page.getByRole('combobox', { name: 'Kostenplaats Regel 1' }).click();
-    await page.getByRole('option', { name: 'Borrel', exact: true }).click();
-    await expect(activiteit).toContainText('Geen activiteit');
-    await activiteit.click();
-    await expect(page.getByRole('option', { name: 'Borrel november' })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'Gala' })).toHaveCount(0);
-    await page.getByRole('option', { name: 'Nieuwe activiteit…' }).click();
-    await page.getByRole('dialog').getByLabel('Naam').fill('Borrel november');
-    await page.getByRole('button', { name: 'Toevoegen' }).click();
-    await expect(page.getByText('Deze kostenplaats heeft al een activiteit met die naam.')).toBeVisible();
-    await page.getByRole('dialog').getByLabel('Naam').fill('Borrel januari');
-    await page.getByRole('button', { name: 'Toevoegen' }).click();
-    await expect(activiteit).toContainText('Borrel januari');
+    const subkostenplaats = page.getByRole('combobox', { name: 'Subkostenplaats Regel 1' });
+    await expect(subkostenplaats).toHaveValue('310.01 Gala');
+    await subkostenplaats.click();
+    await expect(page.getByRole('option', { name: '310.02 Introweek' })).toBeVisible();
+    await expect(page.getByRole('option', { name: /Kerstdiner/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    const kostenplaats = page.getByRole('combobox', { name: 'Kostenplaats Regel 1', exact: true });
+    await kostenplaats.fill('33');
+    await expect(page.getByRole('option')).toHaveCount(0);
+    await kostenplaats.fill('210');
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await page.getByRole('option', { name: '210 Borrel' }).click();
+    await expect(subkostenplaats).toHaveValue('Geen subkostenplaats');
+    await subkostenplaats.click();
+    await expect(page.getByRole('option', { name: '210.01 Borrel november' })).toBeVisible();
+    await expect(page.getByRole('option', { name: /Gala/ })).toHaveCount(0);
 });
 
-test('without activiteiten the lines have no activiteit', async ({ page }) => {
-    await page.goto('/_fixtures/boekingen/nieuw?soort=uit&state=split&activiteiten=uit');
-    await expect(page.getByRole('combobox', { name: 'Kostenplaats Regel 1' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: /Activiteit/ })).toHaveCount(0);
+test('without subkostenplaatsen the lines have no subkostenplaats', async ({ page }) => {
+    await page.goto('/_fixtures/boekingen/nieuw?soort=uit&state=split&subkostenplaatsen=uit');
+    await expect(page.getByRole('combobox', { name: 'Kostenplaats Regel 1', exact: true })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /Subkostenplaats/ })).toHaveCount(0);
 });
 
 test('the penningmeester sets the account and kostenplaats when approving', async ({ page }) => {
@@ -129,9 +132,35 @@ test('the penningmeester sets the account and kostenplaats when approving', asyn
     await page.getByRole('button', { name: 'Goedkeuren' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('combobox', { name: 'Categorie' })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats' })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Activiteit' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Subkostenplaats' })).toBeVisible();
     await page.goto('/_fixtures/declaraties');
     await page.getByRole('button', { name: 'Nieuwe declaratie' }).click();
-    await expect(page.getByRole('dialog').getByRole('combobox')).toHaveCount(0);
+    const form = page.getByRole('dialog');
+    await expect(form.getByLabel('Naam rekeninghouder')).toBeVisible();
+    await expect(form.getByRole('combobox')).toHaveCount(0);
+});
+
+test('only the penningmeester manages the kostenplaatsen', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/kostenplaatsen');
+    await expect(page.getByRole('button', { name: 'Kostenplaats toevoegen', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Subkostenplaats toevoegen' })).toBeVisible();
+    await page.goto('/_fixtures/instellingen/kostenplaatsen?role=bestuur');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kostenplaats toevoegen', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Subkostenplaats toevoegen' })).toHaveCount(0);
+    await expect(page.getByRole('switch', { name: 'Reiscommissie is een commissie' })).toBeDisabled();
+    await expect(page.getByRole('textbox', { name: 'Nummer van Borrel', exact: true })).toHaveCount(0);
+});
+
+test('the kostenplaatsen have a number and an Actief switch with a filter', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/kostenplaatsen');
+    await expect(page.getByRole('textbox', { name: 'Nummer van Borrel', exact: true })).toHaveValue('210');
+    await expect(page.getByRole('textbox', { name: 'Nummer van Borrel november' })).toHaveValue('01');
+    await expect(page.getByRole('switch', { name: 'Algemeen actief' })).toBeDisabled();
+    await page.getByRole('combobox', { name: 'Tonen' }).click();
+    await page.getByRole('option', { name: 'Inactief' }).click();
+    await expect(page.getByRole('rowheader', { name: /Lustrumcommissie/ })).toContainText('Inactief');
+    await expect(page.getByRole('rowheader', { name: /Kerstdiner/ })).toBeVisible();
+    await expect(page.getByRole('rowheader', { name: /Borrel/ })).toHaveCount(0);
 });

@@ -7,7 +7,8 @@ import { useState } from 'react';
 import papierhandel from './bon.svg';
 import supermarkt from './bon-supermarkt.svg';
 import { type Account, AccountSearch } from '@/components/AccountSearch';
-import { type Activiteiten, ActivitySelect } from '@/components/activity-select';
+import { type Numbered, NumberedSelect } from '@/components/numbered-select';
+import { type Subkostenplaatsen, SubkostenplaatsSelect } from '@/components/subkostenplaats-select';
 import { type DeclaratieStatus, StatusBadge } from '@/components/declaratie-status';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
@@ -26,7 +27,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages } from '@/lang';
 
@@ -48,16 +48,15 @@ interface Declaratie {
 
 interface Review {
     accounts: Account[];
-    kostenplaatsen: string[];
-    activiteiten: Activiteiten;
+    kostenplaatsen: Numbered[];
+    subkostenplaatsen: Subkostenplaatsen;
 }
 
-/** The penningmeester sets the account, kostenplaats and activiteit when approving, then books it. */
+/** The penningmeester sets the account, kostenplaats and subkostenplaats when approving, then books it. */
 function Approve({ review }: { review: Review }) {
     const t = useMessages();
     const d = t.declaraties;
-    const [kostenplaats, setKostenplaats] = useState(review.kostenplaatsen[0] ?? '');
-    const items = review.kostenplaatsen.map((value) => ({ value, label: value }));
+    const [kostenplaats, setKostenplaats] = useState(review.kostenplaatsen[0]?.value ?? '');
 
     return (
         <FormDialog
@@ -71,33 +70,21 @@ function Approve({ review }: { review: Review }) {
             submit={d.approveSubmit}
         >
             <AccountSearch name="account" label={t.newBooking.category} accounts={review.accounts} />
-            <Field>
-                <FieldLabel htmlFor="approve-kostenplaats">{t.common.kostenplaats}</FieldLabel>
-                <Select
-                    name="kostenplaats"
-                    items={items}
-                    value={kostenplaats}
-                    onValueChange={(value: string | null) => value !== null && setKostenplaats(value)}
-                >
-                    <SelectTrigger id="approve-kostenplaats" className="w-full">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {items.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </Field>
-            {review.activiteiten && (
-                <ActivitySelect
+            <NumberedSelect
+                id="approve-kostenplaats"
+                name="kostenplaats"
+                label={t.common.kostenplaats}
+                items={review.kostenplaatsen}
+                defaultValue={kostenplaats}
+                onValue={setKostenplaats}
+            />
+            {review.subkostenplaatsen && (
+                <SubkostenplaatsSelect
                     key={kostenplaats}
-                    id="approve-activiteit"
-                    name="activiteit"
+                    id="approve-subkostenplaats"
+                    name="subkostenplaats"
                     kostenplaats={kostenplaats}
-                    activiteiten={review.activiteiten}
+                    subkostenplaatsen={review.subkostenplaatsen}
                 />
             )}
         </FormDialog>

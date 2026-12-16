@@ -28,9 +28,9 @@ pub struct Variant {
     role: String,
     #[default]
     banner: String,
-    /// `uit` shows the vereniging with activiteiten off (docs/ARCHITECTURE.md 4.5).
+    /// `uit` shows the vereniging with subkostenplaatsen off (docs/ARCHITECTURE.md 4.5).
     #[default]
-    activiteiten: String,
+    subkostenplaatsen: String,
 }
 
 fn render(component: &str, props: Props) -> laravel::Result<Page> {
@@ -193,26 +193,55 @@ fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
     Ok(accounts)
 }
 
-const KOSTENPLAATSEN: [&str; 6] = [
-    "Algemeen",
-    "Almanakcommissie",
-    "Activiteitencommissie",
-    "Reiscommissie",
-    "Borrel",
-    "Bar",
+/// The active kostenplaatsen with their numbers, for the selects; Lustrumcommissie (330) is inactive.
+const KOSTENPLAATSEN: [(&str, &str); 6] = [
+    ("100", "Algemeen"),
+    ("210", "Borrel"),
+    ("220", "Bar"),
+    ("310", "Activiteitencommissie"),
+    ("320", "Reiscommissie"),
+    ("340", "Almanakcommissie"),
 ];
 
-/// The activiteiten per kostenplaats, or null when the vereniging has them off.
-fn activiteiten(variant: &Variant) -> Value {
-    if variant.activiteiten == "uit" {
-        Value::Null
-    } else {
-        json!({
-            "Borrel": ["Borrel november", "Borrel december"],
-            "Activiteitencommissie": ["Gala", "Introweek"],
-            "Reiscommissie": ["Studiereis"],
-        })
+/// The active subkostenplaatsen: kostenplaats, number and name. Kerstdiner (310.03) is inactive.
+const SUBKOSTENPLAATSEN: [(&str, &str, &str); 5] = [
+    ("Borrel", "210.01", "Borrel november"),
+    ("Borrel", "210.02", "Borrel december"),
+    ("Activiteitencommissie", "310.01", "Gala"),
+    ("Activiteitencommissie", "310.02", "Introweek"),
+    ("Reiscommissie", "320.01", "Studiereis"),
+];
+
+/// The active kostenplaatsen for a select, each with its number.
+fn kostenplaatsen() -> Value {
+    KOSTENPLAATSEN
+        .iter()
+        .map(|&(number, name)| json!({ "value": name, "number": number, "name": name }))
+        .collect()
+}
+
+/// The number and name of a kostenplaats or subkostenplaats as a line shows it ("210 Borrel").
+fn numbered(name: &str) -> String {
+    let number = KOSTENPLAATSEN
+        .iter()
+        .find(|place| place.1 == name)
+        .map(|place| place.0)
+        .or_else(|| SUBKOSTENPLAATSEN.iter().find(|sub| sub.2 == name).map(|sub| sub.1));
+    number.map_or_else(|| name.to_owned(), |number| format!("{number} {name}"))
+}
+
+/// The active subkostenplaatsen per kostenplaats, or null when the vereniging has them off.
+fn subkostenplaatsen(variant: &Variant) -> Value {
+    if variant.subkostenplaatsen == "uit" {
+        return Value::Null;
     }
+    let mut map = serde_json::Map::new();
+    for &(kostenplaats, number, name) in &SUBKOSTENPLAATSEN {
+        if let Value::Array(list) = map.entry(kostenplaats).or_insert_with(|| json!([])) {
+            list.push(json!({ "value": name, "number": number, "name": name }));
+        }
+    }
+    Value::Object(map)
 }
 
 /// Chooses the length of the account numbers: 4, 5 or 6 digits (docs/ARCHITECTURE.md 4.8).

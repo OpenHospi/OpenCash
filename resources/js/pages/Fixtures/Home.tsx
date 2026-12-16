@@ -40,7 +40,7 @@ type View =
               budget: { booked: number; total: number; percent: number };
           };
           todo: { href: string; kind: keyof Messages['home']['todoKinds']; count: number }[];
-          commissies: { name: string; href: string; baten: number; lasten: number; saldo: number }[];
+          commissies: { number: string; name: string; href: string; baten: number; lasten: number; saldo: number }[];
           entries: { number: string; date: string; description: string; kostenplaats: string; cents: number }[];
       }
     | {
@@ -191,7 +191,10 @@ function Body({ view }: { view: View }) {
                                 {commissies.map((commissie) => (
                                     <Card key={commissie.name} className="@container/card">
                                         <CardHeader>
-                                            <CardDescription>{commissie.name}</CardDescription>
+                                            <CardDescription>
+                                                <span className="tabular-nums">{commissie.number}</span>{' '}
+                                                {commissie.name}
+                                            </CardDescription>
                                             <CardTitle className="text-2xl font-semibold tabular-nums">
                                                 {money(commissie.saldo)}
                                             </CardTitle>

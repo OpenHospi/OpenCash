@@ -37,22 +37,22 @@ pub async fn vereniging(
             json!({ "accounts": accounts })
         }
         "kostenplaatsen" => json!({ "boekjaar": "2026-2027", "kostenplaatsen": [
-            { "id": 1, "name": "Algemeen", "fixed": true, "active": true, "commissie": false, "budget": 450000 },
-            { "id": 2, "name": "Almanakcommissie", "active": true, "commissie": true, "budget": 150000 },
-            { "id": 3, "name": "Activiteitencommissie", "active": true, "commissie": true, "budget": 80000 },
-            { "id": 4, "name": "Reiscommissie", "active": true, "commissie": true, "budget": 120000 },
-            { "id": 5, "name": "Borrel", "active": true, "commissie": false, "budget": 40000 },
-            { "id": 6, "name": "Bar", "active": true, "commissie": false, "budget": 30000 },
-            { "id": 7, "name": "Lustrumcommissie", "active": false, "commissie": true, "budget": 0 },
-        ], "activiteiten": {
-            "on": variant.activiteiten != "uit",
+            { "id": 1, "number": "100", "name": "Algemeen", "fixed": true, "active": true, "commissie": false, "budget": 450000 },
+            { "id": 5, "number": "210", "name": "Borrel", "active": true, "commissie": false, "budget": 40000 },
+            { "id": 6, "number": "220", "name": "Bar", "active": true, "commissie": false, "budget": 30000 },
+            { "id": 3, "number": "310", "name": "Activiteitencommissie", "active": true, "commissie": true, "budget": 80000 },
+            { "id": 4, "number": "320", "name": "Reiscommissie", "active": true, "commissie": true, "budget": 120000 },
+            { "id": 7, "number": "330", "name": "Lustrumcommissie", "active": false, "commissie": true, "budget": 0 },
+            { "id": 2, "number": "340", "name": "Almanakcommissie", "active": true, "commissie": true, "budget": 150000 },
+        ], "canManage": matches!(variant.role.as_str(), "" | "penningmeester"), "subkostenplaatsen": {
+            "on": variant.subkostenplaatsen != "uit",
             "list": [
-                { "id": 1, "kostenplaats": "Activiteitencommissie", "name": "Gala", "used": true },
-                { "id": 2, "kostenplaats": "Activiteitencommissie", "name": "Introweek", "used": true },
-                { "id": 3, "kostenplaats": "Activiteitencommissie", "name": "Kerstdiner", "used": false },
-                { "id": 4, "kostenplaats": "Reiscommissie", "name": "Studiereis", "used": true },
-                { "id": 5, "kostenplaats": "Borrel", "name": "Borrel november", "used": true },
-                { "id": 6, "kostenplaats": "Borrel", "name": "Borrel december", "used": true },
+                { "id": 5, "kostenplaats": "210", "number": "01", "name": "Borrel november", "active": true, "used": true },
+                { "id": 6, "kostenplaats": "210", "number": "02", "name": "Borrel december", "active": true, "used": true },
+                { "id": 1, "kostenplaats": "310", "number": "01", "name": "Gala", "active": true, "used": true },
+                { "id": 2, "kostenplaats": "310", "number": "02", "name": "Introweek", "active": true, "used": true },
+                { "id": 3, "kostenplaats": "310", "number": "03", "name": "Kerstdiner", "active": false, "used": false },
+                { "id": 4, "kostenplaats": "320", "number": "01", "name": "Studiereis", "active": true, "used": true },
             ],
         } }),
         "boekjaren" => json!({ "boekjaren": [
@@ -114,7 +114,7 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
             { "id": 2, "name": "YubiKey 5C", "created": "2026-09-02", "used": "2026-09-15", "backedUp": false },
         ] }),
         "herstelcodes" => json!({ "left": 8, "total": 10 }),
-        "taal" | "sessies" => json!({}),
+        "weergave" | "sessies" => json!({}),
         _ => return Err(laravel::abort(404)),
     };
     render("Fixtures/Account", props! { shell => shell(&variant), section, data })

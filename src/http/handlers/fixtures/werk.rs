@@ -8,7 +8,7 @@ use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use super::{KOSTENPLAATSEN, Variant, render, shell};
+use super::{Variant, kostenplaatsen, render, shell};
 
 /// Shows the inbox of documents without an entry, with a suggested bank line, and the archive of
 /// every document (docs/ARCHITECTURE.md 4.10).
@@ -59,7 +59,7 @@ pub async fn vaste_activa(Query(variant): Query<Variant>) -> laravel::Result<Pag
             shell => shell(&variant),
             "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"),
             threshold => 45000,
-            kostenplaatsen => KOSTENPLAATSEN,
+            kostenplaatsen => kostenplaatsen(),
             assets => json!([
                 { "name": "Tap-installatie", "purchased": "2024-09-15", "cost": 180000, "years": 5, "depreciated": 72000, "bookValue": 108000, "account": "0100 Inventaris", "kostenplaats": "Algemeen" },
                 { "name": "Beamer", "purchased": "2025-02-01", "cost": 65000, "years": 3, "depreciated": 34306, "bookValue": 30694, "account": "0100 Inventaris", "kostenplaats": "Activiteitencommissie" },

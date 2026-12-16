@@ -3,7 +3,7 @@
 
 import { Link } from '@inertiajs/react';
 
-import { type Activiteit, ActiviteitenTable } from '@/components/activiteiten-table';
+import { type Subkostenplaats, SubkostenplaatsenTable } from '@/components/subkostenplaatsen-table';
 import { Page } from '@/components/page';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,26 +11,26 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { useFormat, useMessages } from '@/lang';
 
 interface Props {
-    kostenplaats: { id: number; name: string; commissie: boolean };
+    kostenplaats: { id: number; number: string; name: string; commissie: boolean; active: boolean };
     boekjaar: string;
     totals: { budget: number; baten: number; lasten: number; saldo: number };
-    activiteiten: Activiteit[] | null;
-    /** The activiteit whose lines show, or `zonder` for the lines without one. */
+    subkostenplaatsen: Subkostenplaats[] | null;
+    /** The subkostenplaats whose lines show, or `zonder` for the lines without one. */
     filter: string | null;
     lines: {
         number: string;
         date: string;
         description: string;
         account: string;
-        activiteit: string | null;
+        subkostenplaats: string | null;
         cents: number;
     }[];
 }
 
-/** One kostenplaats: its totals of the boekjaar, its activiteiten, and its recent lines or one activiteit's. */
-export default function Kostenplaats({ kostenplaats, boekjaar, totals, activiteiten, filter, lines }: Props) {
+/** One kostenplaats: its totals of the boekjaar, its subkostenplaatsen, and its recent lines or one subkostenplaats's. */
+export default function Kostenplaats({ kostenplaats, boekjaar, totals, subkostenplaatsen, filter, lines }: Props) {
     const t = useMessages();
-    const a = t.activiteiten;
+    const a = t.subkostenplaatsen;
     const { date, money } = useFormat();
     const filterName = filter === 'zonder' ? a.without : filter;
     const figures = [
@@ -42,9 +42,15 @@ export default function Kostenplaats({ kostenplaats, boekjaar, totals, activitei
 
     return (
         <Page
-            title={kostenplaats.name}
+            title={`${kostenplaats.number} ${kostenplaats.name}`}
             crumbs={[{ label: t.navigation.kostenplaatsRapport, href: '/_fixtures/rapporten/kostenplaatsen' }]}
-            line={kostenplaats.commissie ? `${t.kostenplaatsen.commissie} · ${boekjaar}` : boekjaar}
+            line={[
+                kostenplaats.commissie && t.kostenplaatsen.commissie,
+                !kostenplaats.active && t.kostenplaatsen.inactive,
+                boekjaar,
+            ]
+                .filter(Boolean)
+                .join(' · ')}
         >
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 {figures.map((figure) => (
@@ -56,7 +62,7 @@ export default function Kostenplaats({ kostenplaats, boekjaar, totals, activitei
                     </Card>
                 ))}
             </div>
-            {activiteiten && (
+            {subkostenplaatsen && (
                 <Card>
                     <CardHeader>
                         <CardTitle>
@@ -64,7 +70,10 @@ export default function Kostenplaats({ kostenplaats, boekjaar, totals, activitei
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <ActiviteitenTable kostenplaats={kostenplaats.name} activiteiten={activiteiten} />
+                        <SubkostenplaatsenTable
+                            kostenplaats={`${kostenplaats.number} ${kostenplaats.name}`}
+                            subkostenplaatsen={subkostenplaatsen}
+                        />
                     </CardContent>
                 </Card>
             )}
@@ -92,7 +101,7 @@ export default function Kostenplaats({ kostenplaats, boekjaar, totals, activitei
                                 <TableHead>{t.common.date}</TableHead>
                                 <TableHead>{t.common.description}</TableHead>
                                 <TableHead className="hidden md:table-cell">{t.newBooking.account}</TableHead>
-                                {activiteiten && !filter && (
+                                {subkostenplaatsen && !filter && (
                                     <TableHead className="hidden lg:table-cell">{a.label}</TableHead>
                                 )}
                                 <TableHead className="text-right">{t.common.amount}</TableHead>
@@ -107,9 +116,9 @@ export default function Kostenplaats({ kostenplaats, boekjaar, totals, activitei
                                         <div className="text-muted-foreground tabular-nums">{line.number}</div>
                                     </TableCell>
                                     <TableCell className="hidden md:table-cell">{line.account}</TableCell>
-                                    {activiteiten && !filter && (
+                                    {subkostenplaatsen && !filter && (
                                         <TableCell className="hidden lg:table-cell">
-                                            {line.activiteit ?? a.without}
+                                            {line.subkostenplaats ?? a.without}
                                         </TableCell>
                                     )}
                                     <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>

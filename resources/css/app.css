@@ -14,15 +14,18 @@
 @source not '../../storage';
 @source not '../../target';
 
-/* The tokens switch to dark with the system setting, so the components' `dark:` styles do too. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* The theme sets `.dark` on <html> in step with `data-theme` (theme-provider.tsx), as shadcn's dark mode does. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
  * shadcn/ui's theme, every colour taken from assets/brand/tokens.css. The tokens have no grey, no
  * line and no error colour: lines and muted text are the text colour at a lower opacity, and an
- * error is told by its icon and words, in the text colour. Coral stays a fill.
+ * error is told by its icon and words, in the text colour. Coral stays a fill. The hover and
+ * selected tint (muted, accent) is the primary mixed into the surface, no new colour; in dark it is
+ * stronger, because shadcn's ghost hover takes half of it.
  */
 :root {
+    --tint: color-mix(in oklab, var(--oc-primary) 10%, var(--oc-surface));
     --background: var(--oc-surface);
     --foreground: var(--oc-text);
     --card: var(--oc-surface);
@@ -33,9 +36,9 @@
     --primary-foreground: var(--oc-on-primary);
     --secondary: var(--oc-ground);
     --secondary-foreground: var(--oc-text);
-    --muted: var(--oc-ground);
+    --muted: var(--tint);
     --muted-foreground: color-mix(in oklab, var(--oc-text) 75%, transparent);
-    --accent: var(--oc-ground);
+    --accent: var(--tint);
     --accent-foreground: var(--oc-text);
     --destructive: var(--oc-text);
     --border: color-mix(in oklab, var(--oc-text) 15%, transparent);
@@ -65,24 +68,26 @@
  */
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme='light']) {
+        --tint: color-mix(in oklab, var(--oc-primary) 30%, var(--oc-surface));
         --background: var(--oc-ground);
         --card: var(--oc-ground);
         --popover: var(--oc-ground);
         --secondary: var(--oc-surface);
-        --muted: var(--oc-surface);
-        --accent: var(--oc-surface);
+        --muted: var(--tint);
+        --accent: var(--tint);
         --sidebar: var(--oc-surface);
         --sidebar-accent: var(--oc-ground);
     }
 }
 
 [data-theme='dark'] {
+    --tint: color-mix(in oklab, var(--oc-primary) 30%, var(--oc-surface));
     --background: var(--oc-ground);
     --card: var(--oc-ground);
     --popover: var(--oc-ground);
     --secondary: var(--oc-surface);
-    --muted: var(--oc-surface);
-    --accent: var(--oc-surface);
+    --muted: var(--tint);
+    --accent: var(--tint);
     --sidebar: var(--oc-surface);
     --sidebar-accent: var(--oc-ground);
 }

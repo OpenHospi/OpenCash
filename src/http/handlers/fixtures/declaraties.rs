@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use laravel::prelude::*;
 
-use super::{KOSTENPLAATSEN, Variant, accounts, activiteiten, render, shell};
+use super::{Variant, accounts, kostenplaatsen, numbered, render, shell, subkostenplaatsen};
 
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
@@ -21,10 +21,10 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
                 { "name": "Bank Almanakcommissie", "iban": "NL20 INGB 0001 2345 67", "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0 },
             ]),
             lines => json!([
-                { "id": 1, "date": "2026-09-29", "counterparty": "Drukkerij Voorbeeld", "description": "Factuur 2026-118", "cents": -24500, "proposal": { "account": "4300 Drukwerk", "kostenplaats": "Almanakcommissie", "activiteit": null } },
-                { "id": 2, "date": "2026-09-29", "counterparty": "J. de Vries", "description": "Contributie 2026-2027", "cents": 2500, "proposal": { "account": "8000 Contributie", "kostenplaats": "Algemeen", "activiteit": null } },
-                { "id": 3, "date": "2026-09-30", "counterparty": "Voorbeeld Catering", "description": "Borrel 26-09", "cents": -18750, "proposal": { "account": "4010 Eten en drinken", "kostenplaats": "Borrel", "activiteit": (variant.activiteiten != "uit").then_some("Borrel november") } },
-                { "id": 4, "date": "2026-09-30", "counterparty": "E. Visser", "description": "Declaratie 14", "cents": -3495, "proposal": { "account": "1600 Te betalen declaraties", "kostenplaats": null, "activiteit": null } },
+                { "id": 1, "date": "2026-09-29", "counterparty": "Drukkerij Voorbeeld", "description": "Factuur 2026-118", "cents": -24500, "proposal": { "account": "4300 Drukwerk", "kostenplaats": numbered("Almanakcommissie"), "subkostenplaats": null } },
+                { "id": 2, "date": "2026-09-29", "counterparty": "J. de Vries", "description": "Contributie 2026-2027", "cents": 2500, "proposal": { "account": "8000 Contributie", "kostenplaats": numbered("Algemeen"), "subkostenplaats": null } },
+                { "id": 3, "date": "2026-09-30", "counterparty": "Voorbeeld Catering", "description": "Borrel 26-09", "cents": -18750, "proposal": { "account": "4010 Eten en drinken", "kostenplaats": numbered("Borrel"), "subkostenplaats": (variant.subkostenplaatsen != "uit").then(|| numbered("Borrel november")) } },
+                { "id": 4, "date": "2026-09-30", "counterparty": "E. Visser", "description": "Declaratie 14", "cents": -3495, "proposal": { "account": "1600 Te betalen declaraties", "kostenplaats": null, "subkostenplaats": null } },
             ]),
         },
     )
@@ -112,14 +112,14 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
         _ => return Err(laravel::abort(404)),
     };
     // NOTE: docs/ARCHITECTURE.md 4.5: the submitter gives no account or kostenplaats; the
-    // penningmeester sets them, and the activiteit, when approving.
+    // penningmeester sets them, and the subkostenplaats, when approving.
     let review = (matches!(variant.role.as_str(), "" | "penningmeester") && declaratie["status"] == "ingediend")
         .then(|| -> laravel::Result<Value> {
             let lasten: Vec<Value> = accounts(4)?
                 .into_iter()
                 .filter(|account| account["kind"] == "lasten")
                 .collect();
-            Ok(json!({ "accounts": lasten, "kostenplaatsen": KOSTENPLAATSEN, "activiteiten": activiteiten(&variant) }))
+            Ok(json!({ "accounts": lasten, "kostenplaatsen": kostenplaatsen(), "subkostenplaatsen": subkostenplaatsen(&variant) }))
         })
         .transpose()?;
     render(

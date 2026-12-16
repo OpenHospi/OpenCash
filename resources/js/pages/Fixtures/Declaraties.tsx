@@ -5,6 +5,7 @@ import { Link } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 
 import { AmountInput } from '@/components/AmountInput';
+import { DatePicker } from '@/components/DatePicker';
 import { type DeclaratieStatus, StatusBadge } from '@/components/declaratie-status';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
@@ -47,6 +48,7 @@ export default function Declaraties({ declaraties }: { declaraties: Declaratie[]
                         <FieldLabel htmlFor="declaratie-receipt">{t.declaraties.receipt}</FieldLabel>
                         <Input id="declaratie-receipt" type="file" accept="image/*,.pdf" required />
                     </Field>
+                    <DatePicker name="date" label={t.common.date} />
                     <AmountInput name="amount" label={t.common.amount} />
                     <Field>
                         <FieldLabel htmlFor="declaratie-description">{t.common.description}</FieldLabel>
@@ -55,6 +57,10 @@ export default function Declaraties({ declaraties }: { declaraties: Declaratie[]
                     <Field>
                         <FieldLabel htmlFor="declaratie-iban">{t.declaraties.iban}</FieldLabel>
                         <Input id="declaratie-iban" autoComplete="off" spellCheck={false} required />
+                    </Field>
+                    <Field>
+                        <FieldLabel htmlFor="declaratie-holder">{t.declaraties.holder}</FieldLabel>
+                        <Input id="declaratie-holder" autoComplete="name" required />
                     </Field>
                 </FormDialog>
             }

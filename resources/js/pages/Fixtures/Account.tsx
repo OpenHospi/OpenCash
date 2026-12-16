@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { usePage } from '@inertiajs/react';
-import { CloudIcon, InfoIcon, KeyRoundIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { CloudIcon, InfoIcon, KeyRoundIcon, MonitorIcon, MoonIcon, PlusIcon, SunIcon, Trash2Icon } from 'lucide-react';
 
 import { SettingsLayout } from '@/components/settings-layout';
 import {
@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { isTheme, themes, useTheme } from '@/components/theme-provider';
 import { useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
@@ -39,7 +40,7 @@ type Props =
     | { section: 'profiel'; data: { name: string; email: string } }
     | { section: 'passkeys'; data: { passkeys: Passkey[] } }
     | { section: 'herstelcodes'; data: { left: number; total: number } }
-    | { section: 'taal' | 'sessies'; data: Record<string, never> };
+    | { section: 'weergave' | 'sessies'; data: Record<string, never> };
 
 /** The signed-in person's own settings in the same layout as the vereniging's. */
 export default function Account(props: Props) {
@@ -73,7 +74,6 @@ function Body(props: Props) {
     const t = useMessages();
     const m = t.myAccount;
     const { date } = useFormat();
-    const { locale } = usePage().props;
 
     switch (props.section) {
         case 'profiel':
@@ -152,22 +152,8 @@ function Body(props: Props) {
                     </AlertDialog>
                 </div>
             );
-        case 'taal':
-            return (
-                <Field>
-                    <FieldLabel id="language-label">{m.language}</FieldLabel>
-                    <RadioGroup aria-labelledby="language-label" defaultValue={locale}>
-                        {(['nl', 'en'] as const).map((code) => (
-                            <Field key={code} orientation="horizontal">
-                                <RadioGroupItem id={`language-${code}`} value={code} />
-                                <FieldLabel htmlFor={`language-${code}`} className="font-normal">
-                                    {m.languages[code]}
-                                </FieldLabel>
-                            </Field>
-                        ))}
-                    </RadioGroup>
-                </Field>
-            );
+        case 'weergave':
+            return <Weergave />;
         case 'sessies':
             return (
                 <div className="flex flex-col items-start gap-4">
@@ -176,4 +162,52 @@ function Body(props: Props) {
                 </div>
             );
     }
+}
+
+const themeIcons = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
+
+/** The language and the theme on one page. */
+function Weergave() {
+    const m = useMessages().myAccount;
+    const { locale } = usePage().props;
+    const { theme, setTheme } = useTheme();
+
+    return (
+        <FieldGroup>
+            <Field>
+                <FieldLabel id="language-label">{m.language}</FieldLabel>
+                <RadioGroup aria-labelledby="language-label" defaultValue={locale}>
+                    {(['nl', 'en'] as const).map((code) => (
+                        <Field key={code} orientation="horizontal">
+                            <RadioGroupItem id={`language-${code}`} value={code} />
+                            <FieldLabel htmlFor={`language-${code}`} className="font-normal">
+                                {m.languages[code]}
+                            </FieldLabel>
+                        </Field>
+                    ))}
+                </RadioGroup>
+            </Field>
+            <Field>
+                <FieldLabel id="theme-label">{m.theme}</FieldLabel>
+                <RadioGroup
+                    aria-labelledby="theme-label"
+                    value={theme}
+                    onValueChange={(value) => isTheme(value) && setTheme(value)}
+                >
+                    {themes.map((option) => {
+                        const Icon = themeIcons[option];
+                        return (
+                            <Field key={option} orientation="horizontal">
+                                <RadioGroupItem id={`theme-${option}`} value={option} />
+                                <FieldLabel htmlFor={`theme-${option}`} className="font-normal">
+                                    <Icon aria-hidden />
+                                    {m.themes[option]}
+                                </FieldLabel>
+                            </Field>
+                        );
+                    })}
+                </RadioGroup>
+            </Field>
+        </FieldGroup>
+    );
 }

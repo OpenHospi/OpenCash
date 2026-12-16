@@ -5,6 +5,7 @@ import { Link, router } from '@inertiajs/react';
 
 import { KindBadge, type AccountKind } from '@/components/account-link';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
+import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -40,7 +41,7 @@ interface Props {
     end: { date: string; saldo: number };
     lines: Line[];
     hideCorrected: boolean;
-    kostenplaatsen: string[];
+    kostenplaatsen: Numbered[];
 }
 
 /** Shows one account in the boekjaar: beginsaldo, every line with the running saldo the server computed, and eindsaldo. */
@@ -55,7 +56,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
     }));
     const kostenplaatsItems = [
         { value: 'all', label: r.allKostenplaatsen },
-        ...kostenplaatsen.map((name) => ({ value: name, label: name })),
+        ...kostenplaatsen.map(({ value, number, name }) => ({ value, label: `${number} ${name}` })),
     ];
     const filter = (label: string, id: string, items: { value: string; label: string }[]) => (
         <Field className="w-auto">

@@ -6,7 +6,8 @@ import { CircleAlertIcon, CircleCheckIcon, InfoIcon, PlusIcon, Trash2Icon, Undo2
 import { type DragEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
-import { type Activiteiten, ActivitySelect } from '@/components/activity-select';
+import { type Numbered, NumberedSelect } from '@/components/numbered-select';
+import { type Subkostenplaatsen, SubkostenplaatsSelect } from '@/components/subkostenplaats-select';
 import { AmountInput } from '@/components/AmountInput';
 import { DatePicker } from '@/components/DatePicker';
 import { Page } from '@/components/page';
@@ -38,7 +39,7 @@ interface MemoriaalLine {
 interface MoneyLine {
     account: string;
     kostenplaats: string;
-    activiteit?: string | null;
+    subkostenplaats?: string | null;
     btw: BtwCode;
     cents: number | null;
 }
@@ -47,8 +48,8 @@ interface Props {
     kind: Kind;
     accounts: Account[];
     moneyAccounts: { number: string; name: string }[];
-    kostenplaatsen: string[];
-    activiteiten: Activiteiten;
+    kostenplaatsen: Numbered[];
+    subkostenplaatsen: Subkostenplaatsen;
     btw: boolean;
     today: string;
     lines: MoneyLine[];
@@ -299,11 +300,11 @@ function Lines({
     kind,
     accounts,
     kostenplaatsen,
-    activiteiten,
+    subkostenplaatsen,
     btw,
     lines,
     document,
-}: Pick<Props, 'kind' | 'accounts' | 'kostenplaatsen' | 'activiteiten' | 'btw' | 'lines' | 'document'>) {
+}: Pick<Props, 'kind' | 'accounts' | 'kostenplaatsen' | 'subkostenplaatsen' | 'btw' | 'lines' | 'document'>) {
     const t = useMessages();
     const n = t.newBooking;
     const { money } = useFormat();
@@ -324,7 +325,7 @@ function Lines({
             {
                 key,
                 account: '',
-                kostenplaats: current.at(-1)?.kostenplaats ?? kostenplaatsen[0] ?? '',
+                kostenplaats: current.at(-1)?.kostenplaats ?? kostenplaatsen[0]?.value ?? '',
                 btw: 'hoog',
                 cents: difference < 0 ? -difference : null,
             },
@@ -333,9 +334,8 @@ function Lines({
             window.document.getElementById(`${id}-line-${key}`)?.querySelector('input')?.focus(),
         );
     };
-    const kostenplaatsItems = kostenplaatsen.map((name) => ({ value: name, label: name }));
     const amountLabel = btw ? n.amountIncl : t.common.amount;
-    const columns = activiteiten
+    const columns = subkostenplaatsen
         ? btw
             ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_7rem_9rem_2rem]'
             : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_9rem_2rem]'
@@ -353,7 +353,7 @@ function Lines({
                 headers={[
                     { key: 'category', label: n.category },
                     { key: 'kostenplaats', label: t.common.kostenplaats },
-                    ...(activiteiten ? [{ key: 'activiteit', label: t.activiteiten.label }] : []),
+                    ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
                     ...(btw ? [{ key: 'btw', label: n.btw }] : []),
                     { key: 'amount', label: amountLabel, end: true },
                 ]}
@@ -382,26 +382,26 @@ function Lines({
                             defaultNumber={row.account || undefined}
                             onAccount={(account) => update(row.key, { account: account?.number ?? '' })}
                         />
-                        <SimpleSelect
+                        <NumberedSelect
                             id={`${id}-kostenplaats-${row.key}`}
                             name={`lines[${index}][kostenplaats]`}
                             label={t.common.kostenplaats}
                             labelClassName="@3xl:sr-only"
                             labelledBy={named('kostenplaats')}
-                            items={kostenplaatsItems}
+                            items={kostenplaatsen}
                             defaultValue={row.kostenplaats}
-                            onValue={(kostenplaats) => update(row.key, { kostenplaats, activiteit: null })}
+                            onValue={(kostenplaats) => update(row.key, { kostenplaats, subkostenplaats: null })}
                         />
-                        {activiteiten && (
-                            <ActivitySelect
+                        {subkostenplaatsen && (
+                            <SubkostenplaatsSelect
                                 key={row.kostenplaats}
-                                id={`${id}-activiteit-${row.key}`}
-                                name={`lines[${index}][activiteit]`}
+                                id={`${id}-subkostenplaats-${row.key}`}
+                                name={`lines[${index}][subkostenplaats]`}
                                 kostenplaats={row.kostenplaats}
-                                activiteiten={activiteiten}
-                                defaultValue={row.activiteit}
+                                subkostenplaatsen={subkostenplaatsen}
+                                defaultValue={row.subkostenplaats}
                                 labelClassName="@3xl:sr-only"
-                                labelledBy={named('activiteit')}
+                                labelledBy={named('subkostenplaats')}
                             />
                         )}
                         {btw && (
@@ -572,7 +572,7 @@ interface Row extends MemoriaalLine {
     kind?: Account['kind'];
 }
 
-function Memoriaal({ accounts, kostenplaatsen, activiteiten, memoriaal, concept, today, errors }: Props) {
+function Memoriaal({ accounts, kostenplaatsen, subkostenplaatsen, memoriaal, concept, today, errors }: Props) {
     const t = useMessages();
     const n = t.newBooking;
     const { money } = useFormat();
@@ -594,8 +594,7 @@ function Memoriaal({ accounts, kostenplaatsen, activiteiten, memoriaal, concept,
     const difference = rows.reduce((sum, row) => sum + row.debit - row.credit, 0);
     const balanced = difference === 0 && rows.some((row) => row.debit > 0);
     const error = errors.date && validationMessage(t, errors.date);
-    const kostenplaatsItems = kostenplaatsen.map((name) => ({ value: name, label: name }));
-    const columns = activiteiten
+    const columns = subkostenplaatsen
         ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_8rem_8rem_2rem]'
         : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_9rem_9rem_2rem]';
 
@@ -648,7 +647,7 @@ function Memoriaal({ accounts, kostenplaatsen, activiteiten, memoriaal, concept,
                     headers={[
                         { key: 'account', label: n.account },
                         { key: 'kostenplaats', label: t.common.kostenplaats },
-                        ...(activiteiten ? [{ key: 'activiteit', label: t.activiteiten.label }] : []),
+                        ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
                         { key: 'debit', label: n.debit, end: true },
                         { key: 'credit', label: n.credit, end: true },
                     ]}
@@ -681,32 +680,32 @@ function Memoriaal({ accounts, kostenplaatsen, activiteiten, memoriaal, concept,
                             />
                             {row.kind === 'baten' || row.kind === 'lasten' ? (
                                 <>
-                                    <SimpleSelect
+                                    <NumberedSelect
                                         id={`${tableId}-kostenplaats-${row.key}`}
                                         name={`lines[${index}][kostenplaats]`}
                                         label={t.common.kostenplaats}
                                         labelClassName="@3xl:sr-only"
                                         labelledBy={named('kostenplaats')}
-                                        items={kostenplaatsItems}
-                                        defaultValue={row.kostenplaats ?? kostenplaatsen[0]}
+                                        items={kostenplaatsen}
+                                        defaultValue={row.kostenplaats ?? kostenplaatsen[0]?.value}
                                         onValue={(kostenplaats) => update(row.key, { kostenplaats })}
                                     />
-                                    {activiteiten && (
-                                        <ActivitySelect
-                                            key={row.kostenplaats ?? kostenplaatsen[0]}
-                                            id={`${tableId}-activiteit-${row.key}`}
-                                            name={`lines[${index}][activiteit]`}
-                                            kostenplaats={row.kostenplaats ?? kostenplaatsen[0] ?? ''}
-                                            activiteiten={activiteiten}
+                                    {subkostenplaatsen && (
+                                        <SubkostenplaatsSelect
+                                            key={row.kostenplaats ?? kostenplaatsen[0]?.value}
+                                            id={`${tableId}-subkostenplaats-${row.key}`}
+                                            name={`lines[${index}][subkostenplaats]`}
+                                            kostenplaats={row.kostenplaats ?? kostenplaatsen[0]?.value ?? ''}
+                                            subkostenplaatsen={subkostenplaatsen}
                                             labelClassName="@3xl:sr-only"
-                                            labelledBy={named('activiteit')}
+                                            labelledBy={named('subkostenplaats')}
                                         />
                                     )}
                                 </>
                             ) : (
                                 <>
                                     <span className="hidden @3xl:block" />
-                                    {activiteiten && <span className="hidden @3xl:block" />}
+                                    {subkostenplaatsen && <span className="hidden @3xl:block" />}
                                 </>
                             )}
                             <AmountInput

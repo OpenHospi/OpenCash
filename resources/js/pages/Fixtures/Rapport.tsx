@@ -5,7 +5,7 @@ import { Link } from '@inertiajs/react';
 import { ChevronRightIcon, CircleAlertIcon, XIcon } from 'lucide-react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
-import { type Activiteit, ActiviteitenTable } from '@/components/activiteiten-table';
+import { type Subkostenplaats, SubkostenplaatsenTable } from '@/components/subkostenplaatsen-table';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
@@ -43,9 +43,12 @@ interface Totals {
     cents: number;
 }
 interface KostenplaatsRow {
+    number: string;
     kostenplaats: string;
+    active: boolean;
+    previous: number;
     href: string;
-    activiteiten: Activiteit[] | null;
+    subkostenplaatsen: Subkostenplaats[] | null;
     budget: number;
     booked: number;
     left: number;
@@ -85,7 +88,7 @@ type Report =
           report: 'kostenplaatsen';
           data: {
               rows: KostenplaatsRow[];
-              total: { budget: number; booked: number; left: number };
+              total: { budget: number; booked: number; left: number; previous: number };
           };
       }
     | {
@@ -337,6 +340,9 @@ function ReportBody(props: Props) {
                                     <TableHead className="text-right">{t.begroting.budget}</TableHead>
                                     <TableHead className="text-right">{t.begroting.booked}</TableHead>
                                     <TableHead className="text-right">{t.begroting.left}</TableHead>
+                                    <TableHead className="text-right text-muted-foreground">
+                                        {t.begroting.bookedIn(previousYear)}
+                                    </TableHead>
                                     <TableHead className="hidden w-48 md:table-cell">
                                         <span className="sr-only">{t.common.status}</span>
                                     </TableHead>
@@ -356,6 +362,9 @@ function ReportBody(props: Props) {
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
                                         {money(props.data.total.left)}
+                                    </TableCell>
+                                    <TableCell className="text-right text-muted-foreground tabular-nums">
+                                        {money(props.data.total.previous)}
                                     </TableCell>
                                     <TableCell className="hidden md:table-cell" />
                                 </TableRow>
@@ -402,7 +411,7 @@ function ReportBody(props: Props) {
     }
 }
 
-/** One kostenplaats of the report, which opens to baten, lasten and saldo per activiteit. */
+/** One kostenplaats of the report, which opens to baten, lasten and saldo per subkostenplaats. */
 function KostenplaatsRows({ row }: { row: KostenplaatsRow }) {
     const t = useMessages();
     const { money } = useFormat();
@@ -412,13 +421,13 @@ function KostenplaatsRows({ row }: { row: KostenplaatsRow }) {
             <TableRow>
                 <TableHead scope="row" className="font-normal whitespace-normal">
                     <div className="flex items-center gap-1">
-                        {row.activiteiten ? (
+                        {row.subkostenplaatsen ? (
                             <CollapsibleTrigger
                                 render={
                                     <Button
                                         variant="ghost"
                                         size="icon-sm"
-                                        aria-label={t.activiteiten.show(row.kostenplaats)}
+                                        aria-label={t.subkostenplaatsen.show(row.kostenplaats)}
                                         className="group/trigger"
                                     />
                                 }
@@ -429,15 +438,21 @@ function KostenplaatsRows({ row }: { row: KostenplaatsRow }) {
                             <span className="size-8 shrink-0" />
                         )}
                         <Link href={row.href} className="underline-offset-4 hover:underline">
-                            {row.kostenplaats}
+                            <span className="text-muted-foreground tabular-nums">{row.number}</span> {row.kostenplaats}
                         </Link>
+                        {!row.active && (
+                            <Badge variant="outline" className="ml-1">
+                                {t.kostenplaatsen.inactive}
+                            </Badge>
+                        )}
                     </div>
                 </TableHead>
                 <TableCell className="text-right tabular-nums">{money(row.budget)}</TableCell>
                 <TableCell className="text-right tabular-nums">{money(row.booked)}</TableCell>
                 <TableCell className="text-right tabular-nums">{money(row.left)}</TableCell>
+                <TableCell className="text-right text-muted-foreground tabular-nums">{money(row.previous)}</TableCell>
                 <TableCell className="hidden md:table-cell">
-                    {row.percent > 100 ? (
+                    {!row.active ? null : row.percent > 100 ? (
                         <Badge className="bg-brand-accent text-on-brand-accent">
                             <CircleAlertIcon />
                             {t.begroting.over}
@@ -454,10 +469,13 @@ function KostenplaatsRows({ row }: { row: KostenplaatsRow }) {
                     )}
                 </TableCell>
             </TableRow>
-            {row.activiteiten && (
+            {row.subkostenplaatsen && (
                 <CollapsibleContent render={<TableRow />}>
-                    <TableCell colSpan={5} className="bg-muted/50 py-3 pl-11">
-                        <ActiviteitenTable kostenplaats={row.kostenplaats} activiteiten={row.activiteiten} />
+                    <TableCell colSpan={6} className="bg-muted/50 py-3 pl-11">
+                        <SubkostenplaatsenTable
+                            kostenplaats={row.kostenplaats}
+                            subkostenplaatsen={row.subkostenplaatsen}
+                        />
                     </TableCell>
                 </CollapsibleContent>
             )}

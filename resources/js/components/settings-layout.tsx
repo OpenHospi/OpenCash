@@ -40,9 +40,10 @@ export function SettingsLayout({ title, crumbs, sections, current, action, child
                                 aria-current={item.href === current ? 'page' : undefined}
                                 className={cn(
                                     buttonVariants({ variant: 'ghost' }),
+                                    // The ghost hover takes half the tint in dark; a nav item takes most of it.
                                     item.href === current
-                                        ? 'bg-muted hover:bg-muted'
-                                        : 'hover:bg-transparent hover:underline',
+                                        ? 'bg-muted font-medium hover:bg-muted dark:hover:bg-muted'
+                                        : 'dark:hover:bg-muted/70',
                                     'shrink-0 justify-start',
                                 )}
                             >
