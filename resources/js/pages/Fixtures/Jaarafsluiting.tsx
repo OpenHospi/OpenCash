@@ -67,6 +67,7 @@ interface Bestemming {
 /** One reserve's movement over the boekjaar. */
 interface Movement {
     name: string;
+    year: string;
     begin: number;
     added: number;
     withdrawn: number;
