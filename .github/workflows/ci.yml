@@ -83,7 +83,7 @@ jobs:
           docker run --rm \
             -v "$PWD:/repo" --workdir /repo \
             -e SHELLCHECK_OPTS='-e SC2016' \
-            rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
+            mirror.gcr.io/rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
             -color
       - name: Every tracked shell script is clean at severity=style
         if: ${{ !cancelled() }}
@@ -157,7 +157,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           docker run --rm -v "$PWD:/data" --workdir /data \
-            fsfe/reuse:6.3.0@sha256:2748d04c2adeb747c9a44831bc99a9cbfd7bf7ff6fc371a4b63204944e3e47b6 \
+            mirror.gcr.io/fsfe/reuse:6.3.0@sha256:2748d04c2adeb747c9a44831bc99a9cbfd7bf7ff6fc371a4b63204944e3e47b6 \
             lint
 
   # ---- 2. Rust lint and supply chain ---------------------------------------
