@@ -1,0 +1,172 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+# Release: a signed version tag on main becomes an immutable GitHub release
+# (docs/release.md; no specification governs this: our own design, after
+# SLSA v1.0 build provenance and the GitHub artifact attestations docs).
+#
+#   1. build: checks that the tag names the version in Cargo.toml, sits on
+#      main, has a CHANGELOG.md section and an empty milestone; builds the assets and the binary
+#      with --locked and no cache; packs what the server needs next to the
+#      binary (laravel-rust deployment.md, "What goes on the server"); writes
+#      the SPDX SBOM of Cargo.lock and package-lock.json and SHA256SUMS.
+#   2. publish: attests build provenance and the SBOM for the tarball with
+#      actions/attest, creates the release with every file attached at once,
+#      and closes the milestone named after the tag. The repository has release immutability on, so the published
+#      tag and assets cannot change; a bad cut is superseded by the next
+#      patch version.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_BUILD_BUILD_DIR: "{workspace-root}/target"
+  # The runner image decides the glibc the binary needs (2.39 on 24.04), so
+  # it is named, never ubuntu-latest.
+  TARGET: x86_64-unknown-linux-gnu
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: read # the milestone of the tag must be empty
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history, so the tag can be checked against main.
+          fetch-depth: 0
+      - name: The tag, Cargo.toml, main, CHANGELOG.md and the milestone agree
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          crate="$(awk '/^\[package\]/ { p = 1; next } /^\[/ { p = 0 } p && /^version = / { gsub(/"/, "", $3); print $3; exit }' Cargo.toml)"
+          if [[ "$crate" != "$version" ]]; then
+            echo "::error::the tag names $version, Cargo.toml names $crate"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG does not point at a commit on main"
+            exit 1
+          fi
+          open="$(gh api "repos/$GH_REPO/milestones?state=all" \
+            --jq ".[] | select(.title == \"$TAG\") | .open_issues")"
+          if [[ "$open" != 0 ]]; then
+            echo "::error::milestone $TAG is missing or holds ${open:-?} open items"
+            exit 1
+          fi
+          mkdir dist
+          bash scripts/release/changelog.sh --notes "$version" >dist/notes.md
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: syft@1.57.2
+          fallback: none
+      # Before npm ci and the build, so syft reads the two lockfiles and
+      # nothing node_modules or target/ holds.
+      - name: SBOM of Cargo.lock and package-lock.json
+        run: |
+          syft scan dir:. --source-name opencash --source-version "$VERSION" \
+            -o "spdx-json=dist/opencash-$VERSION.spdx.json"
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+      - uses: ./.github/actions/setup-node
+        with:
+          cache: ""
+      - name: Build the assets
+        run: npm run build
+      - name: Build the binary
+        run: cargo build --release --locked --target "$TARGET"
+      - name: Pack the release
+        run: |
+          set -euo pipefail
+          name="opencash-$VERSION-$TARGET"
+          mkdir -p "stage/$name/resources"
+          cp "target/$TARGET/release/opencash" "stage/$name/"
+          cp -R public "stage/$name/"
+          cp -R resources/views "stage/$name/resources/"
+          cp LICENSE NOTICE CHANGELOG.md "stage/$name/"
+          # Fixed owner, group, order and mtime: the archive adds no metadata of
+          # its own to what the build produced.
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+            --mtime="@$(git log -1 --format=%ct)" \
+            -C stage -czf "dist/$name.tar.gz" "$name"
+          (cd dist && sha256sum ./*.tar.gz ./*.spdx.json >SHA256SUMS)
+          cat dist/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the release
+      issues: write # close the milestone
+      id-token: write # sign the attestations keylessly (Sigstore)
+      attestations: write # store the attestations
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+      - name: Attest the SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+          sbom-path: dist/opencash-${{ needs.build.outputs.version }}.spdx.json
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          prerelease=()
+          [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
+          gh release create "$TAG" --verify-tag --title "$TAG" \
+            --notes-file dist/notes.md "${prerelease[@]}" \
+            dist/*.tar.gz dist/*.spdx.json dist/SHA256SUMS
+      - name: Close the milestone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          number="$(gh api "repos/$GH_REPO/milestones?state=all" \
+            --jq ".[] | select(.title == \"$TAG\") | .number")"
+          gh api -X PATCH "repos/$GH_REPO/milestones/$number" -f state=closed --jq '"\(.title) \(.state)"'

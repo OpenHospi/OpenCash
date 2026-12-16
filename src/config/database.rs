@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use laravel::config::database::{ConnectionConfig, Database};
+use laravel::config::app::Environment;
+use laravel::config::database::{ConnectionConfig, Database, Source, SslMode};
 use laravel::config::{self, Env};
 
 // NOTE: PostgreSQL 18 documentation, 5.9 "Row Security Policies": a superuser or a role with
@@ -24,5 +25,39 @@ fn database(env: &Env) -> Database {
         )
         .apply_env(env);
 
+    // NOTE: laravel-rust-database 0.4.0 `src/db/driver/tls.rs` accepts any server certificate for
+    // `prefer` and `require`, so only `verify-full` checks whom the connection talks to.
+    let local = env
+        .get::<Environment>("APP_ENV")
+        .is_some_and(|environment| environment.is_local());
+    for (name, connection) in &database.connections {
+        if let Source::Url(url) = &connection.source {
+            assert!(
+                local || verifies_the_server(url),
+                "the database connection `{name}` must use sslmode=verify-full outside APP_ENV=local"
+            );
+        }
+    }
+
     database
+}
+
+/// Reads the query of a PostgreSQL URL as the framework's driver does: the last `sslmode` wins,
+/// and `sslrootcert=system` without one means `verify-full`.
+fn verifies_the_server(url: &str) -> bool {
+    let mut mode = None;
+    let mut system_root = false;
+    let query = url.split_once('?').map_or("", |(_, query)| query);
+    for (key, value) in query.split('&').filter_map(|pair| pair.split_once('=')) {
+        match key {
+            "sslmode" | "ssl-mode" => mode = Some(value.parse::<SslMode>().ok()),
+            "sslrootcert" => system_root = value == "system",
+            _ => {}
+        }
+    }
+
+    match mode {
+        Some(mode) => mode == Some(SslMode::VerifyFull),
+        None => system_root,
+    }
 }
