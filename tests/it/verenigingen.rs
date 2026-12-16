@@ -37,7 +37,7 @@ async fn count(table: &str) -> laravel::Result<u64> {
     db::table(table).count().await
 }
 
-fn assert_forbidden<T: std::fmt::Debug>(result: laravel::Result<T>) {
+pub(crate) fn assert_forbidden<T: std::fmt::Debug>(result: laravel::Result<T>) {
     assert_eq!(result.unwrap_err().status(), 403);
 }
 
@@ -117,7 +117,7 @@ async fn without_a_vereniging_every_tenant_table_is_empty(app: Application) -> l
     let (a, pen) = vereniging(&app, "A").await?;
     a.scope(async || create!(Commissie { name: "Feest" }).await).await?;
 
-    for table in ["verenigingen", "users", "commissies", "roles"] {
+    for table in ["verenigingen", "users", "commissies", "roles", "accounts"] {
         assert_eq!(count(table).await?, 0, "{table}");
     }
     assert_eq!(update!(User::query() { name: "Changed" }).await?, 0);
@@ -253,7 +253,7 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
         .resolve::<DatabaseManager>()
         .await
         .connect(ConnectionConfig::new(format!("postgres://opencash_admin@{database}")))?;
-    for table in ["verenigingen", "users", "commissies", "roles"] {
+    for table in ["verenigingen", "users", "commissies", "roles", "accounts"] {
         let refused = admin.table(table).count().await.unwrap_err();
         assert!(refused.to_string().contains("permission denied"), "{refused}");
     }

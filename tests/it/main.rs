@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod accounts;
 mod api;
 mod audit;
 mod boekjaren;

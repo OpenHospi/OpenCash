@@ -26,6 +26,7 @@ publish.workspace = true
 name = "app"
 
 [dependencies]
+csv = "1"
 laravel-rust = { version = "0.3", features = ["database-postgres", "opentelemetry", "redis"] }
 mimalloc = "0.1"
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
