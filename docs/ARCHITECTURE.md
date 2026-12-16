@@ -328,7 +328,7 @@ De bewaarplicht (BW 2:10 lid 3, AWR art. 52 lid 4, Wet OB 1968 art. 34a) rust op
 - **Een gat tussen twee bankafschriften** geeft een waarschuwing; afsluiten kan met een reden.
 - **De jaareindechecklist** geeft alleen waarschuwingen: kasopname, voorraadtelling als er voorraad is, open debiteuren, overlopende posten en afschrijvingen.
 - **Beginbalans en overstap in het jaar:** de vereniging leest de beginbalans in (4.11), en de kascommissie kan die controleren.
-- **Vaste activa:** de activeringsgrens en de afschrijvingstermijn zijn instellingen per vereniging; een register van vaste activa volgt in #87.
+- **Vaste activa (eigenaar, 2026-12-16):** de activeringsgrens en de afschrijvingstermijn zijn instellingen per vereniging. Een activum ontstaat altijd uit een boekingsregel op een activarekening, of uit de beginbalans, nooit als los lijstje. Per activum: naam, kostenplaats, levensduur in jaren, lineaire afschrijving en een restwaarde (standaard € 0). Bij de jaarafsluiting stelt OpenCash één afschrijvingsboeking voor alle activa voor; de penningmeester bevestigt die. Afvoeren of verkopen boekt het verschil met de boekwaarde. Het register toont aanschafprijs, afgeschreven bedrag en boekwaarde, en het totaal sluit aan op de balans (#87).
 - **Vergelijkende cijfers:** elke jaarrekening en elk rapport toont de cijfers van vorig jaar (#88). BW 2:363 lid 5 eist dat alleen voor een vereniging onder BW 2:360 lid 3; voor de rest is het goed gebruik.
 
 ### 4.13 Verwerkersovereenkomst en privacy (eigenaar, 2026-12-15)
