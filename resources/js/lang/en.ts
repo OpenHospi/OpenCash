@@ -316,6 +316,7 @@ const en: Messages = {
             email: 'Your e-mail address',
             code: 'Enter the code',
             passkey: 'Passkey',
+            herstelcodes: 'Recovery codes',
             vereniging: 'Association',
             boekjaar: 'Financial year and address',
             overeenkomst: 'Processing agreement',

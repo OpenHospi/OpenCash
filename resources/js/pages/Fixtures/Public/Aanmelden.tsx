@@ -4,10 +4,11 @@
 import { Head, Link } from '@inertiajs/react';
 import { CheckIcon, CircleAlertIcon, FingerprintIcon } from 'lucide-react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import mark from '../../../../../assets/brand/opencash-mark.svg';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { RecoveryCodesList } from '@/components/recovery-codes';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -20,7 +21,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { DatePicker } from '@/components/DatePicker';
 import { useMessages } from '@/lang';
 
-const TOTAL = 7;
+const TOTAL = 8;
 
 interface Code {
     error: 'wrong' | 'expired' | 'blocked' | null;
@@ -34,16 +35,20 @@ interface Props {
     roles: string[];
     email: string;
     code: Code;
+    recoveryCodes: string[];
 }
 
 /** Walks a new vereniging through the signup of docs/ARCHITECTURE.md 4.3, one step per page. */
-export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
+export default function Aanmelden({ step, noKvk, roles, email, code, recoveryCodes }: Props) {
+    const whyId = useId();
+    const [kept, setKept] = useState(false);
     const t = useMessages();
     const s = t.signup;
     const titles = [
         s.steps.email,
         s.steps.code,
         s.steps.passkey,
+        s.steps.herstelcodes,
         s.steps.vereniging,
         s.steps.boekjaar,
         s.steps.overeenkomst,
@@ -88,6 +93,14 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
                                     </Button>
                                 )}
                                 {step === 4 && (
+                                    <RecoveryCodesList
+                                        codes={recoveryCodes}
+                                        vereniging={null}
+                                        whyId={whyId}
+                                        onKept={() => setKept(true)}
+                                    />
+                                )}
+                                {step === 5 && (
                                     <FieldGroup>
                                         <Field>
                                             <FieldLabel htmlFor="name">{s.name}</FieldLabel>
@@ -124,8 +137,8 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
                                                 onCheckedChange={() =>
                                                     window.location.assign(
                                                         noKvk
-                                                            ? '/_fixtures/aanmelden?stap=4'
-                                                            : '/_fixtures/aanmelden?stap=4&kvk=geen',
+                                                            ? '/_fixtures/aanmelden?stap=5'
+                                                            : '/_fixtures/aanmelden?stap=5&kvk=geen',
                                                     )
                                                 }
                                                 aria-describedby="no-kvk-why"
@@ -158,7 +171,7 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
                                         </Field>
                                     </FieldGroup>
                                 )}
-                                {step === 5 && (
+                                {step === 6 && (
                                     <FieldGroup>
                                         <DatePicker name="yearStart" label={s.yearStart} />
                                         <FieldDescription className="-mt-4">{s.yearStartHint}</FieldDescription>
@@ -168,13 +181,13 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
                                         </Field>
                                     </FieldGroup>
                                 )}
-                                {step === 6 && (
+                                {step === 7 && (
                                     <FieldGroup>
                                         <Button
                                             variant="link"
                                             className="self-start px-0"
                                             nativeButton={false}
-                                            render={<a href="/_fixtures/aanmelden?stap=6" />}
+                                            render={<a href="/_fixtures/aanmelden?stap=7" />}
                                         >
                                             {s.read}
                                         </Button>
@@ -214,7 +227,17 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
                                 ) : (
                                     <span />
                                 )}
-                                {step < TOTAL ? (
+                                {step === 4 && !kept ? (
+                                    <Button
+                                        type="button"
+                                        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                                        disabled
+                                        focusableWhenDisabled
+                                        aria-describedby={whyId}
+                                    >
+                                        {s.next}
+                                    </Button>
+                                ) : step < TOTAL ? (
                                     <Button nativeButton={false} render={<Link href={href(step + 1)} />}>
                                         {s.next}
                                     </Button>

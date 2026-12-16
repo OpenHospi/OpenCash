@@ -84,7 +84,7 @@ export const screens: Screen[] = [
         slug: `account-${section}`,
         path: `/_fixtures/account/${section}`,
     })),
-    ...[1, 2, 3, 4, 5, 6, 7].map((step) => ({
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((step) => ({
         slug: `aanmelden-stap-${step}`,
         path: `/_fixtures/aanmelden?stap=${step}`,
     })),
@@ -92,7 +92,7 @@ export const screens: Screen[] = [
         slug: `aanmelden-code-${code}`,
         path: `/_fixtures/aanmelden?stap=2&code=${code}`,
     })),
-    { slug: 'aanmelden-geen-kvk', path: '/_fixtures/aanmelden?stap=4&kvk=geen' },
+    { slug: 'aanmelden-geen-kvk', path: '/_fixtures/aanmelden?stap=5&kvk=geen' },
     { slug: 'bestuur-neemt-over', path: '/_fixtures/overnemen' },
     { slug: 'admin', path: '/_fixtures/admin' },
     { slug: 'admin-bezwaren', path: '/_fixtures/admin?state=bezwaren' },

@@ -314,6 +314,7 @@ const nl = {
             email: 'Jouw e-mailadres',
             code: 'Code invullen',
             passkey: 'Passkey',
+            herstelcodes: 'Herstelcodes',
             vereniging: 'Vereniging',
             boekjaar: 'Boekjaar en adres',
             overeenkomst: 'Verwerkersovereenkomst',

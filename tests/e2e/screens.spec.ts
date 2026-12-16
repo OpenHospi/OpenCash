@@ -79,3 +79,15 @@ test('the receivable card opens the saldibalans of the debiteuren', async ({ pag
     await expect(page.getByRole('link', { name: /Rekening 1200 Debiteuren openen/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Rekening 1100/ })).toHaveCount(0);
 });
+
+test('the signup waits for the recovery codes to be kept', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/_fixtures/aanmelden?stap=4');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Herstelcodes');
+    const next = page.getByRole('button', { name: 'Volgende' });
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
+    await page.getByRole('button', { name: 'Kopiëren' }).click();
+    await expect(page.getByRole('status')).toHaveText('Gekopieerd.');
+    await expect(next).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(next).toHaveAttribute('href', '/_fixtures/aanmelden?stap=5');
+});
