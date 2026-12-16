@@ -76,23 +76,45 @@ test('the skip link moves the focus to the page content', async ({ page }) => {
 test('an account is found by number or name with the keyboard', async ({ page }) => {
     const search = page.getByRole('combobox', { name: 'Rekening' });
     await search.focus();
-    await page.keyboard.type('kas');
+    await page.keyboard.type('1000');
     await expect(page.getByRole('option')).toHaveText(['1000 Kas']);
     await expectNoAxeViolations(page);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await expect(search).toHaveValue('1000 Kas');
+    await expect(search).toHaveValue('1000  Kas');
     await page.keyboard.press('Tab');
     await expect(page.getByRole('textbox', { name: 'Bedrag' })).toBeFocused();
 
-    await search.fill('80');
-    await expect(page.getByRole('option')).toHaveText(['8000 Contributie']);
+    await search.fill('CONTRIBUTIE');
+    await expect(page.getByRole('option', { name: '8000 Contributie' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Opbrengsten' })).toBeVisible();
     await search.fill('xyz');
-    await expect(page.getByText('Geen rekening gevonden. Zoek op nummer of naam.')).toBeVisible();
+    await expect(page.getByText('Geen rekening gevonden')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Wissen' }).click();
     await expect(search).toHaveValue('');
 });
+
+for (const digits of [4, 6]) {
+    test(`the account list lines up with ${digits}-digit numbers`, async ({ page }) => {
+        await page.goto(`/_fixtures/components?digits=${digits}`);
+        await page.getByRole('combobox', { name: 'Rekening' }).fill('kas');
+        await expect(page.getByRole('option', { name: /Kas Almanakcommissie/ })).toContainText('Almanakcommissie');
+        await page.getByRole('combobox', { name: 'Rekening' }).fill('');
+        await expect(page.getByRole('option').first()).toBeVisible();
+        expect(await page.getByRole('option').count()).toBe(73);
+        const starts = await page
+            .getByRole('option')
+            .evaluateAll((options) =>
+                options
+                    .slice(0, 12)
+                    .map((option) => Math.round(option.querySelectorAll('span')[1].getBoundingClientRect().x)),
+            );
+        expect(new Set(starts).size).toBe(1);
+        await expect(page.getByRole('option').first().locator('span').first()).toHaveText(/^\d+$/);
+        expect((await page.getByRole('option').first().locator('span').first().textContent())?.length).toBe(digits);
+    });
+}
 
 // The first day of the month the calendar opens on, as the form sends it.
 function firstOfThisMonth() {
@@ -105,12 +127,22 @@ async function fillTheForm(page: Page) {
     await page.locator(`[data-day="${firstOfThisMonth()}"] button`).click();
     await expect(page.locator('[data-slot=popover-content]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Datum' })).toBeFocused();
-    await page.getByRole('combobox', { name: 'Rekening' }).fill('kas');
+    await page.getByRole('combobox', { name: 'Rekening' }).fill('1000');
     await page.getByRole('option', { name: '1000 Kas' }).click();
     await page.getByRole('textbox', { name: 'Bedrag' }).fill('1.250,00');
 }
 
 test('the form submits the amount in whole cents', async ({ page }) => {
+    // The id the fixture gives 1000 Kas: its row in the default chart.
+    const kas = await page.evaluate(() =>
+        String(
+            (
+                JSON.parse(document.querySelector('script[data-page]')?.textContent ?? '{}') as {
+                    props: { accounts: { value: number; number: string }[] };
+                }
+            ).props.accounts.find((account) => account.number === '1000')?.value,
+        ),
+    );
     await fillTheForm(page);
 
     const request = page.waitForRequest((request) => request.method() === 'PUT');
@@ -118,7 +150,7 @@ test('the form submits the amount in whole cents', async ({ page }) => {
         route.request().method() === 'PUT' ? route.abort() : route.continue(),
     );
     await page.getByRole('button', { name: 'Boeken' }).click();
-    expect((await request).postDataJSON()).toEqual({ date: firstOfThisMonth(), account: '1', amount: '125000' });
+    expect((await request).postDataJSON()).toEqual({ date: firstOfThisMonth(), account: kas, amount: '125000' });
 });
 
 test('a refused amount says what to fix', async ({ page }) => {

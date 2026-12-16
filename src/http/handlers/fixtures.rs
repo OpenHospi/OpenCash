@@ -5,6 +5,8 @@
 //! exist only in a `vp build --mode e2e` build, so any environment but `local` answers 404.
 
 use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 fn local_only() -> laravel::Result<()> {
@@ -29,19 +31,55 @@ fn shell() -> Value {
     })
 }
 
+/// Chooses the length of the account numbers: 4, 5 or 6 digits (docs/ARCHITECTURE.md 4.8).
+#[laravel::query]
+pub struct ComponentsQuery {
+    #[default = 4]
+    digits: usize,
+}
+
+/// A row of the default chart of accounts.
+#[derive(Deserialize)]
+struct DefaultAccount {
+    #[serde(rename = "Nummer")]
+    number: String,
+    #[serde(rename = "Naam (NL)")]
+    name: String,
+    #[serde(rename = "Standaard aan")]
+    on: String,
+}
+
+/// Lists the default chart's enabled accounts, numbered with `digits` digits, and one commissie's kas.
+fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
+    let chart = include_str!("../../../docs/research/default-chart-of-accounts.csv");
+    let mut accounts = Vec::new();
+    for (id, row) in csv::Reader::from_reader(chart.as_bytes())
+        .into_deserialize::<DefaultAccount>()
+        .enumerate()
+    {
+        let row = row?;
+        if row.on == "ja" {
+            accounts.push(json!({ "value": id + 1, "number": format!("{:0<digits$}", row.number), "name": row.name }));
+        }
+    }
+    accounts.push(json!({
+        "value": 1000,
+        "number": format!("{:0<digits$}", "1010"),
+        "name": "Kas Almanakcommissie",
+        "commissie": "Almanakcommissie",
+    }));
+    accounts.sort_by(|a, b| a["number"].as_str().cmp(&b["number"].as_str()));
+    Ok(accounts)
+}
+
 /// Renders every shared component once.
-pub async fn components() -> laravel::Result<Page> {
+pub async fn components(Query(query): Query<ComponentsQuery>) -> laravel::Result<Page> {
     local_only()?;
     Ok(inertia::render(
         "Fixtures/Components",
         props! {
             shell => shell(),
-            accounts => json!([
-                { "value": 1, "label": "1000 Kas" },
-                { "value": 2, "label": "1100 Bank" },
-                { "value": 3, "label": "4000 Drukwerk" },
-                { "value": 4, "label": "8000 Contributie" },
-            ]),
+            accounts => accounts(query.digits)?,
         },
     ))
 }

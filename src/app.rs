@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
 use laravel::foundation::ApplicationBuilder;
+use laravel::head::Head;
 use laravel::{Application, inertia};
 use sentry::{ClientInitGuard, ClientOptions};
 
@@ -18,6 +19,10 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        // The default template joins with a middle dot, which the owner does not want (2026-12-16).
+        .with_head(|head, config| {
+            head.defaults(Head::new().title_template(format!("%s - {}", config.app.name)));
+        })
         .with_routing(|routing, _| {
             routing
                 .web(routes::web::routes)

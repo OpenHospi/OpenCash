@@ -4,21 +4,27 @@
 import { usePage } from '@inertiajs/react';
 import { useId } from 'react';
 
+import { Badge } from '@/components/ui/badge';
 import {
     Combobox,
+    ComboboxCollection,
     ComboboxContent,
     ComboboxEmpty,
+    ComboboxGroup,
     ComboboxInput,
     ComboboxItem,
+    ComboboxLabel,
     ComboboxList,
 } from '@/components/ui/combobox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { useMessages } from '@/lang';
 
-/** Names an account as the server sends it: its id, and its number with its name. */
+/** Names an enabled account as the server sends it; `commissie` is set when the account belongs to one. */
 export interface Account {
     value: number;
-    label: string;
+    number: string;
+    name: string;
+    commissie?: string;
 }
 
 interface Props {
@@ -30,7 +36,8 @@ interface Props {
 }
 
 /**
- * Finds an account by number or name as the user types, and submits its id under `name`.
+ * Finds an account by number or name as the user types, grouped by rubriek (the number's first
+ * digit, docs/ARCHITECTURE.md 4.8), and submits its id under `name`.
  *
  * Modal, because a non-modal Base UI Combobox hides the page from screen readers while it stays
  * focusable (axe `aria-hidden-focus`); Tab still moves on to the next field. The input carries its
@@ -40,11 +47,34 @@ export function AccountSearch({ name, label, accounts, error }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
     const id = useId();
+    const rubrieken: Partial<Record<string, string>> = t.account.rubrieken;
+    const groups = [...Map.groupBy(accounts, (account) => account.number.charAt(0))].map(([rubriek, items]) => ({
+        rubriek,
+        items,
+    }));
+    // Every number of a vereniging has one length, so one column width lines them all up.
+    const numberWidth = { width: `${accounts[0]?.number.length ?? 4}ch` };
+    const text = (account: Account) => `${account.number}  ${account.name}`;
 
     return (
         <Field data-invalid={error ? true : undefined}>
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
-            <Combobox items={accounts} name={name} locale={locale} required modal>
+            <Combobox
+                items={groups}
+                name={name}
+                locale={locale}
+                required
+                modal
+                itemToStringLabel={text}
+                itemToStringValue={(account: Account) => String(account.value)}
+                isItemEqualToValue={(item: Account, value: Account) => item.value === value.value}
+                filter={(account: Account, query) => {
+                    const search = query.trim().toLocaleLowerCase(locale);
+                    return (
+                        account.number.startsWith(search) || text(account).toLocaleLowerCase(locale).includes(search)
+                    );
+                }}
+            >
                 <ComboboxInput
                     id={id}
                     aria-label={label}
@@ -56,10 +86,28 @@ export function AccountSearch({ name, label, accounts, error }: Props) {
                 <ComboboxContent>
                     <ComboboxEmpty>{t.account.empty}</ComboboxEmpty>
                     <ComboboxList>
-                        {(account: Account) => (
-                            <ComboboxItem key={account.value} value={account}>
-                                {account.label}
-                            </ComboboxItem>
+                        {(group: { rubriek: string; items: Account[] }) => (
+                            <ComboboxGroup key={group.rubriek} items={group.items}>
+                                <ComboboxLabel>{rubrieken[group.rubriek]}</ComboboxLabel>
+                                <ComboboxCollection>
+                                    {(account: Account) => (
+                                        <ComboboxItem key={account.value} value={account} title={account.name}>
+                                            <span
+                                                className="shrink-0 text-muted-foreground tabular-nums"
+                                                style={numberWidth}
+                                            >
+                                                {account.number}
+                                            </span>{' '}
+                                            <span className="truncate">{account.name}</span>
+                                            {account.commissie && (
+                                                <Badge variant="outline" className="ml-auto">
+                                                    {account.commissie}
+                                                </Badge>
+                                            )}
+                                        </ComboboxItem>
+                                    )}
+                                </ComboboxCollection>
+                            </ComboboxGroup>
                         )}
                     </ComboboxList>
                 </ComboboxContent>

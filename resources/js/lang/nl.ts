@@ -54,7 +54,17 @@ const nl = {
         pick: 'Kies een datum',
     },
     account: {
-        empty: 'Geen rekening gevonden. Zoek op nummer of naam.',
+        empty: 'Geen rekening gevonden',
+        rubrieken: {
+            0: 'Vaste activa en eigen vermogen',
+            1: 'Liquide middelen, vorderingen en schulden',
+            2: 'Tussenrekeningen',
+            3: 'Voorraad',
+            4: 'Kosten',
+            7: 'Inkoopwaarde',
+            8: 'Opbrengsten',
+            9: 'Financiële baten en lasten',
+        },
         placeholder: 'Zoek op nummer of naam',
     },
 };

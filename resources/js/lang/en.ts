@@ -56,7 +56,17 @@ const en: Messages = {
         pick: 'Pick a date',
     },
     account: {
-        empty: 'No account found. Search by number or name.',
+        empty: 'No account found',
+        rubrieken: {
+            0: 'Fixed assets and equity',
+            1: 'Cash, receivables and payables',
+            2: 'Suspense accounts',
+            3: 'Inventory',
+            4: 'Expenses',
+            7: 'Cost of sales',
+            8: 'Revenue',
+            9: 'Financial income and expenses',
+        },
         placeholder: 'Search by number or name',
     },
 };
