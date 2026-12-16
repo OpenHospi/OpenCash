@@ -157,7 +157,7 @@ De stichting heeft geen functionaris gegevensbescherming.
 
 ## Bijlage II: de gegevens en hoelang ze blijven
 
-**Waarvoor:** de boekhouding van de vereniging bijhouden. Daar horen declaraties, betalingen, het budget per commissie, de controle door de kascommissie, de cijfers voor btw, vennootschapsbelasting en jaarrekening, en de export bij.
+**Waarvoor:** de boekhouding van de vereniging bijhouden. Daar horen declaraties, betalingen, het budget per kostenplaats, de controle door de kascommissie, de cijfers voor btw, vennootschapsbelasting en jaarrekening, en de export bij.
 
 **Wat wij ermee doen:** opslaan, ordenen, bankregels bij boekingen zoeken, tonen aan wie jullie toegang geven, overzichten en exports maken, berichten mailen en verwijderen.
 
@@ -202,7 +202,7 @@ Dit schema is jullie opdracht aan ons.
 
 **Wat jullie moeten weten:**
 
-- Bedragen, datums, boekjaren, nummers van rekeningen in het rekeningschema en van commissies, en de status van een boeking zijn niet met jullie eigen sleutel versleuteld. De database rekent ermee.
+- Bedragen, datums, boekjaren, nummers van rekeningen in het rekeningschema en van kostenplaatsen, en de status van een boeking zijn niet met jullie eigen sleutel versleuteld. De database rekent ermee.
 - Eén persoon van het team beheert de server met de sleutels. Die persoon kan technisch bij de sleutels en dus bij jullie gegevens. De software kan dat niet verhinderen. Die persoon heeft een geheimhoudingsverklaring getekend en mag dit alleen doen als de wet ons ertoe verplicht.
 - Gaan die server en alle kopieën van de sleutel waarmee die server opstart verloren, dan is wat versleuteld is voorgoed onleesbaar. Maak daarom regelmatig een export.
 
@@ -222,7 +222,7 @@ Op welke plek en onder welk recht onze servers vallen, staat ook op `[IN TE VULL
 
 De export is een ZIP-bestand per boekjaar. Jullie kunnen het zonder OpenCash lezen:
 
-- tabellen (CSV) met rekeningen, beginbalans, boekingen, relaties, btw-codes, commissies met budgetten, declaraties en het logboek van wijzigingen;
+- tabellen (CSV) met rekeningen, beginbalans, boekingen, relaties, btw-codes, kostenplaatsen met budgetten, declaraties en het logboek van wijzigingen;
 - de rapporten (PDF);
 - alle documenten en bankbestanden zoals jullie ze hebben; een foto van een bon kan verkleind zijn;
 - een lijst die elk document aan zijn boeking koppelt, een controlelijst en een leesmij-bestand.

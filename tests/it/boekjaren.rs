@@ -3,8 +3,8 @@
 
 use app::encryption::{self, KeyError};
 use app::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, Commissie, Grant, Length, ReopenedNotice, Role,
-    User, Vereniging, VerenigingId,
+    AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, Grant, Length, ReopenedNotice, Role, User,
+    Vereniging, VerenigingId,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -437,7 +437,6 @@ async fn only_the_penningmeester_manages_the_boekjaar(app: Application) -> larav
     let (b, pen_b) = vereniging(&app, &["2026-09-01"]).await?;
 
     a.scope(async || {
-        let feest = create!(Commissie { name: "Feest" }).await?.id;
         let id = Boekjaar::query().first_or_fail().await?.id;
         for (name, grant) in [
             ("bestuurslid", Grant::Bestuur),
@@ -447,8 +446,6 @@ async fn only_the_penningmeester_manages_the_boekjaar(app: Application) -> larav
                     appointed_on: date(2027, 10, 1),
                 },
             ),
-            ("commissiepenningmeester", Grant::CommissiePenningmeester(feest)),
-            ("commissielid", Grant::Commissielid(feest)),
         ] {
             let holder = member(&pen, name, grant).await?;
             assert_eq!(status(Boekjaar::close(&holder, id).await), 403, "{name}");

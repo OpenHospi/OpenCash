@@ -7,13 +7,17 @@
  *
  * Contrast rules: white text on --oc-primary; ink text on --oc-accent and on
  * the dark theme's --oc-primary. --oc-accent is a fill colour only and is
- * never used for text on a light ground.
+ * never used for text on a light ground. --oc-danger marks destructive actions
+ * and errors only (owner, 2026-12-16); as text it sits on --oc-surface, where
+ * it reaches 4.56:1, never on --oc-ground (4.21:1).
  */
 :root {
     --oc-primary: #1838f0; /* cobalt */
     --oc-on-primary: #ffffff;
     --oc-accent: #ff6b4a; /* coral, fill only */
     --oc-on-accent: #0a1033;
+    --oc-danger: #d92d20;
+    --oc-on-danger: #ffffff;
     --oc-ink: #0a1033;
     --oc-ground: #eceffa;
     --oc-surface: #f7f8fd; /* off-white: no pure white behind text (owner, 2026-12-16) */
@@ -27,6 +31,8 @@
     :root:not([data-theme='light']) {
         --oc-primary: #7c93ff; /* primary on dark */
         --oc-on-primary: #0a1033;
+        --oc-danger: #f97066;
+        --oc-on-danger: #0a1033;
         --oc-ground: #070b24;
         --oc-surface: #111838;
         --oc-text: #ffffff;
@@ -36,6 +42,8 @@
 [data-theme='dark'] {
     --oc-primary: #7c93ff;
     --oc-on-primary: #0a1033;
+    --oc-danger: #f97066;
+    --oc-on-danger: #0a1033;
     --oc-ground: #070b24;
     --oc-surface: #111838;
     --oc-text: #ffffff;

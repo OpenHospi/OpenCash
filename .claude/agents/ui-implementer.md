@@ -43,7 +43,7 @@ Non-negotiables:
 - **WCAG 2.2 AA:** keyboard operable, visible focus, landmarks, a skip link,
   one `h1`, labelled controls, announced errors and results, contrast,
   24 by 24 px targets, never colour alone (a negative amount or an
-  over-budget commissie shows a sign or icon and text), tables with real
+  over-budget kostenplaats shows a sign or icon and text), tables with real
   headers, reflow at 320 px.
 - **Untrusted text is rendered as text;** no `dangerouslySetInnerHTML`; a
   URL from data has its scheme checked.

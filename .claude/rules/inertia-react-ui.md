@@ -60,7 +60,7 @@ the translations and these rules. Own code is the last resort.
   no hard-coded copy in a component or a handler. A new language is new
   translation files, never a change per screen.
 - Each language keeps one term per concept in a glossary. Dutch uses the terms
-  a penningmeester uses (grootboek, journaalpost, kostenplaats, commissie,
+  a penningmeester uses (grootboek, journaalpost, kostenplaats, activiteit,
   declaratie, btw); English names the same concept once and keeps a Dutch
   legal term where no English one is exact (btw, kascommissie, aangifte).
 - Error messages are specific and say what to fix ("Debet en credit
@@ -83,7 +83,7 @@ owner decision.
   landmarks, one `h1` and ordered headings; a title per page through the
   head metadata.
 - Contrast 4.5:1 for text and 3:1 for controls; targets at least 24 by 24
-  px; never colour alone (a negative amount, an over-budget commissie or a
+  px; never colour alone (a negative amount, an over-budget kostenplaats or a
   failed import shows an icon or a sign and text as well).
 - Every control has a label; errors are announced and tied to their field;
   a result of an action is announced through a live region.

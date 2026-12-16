@@ -27,14 +27,14 @@ matches them to the Congressus invoices.
 
 Sign-in with Congressus (OIDC, one issuer per website) and an optional
 Congressus API key per vereniging. Congressus has no declaraties module and
-no ledger, so OpenCash adds declaraties next to it, prefilling name, e-mail,
-commissie and (a per-vereniging setting, default on) IBAN and BIC; the
+no ledger, so OpenCash adds declaraties next to it, prefilling name, e-mail and
+(a per-vereniging setting, default on) IBAN and BIC; the
 member confirms the IBAN and gives the tenaamstelling, which Congressus does
-not hold. Congressus groups grant only the submitter and commissielid roles
-automatically; commissie-penningmeester, kascommissie, bestuur and
-penningmeester are proposed from a group mapped by its API id and confirmed
+not hold. Congressus groups grant no role automatically, as every member may submit
+declaraties ([[kostenplaatsen]]); kascommissie, bestuur and penningmeester
+are proposed from a group mapped by its API id and confirmed
 by the penningmeester. Congressus always reports `amr: ["pwd"]`, so OpenCash
-asks its own second factor of every full-ledger role (owner, 2026-12-14;
+asks its own second factor of every full-ledger role (owner, 2026-12-14, 2026-12-16;
 `docs/ARCHITECTURE.md` 4.4 and 4.5).
 
 OpenCash reads Congressus `GET /v30/bank` only as a hint and writes nothing

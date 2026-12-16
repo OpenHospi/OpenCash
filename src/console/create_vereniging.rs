@@ -9,12 +9,12 @@ use laravel::time::civil::Date;
 
 use crate::encryption;
 use crate::models::{
-    Account, AuditAction, AuditRecord, Boekjaar, Commissie, Invitation, Length, Role, RoleKind, User, Vereniging,
+    Account, AuditAction, AuditRecord, Boekjaar, Invitation, Kostenplaats, Length, Role, RoleKind, User, Vereniging,
     VerenigingId,
 };
 
 /// Create a vereniging with the account of its first penningmeester, its first boekjaar and its
-/// commissie Algemeen, and invite the penningmeester by e-mail.
+/// kostenplaats Algemeen, and invite the penningmeester by e-mail.
 #[command("vereniging:create")]
 async fn create_vereniging(
     /// The name of the vereniging.
@@ -65,7 +65,7 @@ async fn create_vereniging(
         });
         Boekjaar::open_first(boekjaar_start, length).await?;
         Account::create_default().await?;
-        create!(Commissie {
+        create!(Kostenplaats {
             name: "Algemeen",
             standard: true
         })

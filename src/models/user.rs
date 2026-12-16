@@ -143,16 +143,15 @@ impl User {
         })
     }
 
-    /// Returns the role the user holds in the whole vereniging, outside any commissie.
+    /// Returns the role the user holds in the vereniging, if any.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn vereniging_role(&self) -> laravel::Result<Option<Role>> {
+    pub async fn role(&self) -> laravel::Result<Option<Role>> {
         Role::query()
             .filter(Role::vereniging_id.eq(self.vereniging_id))
             .filter(Role::user_id.eq(self.id))
-            .filter(Role::commissie_id.is_null())
             .first()
             .await
     }

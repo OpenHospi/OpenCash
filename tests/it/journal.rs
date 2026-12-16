@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use app::encryption;
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, Boekjaar, Commissie, Grant, JournalEntry, JournalEntryId,
-    JournalLine, Length, NewEntry, NewLine, PostingError, Role, User, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Boekjaar, Grant, JournalEntry, JournalEntryId, JournalLine,
+    Kostenplaats, Length, NewEntry, NewLine, PostingError, Role, User, VerenigingId,
 };
 use laravel::db;
 use laravel::model::create;
@@ -28,7 +28,7 @@ fn line(account: AccountId, side: Side, cents: i64) -> NewLine {
     NewLine {
         account,
         booking: Signed::new(side, Amount::new(cents).expect("a positive amount")),
-        commissie: None,
+        kostenplaats: None,
         btw_code: None,
     }
 }
@@ -108,15 +108,15 @@ async fn posts_a_balanced_entry_with_its_lines(app: Application) -> laravel::Res
 
     a.scope(async || {
         let (zaal, kas, bank) = (account("4000").await?, account("1000").await?, account("1100").await?);
-        let feest = create!(Commissie { name: "Feest" }).await?.id;
-        let algemeen = Commissie::query()
-            .filter(Commissie::standard.eq(true))
+        let feest = create!(Kostenplaats { name: "Feest" }).await?.id;
+        let algemeen = Kostenplaats::query()
+            .filter(Kostenplaats::standard.eq(true))
             .first_or_fail()
             .await?;
         assert_eq!(algemeen.name, "Algemeen");
         let lines = vec![
             NewLine {
-                commissie: Some(feest),
+                kostenplaats: Some(feest),
                 btw_code: Some("1a".to_owned()),
                 ..line(zaal, Side::Debit, 6_000)
             },
@@ -136,7 +136,7 @@ async fn posts_a_balanced_entry_with_its_lines(app: Application) -> laravel::Res
         let stored: Vec<_> = lines_of(posted.id)
             .await?
             .into_iter()
-            .map(|l| (l.account_id, l.amount, l.commissie_id, l.btw_code))
+            .map(|l| (l.account_id, l.amount, l.kostenplaats_id, l.btw_code))
             .collect();
         assert_eq!(
             stored,
@@ -146,7 +146,7 @@ async fn posts_a_balanced_entry_with_its_lines(app: Application) -> laravel::Res
                 (kas, -2_500, None, None),
                 (bank, -7_500, None, None),
             ],
-            "debit positive, credit negative; a result line without a commissie gets Algemeen"
+            "debit positive, credit negative; a result line without a kostenplaats gets Algemeen"
         );
 
         let record = format!("journal_entries/{}/description", posted.id);
@@ -342,7 +342,7 @@ async fn posted_entries_and_lines_never_change(app: Application) -> laravel::Res
         "DELETE FROM journal_entries",
         "TRUNCATE journal_entries CASCADE",
         "UPDATE journal_lines SET amount = amount * 2",
-        "UPDATE journal_lines SET commissie_id = NULL",
+        "UPDATE journal_lines SET kostenplaats_id = NULL",
         "DELETE FROM journal_lines",
         "TRUNCATE journal_lines",
     ] {
@@ -365,13 +365,13 @@ async fn a_reversal_mirrors_the_original_and_names_it(app: Application) -> larav
     let (a, pen) = vereniging(&app, "A").await?;
 
     a.scope(async || {
-        let feest = create!(Commissie { name: "Feest" }).await?.id;
+        let feest = create!(Kostenplaats { name: "Feest" }).await?.id;
         let entry = NewEntry::new(
             ON,
             "Zaalhuur".to_owned(),
             vec![
                 NewLine {
-                    commissie: Some(feest),
+                    kostenplaats: Some(feest),
                     btw_code: Some("1a".to_owned()),
                     ..line(account("4000").await?, Side::Debit, 1_234)
                 },
@@ -393,12 +393,12 @@ async fn a_reversal_mirrors_the_original_and_names_it(app: Application) -> larav
         let mirrored: Vec<_> = lines_of(original.id)
             .await?
             .into_iter()
-            .map(|l| (l.account_id, -l.amount, l.commissie_id, l.btw_code))
+            .map(|l| (l.account_id, -l.amount, l.kostenplaats_id, l.btw_code))
             .collect();
         let reversed: Vec<_> = lines_of(reversal.id)
             .await?
             .into_iter()
-            .map(|l| (l.account_id, l.amount, l.commissie_id, l.btw_code))
+            .map(|l| (l.account_id, l.amount, l.kostenplaats_id, l.btw_code))
             .collect();
         assert_eq!(reversed, mirrored);
         assert_eq!(
@@ -474,7 +474,7 @@ async fn a_rolled_back_post_leaves_no_gap(app: Application) -> laravel::Result<(
 }
 
 #[laravel::test]
-async fn a_result_line_always_carries_a_commissie(app: Application) -> laravel::Result<()> {
+async fn a_result_line_always_carries_a_kostenplaats(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
 
     let refused = a
@@ -488,17 +488,49 @@ async fn a_result_line_always_carries_a_commissie(app: Application) -> laravel::
                 ],
             )?;
             let transfer = JournalEntry::post(&pen, SOURCE, bank).await?;
-            assert!(lines_of(transfer.id).await?.iter().all(|l| l.commissie_id.is_none()));
-            // Without Algemeen, a result line has no commissie to fall back on.
-            Commissie::query().delete().await?;
+            assert!(lines_of(transfer.id).await?.iter().all(|l| l.kostenplaats_id.is_none()));
+            // Without Algemeen, a result line has no kostenplaats to fall back on.
+            Kostenplaats::query().delete().await?;
             JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
         })
         .await;
     let refused = refused.unwrap_err();
     assert!(db::is_check_violation(&refused), "{refused}");
-    assert!(refused.to_string().contains("needs a commissie"), "{refused}");
+    assert!(refused.to_string().contains("needs a kostenplaats"), "{refused}");
 
     Ok(())
+}
+
+#[laravel::test]
+async fn a_line_names_a_kostenplaats_of_its_own_vereniging_only(app: Application) -> laravel::Result<()> {
+    let (a, pen_a) = vereniging(&app, "A").await?;
+    let (b, _) = vereniging(&app, "B").await?;
+    let feest_b = b
+        .scope(async || create!(Kostenplaats { name: "Feest" }).await)
+        .await?
+        .id;
+    let with = async |kostenplaats| {
+        let zaal = account("4000").await?;
+        let lines = vec![
+            NewLine {
+                kostenplaats: Some(kostenplaats),
+                ..line(zaal, Side::Debit, 1)
+            },
+            line(account("1000").await?, Side::Credit, 1),
+        ];
+        JournalEntry::post(&pen_a, SOURCE, NewEntry::new(ON, "Feest".to_owned(), lines)?).await
+    };
+
+    let smuggled = a.scope(async || with(feest_b).await).await;
+    assert!(db::is_foreign_key_violation(&smuggled.unwrap_err()));
+    a.scope(async || {
+        let feest = create!(Kostenplaats { name: "Feest" }).await?.id;
+        let posted = with(feest).await?;
+        assert_eq!(lines_of(posted.id).await?[0].kostenplaats_id, Some(feest));
+
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]
@@ -507,12 +539,9 @@ async fn only_who_may_book_posts_and_reverses(app: Application) -> laravel::Resu
 
     a.scope(async || {
         let posted = JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await?;
-        let feest = create!(Commissie { name: "Feest" }).await?.id;
         for (name, grant) in [
             ("bestuurslid", Grant::Bestuur),
             ("kascommissie", Grant::Kascommissie { appointed_on: ON }),
-            ("commissiepenningmeester", Grant::CommissiePenningmeester(feest)),
-            ("commissielid", Grant::Commissielid(feest)),
         ] {
             let holder = member(name).await?;
             Role::grant(&pen, holder.id, grant).await?;
@@ -546,7 +575,7 @@ async fn a_vereniging_cannot_post_into_or_read_another(app: Application) -> lara
             Ok((account("1000").await?, posted.id))
         })
         .await?;
-    let algemeen_b = b.scope(async || Commissie::query().first_or_fail().await).await?.id;
+    let algemeen_b = b.scope(async || Kostenplaats::query().first_or_fail().await).await?.id;
 
     a.scope(async || {
         assert!(JournalEntry::find(posted_b).await?.is_none());
@@ -568,7 +597,7 @@ async fn a_vereniging_cannot_post_into_or_read_another(app: Application) -> lara
         vec![line(zaal_a, Side::Debit, 1), line(kas_b, Side::Credit, 1)],
         vec![
             NewLine {
-                commissie: Some(algemeen_b),
+                kostenplaats: Some(algemeen_b),
                 ..line(zaal_a, Side::Debit, 1)
             },
             line(zaal_a, Side::Credit, 1),

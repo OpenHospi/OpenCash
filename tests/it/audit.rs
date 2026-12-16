@@ -22,7 +22,7 @@ async fn every_role_change_writes_a_record(app: Application) -> laravel::Result<
     let (a, pen) = vereniging(&app, "A").await?;
 
     a.scope(async || {
-        let first = pen.vereniging_role().await?.expect("a role").id;
+        let first = pen.role().await?.expect("a role").id;
         let (one, two) = (member("one").await?, member("two").await?);
         let role_one = Role::grant(&pen, one.id, Grant::Bestuur).await?.id;
         let role_two = Role::grant(&pen, two.id, Grant::Bestuur).await?.id;
@@ -68,7 +68,7 @@ async fn a_change_and_its_record_commit_or_roll_back_together(app: Application) 
     assert_eq!(missing.unwrap_err().status(), 404);
 
     a.scope(async || {
-        assert!(one.vereniging_role().await?.is_none());
+        assert!(one.role().await?.is_none());
         assert_eq!(records().await?.len(), 1, "only the first penningmeester's record");
 
         Ok(())

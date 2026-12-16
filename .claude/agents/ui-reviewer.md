@@ -36,7 +36,7 @@ Practices, the Inertia v3 and React docs at the pinned versions, and
 Review priority (report in this order):
 
 1. **Leaks and unsafe rendering.** A prop that carries data the screen does
-   not show (another tenant's or commissie's data, an internal key or
+   not show (another tenant's or another member's data, an internal key or
    token), a `VITE_` secret, `dangerouslySetInnerHTML`, a URL from data in
    an `href` or `src` without a scheme check, untrusted text (bank
    descriptions, member names) rendered as HTML. Blockers; also send them to
@@ -47,7 +47,7 @@ Review priority (report in this order):
 3. **WCAG 2.2 A and AA failures.** Keyboard traps or unreachable controls
    (2.1.1, 2.1.2), focus missing or obscured (2.4.7, 2.4.11), a control
    without a name or label (1.3.1, 2.5.3, 3.3.2, 4.1.2), meaning by colour
-   alone (1.4.1: a negative amount or an over-budget commissie in red
+   alone (1.4.1: a negative amount or an over-budget kostenplaats in red
    only), contrast (1.4.3, 1.4.11), targets under 24 by 24 px (2.5.8), a
    page without a title or with skipped headings (2.4.2, 1.3.1), a table
    without headers (1.3.1), an error not identified in text (3.3.1), a

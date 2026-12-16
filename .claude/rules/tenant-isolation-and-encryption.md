@@ -25,16 +25,15 @@ The OpenCash team has no support access to a tenant's books (owner,
 - **Every query on tenant data is scoped to the tenant of the session** in
   the same query (a join or a `WHERE tenant_id = …` from the session, never
   from the request), never fetched first and filtered after. An id from the
-  client (an entry, an account, a commissie, a document) is checked against
+  client (an entry, an account, a kostenplaats, a document) is checked against
   the session's tenant in that query.
 - **PostgreSQL row-level security is the second lock:** tenant tables carry
   a policy on `tenant_id` set from the connection's session setting, so a
   missed filter in the application still returns nothing.
-- **Commissie scope is the third:** a commissie-penningmeester reads only
-  the budgets and posting lines of the commissies they hold a role in, and
-  posts nothing,
+- **Roles are the third:** the role in the vereniging decides each action,
   enforced by a policy (`#[policy]`) and the query, never by hiding a menu.
-  Roles are checked per action, deny by default.
+  Roles are checked per action, deny by default. A member without a role
+  reaches only the own declaraties. No scope exists per kostenplaats.
 - **Derived data leaks too:** totals, exports, search results, reports and
   notifications apply the same scope as the detail views.
 - Every role-scoped handler has negative tests per role and per tenant
@@ -78,7 +77,7 @@ The OpenCash team has no support access to a tenant's books (owner,
   uniqueness, #122).
 - **What stays plaintext:** amounts (`bigint` cents, so the database checks
   that an entry balances, `reliability.md`), dates, the financial year,
-  account and commissie ids, status and the tenant id. A field on neither
+  account and kostenplaats ids, status and the tenant id. A field on neither
   list is encrypted until `docs/ARCHITECTURE.md` names it.
 - A plaintext amount is still ledger data: the admin role cannot read it,
   and it never goes to a log or to telemetry.

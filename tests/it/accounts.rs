@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use app::models::{
-    Account, AccountChange, AuditAction, AuditRecord, Commissie, Grant, NewAccount, Role, ShowWhen, Vereniging,
+    Account, AccountChange, AuditAction, AuditRecord, Grant, Kostenplaats, NewAccount, Role, ShowWhen, Vereniging,
 };
 use laravel::db;
 use laravel::model::create;
@@ -45,7 +45,7 @@ fn new_account(number: &str, rgs_code: &str) -> NewAccount {
         name: "Eigen rekening".to_owned(),
         name_en: "Own account".to_owned(),
         rgs_code: rgs_code.to_owned(),
-        commissie_id: None,
+        kostenplaats_id: None,
     }
 }
 
@@ -329,30 +329,33 @@ async fn the_penningmeester_renames_translates_renumbers_and_disables(app: Appli
     .await
 }
 
-// NOTE: docs/ARCHITECTURE.md 4.5: a commissie's own kas or bank account is an account of the
-// vereniging linked to the commissie.
+// NOTE: docs/ARCHITECTURE.md 4.5: a kostenplaats's own kas or bank account is an account of the
+// vereniging linked to the kostenplaats.
 #[laravel::test]
-async fn only_a_kas_or_bank_account_belongs_to_a_commissie(app: Application) -> laravel::Result<()> {
+async fn only_a_kas_or_bank_account_belongs_to_a_kostenplaats(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let (b, _) = vereniging(&app, "B").await?;
-    let feest_b = b.scope(async || create!(Commissie { name: "Feest" }).await).await?.id;
+    let feest_b = b
+        .scope(async || create!(Kostenplaats { name: "Feest" }).await)
+        .await?
+        .id;
 
     a.scope(async || {
-        let feest = create!(Commissie { name: "Feest" }).await?.id;
+        let feest = create!(Kostenplaats { name: "Feest" }).await?.id;
         let barkas = Account::add(
             &pen,
             NewAccount {
-                commissie_id: Some(feest),
+                kostenplaats_id: Some(feest),
                 ..new_account("1010", "BLimKasKas")
             },
         )
         .await?;
-        assert_eq!(barkas.commissie_id, Some(feest));
+        assert_eq!(barkas.kostenplaats_id, Some(feest));
 
         let cost = a
             .scope(async || {
                 let account = NewAccount {
-                    commissie_id: Some(feest),
+                    kostenplaats_id: Some(feest),
                     ..new_account("4060", "WBedAlkOal")
                 };
                 Account::add(&pen, account).await
@@ -362,7 +365,7 @@ async fn only_a_kas_or_bank_account_belongs_to_a_commissie(app: Application) -> 
         let foreign = a
             .scope(async || {
                 let account = NewAccount {
-                    commissie_id: Some(feest_b),
+                    kostenplaats_id: Some(feest_b),
                     ..new_account("1020", "BLimKasKas")
                 };
                 Account::add(&pen, account).await
@@ -400,7 +403,6 @@ async fn only_who_may_book_changes_the_chart(app: Application) -> laravel::Resul
     let (id, pen) = vereniging(&app, "Synthetica").await?;
 
     id.scope(async || {
-        let feest = create!(Commissie { name: "Feest" }).await?.id;
         let mut kas = account("1000").await?;
         for (name, grant) in [
             ("bestuurslid", Grant::Bestuur),
@@ -410,8 +412,6 @@ async fn only_who_may_book_changes_the_chart(app: Application) -> laravel::Resul
                     appointed_on: laravel::time::civil::date(2026, 10, 1),
                 },
             ),
-            ("commissiepenningmeester", Grant::CommissiePenningmeester(feest)),
-            ("commissielid", Grant::Commissielid(feest)),
         ] {
             let holder = member(name).await?;
             Role::grant(&pen, holder.id, grant).await?;

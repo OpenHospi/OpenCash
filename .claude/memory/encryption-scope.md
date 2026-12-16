@@ -13,7 +13,7 @@ names, IBANs, every person field, documents, and integration credentials
 (OIDC client secret, Congressus API key, Mollie tokens). Blind indexes exist
 only for exact match on IBAN, invoice number, member number and the e-mail
 address (sign-in and uniqueness per vereniging, #122). Plaintext:
-amounts (`bigint` cents), dates, financial year, account and commissie ids,
+amounts (`bigint` cents), dates, financial year, account and kostenplaats ids,
 status, tenant id.
 
 **Why:** owner, 2026-12-15. The database must check that an entry balances,

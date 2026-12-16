@@ -29,7 +29,6 @@ body:
       options:
         - Penningmeester
         - Bestuur
-        - Commissie (treasurer or member)
         - Kascommissie
         - Lid
         - Accountant or advisor
@@ -42,7 +41,7 @@ body:
       label: Part of OpenCash
       options:
         - Ledger and journal entries
-        - Commissies and budgets
+        - Kostenplaatsen and budgets
         - Members and contributie
         - Bank statements and import
         - Payments (Mollie)
