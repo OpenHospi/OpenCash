@@ -20,7 +20,8 @@ own fixed, readable sign-in link (`/v/<slug>`, chosen once, never following a
 name change, changed only by the OpenCash team with a redirect from the old
 one; owner 2026-12-16) that goes straight to its issuer (or the passkey), for
 members with a gmail or university address; invitations use it (owner,
-2026-12-15). Full-ledger roles signing in through an issuer add a passkey or
+2026-12-15). Full-ledger roles (penningmeester, bestuur, kascommissie,
+aspirant-penningmeester) signing in through an issuer add a passkey or
 a hardware security key in OpenCash, never TOTP (owner, 2026-12-15; ASVS
 5.0 6.3.3 at level 3; issue #57). Synced passkeys count, under the
 documented rationale and mitigating controls in `docs/ARCHITECTURE.md` 4.4

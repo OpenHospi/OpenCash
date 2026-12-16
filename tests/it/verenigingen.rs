@@ -501,12 +501,17 @@ async fn only_the_bestuur_gives_roles(app: Application) -> laravel::Result<()> {
         Role::grant(&pen, bestuurslid.id, Grant::Bestuur).await?;
         let newcomer = member("newcomer").await?;
 
-        for (name, grant) in [("kascommissie", Grant::Kascommissie { appointed_on: ALV })] {
+        for (name, grant) in [
+            ("kascommissie", Grant::Kascommissie { appointed_on: ALV }),
+            ("aspirant", Grant::AspirantPenningmeester),
+        ] {
             let holder = member(name).await?;
             Role::grant(&bestuurslid, holder.id, grant).await?;
             assert_forbidden(Role::grant(&holder, newcomer.id, Grant::Bestuur).await);
             assert_forbidden(Role::propose_penningmeester(&holder, bestuurslid.id).await);
             assert_forbidden(Role::set_may_book(&holder, bestuurslid.id, true).await);
+            assert_forbidden(Role::confirm_penningmeester(&holder, bestuurslid.id).await);
+            assert_forbidden(Role::grant(&holder, newcomer.id, Grant::AspirantPenningmeester).await);
         }
         assert_forbidden(Role::grant(&newcomer, newcomer.id, Grant::Bestuur).await);
 
@@ -523,6 +528,7 @@ async fn the_bestuur_and_the_kascommissie_read_everything(app: Application) -> l
         for (name, grant) in [
             ("bestuurslid", Grant::Bestuur),
             ("kascommissie", Grant::Kascommissie { appointed_on: ALV }),
+            ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(name).await?;
             let role = Role::grant(&pen, holder.id, grant).await?;
@@ -562,6 +568,48 @@ async fn a_bestuurslid_cannot_join_the_kascommissie(app: Application) -> laravel
     }
 
     Ok(())
+}
+
+#[laravel::test]
+async fn the_aspirant_penningmeester_reads_and_never_books(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, _) = vereniging(&app, "B").await?;
+    let (aspirant, mut role) = a
+        .scope(async || {
+            let aspirant = member("aspirant").await?;
+            let role = Role::grant(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
+            assert_eq!(role.kind, RoleKind::AspirantPenningmeester);
+            assert!(aspirant.can(LedgerPolicy::view, ()).await?);
+            assert!(!aspirant.can(LedgerPolicy::book, ()).await?);
+
+            assert_eq!(
+                Role::set_may_book(&pen, aspirant.id, true).await.unwrap_err().status(),
+                404
+            );
+            assert_eq!(
+                Role::propose_penningmeester(&pen, aspirant.id)
+                    .await
+                    .unwrap_err()
+                    .status(),
+                404
+            );
+
+            Ok((aspirant, role))
+        })
+        .await?;
+    let twice = a
+        .scope(async || Role::grant(&pen, aspirant.id, Grant::Bestuur).await)
+        .await;
+    assert!(db::is_unique_violation(&twice.unwrap_err()));
+    let booking = a.scope(async || update!(role { may_book: true }).await).await;
+    assert!(db::is_check_violation(&booking.unwrap_err()));
+
+    b.scope(async || {
+        assert!(!aspirant.can(LedgerPolicy::view, ()).await?);
+
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]

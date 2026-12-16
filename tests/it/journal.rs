@@ -612,6 +612,7 @@ async fn only_who_may_book_posts_and_reverses(app: Application) -> laravel::Resu
         for (name, grant) in [
             ("bestuurslid", Grant::Bestuur),
             ("kascommissie", Grant::Kascommissie { appointed_on: ON }),
+            ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(name).await?;
             Role::grant(&pen, holder.id, grant).await?;
