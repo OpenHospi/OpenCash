@@ -90,9 +90,3 @@ pub async fn home() -> laravel::Result<Page> {
     local_only()?;
     Ok(inertia::render("Fixtures/Home", props! { shell => shell() }))
 }
-
-/// Renders the sign-in page, which has no route of its own until sign-in is built.
-pub async fn sign_in() -> laravel::Result<Page> {
-    local_only()?;
-    Ok(inertia::render("Auth/SignIn", ()))
-}

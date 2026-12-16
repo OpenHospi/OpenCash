@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
 import { router } from '@inertiajs/react';
-import { ChevronsUpDownIcon, LanguagesIcon } from 'lucide-react';
+import { ChevronsUpDownIcon, LanguagesIcon, LogOutIcon, MonitorSmartphoneIcon } from 'lucide-react';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -18,7 +18,8 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { useMessages } from '@/lang';
 
-// shadcn/ui block sidebar-07's user menu, with what OpenCash offers: the other language.
+// shadcn/ui block sidebar-07's user menu, with what OpenCash offers: the other language, signing out
+// here and signing out on every device.
 export function NavUser({ user }: { user: { name: string; email: string } }) {
     const t = useMessages();
     const { isMobile } = useSidebar();
@@ -66,6 +67,15 @@ export function NavUser({ user }: { user: { name: string; email: string } }) {
                         >
                             <LanguagesIcon />
                             {t.language.switch}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => router.delete('/sign-in')}>
+                            <LogOutIcon />
+                            {t.session.signOut}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => router.delete('/sessions')}>
+                            <MonitorSmartphoneIcon />
+                            {t.session.endAll}
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>

@@ -6,6 +6,7 @@ mod account;
 mod audit_record;
 mod boekjaar;
 mod journal_entry;
+mod passkey;
 mod role;
 mod user;
 mod vereniging;
@@ -14,8 +15,9 @@ pub use account::{Account, AccountChange, AccountId, NewAccount, ShowWhen};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use boekjaar::{Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length, ReopenedNotice};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
+pub use passkey::{Passkey, PasskeyError};
 pub use role::{Grant, LedgerPolicy, Role, RoleKind, RolePolicy};
-pub use user::{Person, User, UserId};
+pub use user::{Invitation, Person, User, UserId, Users};
 pub use vereniging::{Commissie, CommissieId, Vereniging, VerenigingId};
 
 /// Defines the id of a model, so one id never passes for another.
@@ -39,6 +41,12 @@ macro_rules! id {
 
             fn from_str(id: &str) -> Result<Self, Self::Err> {
                 id.parse().map(Self)
+            }
+        }
+
+        impl From<i64> for $name {
+            fn from(id: i64) -> Self {
+                Self(id)
             }
         }
 

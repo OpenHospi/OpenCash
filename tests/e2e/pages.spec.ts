@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 
 test('the sign-in page asks for the e-mail address only', async ({ page }) => {
-    await page.goto('/_fixtures/sign-in');
+    await page.goto('/sign-in');
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
     await expect(page.getByLabel('E-mailadres')).toHaveAttribute('type', 'email');
     await expect(page.locator('input[type=password]')).toHaveCount(0);

@@ -12,8 +12,8 @@ import { Input } from '@/components/ui/input';
 import { useMessages, validationMessage } from '@/lang';
 
 // shadcn/ui block login-03, for sign-in by e-mail first (docs/ARCHITECTURE.md 4.4): no password, no
-// provider buttons. The e-mail address decides the next step, which #66 builds behind POST /sign-in;
-// the live region below the button is where that step's passkey prompt appears.
+// provider buttons. POST /sign-in answers every address with the passkey prompt; a domain that routes
+// to its vereniging's issuer is #45.
 export function LoginForm() {
     const t = useMessages();
     const emailId = useId();
@@ -43,7 +43,6 @@ export function LoginForm() {
                                 <FieldError>{errors.email && validationMessage(t, errors.email)}</FieldError>
                             </Field>
                             <Button type="submit">{t.signIn.continue}</Button>
-                            <div aria-live="polite" data-slot="passkey-prompt" />
                         </FieldGroup>
                     )}
                 </Form>

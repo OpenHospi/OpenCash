@@ -38,6 +38,14 @@ pub enum AuditAction {
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.
     JournalEntryReversed,
+    /// A user added a passkey; the subject is the passkey.
+    PasskeyAdded,
+    /// A user got new recovery codes; the subject is the user.
+    RecoveryCodesIssued,
+    /// A user signed in; the subject is the user.
+    SignedIn,
+    /// A user ended every own session; the subject is the user.
+    SessionsEnded,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and
