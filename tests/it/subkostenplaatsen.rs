@@ -466,13 +466,13 @@ async fn the_forms_add_change_and_remove_a_subkostenplaats(app: Application) -> 
     app.put("/instellingen/subkostenplaatsen")
         .acting_as(&bestuurslid)
         .with_session(session(a))
-        .json(&json!({ "on": true }))
+        .json(json!({ "on": true }))
         .await
         .assert_forbidden();
     app.put("/instellingen/subkostenplaatsen")
         .acting_as(&pen)
         .with_session(session(a))
-        .json(&json!({ "on": true }))
+        .json(json!({ "on": true }))
         .await
         .assert_redirect();
     app.post("/subkostenplaatsen")
@@ -504,7 +504,7 @@ async fn the_forms_add_change_and_remove_a_subkostenplaats(app: Application) -> 
     app.patch(&path)
         .acting_as(&pen)
         .with_session(session(a))
-        .json(&json!({ "name": "Borrel kerst", "number": 7, "active": false }))
+        .json(json!({ "name": "Borrel kerst", "number": 7, "active": false }))
         .await
         .assert_redirect();
     a.scope(async || {
@@ -519,7 +519,7 @@ async fn the_forms_add_change_and_remove_a_subkostenplaats(app: Application) -> 
     app.patch(&path)
         .acting_as(&pen)
         .with_session(session(a))
-        .json(&json!({ "number": 100 }))
+        .json(json!({ "number": 100 }))
         .await
         .assert_invalid(&["number"]);
     app.delete(&path)
@@ -527,15 +527,15 @@ async fn the_forms_add_change_and_remove_a_subkostenplaats(app: Application) -> 
         .with_session(session(a))
         .await
         .assert_invalid(&["subkostenplaats"]);
-    app.delete(&format!("/subkostenplaatsen/{}", gala_b.id))
+    app.delete(format!("/subkostenplaatsen/{}", gala_b.id))
         .acting_as(&pen)
         .with_session(session(a))
         .await
         .assert_not_found();
-    app.patch(&format!("/subkostenplaatsen/{}", gala_b.id))
+    app.patch(format!("/subkostenplaatsen/{}", gala_b.id))
         .acting_as(&pen)
         .with_session(session(a))
-        .json(&json!({ "name": "Overgenomen" }))
+        .json(json!({ "name": "Overgenomen" }))
         .await
         .assert_not_found();
     a.scope(async || {

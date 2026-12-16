@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { authenticator, invite, screenshot } from './invite';
