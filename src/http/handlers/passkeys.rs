@@ -7,9 +7,10 @@ use laravel::prelude::*;
 use webauthn_rs::prelude::{RegisterPublicKeyCredential, Webauthn};
 
 use crate::http::handlers::invitations::{ENROLMENT, Enrolment};
+use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
 use crate::http::middleware::SignedIn;
-use crate::models::{Passkey, PasskeyError, User};
+use crate::models::{Passkey, User};
 
 /// Stores the first passkey of an invited user, signs the user in and shows the recovery codes.
 ///
@@ -20,9 +21,8 @@ pub async fn store(
     session: Session,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let answer: RegisterPublicKeyCredential =
-        serde_json::from_value(request.json::<serde_json::Value>()?).map_err(|_| PasskeyError::Refused)?;
-    let Some(enrolment) = session.pull::<Enrolment>(ENROLMENT) else {
+    let enrolment = session.pull::<Enrolment>(ENROLMENT);
+    let (Some(answer), Some(enrolment)) = (answer::<RegisterPublicKeyCredential>(&request), enrolment) else {
         laravel::validation::invalid!(credential => "passkey");
     };
     let enrolled = enrolment

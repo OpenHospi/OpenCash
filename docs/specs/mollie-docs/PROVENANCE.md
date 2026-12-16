@@ -11,7 +11,7 @@ Fetched verbatim by `scripts/vendor/mollie-api.sh` into the git-ignored
   index lists); each page carries an `updatedAt` front-matter stamp
 - Pin: the cache tree digest below; the pages have no immutable URL, so the
   script refuses a fetch whose bytes moved
-- Fetched: 2026-12-14
+- Fetched: 2026-12-16
 - Mode: cache
 - Cache tree digest (sha256 over the sorted per-file `sha256  path`
   listing of `.vendor-cache/mollie-docs/`): `a9266c97c9ac0b048abc82451402d3a18932945caaf2afcb38942c547990b623`

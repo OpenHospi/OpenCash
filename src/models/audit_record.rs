@@ -31,6 +31,8 @@ pub enum AuditAction {
     BoekjaarReopened,
     /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.
     BoekjaarVastgesteld,
+    /// The penningmeester set a row of the btw aangifteschema; the subject is the vereniging.
+    AangifteschemaChanged,
     /// An account was added to the chart; the subject is the account.
     AccountAdded,
     /// An account was renamed, renumbered, moved, linked, enabled or disabled; the subject is the

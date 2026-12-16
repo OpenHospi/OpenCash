@@ -13,6 +13,7 @@ mod language;
 mod mail;
 mod mailables;
 mod roles;
+mod sentry;
 mod sign_in;
 mod tls;
 mod verenigingen;

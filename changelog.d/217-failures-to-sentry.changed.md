@@ -1,0 +1,1 @@
+- Every server failure, not only a panic, reaches Sentry, with its error type, status and stack frames only; the error message stays out because it can hold bookkeeping or personal data.
