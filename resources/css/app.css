@@ -23,7 +23,7 @@
  * error is told by its icon and words, in the text colour. Coral stays a fill.
  */
 :root {
-    --background: var(--oc-ground);
+    --background: var(--oc-surface);
     --foreground: var(--oc-text);
     --card: var(--oc-surface);
     --card-foreground: var(--oc-text);
@@ -56,16 +56,35 @@
     --chart-3: var(--oc-text);
     --chart-4: color-mix(in oklab, var(--oc-primary) 50%, transparent);
     --chart-5: color-mix(in oklab, var(--oc-accent) 50%, transparent);
-    /* The hover of a row, card or item that opens a page: the primary at low strength. */
-    --hover: color-mix(in oklab, var(--oc-primary) 12%, transparent);
 }
 
-/* The dark sidebar keeps the lighter surface, its active item the ground. */
+/*
+ * Dark mode swaps the two grounds: the page and its cards sit on the dark ground, and muted,
+ * accent and secondary (shadcn's hover and selected surfaces) on the lighter surface. The sidebar
+ * keeps the lighter surface, its active item the ground.
+ */
 @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme='light']) {
+        --background: var(--oc-ground);
+        --card: var(--oc-ground);
+        --popover: var(--oc-ground);
+        --secondary: var(--oc-surface);
+        --muted: var(--oc-surface);
+        --accent: var(--oc-surface);
         --sidebar: var(--oc-surface);
         --sidebar-accent: var(--oc-ground);
     }
+}
+
+[data-theme='dark'] {
+    --background: var(--oc-ground);
+    --card: var(--oc-ground);
+    --popover: var(--oc-ground);
+    --secondary: var(--oc-surface);
+    --muted: var(--oc-surface);
+    --accent: var(--oc-surface);
+    --sidebar: var(--oc-surface);
+    --sidebar-accent: var(--oc-ground);
 }
 
 @theme inline {
@@ -126,41 +145,4 @@
     [role='button']:not(:disabled) {
         cursor: pointer;
     }
-}
-
-/*
- * A table row or a card with a stretched link (`data-stretched="row"` or `"card"`) opens on a click
- * anywhere, while the link stays the one element a keyboard or screen reader meets. These rules sit
- * outside the layers so they win over the components' own hover utilities.
- */
-[data-stretched]::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-}
-
-:is([data-slot='table-row']:has([data-stretched='row']), [data-slot='card']:has([data-stretched='card'])) {
-    position: relative;
-    cursor: pointer;
-
-    &:hover {
-        background-color: var(--hover);
-    }
-
-    &:has([data-stretched]:focus-visible) {
-        outline: 2px solid var(--ring);
-        outline-offset: -2px;
-    }
-
-    &
-        :is(a, button, input, select, textarea, [role='button'], [role='switch'], [role='checkbox']):not(
-            [data-stretched]
-        ) {
-        position: relative;
-        z-index: 1;
-    }
-}
-
-a[data-slot='item']:hover {
-    background-color: var(--hover);
 }

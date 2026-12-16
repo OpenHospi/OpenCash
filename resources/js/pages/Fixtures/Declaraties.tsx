@@ -101,7 +101,6 @@ export default function Declaraties({ commissies, declaraties }: { commissies: s
                                     <TableCell className="tabular-nums">{format.date(declaratie.date)}</TableCell>
                                     <TableCell className="whitespace-normal">
                                         <Link
-                                            data-stretched="row"
                                             href={declaratie.href}
                                             className="underline-offset-4 hover:underline"
                                             aria-label={t.declaraties.open(declaratie.description)}

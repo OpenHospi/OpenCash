@@ -18,8 +18,10 @@ interface Props {
     defaultCents?: number;
     /** Hears every change of the amount, in cents, or null while the text is no amount. */
     onCents?: (cents: number | null) => void;
-    /** Keeps the label for screen readers only, as in a table cell under a column header. */
-    hideLabel?: boolean;
+    /** Classes for the label, such as `sr-only` under a column header that names the field. */
+    labelClassName?: string;
+    /** The ids of the elements that name the field, such as its column header and its line. */
+    labelledBy?: string;
     required?: boolean;
 }
 
@@ -29,7 +31,16 @@ interface Props {
  * Base UI Number Field holds a float and submits euros, which misreads Dutch "12.50" as 1250 and
  * rounds "1,005" without a word, so the text is read by {@link parseCents} instead.
  */
-export function AmountInput({ name, label, error, defaultCents, onCents, hideLabel, required = true }: Props) {
+export function AmountInput({
+    name,
+    label,
+    error,
+    defaultCents,
+    onCents,
+    labelClassName,
+    labelledBy,
+    required = true,
+}: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
     const id = useId();
@@ -44,7 +55,7 @@ export function AmountInput({ name, label, error, defaultCents, onCents, hideLab
 
     return (
         <Field data-invalid={message ? true : undefined}>
-            <FieldLabel htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
+            <FieldLabel htmlFor={id} className={labelClassName}>
                 {label}
             </FieldLabel>
             <InputGroup>
@@ -68,6 +79,7 @@ export function AmountInput({ name, label, error, defaultCents, onCents, hideLab
                             setText(euros.format(cents / 100));
                         }
                     }}
+                    aria-labelledby={labelledBy}
                     aria-invalid={message ? true : undefined}
                     aria-describedby={message ? `${id}-error` : undefined}
                     className="text-right tabular-nums"

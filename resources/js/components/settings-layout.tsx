@@ -22,15 +22,16 @@ interface Props {
 }
 
 // The settings layout of shadcn/ui's forms example: the sections in a side nav, the current one
-// with its title over a separator. On a phone the side nav becomes a row that scrolls on its own.
+// with its title over a separator. On a phone the nav sits above the content and scrolls sideways.
 export function SettingsLayout({ title, crumbs, sections, current, action, children }: Props) {
     const t = useMessages();
     const section = sections.find((item) => item.href === current);
 
     return (
         <Page title={title} crumbs={crumbs}>
+            <Separator />
             <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
-                <aside className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:w-1/5 lg:px-0">
+                <aside className="-mx-4 overflow-x-auto px-4 lg:w-1/5 lg:px-0">
                     <nav aria-label={t.settings.sectionsLabel} className="flex gap-2 lg:flex-col lg:gap-1">
                         {sections.map((item) => (
                             <Link
@@ -39,7 +40,9 @@ export function SettingsLayout({ title, crumbs, sections, current, action, child
                                 aria-current={item.href === current ? 'page' : undefined}
                                 className={cn(
                                     buttonVariants({ variant: 'ghost' }),
-                                    item.href === current && 'bg-muted',
+                                    item.href === current
+                                        ? 'bg-muted hover:bg-muted'
+                                        : 'hover:bg-transparent hover:underline',
                                     'shrink-0 justify-start',
                                 )}
                             >
@@ -48,7 +51,7 @@ export function SettingsLayout({ title, crumbs, sections, current, action, child
                         ))}
                     </nav>
                 </aside>
-                <div className="flex min-w-0 flex-1 flex-col gap-6 lg:max-w-3xl">
+                <div className="flex min-w-0 flex-1 flex-col gap-6 lg:max-w-2xl">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <h2 className="text-lg font-medium">{section?.label}</h2>
                         {action}

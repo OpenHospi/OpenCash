@@ -86,7 +86,7 @@ export default function Beginbalans({
                                         <AmountInput
                                             name={`saldo[${row.number}]`}
                                             label={`${b.start} ${row.number} ${row.name}`}
-                                            hideLabel
+                                            labelClassName="sr-only"
                                             defaultCents={row.cents}
                                         />
                                     </TableCell>

@@ -156,7 +156,6 @@ export default function Boekingen({ canBook, boekjaren, search, hideCorrected, e
                                         >
                                             <TableCell className="font-medium tabular-nums">
                                                 <Link
-                                                    data-stretched="row"
                                                     href={`/_fixtures/boekingen/${entry.number}`}
                                                     className="underline-offset-4 hover:underline"
                                                     aria-label={t.rekening.openEntry(entry.number)}

@@ -37,8 +37,10 @@ interface Props {
     error?: string;
     /** The number of the account the field starts with. */
     defaultNumber?: string;
-    /** Keeps the label for screen readers only, as in a table cell under a column header. */
-    hideLabel?: boolean;
+    /** Classes for the label, such as `sr-only` under a column header that names the field. */
+    labelClassName?: string;
+    /** The ids of the elements that name the field, such as its column header and its line. */
+    labelledBy?: string;
     /** Hears the chosen account, or null when the field is cleared. */
     onAccount?: (account: Account | null) => void;
 }
@@ -51,7 +53,16 @@ interface Props {
  * focusable (axe `aria-hidden-focus`); Tab still moves on to the next field. The input carries its
  * label itself as well, since the open list hides the visible one.
  */
-export function AccountSearch({ name, label, accounts, error, defaultNumber, hideLabel, onAccount }: Props) {
+export function AccountSearch({
+    name,
+    label,
+    accounts,
+    error,
+    defaultNumber,
+    labelClassName,
+    labelledBy,
+    onAccount,
+}: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
     const id = useId();
@@ -66,7 +77,7 @@ export function AccountSearch({ name, label, accounts, error, defaultNumber, hid
 
     return (
         <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
+            <FieldLabel htmlFor={id} className={labelClassName}>
                 {label}
             </FieldLabel>
             <Combobox
@@ -89,7 +100,8 @@ export function AccountSearch({ name, label, accounts, error, defaultNumber, hid
             >
                 <ComboboxInput
                     id={id}
-                    aria-label={label}
+                    aria-label={labelledBy ? undefined : label}
+                    aria-labelledby={labelledBy}
                     aria-invalid={error ? true : undefined}
                     placeholder={t.account.placeholder}
                     showClear

@@ -787,6 +787,7 @@ const nl = {
         endAll: 'Overal uitloggen',
     },
     home: {
+        openFigure: (label: string) => `${label} openen`,
         welcome: (name: string) => `Welkom, ${name}.`,
         signedIn: 'Je bent ingelogd. Het overzicht van je boekhouding komt hier.',
         money: 'Saldo bank en kas',

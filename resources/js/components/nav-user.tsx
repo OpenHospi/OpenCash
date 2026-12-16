@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LanguagesIcon, LogOutIcon, MonitorSmartphoneIcon, UserRoundCogIcon } from 'lucide-react';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -23,6 +23,8 @@ import { useMessages } from '@/lang';
 export function NavUser({ user, account }: { user: { name: string; email: string }; account: string | null }) {
     const t = useMessages();
     const { isMobile } = useSidebar();
+    const path = usePage().url.split('?')[0];
+    const onAccount = account !== null && (path === account || path.startsWith(`${account}/`));
     const initials = user.name
         .split(/\s+/)
         .map((word) => word.charAt(0))
@@ -45,7 +47,9 @@ export function NavUser({ user, account }: { user: { name: string; email: string
         <SidebarMenu>
             <SidebarMenuItem>
                 <DropdownMenu>
-                    <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}>
+                    <DropdownMenuTrigger
+                        render={<SidebarMenuButton size="lg" isActive={onAccount} className="aria-expanded:bg-muted" />}
+                    >
                         {person}
                         <ChevronsUpDownIcon className="ml-auto size-4" />
                     </DropdownMenuTrigger>

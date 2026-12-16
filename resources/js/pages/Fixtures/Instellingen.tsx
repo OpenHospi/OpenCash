@@ -384,7 +384,6 @@ function Rekeningschema({ accounts }: RekeningschemaData) {
                                 <TableCell className="tabular-nums">{account.number}</TableCell>
                                 <TableCell className="whitespace-normal">
                                     <Link
-                                        data-stretched="row"
                                         href={`/_fixtures/rekening?nummer=${account.number}`}
                                         className="underline-offset-4 hover:underline"
                                     >

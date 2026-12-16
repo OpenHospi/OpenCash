@@ -3,7 +3,7 @@
 
 import { Link } from '@inertiajs/react';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, PlusIcon, Trash2Icon, Undo2Icon, UploadIcon } from 'lucide-react';
-import { type DragEvent, type KeyboardEvent, useId, useRef, useState } from 'react';
+import { type DragEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
 import { AmountInput } from '@/components/AmountInput';
@@ -175,6 +175,8 @@ function SimpleSelect({
     defaultValue,
     name,
     onValue,
+    labelClassName,
+    labelledBy,
 }: {
     id: string;
     label: string;
@@ -182,17 +184,21 @@ function SimpleSelect({
     defaultValue?: string;
     name: string;
     onValue?: (value: string) => void;
+    labelClassName?: string;
+    labelledBy?: string;
 }) {
     return (
         <Field>
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id} className={labelClassName}>
+                {label}
+            </FieldLabel>
             <Select
                 name={name}
                 defaultValue={defaultValue ?? items[0]?.value}
                 items={items}
                 onValueChange={(value: string | null) => value !== null && onValue?.(value)}
             >
-                <SelectTrigger id={id} className="w-full">
+                <SelectTrigger id={id} aria-labelledby={labelledBy} className="w-full">
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -228,7 +234,7 @@ function DocumentField({ current }: { current?: string }) {
             <label
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={onDrop}
-                className="relative flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-input px-4 py-6 text-center transition-colors hover:bg-(--hover) has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                className="flex flex-col items-center gap-1 rounded-lg border border-dashed border-input px-4 py-6 text-center transition-colors hover:bg-muted has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
             >
                 <input
                     ref={input}
@@ -324,103 +330,196 @@ function Lines({
         );
     };
     const commissieItems = commissies.map((name) => ({ value: name, label: name }));
+    const amountLabel = btw ? n.amountIncl : t.common.amount;
+    const columns = btw
+        ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_8rem_10rem_2rem]'
+        : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_10rem_2rem]';
     const btwItems = (Object.keys(n.btwCodes) as BtwCode[]).map((code) => ({ value: code, label: n.btwCodes[code] }));
 
     return (
-        <fieldset className="@container flex flex-col gap-4">
+        <fieldset className="@container flex flex-col gap-4 @3xl:gap-2">
             <legend className="sr-only">{n.lines}</legend>
-            {rows.map((row, index) => (
-                <fieldset
-                    key={row.key}
-                    id={`${id}-line-${row.key}`}
-                    className={cn(
-                        'grid grid-cols-1 gap-3',
-                        btw
-                            ? '@md:grid-cols-[minmax(0,1fr)_6rem_9rem] @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_10rem]'
-                            : '@md:grid-cols-[minmax(0,1fr)_10rem] @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_10rem]',
-                        rows.length > 1 && 'border-t pt-4 first-of-type:border-t-0 first-of-type:pt-0',
-                    )}
-                >
-                    <legend className="sr-only">{n.line(index + 1)}</legend>
-                    {rows.length > 1 && (
-                        <div className="col-span-full flex items-center justify-between">
-                            <span aria-hidden className="text-sm font-medium text-muted-foreground">
-                                {n.line(index + 1)}
-                            </span>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={n.removeLine(index + 1)}
-                                onClick={() => setRows((current) => current.filter((other) => other.key !== row.key))}
-                            >
-                                <Trash2Icon />
-                            </Button>
-                        </div>
-                    )}
-                    <div className="@md:col-span-full @3xl:col-span-1">
+            <LineHeader
+                id={id}
+                columns={columns}
+                headers={[
+                    { key: 'category', label: n.category },
+                    { key: 'commissie', label: t.common.commissie },
+                    ...(btw ? [{ key: 'btw', label: n.btw }] : []),
+                    { key: 'amount', label: amountLabel, end: true },
+                ]}
+            />
+            {rows.map((row, index) => {
+                const rowId = `${id}-line-${row.key}`;
+                const named = (column: string) => `${id}-${column} ${rowId}-name`;
+                return (
+                    <LineRow
+                        key={row.key}
+                        id={rowId}
+                        number={index + 1}
+                        columns={columns}
+                        onRemove={
+                            rows.length > 1
+                                ? () => setRows((current) => current.filter((other) => other.key !== row.key))
+                                : undefined
+                        }
+                    >
                         <AccountSearch
                             name={`lines[${index}][account]`}
                             label={n.category}
+                            labelClassName="@3xl:sr-only"
+                            labelledBy={named('category')}
                             accounts={categories}
                             defaultNumber={row.account || undefined}
                             onAccount={(account) => update(row.key, { account: account?.number ?? '' })}
                         />
-                    </div>
-                    <SimpleSelect
-                        id={`${id}-commissie-${row.key}`}
-                        name={`lines[${index}][commissie]`}
-                        label={t.common.commissie}
-                        items={commissieItems}
-                        defaultValue={row.commissie}
-                        onValue={(commissie) => update(row.key, { commissie })}
-                    />
-                    {btw && (
                         <SimpleSelect
-                            id={`${id}-btw-${row.key}`}
-                            name={`lines[${index}][btw]`}
-                            label={n.btw}
-                            items={btwItems}
-                            defaultValue={row.btw}
+                            id={`${id}-commissie-${row.key}`}
+                            name={`lines[${index}][commissie]`}
+                            label={t.common.commissie}
+                            labelClassName="@3xl:sr-only"
+                            labelledBy={named('commissie')}
+                            items={commissieItems}
+                            defaultValue={row.commissie}
+                            onValue={(commissie) => update(row.key, { commissie })}
                         />
+                        {btw && (
+                            <SimpleSelect
+                                id={`${id}-btw-${row.key}`}
+                                name={`lines[${index}][btw]`}
+                                label={n.btw}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('btw')}
+                                items={btwItems}
+                                defaultValue={row.btw}
+                            />
+                        )}
+                        <AmountInput
+                            name={`lines[${index}][cents]`}
+                            label={amountLabel}
+                            labelClassName="@3xl:sr-only"
+                            labelledBy={named('amount')}
+                            defaultCents={row.cents ?? undefined}
+                            onCents={(cents) => update(row.key, { cents })}
+                        />
+                    </LineRow>
+                );
+            })}
+            <LineFooter columns={columns} addLine={addLine}>
+                <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right tabular-nums">
+                    <dt className="text-muted-foreground">{n.total}</dt>
+                    <dd className="font-semibold">{money(total)}</dd>
+                    {document && (
+                        <>
+                            <dt className="text-muted-foreground">{n.documentTotal}</dt>
+                            <dd>{money(document.cents)}</dd>
+                        </>
                     )}
-                    <AmountInput
-                        name={`lines[${index}][cents]`}
-                        label={btw ? n.amountIncl : t.common.amount}
-                        defaultCents={row.cents ?? undefined}
-                        onCents={(cents) => update(row.key, { cents })}
-                    />
-                </fieldset>
+                </dl>
+                {document && (
+                    <p aria-live="polite" className="flex items-center gap-2 text-sm font-medium">
+                        {difference === 0 ? (
+                            <CircleCheckIcon aria-hidden className="size-4 text-primary" />
+                        ) : (
+                            <CircleAlertIcon aria-hidden className="size-4" />
+                        )}
+                        {difference === 0 ? n.documentMatches : n.documentDiffers(money(Math.abs(difference)))}
+                    </p>
+                )}
+            </LineFooter>
+        </fieldset>
+    );
+}
+
+/** The column headers of the lines, shown once above them when the form has the width for rows. */
+function LineHeader({
+    id,
+    columns,
+    headers,
+}: {
+    id: string;
+    columns: string;
+    headers: { key: string; label: string; end?: boolean }[];
+}) {
+    return (
+        <div aria-hidden className={cn('hidden gap-3 text-sm font-medium @3xl:grid', columns)}>
+            <span />
+            {headers.map((header) => (
+                <span key={header.key} id={`${id}-${header.key}`} className={cn(header.end && 'text-right')}>
+                    {header.label}
+                </span>
             ))}
-            <div className="flex flex-wrap items-start justify-between gap-4 border-t pt-4">
+        </div>
+    );
+}
+
+/**
+ * One line: a row under the column headers when the form has the width, otherwise a stack of
+ * labelled fields under the line's number. Each field is named by its column and the line.
+ */
+function LineRow({
+    id,
+    number,
+    columns,
+    onRemove,
+    children,
+}: {
+    id: string;
+    number: number;
+    columns: string;
+    onRemove?: () => void;
+    children: ReactNode;
+}) {
+    const n = useMessages().newBooking;
+    return (
+        <fieldset
+            id={id}
+            className={cn(
+                'grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-t pt-4 *:data-[slot=field]:col-span-full first-of-type:border-t-0 first-of-type:pt-0 @3xl:items-start @3xl:border-t-0 @3xl:pt-0 @3xl:*:data-[slot=field]:col-span-1',
+                columns,
+            )}
+        >
+            <legend className="sr-only">{n.line(number)}</legend>
+            <span id={`${id}-name`} hidden>
+                {n.line(number)}
+            </span>
+            <span
+                aria-hidden
+                className="row-start-1 self-center text-sm font-medium text-muted-foreground tabular-nums @3xl:row-start-auto @3xl:h-9 @3xl:leading-9"
+            >
+                {number}
+            </span>
+            {children}
+            <div className="col-start-2 row-start-1 @3xl:col-start-auto @3xl:row-start-auto">
+                {onRemove && (
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        size="icon-sm"
+                        aria-label={n.removeLine(number)}
+                        onClick={onRemove}
+                    >
+                        <Trash2Icon />
+                    </Button>
+                )}
+            </div>
+        </fieldset>
+    );
+}
+
+/** "Regel toevoegen" under the lines, and the totals under the amount column. */
+function LineFooter({ columns, addLine, children }: { columns: string; addLine: () => void; children: ReactNode }) {
+    const n = useMessages().newBooking;
+    return (
+        <div className={cn('grid grid-cols-1 gap-4 border-t pt-4', columns)}>
+            <div className="@3xl:col-start-2 @3xl:col-end-[-2]">
                 <Button type="button" variant="outline" onClick={addLine}>
                     <PlusIcon data-icon="inline-start" />
                     {n.addLine}
                 </Button>
-                <div className="flex flex-col items-end gap-2">
-                    <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right tabular-nums">
-                        <dt className="text-muted-foreground">{n.total}</dt>
-                        <dd className="font-semibold">{money(total)}</dd>
-                        {document && (
-                            <>
-                                <dt className="text-muted-foreground">{n.documentTotal}</dt>
-                                <dd>{money(document.cents)}</dd>
-                            </>
-                        )}
-                    </dl>
-                    {document && (
-                        <p aria-live="polite" className="flex items-center gap-2 text-sm font-medium">
-                            {difference === 0 ? (
-                                <CircleCheckIcon aria-hidden className="size-4 text-primary" />
-                            ) : (
-                                <CircleAlertIcon aria-hidden className="size-4" />
-                            )}
-                            {difference === 0 ? n.documentMatches : n.documentDiffers(money(Math.abs(difference)))}
-                        </p>
-                    )}
-                </div>
             </div>
-        </fieldset>
+            <div className="flex flex-col items-end gap-2 @3xl:col-start-2 @3xl:col-end-[-2]">{children}</div>
+        </div>
     );
 }
 
@@ -474,6 +573,8 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
     const difference = rows.reduce((sum, row) => sum + row.debit - row.credit, 0);
     const balanced = difference === 0 && rows.some((row) => row.debit > 0);
     const error = errors.date && validationMessage(t, errors.date);
+    const commissieItems = commissies.map((name) => ({ value: name, label: name }));
+    const columns = '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_9rem_9rem_2rem]';
 
     const update = (key: number, change: Partial<Row>) =>
         setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
@@ -516,77 +617,62 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
                     </Field>
                 </div>
             </FieldGroup>
-            <fieldset className="@container flex flex-col gap-4" onKeyDown={onAmountKey}>
+            <fieldset className="@container flex flex-col gap-4 @3xl:gap-2" onKeyDown={onAmountKey}>
                 <legend className="sr-only">{n.lines}</legend>
+                <LineHeader
+                    id={tableId}
+                    columns={columns}
+                    headers={[
+                        { key: 'account', label: n.account },
+                        { key: 'commissie', label: t.common.commissie },
+                        { key: 'debit', label: n.debit, end: true },
+                        { key: 'credit', label: n.credit, end: true },
+                    ]}
+                />
                 {rows.map((row, index) => {
-                    const label = (field: string) => `${n.line(index + 1)}: ${field}`;
+                    const rowId = `${tableId}-account-${row.key}`;
+                    const named = (column: string) => `${tableId}-${column} ${rowId}-name`;
                     return (
-                        <fieldset
+                        <LineRow
                             key={row.key}
-                            id={`${tableId}-account-${row.key}`}
-                            className="grid grid-cols-2 gap-3 border-t pt-4 first-of-type:border-t-0 first-of-type:pt-0 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_9rem_9rem]"
+                            id={rowId}
+                            number={index + 1}
+                            columns={columns}
+                            onRemove={
+                                rows.length > 2
+                                    ? () => setRows((current) => current.filter((other) => other.key !== row.key))
+                                    : undefined
+                            }
                         >
-                            <legend className="sr-only">{n.line(index + 1)}</legend>
-                            <div className="col-span-full flex items-center justify-between">
-                                <span aria-hidden className="text-sm font-medium text-muted-foreground">
-                                    {n.line(index + 1)}
-                                </span>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    disabled={rows.length <= 2}
-                                    aria-label={n.removeLine(index + 1)}
-                                    onClick={() =>
-                                        setRows((current) => current.filter((other) => other.key !== row.key))
-                                    }
-                                >
-                                    <Trash2Icon />
-                                </Button>
-                            </div>
-                            <div className="col-span-full @3xl:col-span-1">
-                                <AccountSearch
-                                    name={`lines[${index}][account]`}
-                                    label={n.account}
-                                    accounts={accounts}
-                                    defaultNumber={row.account}
-                                    onAccount={(account) =>
-                                        update(row.key, { account: account?.number ?? '', kind: account?.kind })
-                                    }
+                            <AccountSearch
+                                name={`lines[${index}][account]`}
+                                label={n.account}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('account')}
+                                accounts={accounts}
+                                defaultNumber={row.account}
+                                onAccount={(account) =>
+                                    update(row.key, { account: account?.number ?? '', kind: account?.kind })
+                                }
+                            />
+                            {row.kind === 'baten' || row.kind === 'lasten' ? (
+                                <SimpleSelect
+                                    id={`${tableId}-commissie-${row.key}`}
+                                    name={`lines[${index}][commissie]`}
+                                    label={t.common.commissie}
+                                    labelClassName="@3xl:sr-only"
+                                    labelledBy={named('commissie')}
+                                    items={commissieItems}
+                                    defaultValue={row.commissie ?? commissies[0]}
                                 />
-                            </div>
-                            <div className="col-span-full @3xl:col-span-1">
-                                {(row.kind === 'baten' || row.kind === 'lasten') && (
-                                    <Field>
-                                        <FieldLabel htmlFor={`${tableId}-commissie-${row.key}`}>
-                                            {t.common.commissie}
-                                        </FieldLabel>
-                                        <Select
-                                            name={`lines[${index}][commissie]`}
-                                            defaultValue={row.commissie ?? commissies[0]}
-                                            items={commissies.map((c) => ({ value: c, label: c }))}
-                                        >
-                                            <SelectTrigger
-                                                id={`${tableId}-commissie-${row.key}`}
-                                                className="w-full"
-                                                aria-label={label(t.common.commissie)}
-                                            >
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {commissies.map((name) => (
-                                                    <SelectItem key={name} value={name}>
-                                                        {name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </Field>
-                                )}
-                            </div>
+                            ) : (
+                                <span className="hidden @3xl:block" />
+                            )}
                             <AmountInput
                                 name={`lines[${index}][debit]`}
                                 label={n.debit}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('debit')}
                                 required={false}
                                 defaultCents={row.debit || undefined}
                                 onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
@@ -594,34 +680,32 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
                             <AmountInput
                                 name={`lines[${index}][credit]`}
                                 label={n.credit}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('credit')}
                                 required={false}
                                 defaultCents={row.credit || undefined}
                                 onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
                             />
-                        </fieldset>
+                        </LineRow>
                     );
                 })}
+                <LineFooter columns={columns} addLine={addLine}>
+                    <p
+                        aria-live="polite"
+                        className={cn(
+                            'flex items-center gap-2 font-medium tabular-nums',
+                            !balanced && 'text-muted-foreground',
+                        )}
+                    >
+                        {balanced ? (
+                            <CircleCheckIcon aria-hidden className="size-4 text-primary" />
+                        ) : (
+                            <CircleAlertIcon aria-hidden className="size-4" />
+                        )}
+                        {balanced ? n.balanced : n.differenceOf(money(Math.abs(difference)))}
+                    </p>
+                </LineFooter>
             </fieldset>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <Button type="button" variant="outline" onClick={addLine}>
-                    <PlusIcon data-icon="inline-start" />
-                    {n.addLine}
-                </Button>
-                <p
-                    aria-live="polite"
-                    className={cn(
-                        'flex items-center gap-2 font-medium tabular-nums',
-                        !balanced && 'text-muted-foreground',
-                    )}
-                >
-                    {balanced ? (
-                        <CircleCheckIcon className="size-4 text-primary" />
-                    ) : (
-                        <CircleAlertIcon className="size-4" />
-                    )}
-                    {balanced ? n.balanced : n.differenceOf(money(Math.abs(difference)))}
-                </p>
-            </div>
             <Actions correcting={false} disabled={!balanced} />
             {concept && <input type="hidden" name="concept" value={concept.id} />}
         </div>

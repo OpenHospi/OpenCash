@@ -183,7 +183,6 @@ export default function Documenten({
                                         </TableCell>
                                         <TableCell>
                                             <Link
-                                                data-stretched="row"
                                                 href={`/_fixtures/boekingen/${document.entry}`}
                                                 className="underline-offset-4 hover:underline tabular-nums"
                                             >

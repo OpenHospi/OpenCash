@@ -138,7 +138,7 @@ function ReportBody(props: Props) {
                 {lines.map((line) => (
                     <TableRow key={line.number}>
                         <TableHead scope="row" className="font-normal whitespace-normal">
-                            <AccountLink number={line.number} name={line.name} row />
+                            <AccountLink number={line.number} name={line.name} />
                         </TableHead>
                         <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
                         <TableCell className="text-right text-muted-foreground tabular-nums">
@@ -175,7 +175,7 @@ function ReportBody(props: Props) {
                 {lines.map((line) => (
                     <TableRow key={line.number}>
                         <TableHead scope="row" className="font-normal whitespace-normal">
-                            <AccountLink number={line.number} name={line.name} row />
+                            <AccountLink number={line.number} name={line.name} />
                         </TableHead>
                         <TableCell className="text-right text-muted-foreground tabular-nums">
                             {money(line.budget)}
@@ -242,7 +242,7 @@ function ReportBody(props: Props) {
                                     {props.data.rows.map((row) => (
                                         <TableRow key={row.number}>
                                             <TableHead scope="row" className="font-normal whitespace-normal">
-                                                <AccountLink number={row.number} name={row.name} row />
+                                                <AccountLink number={row.number} name={row.name} />
                                             </TableHead>
                                             <TableCell className="hidden sm:table-cell">
                                                 <KindBadge kind={row.kind} />

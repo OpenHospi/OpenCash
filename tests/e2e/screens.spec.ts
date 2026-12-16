@@ -62,19 +62,15 @@ test('only the penningmeester gets the review actions of a waiting declaratie', 
     await expect(page.getByRole('button', { name: 'Goedkeuren' })).toHaveCount(0);
 });
 
-test('a declaratie row opens its page from anywhere on the row', async ({ page }) => {
+test('a declaratie opens its page from its row', async ({ page }) => {
     await page.goto('/_fixtures/declaraties');
-    const row = page.getByRole('row', { name: /Treinkaartje sponsorgesprek/ });
-    // The stretched link lies over the cell, so the click goes where a person clicks, not to the cell node.
-    const box = await row.getByRole('cell').last().boundingBox();
-    expect(box).not.toBeNull();
-    if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.getByRole('link', { name: 'Declaratie Treinkaartje sponsorgesprek openen' }).click();
     await expect(page).toHaveURL(/\/_fixtures\/declaraties\/17$/);
 });
 
 test('the receivable card opens the saldibalans of the debiteuren', async ({ page }) => {
     await page.goto('/_fixtures/home');
-    await page.getByRole('link', { name: 'Te ontvangen' }).click();
+    await page.getByRole('link', { name: 'Te ontvangen openen' }).click();
     await expect(page).toHaveURL(/saldibalans\?rekeningen=debiteuren$/);
     await expect(page.getByRole('link', { name: /Rekening 1200 Debiteuren openen/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Rekening 1100/ })).toHaveCount(0);

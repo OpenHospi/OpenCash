@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { AccountLink, KindBadge, type AccountKind } from '@/components/account-link';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Card,
     CardAction,
@@ -87,18 +87,22 @@ function Figure({
     href?: string;
     children?: ReactNode;
 }) {
+    const t = useMessages();
     return (
         <Card className="@container/card">
             <CardHeader>
-                <CardDescription>
-                    {href ? (
-                        <Link data-stretched="card" href={href} className="outline-none">
-                            {label}
+                <CardDescription>{label}</CardDescription>
+                {href && (
+                    <CardAction>
+                        <Link
+                            href={href}
+                            aria-label={t.home.openFigure(label)}
+                            className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                        >
+                            <ChevronRightIcon />
                         </Link>
-                    ) : (
-                        label
-                    )}
-                </CardDescription>
+                    </CardAction>
+                )}
                 <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{value}</CardTitle>
             </CardHeader>
             {children && <CardFooter className="flex-col items-start gap-2 text-sm">{children}</CardFooter>}
@@ -244,7 +248,6 @@ function Body({ view }: { view: View }) {
                                                 <TableCell className="tabular-nums">{date(entry.date)}</TableCell>
                                                 <TableCell className="whitespace-normal">
                                                     <Link
-                                                        data-stretched="row"
                                                         href={`/_fixtures/boekingen/${entry.number}`}
                                                         className="underline-offset-4 hover:underline"
                                                     >
@@ -320,7 +323,7 @@ function Body({ view }: { view: View }) {
                                     {view.saldibalans.rows.map((row) => (
                                         <TableRow key={row.number}>
                                             <TableHead scope="row" className="font-normal whitespace-normal">
-                                                <AccountLink number={row.number} name={row.name} row />
+                                                <AccountLink number={row.number} name={row.name} />
                                             </TableHead>
                                             <TableCell className="hidden sm:table-cell">
                                                 <KindBadge kind={row.kind} />

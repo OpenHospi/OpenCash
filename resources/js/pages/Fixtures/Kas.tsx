@@ -139,7 +139,6 @@ export default function Kas({
                                         <TableCell className="tabular-nums">
                                             {count.entry ? (
                                                 <Link
-                                                    data-stretched="row"
                                                     href={`/_fixtures/boekingen/${count.entry}`}
                                                     className="underline-offset-4 hover:underline"
                                                 >

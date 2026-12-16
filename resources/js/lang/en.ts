@@ -788,6 +788,7 @@ const en: Messages = {
         endAll: 'Sign out everywhere',
     },
     home: {
+        openFigure: (label: string) => `Open ${label}`,
         welcome: (name: string) => `Welcome, ${name}.`,
         signedIn: 'You are signed in. The overview of your books comes here.',
         money: 'Bank and cash balance',
