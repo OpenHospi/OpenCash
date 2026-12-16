@@ -3,8 +3,8 @@
 
 use app::encryption::{self, KeyError};
 use app::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, Grant, Length, ReopenedMail, ReopenedNotice, Role,
-    User, Vereniging, VerenigingId,
+    Aangifteperiode, Aangifteschema, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, Grant, Length,
+    ReopenedMail, ReopenedNotice, Role, User, Vereniging, VerenigingId,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -49,11 +49,11 @@ async fn boekjaren() -> laravel::Result<Vec<(Date, Date)>> {
         .collect())
 }
 
-/// Lists the btw-tijdvakken of a boekjaar as `first..last` days.
-async fn tijdvakken(starts_on: Date, ends_on: Date) -> laravel::Result<String> {
+/// Lists the btw tijdvakken of the current vereniging that overlap `from..=to`, as `first..last`.
+async fn tijdvakken(from: Date, to: Date) -> laravel::Result<String> {
     Ok(db::query!(
         "SELECT string_agg(lower(t) || '..' || (upper(t) - 1), ' ' ORDER BY t)
-         FROM btw_tijdvakken({starts_on}, {ends_on}) t"
+         FROM btw_tijdvakken({from}, {to}) t"
     )
     .scalar::<String>()
     .await?
@@ -84,9 +84,8 @@ async fn twelve_months_end_the_day_before_the_same_day_a_year_later(app: Applica
     for (start, end) in [
         (date(2027, 3, 1), date(2028, 2, 29)),
         (date(2028, 3, 1), date(2029, 2, 28)),
-        (date(2027, 2, 28), date(2028, 2, 27)),
-        (date(2028, 2, 29), date(2029, 2, 28)),
-        (date(2027, 1, 31), date(2028, 1, 30)),
+        (date(2027, 2, 1), date(2028, 1, 31)),
+        (date(2028, 2, 1), date(2029, 1, 31)),
     ] {
         let (id, _) = vereniging(&app, &[&start.to_string()]).await?;
         assert_eq!(id.scope(boekjaren).await?, [(start, end)], "{start}");
@@ -95,10 +94,45 @@ async fn twelve_months_end_the_day_before_the_same_day_a_year_later(app: Applica
     Ok(())
 }
 
+// NOTE: ODB OB aangifte rules 1029331 and 1029337: a btw tijdvak runs from the 1st to the last
+// day of a month, so a boekjaar holds whole months.
+#[laravel::test]
+async fn a_boekjaar_starts_on_the_first_of_a_month(app: Application) -> laravel::Result<()> {
+    for args in [
+        vec!["2027-02-28"],
+        vec!["2026-11-14", "--first-ends-on", "2027-08-31"],
+        vec!["2026-11-01", "--first-ends-on", "2027-08-15"],
+    ] {
+        let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test"];
+        command.extend_from_slice(&args);
+        app.command_args(command).await.assert_failed();
+    }
+
+    let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let short = a
+        .scope(async || {
+            Boekjaar::open_next(
+                &pen,
+                Length::Until {
+                    ends_on: date(2028, 5, 20),
+                    statuten_on: date(2028, 3, 3),
+                },
+            )
+            .await
+        })
+        .await;
+    assert!(
+        db::is_check_violation(&short.unwrap_err()),
+        "a transition year ends with a month"
+    );
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_new_vereniging_may_start_with_a_shorter_or_longer_year(app: Application) -> laravel::Result<()> {
     for (founded, end) in [
-        (date(2026, 11, 14), date(2027, 8, 31)),
+        (date(2026, 11, 1), date(2027, 8, 31)),
         (date(2026, 3, 1), date(2027, 8, 31)),
     ] {
         let (id, _) = vereniging(&app, &[&founded.to_string(), "--first-ends-on", &end.to_string()]).await?;
@@ -184,46 +218,142 @@ async fn the_database_refuses_a_boekjaar_out_of_line(app: Application) -> larave
 }
 
 // NOTE: Uitvoeringsregeling AWR 1994 art. 25 lid 1 and 2: calendar quarters, or boekjaarkwartalen
-// for a boekjaar of twelve months that is not the calendar year.
+// for a boekjaar of twelve months that is not the calendar year; no source cuts one at its end.
 #[laravel::test]
-async fn btw_tijdvakken_follow_the_boekjaar(_app: Application) -> laravel::Result<()> {
-    for (starts_on, ends_on, expected) in [
+async fn btw_tijdvakken_default_to_art_25_and_cross_the_boekjaar_end(app: Application) -> laravel::Result<()> {
+    for (args, expected) in [
         (
-            date(2027, 9, 1),
-            date(2028, 8, 31),
+            vec!["2027-09-01"],
             "2027-09-01..2027-11-30 2027-12-01..2028-02-29 2028-03-01..2028-05-31 2028-06-01..2028-08-31",
         ),
         (
-            date(2027, 1, 1),
-            date(2027, 12, 31),
+            vec!["2027-01-01"],
             "2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-09-30 2027-10-01..2027-12-31",
         ),
+        // A short first boekjaar: calendar quarters, the last one past its end.
         (
-            date(2027, 1, 31),
-            date(2028, 1, 30),
-            "2027-01-31..2027-04-30 2027-05-01..2027-07-30 2027-07-31..2027-10-30 2027-10-31..2028-01-30",
+            vec!["2026-11-01", "--first-ends-on", "2027-08-31"],
+            "2026-11-01..2026-12-31 2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-09-30",
         ),
+        // A long first boekjaar.
         (
-            date(2028, 2, 29),
-            date(2029, 2, 28),
-            "2028-02-29..2028-05-28 2028-05-29..2028-08-28 2028-08-29..2028-11-28 2028-11-29..2029-02-28",
-        ),
-        // A transition or first year: calendar quarters, cut at its ends.
-        (
-            date(2028, 9, 1),
-            date(2028, 12, 31),
-            "2028-09-01..2028-09-30 2028-10-01..2028-12-31",
-        ),
-        (
-            date(2026, 11, 14),
-            date(2027, 8, 31),
-            "2026-11-14..2026-12-31 2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-08-31",
+            vec!["2026-03-01", "--first-ends-on", "2027-08-31"],
+            "2026-03-01..2026-03-31 2026-04-01..2026-06-30 2026-07-01..2026-09-30 2026-10-01..2026-12-31 \
+             2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-09-30",
         ),
     ] {
-        assert_eq!(tijdvakken(starts_on, ends_on).await?, expected, "{starts_on}");
+        let (id, _) = vereniging(&app, &args).await?;
+        let found = id
+            .scope(async || {
+                let boekjaar = Boekjaar::query().first_or_fail().await?;
+                tijdvakken(boekjaar.starts_on, boekjaar.ends_on).await
+            })
+            .await?;
+        assert_eq!(found, expected, "{args:?}");
     }
 
     Ok(())
+}
+
+#[laravel::test]
+async fn a_schema_row_changes_the_tijdvakken_from_its_ingangsdatum(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2026-11-01", "--first-ends-on", "2027-08-31"]).await?;
+    let (b, _) = vereniging(&app, &["2026-11-01", "--first-ends-on", "2027-08-31"]).await?;
+
+    a.scope(async || {
+        Boekjaar::open_next(&pen, Length::TwelveMonths).await?;
+        // The aangiftebrief moves the vereniging to boekjaarkwartalen after calendar Q3.
+        Aangifteschema::set(&pen, date(2027, 10, 1), Aangifteperiode::Kwartaal, Some(9)).await?;
+        assert_eq!(
+            tijdvakken(date(2027, 9, 1), date(2028, 8, 31)).await?,
+            "2027-07-01..2027-09-30 2027-10-01..2027-11-30 2027-12-01..2028-02-29 \
+             2028-03-01..2028-05-31 2028-06-01..2028-08-31"
+        );
+        Aangifteschema::set(&pen, date(2028, 6, 1), Aangifteperiode::Maand, None).await?;
+        assert_eq!(
+            tijdvakken(date(2028, 3, 1), date(2028, 8, 31)).await?,
+            "2028-03-01..2028-05-31 2028-06-01..2028-06-30 2028-07-01..2028-07-31 2028-08-01..2028-08-31"
+        );
+        // A row set again on the same ingangsdatum replaces it.
+        Aangifteschema::set(&pen, date(2028, 6, 1), Aangifteperiode::Kwartaal, Some(3)).await?;
+        assert_eq!(
+            tijdvakken(date(2028, 6, 1), date(2028, 8, 31)).await?,
+            "2028-06-01..2028-08-31"
+        );
+        assert_eq!(Aangifteschema::query().count().await?, 3);
+        let audited = AuditRecord::query()
+            .filter(AuditRecord::action.eq(AuditAction::AangifteschemaChanged))
+            .filter(AuditRecord::actor_id.eq(Some(pen.id)))
+            .count()
+            .await?;
+        assert_eq!(audited, 3);
+
+        Ok(())
+    })
+    .await?;
+
+    let of_b = b
+        .scope(async || tijdvakken(date(2027, 7, 1), date(2027, 12, 31)).await)
+        .await?;
+    assert_eq!(
+        of_b, "2027-07-01..2027-09-30 2027-10-01..2027-12-31",
+        "another vereniging's schema is its own"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_database_refuses_a_schema_row_out_of_line(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
+
+    for (ingangsdatum, periode, eerste_maand) in [
+        (date(2027, 1, 15), Aangifteperiode::Kwartaal, Some(1)),
+        (date(2027, 1, 1), Aangifteperiode::Maand, Some(1)),
+        (date(2027, 1, 1), Aangifteperiode::Kwartaal, None),
+        (date(2027, 1, 1), Aangifteperiode::Kwartaal, Some(13)),
+        (date(2027, 1, 1), Aangifteperiode::Kwartaal, Some(0)),
+    ] {
+        let refused = a
+            .scope(async || Aangifteschema::set(&pen, ingangsdatum, periode, eerste_maand).await)
+            .await;
+        assert!(
+            db::is_check_violation(&refused.unwrap_err()),
+            "{ingangsdatum} {periode:?} {eerste_maand:?}"
+        );
+    }
+    assert_eq!(a.scope(async || Aangifteschema::query().count().await).await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_penningmeester_sets_the_aangifteschema(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let (_, pen_b) = vereniging(&app, &["2026-09-01"]).await?;
+
+    a.scope(async || {
+        for (name, grant) in [
+            ("bestuurslid", Grant::Bestuur),
+            (
+                "kas",
+                Grant::Kascommissie {
+                    appointed_on: date(2027, 10, 1),
+                },
+            ),
+            ("aspirant", Grant::AspirantPenningmeester),
+        ] {
+            let holder = member(&pen, name, grant).await?;
+            let refused = Aangifteschema::set(&holder, date(2027, 1, 1), Aangifteperiode::Maand, None).await;
+            assert_eq!(status(refused), 403, "{name}");
+        }
+        let refused = Aangifteschema::set(&pen_b, date(2027, 1, 1), Aangifteperiode::Maand, None).await;
+        assert_eq!(status(refused), 403, "another vereniging's penningmeester");
+        assert_eq!(Aangifteschema::query().count().await?, 1);
+
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]

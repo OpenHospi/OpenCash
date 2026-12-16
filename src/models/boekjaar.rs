@@ -4,7 +4,7 @@
 use laravel::auth::{Authorizable, policy};
 use laravel::db;
 use laravel::mail::{self, Mailable};
-use laravel::model::{model, update};
+use laravel::model::{model, row, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
@@ -66,7 +66,10 @@ impl Boekjaar {
     /// Returns the database's error, such as a check violation when the vereniging has a
     /// boekjaar already.
     pub async fn open_first(starts_on: Date, length: Length) -> laravel::Result<Self> {
-        Self::open(Some(starts_on), length).await
+        let boekjaar = Self::open(Some(starts_on), length).await?;
+        Aangifteschema::open_default(boekjaar.id).await?;
+
+        Ok(boekjaar)
     }
 
     /// Opens the boekjaar after the last one.
@@ -89,7 +92,7 @@ impl Boekjaar {
         };
         let id = db::query!(
             "INSERT INTO boekjaren (starts_on, ends_on, statuten_on, follows)
-             SELECT starts_on, coalesce({ends_on}, months_after(starts_on, 12) - 1), {statuten_on}, last
+             SELECT starts_on, coalesce({ends_on}, (starts_on + interval '12 months')::date - 1), {statuten_on}, last
              FROM (SELECT coalesce({starts_on}, max(ends_on) + 1) AS starts_on, max(ends_on) AS last
                    FROM boekjaren) previous
              RETURNING id"
@@ -175,6 +178,84 @@ impl Boekjaar {
         };
 
         AuditRecord::write(Some(actor.id), action, id.into(), None).await
+    }
+}
+
+super::id! {
+    /// Identifies a row of the aangifteschema.
+    AangifteschemaId
+}
+
+/// How often a vereniging files the btw aangifte.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Aangifteperiode {
+    Maand,
+    Kwartaal,
+}
+
+/// A row of the aangifteschema: from `ingangsdatum` on, the btw tijdvakken of the vereniging are
+/// calendar months, or quarters of which one opens in `eerste_maand`, until the next row.
+///
+/// `btw_tijdvakken(from, to)` in the database lists the tijdvakken; a boekjaar never cuts one.
+#[model(table = "aangifteschema")]
+pub struct Aangifteschema {
+    pub id: AangifteschemaId,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub ingangsdatum: Date,
+    pub periode: Aangifteperiode,
+    pub eerste_maand: Option<i16>,
+}
+
+impl Aangifteschema {
+    // NOTE: Uitvoeringsregeling AWR 1994 art. 25 lid 1 and 2: calendar quarters, or
+    // boekjaarkwartalen for a boekjaar of twelve months that is not the calendar year.
+    async fn open_default(boekjaar: BoekjaarId) -> laravel::Result<()> {
+        db::query!(
+            "INSERT INTO aangifteschema (ingangsdatum, periode, eerste_maand)
+             SELECT starts_on, 'kwartaal',
+                    CASE WHEN ends_on + 1 = starts_on + interval '12 months' THEN extract(month FROM starts_on) ELSE 1 END
+             FROM boekjaren WHERE vereniging_id = current_vereniging() AND id = {boekjaar}"
+        )
+        .statement()
+        .await
+        .map(drop)
+    }
+
+    /// Sets the tijdvak from `ingangsdatum` on, as the aangiftebrief of the Belastingdienst lists
+    /// it; `eerste_maand` is the month that opens a quarter, and none for `Maand`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and a check violation when
+    /// `ingangsdatum` is not the first day of a month or `eerste_maand` does not fit `periode`.
+    pub async fn set(
+        actor: &User,
+        ingangsdatum: Date,
+        periode: Aangifteperiode,
+        eerste_maand: Option<i16>,
+    ) -> laravel::Result<()> {
+        actor.authorize(BoekjaarPolicy::manage, ()).await?;
+        let row = row!([Self {
+            ingangsdatum,
+            periode,
+            eerste_maand
+        }]);
+        Self::upsert(
+            row,
+            (Self::vereniging_id, Self::ingangsdatum),
+            (Self::periode, Self::eerste_maand),
+        )
+        .await?;
+
+        AuditRecord::write(
+            Some(actor.id),
+            AuditAction::AangifteschemaChanged,
+            actor.vereniging_id.into(),
+            None,
+        )
+        .await
     }
 }
 
