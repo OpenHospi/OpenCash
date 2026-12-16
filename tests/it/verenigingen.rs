@@ -66,6 +66,21 @@ async fn the_command_creates_a_vereniging_with_its_penningmeester(app: Applicati
 }
 
 #[laravel::test]
+async fn the_default_sign_in_slug_drops_accents_and_punctuation(app: Application) -> laravel::Result<()> {
+    for (name, slug) in [
+        ("Synthetica", "synthetica"),
+        ("Café Noir", "cafe-noir"),
+        ("S.V. 't Voorbeeld!", "sv-t-voorbeeld"),
+    ] {
+        let (id, _) = vereniging(&app, name).await?;
+        let stored = id.scope(async || Vereniging::find_or_fail(id).await).await?.slug;
+        assert_eq!(stored, slug, "{name}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel::Result<()> {
     let (a, _) = vereniging(&app, "A").await?;
     let (b, pen_b) = vereniging(&app, "B").await?;

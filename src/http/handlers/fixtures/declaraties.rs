@@ -3,16 +3,16 @@
 
 //! The work queues: bank lines to process and declaraties to submit and review.
 
-use laravel::inertia::{Page, props};
+use laravel::inertia::{self, Page, props};
 use serde_json::{Value, json};
 
 use laravel::prelude::*;
 
-use super::{Variant, accounts, kostenplaatsen, numbered, render, shell, subkostenplaatsen, writes};
+use super::{Variant, accounts, kostenplaatsen, numbered, shell, subkostenplaatsen, writes};
 
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/TeVerwerken",
         props! {
             shell => shell(&variant),
@@ -28,7 +28,7 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
                 { "id": 4, "date": "2026-09-30", "counterparty": "E. Visser", "description": "Declaratie 14", "cents": -3495, "proposal": { "account": "1600 Te betalen declaraties", "kostenplaats": null, "subkostenplaats": null } },
             ]),
         },
-    )
+    ))
 }
 
 /// Lists the signed-in member's own declaraties, with the form to submit one; each row opens its page.
@@ -44,7 +44,7 @@ pub async fn index(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     };
     let mut rejected = row(12, "2026-09-12", "Taxi na feest", 4500, "afgewezen");
     rejected["reason"] = json!("Geen bon bijgevoegd.");
-    render(
+    Ok(inertia::render(
         "Fixtures/Declaraties",
         props! {
             shell => shell(&variant),
@@ -55,7 +55,7 @@ pub async fn index(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 rejected,
             ]),
         },
-    )
+    ))
 }
 
 /// Shows an IBAN with only its country, check digits and last four digits.
@@ -123,19 +123,19 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
             Ok(json!({ "accounts": lasten, "kostenplaatsen": kostenplaatsen(), "subkostenplaatsen": subkostenplaatsen(&variant) }))
         })
         .transpose()?;
-    render(
+    Ok(inertia::render(
         "Fixtures/Declaratie",
         props! {
             shell => shell(&variant),
             review,
             declaratie,
         },
-    )
+    ))
 }
 
 /// Shows the queue of submitted declaraties with the receipt of the selected one.
 pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/Beoordelen",
         props! {
             shell => shell(&variant),
@@ -146,5 +146,5 @@ pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page>
                 { "id": 21, "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "cents": 1500, "iban": "NL86 INGB 0002 4455 88" },
             ]),
         },
-    )
+    ))
 }
