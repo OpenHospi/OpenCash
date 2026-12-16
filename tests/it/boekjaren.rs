@@ -6,6 +6,8 @@ use app::models::{
     AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, Commissie, Grant, Length, ReopenedNotice, Role,
     User, Vereniging, VerenigingId,
 };
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use laravel::db;
 use laravel::mail;
 use laravel::model::{create, update};
@@ -15,7 +17,10 @@ use laravel::time::civil::{Date, date};
 
 /// Creates a vereniging whose first boekjaar starts on `start`, and returns its penningmeester.
 async fn vereniging(app: &Application, args: &[&str]) -> laravel::Result<(VerenigingId, User)> {
-    let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test"];
+    // Each vereniging of a test needs its own sign-in link.
+    static COUNT: AtomicUsize = AtomicUsize::new(0);
+    let slug = format!("v-{}", COUNT.fetch_add(1, Ordering::Relaxed));
+    let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test", "--slug", &slug];
     command.extend_from_slice(args);
     app.command_args(command).await.assert_successful();
     let id = db::query!("SELECT last_value FROM verenigingen_id_seq")

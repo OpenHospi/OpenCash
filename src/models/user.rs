@@ -1,14 +1,20 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use laravel::auth::Authorizable;
+use laravel::auth::{Authenticatable, UserProvider};
+use laravel::container::singleton;
 use laravel::db;
-use laravel::mail::Address;
+use laravel::hash::PasswordHash;
+use laravel::mail::{self, Address, Message};
 use laravel::model::{create, model};
 use laravel::prelude::*;
+use laravel::queue::{Queueable, job};
+use laravel::time::Timestamp;
+use laravel::url;
 
 use crate::encryption::{self, KeyError};
-use crate::models::{Role, VerenigingId};
+use crate::http::handlers::{invitations, vereniging_sign_in};
+use crate::models::{PasskeyError, Role, Vereniging, VerenigingId};
 
 super::id! {
     /// Identifies a user.
@@ -26,6 +32,8 @@ pub struct User {
     pub email: Vec<u8>,
     /// The blind index of the lower-case e-mail address, for sign-in and uniqueness.
     pub email_index: Vec<u8>,
+    /// When the user ended every own session; a session signed in before then is over.
+    pub sessions_ended_at: Option<Timestamp>,
 }
 
 /// The decrypted person fields of a [`User`].
@@ -35,7 +43,52 @@ pub struct Person {
     pub email: String,
 }
 
-impl Authorizable for User {}
+// NOTE: ASVS 5.0 6.3.6: nobody signs in by e-mail or password, so the session guard holds a user
+// without either; sign-in is a passkey (`passkeys.rs`).
+impl Authenticatable for User {
+    type Id = UserId;
+
+    fn auth_id(&self) -> UserId {
+        self.id
+    }
+
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+/// Finds the signed-in user for the session guard.
+///
+/// Each signed-in request runs in the vereniging its session names (`scope_to_vereniging`), so
+/// row-level security finds the user only there; outside it nobody is signed in.
+#[singleton]
+pub struct Users;
+
+impl UserProvider for Users {
+    type User = User;
+
+    async fn find(&self, id: &UserId) -> laravel::Result<Option<User>> {
+        User::find(*id).await
+    }
+
+    async fn find_for_login(&self, _: &str) -> laravel::Result<Option<User>> {
+        Ok(None)
+    }
+
+    async fn update_password(&self, _: &User, _: &PasswordHash) -> laravel::Result<()> {
+        Err(PasskeyError::NoPassword.into())
+    }
+
+    // Sign-out cycles the remember token; OpenCash keeps none, because nobody is remembered past
+    // the session.
+    async fn update_remember_token(&self, _: &User, _: &str) -> laravel::Result<()> {
+        Ok(())
+    }
+}
 
 impl User {
     /// Creates a user in a vereniging, which must be the current one, with the person fields
@@ -108,5 +161,52 @@ impl User {
 impl From<&Person> for Address {
     fn from(person: &Person) -> Self {
         Address::new(&person.email).with_name(&person.name)
+    }
+}
+
+/// How long an invitation link works.
+// NOTE: ASVS 5.0 6.4.1: an activation link expires after a short period or its first use; the
+// first passkey uses it up.
+const INVITATION_LIFETIME: i64 = 24;
+
+/// The e-mail that invites a user to enrol a passkey, with the vereniging's own sign-in link.
+///
+/// It waits on the queue with ids only; the address is decrypted when it runs.
+#[derive(Debug, Queueable)]
+pub struct Invitation {
+    pub vereniging: VerenigingId,
+    pub user: UserId,
+}
+
+// NOTE: the retries of the framework's own queued mail (laravel-rust 0.3, queue::delivery). A
+// retry reads again and sends once more, and writes nothing.
+#[job(name = "user.invitation", tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl Invitation {
+    async fn handle(self) -> laravel::Result<()> {
+        let vereniging = self.vereniging;
+        let (person, message) = vereniging
+            .scope(async || {
+                let vereniging = Vereniging::find_or_fail(vereniging).await?;
+                let person = User::find_or_fail(self.user).await?.person().await?;
+                let enrol = url::temporary_signed_route(
+                    invitations::show,
+                    INVITATION_LIFETIME.hours(),
+                    (&vereniging.slug, self.user),
+                )?;
+                let sign_in = url::route(vereniging_sign_in::show, &vereniging.slug)?;
+                let message = Message::new()
+                    .subject(format!("Je account bij {} in OpenCash", vereniging.name))
+                    .text(format!(
+                        "Hallo {},\n\nJe bent uitgenodigd voor de boekhouding van {} in OpenCash. Bevestig je \
+                         e-mailadres en maak een passkey aan via deze link, die {INVITATION_LIFETIME} uur werkt en \
+                         één keer te gebruiken is:\n\n{enrol}\n\nDaarna log je in via {sign_in}",
+                        person.name, vereniging.name
+                    ));
+
+                Ok((person, message))
+            })
+            .await?;
+
+        mail::to(&person).send(message).await.map(drop)
     }
 }

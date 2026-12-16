@@ -1,22 +1,32 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { randomBytes } from 'node:crypto';
+
 import { defineConfig, devices } from '@playwright/test';
 
 const port = 8123;
+
+// The journeys create verenigingen with the console command, whose links the server must accept:
+// both sign with this key, name this address and keep sessions in the database.
+process.env.APP_KEY ??= `base64:${randomBytes(32).toString('base64')}`;
+process.env.APP_URL = `http://localhost:${port}`;
+process.env.APP_ENV = 'local';
+process.env.SESSION_DRIVER = 'database';
 
 export default defineConfig({
     testDir: 'tests/e2e',
     forbidOnly: Boolean(process.env.CI),
     reporter: process.env.CI ? 'github' : 'list',
-    use: { baseURL: `http://127.0.0.1:${port}` },
+    // WebAuthn binds a passkey to a host name, never an IP address (WebAuthn Level 3, 5.1.3).
+    use: { baseURL: `http://localhost:${port}` },
     projects: [
         { name: 'light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
         { name: 'dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },
     ],
     webServer: {
         command: 'bash scripts/e2e/serve.sh',
-        url: `http://127.0.0.1:${port}/up`,
+        url: `http://localhost:${port}/up`,
         env: { SERVER_PORT: String(port) },
         timeout: 600_000,
         reuseExistingServer: !process.env.CI,

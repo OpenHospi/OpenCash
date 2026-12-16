@@ -9,11 +9,12 @@ use laravel::time::civil::Date;
 
 use crate::encryption;
 use crate::models::{
-    Account, AuditAction, AuditRecord, Boekjaar, Commissie, Length, Role, RoleKind, User, Vereniging, VerenigingId,
+    Account, AuditAction, AuditRecord, Boekjaar, Commissie, Invitation, Length, Role, RoleKind, User, Vereniging,
+    VerenigingId,
 };
 
 /// Create a vereniging with the account of its first penningmeester, its first boekjaar and its
-/// commissie Algemeen.
+/// commissie Algemeen, and invite the penningmeester by e-mail.
 #[command("vereniging:create")]
 async fn create_vereniging(
     /// The name of the vereniging.
@@ -28,6 +29,10 @@ async fn create_vereniging(
     /// than twelve months.
     #[arg(long)]
     first_ends_on: Option<Date>,
+    /// The name in the vereniging's sign-in link `/v/<slug>`; by default its name in lower case,
+    /// with a hyphen for every run of other characters than a to z and 0 to 9.
+    #[arg(long)]
+    slug: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<()> {
     // The id comes first, because the new row must already belong to the current vereniging.
@@ -36,8 +41,16 @@ async fn create_vereniging(
         .await?
         .or_abort(500)?;
 
+    let slug = slug.unwrap_or_else(|| {
+        name.to_lowercase()
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("-")
+    });
+
     id.scope(async || {
-        create!(Vereniging { id, name }).await?;
+        create!(Vereniging { id, name, slug }).await?;
         encryption::create_data_key(id).await?;
         let user = User::register(id, &penningmeester, &email).await?;
         let role = create!(Role {
@@ -58,7 +71,15 @@ async fn create_vereniging(
         })
         .await?;
 
-        AuditRecord::write(None, AuditAction::RoleGranted, role.id, Some("vereniging:create")).await
+        AuditRecord::write(None, AuditAction::RoleGranted, role.id, Some("vereniging:create")).await?;
+
+        Invitation {
+            vereniging: id,
+            user: user.id,
+        }
+        .dispatch()
+        .await
+        .map(drop)
     })
     .await?;
     console.success(format!("Vereniging `{id}` created."));

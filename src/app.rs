@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
+use laravel::config::session::Driver;
 use laravel::foundation::ApplicationBuilder;
 use laravel::head::Head;
 use laravel::{Application, inertia};
 use sentry::{ClientInitGuard, ClientOptions};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging};
+use crate::models::Users;
 use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -23,6 +25,15 @@ pub fn configure() -> ApplicationBuilder {
         .with_head(|head, config| {
             head.defaults(Head::new().title_template(format!("%s - {}", config.app.name)));
         })
+        .with_auth(|auth, config| {
+            // NOTE: ASVS 5.0 7.4.1: sign-out must end the session on the server, and a cookie
+            // session would also let a WebAuthn challenge be replayed (webauthn-rs 0.6, "Serialisation").
+            assert!(
+                !matches!(config.session.driver, Driver::Cookie),
+                "SESSION_DRIVER must keep sessions on the server, never in the cookie"
+            );
+            auth.session::<Users>();
+        })
         .with_routing(|routing, _| {
             routing
                 .web(routes::web::routes)
@@ -32,8 +43,8 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
+                web.append(scope_to_vereniging)
+                    .append(inertia::middleware(HandleInertiaRequests));
             });
         })
         // Sentry must start in a boot hook, not in `main`, to capture handler panics.

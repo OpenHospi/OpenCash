@@ -1,0 +1,705 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! Sign-in by passkey through a vereniging's link or the e-mail page, with a software
+//! authenticator that answers as WebAuthn Level 3 describes (sections 6.1, 6.5 and 7).
+
+use std::cell::RefCell;
+
+use app::models::{AuditAction, AuditRecord, Invitation, Passkey, User, VerenigingId};
+use aws_lc_rs::digest::{SHA256, digest};
+use aws_lc_rs::rand::SystemRandom;
+// pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
+use aws_lc_rs::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use laravel::db;
+use laravel::mail::{self, Message};
+use laravel::queue;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+/// User present (WebAuthn Level 3, 6.1).
+const UP: u8 = 0x01;
+/// User verified.
+const UV: u8 = 0x04;
+/// Attested credential data included.
+const AT: u8 = 0x40;
+
+/// A software passkey: one P-256 key, its credential id, the user handle it holds, its counter.
+struct Authenticator {
+    // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
+    key: EcdsaKeyPair,
+    id: Vec<u8>,
+    handle: String,
+    counter: u32,
+    origin: String,
+}
+
+fn b64(bytes: &[u8]) -> String {
+    URL_SAFE_NO_PAD.encode(bytes)
+}
+
+/// Encodes a CBOR head (RFC 8949, 3.1).
+fn cbor(major: u8, length: usize) -> Vec<u8> {
+    let length = length as u64;
+    match length {
+        0..24 => vec![major << 5 | length as u8],
+        24..256 => vec![major << 5 | 24, length as u8],
+        _ => [&[major << 5 | 25][..], &(length as u16).to_be_bytes()].concat(),
+    }
+}
+
+fn cbor_bytes(bytes: &[u8]) -> Vec<u8> {
+    [cbor(2, bytes.len()), bytes.to_vec()].concat()
+}
+
+fn cbor_text(text: &str) -> Vec<u8> {
+    [cbor(3, text.len()), text.as_bytes().to_vec()].concat()
+}
+
+fn app_url() -> String {
+    laravel::config().app.url.trim_end_matches('/').to_owned()
+}
+
+fn rp_id_hash() -> Vec<u8> {
+    let url = app_url();
+    let host = url
+        .split("://")
+        .nth(1)
+        .and_then(|rest| rest.split([':', '/']).next())
+        .expect("a host");
+
+    digest(&SHA256, host.as_bytes()).as_ref().to_vec()
+}
+
+impl Authenticator {
+    fn new() -> Self {
+        Self {
+            // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
+            key: EcdsaKeyPair::generate(&ECDSA_P256_SHA256_ASN1_SIGNING).expect("a key"),
+            id: (0..32).map(|_| rand_byte()).collect(),
+            handle: String::new(),
+            counter: 1,
+            origin: app_url(),
+        }
+    }
+
+    fn client_data(&self, kind: &str, options: &Value) -> Vec<u8> {
+        let challenge = options["publicKey"]["challenge"].as_str().expect("a challenge");
+        serde_json::to_vec(&json!({
+            "type": kind,
+            "challenge": challenge,
+            "origin": self.origin,
+            "crossOrigin": false,
+        }))
+        .expect("JSON")
+    }
+
+    /// Answers `navigator.credentials.create()` with the options the page got.
+    fn create(&mut self, options: &Value, flags: u8) -> Value {
+        self.handle = options["publicKey"]["user"]["id"]
+            .as_str()
+            .expect("a user handle")
+            .to_owned();
+        let point = self.key.public_key().as_ref();
+        // COSE_Key (RFC 9052, 7): kty EC2, alg ES256, crv P-256, x, y.
+        let cose = [
+            vec![0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21],
+            cbor_bytes(&point[1..33]),
+            vec![0x22],
+            cbor_bytes(&point[33..65]),
+        ]
+        .concat();
+        let auth_data = [
+            rp_id_hash(),
+            vec![flags | AT],
+            self.counter.to_be_bytes().to_vec(),
+            vec![0; 16],
+            (self.id.len() as u16).to_be_bytes().to_vec(),
+            self.id.clone(),
+            cose,
+        ]
+        .concat();
+        let attestation = [
+            vec![0xa3],
+            cbor_text("fmt"),
+            cbor_text("none"),
+            cbor_text("attStmt"),
+            vec![0xa0],
+            cbor_text("authData"),
+            cbor_bytes(&auth_data),
+        ]
+        .concat();
+
+        json!({
+            "id": b64(&self.id),
+            "rawId": b64(&self.id),
+            "type": "public-key",
+            "response": {
+                "attestationObject": b64(&attestation),
+                "clientDataJSON": b64(&self.client_data("webauthn.create", options)),
+                "transports": ["internal"],
+            },
+            "clientExtensionResults": {},
+        })
+    }
+
+    /// Answers `navigator.credentials.get()` with the options the page got.
+    fn get(&self, options: &Value, flags: u8) -> Value {
+        let auth_data = [rp_id_hash(), vec![flags], self.counter.to_be_bytes().to_vec()].concat();
+        let client_data = self.client_data("webauthn.get", options);
+        let signed = [auth_data.clone(), digest(&SHA256, &client_data).as_ref().to_vec()].concat();
+        let signature = self.key.sign(&SystemRandom::new(), &signed).expect("a signature");
+
+        json!({
+            "id": b64(&self.id),
+            "rawId": b64(&self.id),
+            "type": "public-key",
+            "response": {
+                "authenticatorData": b64(&auth_data),
+                "clientDataJSON": b64(&client_data),
+                "signature": b64(signature.as_ref()),
+                "userHandle": self.handle,
+            },
+            "clientExtensionResults": {},
+        })
+    }
+}
+
+fn rand_byte() -> u8 {
+    let mut byte = [0];
+    aws_lc_rs::rand::fill(&mut byte).expect("random");
+    byte[0]
+}
+
+/// Creates a vereniging, runs its invitation job and returns the link the e-mail carries.
+async fn invited(app: &Application, name: &str, slug: &str) -> laravel::Result<(VerenigingId, String)> {
+    let queue = queue::fake();
+    app.command_args([
+        "vereniging:create",
+        name,
+        "Pen",
+        "pen@example.test",
+        "2026-09-01",
+        "--slug",
+        slug,
+    ])
+    .await
+    .assert_successful();
+    let pushed = queue.pushed::<Invitation>();
+    assert_eq!(pushed.len(), 1);
+    let job = pushed[0].job();
+    let vereniging = job.vereniging;
+    let payload = format!("{job:?}");
+    assert!(
+        !payload.contains("pen@example.test") && !payload.contains("Pen"),
+        "{payload}"
+    );
+
+    let mail = mail::fake();
+    app.job(Invitation { ..*job }).await.assert_succeeded();
+    let link = RefCell::new(String::new());
+    mail.assert_sent_where::<Message>(|sent| {
+        let text = sent.text().unwrap_or_default();
+        let found = text
+            .lines()
+            .find(|line| line.contains("/invitations/"))
+            .unwrap_or_default();
+        *link.borrow_mut() = found.trim().trim_start_matches(&app_url()).to_owned();
+        sent.has_to("pen@example.test") && text.contains(&format!("{}/v/{slug}", app_url()))
+    });
+
+    Ok((vereniging, link.into_inner()))
+}
+
+/// Enrols a passkey through an invitation link and returns the signed-in response.
+async fn enrolled(app: &Application, link: &str) -> (TestResponse, Authenticator) {
+    let page = app.get(link).await;
+    let options = page
+        .assert_inertia()
+        .component("Auth/Enrol")
+        .prop("options")
+        .cloned()
+        .expect("options");
+    let mut passkey = Authenticator::new();
+    let answer = passkey.create(&options, UP | UV);
+    let response = app.post("/passkeys").with_cookies_from(&page).json(answer).await;
+
+    (response, passkey)
+}
+
+/// Opens a passkey prompt and answers it.
+async fn signed_in(app: &Application, prompt: &str, passkey: &Authenticator, flags: u8) -> TestResponse {
+    let page = app.get(prompt).await;
+    let options = page
+        .assert_inertia()
+        .component("Auth/Passkey")
+        .prop("options")
+        .cloned()
+        .expect("options");
+
+    app.post("/sign-in/passkey")
+        .with_cookies_from(&page)
+        .json(passkey.get(&options, flags))
+        .await
+}
+
+/// Follows a redirect with the response's cookies, as the browser does.
+async fn follow(app: &Application, response: &TestResponse) -> TestResponse {
+    response.assert_redirect();
+    let location = response.header("location").expect("a location");
+    let path = location.trim_start_matches(&app_url());
+
+    app.get(path).with_cookies_from(response).await
+}
+
+fn assert_refused(response: &TestResponse) {
+    response.assert_status(422).assert_guest();
+}
+
+#[laravel::test]
+async fn the_invitation_carries_ids_only_and_links_to_enrolment_and_the_sign_in_link(
+    app: Application,
+) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+
+    assert!(link.starts_with("/v/synthetica/invitations/"), "{link}");
+    assert!(link.contains("signature=") && link.contains("expires="), "{link}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invited_penningmeester_enrols_a_passkey_and_sees_recovery_codes_once(
+    app: Application,
+) -> laravel::Result<()> {
+    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (response, _) = enrolled(&app, &link).await;
+
+    response.assert_redirect_to("/recovery-codes").assert_authenticated();
+    let codes = follow(&app, &response)
+        .await
+        .assert_inertia()
+        .component("Auth/RecoveryCodes")
+        .prop("codes")
+        .and_then(Value::as_array)
+        .cloned()
+        .expect("codes");
+    assert_eq!(codes.len(), 10);
+    assert!(
+        codes
+            .iter()
+            .all(|code| code.as_str().is_some_and(|code| code.len() == 30))
+    );
+    let again = app.get("/recovery-codes").with_cookies_from(&response).await;
+    again.assert_redirect_to("/home");
+    follow(&app, &again)
+        .await
+        .assert_inertia()
+        .component("Home")
+        .equals("shell.vereniging", "Synthetica");
+
+    vereniging
+        .scope(async || {
+            assert_eq!(Passkey::query().count().await?, 1);
+            assert_eq!(db::table("recovery_codes").count().await?, 10);
+            let actions = AuditRecord::query()
+                .filter(AuditRecord::action.is_in([AuditAction::PasskeyAdded, AuditAction::RecoveryCodesIssued]))
+                .count()
+                .await?;
+            assert_eq!(actions, 2);
+
+            Ok(())
+        })
+        .await
+}
+
+#[laravel::test]
+async fn an_invitation_link_is_refused_when_altered_expired_or_used(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+
+    app.get(link.replace("signature=", "signature=0"))
+        .await
+        .assert_forbidden();
+    app.get(format!("{link}&utm_source=x")).await.assert_forbidden();
+    app.travel(25.hours());
+    app.get(&link).await.assert_forbidden();
+    app.travel_back();
+
+    let (response, _) = enrolled(&app, &link).await;
+    response.assert_authenticated();
+    app.get(&link).await.assert_status(410);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_second_enrolment_through_the_same_link_is_refused(app: Application) -> laravel::Result<()> {
+    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let first = app.get(&link).await;
+    let second = app.get(&link).await;
+    let options = |page: &TestResponse| page.assert_inertia().prop("options").cloned().expect("options");
+
+    let mut passkey = Authenticator::new();
+    let answer = passkey.create(&options(&first), UP | UV);
+    app.post("/passkeys")
+        .with_cookies_from(&first)
+        .json(answer)
+        .await
+        .assert_redirect_to("/recovery-codes");
+    let mut other = Authenticator::new();
+    let answer = other.create(&options(&second), UP | UV);
+    app.post("/passkeys")
+        .with_cookies_from(&second)
+        .json(answer)
+        .await
+        .assert_status(410)
+        .assert_guest();
+
+    vereniging
+        .scope(async || {
+            assert_eq!(Passkey::query().count().await?, 1);
+            Ok(())
+        })
+        .await
+}
+
+#[laravel::test]
+async fn enrolment_without_user_verification_is_refused(app: Application) -> laravel::Result<()> {
+    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let page = app.get(&link).await;
+    let options = page.assert_inertia().prop("options").cloned().expect("options");
+    let answer = Authenticator::new().create(&options, UP);
+
+    assert_refused(&app.post("/passkeys").with_cookies_from(&page).json(answer).await);
+    vereniging
+        .scope(async || {
+            assert_eq!(Passkey::query().count().await?, 0);
+            Ok(())
+        })
+        .await
+}
+
+#[laravel::test]
+async fn enrolment_asks_a_discoverable_passkey_with_user_verification_and_es384_first(
+    app: Application,
+) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let page = app.get(&link).await;
+    let options = page.assert_inertia().prop("options").cloned().expect("options");
+    let selection = &options["publicKey"]["authenticatorSelection"];
+
+    assert_eq!(selection["residentKey"], "required");
+    assert_eq!(selection["userVerification"], "required");
+    let algorithms: Vec<i64> = options["publicKey"]["pubKeyCredParams"]
+        .as_array()
+        .expect("params")
+        .iter()
+        .filter_map(|param| param["alg"].as_i64())
+        .collect();
+    assert_eq!(algorithms.first(), Some(&-35), "{algorithms:?}");
+    assert_eq!(algorithms.last(), Some(&-257), "{algorithms:?}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_passkey_signs_in_through_the_vereniging_link_and_the_e_mail_page(app: Application) -> laravel::Result<()> {
+    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, mut passkey) = enrolled(&app, &link).await;
+
+    passkey.counter = 2;
+    let through_link = signed_in(&app, "/v/synthetica", &passkey, UP | UV).await;
+    through_link.assert_redirect_to("/home").assert_authenticated();
+    follow(&app, &through_link)
+        .await
+        .assert_inertia()
+        .component("Home")
+        .equals("shell.vereniging", "Synthetica");
+
+    let email = follow(
+        &app,
+        &app.post("/sign-in").form([("email", "nobody@example.test")]).await,
+    )
+    .await;
+    email
+        .assert_inertia()
+        .component("Auth/Passkey")
+        .equals("vereniging", Value::Null);
+    let options = email.assert_inertia().prop("options").cloned().expect("options");
+    passkey.counter = 3;
+    app.post("/sign-in/passkey")
+        .with_cookies_from(&email)
+        .json(passkey.get(&options, UP | UV))
+        .await
+        .assert_redirect_to("/home")
+        .assert_authenticated();
+
+    vereniging
+        .scope(async || {
+            let signed_in = AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::SignedIn))
+                .count()
+                .await?;
+            assert_eq!(signed_in, 2);
+            Ok(())
+        })
+        .await
+}
+
+// NOTE: ASVS 5.0 6.3.8: the e-mail page answers every address alike; it never looks the address up.
+#[laravel::test]
+async fn the_answer_to_an_address_is_the_same_whether_or_not_an_account_exists(
+    app: Application,
+) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    enrolled(&app, &link).await.0.assert_authenticated();
+
+    let answer = async |email: &str| {
+        let posted = app.post("/sign-in").form([("email", email)]).await;
+        posted.assert_redirect_to("/sign-in/passkey");
+        let response = follow(&app, &posted).await;
+        let mut page = response.assert_inertia().page().clone();
+        page.props["options"]["publicKey"]["challenge"] = Value::Null;
+        (response.status(), serde_json::to_value(page).expect("JSON"))
+    };
+
+    assert_eq!(answer("pen@example.test").await, answer("unknown@example.test").await);
+
+    app.post("/sign-in")
+        .from("/sign-in")
+        .form([("email", "no address")])
+        .await
+        .assert_redirect_back_with_errors(&["email"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn passkey_sign_in_refuses_a_bad_origin_or_missing_user_verification(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, mut passkey) = enrolled(&app, &link).await;
+
+    passkey.counter = 2;
+    assert_refused(&signed_in(&app, "/v/synthetica", &passkey, UP).await);
+    passkey.origin = "https://phish.example.test".to_owned();
+    passkey.counter = 3;
+    assert_refused(&signed_in(&app, "/v/synthetica", &passkey, UP | UV).await);
+    passkey.origin = app_url();
+    passkey.counter = 4;
+    signed_in(&app, "/v/synthetica", &passkey, UP | UV)
+        .await
+        .assert_authenticated();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn passkey_sign_in_refuses_a_replayed_challenge_and_a_counter_that_did_not_grow(
+    app: Application,
+) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, mut passkey) = enrolled(&app, &link).await;
+
+    passkey.counter = 5;
+    let page = app.get("/v/synthetica").await;
+    let options = page.assert_inertia().prop("options").cloned().expect("options");
+    let answer = passkey.get(&options, UP | UV);
+    let first = app
+        .post("/sign-in/passkey")
+        .with_cookies_from(&page)
+        .json(answer.clone())
+        .await;
+    first.assert_redirect_to("/home").assert_authenticated();
+    // The challenge is used: the same answer again, and an answer to it after a new prompt.
+    assert_refused(
+        &app.post("/sign-in/passkey")
+            .with_cookies_from(&page)
+            .json(answer.clone())
+            .await,
+    );
+    let fresh = app.get("/v/synthetica").await;
+    assert_refused(
+        &app.post("/sign-in/passkey")
+            .with_cookies_from(&fresh)
+            .json(answer)
+            .await,
+    );
+
+    // NOTE: WebAuthn Level 3, 7.2 step 22: a counter at or below the stored one may be a clone.
+    assert_refused(&signed_in(&app, "/v/synthetica", &passkey, UP | UV).await);
+    passkey.counter = 4;
+    assert_refused(&signed_in(&app, "/v/synthetica", &passkey, UP | UV).await);
+    passkey.counter = 6;
+    signed_in(&app, "/v/synthetica", &passkey, UP | UV)
+        .await
+        .assert_authenticated();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_link_of_another_vereniging_refuses_the_passkey(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "A", "a").await?;
+    let (b, _) = invited(&app, "B", "b").await?;
+    let (_, mut passkey) = enrolled(&app, &link).await;
+
+    passkey.counter = 2;
+    assert_refused(&signed_in(&app, "/v/b", &passkey, UP | UV).await);
+    app.get("/v/unknown").await.assert_not_found();
+
+    // A forged user handle names the other vereniging; its passkeys do not hold this credential.
+    let handle = passkey.handle.clone();
+    let user = &URL_SAFE_NO_PAD.decode(&handle).expect("a handle")[8..];
+    passkey.handle = b64(&[&i64::from(b).to_be_bytes()[..], user].concat());
+    assert_refused(&signed_in(&app, "/sign-in/passkey", &passkey, UP | UV).await);
+    passkey.handle = handle;
+    signed_in(&app, "/v/a", &passkey, UP | UV).await.assert_authenticated();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_session_of_one_vereniging_never_opens_another(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "A", "a").await?;
+    invited(&app, "B", "b").await?;
+    let (session, _) = enrolled(&app, &link).await;
+
+    let page = app.get("/v/b").with_cookies_from(&session).await;
+    page.assert_redirect_to("/home");
+    follow(&app, &page)
+        .await
+        .assert_inertia()
+        .component("Home")
+        .equals("shell.vereniging", "A");
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 7.2.4, 7.4.1: a new session id at sign-in; sign-out ends the session on the server.
+#[laravel::test]
+async fn sign_in_takes_a_new_session_and_sign_out_ends_it(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let cookie = laravel::config().session.cookie.clone();
+    let page = app.get(&link).await;
+    let options = page.assert_inertia().prop("options").cloned().expect("options");
+    let answer = Authenticator::new().create(&options, UP | UV);
+    let session = app.post("/passkeys").with_cookies_from(&page).json(answer).await;
+
+    assert_ne!(page.cookie(&cookie), session.cookie(&cookie));
+    app.get("/home").with_cookies_from(&session).await.assert_ok();
+    let out = app.delete("/sign-in").with_cookies_from(&session).await;
+    out.assert_guest().assert_redirect_to("/sign-in");
+    app.get("/home")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to("/sign-in");
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 7.4.1: a user ends every own session, on every device.
+#[laravel::test]
+async fn a_user_ends_every_own_session(app: Application) -> laravel::Result<()> {
+    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (phone, mut passkey) = enrolled(&app, &link).await;
+    passkey.counter = 2;
+    let laptop = signed_in(&app, "/v/synthetica", &passkey, UP | UV).await;
+    laptop.assert_authenticated();
+
+    app.travel(1.seconds());
+    app.delete("/sessions")
+        .with_cookies_from(&laptop)
+        .await
+        .assert_guest()
+        .assert_redirect_to("/sign-in");
+    app.get("/home")
+        .with_cookies_from(&phone)
+        .await
+        .assert_redirect_to("/sign-in");
+
+    passkey.counter = 3;
+    signed_in(&app, "/v/synthetica", &passkey, UP | UV)
+        .await
+        .assert_authenticated();
+    vereniging
+        .scope(async || {
+            let ended = AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::SessionsEnded))
+                .count()
+                .await?;
+            assert_eq!(ended, 1);
+            Ok(())
+        })
+        .await
+}
+
+// NOTE: ASVS 5.0 7.3.1, 7.3.2: 30 minutes idle and 8 hours in all end a session.
+#[laravel::test]
+async fn a_session_ends_after_the_idle_and_the_absolute_timeout(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (session, mut passkey) = enrolled(&app, &link).await;
+
+    app.travel(29.minutes());
+    app.get("/home")
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .component("Home");
+    app.travel(31.minutes());
+    app.get("/home")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to("/sign-in");
+
+    passkey.counter = 2;
+    // Each response renews the cookie, as a browser keeps it.
+    let mut session = signed_in(&app, "/v/synthetica", &passkey, UP | UV).await;
+    for _ in 0..16 {
+        app.travel(29.minutes());
+        session = app.get("/home").with_cookies_from(&session).await;
+        session.assert_inertia().component("Home");
+    }
+    app.travel(29.minutes());
+    app.get("/home")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to("/sign-in");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn passkeys_and_recovery_codes_stay_in_their_vereniging(app: Application) -> laravel::Result<()> {
+    let (a, link) = invited(&app, "A", "a").await?;
+    let (b, _) = invited(&app, "B", "b").await?;
+    enrolled(&app, &link).await.0.assert_authenticated();
+
+    a.scope(async || {
+        assert_eq!(Passkey::query().count().await?, 1);
+        Ok(())
+    })
+    .await?;
+    b.scope(async || {
+        assert_eq!(Passkey::query().count().await?, 0);
+        assert_eq!(db::table("recovery_codes").count().await?, 0);
+        assert!(User::query().first().await?.is_some());
+        Ok(())
+    })
+    .await?;
+
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "SESSION_DRIVER must keep sessions on the server")]
+fn a_cookie_session_driver_stops_the_server() {
+    app::configure()
+        .with_envs([
+            ("SESSION_DRIVER", "cookie"),
+            ("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+        ])
+        .create();
+}

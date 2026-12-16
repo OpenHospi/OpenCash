@@ -25,6 +25,8 @@ const en: Messages = {
     },
     validation: {
         language: 'Choose Nederlands or English.',
+        email: 'Enter your e-mail address, such as name@example.org.',
+        passkey: 'This passkey was not accepted. Try again.',
     },
     layout: {
         skip: 'Skip to content',
@@ -48,6 +50,41 @@ const en: Messages = {
         description: 'Sign in with the e-mail address you use at your vereniging.',
         email: 'E-mail address',
         continue: 'Continue',
+    },
+    passkey: {
+        title: 'Sign in with your passkey',
+        vereniging: (name: string) => `Sign in to ${name}.`,
+        anyVereniging: 'Sign in to your vereniging.',
+        description: 'Use the passkey on this device, on your phone (scan the QR code) or on a security key.',
+        button: 'Sign in with passkey',
+        other: 'Another e-mail address',
+        unsupported: 'This browser cannot use passkeys. Open this page in a recent browser.',
+        cancelled: 'Signing in was cancelled. Try again.',
+    },
+    enrol: {
+        title: 'Create your passkey',
+        description: (name: string) =>
+            `Your e-mail address is confirmed. Create a passkey, and you sign in to ${name} with it from now on.`,
+        hint: 'A passkey uses the unlock of your device: your fingerprint, your face or your PIN. You need no password.',
+        button: 'Create passkey',
+        cancelled: 'Creating the passkey was cancelled. Try again.',
+    },
+    recoveryCodes: {
+        title: 'Keep your recovery codes',
+        description:
+            'If you lose your passkey, a recovery code lets you back in. Each code works once. You see them only now: keep them somewhere safe.',
+        list: 'Recovery codes',
+        copy: 'Copy codes',
+        copied: 'Copied',
+        next: 'Continue to OpenCash',
+    },
+    session: {
+        signOut: 'Sign out',
+        endAll: 'Sign out everywhere',
+    },
+    home: {
+        welcome: (name: string) => `Welcome, ${name}.`,
+        signedIn: 'You are signed in. The overview of your books comes here.',
     },
     combobox: {
         show: 'Show list',

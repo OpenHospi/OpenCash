@@ -139,6 +139,8 @@ async fn without_a_vereniging_every_tenant_table_is_empty(app: Application) -> l
         "accounts",
         "journal_entries",
         "journal_lines",
+        "passkeys",
+        "recovery_codes",
     ] {
         assert_eq!(count(table).await?, 0, "{table}");
     }
@@ -182,7 +184,7 @@ async fn two_verenigingen() -> laravel::Result<()> {
             db::query!("SELECT set_config('opencash.vereniging_id', {id}, true)")
                 .statement()
                 .await?;
-            db::query!("INSERT INTO verenigingen (id, name) VALUES (current_vereniging(), 'V')")
+            db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'V', 'v-' || current_vereniging())")
                 .insert()
                 .await?;
             encryption::create_data_key(serde_json::from_str(&id).expect("an id")).await?;
@@ -304,6 +306,8 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
         "accounts",
         "journal_entries",
         "journal_lines",
+        "passkeys",
+        "recovery_codes",
     ] {
         let refused = admin.table(table).count().await.unwrap_err();
         assert!(refused.to_string().contains("permission denied"), "{refused}");

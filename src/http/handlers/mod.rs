@@ -3,5 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
 pub mod fixtures;
+pub mod home;
+pub mod invitations;
 pub mod language;
+pub mod passkey_sign_in;
+pub mod passkeys;
+pub mod recovery_codes;
+pub mod sessions;
+pub mod sign_in;
+pub mod vereniging_sign_in;
 pub mod welcome;
