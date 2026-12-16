@@ -22,6 +22,63 @@ for (const { slug, path } of screens) {
     });
 }
 
+for (const path of [
+    '/_fixtures/boekingen',
+    '/_fixtures/boekingen/concepten',
+    '/_fixtures/te-verwerken',
+    '/_fixtures/declaraties',
+    '/_fixtures/declaraties/beoordelen',
+    '/_fixtures/documenten',
+    '/_fixtures/rekening?nummer=1100',
+    '/_fixtures/rapporten/grootboek',
+    '/_fixtures/rapporten/saldibalans',
+    '/_fixtures/rapporten/btw',
+]) {
+    test(`every amount on ${path} is whole on a 390 px phone`, async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(path);
+        await page.evaluate(() => document.fonts.ready);
+        const cut = await page.evaluate(() =>
+            Array.from(document.querySelectorAll('main td, main th'))
+                .filter((cell) => cell.textContent?.includes('€') && cell.getBoundingClientRect().width > 0)
+                .filter((cell) => {
+                    const box = cell.getBoundingClientRect();
+                    const wrap = cell.closest('[data-slot=table-container]')?.getBoundingClientRect();
+                    return cell.scrollWidth > cell.clientWidth || (wrap !== undefined && box.right > wrap.right + 1);
+                })
+                .map((cell) => cell.textContent),
+        );
+        expect(cut).toEqual([]);
+    });
+}
+
+test('the kostenplaatsen report scrolls sideways on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/_fixtures/rapporten/kostenplaatsen');
+    const wrap = page.locator('main [data-slot=table-container]').first();
+    await expect(wrap).toHaveCSS('overflow-x', 'auto');
+    expect(await wrap.evaluate((w) => w.scrollWidth > w.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('the budget card shows the booked amount alone with the budget on its own line', async ({ page }) => {
+    for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/_fixtures/home');
+        const card = page.locator('[data-slot=card]').filter({ hasText: 'Lasten t.o.v. begroting' });
+        const title = card.locator('[data-slot=card-title]');
+        await expect(title).toHaveText(/^€\s5\.025,90$/);
+        const line = card.getByText(/^van €\s8\.700,00 begroot$/);
+        await expect(line).toBeVisible();
+        const titleBox = await title.boundingBox();
+        const lineBox = await line.boundingBox();
+        expect(titleBox && lineBox && lineBox.y >= titleBox.y + titleBox.height - 1).toBe(true);
+        expect(await line.evaluate((el) => el.getClientRects().length)).toBe(1);
+        expect(await line.evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBeLessThan(24);
+        await expect(card.getByRole('progressbar')).toBeVisible();
+    }
+});
+
 for (const path of ['/_fixtures/mail', '/_fixtures/mail?soort=code']) {
     test(`the e-mail ${path} has the OpenCash logo and passes the axe scan`, async ({ page }) => {
         await page.goto(path);

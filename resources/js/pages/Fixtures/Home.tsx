@@ -170,16 +170,12 @@ function Body({ view }: { view: View }) {
                         />
                         <Figure
                             label={t.home.budget}
-                            value={
-                                <>
-                                    {money(figures.budget.booked)}{' '}
-                                    <span className="text-sm font-normal text-muted-foreground">
-                                        {t.home.budgetOf(money(figures.budget.total))}
-                                    </span>
-                                </>
-                            }
+                            value={money(figures.budget.booked)}
                             href="/_fixtures/rapporten/kostenplaatsen"
                         >
+                            <p className="col-span-full text-sm text-muted-foreground tabular-nums">
+                                {t.home.budgetOf(money(figures.budget.total))}
+                            </p>
                             <Progress
                                 value={figures.budget.percent}
                                 aria-label={t.begroting.used(figures.budget.percent)}

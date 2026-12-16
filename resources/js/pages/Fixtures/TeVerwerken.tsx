@@ -118,12 +118,16 @@ export default function TeVerwerken({
                     <TableCaption className="sr-only">{t.teVerwerken.caption}</TableCaption>
                     <TableHeader className="bg-muted">
                         <TableRow>
-                            <TableHead scope="col">{t.common.date}</TableHead>
+                            <TableHead scope="col" className="hidden sm:table-cell">
+                                {t.common.date}
+                            </TableHead>
                             <TableHead scope="col">{t.teVerwerken.counterparty}</TableHead>
                             <TableHead scope="col" className="text-right">
                                 {t.common.amount}
                             </TableHead>
-                            <TableHead scope="col">{t.teVerwerken.proposal}</TableHead>
+                            <TableHead scope="col" className="hidden md:table-cell">
+                                {t.teVerwerken.proposal}
+                            </TableHead>
                             <TableHead scope="col">
                                 <span className="sr-only">{t.common.actions}</span>
                             </TableHead>
@@ -132,13 +136,21 @@ export default function TeVerwerken({
                     <TableBody>
                         {lines.map((line) => (
                             <TableRow key={line.id}>
-                                <TableCell className="tabular-nums">{format.date(line.date)}</TableCell>
-                                <TableCell>
+                                <TableCell className="hidden tabular-nums sm:table-cell">
+                                    {format.date(line.date)}
+                                </TableCell>
+                                <TableCell className="whitespace-normal">
                                     <div className="font-medium">{line.counterparty}</div>
                                     <div className="text-muted-foreground">{line.description}</div>
+                                    <div className="text-muted-foreground tabular-nums sm:hidden">
+                                        {format.date(line.date)}
+                                    </div>
+                                    {line.proposal && (
+                                        <div className="text-muted-foreground md:hidden">{line.proposal.account}</div>
+                                    )}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">{format.money(line.cents)}</TableCell>
-                                <TableCell>
+                                <TableCell className="hidden md:table-cell">
                                     {line.proposal ? (
                                         <>
                                             <div>{line.proposal.account}</div>

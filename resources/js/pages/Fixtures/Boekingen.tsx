@@ -119,7 +119,9 @@ export default function Boekingen({ canBook, boekjaren, search, hideCorrected, e
                             <TableCaption className="sr-only">{t.boekingen.caption(year)}</TableCaption>
                             <TableHeader className="bg-muted">
                                 <TableRow>
-                                    <TableHead scope="col">{t.boekingen.number}</TableHead>
+                                    <TableHead scope="col" className="hidden sm:table-cell">
+                                        {t.boekingen.number}
+                                    </TableHead>
                                     <TableHead scope="col" className="hidden sm:table-cell">
                                         {t.common.date}
                                     </TableHead>
@@ -145,7 +147,7 @@ export default function Boekingen({ canBook, boekjaren, search, hideCorrected, e
                                             key={entry.number}
                                             className={paired ? 'text-muted-foreground' : undefined}
                                         >
-                                            <TableCell className="font-medium tabular-nums">
+                                            <TableCell className="hidden font-medium tabular-nums sm:table-cell">
                                                 <Link
                                                     href={`/_fixtures/boekingen/${entry.number}`}
                                                     className="underline-offset-4 hover:underline"
@@ -153,14 +155,21 @@ export default function Boekingen({ canBook, boekjaren, search, hideCorrected, e
                                                 >
                                                     {entry.number}
                                                 </Link>
-                                                <div className="font-normal text-muted-foreground sm:hidden">
-                                                    {format.date(entry.date)}
-                                                </div>
                                             </TableCell>
                                             <TableCell className="hidden tabular-nums sm:table-cell">
                                                 {format.date(entry.date)}
                                             </TableCell>
-                                            <TableCell className="max-w-64 whitespace-normal">
+                                            <TableCell className="whitespace-normal sm:max-w-64">
+                                                <div className="text-muted-foreground tabular-nums sm:hidden">
+                                                    <Link
+                                                        href={`/_fixtures/boekingen/${entry.number}`}
+                                                        className="font-medium text-foreground underline-offset-4 hover:underline"
+                                                        aria-label={t.rekening.openEntry(entry.number)}
+                                                    >
+                                                        {entry.number}
+                                                    </Link>{' '}
+                                                    · {format.date(entry.date)}
+                                                </div>
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     {entry.description}
                                                     {(entry.corrects ?? entry.reverses) && (

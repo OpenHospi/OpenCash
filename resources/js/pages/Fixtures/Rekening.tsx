@@ -112,7 +112,9 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
                     </TableCaption>
                     <TableHeader className="bg-muted">
                         <TableRow>
-                            <TableHead scope="col">{t.common.date}</TableHead>
+                            <TableHead scope="col" className="hidden sm:table-cell">
+                                {t.common.date}
+                            </TableHead>
                             <TableHead scope="col" className="hidden sm:table-cell">
                                 {r.entry}
                             </TableHead>
@@ -120,44 +122,35 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
                             <TableHead scope="col" className="hidden lg:table-cell">
                                 {t.common.kostenplaats}
                             </TableHead>
-                            <TableHead scope="col" className="text-right">
+                            <TableHead scope="col" className="text-right max-sm:px-1">
                                 {t.rapporten.debit}
                             </TableHead>
-                            <TableHead scope="col" className="text-right">
+                            <TableHead scope="col" className="text-right max-sm:px-1">
                                 {t.rapporten.credit}
                             </TableHead>
-                            <TableHead scope="col" className="text-right">
+                            <TableHead scope="col" className="text-right max-sm:px-1">
                                 {r.saldo}
                             </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         <TableRow className="bg-muted/50">
-                            <TableCell className="tabular-nums">{date(begin.date)}</TableCell>
+                            <TableCell className="hidden tabular-nums sm:table-cell">{date(begin.date)}</TableCell>
                             <TableCell className="hidden sm:table-cell" />
                             <TableHead scope="row">{r.begin}</TableHead>
                             <TableCell className="hidden lg:table-cell" />
                             <TableCell />
                             <TableCell />
-                            <TableCell className="text-right font-medium tabular-nums">{money(begin.saldo)}</TableCell>
+                            <TableCell className="text-right font-medium tabular-nums max-sm:px-1">
+                                {money(begin.saldo)}
+                            </TableCell>
                         </TableRow>
                         {lines.map((line) => (
                             <TableRow
                                 key={`${line.entry}-${line.date}`}
                                 className={line.corrected ? 'text-muted-foreground' : undefined}
                             >
-                                <TableCell className="tabular-nums">
-                                    {date(line.date)}
-                                    <div className="sm:hidden">
-                                        <Link
-                                            href={`/_fixtures/boekingen/${line.entry}`}
-                                            className="underline-offset-4 hover:underline"
-                                            aria-label={r.openEntry(line.entry)}
-                                        >
-                                            {line.entry}
-                                        </Link>
-                                    </div>
-                                </TableCell>
+                                <TableCell className="hidden tabular-nums sm:table-cell">{date(line.date)}</TableCell>
                                 <TableCell className="hidden tabular-nums sm:table-cell">
                                     <Link
                                         href={`/_fixtures/boekingen/${line.entry}`}
@@ -167,30 +160,42 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
                                         {line.entry}
                                     </Link>
                                 </TableCell>
-                                <TableCell className="max-w-64 whitespace-normal">
+                                <TableCell className="whitespace-normal hyphens-auto sm:max-w-64">
+                                    <div className="text-muted-foreground tabular-nums sm:hidden">
+                                        <Link
+                                            href={`/_fixtures/boekingen/${line.entry}`}
+                                            className="font-medium text-foreground underline-offset-4 hover:underline"
+                                            aria-label={r.openEntry(line.entry)}
+                                        >
+                                            {line.entry}
+                                        </Link>{' '}
+                                        · {date(line.date)}
+                                    </div>
                                     {line.description}
                                     <div className="text-xs text-muted-foreground">{line.counter}</div>
                                 </TableCell>
                                 <TableCell className="hidden lg:table-cell">{line.kostenplaats ?? ''}</TableCell>
-                                <TableCell className="text-right tabular-nums">
+                                <TableCell className="text-right tabular-nums max-sm:px-1">
                                     {line.in ? money(line.in) : ''}
                                 </TableCell>
-                                <TableCell className="text-right tabular-nums">
+                                <TableCell className="text-right tabular-nums max-sm:px-1">
                                     {line.out ? money(line.out) : ''}
                                 </TableCell>
-                                <TableCell className="text-right tabular-nums">{money(line.saldo)}</TableCell>
+                                <TableCell className="text-right tabular-nums max-sm:px-1">
+                                    {money(line.saldo)}
+                                </TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                     <TableFooter>
                         <TableRow>
-                            <TableCell className="tabular-nums">{date(end.date)}</TableCell>
+                            <TableCell className="hidden tabular-nums sm:table-cell">{date(end.date)}</TableCell>
                             <TableCell className="hidden sm:table-cell" />
                             <TableHead scope="row">{r.end}</TableHead>
                             <TableCell className="hidden lg:table-cell" />
                             <TableCell />
                             <TableCell />
-                            <TableCell className="text-right tabular-nums">{money(end.saldo)}</TableCell>
+                            <TableCell className="text-right tabular-nums max-sm:px-1">{money(end.saldo)}</TableCell>
                         </TableRow>
                     </TableFooter>
                 </Table>
