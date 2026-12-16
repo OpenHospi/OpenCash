@@ -16,7 +16,9 @@ registers no platform-wide Google or Microsoft app. Without an issuer
 the user signs in with a passkey (WebAuthn with user verification), which
 is how the first penningmeester signs up: confirm the e-mail address by a
 link, then create a passkey and receive recovery codes. Each vereniging also gets its
-own sign-in link that goes straight to its issuer (or the passkey), for
+own fixed, readable sign-in link (`/v/<slug>`, chosen once, never following a
+name change, changed only by the OpenCash team with a redirect from the old
+one; owner 2026-12-16) that goes straight to its issuer (or the passkey), for
 members with a gmail or university address; invitations use it (owner,
 2026-12-15). Full-ledger roles signing in through an issuer add a passkey or
 a hardware security key in OpenCash, never TOTP (owner, 2026-12-15; ASVS
