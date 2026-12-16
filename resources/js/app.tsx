@@ -4,13 +4,34 @@
 
 import './instrument';
 import '../css/app.css';
-import { createInertiaApp, router } from '@inertiajs/react';
+import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/react';
+import { lazy } from 'react';
+
+// Loaded with the first page of the app, so the landing page does not carry the frame.
+const AppLayout = lazy(() => import('./layouts/AppLayout').then((module) => ({ default: module.AppLayout })));
+
+type PageModule = { default: ResolvedComponent };
+
+// The pages under Fixtures/ serve the browser journeys and exist only in a `--mode e2e` build.
+const pages =
+    import.meta.env.MODE === 'e2e'
+        ? import.meta.glob<PageModule>('./pages/**/*.tsx')
+        : import.meta.glob<PageModule>(['./pages/**/*.tsx', '!./pages/Fixtures/**']);
 
 void createInertiaApp({
     serverHead: true,
     progress: {
-        color: '#F53003',
+        color: 'var(--oc-primary)',
     },
+    resolve: async (name) => {
+        const page = pages[`./pages/${name}.tsx`];
+        if (!page) {
+            throw new Error(`Page not found: ${name}`);
+        }
+        return (await page()).default;
+    },
+    // The landing page and the error page stand outside the app.
+    layout: (name) => (name === 'Welcome' || name === 'Error' ? null : AppLayout),
 });
 
 // The root view sets `lang` on the first page. A visit that returns to the same URL fires

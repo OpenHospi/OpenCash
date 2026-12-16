@@ -1,0 +1,1 @@
+- The app has one frame on every page: a side navigation (a drawer on a phone), the name of the vereniging, a user menu, and a skip link. Forms show their errors at each field, amounts are typed as in Dutch or English and sent in whole cents, accounts are found by number or name, and every colour and the font come from the OpenCash brand in light and dark.

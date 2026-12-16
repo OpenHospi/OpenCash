@@ -24,6 +24,29 @@ const nl = {
     validation: {
         language: 'Kies Nederlands of English.',
     },
+    layout: {
+        skip: 'Naar de inhoud',
+        navigation: 'Hoofdmenu',
+        menu: 'Menu',
+        close: 'Sluiten',
+    },
+    navigation: {
+        boekingen: 'Boekingen',
+        grootboek: 'Grootboek',
+        commissies: 'Commissies',
+    },
+    message: {
+        info: 'Let op:',
+        success: 'Gelukt:',
+        error: 'Fout:',
+    },
+    amount: {
+        invalid: 'Vul een bedrag in euro in, zoals 12,50 of 1.250,00.',
+    },
+    account: {
+        show: 'Rekeningen tonen',
+        empty: 'Geen rekening gevonden. Zoek op nummer of naam.',
+    },
 };
 
 /** Describes every message of the interface; each language provides all of them. */

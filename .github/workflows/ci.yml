@@ -236,6 +236,9 @@ jobs:
       - name: Typecheck
         if: ${{ !cancelled() }}
         run: npm run types:check
+      - name: Unit tests (Vitest through Vite Plus)
+        if: ${{ !cancelled() }}
+        run: npm test
       - name: Build assets
         if: ${{ !cancelled() }}
         run: npm run build

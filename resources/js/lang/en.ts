@@ -26,6 +26,29 @@ const en: Messages = {
     validation: {
         language: 'Choose Nederlands or English.',
     },
+    layout: {
+        skip: 'Skip to content',
+        navigation: 'Main menu',
+        menu: 'Menu',
+        close: 'Close',
+    },
+    navigation: {
+        boekingen: 'Entries',
+        grootboek: 'Ledger',
+        commissies: 'Commissies',
+    },
+    message: {
+        info: 'Note:',
+        success: 'Done:',
+        error: 'Error:',
+    },
+    amount: {
+        invalid: 'Enter an amount in euros, such as 12.50 or 1,250.00.',
+    },
+    account: {
+        show: 'Show accounts',
+        empty: 'No account found. Search by number or name.',
+    },
 };
 
 export default en;

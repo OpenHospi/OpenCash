@@ -3,6 +3,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only AND MIT */
 
 @import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '../../assets/brand/tokens.css';
 
 @source '../js';
 
@@ -10,9 +12,79 @@
 @source not '../../storage';
 @source not '../../target';
 
-@theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+/* Only the brand tokens are colours: a page cannot name another one. They switch with the theme. */
+@theme inline {
+    --color-*: initial;
+    --color-primary: var(--oc-primary);
+    --color-on-primary: var(--oc-on-primary);
+    --color-accent: var(--oc-accent);
+    --color-on-accent: var(--oc-on-accent);
+    --color-ground: var(--oc-ground);
+    --color-surface: var(--oc-surface);
+    --color-text: var(--oc-text);
+    --font-sans: 'Plus Jakarta Sans Variable', var(--oc-font-display);
+}
+
+@layer base {
+    html {
+        color-scheme: light dark;
+        background: var(--color-ground);
+        color: var(--color-text);
+        font-family: var(--font-sans);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+
+    th {
+        text-align: start;
+    }
+}
+
+@utility btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding-inline: 1rem;
+    border-radius: var(--radius-md);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+@utility btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding-inline: 1rem;
+    border: 1px solid var(--color-text);
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+@utility input {
+    min-height: 2.5rem;
+    width: 100%;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--color-text);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+
+    &[data-invalid] {
+        border-width: 2px;
+    }
+}
+
+/* A number column: right-aligned, with figures of equal width. */
+@utility num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
 }

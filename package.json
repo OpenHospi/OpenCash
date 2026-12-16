@@ -13,9 +13,12 @@
         "types:check": "tsc --noEmit",
         "check": "vp check",
         "check:fix": "vp check --fix",
+        "test": "vp test run",
         "test:e2e": "playwright test"
     },
     "dependencies": {
+        "@base-ui/react": "1.9.0",
+        "@fontsource-variable/plus-jakarta-sans": "5.3.1",
         "@inertiajs/react": "^3.11.0",
         "@inertiajs/vite": "^3.11.0",
         "@sentry/react": "11.27.0",

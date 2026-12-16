@@ -1,0 +1,106 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { expect, test, type Page } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+
+test.beforeEach(async ({ page }) => {
+    await page.goto('/_fixtures/components');
+    await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+});
+
+test('the frame and the components pass the axe scan', async ({ page }) => {
+    await expectNoAxeViolations(page);
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Boekingen' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('the skip link moves the focus to the page content', async ({ page }) => {
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Naar de inhoud' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+});
+
+test('an account is found by number or name with the keyboard', async ({ page }) => {
+    const search = page.getByRole('combobox', { name: 'Rekening' });
+    await search.focus();
+    await page.keyboard.type('kas');
+    await expect(page.getByRole('option')).toHaveText(['1000 Kas']);
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(search).toHaveValue('1000 Kas');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('textbox', { name: 'Bedrag' })).toBeFocused();
+
+    await search.fill('80');
+    await expect(page.getByRole('option')).toHaveText(['8000 Contributie']);
+    await search.fill('xyz');
+    await expect(page.getByText('Geen rekening gevonden. Zoek op nummer of naam.')).toBeVisible();
+});
+
+async function fillTheForm(page: Page) {
+    await page.getByLabel('Datum').fill('2026-03-01');
+    await page.getByRole('combobox', { name: 'Rekening' }).fill('kas');
+    await page.getByRole('option', { name: '1000 Kas' }).click();
+    await page.getByRole('textbox', { name: 'Bedrag' }).fill('1.250,00');
+}
+
+test('the form submits the amount in whole cents', async ({ page }) => {
+    await fillTheForm(page);
+
+    const request = page.waitForRequest((request) => request.method() === 'PUT');
+    await page.route('**/_fixtures/components', (route) =>
+        route.request().method() === 'PUT' ? route.abort() : route.continue(),
+    );
+    await page.getByRole('button', { name: 'Boeken' }).click();
+    expect((await request).postDataJSON()).toEqual({ date: '2026-03-01', account: '1', amount: '125000' });
+});
+
+test('a refused amount says what to fix', async ({ page }) => {
+    const amount = page.getByRole('textbox', { name: 'Bedrag' });
+    await amount.fill('12.50');
+    await amount.blur();
+    await expect(page.getByText('Vul een bedrag in euro in, zoals 12,50 of 1.250,00.')).toBeVisible();
+    await expect(amount).toHaveAttribute('aria-invalid', 'true');
+    await expectNoAxeViolations(page);
+});
+
+test("the server's errors appear at their field", async ({ page }) => {
+    const current = await page.evaluate(() => document.querySelector('script[data-page]')?.textContent ?? '');
+    const pageObject = JSON.parse(current) as { props: Record<string, unknown> };
+    await page.route('**/_fixtures/components', (route) =>
+        route.fulfill({
+            headers: { 'X-Inertia': 'true', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...pageObject, props: { ...pageObject.props, errors: { amount: 'language' } } }),
+        }),
+    );
+    await fillTheForm(page);
+    await page.getByRole('button', { name: 'Boeken' }).click();
+    await expect(page.getByText('Kies Nederlands of English.')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Bedrag' })).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('the user menu works with the keyboard', async ({ page }) => {
+    const trigger = page.getByRole('button', { name: 'Penningmeester' });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'English' })).toBeFocused();
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+});
+
+test('on a phone the navigation opens in a drawer', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(page.getByRole('link', { name: 'Boekingen' })).toBeHidden();
+    const trigger = page.getByRole('button', { name: 'Menu' });
+    await trigger.click();
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Grootboek' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
