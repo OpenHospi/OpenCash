@@ -24,7 +24,7 @@ impl Locale {
     }
 }
 
-// NOTE: laravel-rust 0.3 validation.md, "Custom messages and labels": each message
+// NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message
 // is a key of the frontend's `validation` messages, translated in the user's language.
 #[laravel::input]
 #[validate(anyone)]

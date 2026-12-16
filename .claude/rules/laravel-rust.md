@@ -32,11 +32,19 @@ Code through the symlinks in `.claude/skills/`.
 
 Never guess an API from Laravel PHP or from another Rust framework. Where a
 skill and the bundled docs disagree, the docs of the installed version win.
-Known case: the skills write `AnyTransaction` and `AnyConnection`; laravel-rust
-0.3 renamed them to `Transaction` and `Connection` (`docs/upgrade.md`), and
-the scaffold's migrations use the new names. Report such a drift as an
-`upstream-report` issue; never edit the shipped skills
-(`generated_file_guard.sh` refuses it).
+Report such a drift as an `upstream-report` issue; never edit the shipped
+skills (`generated_file_guard.sh` refuses it). An upgrade copies the eight
+skills verbatim from the starter kit `laravel/rust` at the tag of the new
+version (`.agents/skills/` at `v<version>`), and `docs/VERSIONS.md` records
+the commit.
+
+## Framework capabilities first
+
+Before writing code of our own, search the bundled docs and the crate's
+`CHANGELOG.md` for a framework feature that already does it, and use that.
+Own code stays only where the docs show the framework does not reach (below),
+and the pull request says which page was checked. Every framework upgrade
+reads the new changelog and docs again for features that replace our code.
 
 ## Conventions (from the scaffold, held here)
 

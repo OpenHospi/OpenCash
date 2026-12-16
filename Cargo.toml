@@ -29,11 +29,10 @@ name = "app"
 aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
 base64 = "0.23.1"
 csv = "1"
-laravel-rust = { version = "0.3", features = ["database-postgres", "opentelemetry", "redis"] }
+laravel-rust = { version = "0.4", features = ["database-postgres", "opentelemetry", "redis"] }
 lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
 mimalloc = "0.1"
 opencash-money = { version = "0.1.0", path = "crates/opencash-money" }
-rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
 # Panics to Sentry over rustls; traces go through laravel-rust's own OTLP export.
 sentry = { version = "0.49.6", default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls"] }
 serde = { version = "1", features = ["derive"] }
@@ -54,5 +53,6 @@ debug = false
 [dev-dependencies]
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
 tokio-rustls = { version = "0.26.6", default-features = false }
 tracing-subscriber = { version = "0.3.23", features = ["fmt"] }

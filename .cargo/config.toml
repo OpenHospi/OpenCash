@@ -3,3 +3,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
 include = [{ path = "config.local.toml", optional = true }]
+
+# The test harness runs each #[laravel::test] on a thread of RUST_MIN_STACK bytes (2 MiB by
+# default). In debug builds the deepest test, four concurrent writers in nested vereniging scopes
+# (journal::concurrent_posts_take_gapless_numbers), needs about 3 MiB on laravel-rust 0.4.
+[env]
+RUST_MIN_STACK = "8388608"

@@ -18,7 +18,8 @@ No specification governs this file: our own design.
 | Rust toolchain | 1.100.1 | `rust-toolchain.toml` |
 | Rust MSRV | 1.99 (the `rust-version` the Laravel for Rust scaffold sets) | `Cargo.toml` |
 | Laravel CLI | 0.5.5 (the scaffold was generated with it on 2026-12-14) | — |
-| laravel-rust crate | 0.3 (beta; breaking changes before 1.0) | `Cargo.toml`, `Cargo.lock` |
+| laravel-rust crate | 0.4 (beta; breaking changes before 1.0) | `Cargo.toml`, `Cargo.lock` |
+| Laravel for Rust agent skills | the eight skills of the starter kit `laravel/rust` at tag `v0.4.0`, commit `7ea488936809e5f708c9a137fec987337a674cbc` (`.agents/skills/`, copied verbatim; MIT) | `.agents/skills/` |
 | Node.js | 26.15.0 | `.node-version` (`package.json` `engines` keeps the scaffold's range) |
 | OpenBao (tests and CI) | 2.7.3 (2026-11-19, the newest release on 2026-12-15), `openbao_2.7.3_linux_amd64.tar.gz` sha256 `131df9a21cf3dd2dff47107110b369c9974cbdaa482bcbc723b81b3403c68ecd` | `.github/actions/openbao/action.yml` |
 
@@ -72,7 +73,7 @@ No specification governs this file: our own design.
 
 | Item | Pin | Repeated in |
 |---|---|---|
-| Laravel for Rust documentation | the Markdown bundled in `laravel-rust` 0.3.0 (the locked crate) | `docs/specs/laravel-rust-docs/PROVENANCE.md` |
+| Laravel for Rust documentation | the Markdown bundled in `laravel-rust` 0.4.0 (the locked crate) | `docs/specs/laravel-rust-docs/PROVENANCE.md` |
 
 ## Corpora
 
@@ -178,4 +179,4 @@ vendored bytes again, and `scripts/checks/versions.sh` runs every `--check`.
 
 | Item | Pin | Repeated in |
 |---|---|---|
-| Laravel for Rust crate documentation | `laravel-rust` version 0.3.0 checksum `59366132999ea50a4e84ddffdce03be71a457b3da391df31f26067eb5ad11c90` (the `.crate` from crates.io that Cargo.lock resolves; upstream commit `e67594d1f2f941b69cd873c1f20aee96cce907c7`, tag `v0.3.0`; `docs/`, `LICENSE.md`, `README.md`, `UPGRADE.md`; MIT), tree sha256 `16464b423bc3a8bed74458799c5f2661a67d32da0b1312d0e6cc4276f1a475ec` | `scripts/vendor/laravel-rust-docs.sh`, `docs/specs/laravel-rust-docs/PROVENANCE.md`, `Cargo.lock` |
+| Laravel for Rust crate documentation | `laravel-rust` version 0.4.0 checksum `5b62647ae8de7a8ac0e58e72da576e41f146a2f81f599bb2891bad48fd6b4c6f` (the `.crate` from crates.io that Cargo.lock resolves; upstream commit `4271251a0a4839c8698088f9e2f2137289a86450`, tag `v0.4.0`; `docs/`, `LICENSE.md`, `README.md`, `UPGRADE.md`; MIT), tree sha256 `993de47b6cbd18c61069901a212809df79dfdd53b9e4a48da17f9423967c1a0c` | `scripts/vendor/laravel-rust-docs.sh`, `docs/specs/laravel-rust-docs/PROVENANCE.md`, `Cargo.lock` |

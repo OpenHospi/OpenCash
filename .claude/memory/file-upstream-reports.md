@@ -21,6 +21,4 @@ A trivial slip in someone else's documentation that does not affect OpenCash
 never reaches the people who can fix it.
 
 **How to apply:** workers draft; posting under the owner's account is the
-owner's call each time. No AI attribution, no internal names. Known first
-candidate: the scaffold's `database-and-models` skill still writes
-`AnyTransaction`, which laravel-rust 0.3 renamed to `Transaction`.
+owner's call each time. No AI attribution, no internal names.

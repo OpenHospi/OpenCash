@@ -17,10 +17,10 @@ use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
+// NOTE: RFC 10024 §4: X25519MLKEM768 comes from the process-wide rustls provider, which laravel-rust
+// 0.4 sets to aws-lc-rs with post-quantum key exchange preferred when the application is created
+// (`laravel-rust-core` `tls::install_crypto_provider`); tests/it/tls.rs holds it to that.
 pub fn configure() -> ApplicationBuilder {
-    // NOTE: RFC 10024 §4: aws-lc-rs offers X25519MLKEM768 first; laravel-rust installs ring (no ML-KEM) unless a
-    // provider is already installed. An Err means one is: ours, from an earlier call in the same test process.
-    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))

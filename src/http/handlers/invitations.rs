@@ -31,7 +31,7 @@ pub async fn show(
     let options = vereniging
         .id
         .scope(async || {
-            let user = User::find(user).await?.or_abort(404)?;
+            let user = User::find_or_fail(user).await?;
             let (options, state) = Passkey::start_enrolment(&webauthn, &user).await?;
             session.put(
                 ENROLMENT,

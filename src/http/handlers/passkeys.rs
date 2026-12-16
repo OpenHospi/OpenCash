@@ -28,7 +28,7 @@ pub async fn store(
     let enrolled = enrolment
         .vereniging
         .scope(async || {
-            let user = User::find(enrolment.user).await?.or_abort(404)?;
+            let user = User::find_or_fail(enrolment.user).await?;
             let codes = Passkey::enrol(&webauthn, &user, &answer, &enrolment.state).await?;
 
             Ok((user, codes))

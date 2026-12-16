@@ -50,7 +50,7 @@
 
 **Stack**<br>
 [![Rust 1.100](https://img.shields.io/badge/Rust-1.100-000000?logo=rust&logoColor=white)](rust-toolchain.toml)
-[![Laravel for Rust 0.3 beta](https://img.shields.io/badge/Laravel%20for%20Rust-0.3%20beta-FF2D20?logo=laravel&logoColor=white)](Cargo.toml)
+[![Laravel for Rust 0.4 beta](https://img.shields.io/badge/Laravel%20for%20Rust-0.4%20beta-FF2D20?logo=laravel&logoColor=white)](Cargo.toml)
 [![Inertia 3](https://img.shields.io/badge/Inertia-3-9553E9?logo=inertia&logoColor=white)](package.json)
 [![React 19.3](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=black)](package.json)
 [![TypeScript 7.0](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
@@ -170,7 +170,7 @@ npm run check && npm run types:check && npm run build
 | Part | Choice | Pinned in |
 |---|---|---|
 | Server | Rust 1.100.1, edition 2024 | [`rust-toolchain.toml`](rust-toolchain.toml) |
-| Framework | Laravel for Rust (`laravel-rust` 0.3, beta) on Axum and Tokio | [`Cargo.toml`](Cargo.toml), [`Cargo.lock`](Cargo.lock) |
+| Framework | Laravel for Rust (`laravel-rust` 0.4, beta) on Axum and Tokio | [`Cargo.toml`](Cargo.toml), [`Cargo.lock`](Cargo.lock) |
 | Frontend | Inertia 3, React 19.3, TypeScript 7.0, Tailwind CSS 4.3 | [`package.json`](package.json), [`package-lock.json`](package-lock.json) |
 | Build | Vite Plus 1.10 (`vp check`, `vp build`) | [`package.json`](package.json) |
 | Database | PostgreSQL (18 in CI, over verified TLS 1.3) | [`.github/actions/postgres-tls/action.yml`](.github/actions/postgres-tls/action.yml) |
