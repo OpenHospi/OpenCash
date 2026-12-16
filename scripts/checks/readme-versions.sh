@@ -48,7 +48,7 @@ check() {
   typescript="$(npm_version "$dir" typescript)"
   tailwind="$(npm_version "$dir" tailwindcss)"
   viteplus="$(npm_version "$dir" vite-plus)"
-  postgres="$(sed -nE 's/.*IMAGE: postgres:([0-9]+)@.*/\1/p' "$dir/.github/actions/postgres-tls/action.yml")"
+  postgres="$(sed -nE 's#.*IMAGE: (mirror\.gcr\.io/library/)?postgres:([0-9]+)@.*#\2#p' "$dir/.github/actions/postgres-tls/action.yml")"
 
   local v
   for v in rust node laravel react inertia typescript tailwind viteplus postgres; do
