@@ -10,6 +10,7 @@ mod fixtures;
 mod journal;
 mod language;
 mod mail;
+mod mailables;
 mod sign_in;
 mod tls;
 mod verenigingen;

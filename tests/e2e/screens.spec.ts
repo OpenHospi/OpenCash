@@ -96,12 +96,26 @@ test('the budget card shows the booked amount alone with the budget on its own l
     }
 });
 
-for (const path of ['/_fixtures/mail', '/_fixtures/mail?soort=code']) {
-    test(`the e-mail ${path} has the OpenCash logo and passes the axe scan`, async ({ page }) => {
-        await page.goto(path);
-        await expect(page.getByRole('img', { name: 'OpenCash' })).toHaveCount(1);
-        await expectNoAxeViolations(page);
-    });
+for (const mail of ['uitnodiging', 'boekjaar-heropend', 'code']) {
+    for (const lang of ['nl', 'en']) {
+        const path = `/_fixtures/mail/${mail}?lang=${lang}`;
+        test(`the e-mail ${path} has the OpenCash logo and passes the axe scan`, async ({ page }) => {
+            await page.goto(path);
+            await expect(page.locator('html')).toHaveAttribute('lang', lang);
+            await expect(page.getByRole('img', { name: 'OpenCash' })).toHaveCount(1);
+            expect(
+                await page.getByRole('img', { name: 'OpenCash' }).evaluate((img: HTMLImageElement) => img.naturalWidth),
+            ).toBeGreaterThan(0);
+            await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+            await expectNoAxeViolations(page);
+        });
+
+        test(`the e-mail ${path} reflows at 320 px`, async ({ page }) => {
+            await page.setViewportSize({ width: 320, height: 640 });
+            await page.goto(path);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+        });
+    }
 }
 
 test('the signup code takes six digits and waits before a new code', async ({ page }) => {
@@ -161,6 +175,26 @@ test('the signup waits for the recovery codes to be kept', async ({ page, contex
     await expect(next).not.toHaveAttribute('aria-disabled', 'true');
     await expect(next).toHaveAttribute('href', '/_fixtures/aanmelden?stap=5');
 });
+
+for (const width of [320, 390]) {
+    test(`no recovery code wraps at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto('/_fixtures/aanmelden?stap=4');
+        const codes = page.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem');
+        await expect(codes.first()).toBeVisible();
+        for (const code of await codes.all()) {
+            // The lines the text takes, counted by their tops: one line, never two.
+            const lines = await code.evaluate((el) => {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+            });
+            expect(lines).toBe(1);
+            expect(await code.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+}
 
 test('a kostenplaats in the report opens to its subkostenplaatsen', async ({ page }) => {
     await page.goto('/_fixtures/rapporten/kostenplaatsen');

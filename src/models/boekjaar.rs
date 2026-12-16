@@ -3,15 +3,17 @@
 
 use laravel::auth::{Authorizable, policy};
 use laravel::db;
-use laravel::mail::{self, Message};
+use laravel::mail::{self, Mailable};
 use laravel::model::{model, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::encryption::{self, KeyError};
-use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User, UserId, VerenigingId};
+use crate::http::handlers::language::Locale;
+use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User, UserId, Vereniging, VerenigingId};
 
 super::id! {
     /// Identifies a boekjaar.
@@ -176,7 +178,53 @@ impl Boekjaar {
     }
 }
 
-/// The e-mail that tells the bestuur a boekjaar was reopened, and why.
+/// The e-mail that tells the bestuur who reopened a boekjaar, and why.
+#[derive(Debug, Mailable)]
+#[mail(subject = "{subject}", view = "mail.boekjaar-reopened")]
+pub struct ReopenedMail {
+    subject: String,
+    t: Value,
+    why: String,
+    locale: Locale,
+    vereniging: String,
+    starts_on: String,
+    ends_on: String,
+    actor: String,
+    reason: String,
+}
+
+impl ReopenedMail {
+    /// Writes the notice that `actor` reopened the boekjaar from `starts_on` to `ends_on` in `locale`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the strings of `locale` cannot be read.
+    pub fn new(
+        locale: Locale,
+        vereniging: &str,
+        starts_on: Date,
+        ends_on: Date,
+        actor: &str,
+        reason: String,
+    ) -> laravel::Result<Self> {
+        let (t, subject) = crate::mail::strings(locale, "boekjaar_reopened")?;
+        let why = crate::mail::why(&t, "boekjaar_reopened")?.replace(":vereniging", vereniging);
+        let (starts_on, ends_on) = (starts_on.to_string(), ends_on.to_string());
+        Ok(Self {
+            subject: subject.replace(":from", &starts_on).replace(":to", &ends_on),
+            t,
+            why,
+            locale,
+            vereniging: vereniging.to_owned(),
+            starts_on,
+            ends_on,
+            actor: actor.to_owned(),
+            reason,
+        })
+    }
+}
+
+/// The job that sends [`ReopenedMail`] to the bestuur.
 ///
 /// It waits on the queue with ids and the encrypted reason only; the recipients are decrypted when
 /// it runs, inside the vereniging.
@@ -222,17 +270,14 @@ impl ReopenedNotice {
                 for user in &bestuur {
                     people.push(user.person().await?);
                 }
-                let notice = Message::new()
-                    .subject(format!(
-                        "Boekjaar {} tot en met {} is heropend",
-                        boekjaar.starts_on, boekjaar.ends_on
-                    ))
-                    .text(format!(
-                        "{} heeft het boekjaar {} tot en met {} heropend.\n\nReden: {reason}",
-                        actor.person().await?.name,
-                        boekjaar.starts_on,
-                        boekjaar.ends_on
-                    ));
+                let notice = ReopenedMail::new(
+                    Locale::default(),
+                    &Vereniging::find_or_fail(vereniging).await?.name,
+                    boekjaar.starts_on,
+                    boekjaar.ends_on,
+                    &actor.person().await?.name,
+                    reason,
+                )?;
 
                 Ok((people, notice))
             })

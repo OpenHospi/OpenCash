@@ -13,11 +13,11 @@ mod vereniging;
 
 pub use account::{Account, AccountChange, AccountId, NewAccount, ShowWhen};
 pub use audit_record::{AuditAction, AuditRecord};
-pub use boekjaar::{Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length, ReopenedNotice};
+pub use boekjaar::{Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length, ReopenedMail, ReopenedNotice};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use passkey::{Passkey, PasskeyError};
 pub use role::{Grant, LedgerPolicy, Role, RoleKind, RolePolicy};
-pub use user::{Invitation, Person, User, UserId, Users};
+pub use user::{Invitation, InvitationMail, Person, User, UserId, Users};
 pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId};
 
 /// Defines the id of a model, so one id never passes for another.

@@ -1,0 +1,13 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: AGPL-3.0-only
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.boekjaar_reopened -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":from", starts_on)|replace(":to", ends_on)|replace(":actor", actor) }}</p>
+{% call mail.panel() %}<strong>{{ m.reason }}</strong><br>{{ reason }}{% endcall %}
+{% endblock %}

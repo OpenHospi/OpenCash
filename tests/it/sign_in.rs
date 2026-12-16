@@ -6,7 +6,7 @@
 
 use std::cell::RefCell;
 
-use app::models::{AuditAction, AuditRecord, Invitation, Passkey, User, VerenigingId};
+use app::models::{AuditAction, AuditRecord, Invitation, InvitationMail, Passkey, User, VerenigingId};
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
@@ -14,7 +14,7 @@ use aws_lc_rs::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::db;
-use laravel::mail::{self, Message};
+use laravel::mail;
 use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -201,14 +201,14 @@ async fn invited(app: &Application, name: &str, slug: &str) -> laravel::Result<(
     let mail = mail::fake();
     app.job(Invitation { ..*job }).await.assert_succeeded();
     let link = RefCell::new(String::new());
-    mail.assert_sent_where::<Message>(|sent| {
+    mail.assert_sent_where::<InvitationMail>(|sent| {
         let text = sent.text().unwrap_or_default();
-        let found = text
-            .lines()
-            .find(|line| line.contains("/invitations/"))
-            .unwrap_or_default();
-        *link.borrow_mut() = found.trim().trim_start_matches(&app_url()).to_owned();
-        sent.has_to("pen@example.test") && text.contains(&format!("{}/v/{slug}", app_url()))
+        let enrol = sent.mailable().enrol();
+        *link.borrow_mut() = enrol.trim_start_matches(&app_url()).to_owned();
+        sent.has_to("pen@example.test")
+            && enrol.contains("/invitations/")
+            && text.contains(enrol)
+            && text.contains(&format!("{}/v/{slug}", app_url()))
     });
 
     Ok((vereniging, link.into_inner()))

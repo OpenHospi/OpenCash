@@ -2,14 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 //! The pages outside a vereniging: signing up, a new board taking over, the admin dashboard of
-//! the OpenCash team, and the layout of every e-mail.
+//! the OpenCash team, and every e-mail.
 
 use laravel::inertia::{Page, props};
+use laravel::mail::{self, Email, Message};
 use laravel::prelude::*;
-use laravel::view::Html;
+use laravel::time::civil::date;
+use laravel::url;
 use serde_json::json;
 
 use super::{Variant, render};
+use crate::http::handlers::language::Locale;
+use crate::mail::{strings, why as mail_why};
+use crate::models::{InvitationMail, ReopenedMail};
 
 /// Picks the step of the signup (`?stap=2`), a vereniging without KvK number (`?kvk=geen`) and a
 /// refused code (`?code=fout`, `verlopen` or `geblokkeerd`).
@@ -70,22 +75,42 @@ pub async fn admin(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     )
 }
 
-/// Picks the e-mail: the invitation (the default) or the signup code (`?soort=code`).
+/// Picks the language of an e-mail (`?lang=en`); Dutch is the default.
 #[laravel::query]
 pub struct MailQuery {
     #[default]
-    soort: String,
+    lang: Locale,
 }
 
-/// Renders the one layout of every e-mail as the HTML a mail client receives (#172). The text is
-/// fixed synthetic content; nothing in it comes from a request.
-pub async fn mail(Query(query): Query<MailQuery>) -> laravel::Result<Html> {
+/// Renders an e-mail as the HTML a mail client receives, with synthetic data: `uitnodiging`,
+/// `boekjaar-heropend` or the signup `code` (#172).
+pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) -> laravel::Result<Email> {
     if !laravel::config().app.env.is_local() {
         return Err(laravel::abort(404));
     }
-    Ok(Html::raw(if query.soort == "code" {
-        include_str!("../../../../resources/fixtures/mail-code.html")
-    } else {
-        include_str!("../../../../resources/fixtures/mail.html")
-    }))
+    let (locale, vereniging) = (query.lang, "Studievereniging Voorbeeld");
+    match name.as_str() {
+        "uitnodiging" => mail::render(InvitationMail::new(
+            locale,
+            "Noor",
+            vereniging,
+            url::to("/v/svvoorbeeld/invitations/1?signature=voorbeeld"),
+            url::to("/v/svvoorbeeld"),
+        )?),
+        "boekjaar-heropend" => mail::render(ReopenedMail::new(
+            locale,
+            vereniging,
+            date(2025, 9, 1),
+            date(2026, 8, 31),
+            "Sam de Penningmeester",
+            "Late bon van de feestcommissie".to_owned(),
+        )?),
+        "code" => {
+            let (t, subject) = strings(locale, "signup_code")?;
+            let why = mail_why(&t, "signup_code")?;
+            let data = data! { t, why, locale, code => "482913", minutes => 15 };
+            mail::render(Message::new().subject(subject).view(view("mail.signup-code", data)))
+        }
+        _ => Err(laravel::abort(404)),
+    }
 }

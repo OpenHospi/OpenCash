@@ -1,0 +1,1 @@
+- The invitation and the notice of a reopened boekjaar arrive as designed e-mails in the OpenCash brand, with a plain-text part beside the HTML; set `MAIL_LOGO_URL` to the logo PNG the app serves at `/mail/opencash-lockup.png`.

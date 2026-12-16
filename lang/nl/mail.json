@@ -1,0 +1,28 @@
+{
+    "questions": "Vragen?",
+    "fallback": "Werkt de knop niet? Open deze link:",
+    "invitation": {
+        "subject": "Je account bij :vereniging in OpenCash",
+        "title": "Je bent uitgenodigd",
+        "greeting": "Hoi :name,",
+        "body": "Je bent uitgenodigd voor de administratie van :vereniging. Maak een passkey aan; de link werkt :hours uur en één keer.",
+        "button": "Passkey aanmaken",
+        "sign_in": "Daarna log je in via",
+        "why": "Je krijgt deze e-mail omdat :vereniging je uitnodigt in OpenCash."
+    },
+    "boekjaar_reopened": {
+        "subject": "Boekjaar :from tot en met :to is heropend",
+        "title": "Boekjaar heropend",
+        "body": ":actor heeft het boekjaar :from tot en met :to heropend.",
+        "reason": "Reden",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+    },
+    "signup_code": {
+        "subject": "Je code voor OpenCash",
+        "title": "Je code voor OpenCash",
+        "body": "Vul deze code in om je e-mailadres te bevestigen.",
+        "valid": ":minutes minuten geldig.",
+        "ignore": "Niet aangevraagd? Negeer deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat iemand met dit adres een vereniging aanmeldt bij OpenCash."
+    }
+}
