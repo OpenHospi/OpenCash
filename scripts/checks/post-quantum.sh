@@ -17,11 +17,12 @@
 #      (rsa, p256, p384, p521, ecdsa, ed25519-dalek, x25519-dalek, k256), nor
 #      on ring, whose rustls provider offers no ML-KEM group.
 #   3. The TLS provider: when rustls is in Cargo.lock, aws-lc-rs is too, and
-#      src/ installs `rustls::crypto::aws_lc_rs` as the process default before
-#      anything builds a TLS client. Only that provider negotiates the
-#      X25519MLKEM768 hybrid group; Laravel for Rust 0.3 installs ring's
-#      provider when no default is installed yet. This part warns by default
-#      and fails under --strict.
+#      something installs `rustls::crypto::aws_lc_rs` as the process default
+#      before anything builds a TLS client: src/ itself, or laravel-rust-core
+#      0.4 or later, which installs it when the application is created
+#      (`tls::install_crypto_provider`). Only that provider negotiates the
+#      X25519MLKEM768 hybrid group. This part warns by default and fails
+#      under --strict.
 #
 # Usage:
 #   scripts/checks/post-quantum.sh              parts 1 and 2 fail, part 3 warns
@@ -65,6 +66,14 @@ exempt() {
   sed -n "${from},${line}p" "$file" | grep -E 'pq-exempt: [^[:space:]]' >/dev/null
 }
 
+# framework_installs <tree>: Cargo.lock resolves laravel-rust-core 0.4 or later.
+framework_installs() {
+  local version
+  version="$(awk '/^name = "laravel-rust-core"$/ { getline; gsub(/"/, "", $3); print $3; exit }' "$1/Cargo.lock")"
+  [[ "$version" =~ ^([0-9]+)\.([0-9]+)\. ]] || return 1
+  ((BASH_REMATCH[1] > 0 || BASH_REMATCH[2] >= 4))
+}
+
 # provider_finding <tree>: rustls without the aws-lc-rs provider installed.
 provider_finding() {
   local tree="$1"
@@ -72,7 +81,8 @@ provider_finding() {
   grep -qx 'name = "rustls"' "$tree/Cargo.lock" || return 0
   if ! grep -qx 'name = "aws-lc-rs"' "$tree/Cargo.lock"; then
     echo "Cargo.lock: rustls is linked without the aws-lc-rs provider, so TLS negotiates no ML-KEM hybrid group (X25519MLKEM768)"
-  elif ! grep -rqE 'aws_lc_rs::default_provider\(\)[[:space:]]*\.install_default|aws_lc_rs::DEFAULT_PROVIDER|prefer_post_quantum' "$tree/src" 2>/dev/null; then
+  elif ! framework_installs "$tree" &&
+    ! grep -rqE 'aws_lc_rs::default_provider\(\)[[:space:]]*\.install_default|aws_lc_rs::DEFAULT_PROVIDER|prefer_post_quantum' "$tree/src" 2>/dev/null; then
     echo "src/: no code installs rustls::crypto::aws_lc_rs as the default provider, so the framework falls back to ring, which negotiates no ML-KEM hybrid group (X25519MLKEM768)"
   fi
 }
@@ -154,7 +164,11 @@ self_test() {
   printf 'name = "rustls"\nname = "aws-lc-rs"\n' >"$tree/Cargo.lock"
   rm "$tree/src/tls.rs"
   refused "aws-lc-rs linked but never installed, under --strict" 1 "no code installs rustls::crypto::aws_lc_rs"
-  echo "post-quantum: self-test OK (RSA, Web Crypto ECDSA and a ring dependency refused; a reasoned exemption passes, a bare one does not; the provider warns, and fails under --strict)."
+  printf 'name = "rustls"\nname = "aws-lc-rs"\nname = "laravel-rust-core"\nversion = "0.3.0"\n' >"$tree/Cargo.lock"
+  refused "laravel-rust-core 0.3 without an install, under --strict" 1 "no code installs rustls::crypto::aws_lc_rs"
+  printf 'name = "rustls"\nname = "aws-lc-rs"\nname = "laravel-rust-core"\nversion = "0.4.0"\n' >"$tree/Cargo.lock"
+  check "$tree" 1 >/dev/null 2>&1 || fail "laravel-rust-core 0.4, which installs aws-lc-rs itself, was refused"
+  echo "post-quantum: self-test OK (RSA, Web Crypto ECDSA and a ring dependency refused; a reasoned exemption passes, a bare one does not; the provider warns, and fails under --strict unless laravel-rust-core 0.4 or later installs it)."
 }
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
