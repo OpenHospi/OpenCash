@@ -4,11 +4,11 @@
 //! The reports: grootboek, saldibalans, balans, staat van baten en lasten, the kostenplaatsen' budgets
 //! the btw figures, each beside last year's figures, and the reserves (docs/ARCHITECTURE.md 4.12).
 
-use laravel::inertia::{Page, props};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, kostenplaatsen, render, shell};
+use super::{Variant, kostenplaatsen, shell};
 
 fn line(number: &str, name: &str, cents: i64, previous: i64) -> Value {
     json!({ "number": number, "name": name, "cents": cents, "previous": previous })
@@ -249,10 +249,10 @@ pub async fn show(
         "btw" => btw(&query),
         _ => return Err(laravel::abort(404)),
     };
-    render(
+    Ok(inertia::render(
         "Fixtures/Rapport",
         props! { shell => shell(&variant), report, filter, boekjaren => ["2026-2027", "2025-2026"], data },
-    )
+    ))
 }
 
 /// The closed boekjaren, oldest first; 2025-2026 waits for its resultaatbestemming.
@@ -397,7 +397,7 @@ pub async fn reserves(Query(variant): Query<Variant>) -> laravel::Result<Page> {
         .iter()
         .map(|&(from, to, cents, date, by)| json!({ "from": RESERVES[from].name, "to": RESERVES[to].name, "cents": cents, "date": date, "by": by }))
         .collect();
-    render(
+    Ok(inertia::render(
         "Fixtures/Reserves",
         props! {
             shell => shell(&variant),
@@ -406,7 +406,7 @@ pub async fn reserves(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             redesignations,
             open => json!({ "year": OPEN, "href": "/_fixtures/jaarafsluiting" }),
         },
-    )
+    ))
 }
 
 /// The proposed resultaatbestemming of the open boekjaar and the movement of the eigen vermogen it

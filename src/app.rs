@@ -44,12 +44,15 @@ pub fn configure() -> ApplicationBuilder {
             );
             auth.session::<Users>();
         })
-        .with_routing(|routing, _| {
+        .with_routing(|routing, config| {
             routing
                 .web(routes::web::routes)
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
+            if config.app.env.is_local() {
+                routing.web(routes::fixtures::routes);
+            }
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
