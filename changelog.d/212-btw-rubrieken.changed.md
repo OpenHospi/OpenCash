@@ -1,0 +1,1 @@
+- The btw report lays out its rubrieken and their labels as the Belastingdienst ODB package of the tijdvak's year defines them, generated from the vendored package.

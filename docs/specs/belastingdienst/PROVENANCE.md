@@ -9,9 +9,13 @@ here: change the pin and re-run the script.
 - Source: <https://www.belastingdienst.nl/> (guidance pages) and
   <https://odb.belastingdienst.nl/> (Ondersteuning Digitaal Berichtenverkeer,
   the documentation for software that files through Digipoort)
-- Fetched: 2026-12-14
+- Fetched: 2026-12-16
 - Pages: 34, each pinned by URL and sha256 in
-  the script; their tree digest is the "Belastingdienst guidance pages" row
+  the script; their tree digest is the "Belastingdienst guidance pages" row. Each sha256 and
+  the tree digest hash the page with the value of its WordPress nonce
+  (`"nonce":"..."`) blanked, because odb.belastingdienst.nl rotates that
+  nonce between fetches of the same text; the files are the bytes as
+  served on the fetch date
 - Licence: CC0 1.0 for text. The Belastingdienst copyright page
   (vendored as `pages/copyright.html`), read on 2026-12-14: "Op de tekst
   van belastingdienst.nl is de Creative Commons Zero verklaring (CC0 Public
@@ -35,55 +39,55 @@ here: change the pin and re-run the script.
 
 ## Pages
 
-- `pages/copyright.html` sha256 `3f429b0f777ac891fbecb6baab336e5f1079b53a243358fcb7541ed0a63a7f17`
+- `pages/copyright.html` sha256 `8f1e993d7ca1235931b3b58c3dda00a0a77ccb0bf4f4512db742042b4299b0be`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/niet_in_enig_menu/prive/copyright>
-- `pages/sv-index.html` sha256 `9a32786b88061c8a1abeddbc3590ea95d7776c5a04e3e3530a6517b9809be5bd`
+- `pages/sv-index.html` sha256 `f9fb00d13f4286ddd330b0bb73cf182eec8ec199201f37042eb067369f06aa4f`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/stichtingen_en_verenigingen>
-- `pages/sv-belastingplicht.html` sha256 `643e84e199568ae6eaf6005fbe7c9f7463b3a1c49386cfb28275702d618d3f8b`
+- `pages/sv-belastingplicht.html` sha256 `e1ab2aef92608795a15e586e31c5eebe2cfda9e3e0a3f947743ca6fd7270a4a1`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/belastingplicht/>
-- `pages/sv-omzet-en-btw.html` sha256 `d435a090e7c383489f5629030b74abe790b24e79d3e02fe2f4dc20cebd8df020`
+- `pages/sv-omzet-en-btw.html` sha256 `0e1b6321ce19194ca01444e699ab7dfa875e51ddf09e8c9ba1fcf42e6e4e62c1`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/omzet-en-btw/>
-- `pages/sv-winst-en-vpb.html` sha256 `143859e70c20b5024ba40fc27e2820d741b3761a8b3b7dae440655d91ba535bd`
+- `pages/sv-winst-en-vpb.html` sha256 `3c94601632d11e40c8fb6560b32374a72669db2fddeb084b56b60dfdc4486ee8`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/winst-en-vennootschapsbelasting/>
-- `pages/sv-vrijwilligers.html` sha256 `449c2f0ff729a45e5d86c7d4d5f6f9ed35d945a077c44a7aef958ea58a0e15eb`
+- `pages/sv-vrijwilligers.html` sha256 `ad8e39c06790b94d86a05daf5780c6df08aec566a39357f4f0e3652035213de8`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/>
-- `pages/sv-vrijwilligersregeling.html` sha256 `2c913b88fbf67e1eb4e410b726b9a8633993cf53539ed1e38650ab77bdfb30ce`
+- `pages/sv-vrijwilligersregeling.html` sha256 `c7dabca73c079ad8e957e2c38c7ccb4419acf7a9961cd7b468139717bbbff539`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/vrijwilligersregeling>
-- `pages/sv-giften.html` sha256 `749a4fb41866fb9521f8e119d892c63b72b5a1c93a159e6ec39b001025054912`
+- `pages/sv-giften.html` sha256 `5023bbf7b99a28c2653c6357b677baae8b942ad8471829a34305e908053c45b8`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/giften-en-erfenissen/>
-- `pages/sv-als-er-iets-verandert.html` sha256 `eefb93661b67d344ae90d80c102959f6bc9e855cc1873b80fc9d32fb08b12c70`
+- `pages/sv-als-er-iets-verandert.html` sha256 `83bdfe66c674653106837d2b5de01aa19f630befe664358c298c5238ba93510d`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/als-er-iets-verandert/>
 - `pages/sv-check.html` sha256 `afd59ef418770d2314832bb79f0235f5a3f31dc396c1e4aa398a2d692980f1ce`
   <https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/hulpmiddel-check-voor-stichtingen-en-verenigingen>
-- `pages/vpb-belastingplicht.html` sha256 `1bfb2d1fc319ada797c7645b33d30d4e30edb3db66958310d9812710132c4028`
+- `pages/vpb-belastingplicht.html` sha256 `85ee3422217cfb9b38d33ea40bf03af9542e84224814d8f8fb173bd9f226f328`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/winst/vennootschapsbelasting/belastingplicht_en_aangifte/>
-- `pages/vpb-sv-wanneer-aangifte.html` sha256 `8a891c7d76634e845e5303e1ef5c54848e2d9232dbf727cdd56fcd1749b44474`
+- `pages/vpb-sv-wanneer-aangifte.html` sha256 `aa78a2fa8a7a5577626448a167e6a49dc6828ac88686292a0b327cda605ac6e4`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/winst/vennootschapsbelasting/belastingplicht_en_aangifte/wanneer_moet_een_stichting_vereniging_of_vergelijkbare_organisatie_aangifte_doen/wanneer_aangifte_vpb_doen>
-- `pages/vpb-sv-vrijstelling.html` sha256 `671dace689dc24acf5ea7928289b8cd26261a845992f3916e78c2f77ff871168`
+- `pages/vpb-sv-vrijstelling.html` sha256 `5e5f87248288377f7fa0df2c21d89a6f04ac46152e0c0130b71678339d449047`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/winst/vennootschapsbelasting/belastingplicht_en_aangifte/wanneer_moet_een_stichting_vereniging_of_vergelijkbare_organisatie_aangifte_doen/vrijstelling>
-- `pages/btw-berekenen.html` sha256 `6efbeb312bee4b8621a3f9ae7af1abbd9f812e82055a6a4fe545be8d80674cbd`
+- `pages/btw-berekenen.html` sha256 `becc039c135c62591756a0325dee9fd99057df803c324aca9006f445fe8c4fd2`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_berekenen_aan_uw_klanten/btw_berekenen_aan_uw_klanten>
-- `pages/btw-tarief-diensten-9.html` sha256 `7ec996cce1c7f883cffff2c2bbe9a8d3dba1fd6cf843a1079e013665bcd5597f`
+- `pages/btw-tarief-diensten-9.html` sha256 `bd8a48347b9cff92a83634251046f8379213160868f84cf6168463109ccdf9c1`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/diensten_9_btw/diensten_met_9_btw>
-- `pages/btw-tarief-goederen-9.html` sha256 `996957c510b191018b55b2b21064d308e2e3aeea2335b958cff854eb5a9a0041`
+- `pages/btw-tarief-goederen-9.html` sha256 `badad58a43a5cc7ab1ca33391c8bb2cc2641b5ea141682c0b174acf2b0bd9091`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/goederen_9_btw/goederen_met_9_btw>
-- `pages/btw-vrijstellingen.html` sha256 `c1e5c324d49469ae17df70b3d2007def56911d34d3ba2bf0871c0baddf3abe2d`
+- `pages/btw-vrijstellingen.html` sha256 `612a8bfe0a355c6e567e79944900d15c00eb9d2505a31039017a9d73a30c57ad`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/vrijstellingen/vrijstellingen>
-- `pages/btw-vrijstelling-sport.html` sha256 `addd8c5cf31352c816b41b38879e457ac53dcdbdc2fb2679ab7bbbc44583c5f4`
+- `pages/btw-vrijstelling-sport.html` sha256 `56a3c4cdfb8fcfa3a2bd56db768b65a036a6feb48760cdc705279841c800fa34`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/vrijstellingen/sportorganisaties/vrijstelling_voor_sportorganisaties_en_sportclubs>
-- `pages/btw-vrijstelling-fondsenwerving.html` sha256 `3c5215973224ca60eb519e1b0f7412c9bda566984931589532e9a73a3695e7be`
+- `pages/btw-vrijstelling-fondsenwerving.html` sha256 `af267fe863cd671abaf606fc0a39d1882d88532fdc1d1aa1d00fb1d3a8d32a44`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/vrijstellingen/fondsenwervende_activiteiten/vrijstelling_voor_fondsenwervende_activiteiten>
-- `pages/btw-vrijstelling-kantines.html` sha256 `a3db9746dd661d842b038d91ef79ceb9bc06ead56aa4d240bbca6ffdb3f958f6`
+- `pages/btw-vrijstelling-kantines.html` sha256 `21ffb0e6021da189b71ea956141d35a640aed3d5f84c1b862b5e1df4cc532d0e`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/vrijstellingen/vrijstelling_voor_levering_eten_en_drinken_in_kantines_van_verenigingen_scholen_en_instellingen>
-- `pages/btw-vrijstelling-sociaal-cultureel.html` sha256 `490411d779f5a5baa29c72e4a007da58671fc05e2b7405b440b921727782e45f`
+- `pages/btw-vrijstelling-sociaal-cultureel.html` sha256 `da04bde77aba5aa898ab24b02117bef415a2ba4597cd9d539414065d07241116`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/vrijstellingen/sociaal_culturele_instellingen/vrijstelling_voor_sociaal_culturele_instellingen>
-- `pages/btw-vrijstelling-kansspelen.html` sha256 `41cf07915a0093a5c24ad7d2b6bdcb5441a2b28a5f4e89347b8cefad3f004da1`
+- `pages/btw-vrijstelling-kansspelen.html` sha256 `69a40d147819f3609062f826a1e946eb72de01b9dacf52ea63df8288dccfdbc3`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/vrijstellingen/vrijstelling_voor_kansspelen>
-- `pages/btw-kor.html` sha256 `823e1ecc8d50e546abd969a7ac50b52c804a907c10a23a86d8a42518701f8fe3`
+- `pages/btw-kor.html` sha256 `18b4ff6729ac02667ece471b51735e9afba07dda0437514dd2d1115336e647d7`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/hoe_werkt_de_btw/kleineondernemersregeling/kleineondernemersregeling>
 - `pages/btw-kor-voorwaarden.html` sha256 `2b0b558b28b800ed09464a39125ebc2df1b5bb453f25ee8035f33f4846b155e0`
   <https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/kor-voorwaarden>
-- `pages/btw-kor-meedoen.html` sha256 `dcce0cc21abab68ae6bc26026df829fca62f3806bdc505b794f5ae73e5370c89`
+- `pages/btw-kor-meedoen.html` sha256 `46ef940a5e92726ec0b2c0b3695857599f0b72431c15bf4903e7bc01b100396e`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/hoe_werkt_de_btw/kleineondernemersregeling/wat-betekent-meedoen-met-de-kleineondernemersregeling/wat-betekent-meedoen-met-de-kleineondernemersregeling>
 - `pages/btw-aangiftetijdvak.html` sha256 `9a4b3b360f16edc6754ab6f6c94205c5b4f01ff65bbe1c4ae0a3748609c24113`
   <https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/wijziging-aangiftetijdvak-btw>
@@ -91,17 +95,17 @@ here: change the pin and re-run the script.
   <https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/moet-ik-altijd-btw-aangifte-doen>
 - `pages/btw-aangifte-invullen.html` sha256 `f4fc58ce8ce9a0a8925ab39d75b7e343a6bc0799dfb6236f817dd2fb987c5808`
   <https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/ik-moet-btw-aangifte-doen-hoe-vul-ik-die-in>
-- `pages/btw-uiterste-data.html` sha256 `0d93c611a6dc883dd4f00982f2ccadbe0b18a423aba75fd7cec27cc3213f0bb8`
+- `pages/btw-uiterste-data.html` sha256 `908fd0ef063741cf941dd68d6f0c4c2b30b0e3c6c7b71778e03074f82700ca73`
   <https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/uiterste-aangifte-en-betaaldatums>
 - `pages/btw-id.html` sha256 `7f08510e7d89711e1ef6d1e41468c619ce013ec3ca0d566a361522b9a22ae10e`
   <https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/btw-identificatienummer-en-omzetbelastingnummer>
-- `pages/administratie-bewaren.html` sha256 `cb58e3f3bb3d01bf8a6f59fe2e246f8ad37ae9c68d5c23158e30912336a5ebc0`
+- `pages/administratie-bewaren.html` sha256 `8ef5505ac4c63ed8d3cc5e7ea6e301b7f5b37a953af8e7d6eae0741377502d95`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/hoelang-moet-u-gegevens-bewaren>
-- `pages/administratie-opzetten.html` sha256 `d592f1dd9c0ac3b302dc7d4d912739356466cbae5ed762a24e1dca672de86003`
+- `pages/administratie-opzetten.html` sha256 `4c5784b0df4044ff022def0c9e3d796357386804c92d497cffee1beaf8fc33c9`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/een_administratie_opzetten>
-- `pages/anbi-voorwaarden.html` sha256 `cf5127eb0f508aa0c14a8d35bfb93a44c5c3b30172adb68bc7fa2bbdaf4ff3b1`
+- `pages/anbi-voorwaarden.html` sha256 `f2c7d5a1daf45cb9060fac505359b1e48800b2dbcd4c9103c461a47e51e14077`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/goede_doelen/algemeen_nut_beogende_instellingen/aan_welke_voorwaarden_moet_een_anbi_voldoen/>
-- `pages/odb-copyright.html` sha256 `41dd219a1389ed0805b162ce9ab59fdf40b659b3379fb85613351c2496136208`
+- `pages/odb-copyright.html` sha256 `fc935e3d20c07d45b8ec4d453003770bf55bf8ca64aaa724f3f7d59b7bd97710`
   <https://odb.belastingdienst.nl/copyright/>
 
 ## ODB packages
