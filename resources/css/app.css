@@ -50,6 +50,12 @@
     --sidebar-accent-foreground: var(--oc-text);
     --sidebar-border: var(--border);
     --sidebar-ring: var(--oc-primary);
+    /* Charts use the two brand colours and the text colour, then the same at half strength. */
+    --chart-1: var(--oc-primary);
+    --chart-2: var(--oc-accent);
+    --chart-3: var(--oc-text);
+    --chart-4: color-mix(in oklab, var(--oc-primary) 50%, transparent);
+    --chart-5: color-mix(in oklab, var(--oc-accent) 50%, transparent);
 }
 
 /* The dark sidebar keeps the lighter surface, its active item the ground. */

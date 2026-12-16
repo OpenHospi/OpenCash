@@ -1,0 +1,62 @@
+// SPDX-FileCopyrightText: shadcn
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only AND MIT
+
+import type { ReactElement, ReactNode } from 'react';
+
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { FieldGroup } from '@/components/ui/field';
+import { useMessages } from '@/lang';
+
+interface Props {
+    /** The button that opens the dialog; without it the caller opens it through `open`. */
+    trigger?: ReactElement;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    title: string;
+    line?: string;
+    submit: string;
+    /** Runs after the browser's own checks of the fields pass. */
+    onSubmit?: () => void;
+    children: ReactNode;
+}
+
+// shadcn/ui's Dialog with a form, as its docs show it: title, fields, cancel and submit.
+export function FormDialog({ trigger, open, onOpenChange, title, line, submit, onSubmit, children }: Props) {
+    const t = useMessages();
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            {trigger && <DialogTrigger render={trigger} />}
+            <DialogContent className="sm:max-w-md">
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        onSubmit?.();
+                    }}
+                    className="grid gap-6"
+                >
+                    <DialogHeader>
+                        <DialogTitle>{title}</DialogTitle>
+                        {line && <DialogDescription>{line}</DialogDescription>}
+                    </DialogHeader>
+                    <FieldGroup>{children}</FieldGroup>
+                    <DialogFooter>
+                        <DialogClose render={<Button variant="outline" />}>{t.common.cancel}</DialogClose>
+                        <Button type="submit">{submit}</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}

@@ -14,6 +14,13 @@ interface Props {
     label: string;
     /** The server's message for this field, already in the page's language. */
     error?: string;
+    /** The amount the field starts with, in cents. */
+    defaultCents?: number;
+    /** Hears every change of the amount, in cents, or null while the text is no amount. */
+    onCents?: (cents: number | null) => void;
+    /** Keeps the label for screen readers only, as in a table cell under a column header. */
+    hideLabel?: boolean;
+    required?: boolean;
 }
 
 /**
@@ -22,25 +29,34 @@ interface Props {
  * Base UI Number Field holds a float and submits euros, which misreads Dutch "12.50" as 1250 and
  * rounds "1,005" without a word, so the text is read by {@link parseCents} instead.
  */
-export function AmountInput({ name, label, error }: Props) {
+export function AmountInput({ name, label, error, defaultCents, onCents, hideLabel, required = true }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
     const id = useId();
-    const [text, setText] = useState('');
+    const [text, setText] = useState(() =>
+        defaultCents === undefined
+            ? ''
+            : new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(defaultCents / 100),
+    );
     const [left, setLeft] = useState(false);
     const cents = parseCents(text, locale);
     const message = left && text !== '' && cents === null ? t.amount.invalid : error;
 
     return (
         <Field data-invalid={message ? true : undefined}>
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
+                {label}
+            </FieldLabel>
             <Input
                 id={id}
                 inputMode="decimal"
                 autoComplete="off"
-                required
+                required={required}
                 value={text}
-                onChange={(event) => setText(event.target.value)}
+                onChange={(event) => {
+                    setText(event.target.value);
+                    onCents?.(parseCents(event.target.value, locale));
+                }}
                 onBlur={() => {
                     setLeft(true);
                     if (cents !== null) {

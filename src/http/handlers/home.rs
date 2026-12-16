@@ -19,7 +19,9 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
             shell => json!({
                 "vereniging": vereniging.name,
                 "user": { "name": person.name, "email": person.email },
-                "navigation": [{ "href": "/home", "page": "overzicht" }],
+                "account": null,
+            "banner": null,
+                "navigation": [{ "items": [{ "href": "/home", "page": "overzicht" }] }],
             }),
         },
     ))

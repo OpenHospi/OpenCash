@@ -1,0 +1,113 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! The vereniging's settings and the signed-in person's own.
+
+use laravel::inertia::{Page, props};
+use laravel::prelude::*;
+use serde_json::{Value, json};
+
+use super::{Variant, chart, render, shell};
+
+/// The vereniging's settings, one section at a time.
+pub async fn vereniging(
+    Params(section): Params<Option<String>>,
+    Query(variant): Query<Variant>,
+) -> laravel::Result<Page> {
+    let section = section.unwrap_or_else(|| "vereniging".into());
+    let data = match section.as_str() {
+        "vereniging" => json!({
+            "name": "Studievereniging Voorbeeld", "kvk": "12345678",
+            "link": "opencash.nl/v/sv-voorbeeld", "notices": "bestuur@example.org",
+        }),
+        "gebruikers" => json!({
+            "commissies": ["Almanakcommissie", "Activiteitencommissie", "Studiereiscommissie"],
+            "people": [
+                { "name": "Sam de Penningmeester", "email": "penningmeester@example.org", "role": "penningmeester", "mayBook": true },
+                { "name": "Robin de Voorzitter", "email": "voorzitter@example.org", "role": "bestuur", "mayBook": false },
+                { "name": "Jip de Secretaris", "email": "secretaris@example.org", "role": "bestuur", "mayBook": true },
+                { "name": "Noor Jansen", "email": "noor@example.org", "role": "commissiePenningmeester", "commissie": "Almanakcommissie" },
+                { "name": "Lars de Boer", "email": "lars@example.org", "role": "commissielid", "commissie": "Activiteitencommissie" },
+                { "name": "Eva Visser", "email": "eva@example.org", "role": "declaratieIndiener" },
+                { "name": "Kim van de Kascommissie", "email": "kascommissie@example.org", "role": "kascommissie" },
+            ],
+        }),
+        "rekeningschema" => {
+            let accounts: Vec<Value> = chart()?
+                .into_iter()
+                .map(|row| json!({ "number": row.number, "name": row.name, "rgs": row.rgs, "kind": row.kind(), "on": row.on == "ja" }))
+                .collect();
+            json!({ "accounts": accounts })
+        }
+        "commissies" => json!({ "boekjaar": "2026-2027", "commissies": [
+            { "id": 1, "name": "Algemeen", "fixed": true, "active": true, "budget": 450000 },
+            { "id": 2, "name": "Almanakcommissie", "active": true, "budget": 150000 },
+            { "id": 3, "name": "Activiteitencommissie", "active": true, "budget": 80000 },
+            { "id": 4, "name": "Studiereiscommissie", "active": true, "budget": 120000 },
+            { "id": 5, "name": "Lustrumcommissie", "active": false, "budget": 0 },
+        ] }),
+        "boekjaren" => json!({ "boekjaren": [
+            { "year": "2026-2027", "from": "2026-09-01", "to": "2027-08-31", "status": "open" },
+            { "year": "2025-2026", "from": "2025-09-01", "to": "2026-08-31", "status": "afgesloten" },
+            { "year": "2024-2025", "from": "2024-09-01", "to": "2025-08-31", "status": "vastgesteld", "alv": "2025-10-14" },
+        ] }),
+        "btw" => json!({ "liable": true, "period": "kwartaal" }),
+        "rekeningen" => json!({ "accounts": [
+            { "name": "Bank", "iban": "NL91 ABNA 0417 1643 00", "ledger": "1100", "commissie": null, "statement": "2026-09-30" },
+            { "name": "Bank Almanakcommissie", "iban": "NL20 INGB 0001 2345 67", "ledger": "1101", "commissie": "Almanakcommissie", "statement": "2026-09-30" },
+            { "name": "Kas", "iban": null, "ledger": "1000", "commissie": null, "statement": null },
+        ] }),
+        "inloggen" => json!({
+            "issuer": "https://login.example.org", "domains": [{ "name": "sv-voorbeeld.example.org", "verified": true }, { "name": "example.org", "verified": false }],
+            "securityKey": true,
+        }),
+        "koppelingen" => json!({
+            "congressus": {
+                "issuer": true,
+                "apiKey": if variant.state == "geen-sleutel" { Value::Null } else { json!({ "stored": "2026-09-02", "expires": "2027-09-02" }) },
+                "groups": [
+                    { "group": "Bestuur 2026-2027", "role": "bestuur" },
+                    { "group": "Almanakcommissie", "role": "commissielid" },
+                    { "group": "Kascommissie 2026", "role": "kascommissie" },
+                ],
+            },
+            "mollie": { "connected": variant.state == "mollie" },
+        }),
+        "bestuur" => json!({
+            "periods": [
+                { "name": "Bestuur 2026-2027", "from": "2026-09-01", "to": null, "current": true },
+                { "name": "Bestuur 2025-2026", "from": "2025-09-01", "to": "2026-08-31", "current": false, "access": "2026-12-31" },
+            ],
+            "checks": [true, true, true, false, false, true, false, false, false],
+        }),
+        "export" => json!({
+            "export": match variant.state.as_str() {
+                "klaar" => json!({ "status": "ready", "date": "2026-12-16", "boekjaar": "2025-2026" }),
+                "bezig" => json!({ "status": "preparing", "boekjaar": "2025-2026" }),
+                _ => Value::Null,
+            },
+            "boekjaren": ["2026-2027", "2025-2026", "2024-2025"],
+        }),
+        _ => return Err(laravel::abort(404)),
+    };
+    render(
+        "Fixtures/Instellingen",
+        props! { shell => shell(&variant), section, data },
+    )
+}
+
+/// The signed-in person's own settings, one section at a time.
+pub async fn account(Params(section): Params<Option<String>>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let section = section.unwrap_or_else(|| "profiel".into());
+    let data = match section.as_str() {
+        "profiel" => json!({ "name": "Sam de Penningmeester", "email": "penningmeester@example.org" }),
+        "passkeys" => json!({ "passkeys": [
+            { "id": 1, "name": "iCloud-sleutelhanger", "created": "2026-09-02", "used": "2026-10-03", "backedUp": true },
+            { "id": 2, "name": "YubiKey 5C", "created": "2026-09-02", "used": "2026-09-15", "backedUp": false },
+        ] }),
+        "herstelcodes" => json!({ "left": 8, "total": 10 }),
+        "taal" | "sessies" => json!({}),
+        _ => return Err(laravel::abort(404)),
+    };
+    render("Fixtures/Account", props! { shell => shell(&variant), section, data })
+}

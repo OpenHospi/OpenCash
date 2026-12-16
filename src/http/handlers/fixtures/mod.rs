@@ -1,0 +1,271 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! Pages with synthetic data for the browser journeys (tests/e2e) and the design preview of every
+//! screen. Their pages under `Fixtures/` exist only in a `vp build --mode e2e` build, so any
+//! environment but `local` answers 404.
+
+pub mod boekingen;
+pub mod declaraties;
+pub mod instellingen;
+pub mod publiek;
+pub mod rapporten;
+pub mod werk;
+
+use laravel::inertia::{self, Page, Props, props};
+use laravel::prelude::*;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+/// Picks a state of a screen (`?state=empty`), the role that views it (`?role=kascommissie`) and a
+/// banner of the vereniging's status (`?banner=pending`).
+#[laravel::query]
+pub struct Variant {
+    #[default]
+    state: String,
+    #[default]
+    role: String,
+    #[default]
+    banner: String,
+}
+
+fn render(component: &str, props: Props) -> laravel::Result<Page> {
+    if laravel::config().app.env.is_local() {
+        Ok(inertia::render(component, props))
+    } else {
+        Err(laravel::abort(404))
+    }
+}
+
+/// Whether the role reads the whole ledger: the penningmeester, the bestuur and the kascommissie.
+fn reads_ledger(role: &str) -> bool {
+    matches!(role, "" | "penningmeester" | "bestuur" | "kascommissie")
+}
+
+/// The frame as each role sees it (docs/ARCHITECTURE.md 4.5): the penningmeester (the default),
+/// the bestuur, the commissie-penningmeester, the commissielid, the declaratie-indiener and the
+/// kascommissie, who reads everything and changes nothing.
+fn shell(variant: &Variant) -> Value {
+    let role = variant.role.as_str();
+    let item = |href: &str, page: &str| json!({ "href": href, "page": page });
+    let penningmeester = matches!(role, "" | "penningmeester");
+    let mut items = vec![item("/_fixtures/home", "overzicht")];
+    if reads_ledger(role) {
+        let mut boekingen = vec![
+            item("/_fixtures/kas", "kas"),
+            item("/_fixtures/vaste-activa", "vasteActiva"),
+        ];
+        if penningmeester {
+            boekingen.insert(
+                0,
+                json!({ "href": "/_fixtures/boekingen/concepten", "page": "concepten", "count": 2 }),
+            );
+            boekingen.insert(
+                0,
+                json!({ "href": "/_fixtures/te-verwerken", "page": "teVerwerken", "count": 4 }),
+            );
+        }
+        items.push(json!({ "href": "/_fixtures/boekingen", "page": "boekingen", "children": boekingen }));
+        let documenten = if penningmeester {
+            json!({ "href": "/_fixtures/documenten", "page": "documenten", "count": 2 })
+        } else {
+            item("/_fixtures/documenten", "documenten")
+        };
+        items.push(documenten);
+    }
+    if matches!(role, "commissiePenningmeester" | "commissielid") {
+        let href = format!("/_fixtures/rapporten/commissies?role={role}");
+        items.push(item(&href, "mijnCommissie"));
+    }
+    let mut declaraties = Vec::new();
+    if penningmeester {
+        declaraties.push(json!({ "href": "/_fixtures/declaraties/beoordelen", "page": "beoordelen", "count": 3 }));
+    }
+    // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur and the kascommissie see the register, the commissies do not.
+    if reads_ledger(role) {
+        declaraties.push(item("/_fixtures/betalingen-aan-personen", "betalingenAanPersonen"));
+    }
+    let declaraties_href = if role.is_empty() {
+        "/_fixtures/declaraties".to_owned()
+    } else {
+        format!("/_fixtures/declaraties?role={role}")
+    };
+    items.push(json!({ "href": declaraties_href, "page": "declaraties", "children": declaraties }));
+    if reads_ledger(role) {
+        items.push(json!({ "page": "rapporten", "children": [
+            item("/_fixtures/rapporten/grootboek", "grootboek"),
+            item("/_fixtures/rapporten/saldibalans", "saldibalans"),
+            item("/_fixtures/rapporten/balans", "balans"),
+            item("/_fixtures/rapporten/resultaat", "resultaat"),
+            item("/_fixtures/rapporten/commissies", "commissieRapport"),
+            item("/_fixtures/rapporten/btw", "btw"),
+        ] }));
+        items.push(item("/_fixtures/jaarafsluiting", "jaarafsluiting"));
+    }
+    let mut navigation = vec![
+        json!({ "items": items }),
+        json!({ "group": "voorbeeld", "items": [item("/_fixtures/components", "onderdelen")] }),
+    ];
+    if matches!(role, "" | "penningmeester" | "bestuur") {
+        navigation.push(json!({ "end": true, "items": [item("/_fixtures/instellingen", "instellingen")] }));
+    }
+    let (name, email) = match role {
+        "bestuur" => ("Robin de Voorzitter", "voorzitter@example.org"),
+        "commissiePenningmeester" => ("Noor Jansen", "noor@example.org"),
+        "commissielid" => ("Lars de Boer", "lars@example.org"),
+        "declaratieIndiener" => ("Eva Visser", "eva@example.org"),
+        "kascommissie" => ("Kim van de Kascommissie", "kascommissie@example.org"),
+        _ => ("Sam de Penningmeester", "penningmeester@example.org"),
+    };
+    let banner = match variant.banner.as_str() {
+        "pending" => json!({ "kind": "pending" }),
+        "readonly" => json!({ "kind": "readonly", "date": "2026-11-12" }),
+        "dormant" => json!({ "kind": "dormant" }),
+        "leaving" => json!({ "kind": "leaving", "date": "2026-10-31" }),
+        _ => Value::Null,
+    };
+    json!({
+        "vereniging": "Studievereniging Voorbeeld",
+        "user": { "name": name, "email": email },
+        "account": "/_fixtures/account",
+        "navigation": navigation,
+        "banner": banner,
+    })
+}
+
+/// A row of the default chart of accounts.
+#[derive(Deserialize)]
+struct DefaultAccount {
+    #[serde(rename = "Nummer")]
+    number: String,
+    #[serde(rename = "Naam (NL)")]
+    name: String,
+    #[serde(rename = "RGS code")]
+    rgs: String,
+    #[serde(rename = "B/W")]
+    side: String,
+    #[serde(rename = "D/C")]
+    normal: String,
+    #[serde(rename = "Standaard aan")]
+    on: String,
+}
+
+impl DefaultAccount {
+    /// Names the account's kind as the screens show it: bezitting, schuld, eigen vermogen, baten or lasten.
+    fn kind(&self) -> &'static str {
+        match (self.side.as_str(), self.normal.as_str()) {
+            ("W", "C") => "baten",
+            ("W", _) => "lasten",
+            (_, "D") => "bezitting",
+            _ if self.rgs.starts_with("BEiv") => "eigenVermogen",
+            _ => "schuld",
+        }
+    }
+}
+
+fn chart() -> laravel::Result<Vec<DefaultAccount>> {
+    let chart = include_str!("../../../../docs/research/default-chart-of-accounts.csv");
+    Ok(csv::Reader::from_reader(chart.as_bytes())
+        .into_deserialize()
+        .collect::<Result<_, _>>()?)
+}
+
+/// Lists the default chart's enabled accounts, numbered with `digits` digits, and one commissie's kas.
+fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
+    let mut accounts: Vec<Value> = chart()?
+        .into_iter()
+        .enumerate()
+        .filter(|(_, row)| row.on == "ja")
+        .map(|(id, row)| {
+            json!({
+                "value": id + 1,
+                "number": format!("{:0<digits$}", row.number),
+                "name": row.name,
+                "kind": row.kind(),
+            })
+        })
+        .collect();
+    accounts.push(json!({
+        "value": 1000,
+        "number": format!("{:0<digits$}", "1010"),
+        "name": "Kas Almanakcommissie",
+        "commissie": "Almanakcommissie",
+        "kind": "bezitting",
+    }));
+    accounts.sort_by(|a, b| a["number"].as_str().cmp(&b["number"].as_str()));
+    Ok(accounts)
+}
+
+const COMMISSIES: [&str; 4] = [
+    "Algemeen",
+    "Almanakcommissie",
+    "Activiteitencommissie",
+    "Studiereiscommissie",
+];
+
+/// Chooses the length of the account numbers: 4, 5 or 6 digits (docs/ARCHITECTURE.md 4.8).
+#[laravel::query]
+pub struct ComponentsQuery {
+    #[default = 4]
+    digits: usize,
+}
+
+/// Renders every shared component once, and every shadcn/ui component in its variants.
+pub async fn components(Query(query): Query<ComponentsQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    render(
+        "Fixtures/Components",
+        props! {
+            shell => shell(&variant),
+            accounts => accounts(query.digits)?,
+        },
+    )
+}
+
+/// Renders the home page as each role sees it (`?role=`): the penningmeester and the bestuur get
+/// the figures, the work waiting and the last entries; the kascommissie the saldibalans beside
+/// last year and the contributie against the members; a commissie its own budget; a
+/// declaratie-indiener only the own declaraties. `?state=empty` is a new vereniging.
+pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let empty = variant.state == "empty";
+    let own_declaraties = json!({ "open": 1, "href": "/_fixtures/declaraties" });
+    let own_budget =
+        json!({ "commissie": "Almanakcommissie", "budget": 150000, "booked": 98000, "left": 52000, "percent": 65 });
+    let view = match variant.role.as_str() {
+        "kascommissie" => json!({
+            "role": "kascommissie",
+            "saldibalans": rapporten::saldibalans(),
+            "contributie": { "members": 248, "fee": 5000, "expected": 1240000, "booked": 1250000 },
+        }),
+        "commissiePenningmeester" => {
+            json!({ "role": "commissiePenningmeester", "budget": own_budget, "declaraties": own_declaraties })
+        }
+        "commissielid" => json!({ "role": "commissielid", "budget": own_budget, "declaraties": own_declaraties }),
+        "declaratieIndiener" => json!({ "role": "declaratieIndiener", "declaraties": own_declaraties }),
+        _ if empty => json!({
+            "role": "ledger",
+            "figures": { "money": 0, "result": 0, "receivable": 0, "budget": { "booked": 0, "total": 0, "percent": 0 } },
+            "todo": [],
+            "entries": [],
+        }),
+        _ => json!({
+            "role": "ledger",
+            "figures": { "money": 1234567, "result": 1140310, "receivable": 45000, "budget": { "booked": 459090, "total": 800000, "percent": 57 } },
+            "todo": if variant.role == "bestuur" { json!([]) } else { json!([
+                { "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 4 },
+                { "href": "/_fixtures/declaraties/beoordelen", "kind": "declaraties", "count": 3 },
+                { "href": "/_fixtures/documenten", "kind": "documenten", "count": 2 },
+                { "href": "/_fixtures/boekingen/concepten", "kind": "concepten", "count": 2 },
+            ]) },
+            "entries": [
+                { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "commissie": "Almanakcommissie", "cents": 25400 },
+                { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "commissie": "Algemeen", "cents": 312500 },
+                { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "commissie": "Algemeen", "cents": 18000 },
+                { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "commissie": "Studiereiscommissie", "cents": 145000 },
+            ],
+        }),
+    };
+    render(
+        "Fixtures/Home",
+        props! { shell => shell(&variant), boekjaar => "2026-2027", view },
+    )
+}

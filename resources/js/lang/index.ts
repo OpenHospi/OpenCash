@@ -21,3 +21,20 @@ export function validationMessage(t: Messages, key: string): string {
     const byKey: Partial<Record<string, string>> = t.validation;
     return byKey[key] ?? key;
 }
+
+/** Returns formatters for amounts in whole cents and ISO dates in the page's language. */
+export function useFormat() {
+    const { locale } = usePage().props;
+    const euros = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
+    const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+    const moment = new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Europe/Amsterdam',
+    });
+    return {
+        money: (cents: number) => euros.format(cents / 100),
+        date: (iso: string) => day.format(new Date(iso)),
+        dateTime: (iso: string) => moment.format(new Date(iso)),
+    };
+}

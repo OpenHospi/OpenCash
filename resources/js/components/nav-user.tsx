@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
-import { router } from '@inertiajs/react';
-import { ChevronsUpDownIcon, LanguagesIcon, LogOutIcon, MonitorSmartphoneIcon } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { ChevronsUpDownIcon, LanguagesIcon, LogOutIcon, MonitorSmartphoneIcon, UserRoundCogIcon } from 'lucide-react';
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -18,9 +18,9 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { useMessages } from '@/lang';
 
-// shadcn/ui block sidebar-07's user menu, with what OpenCash offers: the other language, signing out
-// here and signing out on every device.
-export function NavUser({ user }: { user: { name: string; email: string } }) {
+// shadcn/ui block sidebar-07's user menu, with what OpenCash offers: the user's own settings, the
+// other language, signing out here and signing out on every device.
+export function NavUser({ user, account }: { user: { name: string; email: string }; account: string | null }) {
     const t = useMessages();
     const { isMobile } = useSidebar();
     const initials = user.name
@@ -61,6 +61,12 @@ export function NavUser({ user }: { user: { name: string; email: string } }) {
                             </DropdownMenuLabel>
                         </DropdownMenuGroup>
                         <DropdownMenuSeparator />
+                        {account && (
+                            <DropdownMenuItem render={<Link href={account} />}>
+                                <UserRoundCogIcon />
+                                {t.userMenu.account}
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem
                             lang={t.language.other}
                             onClick={() => router.put('/language', { locale: t.language.other })}

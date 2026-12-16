@@ -16,6 +16,27 @@ pub fn routes(route: &mut Router) {
     route.put("/language", language::update);
     route.get("/_fixtures/components", fixtures::components);
     route.get("/_fixtures/home", fixtures::home);
+    route.get("/_fixtures/boekingen", fixtures::boekingen::index);
+    route.get("/_fixtures/boekingen/nieuw", fixtures::boekingen::create);
+    route.get("/_fixtures/boekingen/concepten", fixtures::boekingen::concepts);
+    route.get("/_fixtures/boekingen/{number}", fixtures::boekingen::show);
+    route.get("/_fixtures/rekening", fixtures::boekingen::account);
+    route.get("/_fixtures/te-verwerken", fixtures::declaraties::te_verwerken);
+    route.get("/_fixtures/declaraties", fixtures::declaraties::index);
+    route.get("/_fixtures/declaraties/beoordelen", fixtures::declaraties::beoordelen);
+    route.get("/_fixtures/rapporten/{report}", fixtures::rapporten::show);
+    route.get("/_fixtures/instellingen/{section?}", fixtures::instellingen::vereniging);
+    route.get("/_fixtures/account/{section?}", fixtures::instellingen::account);
+    route.get("/_fixtures/documenten", fixtures::werk::documenten);
+    route.get("/_fixtures/kas", fixtures::werk::kas);
+    route.get("/_fixtures/vaste-activa", fixtures::werk::vaste_activa);
+    route.get("/_fixtures/betalingen-aan-personen", fixtures::werk::personen);
+    route.get("/_fixtures/beginbalans", fixtures::werk::beginbalans);
+    route.get("/_fixtures/jaarafsluiting", fixtures::werk::jaarafsluiting);
+    route.get("/_fixtures/aanmelden", fixtures::publiek::aanmelden);
+    route.get("/_fixtures/overnemen", fixtures::publiek::overnemen);
+    route.get("/_fixtures/admin", fixtures::publiek::admin);
+    route.get("/_fixtures/mail", fixtures::publiek::mail);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/sign-in", sign_in::show);

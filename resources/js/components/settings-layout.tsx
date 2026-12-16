@@ -1,0 +1,64 @@
+// SPDX-FileCopyrightText: shadcn
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only AND MIT
+
+import { Link } from '@inertiajs/react';
+import { cn } from 'cn';
+import type { ReactNode } from 'react';
+
+import { Page, type Crumb } from '@/components/page';
+import { buttonVariants } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { useMessages } from '@/lang';
+
+interface Props {
+    title: string;
+    crumbs?: Crumb[];
+    sections: { href: string; label: string }[];
+    current: string;
+    /** The section's own action, next to its title. */
+    action?: ReactNode;
+    children: ReactNode;
+}
+
+// The settings layout of shadcn/ui's forms example: the sections in a side nav, the current one
+// with its title over a separator. On a phone the side nav becomes a row that scrolls on its own.
+export function SettingsLayout({ title, crumbs, sections, current, action, children }: Props) {
+    const t = useMessages();
+    const section = sections.find((item) => item.href === current);
+
+    return (
+        <Page title={title} crumbs={crumbs}>
+            <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
+                <aside className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:w-1/5 lg:px-0">
+                    <nav aria-label={t.settings.sectionsLabel} className="flex gap-2 lg:flex-col lg:gap-1">
+                        {sections.map((item) => (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                aria-current={item.href === current ? 'page' : undefined}
+                                className={cn(
+                                    buttonVariants({ variant: 'ghost' }),
+                                    item.href === current
+                                        ? 'bg-muted hover:bg-muted'
+                                        : 'hover:bg-transparent hover:underline',
+                                    'shrink-0 justify-start',
+                                )}
+                            >
+                                {item.label}
+                            </Link>
+                        ))}
+                    </nav>
+                </aside>
+                <div className="flex min-w-0 flex-1 flex-col gap-6 lg:max-w-3xl">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <h2 className="text-lg font-medium">{section?.label}</h2>
+                        {action}
+                    </div>
+                    <Separator />
+                    {children}
+                </div>
+            </div>
+        </Page>
+    );
+}

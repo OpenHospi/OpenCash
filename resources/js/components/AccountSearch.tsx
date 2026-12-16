@@ -4,6 +4,7 @@
 import { usePage } from '@inertiajs/react';
 import { useId } from 'react';
 
+import type { AccountKind } from '@/components/account-link';
 import { Badge } from '@/components/ui/badge';
 import {
     Combobox,
@@ -25,6 +26,7 @@ export interface Account {
     number: string;
     name: string;
     commissie?: string;
+    kind?: AccountKind;
 }
 
 interface Props {
@@ -33,6 +35,12 @@ interface Props {
     accounts: Account[];
     /** The server's message for this field, already in the page's language. */
     error?: string;
+    /** The number of the account the field starts with. */
+    defaultNumber?: string;
+    /** Keeps the label for screen readers only, as in a table cell under a column header. */
+    hideLabel?: boolean;
+    /** Hears the chosen account, or null when the field is cleared. */
+    onAccount?: (account: Account | null) => void;
 }
 
 /**
@@ -43,7 +51,7 @@ interface Props {
  * focusable (axe `aria-hidden-focus`); Tab still moves on to the next field. The input carries its
  * label itself as well, since the open list hides the visible one.
  */
-export function AccountSearch({ name, label, accounts, error }: Props) {
+export function AccountSearch({ name, label, accounts, error, defaultNumber, hideLabel, onAccount }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
     const id = useId();
@@ -58,13 +66,17 @@ export function AccountSearch({ name, label, accounts, error }: Props) {
 
     return (
         <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
+                {label}
+            </FieldLabel>
             <Combobox
                 items={groups}
                 name={name}
                 locale={locale}
                 required
                 modal
+                defaultValue={accounts.find((account) => account.number === defaultNumber) ?? null}
+                onValueChange={(account: Account | null) => onAccount?.(account)}
                 itemToStringLabel={text}
                 itemToStringValue={(account: Account) => String(account.value)}
                 isItemEqualToValue={(item: Account, value: Account) => item.value === value.value}

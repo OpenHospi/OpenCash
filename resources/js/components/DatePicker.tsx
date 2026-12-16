@@ -18,18 +18,22 @@ interface Props {
     label: string;
     /** The server's message for this field, already in the page's language. */
     error?: string;
+    /** The date the field starts with, as an ISO date. */
+    defaultValue?: string;
 }
 
 const calendarLocales = { nl, en: enGB };
 
 // shadcn/ui's Date Picker (Popover with Calendar) in the user's language; the form receives the
 // date as an ISO date (yyyy-mm-dd), without a time or a time zone.
-export function DatePicker({ name, label, error }: Props) {
+export function DatePicker({ name, label, error, defaultValue }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
     const id = useId();
     const [open, setOpen] = useState(false);
-    const [date, setDate] = useState<Date>();
+    const [date, setDate] = useState<Date | undefined>(() =>
+        defaultValue ? new Date(`${defaultValue}T00:00:00`) : undefined,
+    );
 
     return (
         <Field data-invalid={error ? true : undefined}>
