@@ -46,7 +46,7 @@ stop() {
     wait "$bao_pid" 2>/dev/null
   fi
   if [[ -f $run/pgdata/postmaster.pid ]]; then
-    pg_ctl -D "$run/pgdata" -m fast stop >/dev/null
+    pg_ctl -D "$run/pgdata" -m fast -t 300 stop >/dev/null
   fi
   rm -rf "$run"
   exit "$status"
