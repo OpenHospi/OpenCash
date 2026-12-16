@@ -54,10 +54,13 @@ pins() {
     pin="$(corpus_pin_cell "$item")"
     id="$(awk '{ print $1; exit }' <<< "$pin")"
     grep -qE '^BWB[RV][0-9]{7}$' <<< "$id" || die "the '$item' row names no BWB id: '$pin'"
-    [[ "$item" = "$prefix$id" ]] || die "the '$item' row pins $id; the item must be '$prefix$id'"
     toestand="$(corpus_pin_field toestand "$pin")"
     grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]+$' <<< "$toestand" ||
       die "the '$item' row names no toestand (YYYY-MM-DD_N): '$pin'"
+    # A text pinned at one toestand is `BWB <id>`; one pinned per tax year is
+    # `BWB <id> <year>` (or `<year>-<month>` for a mid-year change), a row each.
+    [[ "$item" = "$prefix$id" || "$item" =~ ^"$prefix$id "[0-9]{4}(-[0-9]{2})?$ ]] ||
+      die "the '$item' row pins $id; the item must be '$prefix$id' or '$prefix$id <tax year>'"
     sha="$(corpus_pin_sha256 "$pin")"
     printf '%s %s %s %s\n' "$id" "$toestand" "$sha" "${id}_${toestand}.xml"
   done < <(corpus_pin_items "$prefix")
