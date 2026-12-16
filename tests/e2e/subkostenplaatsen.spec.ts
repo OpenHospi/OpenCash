@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { expect, test } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+import { screenshot, signInAsPenningmeester } from './invite';
+
+test('the penningmeester turns subkostenplaatsen on and adds, renames and deactivates one', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Kostenplaatsen' })).toBeVisible();
+    await expect(page.getByRole('rowheader', { name: /Algemeen/ })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    const layer = page.getByRole('switch', { name: 'Subkostenplaatsen' });
+    await expect(layer).not.toBeChecked();
+    await layer.click();
+    await expect(layer).toBeChecked();
+
+    await page.getByRole('button', { name: 'Subkostenplaats toevoegen' }).click();
+    await page.getByLabel('Naam').fill('Borrel november');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Borrel november' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '100.01' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'subkostenplaatsen');
+
+    // The same name again under the same kostenplaats is refused, whatever its case.
+    await page.getByRole('button', { name: 'Subkostenplaats toevoegen' }).click();
+    await page.getByLabel('Naam').fill('borrel NOVEMBER');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByText('Deze kostenplaats heeft al een subkostenplaats met deze naam.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Annuleren' }).click();
+
+    await page.getByRole('button', { name: 'Acties voor Borrel november' }).click();
+    await page.getByRole('menuitem', { name: 'Hernoemen' }).click();
+    await page.getByLabel('Naam').fill('Borrel kerst');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Borrel kerst' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Acties voor Borrel kerst' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Actief' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('rowheader', { name: 'Borrel kerst Inactief' })).toBeVisible();
+    await expectNoAxeViolations(page);
+});

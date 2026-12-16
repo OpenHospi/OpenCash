@@ -12,6 +12,7 @@ mod language;
 mod mail;
 mod mailables;
 mod sign_in;
+mod subkostenplaatsen;
 mod tls;
 mod verenigingen;
 mod welcome;

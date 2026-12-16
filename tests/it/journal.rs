@@ -29,6 +29,7 @@ fn line(account: AccountId, side: Side, cents: i64) -> NewLine {
         account,
         booking: Signed::new(side, Amount::new(cents).expect("a positive amount")),
         kostenplaats: None,
+        subkostenplaats: None,
         btw_code: None,
     }
 }

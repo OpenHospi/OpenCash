@@ -26,6 +26,13 @@ const nl = {
         language: 'Kies Nederlands of English.',
         email: 'Vul je e-mailadres in, zoals naam@voorbeeld.nl.',
         passkey: 'Deze passkey werd niet geaccepteerd. Probeer het opnieuw.',
+        required: 'Vul dit veld in.',
+        nameLength: 'Gebruik hoogstens 100 tekens.',
+        nameTaken: 'Deze kostenplaats heeft al een subkostenplaats met deze naam.',
+        numberTaken: 'Dit nummer is al in gebruik.',
+        subkostenplaatsNumber: 'Kies een nummer van 01 tot en met 99.',
+        subkostenplaatsenFull: 'Deze kostenplaats heeft al 99 subkostenplaatsen.',
+        subkostenplaatsInUse: 'Boekingsregels gebruiken deze subkostenplaats. Zet haar op inactief.',
     },
     layout: {
         skip: 'Naar de inhoud',

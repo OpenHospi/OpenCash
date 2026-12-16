@@ -34,6 +34,15 @@ pub enum AuditAction {
     AccountChanged,
     /// Every account number got longer; the subject is the vereniging.
     AccountNumbersLengthened,
+    /// A subkostenplaats was added; the subject is the subkostenplaats.
+    SubkostenplaatsAdded,
+    /// A subkostenplaats was renamed, renumbered, or switched on or off; the subject is the
+    /// subkostenplaats.
+    SubkostenplaatsChanged,
+    /// An unused subkostenplaats was removed; the subject is the subkostenplaats.
+    SubkostenplaatsRemoved,
+    /// The penningmeester turned the subkostenplaatsen on or off; the subject is the vereniging.
+    SubkostenplaatsenSwitched,
     /// A journal entry was posted; the subject is the entry.
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.

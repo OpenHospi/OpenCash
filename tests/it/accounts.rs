@@ -70,8 +70,8 @@ async fn a_new_vereniging_gets_the_default_chart(app: Application) -> laravel::R
 
     id.scope(async || {
         let accounts = Account::query().order_by(Account::number).get().await?;
-        assert_eq!(accounts.len(), 85);
-        assert_eq!(accounts.iter().filter(|account| account.enabled).count(), 72);
+        assert_eq!(accounts.len(), 86);
+        assert_eq!(accounts.iter().filter(|account| account.enabled).count(), 73);
         for (account, row) in accounts.iter().zip(&rows) {
             assert_eq!(
                 (&account.number, &account.name, &account.name_en, &account.rgs_code),
@@ -417,7 +417,7 @@ async fn only_who_may_book_changes_the_chart(app: Application) -> laravel::Resul
             assert_forbidden(Vereniging::lengthen_account_numbers(&holder, 5).await);
         }
         assert_forbidden(Account::add(&member("nobody").await?, new_account("1010", "BLimKasKas")).await);
-        assert_eq!(numbers().await?.len(), 85);
+        assert_eq!(numbers().await?.len(), 86);
 
         Ok(())
     })
@@ -451,7 +451,7 @@ async fn a_vereniging_cannot_reach_the_accounts_of_another(app: Application) -> 
     b.scope(async || {
         let kas = account("1000").await?;
         assert_eq!(kas.name, "Kas");
-        assert_eq!(Account::query().count().await?, 85);
+        assert_eq!(Account::query().count().await?, 86);
 
         Ok(())
     })

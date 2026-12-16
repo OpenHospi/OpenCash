@@ -7,8 +7,8 @@ use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    fixtures, home, invitations, language, passkey_sign_in, passkeys, recovery_codes, sessions, sign_in,
-    vereniging_sign_in, welcome,
+    fixtures, home, invitations, kostenplaatsen, language, passkey_sign_in, passkeys, recovery_codes, sessions,
+    sign_in, subkostenplaatsen, subkostenplaatsen_layer, vereniging_sign_in, welcome,
 };
 
 pub fn routes(route: &mut Router) {
@@ -58,6 +58,11 @@ pub fn routes(route: &mut Router) {
         route.get("/recovery-codes", recovery_codes::show);
         route.delete("/sign-in", sign_in::destroy);
         route.delete("/sessions", sessions::destroy);
+        route.get("/instellingen/kostenplaatsen", kostenplaatsen::index);
+        route.put("/instellingen/subkostenplaatsen", subkostenplaatsen_layer::update);
+        route.post("/subkostenplaatsen", subkostenplaatsen::store);
+        route.patch("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::update);
+        route.delete("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::destroy);
     });
 
     route.fallback(async || laravel::abort(404));
