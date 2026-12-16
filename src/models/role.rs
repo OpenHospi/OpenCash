@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use laravel::auth::{Authorizable, policy};
-use laravel::db::Condition;
+use laravel::db::Builder;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{CommissieId, User, UserId, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, CommissieId, User, UserId, VerenigingId};
 
 /// What a user is in the vereniging or in one commissie.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -64,14 +64,17 @@ impl Role {
             Grant::Commissielid(id) => (RoleKind::Commissielid, Some(id), None),
         };
 
-        create!(Role {
+        let role = create!(Role {
             vereniging_id: actor.vereniging_id,
             user_id: user,
             kind,
             commissie_id,
             appointed_on,
         })
-        .await
+        .await?;
+        AuditRecord::write(Some(actor.id), AuditAction::RoleGranted, role.id).await?;
+
+        Ok(role)
     }
 
     /// Decides whether a bestuurslid may book.
@@ -81,9 +84,15 @@ impl Role {
     /// Returns a `403` when `actor` may not book, and a `404` when the user is no bestuurslid.
     pub async fn set_may_book(actor: &User, user: UserId, may_book: bool) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::book, ()).await?;
-        let changed = update!(Self::query().filter(Self::is_bestuurslid(actor, user)) { may_book }).await?;
+        let mut role = Self::bestuurslid(actor, user, Self::query()).await?;
+        update!(role { may_book }).await?;
+        let action = if may_book {
+            AuditAction::BookingAllowed
+        } else {
+            AuditAction::BookingWithdrawn
+        };
 
-        (changed == 1).then_some(()).or_abort(404)
+        AuditRecord::write(Some(actor.id), action, role.id).await
     }
 
     /// Proposes a bestuurslid as penningmeester, which another bestuurslid then confirms.
@@ -93,10 +102,10 @@ impl Role {
     /// Returns a `403` when `actor` is not in the bestuur, and a `404` when the user is not.
     pub async fn propose_penningmeester(actor: &User, user: UserId) -> laravel::Result<()> {
         actor.authorize(RolePolicy::grant, ()).await?;
-        let changed =
-            update!(Self::query().filter(Self::is_bestuurslid(actor, user)) { proposed_by: actor.id }).await?;
+        let mut role = Self::bestuurslid(actor, user, Self::query()).await?;
+        update!(role { proposed_by: actor.id }).await?;
 
-        (changed == 1).then_some(()).or_abort(404)
+        AuditRecord::write(Some(actor.id), AuditAction::PenningmeesterProposed, role.id).await
     }
 
     /// Makes a proposed bestuurslid penningmeester, who may then book.
@@ -107,21 +116,28 @@ impl Role {
     /// bestuur proposed the user.
     pub async fn confirm_penningmeester(actor: &User, user: UserId) -> laravel::Result<()> {
         actor.authorize(RolePolicy::grant, ()).await?;
-        let proposed = Self::query()
-            .filter(Self::is_bestuurslid(actor, user))
-            .filter(Role::proposed_by.ne(actor.id));
-        let changed = update!(proposed {
+        let proposed = Self::query().filter(Role::proposed_by.ne(actor.id));
+        let mut role = Self::bestuurslid(actor, user, proposed).await?;
+        update!(role {
             kind: RoleKind::Penningmeester,
             may_book: true,
             proposed_by: None::<UserId>,
         })
         .await?;
 
-        (changed == 1).then_some(()).or_abort(404)
+        AuditRecord::write(Some(actor.id), AuditAction::PenningmeesterConfirmed, role.id).await
     }
 
-    fn is_bestuurslid(actor: &User, user: UserId) -> Condition {
-        Role::vereniging_id.eq(actor.vereniging_id) & Role::user_id.eq(user) & Role::kind.eq(RoleKind::Bestuur)
+    /// Locks the bestuur role of `user` that `query` finds, or returns a `404`.
+    async fn bestuurslid(actor: &User, user: UserId, query: Builder<Self>) -> laravel::Result<Self> {
+        query
+            .filter(
+                Role::vereniging_id.eq(actor.vereniging_id) & Role::user_id.eq(user) & Role::kind.eq(RoleKind::Bestuur),
+            )
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)
     }
 }
 
