@@ -12,12 +12,12 @@
       "command": "npx",
       "args": ["-y", "@toolbox-sdk/server@1.20.0", "--prebuilt=postgres", "--stdio"],
       "env": {
-        "POSTGRES_HOST": "${OPENCASH_MCP_PGHOST:-127.0.0.1}",
+        "POSTGRES_HOST": "${OPENCASH_MCP_PGHOST:-localhost}",
         "POSTGRES_PORT": "${OPENCASH_MCP_PGPORT:-5432}",
         "POSTGRES_DATABASE": "${OPENCASH_MCP_PGDATABASE:-opencash}",
         "POSTGRES_USER": "${OPENCASH_MCP_PGUSER:-opencash_readonly}",
         "POSTGRES_PASSWORD": "${OPENCASH_MCP_PGPASSWORD:-}",
-        "POSTGRES_QUERY_PARAMS": "${OPENCASH_MCP_PGQUERYPARAMS:-}"
+        "POSTGRES_QUERY_PARAMS": "${OPENCASH_MCP_PGQUERYPARAMS:-sslmode=verify-full&sslrootcert=storage/certs/postgres/ca.crt}"
       }
     },
     "mollie": {

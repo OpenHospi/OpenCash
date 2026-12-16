@@ -39,9 +39,12 @@ with `Closes #<n>`; a change no issue tracks carries the `no-issue` label.
 
 You need the Rust toolchain `rust-toolchain.toml` pins (rustup installs it
 for you), Node.js at the version in `.node-version`, PostgreSQL and
-OpenBao. The quick start is in the [README](README.md#quick-start). The
-feature tests create a database per test, so the `opencash` role needs
-`CREATEDB` on your local server, once:
+OpenBao. The quick start is in the [README](README.md#quick-start). The app
+connects to PostgreSQL only over TLS with the server verified
+(`sslmode=verify-full`); `scripts/dev/postgres-tls.sh` makes a development CA
+and a certificate for your local server, and its header says how to start
+PostgreSQL with them. The feature tests create a database per test, so the
+`opencash` role needs `CREATEDB` on your local server, once:
 
 ```sh
 psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash CREATEDB"
