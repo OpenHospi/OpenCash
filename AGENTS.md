@@ -129,6 +129,12 @@ Another bookkeeping package is prior art, never the oracle.
 - The local gate before a pull request: `cargo fmt --check`,
   `cargo clippy --all-targets -- -D warnings`, `cargo test`,
   `npm run types:check`, `npm run check`, `npm run build`.
+- In a worktree, without the main checkout's environment file, run the
+  tests and the browser journeys against fresh services of their own:
+  `scripts/dev/with-scratch-services.sh <scratch dir> -- cargo test` (or
+  `-- npm run test:e2e`). It starts a TLS PostgreSQL and a dev OpenBao on
+  free ports, exports `DATABASE_URL`, `OPENBAO_ADDR` and `OPENBAO_TOKEN`,
+  and stops both by PID when the command ends.
 
 ## Framework conventions
 
