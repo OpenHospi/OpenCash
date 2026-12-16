@@ -28,6 +28,9 @@ pub struct Commissie {
     #[default]
     pub vereniging_id: VerenigingId,
     pub name: String,
+    /// Whether this is Algemeen, the commissie of a result line that names none.
+    #[default]
+    pub standard: bool,
 }
 
 impl VerenigingId {

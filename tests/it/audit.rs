@@ -128,6 +128,7 @@ async fn a_record_holds_ids_and_no_personal_data(_app: Application) -> laravel::
             "action text",
             "subject_id bigint",
             "hash bytea",
+            "source text",
         ]
     );
 
@@ -223,7 +224,7 @@ async fn concurrent_writers_of_a_vereniging_make_one_chain(app: Application) -> 
             // Each writer holds its transaction open, so the others insert while it runs.
             let write = async |subject| {
                 a.scope(async || {
-                    AuditRecord::write(None, AuditAction::RoleGranted, subject).await?;
+                    AuditRecord::write(None, AuditAction::RoleGranted, subject, None).await?;
                     db::query!("SELECT pg_sleep(0.2)").statement().await.map(drop)
                 })
                 .await

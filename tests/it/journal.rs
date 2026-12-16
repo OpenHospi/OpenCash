@@ -1,0 +1,713 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::collections::HashMap;
+
+use app::encryption;
+use app::models::{
+    Account, AccountId, AuditAction, AuditRecord, Boekjaar, Commissie, Grant, JournalEntry, JournalEntryId,
+    JournalLine, Length, NewEntry, NewLine, PostingError, Role, User, VerenigingId,
+};
+use laravel::db;
+use laravel::model::create;
+use laravel::task;
+use laravel::testing::prelude::*;
+use laravel::time::civil::{Date, date};
+use opencash_money::{Amount, Side, Signed};
+use proptest::prelude::*;
+use proptest::strategy::ValueTree;
+use proptest::test_runner::TestRunner;
+
+use super::verenigingen::{assert_forbidden, borrowed_database, member, vereniging, with_committed_rows};
+
+/// A day in the first boekjaar, which runs from 2026-09-01 to 2027-08-31.
+const ON: Date = date(2026, 10, 1);
+const SOURCE: &str = "journal-test";
+
+fn line(account: AccountId, side: Side, cents: i64) -> NewLine {
+    NewLine {
+        account,
+        booking: Signed::new(side, Amount::new(cents).expect("a positive amount")),
+        commissie: None,
+        btw_code: None,
+    }
+}
+
+async fn account(number: &str) -> laravel::Result<AccountId> {
+    Ok(Account::query()
+        .filter(Account::number.eq(number))
+        .first_or_fail()
+        .await?
+        .id)
+}
+
+/// Pays `cents` of zaalhuur (4000, a result account) from the kas (1000).
+async fn zaalhuur(on: Date, cents: i64) -> laravel::Result<NewEntry> {
+    let lines = vec![
+        line(account("4000").await?, Side::Debit, cents),
+        line(account("1000").await?, Side::Credit, cents),
+    ];
+
+    Ok(NewEntry::new(on, "Zaalhuur borrel".to_owned(), lines)?)
+}
+
+async fn lines_of(entry: JournalEntryId) -> laravel::Result<Vec<JournalLine>> {
+    JournalLine::query()
+        .filter(JournalLine::journal_entry_id.eq(entry))
+        .order_by(JournalLine::id)
+        .get()
+        .await
+}
+
+async fn count(table: &str) -> laravel::Result<u64> {
+    db::table(table).count().await
+}
+
+/// Returns the date of a refusal for want of an open boekjaar.
+fn closed_on<T: std::fmt::Debug>(result: laravel::Result<T>) -> Date {
+    let error = result.unwrap_err();
+    assert_eq!(error.status(), 422, "{error}");
+    match error.downcast_ref::<PostingError>() {
+        Some(PostingError::NoOpenBoekjaar(on)) => *on,
+        other => panic!("not refused for want of an open boekjaar: {other:?}"),
+    }
+}
+
+/// Inserts an entry and its lines straight into the tables, past the domain type.
+async fn insert_raw(pen: &User, line_count: i32, amounts: &[(AccountId, i64)]) -> laravel::Result<JournalEntryId> {
+    let (user, description) = (pen.id, vec![1_u8; 30]);
+    let id = db::query!(
+        "INSERT INTO journal_entries (booked_on, description, posted_by, line_count)
+         VALUES ('2026-10-01', {description}, {user}, {line_count}) RETURNING id"
+    )
+    .scalar::<JournalEntryId>()
+    .await?
+    .or_abort(500)?;
+    for &(account, amount) in amounts {
+        add_raw_line(id, account, amount).await?;
+    }
+
+    Ok(id)
+}
+
+async fn add_raw_line(entry: JournalEntryId, account: AccountId, amount: i64) -> laravel::Result<()> {
+    db::query!("INSERT INTO journal_lines (journal_entry_id, account_id, amount) VALUES ({entry}, {account}, {amount})")
+        .insert()
+        .await
+        .map(drop)
+}
+
+/// Runs the deferred checks now: a test's transaction never commits.
+async fn check_now() -> laravel::Result<()> {
+    db::query!("SET CONSTRAINTS ALL IMMEDIATE").statement().await.map(drop)
+}
+
+#[laravel::test]
+async fn posts_a_balanced_entry_with_its_lines(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let (zaal, kas, bank) = (account("4000").await?, account("1000").await?, account("1100").await?);
+        let feest = create!(Commissie { name: "Feest" }).await?.id;
+        let algemeen = Commissie::query()
+            .filter(Commissie::standard.eq(true))
+            .first_or_fail()
+            .await?;
+        assert_eq!(algemeen.name, "Algemeen");
+        let lines = vec![
+            NewLine {
+                commissie: Some(feest),
+                btw_code: Some("1a".to_owned()),
+                ..line(zaal, Side::Debit, 6_000)
+            },
+            line(zaal, Side::Debit, 4_000),
+            line(kas, Side::Credit, 2_500),
+            line(bank, Side::Credit, 7_500),
+        ];
+        let entry = NewEntry::new(ON, "Zaalhuur borrel".to_owned(), lines)?;
+        let posted = JournalEntry::post(&pen, SOURCE, entry).await?;
+        check_now().await?;
+
+        let boekjaar = Boekjaar::query().first_or_fail().await?;
+        assert_eq!(
+            (posted.number, posted.boekjaar_id, posted.booked_on, posted.posted_by),
+            (1, boekjaar.id, ON, pen.id)
+        );
+        let stored: Vec<_> = lines_of(posted.id)
+            .await?
+            .into_iter()
+            .map(|l| (l.account_id, l.amount, l.commissie_id, l.btw_code))
+            .collect();
+        assert_eq!(
+            stored,
+            [
+                (zaal, 6_000, Some(feest), Some("1a".to_owned())),
+                (zaal, 4_000, Some(algemeen.id), None),
+                (kas, -2_500, None, None),
+                (bank, -7_500, None, None),
+            ],
+            "debit positive, credit negative; a result line without a commissie gets Algemeen"
+        );
+
+        let record = format!("journal_entries/{}/description", posted.id);
+        let description = encryption::decrypt(a, &record, &posted.description).await?;
+        assert_eq!(description, b"Zaalhuur borrel");
+        assert!(!posted.description.windows(8).any(|w| w == b"Zaalhuur"));
+
+        Ok(())
+    })
+    .await
+}
+
+#[test]
+fn the_domain_refuses_an_entry_that_does_not_balance() {
+    let [one, two]: [AccountId; 2] = ["1", "2"].map(|id| id.parse().expect("an id"));
+    let new = |description: &str, lines: Vec<NewLine>| NewEntry::new(ON, description.to_owned(), lines);
+    let refusal = |result: Result<NewEntry, PostingError>| result.unwrap_err().to_string();
+
+    assert_eq!(
+        refusal(new("x", vec![line(one, Side::Debit, 100), line(two, Side::Credit, 99)])),
+        "the debits and credits differ by 1 cents"
+    );
+    assert_eq!(
+        refusal(new("x", vec![line(one, Side::Credit, 100)])),
+        "the debits and credits differ by -100 cents"
+    );
+    assert_eq!(refusal(new("x", vec![])), "an entry needs lines, each with an amount");
+    assert_eq!(
+        refusal(new("x", vec![line(one, Side::Debit, 0), line(two, Side::Credit, 0)])),
+        "an entry needs lines, each with an amount"
+    );
+    assert_eq!(
+        refusal(new(" ", vec![line(one, Side::Debit, 1), line(two, Side::Credit, 1)])),
+        "an entry needs a description"
+    );
+    assert_eq!(
+        refusal(new(
+            "x",
+            vec![line(one, Side::Debit, i64::MAX), line(one, Side::Debit, 1)]
+        )),
+        "the amounts are too large to add up"
+    );
+    assert!(new("x", vec![line(one, Side::Debit, 1), line(two, Side::Credit, 1)]).is_ok());
+}
+
+#[laravel::test]
+async fn the_database_refuses_an_entry_that_does_not_balance(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (zaal, kas) = a
+        .scope(async || Ok((account("4000").await?, account("1000").await?)))
+        .await?;
+    let posted = a
+        .scope(async || JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await)
+        .await?;
+
+    for (name, line_count, amounts) in [
+        ("unbalanced", 2, vec![(zaal, 1_000), (kas, -999)]),
+        ("a line short of its count", 3, vec![(zaal, 1_000), (kas, -1_000)]),
+        ("no lines", 2, vec![]),
+    ] {
+        let refused = a
+            .scope(async || {
+                insert_raw(&pen, line_count, &amounts).await?;
+                check_now().await
+            })
+            .await;
+        assert!(db::is_check_violation(&refused.unwrap_err()), "{name}");
+    }
+    let joined = a
+        .scope(async || {
+            add_raw_line(posted.id, zaal, 500).await?;
+            add_raw_line(posted.id, kas, -500).await?;
+            check_now().await
+        })
+        .await;
+    assert!(
+        db::is_check_violation(&joined.unwrap_err()),
+        "a balanced pair of lines cannot join a posted entry"
+    );
+
+    a.scope(async || {
+        assert_eq!((count("journal_entries").await?, count("journal_lines").await?), (1, 2));
+        insert_raw(&pen, 2, &[(zaal, 1_000), (kas, -1_000)]).await?;
+        check_now().await
+    })
+    .await
+}
+
+/// The other tests run in one open transaction; this one commits, so the check runs at commit.
+#[laravel::test(app = with_committed_rows)]
+async fn the_database_refuses_an_unbalanced_entry_at_commit(app: Application) -> laravel::Result<()> {
+    let (credentials, database) = borrowed_database(&app).await?;
+    let pooled = app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("DATABASE_URL", format!("postgres://{credentials}@{database}"))])
+        .create();
+    let a: VerenigingId = "1".parse().expect("an id");
+
+    let checked: laravel::Result<()> = pooled
+        .scope(async || {
+            let counts = async || {
+                a.scope(async || Ok((count("journal_entries").await?, count("journal_lines").await?)))
+                    .await
+            };
+            let before = counts().await?;
+            let refused = a
+                .scope(async || {
+                    let pen = User::query().first_or_fail().await?;
+                    insert_raw(
+                        &pen,
+                        2,
+                        &[(account("4000").await?, 1_000), (account("1000").await?, -1)],
+                    )
+                    .await
+                })
+                .await;
+            let refused = refused.unwrap_err();
+            assert!(db::is_check_violation(&refused), "{refused}");
+            assert!(refused.to_string().contains("does not balance"), "{refused}");
+            assert_eq!(counts().await?, before, "nothing of the refused entry is stored");
+
+            a.scope(async || {
+                let pen = User::query().first_or_fail().await?;
+                JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
+            })
+            .await?;
+            assert_eq!(counts().await?, (before.0 + 1, before.1 + 2));
+
+            Ok(())
+        })
+        .await;
+
+    checked
+}
+
+/// Four writers commit at once; the boekjaar lock queues them into gapless numbers.
+#[laravel::test(app = with_committed_rows)]
+async fn concurrent_posts_take_gapless_numbers(app: Application) -> laravel::Result<()> {
+    let (credentials, database) = borrowed_database(&app).await?;
+    let pooled = app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("DATABASE_URL", format!("postgres://{credentials}@{database}")),
+            ("DB_MAX_CONNECTIONS", "4".to_owned()),
+        ])
+        .create();
+    let a: VerenigingId = "1".parse().expect("an id");
+
+    let posted: laravel::Result<()> = pooled
+        .scope(async || {
+            let post = async |cents| {
+                a.scope(async || {
+                    let pen = User::query().first_or_fail().await?;
+                    let posted = JournalEntry::post(&pen, SOURCE, zaalhuur(ON, cents).await?).await?;
+                    db::query!("SELECT pg_sleep(0.2)").statement().await?;
+
+                    Ok(posted.number)
+                })
+                .await
+            };
+            let numbers = task::try_join!(post(100), post(200), post(300), post(400))?;
+            let mut numbers = [numbers.0, numbers.1, numbers.2, numbers.3];
+            numbers.sort_unstable();
+            assert_eq!(numbers, [0, 1, 2, 3].map(|n| numbers[0] + n));
+
+            let gapless = a
+                .scope(async || {
+                    db::query!("SELECT bool_and(n = c) FROM (SELECT max(number) AS n, count(*) AS c FROM journal_entries GROUP BY boekjaar_id) per_boekjaar")
+                        .scalar::<Option<bool>>()
+                        .await
+                })
+                .await?;
+            assert_eq!(gapless.flatten(), Some(true));
+
+            Ok(())
+        })
+        .await;
+
+    posted
+}
+
+#[laravel::test]
+async fn posted_entries_and_lines_never_change(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || {
+        JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await?;
+        check_now().await
+    })
+    .await?;
+
+    for statement in [
+        "UPDATE journal_entries SET booked_on = booked_on + 1",
+        "DELETE FROM journal_entries",
+        "TRUNCATE journal_entries CASCADE",
+        "UPDATE journal_lines SET amount = amount * 2",
+        "UPDATE journal_lines SET commissie_id = NULL",
+        "DELETE FROM journal_lines",
+        "TRUNCATE journal_lines",
+    ] {
+        let refused = a
+            .scope(async || db::transaction(async |tx| tx.query(statement).unprepared().await.map(drop)).await)
+            .await;
+        let refused = refused.unwrap_err().to_string();
+        assert!(refused.contains("never change"), "{statement}: {refused}");
+    }
+    a.scope(async || {
+        assert_eq!((count("journal_entries").await?, count("journal_lines").await?), (1, 2));
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_reversal_mirrors_the_original_and_names_it(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let feest = create!(Commissie { name: "Feest" }).await?.id;
+        let entry = NewEntry::new(
+            ON,
+            "Zaalhuur".to_owned(),
+            vec![
+                NewLine {
+                    commissie: Some(feest),
+                    btw_code: Some("1a".to_owned()),
+                    ..line(account("4000").await?, Side::Debit, 1_234)
+                },
+                line(account("1000").await?, Side::Credit, 1_234),
+            ],
+        )?;
+        let original = JournalEntry::post(&pen, SOURCE, entry).await?;
+        let reversal = JournalEntry::reverse(
+            &pen,
+            SOURCE,
+            original.id,
+            date(2026, 11, 2),
+            "Correctie zaalhuur".to_owned(),
+        )
+        .await?;
+        check_now().await?;
+
+        assert_eq!((reversal.reverses, reversal.number), (Some(original.id), 2));
+        let mirrored: Vec<_> = lines_of(original.id)
+            .await?
+            .into_iter()
+            .map(|l| (l.account_id, -l.amount, l.commissie_id, l.btw_code))
+            .collect();
+        let reversed: Vec<_> = lines_of(reversal.id)
+            .await?
+            .into_iter()
+            .map(|l| (l.account_id, l.amount, l.commissie_id, l.btw_code))
+            .collect();
+        assert_eq!(reversed, mirrored);
+        assert_eq!(
+            JournalEntry::reverse(&pen, SOURCE, "999999".parse().expect("an id"), ON, "x".to_owned())
+                .await
+                .unwrap_err()
+                .status(),
+            404
+        );
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_closed_boekjaar_takes_no_entries(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let first = a.scope(async || Boekjaar::query().first_or_fail().await).await?.id;
+    let post = async |on: Date| {
+        a.scope(async || JournalEntry::post(&pen, SOURCE, zaalhuur(on, 1_000).await?).await)
+            .await
+    };
+
+    for outside in [date(2026, 8, 31), date(2027, 9, 1)] {
+        assert_eq!(closed_on(post(outside).await), outside);
+    }
+    let posted = post(ON).await?;
+    a.scope(async || Boekjaar::close(&pen, first).await).await?;
+    for on in [date(2026, 9, 1), ON, date(2027, 8, 31)] {
+        closed_on(post(on).await);
+    }
+    let reversed = a
+        .scope(async || JournalEntry::reverse(&pen, SOURCE, posted.id, ON, "Correctie".to_owned()).await)
+        .await;
+    closed_on(reversed);
+    a.scope(async || Boekjaar::vaststellen(&pen, first, date(2027, 10, 1)).await)
+        .await?;
+    closed_on(post(ON).await);
+
+    a.scope(async || {
+        let next = Boekjaar::open_next(&pen, Length::TwelveMonths).await?;
+        let corrected =
+            JournalEntry::reverse(&pen, SOURCE, posted.id, date(2027, 9, 1), "Correctie".to_owned()).await?;
+        assert_eq!(
+            (corrected.boekjaar_id, corrected.number),
+            (next.id, 1),
+            "numbers start again per boekjaar"
+        );
+        assert_eq!(count("journal_entries").await?, 2);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_rolled_back_post_leaves_no_gap(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let post = async || JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await;
+
+    assert_eq!(a.scope(post).await?.number, 1);
+    let rolled_back = a
+        .scope(async || {
+            post().await?;
+            Err::<(), _>(laravel::abort(500))
+        })
+        .await;
+    assert!(rolled_back.is_err());
+    assert_eq!(a.scope(post).await?.number, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_result_line_always_carries_a_commissie(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    let refused = a
+        .scope(async || {
+            let bank = NewEntry::new(
+                ON,
+                "Overboeking".to_owned(),
+                vec![
+                    line(account("1000").await?, Side::Debit, 500),
+                    line(account("1100").await?, Side::Credit, 500),
+                ],
+            )?;
+            let transfer = JournalEntry::post(&pen, SOURCE, bank).await?;
+            assert!(lines_of(transfer.id).await?.iter().all(|l| l.commissie_id.is_none()));
+            // Without Algemeen, a result line has no commissie to fall back on.
+            Commissie::query().delete().await?;
+            JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
+        })
+        .await;
+    let refused = refused.unwrap_err();
+    assert!(db::is_check_violation(&refused), "{refused}");
+    assert!(refused.to_string().contains("needs a commissie"), "{refused}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_who_may_book_posts_and_reverses(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let posted = JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await?;
+        let feest = create!(Commissie { name: "Feest" }).await?.id;
+        for (name, grant) in [
+            ("bestuurslid", Grant::Bestuur),
+            ("kascommissie", Grant::Kascommissie { appointed_on: ON }),
+            ("commissiepenningmeester", Grant::CommissiePenningmeester(feest)),
+            ("commissielid", Grant::Commissielid(feest)),
+        ] {
+            let holder = member(name).await?;
+            Role::grant(&pen, holder.id, grant).await?;
+            assert_forbidden(JournalEntry::post(&holder, SOURCE, zaalhuur(ON, 1_000).await?).await);
+            assert_forbidden(JournalEntry::reverse(&holder, SOURCE, posted.id, ON, "x".to_owned()).await);
+        }
+        assert_forbidden(JournalEntry::post(&member("nobody").await?, SOURCE, zaalhuur(ON, 1).await?).await);
+
+        let bestuurslid = User::query()
+            .filter(User::id.ne(pen.id))
+            .order_by(User::id)
+            .first_or_fail()
+            .await?;
+        Role::set_may_book(&pen, bestuurslid.id, true).await?;
+        JournalEntry::post(&bestuurslid, SOURCE, zaalhuur(ON, 1_000).await?).await?;
+        assert_eq!(count("journal_entries").await?, 2);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_vereniging_cannot_post_into_or_read_another(app: Application) -> laravel::Result<()> {
+    let (a, pen_a) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let (kas_b, posted_b) = b
+        .scope(async || {
+            let posted = JournalEntry::post(&pen_b, SOURCE, zaalhuur(ON, 1_000).await?).await?;
+
+            Ok((account("1000").await?, posted.id))
+        })
+        .await?;
+    let algemeen_b = b.scope(async || Commissie::query().first_or_fail().await).await?.id;
+
+    a.scope(async || {
+        assert!(JournalEntry::find(posted_b).await?.is_none());
+        assert_eq!(count("journal_lines").await?, 0);
+        assert_eq!(
+            JournalEntry::reverse(&pen_a, SOURCE, posted_b, ON, "x".to_owned())
+                .await
+                .unwrap_err()
+                .status(),
+            404
+        );
+        assert_forbidden(JournalEntry::post(&pen_b, SOURCE, zaalhuur(ON, 1).await?).await);
+
+        Ok(())
+    })
+    .await?;
+    let zaal_a = a.scope(async || account("4000").await).await?;
+    for lines in [
+        vec![line(zaal_a, Side::Debit, 1), line(kas_b, Side::Credit, 1)],
+        vec![
+            NewLine {
+                commissie: Some(algemeen_b),
+                ..line(zaal_a, Side::Debit, 1)
+            },
+            line(zaal_a, Side::Credit, 1),
+        ],
+    ] {
+        let smuggled = a
+            .scope(async || JournalEntry::post(&pen_a, SOURCE, NewEntry::new(ON, "x".to_owned(), lines)?).await)
+            .await;
+        assert!(db::is_foreign_key_violation(&smuggled.unwrap_err()));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn posting_and_reversing_write_an_audit_record_with_their_source(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    let (posted, reversal) = a
+        .scope(async || {
+            let posted = JournalEntry::post(&pen, "request-1", zaalhuur(ON, 1_000).await?).await?;
+            let reversal = JournalEntry::reverse(&pen, "request-2", posted.id, ON, "Correctie".to_owned()).await?;
+
+            Ok((posted.id, reversal.id))
+        })
+        .await?;
+
+    let records = a
+        .scope(async || AuditRecord::query().order_by(AuditRecord::id.asc()).get().await)
+        .await?;
+    let records: Vec<_> = records
+        .into_iter()
+        .map(|r| (r.actor_id, r.action, r.subject_id, r.source))
+        .collect();
+    assert_eq!(
+        records,
+        [
+            (
+                None,
+                AuditAction::RoleGranted,
+                records[0].2,
+                Some("vereniging:create".to_owned())
+            ),
+            (
+                Some(pen.id),
+                AuditAction::JournalEntryPosted,
+                posted.into(),
+                Some("request-1".to_owned())
+            ),
+            (
+                Some(pen.id),
+                AuditAction::JournalEntryReversed,
+                reversal.into(),
+                Some("request-2".to_owned())
+            ),
+        ]
+    );
+    app.command_args(["audit:verify", &a.to_string()])
+        .await
+        .assert_successful();
+
+    Ok(())
+}
+
+/// Random entries: lines on four accounts, and whether to add the line that balances them.
+fn random_lines() -> impl Strategy<Value = (Vec<(usize, i64)>, usize, bool)> {
+    let cents = prop_oneof![-1_000_000_000_i64..=-1, 1..=1_000_000_000_i64];
+
+    (
+        prop::collection::vec((0..4_usize, cents), 1..6),
+        0..4_usize,
+        any::<bool>(),
+    )
+}
+
+/// Turns random lines into lines of `accounts`, with the balancing line when `balance` asks.
+fn new_lines(accounts: &[AccountId; 4], (lines, last, balance): &(Vec<(usize, i64)>, usize, bool)) -> Vec<NewLine> {
+    let mut lines = lines.clone();
+    let total: i64 = lines.iter().map(|(_, cents)| cents).sum();
+    if *balance && total != 0 {
+        lines.push((*last, -total));
+    }
+    lines
+        .into_iter()
+        .map(|(at, cents)| {
+            let side = if cents > 0 { Side::Debit } else { Side::Credit };
+            line(accounts[at], side, cents.abs())
+        })
+        .collect()
+}
+
+proptest! {
+    #[test]
+    fn an_entry_is_accepted_exactly_when_it_balances(lines in random_lines()) {
+        let accounts = ["1", "2", "3", "4"].map(|id| id.parse().expect("an id"));
+        let lines = new_lines(&accounts, &lines);
+        let total: i64 = lines.iter().map(|l| l.booking.cents().get()).sum();
+
+        prop_assert_eq!(NewEntry::new(ON, "x".to_owned(), lines).is_ok(), total == 0);
+    }
+}
+
+/// Posts random entries and reads the trial balance back from the database.
+#[laravel::test]
+async fn the_trial_balance_always_sums_to_zero(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let mut runner = TestRunner::default();
+
+    a.scope(async || {
+        let accounts = [
+            account("1000").await?,
+            account("1100").await?,
+            account("4000").await?,
+            account("4010").await?,
+        ];
+        let mut expected = HashMap::<AccountId, i64>::new();
+        for _ in 0..32 {
+            let sample = random_lines().new_tree(&mut runner).expect("a sample").current();
+            let lines = new_lines(&accounts, &sample);
+            let Ok(entry) = NewEntry::new(ON, "Willekeurig".to_owned(), lines.clone()) else {
+                assert!(!sample.2, "a balanced entry is accepted");
+                continue;
+            };
+            JournalEntry::post(&pen, SOURCE, entry).await?;
+            for l in &lines {
+                *expected.entry(l.account).or_default() += l.booking.cents().get();
+            }
+        }
+        check_now().await?;
+
+        let trial = db::query!("SELECT account_id, sum(amount)::bigint FROM journal_lines GROUP BY account_id")
+            .select_as::<(AccountId, i64)>()
+            .await?;
+        let trial: HashMap<_, _> = trial.into_iter().filter(|(_, total)| *total != 0).collect();
+        expected.retain(|_, total| *total != 0);
+        assert_eq!(trial, expected);
+        assert_eq!(trial.values().sum::<i64>(), 0);
+
+        Ok(())
+    })
+    .await
+}

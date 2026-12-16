@@ -6,6 +6,7 @@ mod api;
 mod audit;
 mod boekjaren;
 mod encryption;
+mod journal;
 mod language;
 mod tls;
 mod verenigingen;

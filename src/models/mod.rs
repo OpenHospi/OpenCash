@@ -5,6 +5,7 @@
 mod account;
 mod audit_record;
 mod boekjaar;
+mod journal_entry;
 mod role;
 mod user;
 mod vereniging;
@@ -12,6 +13,7 @@ mod vereniging;
 pub use account::{Account, AccountChange, AccountId, NewAccount, ShowWhen};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use boekjaar::{Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length};
+pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use role::{Grant, LedgerPolicy, Role, RoleKind, RolePolicy};
 pub use user::{Person, User, UserId};
 pub use vereniging::{Commissie, CommissieId, Vereniging, VerenigingId};
