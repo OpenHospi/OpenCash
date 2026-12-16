@@ -15,6 +15,31 @@
 
 set -euo pipefail
 
+if [[ "${1:-}" == --self-test ]]; then
+  self="${BASH_SOURCE[0]}"
+  expect() {
+    local want="$1" tool="$2" key="$3" value="$4" got=0
+    jq -n --arg t "$tool" --arg k "$key" --arg v "$value" '{tool_name: $t, tool_input: {($k): $v}}' |
+      bash "$self" >/dev/null 2>&1 || got=$?
+    if [[ "$got" != "$want" ]]; then
+      echo "env_guard: self-test FAILED: $tool '$value' gave exit $got, expected $want" >&2
+      exit 1
+    fi
+  }
+  e=".env"
+  expect 2 Read file_path "/repo/$e"
+  expect 2 Read file_path "/repo/$e.local"
+  expect 0 Read file_path "/repo/$e.example"
+  expect 2 Bash command "cat $e"
+  expect 2 Bash command "git add $e.production"
+  expect 2 Bash command "git add $e,"
+  expect 0 Bash command "git add $e.example"
+  expect 0 Bash command "git commit -m 'list the settings in $e.example.'"
+  expect 0 Bash command "git add $e.example && gh pr create --body 'adds them to $e.example, with paths'"
+  echo "env_guard: self-test passed"
+  exit 0
+fi
+
 payload="$(cat)" || exit 0
 command -v jq >/dev/null 2>&1 || exit 0
 
@@ -24,6 +49,8 @@ is_env_file() {
   local base
   base="$(basename -- "$1")"
   base="${base//[\"\']/}"
+  # A file named at the end of a sentence or in a list carries the punctuation.
+  base="${base%%[.,:!?]}"
   [[ "$base" == ".env" || ("$base" == .env.* && "$base" != ".env.example") ]]
 }
 
