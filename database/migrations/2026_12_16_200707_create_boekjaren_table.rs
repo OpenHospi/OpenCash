@@ -3,34 +3,10 @@
 
 use laravel::db::{self, Transaction};
 
-// NOTE: BW 2:10a: the statuten set the boekjaar. A boekjaar of another length than twelve
-// months needs the date of the founding or the statuten change; each starts after the last.
-// The first day after the months that start on `start`; a month without that day ends with it.
-const MONTHS_AFTER: &str = "
-CREATE FUNCTION months_after(start date, months integer) RETURNS date
-    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
-    RETURN (start + make_interval(months => months))::date
-        + (extract(day FROM start + make_interval(months => months)) <> extract(day FROM start))::integer;
-";
-
 const RULES: &str = "
 -- The schema builder has no NULLS NOT DISTINCT: one first boekjaar, and one after each other.
 ALTER TABLE boekjaren ADD CONSTRAINT boekjaren_vereniging_id_follows_unique
     UNIQUE NULLS NOT DISTINCT (vereniging_id, follows);
-
--- NOTE: Uitvoeringsregeling AWR 1994 art. 25 lid 1 and 2: calendar quarters, or boekjaarkwartalen
--- for a boekjaar of twelve months that is not the calendar year.
-CREATE FUNCTION btw_tijdvakken(starts_on date, ends_on date) RETURNS SETOF daterange
-    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
-BEGIN ATOMIC
-    SELECT daterange(months_after(starts_on, 3 * q), months_after(starts_on, 3 * q + 3))
-      FROM generate_series(0, 3) q
-     WHERE ends_on + 1 = months_after(starts_on, 12)
-    UNION ALL
-    SELECT daterange(starts_on, ends_on, '[]') * daterange(q::date, (q + interval '3 months')::date)
-      FROM generate_series(date_trunc('quarter', starts_on::timestamp), ends_on::timestamp, interval '3 months') q
-     WHERE ends_on + 1 <> months_after(starts_on, 12);
-END;
 
 -- Only the state moves, and a vastgesteld boekjaar never changes again.
 CREATE FUNCTION boekjaar_final() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -49,7 +25,6 @@ CREATE POLICY vereniging ON boekjaren USING (vereniging_id = current_vereniging(
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.query(MONTHS_AFTER).unprepared().await?;
     tx.schema()
         .create("boekjaren", |table| {
             table.id();
@@ -66,15 +41,23 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.unique(["vereniging_id", "id"]);
             table.unique(["vereniging_id", "ends_on"]);
             table.check("boekjaren_ends_on_check", db::raw!("ends_on >= starts_on"));
+            // NOTE: ODB OB aangifte rules 1029331 and 1029337: a btw tijdvak starts on the 1st and
+            // ends on the last day of a month, so a boekjaar holds whole months (#146).
+            table.check(
+                "boekjaren_whole_months_check",
+                db::raw!("extract(day FROM starts_on) = 1 AND extract(day FROM ends_on + 1) = 1"),
+            );
             table.check("boekjaren_follows_check", db::raw!("follows = starts_on - 1"));
             table.check(
                 "boekjaren_state_check",
                 db::raw!("state IN ('open', 'afgesloten', 'vastgesteld')"),
             );
             table.check("boekjaren_vastgesteld_on_check", db::raw!("vastgesteld_on > ends_on"));
+            // NOTE: BW 2:10a: the statuten set the boekjaar; another length than twelve months
+            // needs the date of the founding or the statuten change.
             table.check(
                 "boekjaren_twelve_months_check",
-                db::raw!("statuten_on IS NOT NULL OR ends_on + 1 = months_after(starts_on, 12)"),
+                db::raw!("statuten_on IS NOT NULL OR ends_on + 1 = starts_on + interval '12 months'"),
             );
             table.check(
                 "boekjaren_vastgesteld_check",

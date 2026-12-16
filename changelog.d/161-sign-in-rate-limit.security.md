@@ -1,0 +1,1 @@
+- Sign-in takes at most 10 requests a minute from one browser session and 60 from one network address; past that it answers "Te veel verzoeken" with the time to wait. The limits are `SIGN_IN_LIMIT_PER_SESSION` and `SIGN_IN_LIMIT_PER_ADDRESS`.

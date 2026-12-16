@@ -12,16 +12,17 @@ the pin in docs/VERSIONS.md and re-run the script.
   OpenAPI 3.1 spec matching Mollie's Public API")
 - Pin: commit `2e36b66aa7cfc1528e4c94ef5ceb98aa381f416b` (2026-12-14T14:13:38Z)
 - OpenAPI: 3.1.0, 104 paths, server `https://api.mollie.com`
-- Fetched: 2026-12-14
+- Fetched: 2026-12-16
 - Mode: cache
 - Cache tree digest (sha256 over the sorted per-file `sha256  path`
   listing of `.vendor-cache/mollie-api/`): `7fd4044832b23be203290232dcea1afd29d214d019325dd3b6363946ee7a39be`
 - Licence: `specs.yaml` declares `info.license` "name: Attribution-
   NonCommercial-ShareAlike 4.0 International, identifier:
   CC-BY-NC-SA-4.0". The repository has no LICENSE file and GitHub detects
-  none. CC BY-NC-SA 4.0 allows sharing only for NonCommercial purposes;
-  OpenCash is a commercial SaaS, so this repository keeps no copy (mode
-  `cache`). Whether a copy may be committed is the owner's decision.
+  none. CC BY-NC-SA 4.0 allows sharing only for NonCommercial purposes.
+  Whether OpenCash, a free service run as a hosted application, counts as
+  NonCommercial is the owner's call, so this repository keeps no copy
+  (mode `cache`).
 
 ## Files
 
