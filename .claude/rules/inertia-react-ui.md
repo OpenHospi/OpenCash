@@ -102,3 +102,10 @@ owner decision.
   is banned. A URL built from data has its scheme checked before it goes in
   an `href` or `src`.
 - No secret in a `VITE_` variable; everything `VITE_` is public.
+
+## Less text
+
+A page shows its title, its controls and at most one short line (owner,
+2026-12-16). An explanation that is really needed goes behind a shadcn
+Tooltip or a small info icon. Error and status messages stay short
+(`ui-less-text.md`).
