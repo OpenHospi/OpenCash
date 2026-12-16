@@ -14,6 +14,7 @@ release has succeeded.
 
 **Why:** the owner asked that a release never leave its milestone open.
 
-**How to apply:** the release workflow, when it lands, enforces both ends;
-until then `/release` checks them by hand. After any manual or recovery
+**How to apply:** `.github/workflows/release.yml` enforces both ends: it
+refuses a tag whose milestone is missing or not empty, and closes the
+milestone after it publishes the release. After any manual or recovery
 release, check that the milestone is closed.

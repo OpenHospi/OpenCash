@@ -143,6 +143,8 @@ git clone https://github.com/OpenHospi/OpenCash.git
 cd OpenCash
 npm ci                       # the frontend dependencies, from package-lock.json
 cargo run -- key:generate    # writes your local environment file from .env.example, with a fresh APP_KEY
+scripts/dev/postgres-tls.sh  # a development CA and certificate in storage/certs/postgres
+# add the line it prints to postgresql.conf (`psql -U postgres -c 'SHOW config_file'`), restart PostgreSQL
 psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash CREATEDB"   # once per PostgreSQL server
 bao server -dev &            # in-memory OpenBao; put its address and root token in OPENBAO_ADDR and OPENBAO_TOKEN
 bao secrets enable transit   # with BAO_ADDR and BAO_TOKEN set to the same

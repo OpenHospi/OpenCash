@@ -12,6 +12,7 @@ pub mod listeners;
 pub mod mail;
 pub mod models;
 pub mod routes;
+pub mod rules;
 pub mod testing;
 
 pub use app::{configure, create};
