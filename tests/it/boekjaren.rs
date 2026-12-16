@@ -446,6 +446,7 @@ async fn only_the_penningmeester_manages_the_boekjaar(app: Application) -> larav
                     appointed_on: date(2027, 10, 1),
                 },
             ),
+            ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(&pen, name, grant).await?;
             assert_eq!(status(Boekjaar::close(&holder, id).await), 403, "{name}");

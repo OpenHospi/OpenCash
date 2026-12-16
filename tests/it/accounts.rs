@@ -408,6 +408,7 @@ async fn only_who_may_book_changes_the_chart(app: Application) -> laravel::Resul
                     appointed_on: laravel::time::civil::date(2026, 10, 1),
                 },
             ),
+            ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(name).await?;
             Role::grant(&pen, holder.id, grant).await?;
