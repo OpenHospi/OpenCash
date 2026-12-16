@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { expectPopoverClosed } from './popover';
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/_fixtures/components');
@@ -42,7 +43,7 @@ test('the date picker works with the keyboard and in Dutch', async ({ page }) =>
     await expect(page.getByRole('dialog')).toContainText(month);
     await expectNoAxeViolations(page);
     await page.keyboard.press('Escape');
-    await expect(trigger).toBeFocused();
+    await expectPopoverClosed(page, trigger);
 });
 
 for (const size of [
@@ -127,10 +128,10 @@ function firstOfThisMonth() {
 }
 
 async function fillTheForm(page: Page) {
-    await page.getByRole('button', { name: 'Datum' }).click();
+    const date = page.getByRole('button', { name: 'Datum' });
+    await date.click();
     await page.locator(`[data-day="${firstOfThisMonth()}"] button`).click();
-    await expect(page.locator('[data-slot=popover-content]')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Datum' })).toBeFocused();
+    await expectPopoverClosed(page, date);
     await page.getByRole('combobox', { name: 'Rekening' }).fill('1000');
     await page.getByRole('option', { name: '1000 Kas' }).click();
     await page.getByRole('textbox', { name: 'Bedrag' }).fill('1.250,00');
