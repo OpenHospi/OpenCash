@@ -56,6 +56,7 @@ sheets=(
   Logging_Vocabulary_Cheat_Sheet.md
   Mass_Assignment_Cheat_Sheet.md
   Multi_Tenant_Security_Cheat_Sheet.md
+  Multifactor_Authentication_Cheat_Sheet.md
   OAuth2_Cheat_Sheet.md
   Post_Quantum_Cryptography_Cheat_Sheet.md
   Query_Parameterization_Cheat_Sheet.md

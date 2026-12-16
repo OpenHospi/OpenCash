@@ -135,6 +135,24 @@ SPDX-FileCopyrightText = "The OWASP Foundation, the Cheat Sheet Series project"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 [[annotations]]
+path = ["docs/specs/web-standards/*.html"]
+precedence = "override"
+SPDX-FileCopyrightText = "World Wide Web Consortium (W3C)"
+SPDX-License-Identifier = "W3C"
+
+[[annotations]]
+path = "docs/specs/web-standards/iana-cose.xml"
+precedence = "override"
+SPDX-FileCopyrightText = "Internet Assigned Numbers Authority (IANA)"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = "docs/specs/owasp-top10/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The OWASP Foundation, the Top 10 and API Security projects"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
 path = "docs/specs/nist-pqc/*.pdf"
 precedence = "override"
 SPDX-FileCopyrightText = "National Institute of Standards and Technology (a US government work)"
@@ -179,6 +197,8 @@ SPDX-License-Identifier = "LicenseRef-NL-Auteurswet-Article-11"
 path = [
   "docs/specs/owasp-asvs/PROVENANCE.md",
   "docs/specs/owasp-cheatsheets/PROVENANCE.md",
+  "docs/specs/owasp-top10/PROVENANCE.md",
+  "docs/specs/web-standards/PROVENANCE.md",
   "docs/specs/eur-lex/PROVENANCE.md",
   "docs/specs/belastingdienst/PROVENANCE.md",
   "docs/specs/wetten-overheid/PROVENANCE.md",
