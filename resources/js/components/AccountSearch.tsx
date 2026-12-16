@@ -1,10 +1,18 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Combobox } from '@base-ui/react/combobox';
-import { Field } from '@base-ui/react/field';
 import { usePage } from '@inertiajs/react';
+import { useId } from 'react';
 
+import {
+    Combobox,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxList,
+} from '@/components/ui/combobox';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { useMessages } from '@/lang';
 
 /** Names an account as the server sends it: its id, and its number with its name. */
@@ -17,45 +25,45 @@ interface Props {
     name: string;
     label: string;
     accounts: Account[];
+    /** The server's message for this field, already in the page's language. */
+    error?: string;
 }
 
-/** Finds an account by number or name as the user types, and submits its id under `name`. */
-export function AccountSearch({ name, label, accounts }: Props) {
+/**
+ * Finds an account by number or name as the user types, and submits its id under `name`.
+ *
+ * Modal, because a non-modal Base UI Combobox hides the page from screen readers while it stays
+ * focusable (axe `aria-hidden-focus`); Tab still moves on to the next field. The input carries its
+ * label itself as well, since the open list hides the visible one.
+ */
+export function AccountSearch({ name, label, accounts, error }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
+    const id = useId();
 
     return (
-        <Field.Root name={name} className="flex flex-col gap-1">
-            <Field.Label className="font-semibold">{label}</Field.Label>
-            <Combobox.Root items={accounts} locale={locale} required modal>
-                <div className="flex gap-1">
-                    <Combobox.Input className="input" />
-                    <Combobox.Trigger aria-label={t.account.show} className="btn-quiet px-3">
-                        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4">
-                            <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" />
-                        </svg>
-                    </Combobox.Trigger>
-                </div>
-                <Combobox.Portal>
-                    <Combobox.Positioner sideOffset={4} className="z-10">
-                        <Combobox.Popup className="max-h-72 w-(--anchor-width) overflow-y-auto rounded-md border bg-surface p-1 shadow-lg">
-                            <Combobox.Empty className="p-2 empty:hidden">{t.account.empty}</Combobox.Empty>
-                            <Combobox.List>
-                                {(account: Account) => (
-                                    <Combobox.Item
-                                        key={account.value}
-                                        value={account}
-                                        className="cursor-pointer rounded-sm px-2 py-1.5 data-highlighted:bg-primary data-highlighted:text-on-primary"
-                                    >
-                                        {account.label}
-                                    </Combobox.Item>
-                                )}
-                            </Combobox.List>
-                        </Combobox.Popup>
-                    </Combobox.Positioner>
-                </Combobox.Portal>
-            </Combobox.Root>
-            <Field.Error className="font-semibold" />
-        </Field.Root>
+        <Field data-invalid={error ? true : undefined}>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <Combobox items={accounts} name={name} locale={locale} required modal>
+                <ComboboxInput
+                    id={id}
+                    aria-label={label}
+                    aria-invalid={error ? true : undefined}
+                    showTrigger={false}
+                    className="w-full"
+                />
+                <ComboboxContent>
+                    <ComboboxEmpty>{t.account.empty}</ComboboxEmpty>
+                    <ComboboxList>
+                        {(account: Account) => (
+                            <ComboboxItem key={account.value} value={account}>
+                                {account.label}
+                            </ComboboxItem>
+                        )}
+                    </ComboboxList>
+                </ComboboxContent>
+            </Combobox>
+            <FieldError>{error}</FieldError>
+        </Field>
     );
 }

@@ -29,21 +29,24 @@ const en: Messages = {
     layout: {
         skip: 'Skip to content',
         navigation: 'Main menu',
-        menu: 'Menu',
+        toggle: 'Show or hide the menu',
         close: 'Close',
     },
     navigation: {
         boekingen: 'Entries',
         grootboek: 'Ledger',
         commissies: 'Commissies',
-    },
-    message: {
-        info: 'Note:',
-        success: 'Done:',
-        error: 'Error:',
+        rekeningschema: 'Chart of accounts',
+        boekjaren: 'Financial years',
     },
     amount: {
         invalid: 'Enter an amount in euros, such as 12.50 or 1,250.00.',
+    },
+    signIn: {
+        title: 'Sign in',
+        description: 'Sign in with the e-mail address you use at your vereniging.',
+        email: 'E-mail address',
+        continue: 'Continue',
     },
     account: {
         show: 'Show accounts',

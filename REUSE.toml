@@ -57,6 +57,14 @@ precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
+# shadcn/ui components and hooks, written by `npx shadcn add` and rewritten by
+# it on an update; OpenHospi changes only the brand and the translations.
+[[annotations]]
+path = ["resources/js/components/ui/**", "resources/js/hooks/use-mobile.ts", "components.json"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["shadcn", "OpenHospi"]
+SPDX-License-Identifier = "AGPL-3.0-only AND MIT"
+
 # ---- Vendored third-party material (docs/specs/) ---------------------------
 # Each tree keeps its upstream terms, which its PROVENANCE.md quotes. A
 # cache-only tree commits its PROVENANCE.md alone.

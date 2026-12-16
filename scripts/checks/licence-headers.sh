@@ -32,8 +32,9 @@ readonly KINDS='\.(rs|ts|tsx|js|mjs|css|html|sh|ya?ml|toml|md)$|(^|/)(\.editorco
 # Paths REUSE.toml annotates instead, or that carry upstream terms: the
 # vendored corpora, the licence texts, the changelog fragments (their text
 # moves into CHANGELOG.md), the Code of Conduct (the Contributor Covenant,
-# CC-BY-SA-4.0) and the assistant instruction files.
-readonly SKIPPED='^(docs/specs/|LICENSES/|LICENSE$|CODE_OF_CONDUCT\.md$|changelog\.d/[^/]+\.(added|changed|deprecated|removed|fixed|security)\.md$|CLAUDE\.md$|AGENTS\.md$|\.claude/|\.agents/|\.idea/)'
+# CC-BY-SA-4.0), the assistant instruction files and the shadcn/ui files
+# its CLI writes.
+readonly SKIPPED='^(docs/specs/|resources/js/components/ui/|resources/js/hooks/use-mobile\.ts$|LICENSES/|LICENSE$|CODE_OF_CONDUCT\.md$|changelog\.d/[^/]+\.(added|changed|deprecated|removed|fixed|security)\.md$|CLAUDE\.md$|AGENTS\.md$|\.claude/|\.agents/|\.idea/)'
 
 # REUSE-IgnoreStart
 # check_file <path>: prints a defect line for the file, if any.
@@ -48,8 +49,8 @@ check_file() {
   case "$expr" in
     "AGPL-3.0-only") ;;
     "AGPL-3.0-only AND MIT")
-      grep -qF 'SPDX-FileCopyrightText: Laravel Holdings Inc.' <<<"$head" ||
-        echo "$path: names MIT but not its holder, Laravel Holdings Inc."
+      grep -qE 'SPDX-FileCopyrightText: (Laravel Holdings Inc\.|shadcn)( |$)' <<<"$head" ||
+        echo "$path: names MIT but not its holder, Laravel Holdings Inc. or shadcn"
       ;;
     "AGPL-3.0-only AND Apache-2.0")
       grep -qF 'SPDX-FileCopyrightText: Cadasto B.V.' <<<"$head" ||

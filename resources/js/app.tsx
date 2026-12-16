@@ -30,8 +30,8 @@ void createInertiaApp({
         }
         return (await page()).default;
     },
-    // The landing page and the error page stand outside the app.
-    layout: (name) => (name === 'Welcome' || name === 'Error' ? null : AppLayout),
+    // The landing page, the error page and the sign-in pages stand outside the app.
+    layout: (name) => (name === 'Welcome' || name === 'Error' || name.startsWith('Auth/') ? null : AppLayout),
 });
 
 // The root view sets `lang` on the first page. A visit that returns to the same URL fires

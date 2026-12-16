@@ -7,13 +7,36 @@ import { expectNoAxeViolations } from './axe';
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/_fixtures/components');
-    await expect(page.getByRole('heading', { level: 1, name: 'Components' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Onderdelen' })).toBeVisible();
 });
 
 test('the frame and the components pass the axe scan', async ({ page }) => {
     await expectNoAxeViolations(page);
     await expect(page.getByRole('main')).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Boekingen' })).toHaveAttribute('aria-current', 'page');
+    await expect(page).toHaveTitle(/^Onderdelen/);
+});
+
+test('dates and amounts follow the language', async ({ page }) => {
+    const row = page.getByRole('row', { name: /Drukwerk/ });
+    await expect(row).toContainText('02-03-2026');
+    await expect(row).toContainText('€ -12,50');
+
+    const amount = page.getByRole('textbox', { name: 'Bedrag' });
+    await amount.fill('1250');
+    await amount.blur();
+    await expect(amount).toHaveValue('1.250,00');
+});
+
+test('the sidebar collapses to icons and back', async ({ page }) => {
+    const toggle = page.locator('[data-sidebar=trigger]');
+    await expect(toggle).toHaveAccessibleName('Menu in- of uitklappen');
+    await toggle.click();
+    await expect(page.getByRole('link', { name: 'Grootboek' })).toBeVisible();
+    await expect(page.locator('[data-slot=sidebar][data-state=collapsed]')).toHaveCount(1);
+    await expectNoAxeViolations(page);
+    await toggle.click();
+    await expect(page.locator('[data-slot=sidebar][data-state=expanded]')).toHaveCount(1);
 });
 
 test('the skip link moves the focus to the page content', async ({ page }) => {
@@ -84,7 +107,7 @@ test("the server's errors appear at their field", async ({ page }) => {
 });
 
 test('the user menu works with the keyboard', async ({ page }) => {
-    const trigger = page.getByRole('button', { name: 'Penningmeester' });
+    const trigger = page.getByRole('button', { name: /Sam de Penningmeester/ });
     await trigger.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem', { name: 'English' })).toBeFocused();
@@ -96,7 +119,7 @@ test('the user menu works with the keyboard', async ({ page }) => {
 test('on a phone the navigation opens in a drawer', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await expect(page.getByRole('link', { name: 'Boekingen' })).toBeHidden();
-    const trigger = page.getByRole('button', { name: 'Menu' });
+    const trigger = page.locator('[data-sidebar=trigger]');
     await trigger.click();
     await expect(page.getByRole('dialog').getByRole('link', { name: 'Grootboek' })).toBeVisible();
     await expectNoAxeViolations(page);

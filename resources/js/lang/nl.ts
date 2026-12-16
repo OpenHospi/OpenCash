@@ -27,21 +27,24 @@ const nl = {
     layout: {
         skip: 'Naar de inhoud',
         navigation: 'Hoofdmenu',
-        menu: 'Menu',
+        toggle: 'Menu in- of uitklappen',
         close: 'Sluiten',
     },
     navigation: {
         boekingen: 'Boekingen',
         grootboek: 'Grootboek',
         commissies: 'Commissies',
-    },
-    message: {
-        info: 'Let op:',
-        success: 'Gelukt:',
-        error: 'Fout:',
+        rekeningschema: 'Rekeningschema',
+        boekjaren: 'Boekjaren',
     },
     amount: {
         invalid: 'Vul een bedrag in euro in, zoals 12,50 of 1.250,00.',
+    },
+    signIn: {
+        title: 'Inloggen',
+        description: 'Log in met het e-mailadres dat je bij je vereniging gebruikt.',
+        email: 'E-mailadres',
+        continue: 'Verder',
     },
     account: {
         show: 'Rekeningen tonen',

@@ -1,16 +1,19 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Field } from '@base-ui/react/field';
 import { usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { useMessages } from '@/lang';
 import { parseCents } from '@/money';
 
 interface Props {
     name: string;
     label: string;
+    /** The server's message for this field, already in the page's language. */
+    error?: string;
 }
 
 /**
@@ -19,29 +22,38 @@ interface Props {
  * Base UI Number Field holds a float and submits euros, which misreads Dutch "12.50" as 1250 and
  * rounds "1,005" without a word, so the text is read by {@link parseCents} instead.
  */
-export function AmountInput({ name, label }: Props) {
+export function AmountInput({ name, label, error }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
-    const [cents, setCents] = useState<number | null>(null);
+    const id = useId();
+    const [text, setText] = useState('');
+    const [left, setLeft] = useState(false);
+    const cents = parseCents(text, locale);
+    const message = left && text !== '' && cents === null ? t.amount.invalid : error;
 
     return (
-        <Field.Root
-            name={name}
-            validationMode="onBlur"
-            validate={(value) => (parseCents(String(value), locale) === null ? t.amount.invalid : null)}
-            className="flex flex-col gap-1"
-        >
-            <Field.Label className="font-semibold">{label}</Field.Label>
-            <Field.Control
+        <Field data-invalid={message ? true : undefined}>
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <Input
+                id={id}
                 inputMode="decimal"
                 autoComplete="off"
                 required
-                className="input num"
-                onValueChange={(value) => setCents(parseCents(value, locale))}
-                render={(props) => <input {...props} name={undefined} />}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                onBlur={() => {
+                    setLeft(true);
+                    if (cents !== null) {
+                        const euros = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 });
+                        setText(euros.format(cents / 100));
+                    }
+                }}
+                aria-invalid={message ? true : undefined}
+                aria-describedby={message ? `${id}-error` : undefined}
+                className="text-right tabular-nums"
             />
             <input type="hidden" name={name} value={cents ?? ''} />
-            <Field.Error className="font-semibold" />
-        </Field.Root>
+            <FieldError id={`${id}-error`}>{message}</FieldError>
+        </Field>
     );
 }

@@ -4,8 +4,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
-/** Fails the test on any WCAG 2.0, 2.1 or 2.2 A or AA violation axe finds in the page as it is now. */
+/** Fails the test on any WCAG 2.0, 2.1 or 2.2 A or AA violation axe finds once the page stands still. */
 export async function expectNoAxeViolations(page: Page) {
+    // A popup that is still fading in has its text at part opacity, which is no contrast to judge.
+    await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
     const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();

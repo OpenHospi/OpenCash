@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Button } from '@base-ui/react/button';
 import { Form } from '@inertiajs/react';
+
+import { Button } from '@/components/ui/button';
 
 import { useMessages, validationMessage } from '@/lang';
 
@@ -15,7 +16,7 @@ export function LanguageSwitch() {
             {({ errors }) => (
                 <>
                     <input type="hidden" name="locale" value={t.language.other} />
-                    <Button type="submit" lang={t.language.other} className="btn-quiet">
+                    <Button type="submit" variant="outline" lang={t.language.other}>
                         {t.language.switch}
                     </Button>
                     {errors.locale && <p role="alert">{validationMessage(t, errors.locale)}</p>}

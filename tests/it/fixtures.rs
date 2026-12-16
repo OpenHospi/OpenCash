@@ -3,8 +3,10 @@
 
 use laravel::testing::prelude::*;
 
-// The page of components is built only for the browser journeys, which run the app as `local`.
+// The fixture pages exist only for the browser journeys, which run the app as `local`.
 #[laravel::test]
-async fn the_page_of_components_exists_only_locally(app: Application) {
-    app.get("/_fixtures/components").await.assert_not_found();
+async fn the_fixture_pages_exist_only_locally(app: Application) {
+    for page in ["components", "home", "sign-in"] {
+        app.get(format!("/_fixtures/{page}")).await.assert_not_found();
+    }
 }
