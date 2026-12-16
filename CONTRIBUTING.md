@@ -41,8 +41,17 @@ with `Closes #<n>`; a change no issue tracks carries the `no-issue` label.
 ## Build and test
 
 You need the Rust toolchain `rust-toolchain.toml` pins (rustup installs it
-for you), Node.js at the version in `.node-version`, and PostgreSQL. The
-quick start is in the [README](README.md#quick-start).
+for you), Node.js at the version in `.node-version`, PostgreSQL and
+OpenBao. The quick start is in the [README](README.md#quick-start). The
+feature tests create a database per test, so the `opencash` role needs
+`CREATEDB` on your local server, once:
+
+```sh
+psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash CREATEDB"
+```
+
+Before the first release, a pull request may rewrite a migration in place;
+rebuild your local database with `laravel migrate:fresh` after you pull one.
 
 Run the gate before you open a pull request:
 
