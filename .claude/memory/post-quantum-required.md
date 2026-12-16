@@ -19,3 +19,5 @@ bookkeeping that must stay confidential for years.
 **How to apply:** `.claude/rules/post-quantum.md`. Never hand-roll a
 primitive; prove the negotiated group in a test; never claim post-quantum
 safety for a path no test shows.
+
+**Exception (owner, 2026-12-16):** the PSD2 link to Ponto (Isabel) is out of scope. Isabel's API and authorization hosts offer only classical TLS (X25519), and the client certificate OpenCash presents to Isabel signs classically. The owner accepts both for this provider: "dan geen post quantum bij de PSD okay vergeet dat helemaal". Every other connection keeps the rule.
