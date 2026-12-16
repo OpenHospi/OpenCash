@@ -160,7 +160,10 @@ function ReportBody(props: Props) {
             <TableBody>
                 {lines.map((line) => (
                     <TableRow key={line.number}>
-                        <TableHead scope="row" className="font-normal whitespace-normal">
+                        <TableHead
+                            scope="row"
+                            className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                        >
                             <AccountLink number={line.number} name={line.name} />
                         </TableHead>
                         <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
@@ -231,7 +234,10 @@ function ReportBody(props: Props) {
                                 <TableBody>
                                     {props.data.rows.map((row) => (
                                         <TableRow key={row.number}>
-                                            <TableHead scope="row" className="font-normal whitespace-normal">
+                                            <TableHead
+                                                scope="row"
+                                                className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                            >
                                                 <AccountLink number={row.number} name={row.name} />
                                             </TableHead>
                                             <TableCell className="hidden sm:table-cell">
@@ -472,7 +478,10 @@ function Btw({ tijdvak, sections, total, drill }: BtwData) {
                                 {drill.lines.map((line) => (
                                     <TableRow key={`${line.number}-${line.account}`}>
                                         <TableCell className="tabular-nums">{date(line.date)}</TableCell>
-                                        <TableHead scope="row" className="font-normal whitespace-normal">
+                                        <TableHead
+                                            scope="row"
+                                            className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                        >
                                             {line.description}
                                             <span className="block text-xs text-muted-foreground tabular-nums">
                                                 {line.number}

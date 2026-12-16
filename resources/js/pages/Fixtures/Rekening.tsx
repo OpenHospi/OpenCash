@@ -160,7 +160,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
                                         {line.entry}
                                     </Link>
                                 </TableCell>
-                                <TableCell className="whitespace-normal hyphens-auto sm:max-w-64">
+                                <TableCell className="whitespace-normal hyphens-auto max-sm:wrap-anywhere sm:max-w-64">
                                     <div className="text-muted-foreground tabular-nums sm:hidden">
                                         <Link
                                             href={`/_fixtures/boekingen/${line.entry}`}
