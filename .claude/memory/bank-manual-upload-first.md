@@ -9,8 +9,9 @@ metadata:
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 The application must first work on its own: bank transactions arrive through
-a manual upload of the bank's statement file. The PSD2 connection (through a
-licensed provider) comes later and is not built now.
+a manual upload of the bank's statement file. The PSD2 link through Ponto
+Connect (#181) is built after it, and the upload stays the path that always
+works.
 
 **Why:** owner, 2026-12-14: "die bank koppeling staat voor in de toekomst ...
 eerst moet de applicatie het zelf gewoon doen en de handmatige upload".
@@ -34,7 +35,8 @@ profiles is withdrawn). The penningmeester declares an account is the
 vereniging's, each statement is checked against the vereniging's accounts,
 and a statement without an IBAN is refused with instructions.
 The owner supplies reusable code from elsewhere when it fits; never name or
-reference other private projects in this repository. Do not start PSD2 work.
+reference other private projects in this repository. Build the manual upload
+before the PSD2 link.
 Related: [[integrations]], [[reference-repositories]].
 
-**PSD2 provider (owner, 2026-12-16):** Ponto Connect (Isabel NV). Each vereniging contracts with Ponto and pays Ponto itself; OpenCash pays nothing for the bank link and needs no DNB licence (`docs/research/psd2-providers.md`, `docs/research/ponto-integration.md`). The manual upload stays as the path that always works.
+**PSD2 provider (owner, 2026-12-16):** Ponto Connect (Isabel NV). Each vereniging contracts with Ponto and pays Ponto itself; OpenCash pays nothing for the bank link and needs no DNB licence (`docs/research/psd2-providers.md`, `docs/research/ponto-integration.md`). There is no post-quantum requirement on the Ponto link (owner, 2026-12-16; [[post-quantum-required]]). The manual upload stays as the path that always works.
