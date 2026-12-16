@@ -283,6 +283,7 @@ async fn an_invited_penningmeester_enrols_a_passkey_and_sees_recovery_codes_once
         .await
         .assert_inertia()
         .component("Auth/RecoveryCodes")
+        .equals("vereniging", "Synthetica")
         .prop("codes")
         .and_then(Value::as_array)
         .cloned()

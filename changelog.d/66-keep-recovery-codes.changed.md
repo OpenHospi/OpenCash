@@ -1,0 +1,1 @@
+- The recovery-codes page offers "Downloaden" (a text file with the codes, the vereniging and the date, made in the browser) and "Kopiëren", and "Verder naar OpenCash" stays disabled until the codes are downloaded or copied.
