@@ -52,13 +52,30 @@ for (const path of [
     });
 }
 
-test('the kostenplaatsen report scrolls sideways on a phone', async ({ page }) => {
+test('the kostenplaatsen report scrolls sideways on a phone with the kostenplaats column in view', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/_fixtures/rapporten/kostenplaatsen');
     const wrap = page.locator('main [data-slot=table-container]').first();
     await expect(wrap).toHaveCSS('overflow-x', 'auto');
     expect(await wrap.evaluate((w) => w.scrollWidth > w.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+    const place = wrap.getByRole('rowheader', { name: /310 Activiteitencommissie/ });
+    const group = wrap.getByRole('columnheader', { name: '300 Commissies' }).locator('span').first();
+    const before = await place.boundingBox();
+    await expect(place).toHaveCSS('box-shadow', 'none');
+    await wrap.evaluate((w) => w.scrollBy({ left: 300 }));
+    await expect(wrap).toHaveAttribute('data-scrolled', '');
+    await expect(place).not.toHaveCSS('box-shadow', 'none');
+    expect((await place.boundingBox())?.x).toBe(before?.x);
+    await expect(group).toBeInViewport();
+    await expectNoAxeViolations(page);
+});
+
+test('the kostenplaatsen report keeps every column in place at 1440 px', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/_fixtures/rapporten/kostenplaatsen');
+    await expect(page.getByRole('rowheader', { name: /310 Activiteitencommissie/ })).toHaveCSS('position', 'static');
 });
 
 test('the budget card shows the booked amount alone with the budget on its own line', async ({ page }) => {
