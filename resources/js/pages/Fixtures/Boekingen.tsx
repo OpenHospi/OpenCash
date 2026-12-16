@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Form, Link, router } from '@inertiajs/react';
-import { CopyIcon, EyeIcon, MoreHorizontalIcon, NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';
+import { CopyIcon, MoreHorizontalIcon, NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';
 
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
@@ -27,7 +27,6 @@ import {
 } from '@/components/ui/pagination';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages } from '@/lang';
 
 interface Entry {
@@ -62,18 +61,9 @@ export default function Boekingen({ canBook, boekjaren, search, hideCorrected, e
             {t.boekingen.new}
         </Button>
     );
-    const readOnly = (
-        <Tooltip>
-            <TooltipTrigger render={<Badge variant="outline" tabIndex={0} />}>
-                <EyeIcon />
-                {t.common.readOnly}
-            </TooltipTrigger>
-            <TooltipContent>{t.common.readOnlyWhy}</TooltipContent>
-        </Tooltip>
-    );
 
     return (
-        <Page title={t.navigation.boekingen} action={canBook ? newEntry : readOnly}>
+        <Page title={t.navigation.boekingen} action={canBook && newEntry}>
             {entries.length === 0 ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>

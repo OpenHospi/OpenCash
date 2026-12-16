@@ -8,7 +8,7 @@ use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use super::{Variant, kostenplaatsen, render, shell};
+use super::{Variant, kostenplaatsen, render, shell, writes};
 
 /// Shows the inbox of documents without an entry, with a suggested bank line, and the archive of
 /// every document (docs/ARCHITECTURE.md 4.10).
@@ -17,7 +17,7 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
         "Fixtures/Documenten",
         props! {
             shell => shell(&variant),
-            "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"),
+            "canBook" => writes(&variant.role),
             boekjaren => ["2026-2027", "2025-2026"],
             inbox => json!([
                 { "id": "d1", "name": "bon-supermarkt.jpg", "date": "2026-10-04", "cents": 3495, "counterparty": "Supermarkt Fictief",
@@ -41,7 +41,7 @@ pub async fn kas(Query(variant): Query<Variant>) -> laravel::Result<Page> {
         "Fixtures/Kas",
         props! {
             shell => shell(&variant),
-            "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"),
+            "canBook" => writes(&variant.role),
             accounts => json!([{ "number": "1000", "name": "Kas", "saldo": 23050 }, { "number": "1010", "name": "Kas Activiteitencommissie", "saldo": 4520 }]),
             counts => json!([
                 { "date": "2026-09-22", "account": "Kas", "counted": 21050, "difference": 2000, "reason": "Fooi borrel niet geboekt", "entry": "2026-0017" },
@@ -57,7 +57,7 @@ pub async fn vaste_activa(Query(variant): Query<Variant>) -> laravel::Result<Pag
         "Fixtures/VasteActiva",
         props! {
             shell => shell(&variant),
-            "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"),
+            "canBook" => writes(&variant.role),
             threshold => 45000,
             kostenplaatsen => kostenplaatsen(),
             assets => json!([
@@ -75,7 +75,7 @@ pub async fn personen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
         "Fixtures/Personen",
         props! {
             shell => shell(&variant),
-            "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"),
+            "canBook" => writes(&variant.role),
             year => 2026,
             limits => json!({ "month": 22000, "year": 220000 }),
             payments => json!([
@@ -122,7 +122,7 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
         "Fixtures/Jaarafsluiting",
         props! {
             shell => shell(&variant),
-            "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"),
+            "canBook" => writes(&variant.role),
             boekjaar => json!({ "year": "2025-2026", "end": "2026-08-31", "deadline": "2027-02-28", "status": "open" }),
             checks => json!([
                 { "key": "teVerwerken", "done": false, "count": 4, "href": "/_fixtures/te-verwerken" },

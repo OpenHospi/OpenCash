@@ -488,7 +488,10 @@ const en: Messages = {
         status: 'Status',
         total: 'Total',
         readOnly: 'Read only',
-        readOnlyWhy: 'You read along as kascommissie and change nothing.',
+        readOnlyWhy: {
+            kascommissie: 'You read along as kascommissie and change nothing.',
+            aspirant: 'You read along as treasurer-elect and change nothing.',
+        },
         none: 'None',
         file: 'File',
         page: (current: number, last: number) => `Page ${current} of ${last}`,
@@ -706,6 +709,7 @@ const en: Messages = {
         roles: {
             penningmeester: 'Treasurer',
             bestuur: 'Board',
+            aspirant: 'Treasurer-elect',
             declaratieIndiener: 'Expense claimant',
             kascommissie: 'Kascommissie',
         },

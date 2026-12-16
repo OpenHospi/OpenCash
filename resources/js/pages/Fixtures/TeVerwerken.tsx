@@ -32,7 +32,15 @@ interface Line {
 }
 
 // The imported bank lines that wait for a booking, under each account's bank and ledger balance.
-export default function TeVerwerken({ accounts, lines }: { accounts: BankAccount[]; lines: Line[] }) {
+export default function TeVerwerken({
+    canBook,
+    accounts,
+    lines,
+}: {
+    canBook: boolean;
+    accounts: BankAccount[];
+    lines: Line[];
+}) {
     const t = useMessages();
     const format = useFormat();
 
@@ -41,22 +49,24 @@ export default function TeVerwerken({ accounts, lines }: { accounts: BankAccount
             title={t.navigation.teVerwerken}
             crumbs={[{ label: t.navigation.boekingen, href: '/_fixtures/boekingen' }]}
             action={
-                <FormDialog
-                    trigger={
-                        <Button>
-                            <UploadIcon data-icon="inline-start" />
-                            {t.teVerwerken.upload}
-                        </Button>
-                    }
-                    title={t.teVerwerken.uploadTitle}
-                    line={t.teVerwerken.uploadLine}
-                    submit={t.teVerwerken.upload}
-                >
-                    <Field>
-                        <FieldLabel htmlFor="statement">{t.common.file}</FieldLabel>
-                        <Input id="statement" type="file" accept=".xml" required />
-                    </Field>
-                </FormDialog>
+                canBook && (
+                    <FormDialog
+                        trigger={
+                            <Button>
+                                <UploadIcon data-icon="inline-start" />
+                                {t.teVerwerken.upload}
+                            </Button>
+                        }
+                        title={t.teVerwerken.uploadTitle}
+                        line={t.teVerwerken.uploadLine}
+                        submit={t.teVerwerken.upload}
+                    >
+                        <Field>
+                            <FieldLabel htmlFor="statement">{t.common.file}</FieldLabel>
+                            <Input id="statement" type="file" accept=".xml" required />
+                        </Field>
+                    </FormDialog>
+                )
             }
         >
             <div className="grid gap-4 lg:grid-cols-2">
@@ -143,13 +153,15 @@ export default function TeVerwerken({ accounts, lines }: { accounts: BankAccount
                                     )}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    <Button
-                                        size="sm"
-                                        variant={line.proposal ? 'default' : 'outline'}
-                                        aria-label={t.teVerwerken.bookLine(line.counterparty)}
-                                    >
-                                        {t.teVerwerken.book}
-                                    </Button>
+                                    {canBook && (
+                                        <Button
+                                            size="sm"
+                                            variant={line.proposal ? 'default' : 'outline'}
+                                            aria-label={t.teVerwerken.bookLine(line.counterparty)}
+                                        >
+                                            {t.teVerwerken.book}
+                                        </Button>
+                                    )}
                                 </TableCell>
                             </TableRow>
                         ))}

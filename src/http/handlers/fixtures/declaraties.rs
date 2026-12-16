@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use laravel::prelude::*;
 
-use super::{Variant, accounts, kostenplaatsen, numbered, render, shell, subkostenplaatsen};
+use super::{Variant, accounts, kostenplaatsen, numbered, render, shell, subkostenplaatsen, writes};
 
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
@@ -16,6 +16,7 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
         "Fixtures/TeVerwerken",
         props! {
             shell => shell(&variant),
+            "canBook" => writes(&variant.role),
             accounts => json!([
                 { "name": "Bank", "iban": "NL91 ABNA 0417 1643 00", "statement": "2026-09-30", "bank": 1234567, "ledger": 1209567, "difference": 25000 },
                 { "name": "Bank Almanakcommissie", "iban": "NL20 INGB 0001 2345 67", "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0 },
@@ -113,7 +114,7 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
     };
     // NOTE: docs/ARCHITECTURE.md 4.5: the submitter gives no account or kostenplaats; the
     // penningmeester sets them, and the subkostenplaats, when approving.
-    let review = (matches!(variant.role.as_str(), "" | "penningmeester") && declaratie["status"] == "ingediend")
+    let review = (writes(&variant.role) && declaratie["status"] == "ingediend")
         .then(|| -> laravel::Result<Value> {
             let lasten: Vec<Value> = accounts(4)?
                 .into_iter()
@@ -138,6 +139,7 @@ pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page>
         "Fixtures/Beoordelen",
         props! {
             shell => shell(&variant),
+            "canBook" => writes(&variant.role),
             queue => json!([
                 { "id": 19, "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "cents": 1299, "iban": "NL02 ABNA 0123 4567 89" },
                 { "id": 20, "date": "2026-10-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "cents": 2750, "iban": "NL44 RABO 0123 4567 89" },

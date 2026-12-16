@@ -57,6 +57,8 @@ export interface Shell {
     navigation: { group?: keyof Messages['navGroups']; end?: boolean; items: NavItem[] }[];
     /** The vereniging's status, when it limits what works. */
     banner: Banner | null;
+    /** The role that reads everything and changes nothing, shown as "Alleen lezen" on every page. */
+    readOnly: keyof Messages['common']['readOnlyWhy'] | null;
 }
 
 /** Names a status of the vereniging that limits the app: in review, read-only before deletion, dormant, or leaving on a date. */

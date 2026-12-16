@@ -41,28 +41,38 @@ fn render(component: &str, props: Props) -> laravel::Result<Page> {
     }
 }
 
-/// Whether the role reads the whole ledger: the penningmeester, the bestuur and the kascommissie.
+/// Whether the role reads the whole ledger: the penningmeester, the aspirant-penningmeester, the
+/// bestuur and the kascommissie.
 fn reads_ledger(role: &str) -> bool {
-    matches!(role, "" | "penningmeester" | "bestuur" | "kascommissie")
+    matches!(role, "" | "penningmeester" | "aspirant" | "bestuur" | "kascommissie")
+}
+
+/// Whether the role books and changes things: only the penningmeester.
+fn writes(role: &str) -> bool {
+    matches!(role, "" | "penningmeester")
 }
 
 /// The frame as each role sees it (docs/ARCHITECTURE.md 4.5): the penningmeester (the default),
-/// the bestuur, the declaratie-indiener and the kascommissie, who reads everything and changes nothing.
+/// the aspirant-penningmeester, who sees what the penningmeester sees and changes nothing, the
+/// bestuur, the declaratie-indiener and the kascommissie, who reads everything and changes nothing.
 fn shell(variant: &Variant) -> Value {
     let role = variant.role.as_str();
     let item = |href: &str, page: &str| json!({ "href": href, "page": page });
-    let penningmeester = matches!(role, "" | "penningmeester");
+    let penningmeester = matches!(role, "" | "penningmeester" | "aspirant");
     let mut items = vec![item("/_fixtures/home", "overzicht")];
     if reads_ledger(role) {
         let mut boekingen = vec![
             item("/_fixtures/kas", "kas"),
             item("/_fixtures/vaste-activa", "vasteActiva"),
         ];
-        if penningmeester {
+        // Concepten are the own drafts of whoever books.
+        if writes(role) {
             boekingen.insert(
                 0,
                 json!({ "href": "/_fixtures/boekingen/concepten", "page": "concepten", "count": 2 }),
             );
+        }
+        if penningmeester {
             boekingen.insert(
                 0,
                 json!({ "href": "/_fixtures/te-verwerken", "page": "teVerwerken", "count": 4 }),
@@ -105,13 +115,14 @@ fn shell(variant: &Variant) -> Value {
         json!({ "items": items }),
         json!({ "group": "voorbeeld", "items": [item("/_fixtures/components", "onderdelen")] }),
     ];
-    if matches!(role, "" | "penningmeester" | "bestuur") {
+    if matches!(role, "" | "penningmeester" | "aspirant" | "bestuur") {
         navigation.push(json!({ "end": true, "items": [item("/_fixtures/instellingen", "instellingen")] }));
     }
     let (name, email) = match role {
         "bestuur" => ("Robin de Voorzitter", "voorzitter@example.org"),
         "declaratieIndiener" => ("Eva Visser", "eva@example.org"),
         "kascommissie" => ("Kim van de Kascommissie", "kascommissie@example.org"),
+        "aspirant" => ("Noa de Aspirant", "aspirant@example.org"),
         _ => ("Sam de Penningmeester", "penningmeester@example.org"),
     };
     let banner = match variant.banner.as_str() {
@@ -127,6 +138,7 @@ fn shell(variant: &Variant) -> Value {
         "account": "/_fixtures/account",
         "navigation": navigation,
         "banner": banner,
+        "readOnly": matches!(role, "kascommissie" | "aspirant").then_some(role),
     })
 }
 

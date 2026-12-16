@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
 import { Head, Link, usePage } from '@inertiajs/react';
-import { InfoIcon } from 'lucide-react';
+import { EyeIcon, InfoIcon } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 
 import {
@@ -16,9 +16,11 @@ import {
 } from '@/components/ui/breadcrumb';
 import type { Shell } from '@/components/app-sidebar';
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages } from '@/lang';
 
 /** Names a step above the page in the breadcrumb; a group without a page of its own has no `href`. */
@@ -42,7 +44,7 @@ interface Props {
 export function Page({ title, crumbs = [], action, line, children }: Props) {
     const t = useMessages();
     const { date } = useFormat();
-    const banner = usePage<{ shell: Shell }>().props.shell.banner;
+    const { banner, readOnly } = usePage<{ shell: Shell }>().props.shell;
     const bannerText =
         banner &&
         (banner.kind === 'readonly'
@@ -78,6 +80,15 @@ export function Page({ title, crumbs = [], action, line, children }: Props) {
                         </BreadcrumbItem>
                     </BreadcrumbList>
                 </Breadcrumb>
+                {readOnly && (
+                    <Tooltip>
+                        <TooltipTrigger render={<Badge variant="outline" tabIndex={0} />}>
+                            <EyeIcon />
+                            {t.common.readOnly}
+                        </TooltipTrigger>
+                        <TooltipContent>{t.common.readOnlyWhy[readOnly]}</TooltipContent>
+                    </Tooltip>
+                )}
                 {action}
             </header>
             <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 *:min-w-0 md:p-6">

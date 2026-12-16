@@ -180,3 +180,20 @@ test('the btw report reads like the aangifte and opens the lines behind a figure
     await expect(page).toHaveURL(/tijdvak=2026(\+|%20)K4/);
     await expect(page.getByRole('link', { name: /Regels van rubriek/ })).toHaveCount(0);
 });
+
+test('the aspirant-penningmeester sees what the penningmeester sees and changes nothing', async ({ page }) => {
+    await page.goto('/_fixtures/te-verwerken?role=aspirant');
+    await expect(page.getByText('Alleen lezen')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Beoordelen/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Concepten/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Afschrift uploaden' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /boeken$/ })).toHaveCount(0);
+    await page.goto('/_fixtures/declaraties/beoordelen?role=aspirant');
+    await expect(page.getByRole('button', { name: 'Goedkeuren' })).toHaveCount(0);
+    await page.goto('/_fixtures/boekingen?role=aspirant');
+    await expect(page.getByRole('link', { name: 'Nieuwe boeking' })).toHaveCount(0);
+    await page.goto('/_fixtures/instellingen/gebruikers?role=aspirant');
+    await expect(page.getByRole('button', { name: 'Uitnodigen' })).toHaveCount(0);
+    await expect(page.getByRole('switch').first()).toBeDisabled();
+    await expect(page.getByRole('row', { name: /Noa de Aspirant/ })).toContainText('Aspirant-penningmeester');
+});

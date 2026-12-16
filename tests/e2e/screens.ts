@@ -7,7 +7,7 @@ export interface Screen {
     path: string;
 }
 
-const roles = ['bestuur', 'declaratieIndiener', 'kascommissie'];
+const roles = ['aspirant', 'bestuur', 'declaratieIndiener', 'kascommissie'];
 
 /** Every fixture screen with each state, role and banner the handlers know. */
 export const screens: Screen[] = [
@@ -54,6 +54,9 @@ export const screens: Screen[] = [
         path: '/_fixtures/rapporten/kostenplaatsen?subkostenplaatsen=uit',
     },
     { slug: 'instellingen-kostenplaatsen-bestuur', path: '/_fixtures/instellingen/kostenplaatsen?role=bestuur' },
+    { slug: 'te-verwerken-aspirant', path: '/_fixtures/te-verwerken?role=aspirant' },
+    { slug: 'beoordelen-aspirant', path: '/_fixtures/declaraties/beoordelen?role=aspirant' },
+    { slug: 'instellingen-gebruikers-aspirant', path: '/_fixtures/instellingen/gebruikers?role=aspirant' },
     { slug: 'kostenplaats-inactief', path: '/_fixtures/kostenplaatsen/7' },
     { slug: 'rapport-btw-rubriek', path: '/_fixtures/rapporten/btw?tijdvak=2026+K3&rubriek=5b' },
     { slug: 'rapport-btw-leeg', path: '/_fixtures/rapporten/btw?tijdvak=2026+K4' },

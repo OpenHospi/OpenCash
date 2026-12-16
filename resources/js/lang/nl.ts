@@ -486,7 +486,10 @@ const nl = {
         status: 'Status',
         total: 'Totaal',
         readOnly: 'Alleen lezen',
-        readOnlyWhy: 'Je leest mee als kascommissie en wijzigt niets.',
+        readOnlyWhy: {
+            kascommissie: 'Je leest mee als kascommissie en wijzigt niets.',
+            aspirant: 'Je leest mee als aspirant-penningmeester en wijzigt niets.',
+        },
         none: 'Geen',
         file: 'Bestand',
         page: (current: number, last: number) => `Pagina ${current} van ${last}`,
@@ -704,6 +707,7 @@ const nl = {
         roles: {
             penningmeester: 'Penningmeester',
             bestuur: 'Bestuur',
+            aspirant: 'Aspirant-penningmeester',
             declaratieIndiener: 'Declaratie-indiener',
             kascommissie: 'Kascommissie',
         },

@@ -7,7 +7,7 @@ use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, chart, render, shell};
+use super::{Variant, chart, render, shell, writes};
 
 /// The vereniging's settings, one section at a time.
 pub async fn vereniging(
@@ -26,6 +26,7 @@ pub async fn vereniging(
                 { "name": "Robin de Voorzitter", "email": "voorzitter@example.org", "role": "bestuur", "mayBook": false },
                 { "name": "Jip de Secretaris", "email": "secretaris@example.org", "role": "bestuur", "mayBook": true },
                 { "name": "Eva Visser", "email": "eva@example.org", "role": "declaratieIndiener" },
+                { "name": "Noa de Aspirant", "email": "aspirant@example.org", "role": "aspirant" },
                 { "name": "Kim van de Kascommissie", "email": "kascommissie@example.org", "role": "kascommissie" },
             ],
         }),
@@ -44,7 +45,7 @@ pub async fn vereniging(
             { "id": 4, "number": "320", "name": "Reiscommissie", "active": true, "commissie": true, "budget": 120000 },
             { "id": 7, "number": "330", "name": "Lustrumcommissie", "active": false, "commissie": true, "budget": 0 },
             { "id": 2, "number": "340", "name": "Almanakcommissie", "active": true, "commissie": true, "budget": 150000 },
-        ], "canManage": matches!(variant.role.as_str(), "" | "penningmeester"), "subkostenplaatsen": {
+        ], "canManage": writes(&variant.role), "subkostenplaatsen": {
             "on": variant.subkostenplaatsen != "uit",
             "list": [
                 { "id": 5, "kostenplaats": "210", "number": "01", "name": "Borrel november", "active": true, "used": true },
@@ -100,7 +101,7 @@ pub async fn vereniging(
     };
     render(
         "Fixtures/Instellingen",
-        props! { shell => shell(&variant), section, data },
+        props! { shell => shell(&variant), "canEdit" => matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur"), section, data },
     )
 }
 

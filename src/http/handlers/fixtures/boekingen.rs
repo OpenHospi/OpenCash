@@ -7,7 +7,7 @@ use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, accounts, kostenplaatsen, render, shell, subkostenplaatsen};
+use super::{Variant, accounts, kostenplaatsen, render, shell, subkostenplaatsen, writes};
 
 const BOEKJAREN: [&str; 3] = ["2026-2027", "2025-2026", "2024-2025"];
 
@@ -60,7 +60,7 @@ pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>
         "Fixtures/Boekingen",
         props! {
             shell => shell(&variant),
-            "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"),
+            "canBook" => writes(&variant.role),
             boekjaren => BOEKJAREN,
             search => list.zoek,
             "hideCorrected" => list.verberg == 1,
@@ -124,7 +124,7 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
     };
     render(
         "Fixtures/Boeking",
-        props! { shell => shell(&variant), "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"), entry },
+        props! { shell => shell(&variant), "canBook" => writes(&variant.role), entry },
     )
 }
 

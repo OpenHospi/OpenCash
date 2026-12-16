@@ -24,7 +24,7 @@ interface Declaratie {
 }
 
 // The penningmeester's queue of submitted declaraties: the list, and the chosen one with its receipt.
-export default function Beoordelen({ queue }: { queue: Declaratie[] }) {
+export default function Beoordelen({ canBook, queue }: { canBook: boolean; queue: Declaratie[] }) {
     const t = useMessages();
     const format = useFormat();
     const [chosenId, setChosenId] = useState(queue[0]?.id);
@@ -88,27 +88,29 @@ export default function Beoordelen({ queue }: { queue: Declaratie[] }) {
                                 ))}
                             </dl>
                         </CardContent>
-                        <CardFooter className="flex-wrap gap-2">
-                            <Button>
-                                <CheckIcon data-icon="inline-start" />
-                                {t.declaraties.approve}
-                            </Button>
-                            <FormDialog
-                                trigger={
-                                    <Button variant="outline">
-                                        <XIcon data-icon="inline-start" />
-                                        {t.declaraties.reject}
-                                    </Button>
-                                }
-                                title={t.declaraties.rejectTitle}
-                                submit={t.declaraties.reject}
-                            >
-                                <Field>
-                                    <FieldLabel htmlFor="reject-reason">{t.declaraties.reason}</FieldLabel>
-                                    <Textarea id="reject-reason" required />
-                                </Field>
-                            </FormDialog>
-                        </CardFooter>
+                        {canBook && (
+                            <CardFooter className="flex-wrap gap-2">
+                                <Button>
+                                    <CheckIcon data-icon="inline-start" />
+                                    {t.declaraties.approve}
+                                </Button>
+                                <FormDialog
+                                    trigger={
+                                        <Button variant="outline">
+                                            <XIcon data-icon="inline-start" />
+                                            {t.declaraties.reject}
+                                        </Button>
+                                    }
+                                    title={t.declaraties.rejectTitle}
+                                    submit={t.declaraties.reject}
+                                >
+                                    <Field>
+                                        <FieldLabel htmlFor="reject-reason">{t.declaraties.reason}</FieldLabel>
+                                        <Textarea id="reject-reason" required />
+                                    </Field>
+                                </FormDialog>
+                            </CardFooter>
+                        )}
                     </Card>
                 )}
             </div>

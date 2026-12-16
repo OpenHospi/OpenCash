@@ -15,7 +15,7 @@ import {
     UserPlusIcon,
 } from 'lucide-react';
 import { Link } from '@inertiajs/react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { type AccountKind, KindBadge } from '@/components/account-link';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
@@ -47,10 +47,10 @@ import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Spinner } from '@/components/ui/spinner';
-import { Checkbox } from '@/components/ui/checkbox';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Checkbox as UiCheckbox } from '@/components/ui/checkbox';
+import { RadioGroup as UiRadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+import { Switch as UiSwitch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -60,7 +60,7 @@ import type { Messages } from '@/lang/nl';
 type Section = keyof Messages['settings']['vereniging']['sections'];
 type Role = keyof Messages['leden']['roles'];
 
-type Props =
+type Props = { canEdit: boolean } & (
     | { section: 'vereniging'; data: VerenigingData }
     | { section: 'gebruikers'; data: LedenData }
     | { section: 'kostenplaatsen'; data: KostenplaatsenData }
@@ -71,7 +71,25 @@ type Props =
     | { section: 'inloggen'; data: InloggenData }
     | { section: 'koppelingen'; data: KoppelingenData }
     | { section: 'bestuur'; data: BestuurData }
-    | { section: 'export'; data: ExportData };
+    | { section: 'export'; data: ExportData }
+);
+
+// Whether the person may change the settings; the aspirant-penningmeester only reads them.
+const Editable = createContext(true);
+
+// Base UI's switch, radio and checkbox are no native controls, so the disabled fieldset below does
+// not reach them; these take the same answer from Editable.
+function Switch({ disabled, ...props }: ComponentProps<typeof UiSwitch>) {
+    return <UiSwitch {...props} disabled={disabled || !useContext(Editable)} />;
+}
+
+function RadioGroup({ disabled, ...props }: ComponentProps<typeof UiRadioGroup>) {
+    return <UiRadioGroup {...props} disabled={disabled || !useContext(Editable)} />;
+}
+
+function Checkbox({ disabled, ...props }: ComponentProps<typeof UiCheckbox>) {
+    return <UiCheckbox {...props} disabled={disabled || !useContext(Editable)} />;
+}
 
 // The vereniging's settings in shadcn/ui's settings layout, one section per page.
 export default function Instellingen(props: Props) {
@@ -85,9 +103,13 @@ export default function Instellingen(props: Props) {
             title={t.settings.vereniging.title}
             sections={(Object.keys(sections) as Section[]).map((key) => ({ href: href(key), label: sections[key] }))}
             current={href(props.section)}
-            action={action}
+            action={props.canEdit && action}
         >
-            {body}
+            <Editable value={props.canEdit}>
+                <fieldset disabled={!props.canEdit} className="contents">
+                    {body}
+                </fieldset>
+            </Editable>
         </SettingsLayout>
     );
 }
