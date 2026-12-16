@@ -60,6 +60,19 @@ Direct tests cover jobs, listeners and scheduled logic in their own test
 files, as the `testing-laravel-rust-apps` skill describes. Do not test the
 framework itself.
 
+## The test databases
+
+- Each `#[laravel::test]` runs in a transaction that never commits, so a
+  deferred constraint (the balance trigger, the standard kostenplaats, the
+  `accounts (vereniging_id, number_length)` foreign key) only runs when the
+  test calls `check_now()` from `tests/it/database.rs` before it asserts.
+- The framework keeps its test database copies between runs and rebuilds
+  them only when the application's code changes. A test that must commit
+  runs through `with_own_database` in `tests/it/database.rs`, never in the
+  borrowed copy, so the next run starts from the same rows.
+- A change to a seeder or another file the copies are built from needs
+  `touch src/app.rs` before `cargo test`, or the old copies stay.
+
 ## What every financial change proves
 
 - An entry whose debits and credits differ is refused, and nothing of it is

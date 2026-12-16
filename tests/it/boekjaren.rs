@@ -482,8 +482,8 @@ async fn the_queued_notice_holds_ids_and_the_encrypted_reason_only(app: Applicat
 
     mail.assert_queued_times::<ReopenedMail>(0).assert_nothing_sent();
     let payload = format!("{job:?}");
-    for secret in ["Pen", "pen@example.test", "bestuurslid", reason] {
-        assert!(!payload.contains(secret), "{secret} in {payload}");
+    for plaintext in ["Pen", "pen@example.test", "bestuurslid", reason] {
+        assert!(!payload.contains(plaintext), "{plaintext} in {payload}");
     }
     assert!(
         !job.reason
