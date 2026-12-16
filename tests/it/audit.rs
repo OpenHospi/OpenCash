@@ -6,7 +6,8 @@ use laravel::db;
 use laravel::task;
 use laravel::testing::prelude::*;
 
-use super::verenigingen::{borrowed_database, member, vereniging, with_committed_rows};
+use super::database::with_own_database;
+use super::verenigingen::{member, vereniging};
 
 async fn records() -> laravel::Result<Vec<(Option<UserId>, AuditAction, i64)>> {
     let records = AuditRecord::query().order_by(AuditRecord::id.asc()).get().await?;
@@ -206,20 +207,15 @@ async fn the_check_reports_the_first_broken_link(app: Application) -> laravel::R
 }
 
 /// The other tests run in one open transaction; this one commits writers on four connections.
-#[laravel::test(app = with_committed_rows)]
+#[laravel::test]
 async fn concurrent_writers_of_a_vereniging_make_one_chain(app: Application) -> laravel::Result<()> {
-    let (credentials, database) = borrowed_database(&app).await?;
-    let pooled = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("DATABASE_URL", format!("postgres://{credentials}@{database}")),
-            ("DB_MAX_CONNECTIONS", "4".to_owned()),
-        ])
-        .create();
     let a: VerenigingId = "1".parse().expect("an id");
 
-    let wrote: laravel::Result<()> = pooled
-        .scope(async || {
+    with_own_database(
+        &app,
+        "concurrent_writers_of_a_vereniging_make_one_chain",
+        4,
+        async |own| {
             let before = a.scope(async || db::table("audit_records").count().await).await?;
             // Each writer holds its transaction open, so the others insert while it runs.
             let write = async |subject| {
@@ -243,12 +239,10 @@ async fn concurrent_writers_of_a_vereniging_make_one_chain(app: Application) -> 
                 .await?;
             assert_eq!(count, before + 4);
             assert_eq!(last, i64::try_from(count).ok());
+            own.command_args(["audit:verify", "1"]).await.assert_successful();
 
             Ok(())
-        })
-        .await;
-    wrote?;
-    pooled.command_args(["audit:verify", "1"]).await.assert_successful();
-
-    Ok(())
+        },
+    )
+    .await
 }
