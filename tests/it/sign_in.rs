@@ -16,6 +16,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::db;
 use laravel::mail;
 use laravel::queue;
+use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -714,6 +715,176 @@ async fn passkeys_and_recovery_codes_stay_in_their_vereniging(app: Application) 
         Ok(())
     })
     .await?;
+
+    Ok(())
+}
+
+fn tight_limits() -> Application {
+    app::testing::configure()
+        .with_envs([("SIGN_IN_LIMIT_PER_SESSION", "2"), ("SIGN_IN_LIMIT_PER_ADDRESS", "3")])
+        .create()
+}
+
+fn assert_throttled(response: &TestResponse) {
+    response
+        .assert_status(429)
+        .assert_header_present("retry-after")
+        .assert_error::<TooManyAttempts>()
+        .assert_guest();
+}
+
+// NOTE: ASVS 5.0 2.4.1, 6.3.1: anti-automation on every sign-in route, per session and per address.
+#[laravel::test(app = tight_limits)]
+async fn sign_in_routes_are_limited_per_session(app: Application) -> laravel::Result<()> {
+    for route in ["/sign-in", "/sign-in/passkey", "/passkeys"] {
+        let page = app.get("/sign-in").with_ip([203, 0, 113, 1]).await;
+        for _ in 0..2 {
+            let response = app
+                .post(route)
+                .with_cookies_from(&page)
+                .with_ip([203, 0, 113, 1])
+                .json(json!({}))
+                .await;
+            assert_ne!(response.status(), 429, "{route}");
+        }
+        assert_throttled(
+            &app.post(route)
+                .with_cookies_from(&page)
+                .with_ip([203, 0, 113, 1])
+                .json(json!({}))
+                .await,
+        );
+        app.travel(1.minutes());
+    }
+
+    Ok(())
+}
+
+#[laravel::test(app = tight_limits)]
+async fn sign_in_routes_are_limited_per_address_without_a_session(app: Application) -> laravel::Result<()> {
+    for _ in 0..3 {
+        let response = app
+            .post("/sign-in/passkey")
+            .with_ip([203, 0, 113, 2])
+            .json(json!({}))
+            .await;
+        assert_ne!(response.status(), 429);
+    }
+    assert_throttled(
+        &app.post("/sign-in/passkey")
+            .with_ip([203, 0, 113, 2])
+            .json(json!({}))
+            .await,
+    );
+    // Another address keeps its own count, and the limit refills.
+    assert_ne!(
+        app.post("/sign-in/passkey")
+            .with_ip([203, 0, 113, 3])
+            .json(json!({}))
+            .await
+            .status(),
+        429
+    );
+    app.travel(1.minutes());
+    assert_ne!(
+        app.post("/sign-in/passkey")
+            .with_ip([203, 0, 113, 2])
+            .json(json!({}))
+            .await
+            .status(),
+        429
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_normal_sign_in_stays_within_the_limits(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (enrolment, mut passkey) = enrolled(&app, &link).await;
+    enrolment
+        .assert_authenticated()
+        .assert_header_present("x-ratelimit-remaining");
+
+    passkey.counter = 2;
+    let email = app.post("/sign-in").form([("email", "pen@example.test")]).await;
+    email.assert_redirect_to("/sign-in/passkey");
+    let page = follow(&app, &email).await;
+    let options = page.assert_inertia().prop("options").cloned().expect("options");
+    app.post("/sign-in/passkey")
+        .with_cookies_from(&page)
+        .json(passkey.get(&options, UP | UV))
+        .await
+        .assert_redirect_to("/home")
+        .assert_authenticated();
+
+    Ok(())
+}
+
+// NOTE: #162: a body that is no authenticator answer gets the refusal of a wrong passkey.
+#[laravel::test]
+async fn a_malformed_passkey_answer_is_refused_like_a_wrong_passkey(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+
+    let enrol = app.get(&link).await;
+    let wrong = Authenticator::new().create(&enrol.assert_inertia().prop("options").cloned().expect("options"), UP);
+    let refusal = app.post("/passkeys").with_cookies_from(&enrol).json(wrong).await;
+    assert_refused(&refusal);
+    let refusal = refusal.json();
+
+    for body in [
+        r#"{"id": 1}"#,
+        r#"{"type": "public-key", "response": {}}"#,
+        "[]",
+        "null",
+    ] {
+        for route in ["/passkeys", "/sign-in/passkey"] {
+            let page = app
+                .get(if route == "/passkeys" {
+                    link.as_str()
+                } else {
+                    "/v/synthetica"
+                })
+                .await;
+            let response = app
+                .post(route)
+                .with_cookies_from(&page)
+                .header("content-type", "application/json")
+                .header("accept", "application/json")
+                .body(body)
+                .await;
+            assert_refused(&response);
+            assert_eq!(response.json(), refusal, "{route} {body}");
+
+            // The page posts through Inertia, which gets the redirect back with the message.
+            let page = app
+                .get(if route == "/passkeys" {
+                    link.as_str()
+                } else {
+                    "/v/synthetica"
+                })
+                .await;
+            app.post(route)
+                .with_cookies_from(&page)
+                .from("/v/synthetica")
+                .header("x-inertia", "true")
+                .header("content-type", "application/json")
+                .body(body)
+                .await
+                .assert_redirect_back_with_errors(&["credential"])
+                .assert_guest();
+        }
+    }
+
+    // A body that is no JSON at all the framework refuses before the handler, as for every route.
+    let page = app.get("/v/synthetica").await;
+    app.post("/sign-in/passkey")
+        .with_cookies_from(&page)
+        .header("content-type", "application/json")
+        .body("{not json")
+        .await
+        .assert_status(400)
+        .assert_guest();
 
     Ok(())
 }

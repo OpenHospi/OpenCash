@@ -1,0 +1,1 @@
+- A passkey answer the browser sent in the wrong shape now shows the "passkey refused" message instead of a bare error page.
