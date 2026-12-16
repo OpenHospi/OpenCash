@@ -182,7 +182,14 @@ Besloten: **Tenant (vereniging) → Commissies**.
   - Een budget blokkeert nooit. De vereniging stelt de drempels in waarop OpenCash waarschuwt.
   - De begroting heeft een regel "onvoorzien" zonder eigen rekening.
   - Elke regel op een resultaatrekening draagt een commissie, standaard "Algemeen"; op een balansrekening is de commissie optioneel.
-  - Binnen een commissie kan de vereniging een laag activiteiten aanzetten (10 van 57 onderzochte verenigingen werken zo).
+  - **Activiteiten (eigenaar, 2026-12-16; `docs/research/activiteiten.md`).** Een activiteit is alleen een naam onder één commissie, zoals e-Boekhouden een subkostenplaats onder een hoofdkostenplaats hangt; zonder eigen budget, datums of status.
+    - Een boekingsregel draagt optioneel een activiteit. Een samengestelde foreign key `(vereniging_id, commissie_id, activiteit_id)` laat de database bewaken dat de activiteit bij de commissie van de regel hoort; een `CHECK` weigert een activiteit zonder commissie.
+    - Standaard uit; de penningmeester zet de laag aan. Uitzetten verbergt de keuze, geboekte regels houden hun activiteit.
+    - Bij het boeken, bij Te verwerken en bij een declaratie: een keuzelijst "Activiteit" onder Commissie met alleen de activiteiten van die commissie, en "Nieuwe activiteit…". Een declaratie vraagt nooit verplicht een activiteit.
+    - Wie boekt, en een commissie-penningmeester binnen de eigen commissie, maakt activiteiten aan. Hernoemen mag altijd; verwijderen of verplaatsen niet meer zodra een regel de activiteit draagt. Namen zijn versleuteld (4.1), dus OpenCash zelf bewaakt dat een naam per commissie uniek is.
+    - Activiteiten van het bestuur vallen onder "Algemeen".
+    - Het commissierapport klapt per commissie open naar baten, lasten en saldo per activiteit, met een regel "Zonder activiteit" zodat het optelt tot de commissie. In de XAF-export staat de activiteit in `trLine/projID`.
+    - Inleg die binnenkomt vóór een activiteit in een later boekjaar gaat naar de nieuwe standaardrekening "Vooruitontvangen deelnemersbijdragen" (RGS `BSchOpaNbi`).
 - **Rollen (eigenaar, 2026-12-14, aangevuld 2026-12-15).** De **penningmeester** is de penningmeester van de vereniging, eindverantwoordelijk voor alles financieel, en importeert bankafschriften, boekt, betaalt en keurt declaraties goed. Het bestuur benoemt de penningmeester in OpenCash en een tweede bestuurslid bevestigt. Elk ander gebruik heet naar zijn rol:
   - **Bestuur:** elk bestuurslid leest de hele boekhouding (BW 2:9 lid 2, 2:48 lid 1). Het bestuur beslist wie mag boeken; standaard is dat alleen de penningmeester, en een vice-penningmeester of assessor kan erbij (6 van 57 onderzochte verenigingen hebben er een). Voorzitter is een titel zonder extra rechten (BW 2:37 lid 7).
   - **Commissie-penningmeester:** per commissie aan te zetten door de vereniging, standaard uit. Ziet het eigen budget, de eigen boekingsregels en wat er over is, nooit de bank, saldi of andere commissies. Dient declaraties in. Boekt niet.
