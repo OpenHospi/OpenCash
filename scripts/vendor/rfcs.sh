@@ -8,8 +8,8 @@
 # RFC Editor. Every `RFC NNNN` row of docs/VERSIONS.md pins the sha256 of the
 # published text, which the script verifies. The RFC Editor's metadata for
 # each is read too, and an RFC it reports obsoleted refuses the run, because
-# a pin on an obsoleted document is a defect. Each text must name BCP 78,
-# under which the IETF Trust allows it to be redistributed whole, and the
+# a pin on an obsoleted document is a defect. Each text must name BCP 78 (or,
+# before it, the Internet Society's copy permission), under which the IETF Trust allows it to be redistributed whole, and the
 # PROVENANCE.md sorts the RFCs by the licence terms in force when each was
 # published (the IETF Trust Legal Provisions 5.0 or 4.0, or BCP 78 as it
 # stood for a document from before 2009).
@@ -92,7 +92,9 @@ while IFS= read -r item; do
   updated="$(jq -r '(.updated_by // []) | join(", ")' "$tmp/rfc$number.json")"
   [[ -n "$title" ]] && [[ -n "$published" ]] && [[ -n "$status" ]] || die "the RFC $number metadata is incomplete"
   [[ -z "$obsoleted" ]] || die "RFC $number is obsoleted by $obsoleted; move the pin"
-  grep -qF "BCP 78" "$tmp/rfc$number.txt" || die "RFC $number does not name BCP 78; read its terms"
+  # An RFC from before BCP 78 (2003) carries the Internet Society's Full
+  # Copyright Statement, which allows copies of the whole document.
+  grep -qF "BCP 78" "$tmp/rfc$number.txt" || grep -qF "may be copied and furnished to" "$tmp/rfc$number.txt" || die "RFC $number names neither BCP 78 nor the Internet Society's copy permission; read its terms"
   # The Trust Legal Provisions in force on the publication date: 5.0 from
   # 2015-03-25, 4.0 from 2009-12-28; before 2008-11-10, BCP 78 as it then
   # stood.
@@ -161,7 +163,9 @@ change the pin in docs/VERSIONS.md and re-run the script.
   $(listed ${preexisting[@]+"${preexisting[@]}"}), published before 2008-11-10, carry "Copyright (C) The Internet
   Society" (or "The IETF Trust (2008)") and are "subject to the rights,
   licenses and restrictions contained in BCP 78", as their Full Copyright
-  Statement says; TLP 5.0 section 2.c keeps such "Pre-Existing IETF
+  Statement says (one from before BCP 78 instead says it "may be copied and
+  furnished to others" provided the notice stays and the document is not
+  modified); TLP 5.0 section 2.c keeps such "Pre-Existing IETF
   Documents" under the policy in effect when they were published, and the
   IETF Trust's FAQ (<https://trustee.ietf.org/about/faq/>, "Am I allowed to
   reproduce whole RFCs?") answers "Yes. Since the beginning of the RFC
