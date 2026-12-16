@@ -4,11 +4,11 @@
 //! The kostenplaatsen with their figures, subkostenplaatsen and lines, for the report, the Overzicht
 //! and each kostenplaats's own page (docs/ARCHITECTURE.md 4.5).
 
-use laravel::inertia::{Page, props};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{SUBKOSTENPLAATSEN, Variant, numbered, render, shell};
+use super::{SUBKOSTENPLAATSEN, Variant, numbered, shell};
 
 /// A kostenplaats: id, number, name, whether it is a commissie and whether it is active.
 type Place = (u32, &'static str, &'static str, bool, bool);
@@ -460,7 +460,7 @@ pub async fn show(
         })
         .collect();
     let (baten, lasten) = totals(id);
-    render(
+    Ok(inertia::render(
         "Fixtures/Kostenplaats",
         props! {
             shell => shell(&variant),
@@ -471,5 +471,5 @@ pub async fn show(
             filter,
             lines,
         },
-    )
+    ))
 }

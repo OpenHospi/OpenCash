@@ -4,16 +4,16 @@
 //! The work around the books: documents, the kas, fixed assets, payments to people, the
 //! beginbalans and the year end.
 
-use laravel::inertia::{Page, props};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, kostenplaatsen, numbered, render, shell, writes};
+use super::{Variant, kostenplaatsen, numbered, shell, writes};
 
 /// Shows the inbox of documents without an entry, with a suggested bank line, and the archive of
 /// every document (docs/ARCHITECTURE.md 4.10).
 pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/Documenten",
         props! {
             shell => shell(&variant),
@@ -31,13 +31,13 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
                 { "id": "d5", "name": "bon-busreis-gent.pdf", "date": "2026-09-28", "cents": 145000, "counterparty": "Touringcar Voorbeeld", "kostenplaats": numbered("Reiscommissie"), "entry": "2026-0020" },
             ]),
         },
-    )
+    ))
 }
 
 /// Shows the kas: its balance in the books, the last counts, and a new kasopname that books the
 /// difference with a reason.
 pub async fn kas(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/Kas",
         props! {
             shell => shell(&variant),
@@ -48,7 +48,7 @@ pub async fn kas(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 { "date": "2026-08-31", "account": "Kas", "counted": 18000, "difference": 0, "reason": null, "entry": null },
             ]),
         },
-    )
+    ))
 }
 
 /// Asks the gain or loss of disposing of an asset: its id and the proceeds in cents.
@@ -105,7 +105,7 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
         let kind = match result.signum() { 1 => "gain", -1 => "loss", _ => "none" };
         json!({ "id": asset.0, "bookValue": book_value, "proceeds": disposal.opbrengst, "kind": kind, "cents": result.abs() })
     });
-    render(
+    Ok(inertia::render(
         "Fixtures/VasteActiva",
         props! {
             shell => shell(&variant),
@@ -116,13 +116,13 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
             pending => json!([{ "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "cents": 120000 }]),
             disposal => preview,
         },
-    )
+    ))
 }
 
 /// Shows the register of payments to people and the year overview per person against the limits
 /// of the vrijwilligersregeling (Wet LB 1964 art. 2 lid 6 en 7; docs/ARCHITECTURE.md 6.1).
 pub async fn personen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/Personen",
         props! {
             shell => shell(&variant),
@@ -140,14 +140,14 @@ pub async fn personen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 { "name": "Eva Visser", "adult": false, "total": 24000, "percent": 11, "status": "overMonth" },
             ]),
         },
-    )
+    ))
 }
 
 /// Shows the beginbalans of a boekjaar: one start balance per balance account, checked against the
 /// eindsaldo of last year where that exists.
 pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let row = |number: &str, name: &str, kind: &str, cents: i64, previous: Option<i64>| json!({ "number": number, "name": name, "kind": kind, "cents": cents, "previous": previous, "matches": previous.is_none_or(|p| p == cents) });
-    render(
+    Ok(inertia::render(
         "Fixtures/Beginbalans",
         props! {
             shell => shell(&variant),
@@ -169,14 +169,14 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
             ]),
             total => json!({ "debit": 1103617, "credit": 1103617 }),
         },
-    )
+    ))
 }
 
 /// Shows the year end of the boekjaar as one piece of work: the checklist, the kasopname, the
 /// entries for nog te ontvangen and nog te betalen, and the jaarstukken (docs/ARCHITECTURE.md 4.9, 4.12).
 pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let (bestemming, equity) = super::rapporten::resultaatbestemming();
-    render(
+    Ok(inertia::render(
         "Fixtures/Jaarafsluiting",
         props! {
             shell => shell(&variant),
@@ -204,5 +204,5 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
                 { "kind": "betalen", "description": "Factuur drukwerk augustus", "account": "1440 Nog te betalen kosten", "cents": 12100, "entry": "2026-0002" },
             ]),
         },
-    )
+    ))
 }

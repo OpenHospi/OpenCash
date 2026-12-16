@@ -18,7 +18,8 @@ use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
 
-use super::verenigingen::{assert_forbidden, borrowed_database, member, vereniging, with_committed_rows};
+use super::database::{check_now, with_own_database};
+use super::verenigingen::{assert_forbidden, member, vereniging};
 
 /// A day in the first boekjaar, which runs from 2026-09-01 to 2027-08-31.
 const ON: Date = date(2026, 10, 1);
@@ -95,11 +96,6 @@ async fn add_raw_line(entry: JournalEntryId, account: AccountId, amount: i64) ->
         .insert()
         .await
         .map(drop)
-}
-
-/// Runs the deferred checks now: a test's transaction never commits.
-async fn check_now() -> laravel::Result<()> {
-    db::query!("SET CONSTRAINTS ALL IMMEDIATE").statement().await.map(drop)
 }
 
 #[laravel::test]
@@ -236,22 +232,21 @@ async fn the_database_refuses_an_entry_that_does_not_balance(app: Application) -
 }
 
 /// The other tests run in one open transaction; this one commits, so the check runs at commit.
-#[laravel::test(app = with_committed_rows)]
+#[laravel::test]
 async fn the_database_refuses_an_unbalanced_entry_at_commit(app: Application) -> laravel::Result<()> {
-    let (credentials, database) = borrowed_database(&app).await?;
-    let pooled = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([("DATABASE_URL", format!("postgres://{credentials}@{database}"))])
-        .create();
     let a: VerenigingId = "1".parse().expect("an id");
 
-    let checked: laravel::Result<()> = pooled
-        .scope(async || {
+    with_own_database(
+        &app,
+        "the_database_refuses_an_unbalanced_entry_at_commit",
+        1,
+        async |_| {
             let counts = async || {
                 a.scope(async || Ok((count("journal_entries").await?, count("journal_lines").await?)))
                     .await
             };
             let before = counts().await?;
+            assert_eq!(before, (0, 0), "every run starts without committed entries");
             let refused = a
                 .scope(async || {
                     let pen = User::query().first_or_fail().await?;
@@ -276,27 +271,17 @@ async fn the_database_refuses_an_unbalanced_entry_at_commit(app: Application) ->
             assert_eq!(counts().await?, (before.0 + 1, before.1 + 2));
 
             Ok(())
-        })
-        .await;
-
-    checked
+        },
+    )
+    .await
 }
 
 /// Four writers commit at once; the boekjaar lock queues them into gapless numbers.
-#[laravel::test(app = with_committed_rows)]
+#[laravel::test]
 async fn concurrent_posts_take_gapless_numbers(app: Application) -> laravel::Result<()> {
-    let (credentials, database) = borrowed_database(&app).await?;
-    let pooled = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("DATABASE_URL", format!("postgres://{credentials}@{database}")),
-            ("DB_MAX_CONNECTIONS", "4".to_owned()),
-        ])
-        .create();
     let a: VerenigingId = "1".parse().expect("an id");
 
-    let posted: laravel::Result<()> = pooled
-        .scope(async || {
+    with_own_database(&app, "concurrent_posts_take_gapless_numbers", 4, async |_| {
             let post = async |cents| {
                 a.scope(async || {
                     let pen = User::query().first_or_fail().await?;
@@ -322,10 +307,8 @@ async fn concurrent_posts_take_gapless_numbers(app: Application) -> laravel::Res
             assert_eq!(gapless.flatten(), Some(true));
 
             Ok(())
-        })
-        .await;
-
-    posted
+    })
+    .await
 }
 
 #[laravel::test]

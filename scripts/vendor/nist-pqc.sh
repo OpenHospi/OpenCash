@@ -4,11 +4,13 @@
 # shellcheck disable=SC2154 # the corpus_* variables are set by scripts/vendor/lib/corpus.sh
 # scripts/vendor/nist-pqc.sh
 #
-# Vendors the NIST post-quantum cryptography standards OpenCash builds on into
-# docs/specs/nist-pqc/, each the PDF NIST publishes: FIPS 203 (ML-KEM, the
-# KEM half of the X25519MLKEM768 TLS key exchange), FIPS 204 (ML-DSA, the
-# signatures), FIPS 205 (SLH-DSA, the hash-based fallback) and SP 800-227
-# (Recommendations for Key-Encapsulation Mechanisms). Each "NIST ...
+# Vendors the NIST standards OpenCash builds on into docs/specs/nist-pqc/,
+# each the PDF NIST publishes: FIPS 203 (ML-KEM, the KEM half of the
+# X25519MLKEM768 TLS key exchange), FIPS 204 (ML-DSA, the signatures), FIPS
+# 205 (SLH-DSA, the hash-based fallback), SP 800-227 (Recommendations for
+# Key-Encapsulation Mechanisms), IR 8547 (the transition to post-quantum
+# cryptography), FIPS 197 and SP 800-38D (AES and GCM, the encryption at
+# rest) and SP 800-63B-4 and 800-63C-4 (authenticators and federation). Each "NIST ...
 # document" row of docs/VERSIONS.md pins the URL and the sha256 of the
 # bytes; the script refuses a download that differs, which is how a revised
 # edition (NIST keeps the same URL for an update) is noticed.
@@ -39,6 +41,11 @@ items=(
   "NIST FIPS 204 document"
   "NIST FIPS 205 document"
   "NIST SP 800-227 document"
+  "NIST IR 8547 document"
+  "NIST FIPS 197 document"
+  "NIST SP 800-38D document"
+  "NIST SP 800-63B-4 document"
+  "NIST SP 800-63C-4 document"
 )
 
 # The URL and sha256 the row $1 pins, as `url sha256`.
@@ -115,7 +122,7 @@ cat > "$dest/PROVENANCE.md" << PROV
 <!-- This file describes vendored third-party material; the bytes beside it
      keep their upstream terms, not the licence of this repository. -->
 
-# Provenance: the NIST post-quantum cryptography standards
+# Provenance: the NIST cryptography and digital identity standards
 
 Vendored verbatim by \`scripts/vendor/nist-pqc.sh\` from NIST's publication
 server, each the PDF the publication's DOI resolves to. Never edit a file
@@ -128,7 +135,9 @@ here: change the pin in docs/VERSIONS.md and re-run the script.
 - Editions: FIPS 203, FIPS 204 and FIPS 205 as published 2024-08-13 (the
   only editions on 2026-12-14; their CSRC pages list errata for a future
   update, which is not yet published); SP 800-227 as published in
-  September 2025 (final)
+  September 2025 (final); IR 8547 final (October 2026); FIPS 197 with its
+  update 1 (May 2023); SP 800-38D (November 2007); SP 800-63B-4 and
+  SP 800-63C-4 (July 2025)
 - Licence: works of NIST employees, not subject to copyright in the United
   States (17 U.S.C. 105). SP 800-227 states it itself: "This publication may
   be used by nongovernmental organizations on a voluntary basis and is not
