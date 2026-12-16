@@ -52,6 +52,9 @@ the scaffold's migrations use the new names. Report such a drift as an
 - Models are queried with typed columns; relationships are eager-loaded
   with `.with(...)`; raw SQL binds every parameter and allow-lists any
   user-chosen sort column.
+- Every queued job has a stable `#[job(name = "<domain>.<job>")]`, so a
+  renamed or moved type never leaves a queued job unresolvable
+  (`queues.md`, "Job names").
 - Use the official CLI for every artefact it manages:
   `laravel make:migration`, `laravel make:*`, `laravel migrate`
   (`official-cli-tooling-first.md`).
