@@ -3,6 +3,8 @@
 
 import { Form } from '@inertiajs/react';
 
+import { Button } from '@/components/ui/button';
+
 import { useMessages, validationMessage } from '@/lang';
 
 /** Offers the other language of the interface; the choice holds for the session. */
@@ -14,9 +16,9 @@ export function LanguageSwitch() {
             {({ errors }) => (
                 <>
                     <input type="hidden" name="locale" value={t.language.other} />
-                    <button type="submit" lang={t.language.other}>
+                    <Button type="submit" variant="outline" lang={t.language.other}>
                         {t.language.switch}
-                    </button>
+                    </Button>
                     {errors.locale && <p role="alert">{validationMessage(t, errors.locale)}</p>}
                 </>
             )}

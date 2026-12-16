@@ -13,9 +13,12 @@
         "types:check": "tsc --noEmit",
         "check": "vp check",
         "check:fix": "vp check --fix",
+        "test": "vp test run",
         "test:e2e": "playwright test"
     },
     "dependencies": {
+        "@base-ui/react": "1.9.0",
+        "@fontsource-variable/plus-jakarta-sans": "5.3.1",
         "@inertiajs/react": "^3.11.0",
         "@inertiajs/vite": "^3.11.0",
         "@sentry/react": "11.27.0",
@@ -23,9 +26,15 @@
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
+        "class-variance-authority": "^0.7.1",
+        "cn": "^0.5.2",
+        "date-fns": "^4.4.0",
+        "lucide-react": "1.92.0",
         "react": "^19.3.1",
+        "react-day-picker": "^10.0.3",
         "react-dom": "^19.3.1",
         "tailwindcss": "^4.3.3",
+        "tw-animate-css": "^1.5.0",
         "typescript": "^7.0.2",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
     },
@@ -36,6 +45,7 @@
         "concurrently": "^10.1.0",
         "laravel-vite-plugin": "^3.2.1",
         "nodemon": "3.1.14",
+        "shadcn": "4.24.1",
         "vite-plus": "1.10.0"
     },
     "overrides": {

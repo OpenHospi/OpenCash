@@ -35,6 +35,13 @@ server helps you find them).
   `{ style: 'currency', currency: 'EUR' }`). The client never computes a balance, a VAT amount
   or a total that is stored; the server does (`reliability.md`).
 
+## Components
+
+The UI is shadcn/ui on Base UI (`components.json`, `ui-shadcn-base-ui.md`).
+A screen uses a shadcn block or component first, added with
+`npx shadcn add <name>`; generated files change only to apply the brand,
+the translations and these rules. Own code is the last resort.
+
 ## TypeScript
 
 - `strict` stays on. No `any`, no non-null `!`, no cast that lies; `import

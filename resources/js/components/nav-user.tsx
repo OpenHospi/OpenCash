@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: shadcn
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only AND MIT
+
+import { router } from '@inertiajs/react';
+import { ChevronsUpDownIcon, LanguagesIcon } from 'lucide-react';
+
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
+import { useMessages } from '@/lang';
+
+// shadcn/ui block sidebar-07's user menu, with what OpenCash offers: the other language.
+export function NavUser({ user }: { user: { name: string; email: string } }) {
+    const t = useMessages();
+    const { isMobile } = useSidebar();
+    const initials = user.name
+        .split(/\s+/)
+        .map((word) => word.charAt(0))
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
+    const person = (
+        <>
+            <Avatar>
+                <AvatarFallback>{initials}</AvatarFallback>
+            </Avatar>
+            <div className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-medium">{user.name}</span>
+                <span className="truncate text-xs">{user.email}</span>
+            </div>
+        </>
+    );
+
+    return (
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <DropdownMenu>
+                    <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}>
+                        {person}
+                        <ChevronsUpDownIcon className="ml-auto size-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        className="w-fit"
+                        side={isMobile ? 'bottom' : 'right'}
+                        align="end"
+                        sideOffset={4}
+                    >
+                        <DropdownMenuGroup>
+                            <DropdownMenuLabel className="p-0 font-normal">
+                                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">{person}</div>
+                            </DropdownMenuLabel>
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            lang={t.language.other}
+                            onClick={() => router.put('/language', { locale: t.language.other })}
+                        >
+                            <LanguagesIcon />
+                            {t.language.switch}
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </SidebarMenuItem>
+        </SidebarMenu>
+    );
+}

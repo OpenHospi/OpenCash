@@ -1,0 +1,116 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { Form, Head, usePage } from '@inertiajs/react';
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from 'lucide-react';
+
+import { AccountSearch, type Account } from '@/components/AccountSearch';
+import { AmountInput } from '@/components/AmountInput';
+import { DatePicker } from '@/components/DatePicker';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { FieldGroup } from '@/components/ui/field';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useMessages, validationMessage } from '@/lang';
+
+// Every shared component once, for the browser journeys (tests/e2e/components.spec.ts). The page is
+// test data: it exists only in a `--mode e2e` build and its route only in the local environment.
+export default function Components({ accounts }: { accounts: Account[] }) {
+    const t = useMessages();
+    const { locale } = usePage().props;
+    const euros = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
+    const day = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' });
+    const lines = [
+        { date: '2026-03-01', description: 'Contributie', cents: 125000 },
+        { date: '2026-03-02', description: 'Drukwerk', cents: -1250 },
+    ];
+
+    return (
+        <>
+            <Head title="Onderdelen" />
+            <h1 className="text-2xl font-semibold">Onderdelen</h1>
+            <div className="grid w-full max-w-xl gap-3">
+                <Alert role="status">
+                    <InfoIcon />
+                    <AlertTitle>Let op</AlertTitle>
+                    <AlertDescription>Het boekjaar 2026 is open.</AlertDescription>
+                </Alert>
+                <Alert role="status">
+                    <CircleCheckIcon />
+                    <AlertTitle>Gelukt</AlertTitle>
+                    <AlertDescription>Journaalpost geboekt.</AlertDescription>
+                </Alert>
+                <Alert variant="destructive" className="border-l-4 border-l-brand-accent">
+                    <CircleAlertIcon />
+                    <AlertTitle>Fout</AlertTitle>
+                    <AlertDescription>Debet en credit verschillen € 12,50.</AlertDescription>
+                </Alert>
+            </div>
+
+            <Card className="w-full max-w-xl">
+                <CardHeader>
+                    <CardTitle>Boeking</CardTitle>
+                    <CardDescription>Geld ontvangen of betaald, op één rekening.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Form action="/_fixtures/components" method="put">
+                        {({ errors }) => (
+                            <FieldGroup>
+                                <DatePicker
+                                    name="date"
+                                    label="Datum"
+                                    error={errors.date && validationMessage(t, errors.date)}
+                                />
+                                <AccountSearch
+                                    name="account"
+                                    label="Rekening"
+                                    accounts={accounts}
+                                    error={errors.account && validationMessage(t, errors.account)}
+                                />
+                                <AmountInput
+                                    name="amount"
+                                    label="Bedrag"
+                                    error={errors.amount && validationMessage(t, errors.amount)}
+                                />
+                                <Button type="submit" className="self-start">
+                                    Boeken
+                                </Button>
+                            </FieldGroup>
+                        )}
+                    </Form>
+                </CardContent>
+            </Card>
+
+            <Card className="w-full max-w-xl">
+                <CardHeader>
+                    <CardTitle id="grootboek-kas">Grootboek 1000 Kas</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Table aria-labelledby="grootboek-kas">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead scope="col">Datum</TableHead>
+                                <TableHead scope="col">Omschrijving</TableHead>
+                                <TableHead scope="col" className="text-right">
+                                    Bedrag
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {lines.map((line) => (
+                                <TableRow key={line.date}>
+                                    <TableCell>{day.format(new Date(line.date))}</TableCell>
+                                    <TableCell>{line.description}</TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {euros.format(line.cents / 100)}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        </>
+    );
+}

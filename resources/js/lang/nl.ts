@@ -24,6 +24,50 @@ const nl = {
     validation: {
         language: 'Kies Nederlands of English.',
     },
+    layout: {
+        skip: 'Naar de inhoud',
+        navigation: 'Hoofdmenu',
+        toggle: 'Menu in- of uitklappen',
+        close: 'Sluiten',
+    },
+    navigation: {
+        overzicht: 'Overzicht',
+        boekingen: 'Boekingen',
+        grootboek: 'Grootboek',
+        commissies: 'Commissies',
+        rekeningschema: 'Rekeningschema',
+        boekjaren: 'Boekjaren',
+    },
+    amount: {
+        invalid: 'Vul een bedrag in euro in, zoals 12,50 of 1.250,00.',
+    },
+    signIn: {
+        title: 'Inloggen',
+        description: 'Log in met het e-mailadres dat je bij je vereniging gebruikt.',
+        email: 'E-mailadres',
+        continue: 'Verder',
+    },
+    combobox: {
+        show: 'Lijst tonen',
+        clear: 'Wissen',
+    },
+    date: {
+        pick: 'Kies een datum',
+    },
+    account: {
+        empty: 'Geen rekening gevonden',
+        rubrieken: {
+            0: 'Vaste activa en eigen vermogen',
+            1: 'Liquide middelen, vorderingen en schulden',
+            2: 'Tussenrekeningen',
+            3: 'Voorraad',
+            4: 'Kosten',
+            7: 'Inkoopwaarde',
+            8: 'Opbrengsten',
+            9: 'Financiële baten en lasten',
+        },
+        placeholder: 'Zoek op nummer of naam',
+    },
 };
 
 /** Describes every message of the interface; each language provides all of them. */

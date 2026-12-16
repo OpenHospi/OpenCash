@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Reads an amount in euros as the given locale writes it ("1.250,00" in Dutch, "1,250.00" in English)
+ * and returns it in whole cents, or null when the text is no amount.
+ *
+ * The text is read digit by digit, never through a float, and a separator must stand where the
+ * locale puts it: Dutch "12.50" is refused, because it reads as 1250 with a misplaced group separator.
+ */
+export function parseCents(text: string, locale: string): number | null {
+    const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
+    const group = parts.find((part) => part.type === 'group')?.value ?? '';
+    const decimal = parts.find((part) => part.type === 'decimal')?.value ?? '.';
+
+    const [whole = '', fraction = '', ...rest] = text.replace(/[\s€]/g, '').split(decimal);
+    const grouped = whole.split(group);
+    const wellGrouped = grouped.every((digits, i) => (i === 0 ? /^\d{1,3}$/ : /^\d{3}$/).test(digits));
+    if (rest.length > 0 || !/^\d{0,2}$/.test(fraction) || !(/^\d+$/.test(whole) || wellGrouped)) {
+        return null;
+    }
+
+    const cents = Number(grouped.join('') + fraction.padEnd(2, '0'));
+    return Number.isSafeInteger(cents) ? cents : null;
+}

@@ -36,9 +36,9 @@ SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 # The scaffold's files that take no header of their own: its TypeScript
-# configuration, its environment template, its ignore file and its favicon.
+# configuration, its environment template and its ignore file.
 [[annotations]]
-path = ["tsconfig.json", ".env.example", ".gitignore", "public/favicon.ico"]
+path = ["tsconfig.json", ".env.example", ".gitignore"]
 precedence = "closest"
 SPDX-FileCopyrightText = ["Laravel Holdings Inc.", "OpenHospi"]
 SPDX-License-Identifier = "AGPL-3.0-only AND MIT"
@@ -56,6 +56,21 @@ path = ["CLAUDE.md", "AGENTS.md", ".claude/**", ".agents/**", ".idea/**"]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "AGPL-3.0-only"
+
+# The favicons scripts/brand/favicons.sh renders from assets/brand/favicon.svg.
+[[annotations]]
+path = ["public/favicon.ico", "public/apple-touch-icon.png"]
+precedence = "closest"
+SPDX-FileCopyrightText = "OpenHospi"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# shadcn/ui components and hooks, written by `npx shadcn add` and rewritten by
+# it on an update; OpenHospi changes only the brand and the translations.
+[[annotations]]
+path = ["resources/js/components/ui/**", "resources/js/hooks/use-mobile.ts", "components.json"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["shadcn", "OpenHospi"]
+SPDX-License-Identifier = "AGPL-3.0-only AND MIT"
 
 # ---- Vendored third-party material (docs/specs/) ---------------------------
 # Each tree keeps its upstream terms, which its PROVENANCE.md quotes. A
