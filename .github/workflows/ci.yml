@@ -138,6 +138,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
+          bash .claude/hooks/block_dangerous.sh --self-test
           bash scripts/checks/pr-title.sh --self-test
           bash scripts/checks/linked-issue.sh --self-test
           bash scripts/checks/changelog-guard.sh --self-test
