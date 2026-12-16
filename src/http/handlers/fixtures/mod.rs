@@ -207,13 +207,14 @@ fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
 }
 
 /// The active kostenplaatsen with their numbers, for the selects; Lustrumcommissie (330) is inactive.
-const KOSTENPLAATSEN: [(&str, &str); 6] = [
+const KOSTENPLAATSEN: [(&str, &str); 7] = [
     ("100", "Algemeen"),
     ("210", "Borrel"),
     ("220", "Bar"),
     ("310", "Activiteitencommissie"),
     ("320", "Reiscommissie"),
     ("340", "Almanakcommissie"),
+    ("410", "Huisvesting"),
 ];
 
 /// The active subkostenplaatsen: kostenplaats, number and name. Kerstdiner (310.03) is inactive.

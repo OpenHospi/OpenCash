@@ -92,7 +92,7 @@ test('a kostenplaats in the report opens to its subkostenplaatsen', async ({ pag
     await page.goto('/_fixtures/rapporten/kostenplaatsen');
     const gala = page.getByRole('link', { name: '310.01 Gala' });
     await expect(gala).toBeHidden();
-    await expect(page.getByRole('row', { name: /330 Lustrumcommissie Inactief/ })).toContainText('€ 1.840,00');
+    await expect(page.getByRole('row', { name: /330 Lustrumcommissie Inactief/ })).toContainText('€ 0,00');
     await page.getByRole('button', { name: 'Subkostenplaatsen van Activiteitencommissie' }).click();
     await expect(page.getByRole('link', { name: 'Zonder subkostenplaats' })).toBeVisible();
     await gala.click();
@@ -257,4 +257,56 @@ test('the reserves show their ALV decision, their movement and a release', async
     await expect(dialog.getByLabel('Reden')).toBeVisible();
     await page.goto('/_fixtures/rapporten/reserves?role=kascommissie');
     await expect(page.getByRole('button', { name: /^Vrijval/ })).toHaveCount(0);
+});
+
+test('the budget report groups the kostenplaatsen and compares the budget versions', async ({ page }) => {
+    await page.goto('/_fixtures/rapporten/kostenplaatsen');
+    const table = page.getByRole('table', { name: 'Begroting 2026-2027' });
+    for (const header of ['Begroting', 'Realisatie', 'Verschil']) {
+        await expect(table.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
+    }
+    await expect(table.getByRole('row').nth(2)).toContainText('Totaal');
+    for (const group of [
+        '100 Bestuurskosten',
+        '200 Overige activiteiten',
+        '300 Commissies',
+        '400 Vaste lasten',
+        '900 Buitengewoon',
+    ]) {
+        await expect(table.getByRole('columnheader', { name: group })).toBeVisible();
+    }
+    await expect(table.getByRole('row', { name: /Onvoorzien/ })).toContainText('€ 500,00');
+    await expect(table.getByRole('row', { name: /340 Almanakcommissie/ })).toContainText('€ +120,00');
+    await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('Over budget');
+    await expect(table.getByRole('row', { name: /310 Activiteitencommissie/ })).toContainText('212,40');
+    await expect(page.getByRole('table', { name: 'Reserveringen' })).toContainText(
+        'Toevoeging aan Bestemmingsreserve lustrum',
+    );
+    await page.getByRole('combobox', { name: 'Versie' }).click();
+    await page.getByRole('option', { name: 'Begroting naast herbegroting' }).click();
+    await expect(page).toHaveURL(/versie=vergelijken/);
+    await expect(table.getByRole('columnheader', { name: 'Herbegroting (H-ALV)' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Begroting', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Exporteren' }).click();
+    for (const format of ['Excel', 'CSV', 'PDF']) {
+        await expect(page.getByRole('menuitem', { name: format })).toBeVisible();
+    }
+});
+
+test('the staat van baten en lasten has no budget per account', async ({ page }) => {
+    await page.goto('/_fixtures/rapporten/resultaat');
+    await expect(page.getByRole('columnheader', { name: 'Begroot' })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: '2025-2026' }).first()).toBeVisible();
+});
+
+test('the penningmeester enters the Begroting per kostenplaats and names the groups', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/kostenplaatsen');
+    await expect(page.getByLabel('Begrote baten Borrel')).toHaveValue('200,00');
+    await expect(page.getByLabel('Begrote lasten Borrel')).toHaveValue('400,00');
+    await expect(page.getByRole('row', { name: /Borrel/ }).first()).toContainText('200,00');
+    await expect(page.getByLabel('Begrote lasten Onvoorzien')).toHaveValue('500,00');
+    await expect(page.getByLabel('Naam groep 900 – 999')).toHaveValue('Buitengewoon');
+    await page.goto('/_fixtures/instellingen/kostenplaatsen?role=bestuur');
+    await expect(page.getByLabel('Begrote baten Borrel')).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /400 – 499/ })).toContainText('Vaste lasten');
 });

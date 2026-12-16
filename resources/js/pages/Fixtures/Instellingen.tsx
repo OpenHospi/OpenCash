@@ -21,6 +21,7 @@ import { type AccountKind, KindBadge } from '@/components/account-link';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 
 import { DatePicker } from '@/components/DatePicker';
+import { AmountInput } from '@/components/AmountInput';
 import { FormDialog } from '@/components/form-dialog';
 import { SettingsLayout } from '@/components/settings-layout';
 import {
@@ -775,8 +776,15 @@ interface KostenplaatsenData {
         fixed?: boolean;
         active: boolean;
         commissie: boolean;
-        budget: number;
+        /** The Begroting of the boekjaar: begrote baten and lasten, and the saldo the server computed. */
+        baten: number;
+        lasten: number;
+        saldo: number;
     }[];
+    /** The begrote lasten for Onvoorzien, which belong to no kostenplaats. */
+    onvoorzien: number;
+    /** One name per range of a hundred kostenplaats numbers; `from` is its first number. */
+    groups: { from: string; name: string }[];
     /** Only the penningmeester manages the kostenplaatsen and their subkostenplaatsen. */
     canManage: boolean;
     subkostenplaatsen: {
@@ -808,16 +816,30 @@ function NumberCell({ value, label, canManage }: { value: string; label: string;
     );
 }
 
-function Kostenplaatsen({ boekjaar, kostenplaatsen, canManage, subkostenplaatsen }: KostenplaatsenData) {
+function Kostenplaatsen({
+    boekjaar,
+    kostenplaatsen,
+    onvoorzien,
+    groups,
+    canManage,
+    subkostenplaatsen,
+}: KostenplaatsenData) {
     const t = useMessages();
     const k = t.kostenplaatsen;
+    const b = t.begroting;
     const { money } = useFormat();
     const [renaming, setRenaming] = useState<string | null>(null);
     const [shown, setShown] = useState<Shown>('all');
+    const amount = (name: string, label: string, cents: number) =>
+        canManage ? (
+            <AmountInput name={name} label={label} labelClassName="sr-only" defaultCents={cents} required />
+        ) : (
+            money(cents)
+        );
     const shownItems = (Object.keys(k.shown) as Shown[]).map((value) => ({ value, label: k.shown[value] }));
 
     return (
-        <div className="flex flex-col gap-8">
+        <form onSubmit={(event) => event.preventDefault()} className="flex flex-col gap-8">
             <Field orientation="horizontal" className="w-auto">
                 <FieldLabel htmlFor="kostenplaatsen-shown" className="flex-none">
                     {k.show}
@@ -844,24 +866,37 @@ function Kostenplaatsen({ boekjaar, kostenplaatsen, canManage, subkostenplaatsen
                     <TableCaption className="sr-only">{k.caption}</TableCaption>
                     <TableHeader className="bg-muted">
                         <TableRow>
-                            <TableHead scope="col" className="w-20">
+                            <TableHead rowSpan={2} scope="col" className="w-20">
                                 {k.number}
                             </TableHead>
-                            <TableHead scope="col">{t.common.name}</TableHead>
-                            <TableHead scope="col" className="text-right">
-                                {k.budget(boekjaar)}
+                            <TableHead rowSpan={2} scope="col">
+                                {t.common.name}
                             </TableHead>
-                            <TableHead scope="col" className="w-16">
+                            <TableHead colSpan={3} scope="colgroup" className="text-center">
+                                {b.form(boekjaar)}
+                            </TableHead>
+                            <TableHead rowSpan={2} scope="col" className="w-16">
                                 {k.commissie}
                             </TableHead>
-                            <TableHead scope="col" className="w-16">
+                            <TableHead rowSpan={2} scope="col" className="w-16">
                                 {k.active}
                             </TableHead>
                             {canManage && (
-                                <TableHead scope="col" className="w-12">
+                                <TableHead rowSpan={2} scope="col" className="w-12">
                                     <span className="sr-only">{t.common.actions}</span>
                                 </TableHead>
                             )}
+                        </TableRow>
+                        <TableRow>
+                            <TableHead scope="col" className="w-36 text-right">
+                                {b.begroteBaten}
+                            </TableHead>
+                            <TableHead scope="col" className="w-36 text-right">
+                                {b.begroteLasten}
+                            </TableHead>
+                            <TableHead scope="col" className="text-right">
+                                {b.saldo}
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -901,7 +936,21 @@ function Kostenplaatsen({ boekjaar, kostenplaatsen, canManage, subkostenplaatsen
                                         </span>
                                     </TableHead>
                                     <TableCell className="text-right tabular-nums">
-                                        {money(kostenplaats.budget)}
+                                        {amount(
+                                            `baten[${kostenplaats.id}]`,
+                                            b.batenFor(kostenplaats.name),
+                                            kostenplaats.baten,
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {amount(
+                                            `lasten[${kostenplaats.id}]`,
+                                            b.lastenFor(kostenplaats.name),
+                                            kostenplaats.lasten,
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {money(kostenplaats.saldo)}
                                     </TableCell>
                                     <TableCell>
                                         <Switch
@@ -944,6 +993,20 @@ function Kostenplaatsen({ boekjaar, kostenplaatsen, canManage, subkostenplaatsen
                                     )}
                                 </TableRow>
                             ))}
+                        <TableRow>
+                            <TableCell />
+                            <TableHead scope="row" className="font-normal">
+                                {b.onvoorzien}
+                            </TableHead>
+                            <TableCell />
+                            <TableCell className="text-right tabular-nums">
+                                {amount('onvoorzien', b.lastenFor(b.onvoorzien), onvoorzien)}
+                            </TableCell>
+                            <TableCell />
+                            <TableCell />
+                            <TableCell />
+                            {canManage && <TableCell />}
+                        </TableRow>
                     </TableBody>
                 </Table>
                 <FormDialog
@@ -958,13 +1021,68 @@ function Kostenplaatsen({ boekjaar, kostenplaatsen, canManage, subkostenplaatsen
                     </Field>
                 </FormDialog>
             </div>
+            {canManage && (
+                <Button type="submit" className="self-start">
+                    {t.common.save}
+                </Button>
+            )}
+            <Groups groups={groups} canManage={canManage} />
             <Subkostenplaatsen
                 {...subkostenplaatsen}
                 shown={shown}
                 canManage={canManage}
                 kostenplaatsen={kostenplaatsen.map(({ number, name }) => ({ number, name }))}
             />
-        </div>
+        </form>
+    );
+}
+
+/** Names the groups of kostenplaatsen, one per range of a hundred numbers. */
+function Groups({ groups, canManage }: { groups: KostenplaatsenData['groups']; canManage: boolean }) {
+    const t = useMessages();
+    const b = t.begroting;
+    const range = (from: string) => `${from} – ${from.slice(0, 1)}99`;
+
+    return (
+        <section aria-labelledby="groepen" className="flex max-w-xl flex-col gap-3">
+            <h3 id="groepen" className="font-medium">
+                {b.groups}
+            </h3>
+            <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                    <TableCaption className="sr-only">{b.groups}</TableCaption>
+                    <TableHeader className="bg-muted">
+                        <TableRow>
+                            <TableHead scope="col" className="w-32">
+                                {b.range}
+                            </TableHead>
+                            <TableHead scope="col">{t.common.name}</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {groups.map((group) => (
+                            <TableRow key={group.from}>
+                                <TableHead scope="row" className="font-normal tabular-nums">
+                                    {range(group.from)}
+                                </TableHead>
+                                <TableCell>
+                                    {canManage ? (
+                                        <Input
+                                            name={`groep[${group.from}]`}
+                                            defaultValue={group.name}
+                                            aria-label={b.groupFor(range(group.from))}
+                                            required
+                                        />
+                                    ) : (
+                                        group.name
+                                    )}
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
+        </section>
     );
 }
 

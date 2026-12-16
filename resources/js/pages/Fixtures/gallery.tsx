@@ -289,7 +289,7 @@ export function Gallery() {
                                 <Input id="g-uit" disabled defaultValue="Alleen lezen" />
                             </Field>
                             <Field>
-                                <FieldLabel htmlFor="g-memo">Toelichting</FieldLabel>
+                                <FieldLabel htmlFor="g-memo">Reden</FieldLabel>
                                 <Textarea id="g-memo" placeholder="Waarom deze boeking" />
                             </Field>
                         </FieldGroup>

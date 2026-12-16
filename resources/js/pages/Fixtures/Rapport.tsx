@@ -2,17 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Link, router } from '@inertiajs/react';
-import { ChevronRightIcon, CircleAlertIcon, XIcon } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
-import { type Subkostenplaats, SubkostenplaatsenTable } from '@/components/subkostenplaatsen-table';
+import { type BudgetData, BudgetReport } from '@/components/budget-report';
+import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Table,
@@ -32,28 +30,6 @@ interface Line {
     name: string;
     cents: number;
     previous: number;
-}
-interface Budgeted {
-    number: string;
-    name: string;
-    budget: number;
-    cents: number;
-}
-interface Totals {
-    budget: number;
-    cents: number;
-}
-interface KostenplaatsRow {
-    number: string;
-    kostenplaats: string;
-    active: boolean;
-    previous: number;
-    href: string;
-    subkostenplaatsen: Subkostenplaats[] | null;
-    budget: number;
-    booked: number;
-    left: number;
-    percent: number;
 }
 
 type Report =
@@ -83,14 +59,17 @@ type Report =
       }
     | {
           report: 'resultaat';
-          data: { baten: Budgeted[]; batenTotal: Totals; lasten: Budgeted[]; lastenTotal: Totals; result: Totals };
+          data: {
+              baten: Line[];
+              batenTotal: { cents: number; previous: number };
+              lasten: Line[];
+              lastenTotal: { cents: number; previous: number };
+              result: { cents: number; previous: number };
+          };
       }
     | {
           report: 'kostenplaatsen';
-          data: {
-              rows: KostenplaatsRow[];
-              total: { budget: number; booked: number; left: number; previous: number };
-          };
+          data: BudgetData;
       }
     | {
           report: 'btw';
@@ -139,11 +118,14 @@ export default function Rapport(props: Props) {
             crumbs={[{ label: t.navigation.rapporten }]}
             line={props.report === 'btw' ? t.rapporten.reportOnly : undefined}
             action={
-                props.report === 'btw' ? (
-                    <TijdvakSelect tijdvak={props.data.tijdvak} tijdvakken={props.data.tijdvakken} />
-                ) : (
-                    <BoekjaarSelect boekjaren={props.boekjaren} />
-                )
+                <div className="flex flex-wrap items-center gap-2">
+                    {props.report === 'btw' ? (
+                        <TijdvakSelect tijdvak={props.data.tijdvak} tijdvakken={props.data.tijdvakken} />
+                    ) : (
+                        <BoekjaarSelect boekjaren={props.boekjaren} />
+                    )}
+                    <ExportMenu />
+                </div>
             }
         >
             <ReportBody {...props} />
@@ -191,39 +173,6 @@ function ReportBody(props: Props) {
                     </TableRow>
                 </TableFooter>
             )}
-        </Table>
-    );
-
-    const budgeted = (title: string, lines: Budgeted[], total: Totals) => (
-        <Table>
-            <TableCaption className="sr-only">{t.rapporten.caption(title, year)}</TableCaption>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>{title}</TableHead>
-                    <TableHead className="text-right">{t.rapporten.budget}</TableHead>
-                    <TableHead className="text-right">{t.rapporten.actual}</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {lines.map((line) => (
-                    <TableRow key={line.number}>
-                        <TableHead scope="row" className="font-normal whitespace-normal">
-                            <AccountLink number={line.number} name={line.name} />
-                        </TableHead>
-                        <TableCell className="text-right text-muted-foreground tabular-nums">
-                            {money(line.budget)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
-                    </TableRow>
-                ))}
-            </TableBody>
-            <TableFooter>
-                <TableRow>
-                    <TableHead scope="row">{t.common.total}</TableHead>
-                    <TableCell className="text-right tabular-nums">{money(total.budget)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{money(total.cents)}</TableCell>
-                </TableRow>
-            </TableFooter>
         </Table>
     );
 
@@ -330,12 +279,12 @@ function ReportBody(props: Props) {
                 <div className="grid gap-6 xl:grid-cols-2">
                     <Card>
                         <CardContent>
-                            {budgeted(t.rapporten.baten, props.data.baten, props.data.batenTotal)}
+                            {comparative(t.rapporten.baten, props.data.baten, props.data.batenTotal)}
                         </CardContent>
                     </Card>
                     <Card>
                         <CardContent>
-                            {budgeted(t.rapporten.lasten, props.data.lasten, props.data.lastenTotal)}
+                            {comparative(t.rapporten.lasten, props.data.lasten, props.data.lastenTotal)}
                         </CardContent>
                     </Card>
                     <Card className="xl:col-span-2">
@@ -343,12 +292,12 @@ function ReportBody(props: Props) {
                             <CardTitle>{t.rapporten.result}</CardTitle>
                             <dl className="flex gap-6 tabular-nums">
                                 <div>
-                                    <dt className="text-sm text-muted-foreground">{t.rapporten.budget}</dt>
-                                    <dd>{money(props.data.result.budget)}</dd>
+                                    <dt className="text-sm text-muted-foreground">{year}</dt>
+                                    <dd className="text-xl font-semibold">{money(props.data.result.cents)}</dd>
                                 </div>
                                 <div>
-                                    <dt className="text-sm text-muted-foreground">{t.rapporten.actual}</dt>
-                                    <dd className="text-xl font-semibold">{money(props.data.result.cents)}</dd>
+                                    <dt className="text-sm text-muted-foreground">{previousYear}</dt>
+                                    <dd>{money(props.data.result.previous)}</dd>
                                 </div>
                             </dl>
                         </CardHeader>
@@ -356,50 +305,7 @@ function ReportBody(props: Props) {
                 </div>
             );
         case 'kostenplaatsen':
-            return (
-                <Card>
-                    <CardContent>
-                        <Table>
-                            <TableCaption className="sr-only">{t.begroting.caption(year)}</TableCaption>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{t.common.kostenplaats}</TableHead>
-                                    <TableHead className="text-right">{t.begroting.budget}</TableHead>
-                                    <TableHead className="text-right">{t.begroting.booked}</TableHead>
-                                    <TableHead className="text-right">{t.begroting.left}</TableHead>
-                                    <TableHead className="text-right text-muted-foreground">
-                                        {t.begroting.bookedIn(previousYear)}
-                                    </TableHead>
-                                    <TableHead className="hidden w-48 md:table-cell">
-                                        <span className="sr-only">{t.common.status}</span>
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            {props.data.rows.map((row) => (
-                                <KostenplaatsRows key={row.kostenplaats} row={row} />
-                            ))}
-                            <TableFooter>
-                                <TableRow>
-                                    <TableHead scope="row">{t.common.total}</TableHead>
-                                    <TableCell className="text-right tabular-nums">
-                                        {money(props.data.total.budget)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {money(props.data.total.booked)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {money(props.data.total.left)}
-                                    </TableCell>
-                                    <TableCell className="text-right text-muted-foreground tabular-nums">
-                                        {money(props.data.total.previous)}
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell" />
-                                </TableRow>
-                            </TableFooter>
-                        </Table>
-                    </CardContent>
-                </Card>
-            );
+            return <BudgetReport data={props.data} year={year} />;
         case 'btw':
             return <Btw {...props.data} />;
     }
@@ -561,77 +467,5 @@ function Btw({ tijdvak, sections, total, drill }: BtwData) {
                 </Card>
             )}
         </div>
-    );
-}
-
-/** One kostenplaats of the report, which opens to baten, lasten and saldo per subkostenplaats. */
-function KostenplaatsRows({ row }: { row: KostenplaatsRow }) {
-    const t = useMessages();
-    const { money } = useFormat();
-
-    return (
-        <Collapsible render={<TableBody />}>
-            <TableRow>
-                <TableHead scope="row" className="font-normal whitespace-normal">
-                    <div className="flex items-center gap-1">
-                        {row.subkostenplaatsen ? (
-                            <CollapsibleTrigger
-                                render={
-                                    <Button
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        aria-label={t.subkostenplaatsen.show(row.kostenplaats)}
-                                        className="group/trigger"
-                                    />
-                                }
-                            >
-                                <ChevronRightIcon className="transition-transform group-data-panel-open/trigger:rotate-90" />
-                            </CollapsibleTrigger>
-                        ) : (
-                            <span className="size-8 shrink-0" />
-                        )}
-                        <Link href={row.href} className="underline-offset-4 hover:underline">
-                            <span className="text-muted-foreground tabular-nums">{row.number}</span> {row.kostenplaats}
-                        </Link>
-                        {!row.active && (
-                            <Badge variant="outline" className="ml-1">
-                                {t.kostenplaatsen.inactive}
-                            </Badge>
-                        )}
-                    </div>
-                </TableHead>
-                <TableCell className="text-right tabular-nums">{money(row.budget)}</TableCell>
-                <TableCell className="text-right tabular-nums">{money(row.booked)}</TableCell>
-                <TableCell className="text-right tabular-nums">{money(row.left)}</TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">{money(row.previous)}</TableCell>
-                <TableCell className="hidden md:table-cell">
-                    {!row.active ? null : row.percent > 100 ? (
-                        <Badge className="bg-brand-accent text-on-brand-accent">
-                            <CircleAlertIcon />
-                            {t.begroting.over}
-                        </Badge>
-                    ) : (
-                        <div className="flex items-center gap-2">
-                            <Progress
-                                value={row.percent}
-                                aria-label={t.begroting.used(row.percent)}
-                                className="flex-1"
-                            />
-                            <span className="text-xs text-muted-foreground tabular-nums">{row.percent}%</span>
-                        </div>
-                    )}
-                </TableCell>
-            </TableRow>
-            {row.subkostenplaatsen && (
-                <CollapsibleContent render={<TableRow />}>
-                    <TableCell colSpan={6} className="bg-muted/50 py-3 pl-11">
-                        <SubkostenplaatsenTable
-                            kostenplaats={row.kostenplaats}
-                            subkostenplaatsen={row.subkostenplaatsen}
-                        />
-                    </TableCell>
-                </CollapsibleContent>
-            )}
-        </Collapsible>
     );
 }

@@ -82,6 +82,8 @@ export const screens: Screen[] = [
         slug: `rapport-${report}`,
         path: `/_fixtures/rapporten/${report}`,
     })),
+    { slug: 'rapport-kostenplaatsen-vergelijken', path: '/_fixtures/rapporten/kostenplaatsen?versie=vergelijken' },
+    { slug: 'rapport-kostenplaatsen-herbegroting', path: '/_fixtures/rapporten/kostenplaatsen?versie=herbegroting' },
     { slug: 'rapport-saldibalans-debiteuren', path: '/_fixtures/rapporten/saldibalans?rekeningen=debiteuren' },
     { slug: 'beginbalans', path: '/_fixtures/beginbalans' },
     { slug: 'jaarafsluiting', path: '/_fixtures/jaarafsluiting' },

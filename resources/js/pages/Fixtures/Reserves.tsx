@@ -5,6 +5,7 @@ import { Link } from '@inertiajs/react';
 import { CircleAlertIcon, ClockIcon, InfoIcon } from 'lucide-react';
 
 import { DatePicker } from '@/components/DatePicker';
+import { ExportMenu } from '@/components/export-menu';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
 import { Alert, AlertAction, AlertTitle } from '@/components/ui/alert';
@@ -54,6 +55,7 @@ export default function Reserves({
     return (
         <Page
             title={t.navigation.reserves}
+            action={<ExportMenu />}
             crumbs={[{ label: t.navigation.rapporten, href: '/_fixtures/rapporten/balans' }]}
         >
             <Alert>

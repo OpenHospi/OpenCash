@@ -9,6 +9,11 @@ use serde_json::{Value, json};
 
 use super::{Variant, chart, render, shell, writes};
 
+/// A kostenplaats row of the settings with its Begroting: begrote baten, begrote lasten and the saldo.
+fn place(id: u32, number: &str, name: &str, active: bool, commissie: bool, (baten, lasten): (i64, i64)) -> Value {
+    json!({ "id": id, "number": number, "name": name, "fixed": id == 1, "active": active, "commissie": commissie, "baten": baten, "lasten": lasten, "saldo": baten - lasten })
+}
+
 /// The vereniging's settings, one section at a time.
 pub async fn vereniging(
     Params(section): Params<Option<String>>,
@@ -38,14 +43,17 @@ pub async fn vereniging(
             json!({ "accounts": accounts })
         }
         "kostenplaatsen" => json!({ "boekjaar": "2026-2027", "kostenplaatsen": [
-            { "id": 1, "number": "100", "name": "Algemeen", "fixed": true, "active": true, "commissie": false, "budget": 450000 },
-            { "id": 5, "number": "210", "name": "Borrel", "active": true, "commissie": false, "budget": 40000 },
-            { "id": 6, "number": "220", "name": "Bar", "active": true, "commissie": false, "budget": 30000 },
-            { "id": 3, "number": "310", "name": "Activiteitencommissie", "active": true, "commissie": true, "budget": 80000 },
-            { "id": 4, "number": "320", "name": "Reiscommissie", "active": true, "commissie": true, "budget": 120000 },
-            { "id": 7, "number": "330", "name": "Lustrumcommissie", "active": false, "commissie": true, "budget": 0 },
-            { "id": 2, "number": "340", "name": "Almanakcommissie", "active": true, "commissie": true, "budget": 150000 },
-        ], "canManage": writes(&variant.role), "subkostenplaatsen": {
+            place(1, "100", "Algemeen", true, false, (1500000, 1700000)),
+            place(5, "210", "Borrel", true, false, (20000, 40000)),
+            place(6, "220", "Bar", true, false, (60000, 50000)),
+            place(3, "310", "Activiteitencommissie", true, true, (90000, 160000)),
+            place(4, "320", "Reiscommissie", true, true, (250000, 300000)),
+            place(7, "330", "Lustrumcommissie", false, true, (0, 0)),
+            place(2, "340", "Almanakcommissie", true, true, (20000, 130000)),
+            place(8, "410", "Huisvesting", true, false, (0, 240000)),
+        ], "onvoorzien": 50000,
+        "groups": super::kostenplaatsen::GROUPS.iter().map(|&(from, name)| json!({ "from": from, "name": name })).collect::<Vec<_>>(),
+        "canManage": writes(&variant.role), "subkostenplaatsen": {
             "on": variant.subkostenplaatsen != "uit",
             "list": [
                 { "id": 5, "kostenplaats": "210", "number": "01", "name": "Borrel november", "active": true, "used": true },

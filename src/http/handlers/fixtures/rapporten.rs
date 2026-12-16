@@ -14,10 +14,6 @@ fn line(number: &str, name: &str, cents: i64, previous: i64) -> Value {
     json!({ "number": number, "name": name, "cents": cents, "previous": previous })
 }
 
-fn budgeted(number: &str, name: &str, budget: i64, actual: i64) -> Value {
-    json!({ "number": number, "name": name, "budget": budget, "cents": actual })
-}
-
 /// A saldibalans row: the account, its kind and its debit or credit balance this year and last.
 fn saldo(number: &str, name: &str, kind: &str, debit: i64, credit: i64, previous: i64) -> Value {
     json!({ "number": number, "name": name, "kind": kind, "debit": debit, "credit": credit, "previous": previous })
@@ -54,6 +50,8 @@ pub(super) fn saldibalans() -> Value {
 pub struct ReportQuery {
     #[default]
     rekeningen: String,
+    #[default]
+    versie: String,
     #[default]
     tijdvak: String,
     #[default]
@@ -240,13 +238,13 @@ pub async fn show(
             "passivaTotal": { "cents": 1397617, "previous": 1103617 },
         }),
         "resultaat" => json!({
-            "baten": [budgeted("8000", "Contributie", 1200000, 1250000), budgeted("8200", "Sponsoring en partners", 200000, 150000), budgeted("8100", "Deelnemersbijdragen activiteiten", 100000, 87500)],
-            "batenTotal": { "budget": 1500000, "cents": 1487500 },
-            "lasten": [budgeted("4010", "Eten en drinken", 80000, 91240), budgeted("4300", "Drukwerk", 150000, 98000), budgeted("4020", "Vervoer, reis en verblijf", 120000, 145000), budgeted("4600", "Bankkosten", 15000, 12950)],
-            "lastenTotal": { "budget": 365000, "cents": 347190 },
-            "result": { "budget": 1135000, "cents": 1140310 },
+            "baten": [line("8000", "Contributie", 1250000, 1180000), line("8200", "Sponsoring en partners", 150000, 175000), line("8100", "Deelnemersbijdragen activiteiten", 87500, 92000)],
+            "batenTotal": { "cents": 1487500, "previous": 1447000 },
+            "lasten": [line("4010", "Eten en drinken", 91240, 78500), line("4300", "Drukwerk", 98000, 102000), line("4020", "Vervoer, reis en verblijf", 145000, 0), line("4600", "Bankkosten", 12950, 11500)],
+            "lastenTotal": { "cents": 347190, "previous": 192000 },
+            "result": { "cents": 1140310, "previous": 1255000 },
         }),
-        "kostenplaatsen" => kostenplaatsen::report(&variant),
+        "kostenplaatsen" => kostenplaatsen::report(&variant, &query.versie),
         "btw" => btw(&query),
         _ => return Err(laravel::abort(404)),
     };
