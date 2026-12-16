@@ -8,7 +8,7 @@ use app::models::{
 };
 use laravel::auth::Authorizable;
 use laravel::config::database::{ConnectionConfig, Source};
-use laravel::db::{self, DatabaseManager};
+use laravel::db::{self, DatabaseError, DatabaseManager};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
@@ -69,15 +69,7 @@ async fn the_command_creates_a_vereniging_with_its_penningmeester(app: Applicati
 async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel::Result<()> {
     let (a, _) = vereniging(&app, "A").await?;
     let (b, pen_b) = vereniging(&app, "B").await?;
-    let feest_b = b
-        .scope(async || {
-            create!(Kostenplaats {
-                number: 200,
-                name: "Feest"
-            })
-            .await
-        })
-        .await?;
+    let feest_b = b.scope(async || Kostenplaats::add(b, 200, "Feest").await).await?;
 
     a.scope(async || {
         assert!(Vereniging::find(b).await?.is_none());
@@ -101,7 +93,7 @@ async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel
         .scope(async || {
             create!(Kostenplaats {
                 number: 200,
-                name: "X",
+                name: CHANGED.to_vec(),
                 vereniging_id: b
             })
             .await
@@ -131,11 +123,7 @@ async fn a_kostenplaats_starts_active_and_algemeen_stays_active(app: Application
             .await?;
         assert!(algemeen.active);
         assert_eq!(algemeen.number, 100);
-        let borrel = create!(Kostenplaats {
-            number: 210,
-            name: "Borrel"
-        })
-        .await?;
+        let borrel = Kostenplaats::add(a, 210, "Borrel").await?;
         assert!(borrel.active);
 
         let borrel_only = Kostenplaats::query().filter(Kostenplaats::id.eq(borrel.id));
@@ -162,6 +150,89 @@ async fn a_kostenplaats_starts_active_and_algemeen_stays_active(app: Application
     Ok(())
 }
 
+// NOTE: every result line without a kostenplaats falls back to the standard one (#196).
+#[laravel::test]
+async fn the_standard_kostenplaats_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+
+    let refused = a
+        .scope(async || {
+            Kostenplaats::query()
+                .filter(Kostenplaats::standard.eq(true))
+                .delete()
+                .await
+        })
+        .await
+        .unwrap_err();
+    let constraint = refused
+        .downcast_ref::<DatabaseError>()
+        .and_then(DatabaseError::as_server_error)
+        .and_then(|server| server.constraint.as_deref());
+    assert_eq!(constraint, Some("kostenplaatsen_standard_kept"), "{refused}");
+    a.scope(async || {
+        let algemeen = Kostenplaats::query()
+            .filter(Kostenplaats::standard.eq(true))
+            .first_or_fail()
+            .await?;
+        assert_eq!(algemeen.decrypt_name().await?, "Algemeen");
+        let borrel = Kostenplaats::add(a, 210, "Borrel").await?;
+        let borrel_only = Kostenplaats::query().filter(Kostenplaats::id.eq(borrel.id));
+        assert_eq!(borrel_only.delete().await?, 1, "an unused kostenplaats can go");
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.1: names are encrypted under the vereniging's key (#196).
+#[laravel::test]
+async fn a_kostenplaats_name_is_stored_encrypted(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+    let (b, _) = vereniging(&app, "B").await?;
+
+    a.scope(async || {
+        let feest = Kostenplaats::add(a, 200, "Feest").await?;
+        let stored = db::query!("SELECT name FROM kostenplaatsen WHERE number = 200")
+            .scalar::<Vec<u8>>()
+            .await?
+            .expect("a stored name");
+        assert_eq!(stored[0], 1, "the algorithm id leads the ciphertext");
+        assert!(!stored.windows(5).any(|bytes| bytes == b"Feest"), "no plaintext");
+        assert_eq!(feest.decrypt_name().await?, "Feest");
+
+        let algemeen = db::query!("SELECT name FROM kostenplaatsen WHERE standard")
+            .scalar::<Vec<u8>>()
+            .await?
+            .expect("Algemeen");
+        assert!(!algemeen.windows(8).any(|bytes| bytes == b"Algemeen"), "no plaintext");
+
+        let moved = Kostenplaats {
+            vereniging_id: b,
+            ..feest
+        };
+        assert!(
+            moved.decrypt_name().await.is_err(),
+            "the name decrypts for its own vereniging only"
+        );
+
+        Ok(())
+    })
+    .await?;
+
+    let plaintext = b"Gala".to_vec();
+    let refused = a
+        .scope(async || {
+            db::query!("INSERT INTO kostenplaatsen (number, name) VALUES (300, {plaintext})")
+                .insert()
+                .await
+        })
+        .await
+        .unwrap_err();
+    assert!(db::is_check_violation(&refused), "{refused}");
+
+    Ok(())
+}
+
 // NOTE: owner decision 2026-12-16: a kostenplaats has a three-digit number, unique in its
 // vereniging, which the penningmeester may change.
 #[laravel::test]
@@ -169,51 +240,28 @@ async fn a_kostenplaats_number_is_three_digits_and_unique_per_vereniging(app: Ap
     let (a, _) = vereniging(&app, "A").await?;
     let (b, _) = vereniging(&app, "B").await?;
 
-    a.scope(async || {
-        create!(Kostenplaats {
-            number: 210,
-            name: "Borrel"
-        })
-        .await
-    })
-    .await?;
+    a.scope(async || Kostenplaats::add(a, 210, "Borrel").await).await?;
     let twice = a
-        .scope(async || {
-            create!(Kostenplaats {
-                number: 210,
-                name: "Feest"
-            })
-            .await
-        })
+        .scope(async || Kostenplaats::add(a, 210, "Feest").await)
         .await
         .unwrap_err();
     assert!(db::is_unique_violation(&twice), "{twice}");
     let algemeen_again = a
-        .scope(async || {
-            create!(Kostenplaats {
-                number: 100,
-                name: "Feest"
-            })
-            .await
-        })
+        .scope(async || Kostenplaats::add(a, 100, "Feest").await)
         .await
         .unwrap_err();
     assert!(db::is_unique_violation(&algemeen_again), "{algemeen_again}");
 
     for number in [99, 1000, -100] {
         let refused = a
-            .scope(async || create!(Kostenplaats { number, name: "Feest" }).await)
+            .scope(async || Kostenplaats::add(a, number, "Feest").await)
             .await
             .unwrap_err();
         assert!(db::is_check_violation(&refused), "{number}: {refused}");
     }
 
     b.scope(async || {
-        let borrel = create!(Kostenplaats {
-            number: 210,
-            name: "Borrel"
-        })
-        .await?;
+        let borrel = Kostenplaats::add(b, 210, "Borrel").await?;
         let borrel_only = Kostenplaats::query().filter(Kostenplaats::id.eq(borrel.id));
         assert_eq!(update!(borrel_only { number: 999 }).await?, 1);
         assert_eq!(Kostenplaats::find_or_fail(borrel.id).await?.number, 999);
@@ -229,17 +277,10 @@ async fn a_kostenplaats_is_no_commissie_until_marked(app: Application) -> larave
     let (a, _) = vereniging(&app, "A").await?;
 
     a.scope(async || {
-        assert!(
-            !create!(Kostenplaats {
-                number: 210,
-                name: "Borrel"
-            })
-            .await?
-            .is_commissie
-        );
+        assert!(!Kostenplaats::add(a, 210, "Borrel").await?.is_commissie);
         let marked = create!(Kostenplaats {
             number: 220,
-            name: "Almanakcommissie",
+            name: CHANGED.to_vec(),
             is_commissie: true
         })
         .await?;
@@ -286,14 +327,7 @@ async fn the_database_refuses_a_role_kind_it_does_not_know(app: Application) -> 
 #[laravel::test]
 async fn without_a_vereniging_every_tenant_table_is_empty(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
-    a.scope(async || {
-        create!(Kostenplaats {
-            number: 200,
-            name: "Feest"
-        })
-        .await
-    })
-    .await?;
+    a.scope(async || Kostenplaats::add(a, 200, "Feest").await).await?;
 
     for table in [
         "verenigingen",
@@ -362,12 +396,7 @@ async fn two_verenigingen() -> laravel::Result<()> {
             .await?;
             Boekjaar::open_first(date(2026, 9, 1), Length::TwelveMonths).await?;
             Account::create_default().await?;
-            create!(Kostenplaats {
-                number: 100,
-                name: "Algemeen",
-                standard: true
-            })
-            .await
+            Kostenplaats::add_standard(serde_json::from_str(&id).expect("an id")).await
         })
         .await?;
     }

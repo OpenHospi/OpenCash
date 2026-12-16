@@ -9,7 +9,7 @@ use app::models::{
     Kostenplaats, Length, NewEntry, NewLine, PostingError, Role, User, VerenigingId,
 };
 use laravel::db;
-use laravel::model::create;
+use laravel::model::update;
 use laravel::task;
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
@@ -108,17 +108,12 @@ async fn posts_a_balanced_entry_with_its_lines(app: Application) -> laravel::Res
 
     a.scope(async || {
         let (zaal, kas, bank) = (account("4000").await?, account("1000").await?, account("1100").await?);
-        let feest = create!(Kostenplaats {
-            number: 200,
-            name: "Feest"
-        })
-        .await?
-        .id;
+        let feest = Kostenplaats::add(a, 200, "Feest").await?.id;
         let algemeen = Kostenplaats::query()
             .filter(Kostenplaats::standard.eq(true))
             .first_or_fail()
             .await?;
-        assert_eq!(algemeen.name, "Algemeen");
+        assert_eq!(algemeen.decrypt_name().await?, "Algemeen");
         let lines = vec![
             NewLine {
                 kostenplaats: Some(feest),
@@ -370,12 +365,7 @@ async fn a_reversal_mirrors_the_original_and_names_it(app: Application) -> larav
     let (a, pen) = vereniging(&app, "A").await?;
 
     a.scope(async || {
-        let feest = create!(Kostenplaats {
-            number: 200,
-            name: "Feest"
-        })
-        .await?
-        .id;
+        let feest = Kostenplaats::add(a, 200, "Feest").await?.id;
         let entry = NewEntry::new(
             ON,
             "Zaalhuur".to_owned(),
@@ -499,8 +489,8 @@ async fn a_result_line_always_carries_a_kostenplaats(app: Application) -> larave
             )?;
             let transfer = JournalEntry::post(&pen, SOURCE, bank).await?;
             assert!(lines_of(transfer.id).await?.iter().all(|l| l.kostenplaats_id.is_none()));
-            // Without Algemeen, a result line has no kostenplaats to fall back on.
-            Kostenplaats::query().delete().await?;
+            // Without a standard kostenplaats, a result line has nothing to fall back on.
+            update!(Kostenplaats::query() { standard: false }).await?;
             JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
         })
         .await;
@@ -517,12 +507,7 @@ async fn a_used_kostenplaats_cannot_be_deleted(app: Application) -> laravel::Res
     let (a, pen) = vereniging(&app, "A").await?;
     let feest = a
         .scope(async || {
-            let feest = create!(Kostenplaats {
-                number: 200,
-                name: "Feest"
-            })
-            .await?
-            .id;
+            let feest = Kostenplaats::add(a, 200, "Feest").await?.id;
             let lines = vec![
                 NewLine {
                     kostenplaats: Some(feest),
@@ -543,12 +528,7 @@ async fn a_used_kostenplaats_cannot_be_deleted(app: Application) -> laravel::Res
     assert!(db::is_foreign_key_violation(&refused), "{refused}");
     a.scope(async || {
         assert!(Kostenplaats::find(feest).await?.is_some());
-        let unused = create!(Kostenplaats {
-            number: 300,
-            name: "Gala"
-        })
-        .await?
-        .id;
+        let unused = Kostenplaats::add(a, 300, "Gala").await?.id;
         let deleted = Kostenplaats::query()
             .filter(Kostenplaats::id.eq(unused))
             .delete()
@@ -564,16 +544,7 @@ async fn a_used_kostenplaats_cannot_be_deleted(app: Application) -> laravel::Res
 async fn a_line_names_a_kostenplaats_of_its_own_vereniging_only(app: Application) -> laravel::Result<()> {
     let (a, pen_a) = vereniging(&app, "A").await?;
     let (b, _) = vereniging(&app, "B").await?;
-    let feest_b = b
-        .scope(async || {
-            create!(Kostenplaats {
-                number: 200,
-                name: "Feest"
-            })
-            .await
-        })
-        .await?
-        .id;
+    let feest_b = b.scope(async || Kostenplaats::add(b, 200, "Feest").await).await?.id;
     let with = async |kostenplaats| {
         let zaal = account("4000").await?;
         let lines = vec![
@@ -589,12 +560,7 @@ async fn a_line_names_a_kostenplaats_of_its_own_vereniging_only(app: Application
     let smuggled = a.scope(async || with(feest_b).await).await;
     assert!(db::is_foreign_key_violation(&smuggled.unwrap_err()));
     a.scope(async || {
-        let feest = create!(Kostenplaats {
-            number: 200,
-            name: "Feest"
-        })
-        .await?
-        .id;
+        let feest = Kostenplaats::add(a, 200, "Feest").await?.id;
         let posted = with(feest).await?;
         assert_eq!(lines_of(posted.id).await?[0].kostenplaats_id, Some(feest));
 
