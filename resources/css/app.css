@@ -42,14 +42,22 @@
     --input: color-mix(in oklab, var(--oc-text) 55%, transparent);
     --ring: var(--oc-primary);
     --radius: 0.625rem;
-    --sidebar: var(--oc-surface);
+    --sidebar: var(--oc-ground);
     --sidebar-foreground: var(--oc-text);
     --sidebar-primary: var(--oc-primary);
     --sidebar-primary-foreground: var(--oc-on-primary);
-    --sidebar-accent: var(--oc-ground);
+    --sidebar-accent: var(--oc-surface);
     --sidebar-accent-foreground: var(--oc-text);
     --sidebar-border: var(--border);
     --sidebar-ring: var(--oc-primary);
+}
+
+/* The dark sidebar keeps the lighter surface, its active item the ground. */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --sidebar: var(--oc-surface);
+        --sidebar-accent: var(--oc-ground);
+    }
 }
 
 @theme inline {

@@ -37,11 +37,16 @@ file is in this repository.
 | Primary (cobalt) | `#1838F0` | `#7C93FF` | White text on light primary; ink text on dark primary. |
 | Accent (coral) | `#FF6B4A` | `#FF6B4A` | Fill only, never text on white; ink text on it. |
 | Ink | `#0A1033` | — | Text on light grounds. |
-| Ground | `#F4F6FF` | `#070B24` | Page background. |
-| Surface | `#FFFFFF` | `#111838` | Cards and panels. |
+| Ground | `#ECEFFA` | `#070B24` | Page background and the sidebar. |
+| Surface | `#F7F8FD` | `#111838` | Cards, panels and fields. |
 
 [`tokens.css`](tokens.css) holds them as CSS custom properties for both
 themes.
+
+On 2026-12-16 the owner softened the light theme, because pure white hurt the
+eyes: the ground went from `#F4F6FF` to `#ECEFFA` and the surface from
+`#FFFFFF` to `#F7F8FD`. Ink on them stays above 16:1, and the dark theme is
+unchanged.
 
 ## Files
 

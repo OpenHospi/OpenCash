@@ -15,8 +15,8 @@
     --oc-accent: #ff6b4a; /* coral, fill only */
     --oc-on-accent: #0a1033;
     --oc-ink: #0a1033;
-    --oc-ground: #f4f6ff;
-    --oc-surface: #ffffff;
+    --oc-ground: #eceffa;
+    --oc-surface: #f7f8fd; /* off-white: no pure white behind text (owner, 2026-12-16) */
     --oc-text: var(--oc-ink);
     --oc-font-display: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --oc-wordmark-weight: 800;
