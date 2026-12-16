@@ -31,11 +31,12 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
   apart yet; OpenKvK's rechtsvorm will. A vereniging without KvK
   registration may join too, without the KvK check.
 - **Kostenplaatsen** are cost centres (dimensions) in one ledger, with a
-  budget per financial year and optional activiteiten under any of them. No
+  budget per financial year, a three-digit number, an "Actief" switch and
+  optional subkostenplaatsen (sub cost centres) under any of them. No
   role or access exists per kostenplaats; a commissie is a kostenplaats
   whose "Is een commissie" flag only groups the display (owner,
   2026-12-16). Every member may submit a declaratie, and the penningmeester
-  sets its account, kostenplaats and activiteit. A kostenplaats may have its
+  sets its account, kostenplaats and subkostenplaats. A kostenplaats may have its
   own kas or bank account, which is still an account of the vereniging
   linked to it (owner, 2026-12-15).
 - **Stack:** Laravel for Rust (`laravel-rust` 0.3, beta, on Axum and Tokio),

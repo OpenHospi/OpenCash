@@ -69,7 +69,15 @@ async fn the_command_creates_a_vereniging_with_its_penningmeester(app: Applicati
 async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel::Result<()> {
     let (a, _) = vereniging(&app, "A").await?;
     let (b, pen_b) = vereniging(&app, "B").await?;
-    let feest_b = b.scope(async || create!(Kostenplaats { name: "Feest" }).await).await?;
+    let feest_b = b
+        .scope(async || {
+            create!(Kostenplaats {
+                number: 200,
+                name: "Feest"
+            })
+            .await
+        })
+        .await?;
 
     a.scope(async || {
         assert!(Vereniging::find(b).await?.is_none());
@@ -92,6 +100,7 @@ async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel
     let smuggled = a
         .scope(async || {
             create!(Kostenplaats {
+                number: 200,
                 name: "X",
                 vereniging_id: b
             })
@@ -109,14 +118,127 @@ async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel
     .await
 }
 
+// NOTE: owner decision 2026-12-16: an inactive kostenplaats leaves the booking selects and can be
+// made active again; Algemeen stays active.
+#[laravel::test]
+async fn a_kostenplaats_starts_active_and_algemeen_stays_active(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let algemeen = Kostenplaats::query()
+            .filter(Kostenplaats::standard.eq(true))
+            .first_or_fail()
+            .await?;
+        assert!(algemeen.active);
+        assert_eq!(algemeen.number, 100);
+        let borrel = create!(Kostenplaats {
+            number: 210,
+            name: "Borrel"
+        })
+        .await?;
+        assert!(borrel.active);
+
+        let borrel_only = Kostenplaats::query().filter(Kostenplaats::id.eq(borrel.id));
+        assert_eq!(update!(borrel_only { active: false }).await?, 1);
+        assert!(!Kostenplaats::find_or_fail(borrel.id).await?.active);
+        let borrel_only = Kostenplaats::query().filter(Kostenplaats::id.eq(borrel.id));
+        assert_eq!(update!(borrel_only { active: true }).await?, 1);
+        assert!(Kostenplaats::find_or_fail(borrel.id).await?.active);
+
+        Ok(())
+    })
+    .await?;
+
+    let refused = a
+        .scope(async || update!(Kostenplaats::query().filter(Kostenplaats::standard.eq(true)) { active: false }).await)
+        .await
+        .unwrap_err();
+    assert!(db::is_check_violation(&refused), "{refused}");
+    assert!(
+        refused.to_string().contains("kostenplaatsen_standard_active"),
+        "{refused}"
+    );
+
+    Ok(())
+}
+
+// NOTE: owner decision 2026-12-16: a kostenplaats has a three-digit number, unique in its
+// vereniging, which the penningmeester may change.
+#[laravel::test]
+async fn a_kostenplaats_number_is_three_digits_and_unique_per_vereniging(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+    let (b, _) = vereniging(&app, "B").await?;
+
+    a.scope(async || {
+        create!(Kostenplaats {
+            number: 210,
+            name: "Borrel"
+        })
+        .await
+    })
+    .await?;
+    let twice = a
+        .scope(async || {
+            create!(Kostenplaats {
+                number: 210,
+                name: "Feest"
+            })
+            .await
+        })
+        .await
+        .unwrap_err();
+    assert!(db::is_unique_violation(&twice), "{twice}");
+    let algemeen_again = a
+        .scope(async || {
+            create!(Kostenplaats {
+                number: 100,
+                name: "Feest"
+            })
+            .await
+        })
+        .await
+        .unwrap_err();
+    assert!(db::is_unique_violation(&algemeen_again), "{algemeen_again}");
+
+    for number in [99, 1000, -100] {
+        let refused = a
+            .scope(async || create!(Kostenplaats { number, name: "Feest" }).await)
+            .await
+            .unwrap_err();
+        assert!(db::is_check_violation(&refused), "{number}: {refused}");
+    }
+
+    b.scope(async || {
+        let borrel = create!(Kostenplaats {
+            number: 210,
+            name: "Borrel"
+        })
+        .await?;
+        let borrel_only = Kostenplaats::query().filter(Kostenplaats::id.eq(borrel.id));
+        assert_eq!(update!(borrel_only { number: 999 }).await?, 1);
+        assert_eq!(Kostenplaats::find_or_fail(borrel.id).await?.number, 999);
+
+        Ok(())
+    })
+    .await
+}
+
 // NOTE: owner decision 2026-12-16: "Is een commissie" only groups the overview.
 #[laravel::test]
 async fn a_kostenplaats_is_no_commissie_until_marked(app: Application) -> laravel::Result<()> {
     let (a, _) = vereniging(&app, "A").await?;
 
     a.scope(async || {
-        assert!(!create!(Kostenplaats { name: "Borrel" }).await?.is_commissie);
+        assert!(
+            !create!(Kostenplaats {
+                number: 210,
+                name: "Borrel"
+            })
+            .await?
+            .is_commissie
+        );
         let marked = create!(Kostenplaats {
+            number: 220,
             name: "Almanakcommissie",
             is_commissie: true
         })
@@ -164,7 +286,14 @@ async fn the_database_refuses_a_role_kind_it_does_not_know(app: Application) -> 
 #[laravel::test]
 async fn without_a_vereniging_every_tenant_table_is_empty(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
-    a.scope(async || create!(Kostenplaats { name: "Feest" }).await).await?;
+    a.scope(async || {
+        create!(Kostenplaats {
+            number: 200,
+            name: "Feest"
+        })
+        .await
+    })
+    .await?;
 
     for table in [
         "verenigingen",
@@ -234,6 +363,7 @@ async fn two_verenigingen() -> laravel::Result<()> {
             Boekjaar::open_first(date(2026, 9, 1), Length::TwelveMonths).await?;
             Account::create_default().await?;
             create!(Kostenplaats {
+                number: 100,
                 name: "Algemeen",
                 standard: true
             })

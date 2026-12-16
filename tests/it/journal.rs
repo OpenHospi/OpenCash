@@ -108,7 +108,12 @@ async fn posts_a_balanced_entry_with_its_lines(app: Application) -> laravel::Res
 
     a.scope(async || {
         let (zaal, kas, bank) = (account("4000").await?, account("1000").await?, account("1100").await?);
-        let feest = create!(Kostenplaats { name: "Feest" }).await?.id;
+        let feest = create!(Kostenplaats {
+            number: 200,
+            name: "Feest"
+        })
+        .await?
+        .id;
         let algemeen = Kostenplaats::query()
             .filter(Kostenplaats::standard.eq(true))
             .first_or_fail()
@@ -365,7 +370,12 @@ async fn a_reversal_mirrors_the_original_and_names_it(app: Application) -> larav
     let (a, pen) = vereniging(&app, "A").await?;
 
     a.scope(async || {
-        let feest = create!(Kostenplaats { name: "Feest" }).await?.id;
+        let feest = create!(Kostenplaats {
+            number: 200,
+            name: "Feest"
+        })
+        .await?
+        .id;
         let entry = NewEntry::new(
             ON,
             "Zaalhuur".to_owned(),
@@ -501,12 +511,67 @@ async fn a_result_line_always_carries_a_kostenplaats(app: Application) -> larave
     Ok(())
 }
 
+// NOTE: owner decision 2026-12-16: a kostenplaats a line uses is never deleted, only deactivated.
+#[laravel::test]
+async fn a_used_kostenplaats_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let feest = a
+        .scope(async || {
+            let feest = create!(Kostenplaats {
+                number: 200,
+                name: "Feest"
+            })
+            .await?
+            .id;
+            let lines = vec![
+                NewLine {
+                    kostenplaats: Some(feest),
+                    ..line(account("4000").await?, Side::Debit, 1_000)
+                },
+                line(account("1000").await?, Side::Credit, 1_000),
+            ];
+            JournalEntry::post(&pen, SOURCE, NewEntry::new(ON, "Feest".to_owned(), lines)?).await?;
+
+            Ok(feest)
+        })
+        .await?;
+
+    let refused = a
+        .scope(async || Kostenplaats::query().filter(Kostenplaats::id.eq(feest)).delete().await)
+        .await
+        .unwrap_err();
+    assert!(db::is_foreign_key_violation(&refused), "{refused}");
+    a.scope(async || {
+        assert!(Kostenplaats::find(feest).await?.is_some());
+        let unused = create!(Kostenplaats {
+            number: 300,
+            name: "Gala"
+        })
+        .await?
+        .id;
+        let deleted = Kostenplaats::query()
+            .filter(Kostenplaats::id.eq(unused))
+            .delete()
+            .await?;
+        assert_eq!(deleted, 1, "an unused kostenplaats may go");
+
+        Ok(())
+    })
+    .await
+}
+
 #[laravel::test]
 async fn a_line_names_a_kostenplaats_of_its_own_vereniging_only(app: Application) -> laravel::Result<()> {
     let (a, pen_a) = vereniging(&app, "A").await?;
     let (b, _) = vereniging(&app, "B").await?;
     let feest_b = b
-        .scope(async || create!(Kostenplaats { name: "Feest" }).await)
+        .scope(async || {
+            create!(Kostenplaats {
+                number: 200,
+                name: "Feest"
+            })
+            .await
+        })
         .await?
         .id;
     let with = async |kostenplaats| {
@@ -524,7 +589,12 @@ async fn a_line_names_a_kostenplaats_of_its_own_vereniging_only(app: Application
     let smuggled = a.scope(async || with(feest_b).await).await;
     assert!(db::is_foreign_key_violation(&smuggled.unwrap_err()));
     a.scope(async || {
-        let feest = create!(Kostenplaats { name: "Feest" }).await?.id;
+        let feest = create!(Kostenplaats {
+            number: 200,
+            name: "Feest"
+        })
+        .await?
+        .id;
         let posted = with(feest).await?;
         assert_eq!(lines_of(posted.id).await?[0].kostenplaats_id, Some(feest));
 

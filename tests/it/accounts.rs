@@ -336,12 +336,23 @@ async fn only_a_kas_or_bank_account_belongs_to_a_kostenplaats(app: Application) 
     let (a, pen) = vereniging(&app, "A").await?;
     let (b, _) = vereniging(&app, "B").await?;
     let feest_b = b
-        .scope(async || create!(Kostenplaats { name: "Feest" }).await)
+        .scope(async || {
+            create!(Kostenplaats {
+                number: 200,
+                name: "Feest"
+            })
+            .await
+        })
         .await?
         .id;
 
     a.scope(async || {
-        let feest = create!(Kostenplaats { name: "Feest" }).await?.id;
+        let feest = create!(Kostenplaats {
+            number: 200,
+            name: "Feest"
+        })
+        .await?
+        .id;
         let barkas = Account::add(
             &pen,
             NewAccount {

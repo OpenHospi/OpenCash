@@ -47,7 +47,12 @@ pub struct Kostenplaats {
     pub id: KostenplaatsId,
     #[default]
     pub vereniging_id: VerenigingId,
+    /// Three digits, unique in the vereniging; the penningmeester may renumber.
+    pub number: i32,
     pub name: String,
+    /// Whether the booking selects offer it; reports show it either way. Algemeen stays active.
+    #[default]
+    pub active: bool,
     /// Whether this is Algemeen, the kostenplaats of a result line that names none.
     #[default]
     pub standard: bool,

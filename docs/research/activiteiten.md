@@ -1,8 +1,7 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
-<!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+**Final term (owner, 2026-12-16): subkostenplaats** (Dutch UI "Subkostenplaats", English "Sub cost centre"), with a two-digit number under its kostenplaats ("210.01 Borrel november") and an "Actief" switch; `docs/ARCHITECTURE.md` 4.5 records the decision. This record keeps its original wording.
 
 # Activities (activiteiten) under commissies: research and recommendation
 
