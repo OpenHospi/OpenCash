@@ -12,6 +12,7 @@ mod journal;
 mod language;
 mod mail;
 mod mailables;
+mod sentry;
 mod sign_in;
 mod tls;
 mod verenigingen;
