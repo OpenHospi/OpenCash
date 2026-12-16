@@ -287,7 +287,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let view = match variant.role.as_str() {
         "kascommissie" => json!({
             "role": "kascommissie",
-            "saldibalans": rapporten::saldibalans(),
+            "saldibalans": { "rows": rapporten::saldibalans()["rows"] },
             "contributie": { "members": 248, "fee": 5000, "expected": 1240000, "booked": 1250000 },
         }),
         "declaratieIndiener" => json!({ "role": "declaratieIndiener", "declaraties": own_declaraties }),
