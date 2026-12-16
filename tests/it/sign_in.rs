@@ -9,6 +9,7 @@ use std::cell::RefCell;
 use app::models::{AuditAction, AuditRecord, Invitation, Passkey, User, VerenigingId};
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::SystemRandom;
+// pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
 use aws_lc_rs::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -28,6 +29,7 @@ const AT: u8 = 0x40;
 
 /// A software passkey: one P-256 key, its credential id, the user handle it holds, its counter.
 struct Authenticator {
+    // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
     key: EcdsaKeyPair,
     id: Vec<u8>,
     handle: String,
@@ -75,6 +77,7 @@ fn rp_id_hash() -> Vec<u8> {
 impl Authenticator {
     fn new() -> Self {
         Self {
+            // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
             key: EcdsaKeyPair::generate(&ECDSA_P256_SHA256_ASN1_SIGNING).expect("a key"),
             id: (0..32).map(|_| rand_byte()).collect(),
             handle: String::new(),
