@@ -47,11 +47,155 @@ pub(super) fn saldibalans() -> Value {
     })
 }
 
-/// Narrows the saldibalans to one group of accounts (`?rekeningen=debiteuren`).
+/// Narrows the saldibalans to one group of accounts (`?rekeningen=debiteuren`), and picks the btw
+/// tijdvak and the rubriek whose lines show.
 #[laravel::query]
 pub struct ReportQuery {
     #[default]
     rekeningen: String,
+    #[default]
+    tijdvak: String,
+    #[default]
+    rubriek: String,
+}
+
+/// The btw tijdvakken, the latest first.
+const TIJDVAKKEN: [&str; 2] = ["2026 K4", "2026 K3"];
+
+/// The lines behind the btw figures of 2026 K3: rubriek, date, entry, description, account, omzet and btw.
+type BtwLine = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    i64,
+    i64,
+);
+const BTW_LINES: [BtwLine; 7] = [
+    (
+        "1a",
+        "2026-09-12",
+        "2026-0016",
+        "Advertentie almanak",
+        "8200 Sponsoring en partners",
+        100000,
+        21000,
+    ),
+    (
+        "1a",
+        "2026-09-26",
+        "2026-0019",
+        "Sponsorpakket partner",
+        "8200 Sponsoring en partners",
+        50000,
+        10500,
+    ),
+    (
+        "1b",
+        "2026-09-26",
+        "2026-0019",
+        "Barverkoop september",
+        "8300 Barverkoop",
+        87500,
+        7875,
+    ),
+    (
+        "4b",
+        "2026-09-20",
+        "2026-0017",
+        "Advertenties sociale media",
+        "4400 Promotie",
+        12000,
+        2520,
+    ),
+    (
+        "5b",
+        "2026-09-20",
+        "2026-0017",
+        "Advertenties sociale media",
+        "1510 Te verrekenen btw",
+        0,
+        2520,
+    ),
+    (
+        "5b",
+        "2026-09-25",
+        "2026-0018",
+        "Boodschappen borrel",
+        "1510 Te verrekenen btw",
+        0,
+        721,
+    ),
+    (
+        "5b",
+        "2026-09-29",
+        "2026-0020",
+        "Drukwerk almanak",
+        "1510 Te verrekenen btw",
+        0,
+        9209,
+    ),
+];
+
+/// The aangifte omzetbelasting of one tijdvak, laid out like the form: its sections, each rubriek
+/// with its omzet and its btw (null where the form has no field), 5a and 5b, and the total.
+// NOTE: GSP OB aangifte & Suppletie 2025_3 (NT20): 509406 sums the btw of rubrieken 1 to 4 and
+// 509408 is 509406 minus 509407; the section headings and codes are not in the vendored sources.
+fn btw(query: &ReportQuery) -> Value {
+    let tijdvak = TIJDVAKKEN
+        .iter()
+        .find(|t| **t == query.tijdvak)
+        .copied()
+        .unwrap_or(TIJDVAKKEN[1]);
+    let lines: Vec<&BtwLine> = BTW_LINES.iter().filter(|_| tijdvak == "2026 K3").collect();
+    let sum = |rubriek: &str, field: fn(&BtwLine) -> i64| {
+        lines
+            .iter()
+            .filter(|line| line.0 == rubriek)
+            .map(|line| field(line))
+            .sum::<i64>()
+    };
+    let href = |rubriek: &str| {
+        format!(
+            "/_fixtures/rapporten/btw?tijdvak={}&rubriek={rubriek}",
+            tijdvak.replace(' ', "+")
+        )
+    };
+    let row = |rubriek: &str, base: bool, tax: bool| {
+        let (omzet, btw) = (sum(rubriek, |line| line.5), sum(rubriek, |line| line.6));
+        let used = lines.iter().any(|line| line.0 == rubriek);
+        json!({ "rubriek": rubriek, "base": base.then_some(omzet), "btw": tax.then_some(btw), "href": used.then(|| href(rubriek)) })
+    };
+    let owed: i64 = ["1a", "1b", "1c", "1d", "2a", "4a", "4b"]
+        .iter()
+        .map(|rubriek| sum(rubriek, |line| line.6))
+        .sum();
+    let voorbelasting = sum("5b", |line| line.6);
+    let drill = lines.iter().any(|line| line.0 == query.rubriek).then(|| {
+        let shown: Vec<Value> = lines
+            .iter()
+            .filter(|line| line.0 == query.rubriek)
+            .map(|&&(_, date, number, description, account, base, btw)| json!({ "date": date, "number": number, "description": description, "account": account, "base": base, "btw": btw }))
+            .collect();
+        json!({ "rubriek": query.rubriek, "lines": shown, "back": format!("/_fixtures/rapporten/btw?tijdvak={}", tijdvak.replace(' ', "+")) })
+    });
+    json!({
+        "tijdvak": tijdvak,
+        "tijdvakken": TIJDVAKKEN,
+        "sections": [
+            { "section": "1", "rows": [row("1a", true, true), row("1b", true, true), row("1c", true, true), row("1d", true, true), row("1e", true, false)] },
+            { "section": "2", "rows": [row("2a", true, true)] },
+            { "section": "3", "rows": [row("3a", true, false), row("3b", true, false), row("3c", true, false)] },
+            { "section": "4", "rows": [row("4a", true, true), row("4b", true, true)] },
+            { "section": "5", "rows": [
+                { "rubriek": "5a", "base": null, "btw": owed, "href": null },
+                { "rubriek": "5b", "base": null, "btw": voorbelasting, "href": (voorbelasting != 0).then(|| href("5b")) },
+            ] },
+        ],
+        "total": owed - voorbelasting,
+        "drill": drill,
+    })
 }
 
 /// Keeps the saldibalans rows of the debiteuren (rubriek 12) and totals them again.
@@ -102,16 +246,7 @@ pub async fn show(
             "result": { "budget": 1135000, "cents": 1140310 },
         }),
         "kostenplaatsen" => kostenplaatsen::report(&variant),
-        "btw" => json!({
-            "periods": ["2026 K3", "2026 K4"],
-            "rows": [
-                { "rubriek": "1a", "base": 150000, "btw": 31500 },
-                { "rubriek": "1b", "base": 87500, "btw": 7875 },
-                { "rubriek": "5a", "btw": 39375 },
-                { "rubriek": "5b", "btw": 12450 },
-                { "rubriek": "5c", "btw": 26925 },
-            ],
-        }),
+        "btw" => btw(&query),
         _ => return Err(laravel::abort(404)),
     };
     render(

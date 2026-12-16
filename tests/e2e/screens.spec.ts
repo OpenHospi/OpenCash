@@ -164,3 +164,19 @@ test('the kostenplaatsen have a number and an Actief switch with a filter', asyn
     await expect(page.getByRole('rowheader', { name: /Kerstdiner/ })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: /Borrel/ })).toHaveCount(0);
 });
+
+test('the btw report reads like the aangifte and opens the lines behind a figure', async ({ page }) => {
+    await page.goto('/_fixtures/rapporten/btw');
+    for (const section of ['Prestaties binnenland', 'Verleggingsregelingen binnenland', 'Voorbelasting en totaal']) {
+        await expect(page.getByRole('columnheader', { name: section })).toBeVisible();
+    }
+    await expect(page.getByRole('row', { name: /^1c / })).toContainText('0');
+    await expect(page.getByText('OpenCash toont alleen de cijfers en dient niets in.')).toBeVisible();
+    await page.getByRole('link', { name: '€ 124,50, Regels van rubriek 5b openen' }).click();
+    await expect(page.getByRole('heading', { name: 'Regels van rubriek 5b' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Regels van rubriek 5b' }).getByRole('row')).toHaveCount(4);
+    await page.getByRole('combobox', { name: 'Tijdvak' }).click();
+    await page.getByRole('option', { name: '2026 K4' }).click();
+    await expect(page).toHaveURL(/tijdvak=2026(\+|%20)K4/);
+    await expect(page.getByRole('link', { name: /Regels van rubriek/ })).toHaveCount(0);
+});

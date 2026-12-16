@@ -55,6 +55,8 @@ export const screens: Screen[] = [
     },
     { slug: 'instellingen-kostenplaatsen-bestuur', path: '/_fixtures/instellingen/kostenplaatsen?role=bestuur' },
     { slug: 'kostenplaats-inactief', path: '/_fixtures/kostenplaatsen/7' },
+    { slug: 'rapport-btw-rubriek', path: '/_fixtures/rapporten/btw?tijdvak=2026+K3&rubriek=5b' },
+    { slug: 'rapport-btw-leeg', path: '/_fixtures/rapporten/btw?tijdvak=2026+K4' },
     { slug: 'rekening', path: '/_fixtures/rekening' },
     { slug: 'rekening-bank', path: '/_fixtures/rekening?nummer=1100' },
     { slug: 'te-verwerken', path: '/_fixtures/te-verwerken' },

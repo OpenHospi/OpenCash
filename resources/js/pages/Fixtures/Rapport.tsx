@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { ChevronRightIcon, CircleAlertIcon, XIcon } from 'lucide-react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
@@ -9,10 +9,11 @@ import { type Subkostenplaats, SubkostenplaatsenTable } from '@/components/subko
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Progress } from '@/components/ui/progress';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Table,
     TableBody,
@@ -93,11 +94,30 @@ type Report =
       }
     | {
           report: 'btw';
-          data: {
-              periods: string[];
-              rows: { rubriek: '1a' | '1b' | '5a' | '5b' | '5c'; base?: number; btw: number }[];
-          };
+          data: BtwData;
       };
+
+type Rubriek = keyof Messages['rapporten']['rubrieken'];
+
+/** One rubriek of the aangifte; null where the form has no field, `href` where lines lie behind it. */
+interface BtwRow {
+    rubriek: Rubriek;
+    base: number | null;
+    btw: number | null;
+    href: string | null;
+}
+
+interface BtwData {
+    tijdvak: string;
+    tijdvakken: string[];
+    sections: { section: keyof Messages['rapporten']['sections']; rows: BtwRow[] }[];
+    total: number;
+    drill: {
+        rubriek: Rubriek;
+        back: string;
+        lines: { date: string; number: string; description: string; account: string; base: number; btw: number }[];
+    } | null;
+}
 
 type Props = Report & { boekjaren: string[]; filter: keyof Messages['rapporten']['filters'] | null };
 
@@ -117,7 +137,14 @@ export default function Rapport(props: Props) {
         <Page
             title={titles[props.report]}
             crumbs={[{ label: t.navigation.rapporten }]}
-            action={<BoekjaarSelect boekjaren={props.boekjaren} />}
+            line={props.report === 'btw' ? t.rapporten.reportOnly : undefined}
+            action={
+                props.report === 'btw' ? (
+                    <TijdvakSelect tijdvak={props.data.tijdvak} tijdvakken={props.data.tijdvakken} />
+                ) : (
+                    <BoekjaarSelect boekjaren={props.boekjaren} />
+                )
+            }
         >
             <ReportBody {...props} />
         </Page>
@@ -374,41 +401,167 @@ function ReportBody(props: Props) {
                 </Card>
             );
         case 'btw':
-            return (
+            return <Btw {...props.data} />;
+    }
+}
+
+/** Picks the btw tijdvak; the server sends its figures. */
+function TijdvakSelect({ tijdvak, tijdvakken }: { tijdvak: string; tijdvakken: string[] }) {
+    const t = useMessages();
+    const items = tijdvakken.map((value) => ({ value, label: value }));
+    return (
+        <Select
+            items={items}
+            value={tijdvak}
+            onValueChange={(value: string | null) =>
+                value && router.get('/_fixtures/rapporten/btw', { tijdvak: value }, { preserveScroll: true })
+            }
+        >
+            <SelectTrigger aria-label={t.rapporten.tijdvak} className="w-36">
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {items.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}
+
+/** The aangifte omzetbelasting of one tijdvak, laid out like the form, each figure opening its lines. */
+function Btw({ tijdvak, sections, total, drill }: BtwData) {
+    const t = useMessages();
+    const r = t.rapporten;
+    const { money, date } = useFormat();
+    // The form shows 0 in an empty rubriek; a field the form does not have stays blank.
+    const figure = (row: BtwRow, cents: number | null) =>
+        cents === null ? null : cents === 0 ? (
+            '0'
+        ) : row.href ? (
+            <Link
+                href={row.href}
+                aria-label={`${money(cents)}, ${r.openRubriek(row.rubriek)}`}
+                className="underline-offset-4 hover:underline"
+            >
+                {money(cents)}
+            </Link>
+        ) : (
+            money(cents)
+        );
+
+    return (
+        <div className="flex flex-col gap-6">
+            <Card>
+                <CardContent>
+                    <Table>
+                        <TableCaption className="sr-only">{r.caption(t.navigation.btw, tijdvak)}</TableCaption>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead scope="col" className="w-12">
+                                    {r.rubriek}
+                                </TableHead>
+                                <TableHead scope="col">
+                                    <span className="sr-only">{t.common.description}</span>
+                                </TableHead>
+                                <TableHead scope="col" className="text-right">
+                                    {r.base}
+                                </TableHead>
+                                <TableHead scope="col" className="text-right">
+                                    {r.btw}
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        {sections.map(({ section, rows }) => (
+                            <TableBody key={section}>
+                                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                    <TableHead scope="colgroup" colSpan={4} className="font-medium">
+                                        <span className="tabular-nums">{section}</span> {r.sections[section]}
+                                    </TableHead>
+                                </TableRow>
+                                {rows.map((row) => (
+                                    <TableRow key={row.rubriek}>
+                                        <TableCell className="text-muted-foreground tabular-nums">
+                                            {row.rubriek}
+                                        </TableCell>
+                                        <TableHead scope="row" className="font-normal whitespace-normal">
+                                            {r.rubrieken[row.rubriek]}
+                                        </TableHead>
+                                        <TableCell className="text-right tabular-nums">
+                                            {figure(row, row.base)}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {figure(row, row.btw)}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        ))}
+                        <TableFooter>
+                            <TableRow>
+                                <TableCell />
+                                <TableHead scope="row">{r.totalBtw}</TableHead>
+                                <TableCell />
+                                <TableCell className="text-right font-medium tabular-nums">
+                                    {total === 0 ? '0' : money(total)}
+                                </TableCell>
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
+                </CardContent>
+            </Card>
+            {drill && (
                 <Card>
+                    <CardHeader>
+                        <CardTitle>
+                            <h2>{r.rubriekLines(drill.rubriek)}</h2>
+                        </CardTitle>
+                        <CardAction>
+                            <Link href={drill.back} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                                {r.allRubrieken}
+                            </Link>
+                        </CardAction>
+                    </CardHeader>
                     <CardContent>
                         <Table>
-                            <TableCaption className="sr-only">
-                                {t.rapporten.caption(t.navigation.btw, props.data.periods[0] ?? '')}
-                            </TableCaption>
+                            <TableCaption className="sr-only">{r.rubriekLines(drill.rubriek)}</TableCaption>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>{t.rapporten.rubriek}</TableHead>
-                                    <TableHead className="text-right">{t.rapporten.base}</TableHead>
-                                    <TableHead className="text-right">{t.rapporten.btw}</TableHead>
+                                    <TableHead scope="col">{t.common.date}</TableHead>
+                                    <TableHead scope="col">{t.common.description}</TableHead>
+                                    <TableHead scope="col">{r.account}</TableHead>
+                                    <TableHead scope="col" className="text-right">
+                                        {r.base}
+                                    </TableHead>
+                                    <TableHead scope="col" className="text-right">
+                                        {r.btw}
+                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {props.data.rows.map((row) => (
-                                    <TableRow key={row.rubriek}>
+                                {drill.lines.map((line) => (
+                                    <TableRow key={`${line.number}-${line.account}`}>
+                                        <TableCell className="tabular-nums">{date(line.date)}</TableCell>
                                         <TableHead scope="row" className="font-normal whitespace-normal">
-                                            <span className="text-xs text-muted-foreground tabular-nums">
-                                                {row.rubriek}
-                                            </span>{' '}
-                                            {t.rapporten.rubrieken[row.rubriek]}
+                                            {line.description}
+                                            <span className="block text-xs text-muted-foreground tabular-nums">
+                                                {line.number}
+                                            </span>
                                         </TableHead>
-                                        <TableCell className="text-right tabular-nums">
-                                            {row.base === undefined ? '' : money(row.base)}
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">{money(row.btw)}</TableCell>
+                                        <TableCell>{line.account}</TableCell>
+                                        <TableCell className="text-right tabular-nums">{money(line.base)}</TableCell>
+                                        <TableCell className="text-right tabular-nums">{money(line.btw)}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
                         </Table>
                     </CardContent>
                 </Card>
-            );
-    }
+            )}
+        </div>
+    );
 }
 
 /** One kostenplaats of the report, which opens to baten, lasten and saldo per subkostenplaats. */
