@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use laravel::prelude::*;
 
-use super::{COMMISSIES, Variant, render, shell};
+use super::{KOSTENPLAATSEN, Variant, accounts, activiteiten, render, shell};
 
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
@@ -21,10 +21,10 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
                 { "name": "Bank Almanakcommissie", "iban": "NL20 INGB 0001 2345 67", "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0 },
             ]),
             lines => json!([
-                { "id": 1, "date": "2026-09-29", "counterparty": "Drukkerij Voorbeeld", "description": "Factuur 2026-118", "cents": -24500, "proposal": { "account": "4300 Drukwerk", "commissie": "Almanakcommissie" } },
-                { "id": 2, "date": "2026-09-29", "counterparty": "J. de Vries", "description": "Contributie 2026-2027", "cents": 2500, "proposal": { "account": "8000 Contributie", "commissie": "Algemeen" } },
-                { "id": 3, "date": "2026-09-30", "counterparty": "Voorbeeld Catering", "description": "Borrel 26-09", "cents": -18750, "proposal": null },
-                { "id": 4, "date": "2026-09-30", "counterparty": "E. Visser", "description": "Declaratie 14", "cents": -3495, "proposal": { "account": "1600 Te betalen declaraties", "commissie": null } },
+                { "id": 1, "date": "2026-09-29", "counterparty": "Drukkerij Voorbeeld", "description": "Factuur 2026-118", "cents": -24500, "proposal": { "account": "4300 Drukwerk", "kostenplaats": "Almanakcommissie", "activiteit": null } },
+                { "id": 2, "date": "2026-09-29", "counterparty": "J. de Vries", "description": "Contributie 2026-2027", "cents": 2500, "proposal": { "account": "8000 Contributie", "kostenplaats": "Algemeen", "activiteit": null } },
+                { "id": 3, "date": "2026-09-30", "counterparty": "Voorbeeld Catering", "description": "Borrel 26-09", "cents": -18750, "proposal": { "account": "4010 Eten en drinken", "kostenplaats": "Borrel", "activiteit": (variant.activiteiten != "uit").then_some("Borrel november") } },
+                { "id": 4, "date": "2026-09-30", "counterparty": "E. Visser", "description": "Declaratie 14", "cents": -3495, "proposal": { "account": "1600 Te betalen declaraties", "kostenplaats": null, "activiteit": null } },
             ]),
         },
     )
@@ -37,28 +37,20 @@ pub async fn index(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     } else {
         format!("?role={}", variant.role)
     };
-    let row = |id: u32, date: &str, description: &str, commissie: &str, cents: i64, status: &str| {
+    let row = |id: u32, date: &str, description: &str, cents: i64, status: &str| {
         json!({ "id": id, "href": format!("/_fixtures/declaraties/{id}{role}"), "date": date, "description": description,
-                "commissie": commissie, "cents": cents, "status": status })
+                "cents": cents, "status": status })
     };
-    let mut rejected = row(
-        12,
-        "2026-09-12",
-        "Taxi na feest",
-        "Activiteitencommissie",
-        4500,
-        "afgewezen",
-    );
+    let mut rejected = row(12, "2026-09-12", "Taxi na feest", 4500, "afgewezen");
     rejected["reason"] = json!("Geen bon bijgevoegd.");
     render(
         "Fixtures/Declaraties",
         props! {
             shell => shell(&variant),
-            commissies => COMMISSIES,
             declaraties => json!([
-                row(14, "2026-09-26", "Boodschappen borrel", "Activiteitencommissie", 3495, "uitbetaald"),
-                row(17, "2026-09-29", "Treinkaartje sponsorgesprek", "Algemeen", 1840, "goedgekeurd"),
-                row(19, "2026-10-01", "Plakband en stiften", "Almanakcommissie", 1299, "ingediend"),
+                row(14, "2026-09-26", "Boodschappen borrel", 3495, "uitbetaald"),
+                row(17, "2026-09-29", "Treinkaartje sponsorgesprek", 1840, "goedgekeurd"),
+                row(19, "2026-10-01", "Plakband en stiften", 1299, "ingediend"),
                 rejected,
             ]),
         },
@@ -76,13 +68,13 @@ fn masked(iban: &str) -> Value {
 /// Shows one declaratie: its receipt, lines, status and history, with Goedkeuren and Afwijzen for
 /// the penningmeester while it waits (docs/ARCHITECTURE.md 4.5).
 pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let line = |category: &str, commissie: &str, cents: i64| json!({ "category": category, "commissie": commissie, "cents": cents });
+    let line = |category: &str, kostenplaats: &str, cents: i64| json!({ "category": category, "kostenplaats": kostenplaats, "cents": cents });
     let step = |status: &str, at: &str, by: &str| json!({ "status": status, "at": at, "by": by });
     let declaratie = match id.as_str() {
         "19" => json!({
             "id": 19, "description": "Plakband en stiften", "status": "ingediend", "by": "A. Jansen", "at": "2026-10-01T14:40:00",
             "iban": masked("NL02 ABNA 0123 4567 89"), "total": 1299,
-            "lines": [line("4310 Almanak en verenigingsblad", "Almanakcommissie", 1299)],
+            "lines": [],
             "history": [step("ingediend", "2026-10-01T14:40:00", "A. Jansen")],
             "receipt": { "name": "bon-papierhandel.jpg", "image": "papierhandel" },
         }),
@@ -119,12 +111,22 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
         }),
         _ => return Err(laravel::abort(404)),
     };
-    let reviewer = matches!(variant.role.as_str(), "" | "penningmeester");
+    // NOTE: docs/ARCHITECTURE.md 4.5: the submitter gives no account or kostenplaats; the
+    // penningmeester sets them, and the activiteit, when approving.
+    let review = (matches!(variant.role.as_str(), "" | "penningmeester") && declaratie["status"] == "ingediend")
+        .then(|| -> laravel::Result<Value> {
+            let lasten: Vec<Value> = accounts(4)?
+                .into_iter()
+                .filter(|account| account["kind"] == "lasten")
+                .collect();
+            Ok(json!({ "accounts": lasten, "kostenplaatsen": KOSTENPLAATSEN, "activiteiten": activiteiten(&variant) }))
+        })
+        .transpose()?;
     render(
         "Fixtures/Declaratie",
         props! {
             shell => shell(&variant),
-            "canReview" => reviewer && declaratie["status"] == "ingediend",
+            review,
             declaratie,
         },
     )
@@ -137,9 +139,9 @@ pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page>
         props! {
             shell => shell(&variant),
             queue => json!([
-                { "id": 19, "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "commissie": "Almanakcommissie", "cents": 1299, "iban": "NL02 ABNA 0123 4567 89" },
-                { "id": 20, "date": "2026-10-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "commissie": "Activiteitencommissie", "cents": 2750, "iban": "NL44 RABO 0123 4567 89" },
-                { "id": 21, "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "commissie": "Studiereiscommissie", "cents": 1500, "iban": "NL86 INGB 0002 4455 88" },
+                { "id": 19, "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "cents": 1299, "iban": "NL02 ABNA 0123 4567 89" },
+                { "id": 20, "date": "2026-10-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "cents": 2750, "iban": "NL44 RABO 0123 4567 89" },
+                { "id": 21, "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "cents": 1500, "iban": "NL86 INGB 0002 4455 88" },
             ]),
         },
     )

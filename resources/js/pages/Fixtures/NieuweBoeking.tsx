@@ -6,6 +6,7 @@ import { CircleAlertIcon, CircleCheckIcon, InfoIcon, PlusIcon, Trash2Icon, Undo2
 import { type DragEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
+import { type Activiteiten, ActivitySelect } from '@/components/activity-select';
 import { AmountInput } from '@/components/AmountInput';
 import { DatePicker } from '@/components/DatePicker';
 import { Page } from '@/components/page';
@@ -28,15 +29,16 @@ type BtwCode = keyof Messages['newBooking']['btwCodes'];
 
 interface MemoriaalLine {
     account: string;
-    commissie: string | null;
+    kostenplaats: string | null;
     debit: number;
     credit: number;
 }
 
-/** A split of a receipt or invoice by category, commissie and btw tariff; never a product on it. */
+/** A split of a receipt or invoice by category, kostenplaats and btw tariff; never a product on it. */
 interface MoneyLine {
     account: string;
-    commissie: string;
+    kostenplaats: string;
+    activiteit?: string | null;
     btw: BtwCode;
     cents: number | null;
 }
@@ -45,7 +47,8 @@ interface Props {
     kind: Kind;
     accounts: Account[];
     moneyAccounts: { number: string; name: string }[];
-    commissies: string[];
+    kostenplaatsen: string[];
+    activiteiten: Activiteiten;
     btw: boolean;
     today: string;
     lines: MoneyLine[];
@@ -295,11 +298,12 @@ interface MoneyRow extends MoneyLine {
 function Lines({
     kind,
     accounts,
-    commissies,
+    kostenplaatsen,
+    activiteiten,
     btw,
     lines,
     document,
-}: Pick<Props, 'kind' | 'accounts' | 'commissies' | 'btw' | 'lines' | 'document'>) {
+}: Pick<Props, 'kind' | 'accounts' | 'kostenplaatsen' | 'activiteiten' | 'btw' | 'lines' | 'document'>) {
     const t = useMessages();
     const n = t.newBooking;
     const { money } = useFormat();
@@ -320,7 +324,7 @@ function Lines({
             {
                 key,
                 account: '',
-                commissie: current.at(-1)?.commissie ?? commissies[0] ?? '',
+                kostenplaats: current.at(-1)?.kostenplaats ?? kostenplaatsen[0] ?? '',
                 btw: 'hoog',
                 cents: difference < 0 ? -difference : null,
             },
@@ -329,11 +333,15 @@ function Lines({
             window.document.getElementById(`${id}-line-${key}`)?.querySelector('input')?.focus(),
         );
     };
-    const commissieItems = commissies.map((name) => ({ value: name, label: name }));
+    const kostenplaatsItems = kostenplaatsen.map((name) => ({ value: name, label: name }));
     const amountLabel = btw ? n.amountIncl : t.common.amount;
-    const columns = btw
-        ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_8rem_10rem_2rem]'
-        : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_10rem_2rem]';
+    const columns = activiteiten
+        ? btw
+            ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_7rem_9rem_2rem]'
+            : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_9rem_2rem]'
+        : btw
+          ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_8rem_10rem_2rem]'
+          : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_10rem_2rem]';
     const btwItems = (Object.keys(n.btwCodes) as BtwCode[]).map((code) => ({ value: code, label: n.btwCodes[code] }));
 
     return (
@@ -344,7 +352,8 @@ function Lines({
                 columns={columns}
                 headers={[
                     { key: 'category', label: n.category },
-                    { key: 'commissie', label: t.common.commissie },
+                    { key: 'kostenplaats', label: t.common.kostenplaats },
+                    ...(activiteiten ? [{ key: 'activiteit', label: t.activiteiten.label }] : []),
                     ...(btw ? [{ key: 'btw', label: n.btw }] : []),
                     { key: 'amount', label: amountLabel, end: true },
                 ]}
@@ -374,15 +383,27 @@ function Lines({
                             onAccount={(account) => update(row.key, { account: account?.number ?? '' })}
                         />
                         <SimpleSelect
-                            id={`${id}-commissie-${row.key}`}
-                            name={`lines[${index}][commissie]`}
-                            label={t.common.commissie}
+                            id={`${id}-kostenplaats-${row.key}`}
+                            name={`lines[${index}][kostenplaats]`}
+                            label={t.common.kostenplaats}
                             labelClassName="@3xl:sr-only"
-                            labelledBy={named('commissie')}
-                            items={commissieItems}
-                            defaultValue={row.commissie}
-                            onValue={(commissie) => update(row.key, { commissie })}
+                            labelledBy={named('kostenplaats')}
+                            items={kostenplaatsItems}
+                            defaultValue={row.kostenplaats}
+                            onValue={(kostenplaats) => update(row.key, { kostenplaats, activiteit: null })}
                         />
+                        {activiteiten && (
+                            <ActivitySelect
+                                key={row.kostenplaats}
+                                id={`${id}-activiteit-${row.key}`}
+                                name={`lines[${index}][activiteit]`}
+                                kostenplaats={row.kostenplaats}
+                                activiteiten={activiteiten}
+                                defaultValue={row.activiteit}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('activiteit')}
+                            />
+                        )}
                         {btw && (
                             <SimpleSelect
                                 id={`${id}-btw-${row.key}`}
@@ -551,7 +572,7 @@ interface Row extends MemoriaalLine {
     kind?: Account['kind'];
 }
 
-function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: Props) {
+function Memoriaal({ accounts, kostenplaatsen, activiteiten, memoriaal, concept, today, errors }: Props) {
     const t = useMessages();
     const n = t.newBooking;
     const { money } = useFormat();
@@ -560,8 +581,8 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
         memoriaal.lines.length > 0
             ? memoriaal.lines
             : [
-                  { account: '', commissie: null, debit: 0, credit: 0 },
-                  { account: '', commissie: null, debit: 0, credit: 0 },
+                  { account: '', kostenplaats: null, debit: 0, credit: 0 },
+                  { account: '', kostenplaats: null, debit: 0, credit: 0 },
               ];
     const [rows, setRows] = useState<Row[]>(() =>
         start.map((line, key) => ({ ...line, key, kind: kindOf(line.account) })),
@@ -573,8 +594,10 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
     const difference = rows.reduce((sum, row) => sum + row.debit - row.credit, 0);
     const balanced = difference === 0 && rows.some((row) => row.debit > 0);
     const error = errors.date && validationMessage(t, errors.date);
-    const commissieItems = commissies.map((name) => ({ value: name, label: name }));
-    const columns = '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_9rem_9rem_2rem]';
+    const kostenplaatsItems = kostenplaatsen.map((name) => ({ value: name, label: name }));
+    const columns = activiteiten
+        ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_8rem_8rem_2rem]'
+        : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_9rem_9rem_2rem]';
 
     const update = (key: number, change: Partial<Row>) =>
         setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
@@ -585,7 +608,7 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
             {
                 key,
                 account: '',
-                commissie: null,
+                kostenplaats: null,
                 debit: difference < 0 ? -difference : 0,
                 credit: difference > 0 ? difference : 0,
             },
@@ -624,7 +647,8 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
                     columns={columns}
                     headers={[
                         { key: 'account', label: n.account },
-                        { key: 'commissie', label: t.common.commissie },
+                        { key: 'kostenplaats', label: t.common.kostenplaats },
+                        ...(activiteiten ? [{ key: 'activiteit', label: t.activiteiten.label }] : []),
                         { key: 'debit', label: n.debit, end: true },
                         { key: 'credit', label: n.credit, end: true },
                     ]}
@@ -656,17 +680,34 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
                                 }
                             />
                             {row.kind === 'baten' || row.kind === 'lasten' ? (
-                                <SimpleSelect
-                                    id={`${tableId}-commissie-${row.key}`}
-                                    name={`lines[${index}][commissie]`}
-                                    label={t.common.commissie}
-                                    labelClassName="@3xl:sr-only"
-                                    labelledBy={named('commissie')}
-                                    items={commissieItems}
-                                    defaultValue={row.commissie ?? commissies[0]}
-                                />
+                                <>
+                                    <SimpleSelect
+                                        id={`${tableId}-kostenplaats-${row.key}`}
+                                        name={`lines[${index}][kostenplaats]`}
+                                        label={t.common.kostenplaats}
+                                        labelClassName="@3xl:sr-only"
+                                        labelledBy={named('kostenplaats')}
+                                        items={kostenplaatsItems}
+                                        defaultValue={row.kostenplaats ?? kostenplaatsen[0]}
+                                        onValue={(kostenplaats) => update(row.key, { kostenplaats })}
+                                    />
+                                    {activiteiten && (
+                                        <ActivitySelect
+                                            key={row.kostenplaats ?? kostenplaatsen[0]}
+                                            id={`${tableId}-activiteit-${row.key}`}
+                                            name={`lines[${index}][activiteit]`}
+                                            kostenplaats={row.kostenplaats ?? kostenplaatsen[0] ?? ''}
+                                            activiteiten={activiteiten}
+                                            labelClassName="@3xl:sr-only"
+                                            labelledBy={named('activiteit')}
+                                        />
+                                    )}
+                                </>
                             ) : (
-                                <span className="hidden @3xl:block" />
+                                <>
+                                    <span className="hidden @3xl:block" />
+                                    {activiteiten && <span className="hidden @3xl:block" />}
+                                </>
                             )}
                             <AmountInput
                                 name={`lines[${index}][debit]`}

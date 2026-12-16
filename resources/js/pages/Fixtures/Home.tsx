@@ -25,13 +25,6 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
-interface Budget {
-    commissie: string;
-    budget: number;
-    booked: number;
-    left: number;
-    percent: number;
-}
 interface OwnDeclaraties {
     open: number;
     href: string;
@@ -47,7 +40,8 @@ type View =
               budget: { booked: number; total: number; percent: number };
           };
           todo: { href: string; kind: keyof Messages['home']['todoKinds']; count: number }[];
-          entries: { number: string; date: string; description: string; commissie: string; cents: number }[];
+          commissies: { name: string; href: string; baten: number; lasten: number; saldo: number }[];
+          entries: { number: string; date: string; description: string; kostenplaats: string; cents: number }[];
       }
     | {
           role: 'kascommissie';
@@ -63,7 +57,6 @@ type View =
           };
           contributie: { members: number; fee: number; expected: number; booked: number };
       }
-    | { role: 'commissiePenningmeester' | 'commissielid'; budget: Budget; declaraties: OwnDeclaraties }
     | { role: 'declaratieIndiener'; declaraties: OwnDeclaraties };
 
 /** Shows the overview the server prepared for the signed-in person's role. */
@@ -136,7 +129,7 @@ function Body({ view }: { view: View }) {
 
     switch (view.role) {
         case 'ledger': {
-            const { figures, todo, entries } = view;
+            const { figures, todo, commissies, entries } = view;
             if (entries.length === 0) {
                 return (
                     <Empty className="border border-dashed">
@@ -177,7 +170,7 @@ function Body({ view }: { view: View }) {
                         <Figure
                             label={t.home.budget}
                             value={money(figures.budget.booked)}
-                            href="/_fixtures/rapporten/commissies"
+                            href="/_fixtures/rapporten/kostenplaatsen"
                         >
                             <Progress
                                 value={figures.budget.percent}
@@ -189,6 +182,46 @@ function Body({ view }: { view: View }) {
                             </span>
                         </Figure>
                     </div>
+                    {commissies.length > 0 && (
+                        <section aria-labelledby="commissies" className="flex flex-col gap-3">
+                            <h2 id="commissies" className="font-medium">
+                                {t.home.commissies}
+                            </h2>
+                            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                {commissies.map((commissie) => (
+                                    <Card key={commissie.name} className="@container/card">
+                                        <CardHeader>
+                                            <CardDescription>{commissie.name}</CardDescription>
+                                            <CardTitle className="text-2xl font-semibold tabular-nums">
+                                                {money(commissie.saldo)}
+                                            </CardTitle>
+                                            <CardAction>
+                                                <Link
+                                                    href={commissie.href}
+                                                    aria-label={t.home.openKostenplaats(commissie.name)}
+                                                    className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                                                >
+                                                    <ChevronRightIcon />
+                                                </Link>
+                                            </CardAction>
+                                        </CardHeader>
+                                        <CardFooter>
+                                            <dl className="grid w-full grid-cols-2 gap-2 text-sm">
+                                                <div>
+                                                    <dt className="text-muted-foreground">{t.figures.baten}</dt>
+                                                    <dd className="tabular-nums">{money(commissie.baten)}</dd>
+                                                </div>
+                                                <div>
+                                                    <dt className="text-muted-foreground">{t.figures.lasten}</dt>
+                                                    <dd className="tabular-nums">{money(commissie.lasten)}</dd>
+                                                </div>
+                                            </dl>
+                                        </CardFooter>
+                                    </Card>
+                                ))}
+                            </div>
+                        </section>
+                    )}
                     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                         {todo.length > 0 && (
                             <section aria-labelledby="todo" className="flex flex-col gap-3">
@@ -235,7 +268,7 @@ function Body({ view }: { view: View }) {
                                             <TableHead scope="col">{t.common.date}</TableHead>
                                             <TableHead scope="col">{t.common.description}</TableHead>
                                             <TableHead scope="col" className="hidden md:table-cell">
-                                                {t.common.commissie}
+                                                {t.common.kostenplaats}
                                             </TableHead>
                                             <TableHead scope="col" className="text-right">
                                                 {t.common.amount}
@@ -255,7 +288,7 @@ function Body({ view }: { view: View }) {
                                                     </Link>
                                                 </TableCell>
                                                 <TableCell className="hidden md:table-cell">
-                                                    {entry.commissie}
+                                                    {entry.kostenplaats}
                                                 </TableCell>
                                                 <TableCell className="text-right tabular-nums">
                                                     {money(entry.cents)}
@@ -344,23 +377,6 @@ function Body({ view }: { view: View }) {
                         </CardContent>
                     </Card>
                 </>
-            );
-        case 'commissiePenningmeester':
-        case 'commissielid':
-            return (
-                <div className="grid gap-4 md:grid-cols-2">
-                    <Figure label={t.overview.ownBudget(view.budget.commissie)} value={money(view.budget.left)}>
-                        <Progress
-                            value={view.budget.percent}
-                            aria-label={t.begroting.used(view.budget.percent)}
-                            className="w-full"
-                        />
-                        <span className="text-muted-foreground">
-                            {t.overview.budgetLeft} · {t.home.budgetOf(money(view.budget.budget))}
-                        </span>
-                    </Figure>
-                    <DeclaratiesCard declaraties={view.declaraties} />
-                </div>
             );
         case 'declaratieIndiener':
             return (

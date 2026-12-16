@@ -362,7 +362,7 @@ export function Gallery() {
                     <Demo title="Select, Slider en Input OTP">
                         <FieldGroup>
                             <Field>
-                                <FieldLabel htmlFor="g-select">Commissie</FieldLabel>
+                                <FieldLabel htmlFor="g-select">Kostenplaats</FieldLabel>
                                 <Select
                                     defaultValue="algemeen"
                                     items={[
@@ -573,7 +573,7 @@ export function Gallery() {
                             </AccordionItem>
                             <AccordionItem value="b">
                                 <AccordionTrigger>Wat is een kostenplaats?</AccordionTrigger>
-                                <AccordionContent>Een commissie in hetzelfde grootboek.</AccordionContent>
+                                <AccordionContent>Een kostenplaats in hetzelfde grootboek.</AccordionContent>
                             </AccordionItem>
                         </Accordion>
                     </Demo>
@@ -650,7 +650,7 @@ export function Gallery() {
                             <DialogTrigger render={<Button variant="outline" />}>Dialog openen</DialogTrigger>
                             <DialogContent>
                                 <DialogHeader>
-                                    <DialogTitle>Commissie hernoemen</DialogTitle>
+                                    <DialogTitle>Kostenplaats hernoemen</DialogTitle>
                                     <DialogDescription>De naam verandert overal.</DialogDescription>
                                 </DialogHeader>
                                 <DialogFooter>
@@ -681,7 +681,7 @@ export function Gallery() {
                             <SheetContent>
                                 <SheetHeader>
                                     <SheetTitle>Filters</SheetTitle>
-                                    <SheetDescription>Kies periode en commissie.</SheetDescription>
+                                    <SheetDescription>Kies periode en kostenplaats.</SheetDescription>
                                 </SheetHeader>
                             </SheetContent>
                         </Sheet>
@@ -754,7 +754,7 @@ export function Gallery() {
                         <Button
                             variant="outline"
                             onClick={() =>
-                                toast.add({ title: 'Opgeslagen', description: 'De commissie heet nu Almanak.' })
+                                toast.add({ title: 'Opgeslagen', description: 'De kostenplaats heet nu Almanak.' })
                             }
                         >
                             Toast tonen

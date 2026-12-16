@@ -25,7 +25,7 @@ interface Line {
     date: string;
     entry: string;
     description: string;
-    commissie: string | null;
+    kostenplaats: string | null;
     in: number;
     out: number;
     saldo: number;
@@ -40,11 +40,11 @@ interface Props {
     end: { date: string; saldo: number };
     lines: Line[];
     hideCorrected: boolean;
-    commissies: string[];
+    kostenplaatsen: string[];
 }
 
 /** Shows one account in the boekjaar: beginsaldo, every line with the running saldo the server computed, and eindsaldo. */
-export default function Rekening({ account, boekjaren, begin, end, lines, hideCorrected, commissies }: Props) {
+export default function Rekening({ account, boekjaren, begin, end, lines, hideCorrected, kostenplaatsen }: Props) {
     const t = useMessages();
     const r = t.rekening;
     const { date, money } = useFormat();
@@ -53,9 +53,9 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
         value,
         label: r.periods[value],
     }));
-    const commissieItems = [
-        { value: 'all', label: r.allCommissies },
-        ...commissies.map((name) => ({ value: name, label: name })),
+    const kostenplaatsItems = [
+        { value: 'all', label: r.allKostenplaatsen },
+        ...kostenplaatsen.map((name) => ({ value: name, label: name })),
     ];
     const filter = (label: string, id: string, items: { value: string; label: string }[]) => (
         <Field className="w-auto">
@@ -86,7 +86,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
         >
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 {filter(r.period, 'period', periods)}
-                {filter(t.common.commissie, 'commissie', commissieItems)}
+                {filter(t.common.kostenplaats, 'kostenplaats', kostenplaatsItems)}
                 <Field orientation="horizontal" className="w-auto sm:ml-auto">
                     <Switch
                         id="hide-corrected"
@@ -117,7 +117,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
                             </TableHead>
                             <TableHead scope="col">{t.common.description}</TableHead>
                             <TableHead scope="col" className="hidden lg:table-cell">
-                                {t.common.commissie}
+                                {t.common.kostenplaats}
                             </TableHead>
                             <TableHead scope="col" className="text-right">
                                 {t.rapporten.debit}
@@ -170,7 +170,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
                                     {line.description}
                                     <div className="text-xs text-muted-foreground">{line.counter}</div>
                                 </TableCell>
-                                <TableCell className="hidden lg:table-cell">{line.commissie ?? ''}</TableCell>
+                                <TableCell className="hidden lg:table-cell">{line.kostenplaats ?? ''}</TableCell>
                                 <TableCell className="text-right tabular-nums">
                                     {line.in ? money(line.in) : ''}
                                 </TableCell>

@@ -8,7 +8,9 @@ import {
     InfoIcon,
     LockIcon,
     MoreHorizontalIcon,
+    PencilIcon,
     PlusIcon,
+    Trash2Icon,
     TriangleAlertIcon,
     UserPlusIcon,
 } from 'lucide-react';
@@ -61,7 +63,7 @@ type Role = keyof Messages['leden']['roles'];
 type Props =
     | { section: 'vereniging'; data: VerenigingData }
     | { section: 'gebruikers'; data: LedenData }
-    | { section: 'commissies'; data: CommissiesData }
+    | { section: 'kostenplaatsen'; data: KostenplaatsenData }
     | { section: 'rekeningschema'; data: RekeningschemaData }
     | { section: 'boekjaren'; data: BoekjarenData }
     | { section: 'rekeningen'; data: BankData }
@@ -95,9 +97,9 @@ function sectionBody(props: Props): { body: ReactNode; action?: ReactNode } {
         case 'vereniging':
             return { body: <Vereniging {...props.data} /> };
         case 'gebruikers':
-            return { body: <Leden {...props.data} />, action: <Invite {...props.data} /> };
-        case 'commissies':
-            return { body: <Commissies {...props.data} />, action: <AddCommissie /> };
+            return { body: <Leden {...props.data} />, action: <Invite /> };
+        case 'kostenplaatsen':
+            return { body: <Kostenplaatsen {...props.data} />, action: <AddKostenplaats /> };
         case 'rekeningschema':
             return { body: <Rekeningschema {...props.data} />, action: <AddAccount {...props.data} /> };
         case 'boekjaren':
@@ -203,11 +205,9 @@ interface Person {
     email: string;
     role: Role;
     mayBook?: boolean;
-    commissie?: string;
 }
 
 interface LedenData {
-    commissies: string[];
     people: Person[];
 }
 
@@ -239,9 +239,6 @@ function Leden({ people }: LedenData) {
                                 <Badge variant={person.role === 'penningmeester' ? 'default' : 'secondary'}>
                                     {t.leden.roles[person.role]}
                                 </Badge>
-                                {person.commissie && (
-                                    <div className="mt-1 text-muted-foreground">{person.commissie}</div>
-                                )}
                             </TableCell>
                             <TableCell>
                                 {person.role === 'penningmeester' || person.role === 'bestuur' ? (
@@ -281,7 +278,7 @@ function Leden({ people }: LedenData) {
     );
 }
 
-function Invite({ commissies }: LedenData) {
+function Invite() {
     const t = useMessages();
     const roles = Object.entries(t.leden.roles).map(([value, label]) => ({ value, label }));
 
@@ -310,21 +307,6 @@ function Invite({ commissies }: LedenData) {
                         {roles.map((role) => (
                             <SelectItem key={role.value} value={role.value}>
                                 {role.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </Field>
-            <Field>
-                <FieldLabel htmlFor="invite-commissie">{t.common.commissie}</FieldLabel>
-                <Select items={commissies.map((value) => ({ value, label: value }))}>
-                    <SelectTrigger id="invite-commissie">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {commissies.map((value) => (
-                            <SelectItem key={value} value={value}>
-                                {value}
                             </SelectItem>
                         ))}
                     </SelectContent>
@@ -655,7 +637,7 @@ interface BankData {
         name: string;
         iban: string | null;
         ledger: string;
-        commissie: string | null;
+        kostenplaats: string | null;
         statement: string | null;
     }[];
 }
@@ -689,8 +671,8 @@ function Bankrekeningen({ accounts }: BankData) {
                                 </TableCell>
                                 <TableCell>
                                     <div className="tabular-nums">{account.ledger}</div>
-                                    {account.commissie && (
-                                        <div className="text-muted-foreground">{account.commissie}</div>
+                                    {account.kostenplaats && (
+                                        <div className="text-muted-foreground">{account.kostenplaats}</div>
                                     )}
                                 </TableCell>
                                 <TableCell className="hidden tabular-nums sm:table-cell">
@@ -762,121 +744,238 @@ function Inloggen({ issuer, domains, securityKey }: InloggenData) {
     );
 }
 
-interface CommissiesData {
+interface KostenplaatsenData {
     boekjaar: string;
-    commissies: { id: number; name: string; fixed?: boolean; active: boolean; budget: number }[];
+    kostenplaatsen: {
+        id: number;
+        name: string;
+        fixed?: boolean;
+        active: boolean;
+        commissie: boolean;
+        budget: number;
+    }[];
+    activiteiten: { on: boolean; list: { id: number; kostenplaats: string; name: string; used: boolean }[] };
 }
 
-function Commissies({ boekjaar, commissies }: CommissiesData) {
+function Kostenplaatsen({ boekjaar, kostenplaatsen, activiteiten }: KostenplaatsenData) {
     const t = useMessages();
     const { money } = useFormat();
     const [renaming, setRenaming] = useState<string | null>(null);
 
     return (
-        <div className="overflow-x-auto rounded-lg border">
-            <Table>
-                <TableCaption className="sr-only">{t.commissies.caption}</TableCaption>
-                <TableHeader className="bg-muted">
-                    <TableRow>
-                        <TableHead scope="col">{t.common.name}</TableHead>
-                        <TableHead scope="col" className="text-right">
-                            {t.commissies.budget(boekjaar)}
-                        </TableHead>
-                        <TableHead scope="col" className="w-16">
-                            {t.commissies.active}
-                        </TableHead>
-                        <TableHead scope="col" className="w-12">
-                            <span className="sr-only">{t.common.actions}</span>
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {commissies.map((commissie) => (
-                        <TableRow key={commissie.id}>
-                            <TableHead scope="row" className="font-normal whitespace-normal">
-                                <span className="flex items-center gap-2">
-                                    {commissie.name}
-                                    {commissie.fixed && (
-                                        <Tooltip>
-                                            <TooltipTrigger
-                                                render={
-                                                    <Badge variant="outline" className="font-normal" tabIndex={0} />
-                                                }
-                                            >
-                                                <LockIcon />
-                                                {t.commissies.fixed}
-                                            </TooltipTrigger>
-                                            <TooltipContent>{t.commissies.fixedWhy}</TooltipContent>
-                                        </Tooltip>
-                                    )}
-                                </span>
+        <div className="flex flex-col gap-8">
+            <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                    <TableCaption className="sr-only">{t.kostenplaatsen.caption}</TableCaption>
+                    <TableHeader className="bg-muted">
+                        <TableRow>
+                            <TableHead scope="col">{t.common.name}</TableHead>
+                            <TableHead scope="col" className="text-right">
+                                {t.kostenplaatsen.budget(boekjaar)}
                             </TableHead>
-                            <TableCell className="text-right tabular-nums">{money(commissie.budget)}</TableCell>
-                            <TableCell>
-                                <Switch
-                                    defaultChecked={commissie.active}
-                                    disabled={commissie.fixed}
-                                    aria-label={t.commissies.activeFor(commissie.name)}
-                                />
-                            </TableCell>
-                            <TableCell>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger
-                                        render={
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                aria-label={t.common.actionsFor(commissie.name)}
-                                            />
-                                        }
-                                    >
-                                        <MoreHorizontalIcon />
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem
-                                            disabled={commissie.fixed}
-                                            onClick={() => setRenaming(commissie.name)}
-                                        >
-                                            {t.common.rename}
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </TableCell>
+                            <TableHead scope="col" className="w-16">
+                                {t.kostenplaatsen.commissie}
+                            </TableHead>
+                            <TableHead scope="col" className="w-16">
+                                {t.kostenplaatsen.active}
+                            </TableHead>
+                            <TableHead scope="col" className="w-12">
+                                <span className="sr-only">{t.common.actions}</span>
+                            </TableHead>
                         </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-            <FormDialog
-                open={renaming !== null}
-                onOpenChange={(open) => !open && setRenaming(null)}
-                title={t.commissies.renameTitle}
-                submit={t.common.save}
-            >
-                <Field>
-                    <FieldLabel htmlFor="commissie-name">{t.common.name}</FieldLabel>
-                    <Input id="commissie-name" defaultValue={renaming ?? ''} required />
-                </Field>
-            </FormDialog>
+                    </TableHeader>
+                    <TableBody>
+                        {kostenplaatsen.map((kostenplaats) => (
+                            <TableRow key={kostenplaats.id}>
+                                <TableHead scope="row" className="font-normal whitespace-normal">
+                                    <span className="flex items-center gap-2">
+                                        {kostenplaats.name}
+                                        {kostenplaats.commissie && (
+                                            <Badge variant="secondary">{t.kostenplaatsen.commissie}</Badge>
+                                        )}
+                                        {kostenplaats.fixed && (
+                                            <Tooltip>
+                                                <TooltipTrigger
+                                                    render={
+                                                        <Badge variant="outline" className="font-normal" tabIndex={0} />
+                                                    }
+                                                >
+                                                    <LockIcon />
+                                                    {t.kostenplaatsen.fixed}
+                                                </TooltipTrigger>
+                                                <TooltipContent>{t.kostenplaatsen.fixedWhy}</TooltipContent>
+                                            </Tooltip>
+                                        )}
+                                    </span>
+                                </TableHead>
+                                <TableCell className="text-right tabular-nums">{money(kostenplaats.budget)}</TableCell>
+                                <TableCell>
+                                    <Switch
+                                        defaultChecked={kostenplaats.commissie}
+                                        aria-label={t.kostenplaatsen.commissieFor(kostenplaats.name)}
+                                    />
+                                </TableCell>
+                                <TableCell>
+                                    <Switch
+                                        defaultChecked={kostenplaats.active}
+                                        disabled={kostenplaats.fixed}
+                                        aria-label={t.kostenplaatsen.activeFor(kostenplaats.name)}
+                                    />
+                                </TableCell>
+                                <TableCell>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger
+                                            render={
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label={t.common.actionsFor(kostenplaats.name)}
+                                                />
+                                            }
+                                        >
+                                            <MoreHorizontalIcon />
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuItem
+                                                disabled={kostenplaats.fixed}
+                                                onClick={() => setRenaming(kostenplaats.name)}
+                                            >
+                                                {t.common.rename}
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+                <FormDialog
+                    open={renaming !== null}
+                    onOpenChange={(open) => !open && setRenaming(null)}
+                    title={t.kostenplaatsen.renameTitle}
+                    submit={t.common.save}
+                >
+                    <Field>
+                        <FieldLabel htmlFor="kostenplaats-name">{t.common.name}</FieldLabel>
+                        <Input id="kostenplaats-name" defaultValue={renaming ?? ''} required />
+                    </Field>
+                </FormDialog>
+            </div>
+            <Activiteiten {...activiteiten} />
         </div>
     );
 }
 
-function AddCommissie() {
+/** Turns the activiteiten on for the vereniging and lists them per kostenplaats (docs/ARCHITECTURE.md 4.5). */
+function Activiteiten({ on, list }: KostenplaatsenData['activiteiten']) {
+    const t = useMessages();
+    const a = t.activiteiten;
+    const [shown, setShown] = useState(on);
+    const [renaming, setRenaming] = useState<string | null>(null);
+
+    return (
+        <section aria-labelledby="activiteiten" className="flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+                <Switch checked={shown} onCheckedChange={setShown} aria-labelledby="activiteiten" />
+                <h3 id="activiteiten" className="font-medium">
+                    {a.setting}
+                </h3>
+            </div>
+            {shown && (
+                <div className="overflow-x-auto rounded-lg border">
+                    <Table>
+                        <TableCaption className="sr-only">{a.list}</TableCaption>
+                        <TableHeader className="bg-muted">
+                            <TableRow>
+                                <TableHead scope="col">{t.common.kostenplaats}</TableHead>
+                                <TableHead scope="col">{a.label}</TableHead>
+                                <TableHead scope="col" className="w-24">
+                                    <span className="sr-only">{t.common.actions}</span>
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {list.map((activiteit) => (
+                                <TableRow key={activiteit.id}>
+                                    <TableCell>{activiteit.kostenplaats}</TableCell>
+                                    <TableHead scope="row" className="font-normal">
+                                        {activiteit.name}
+                                    </TableHead>
+                                    <TableCell>
+                                        <div className="flex justify-end gap-1">
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                aria-label={`${activiteit.name}: ${t.common.rename}`}
+                                                onClick={() => setRenaming(activiteit.name)}
+                                            >
+                                                <PencilIcon />
+                                            </Button>
+                                            {activiteit.used ? (
+                                                <Tooltip>
+                                                    <TooltipTrigger
+                                                        render={
+                                                            <Button
+                                                                variant="destructive"
+                                                                size="icon-sm"
+                                                                disabled
+                                                                focusableWhenDisabled
+                                                                aria-label={t.common.removeNamed(activiteit.name)}
+                                                            />
+                                                        }
+                                                    >
+                                                        <Trash2Icon />
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>{a.inUse}</TooltipContent>
+                                                </Tooltip>
+                                            ) : (
+                                                <Button
+                                                    variant="destructive"
+                                                    size="icon-sm"
+                                                    aria-label={t.common.removeNamed(activiteit.name)}
+                                                >
+                                                    <Trash2Icon />
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                    <FormDialog
+                        open={renaming !== null}
+                        onOpenChange={(open) => !open && setRenaming(null)}
+                        title={a.renameTitle}
+                        submit={t.common.save}
+                    >
+                        <Field>
+                            <FieldLabel htmlFor="activiteit-name">{t.common.name}</FieldLabel>
+                            <Input id="activiteit-name" defaultValue={renaming ?? ''} required />
+                        </Field>
+                    </FormDialog>
+                </div>
+            )}
+        </section>
+    );
+}
+
+function AddKostenplaats() {
     const t = useMessages();
     return (
         <FormDialog
             trigger={
                 <Button>
                     <PlusIcon data-icon="inline-start" />
-                    {t.commissies.add}
+                    {t.kostenplaatsen.add}
                 </Button>
             }
-            title={t.commissies.add}
+            title={t.kostenplaatsen.add}
             submit={t.common.save}
         >
             <Field>
-                <FieldLabel htmlFor="new-commissie">{t.common.name}</FieldLabel>
-                <Input id="new-commissie" required />
+                <FieldLabel htmlFor="new-kostenplaats">{t.common.name}</FieldLabel>
+                <Input id="new-kostenplaats" required />
             </Field>
         </FormDialog>
     );

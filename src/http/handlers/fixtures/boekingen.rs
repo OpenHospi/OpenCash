@@ -7,7 +7,7 @@ use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{COMMISSIES, Variant, accounts, render, shell};
+use super::{KOSTENPLAATSEN, Variant, accounts, activiteiten, render, shell};
 
 const BOEKJAREN: [&str; 3] = ["2026-2027", "2025-2026", "2024-2025"];
 
@@ -26,16 +26,16 @@ pub struct ListQuery {
 pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let empty = variant.state == "empty";
     let all = json!([
-        { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "commissie": "Almanakcommissie", "cents": 25400, "corrects": "2026-0021" },
-        { "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak", "commissie": "Algemeen", "cents": 24500, "reverses": "2026-0021" },
-        { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "commissie": "Algemeen", "cents": 312500 },
-        { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "commissie": "Algemeen", "cents": 18000 },
-        { "number": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak", "commissie": "Algemeen", "cents": 24500, "correctedBy": "2026-0025" },
-        { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "commissie": "Studiereiscommissie", "cents": 145000 },
-        { "number": "2026-0019", "date": "2026-09-27", "description": "Sponsoring Voorbeeld B.V.", "commissie": "Algemeen", "cents": 50000 },
-        { "number": "2026-0018", "date": "2026-09-25", "description": "Boodschappen borrel", "commissie": "Activiteitencommissie", "cents": 8735 },
-        { "number": "2026-0017", "date": "2026-09-22", "description": "Kasopname", "commissie": null, "cents": 2000 },
-        { "number": "2026-0016", "date": "2026-09-20", "description": "Bankkosten september", "commissie": "Algemeen", "cents": 1295 },
+        { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": "Almanakcommissie", "cents": 25400, "corrects": "2026-0021" },
+        { "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak", "kostenplaats": "Algemeen", "cents": 24500, "reverses": "2026-0021" },
+        { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": "Algemeen", "cents": 312500 },
+        { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": "Algemeen", "cents": 18000 },
+        { "number": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak", "kostenplaats": "Algemeen", "cents": 24500, "correctedBy": "2026-0025" },
+        { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": "Reiscommissie", "cents": 145000 },
+        { "number": "2026-0019", "date": "2026-09-27", "description": "Sponsoring Voorbeeld B.V.", "kostenplaats": "Algemeen", "cents": 50000 },
+        { "number": "2026-0018", "date": "2026-09-25", "description": "Boodschappen borrel", "kostenplaats": "Activiteitencommissie", "cents": 8735 },
+        { "number": "2026-0017", "date": "2026-09-22", "description": "Kasopname", "kostenplaats": null, "cents": 2000 },
+        { "number": "2026-0016", "date": "2026-09-20", "description": "Bankkosten september", "kostenplaats": "Algemeen", "cents": 1295 },
     ]);
     let search = list.zoek.to_lowercase();
     let entries: Vec<Value> = if empty {
@@ -85,9 +85,9 @@ pub async fn concepts(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     )
 }
 
-/// One line of a posted entry: the account, its commissie, debit and credit.
-fn posted(number: &str, name: &str, commissie: Option<&str>, debit: i64, credit: i64) -> Value {
-    json!({ "number": number, "name": name, "commissie": commissie, "debit": debit, "credit": credit })
+/// One line of a posted entry: the account, its kostenplaats, debit and credit.
+fn posted(number: &str, name: &str, kostenplaats: Option<&str>, debit: i64, credit: i64) -> Value {
+    json!({ "number": number, "name": name, "kostenplaats": kostenplaats, "debit": debit, "credit": credit })
 }
 
 /// Shows one posted entry as a page: who posted it and when, its lines, its document, and the
@@ -103,14 +103,14 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
         "2026-0024" => json!({
             "total": 24500, "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak",
             "postedBy": "Sam de Penningmeester", "postedAt": "2026-10-03T09:40:00Z",
-            "reason": "Verkeerde commissie en bedrag.", "reverses": "2026-0021",
+            "reason": "Verkeerde kostenplaats en bedrag.", "reverses": "2026-0021",
             "lines": [posted("4300", "Drukwerk", Some("Algemeen"), 0, 24500), posted("1100", "Bank", None, 24500, 0)],
             "document": null,
         }),
         "2026-0025" => json!({
             "total": 25400, "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak",
             "postedBy": "Sam de Penningmeester", "postedAt": "2026-10-03T09:40:00Z",
-            "reason": "Verkeerde commissie en bedrag.", "corrects": "2026-0021",
+            "reason": "Verkeerde kostenplaats en bedrag.", "corrects": "2026-0021",
             "lines": [posted("4300", "Drukwerk", Some("Almanakcommissie"), 25400, 0), posted("1100", "Bank", None, 0, 25400)],
             "document": "factuur-2026-118.pdf",
         }),
@@ -159,7 +159,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
         _ if query.concept == "c1" => "memoriaal",
         _ => "uit",
     };
-    let line = |account: &str, commissie: Option<&str>, debit: i64, credit: i64| json!({ "account": account, "commissie": commissie, "debit": debit, "credit": credit });
+    let line = |account: &str, kostenplaats: Option<&str>, debit: i64, credit: i64| json!({ "account": account, "kostenplaats": kostenplaats, "debit": debit, "credit": credit });
     let (date, lines) = match (query.state.as_str(), query.concept.as_str()) {
         ("balanced", _) | ("closed", _) => (
             if query.state == "closed" {
@@ -199,7 +199,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
     };
     let document =
         (query.document == "d1").then(|| json!({ "name": "bon-supermarkt.jpg", "date": "2026-10-04", "cents": 3495 }));
-    let split = |account: &str, commissie: &str, btw: &str, cents: i64| json!({ "account": account, "commissie": commissie, "btw": btw, "cents": cents });
+    let split = |account: &str, kostenplaats: &str, btw: &str, cents: i64| json!({ "account": account, "kostenplaats": kostenplaats, "activiteit": (kostenplaats == "Activiteitencommissie").then_some("Gala"), "btw": btw, "cents": cents });
     let lines_money = match (query.state.as_str(), query.correctie.as_str(), query.concept.as_str()) {
         ("split", _, _) => json!([
             split("4010", "Activiteitencommissie", "laag", 2245),
@@ -212,7 +212,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
         (_, "2026-0021", _) => json!([split("4300", "Algemeen", "hoog", 24500)]),
         (_, _, "c2") => json!([split("4010", "Algemeen", "laag", 3495)]),
         _ if query.document == "d1" => json!([split("4010", "Algemeen", "laag", 3495)]),
-        _ => json!([{ "account": "", "commissie": "Algemeen", "btw": "hoog", "cents": null }]),
+        _ => json!([{ "account": "", "kostenplaats": "Algemeen", "btw": "hoog", "cents": null }]),
     };
     let errors = if query.state == "closed" {
         json!({ "date": "boekjaarClosed" })
@@ -230,7 +230,8 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
                 { "number": "1000", "name": "Kas" },
                 { "number": "1101", "name": "Bank Almanakcommissie" },
             ]),
-            commissies => COMMISSIES,
+            kostenplaatsen => KOSTENPLAATSEN,
+            activiteiten => activiteiten(&variant),
             btw => query.btw != "nee",
             today => "2026-10-05",
             lines => lines_money,
@@ -244,7 +245,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
     )
 }
 
-/// A line of an account: date, entry, description, commissie, cents into the account, the other
+/// A line of an account: date, entry, description, kostenplaats, cents into the account, the other
 /// account of the entry, and whether a correction pairs it.
 type Line = (
     &'static str,
@@ -395,11 +396,11 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
     let lines: Vec<Value> = rows
         .into_iter()
         .filter(|row| !hide_corrected || !row.6)
-        .map(|(date, entry, description, commissie, cents, counter, corrected)| {
+        .map(|(date, entry, description, kostenplaats, cents, counter, corrected)| {
             saldo += cents;
             let (bij, af) = if cents >= 0 { (cents, 0) } else { (0, -cents) };
             json!({
-                "date": date, "entry": entry, "description": description, "commissie": commissie,
+                "date": date, "entry": entry, "description": description, "kostenplaats": kostenplaats,
                 "in": bij, "out": af, "saldo": saldo, "corrected": corrected, "counter": counter,
             })
         })
@@ -415,7 +416,7 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
             lines,
             "hideCorrected" => hide_corrected,
             boekjaren => BOEKJAREN,
-            commissies => COMMISSIES,
+            kostenplaatsen => KOSTENPLAATSEN,
         },
     )
 }

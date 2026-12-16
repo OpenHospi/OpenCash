@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! The reports: grootboek, saldibalans, balans, staat van baten en lasten, the commissies' budgets
+//! The reports: grootboek, saldibalans, balans, staat van baten en lasten, the kostenplaatsen' budgets
 //! and the btw figures, each beside last year's figures (docs/ARCHITECTURE.md 4.12).
 
 use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, render, shell};
+use super::{Variant, kostenplaatsen, render, shell};
 
 fn line(number: &str, name: &str, cents: i64, previous: i64) -> Value {
     json!({ "number": number, "name": name, "cents": cents, "previous": previous })
@@ -69,15 +69,13 @@ fn debiteuren(mut balance: Value) -> Value {
     balance
 }
 
-/// Shows one report of the boekjaar; every account line opens that account's page. A
-/// commissie-penningmeester and a commissielid see only their own commissie.
+/// Shows one report of the boekjaar; every account line opens that account's page.
 pub async fn show(
     Params(report): Params<String>,
     Query(query): Query<ReportQuery>,
     Query(variant): Query<Variant>,
 ) -> laravel::Result<Page> {
     let filter = (report == "saldibalans" && query.rekeningen == "debiteuren").then_some("debiteuren");
-    let own_commissie = matches!(variant.role.as_str(), "commissiePenningmeester" | "commissielid");
     let data = match report.as_str() {
         "grootboek" => json!({
             "groups": [
@@ -103,27 +101,7 @@ pub async fn show(
             "lastenTotal": { "budget": 365000, "cents": 347190 },
             "result": { "budget": 1135000, "cents": 1140310 },
         }),
-        "commissies" if own_commissie => json!({
-            "rows": [{ "commissie": "Almanakcommissie", "budget": 150000, "booked": 98000, "left": 52000, "percent": 65 }],
-            "lines": if variant.role == "commissiePenningmeester" {
-                json!([
-                    { "date": "2026-10-03", "description": "Drukwerk almanak", "cents": -25400 },
-                    { "date": "2026-09-12", "description": "Advertentie almanak", "cents": 15000 },
-                    { "date": "2026-09-04", "description": "Drukproef omslag", "cents": -87600 },
-                ])
-            } else {
-                Value::Null
-            },
-        }),
-        "commissies" => json!({
-            "rows": [
-                { "commissie": "Algemeen", "budget": 450000, "booked": 212350, "left": 237650, "percent": 47 },
-                { "commissie": "Almanakcommissie", "budget": 150000, "booked": 98000, "left": 52000, "percent": 65 },
-                { "commissie": "Activiteitencommissie", "budget": 80000, "booked": 91240, "left": -11240, "percent": 114 },
-                { "commissie": "Studiereiscommissie", "budget": 120000, "booked": 57500, "left": 62500, "percent": 48 },
-            ],
-            "total": { "budget": 800000, "booked": 459090, "left": 340910 },
-        }),
+        "kostenplaatsen" => kostenplaatsen::report(&variant),
         "btw" => json!({
             "periods": ["2026 K3", "2026 K4"],
             "rows": [

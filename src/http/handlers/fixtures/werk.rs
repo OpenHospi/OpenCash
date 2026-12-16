@@ -8,7 +8,7 @@ use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use super::{COMMISSIES, Variant, render, shell};
+use super::{KOSTENPLAATSEN, Variant, render, shell};
 
 /// Shows the inbox of documents without an entry, with a suggested bank line, and the archive of
 /// every document (docs/ARCHITECTURE.md 4.10).
@@ -26,9 +26,9 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
                   "suggestion": null },
             ]),
             archive => json!([
-                { "id": "d3", "name": "factuur-2026-118.pdf", "date": "2026-10-03", "cents": 25400, "counterparty": "Drukkerij Voorbeeld", "commissie": "Almanakcommissie", "entry": "2026-0025" },
-                { "id": "d4", "name": "afschrift-2026-10-02.xml", "date": "2026-10-02", "cents": null, "counterparty": "Bank", "commissie": null, "entry": "2026-0023" },
-                { "id": "d5", "name": "bon-busreis-gent.pdf", "date": "2026-09-28", "cents": 145000, "counterparty": "Touringcar Voorbeeld", "commissie": "Studiereiscommissie", "entry": "2026-0020" },
+                { "id": "d3", "name": "factuur-2026-118.pdf", "date": "2026-10-03", "cents": 25400, "counterparty": "Drukkerij Voorbeeld", "kostenplaats": "Almanakcommissie", "entry": "2026-0025" },
+                { "id": "d4", "name": "afschrift-2026-10-02.xml", "date": "2026-10-02", "cents": null, "counterparty": "Bank", "kostenplaats": null, "entry": "2026-0023" },
+                { "id": "d5", "name": "bon-busreis-gent.pdf", "date": "2026-09-28", "cents": 145000, "counterparty": "Touringcar Voorbeeld", "kostenplaats": "Reiscommissie", "entry": "2026-0020" },
             ]),
         },
     )
@@ -59,10 +59,10 @@ pub async fn vaste_activa(Query(variant): Query<Variant>) -> laravel::Result<Pag
             shell => shell(&variant),
             "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"),
             threshold => 45000,
-            commissies => COMMISSIES,
+            kostenplaatsen => KOSTENPLAATSEN,
             assets => json!([
-                { "name": "Tap-installatie", "purchased": "2024-09-15", "cost": 180000, "years": 5, "depreciated": 72000, "bookValue": 108000, "account": "0100 Inventaris", "commissie": "Algemeen" },
-                { "name": "Beamer", "purchased": "2025-02-01", "cost": 65000, "years": 3, "depreciated": 34306, "bookValue": 30694, "account": "0100 Inventaris", "commissie": "Activiteitencommissie" },
+                { "name": "Tap-installatie", "purchased": "2024-09-15", "cost": 180000, "years": 5, "depreciated": 72000, "bookValue": 108000, "account": "0100 Inventaris", "kostenplaats": "Algemeen" },
+                { "name": "Beamer", "purchased": "2025-02-01", "cost": 65000, "years": 3, "depreciated": 34306, "bookValue": 30694, "account": "0100 Inventaris", "kostenplaats": "Activiteitencommissie" },
             ]),
         },
     )

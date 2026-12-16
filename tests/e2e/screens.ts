@@ -7,7 +7,7 @@ export interface Screen {
     path: string;
 }
 
-const roles = ['bestuur', 'commissiePenningmeester', 'commissielid', 'declaratieIndiener', 'kascommissie'];
+const roles = ['bestuur', 'declaratieIndiener', 'kascommissie'];
 
 /** Every fixture screen with each state, role and banner the handlers know. */
 export const screens: Screen[] = [
@@ -37,6 +37,19 @@ export const screens: Screen[] = [
     { slug: 'nieuwe-boeking-gesplitst', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=split' },
     { slug: 'nieuwe-boeking-verschil', path: '/_fixtures/boekingen/nieuw?soort=uit&document=d1&state=verschil' },
     { slug: 'nieuwe-boeking-zonder-btw', path: '/_fixtures/boekingen/nieuw?soort=uit&btw=nee' },
+    {
+        slug: 'nieuwe-boeking-zonder-activiteiten',
+        path: '/_fixtures/boekingen/nieuw?soort=uit&state=split&activiteiten=uit',
+    },
+    { slug: 'nieuwe-boeking-memoriaal-activiteiten', path: '/_fixtures/boekingen/nieuw?soort=memoriaal&state=split' },
+    { slug: 'kostenplaats', path: '/_fixtures/kostenplaatsen/3' },
+    { slug: 'kostenplaats-activiteit', path: '/_fixtures/kostenplaatsen/5?activiteit=Borrel+november' },
+    { slug: 'kostenplaats-zonder-activiteit', path: '/_fixtures/kostenplaatsen/5?activiteit=zonder' },
+    { slug: 'kostenplaats-zonder-activiteiten', path: '/_fixtures/kostenplaatsen/3?activiteiten=uit' },
+    {
+        slug: 'rapport-kostenplaatsen-zonder-activiteiten',
+        path: '/_fixtures/rapporten/kostenplaatsen?activiteiten=uit',
+    },
     { slug: 'rekening', path: '/_fixtures/rekening' },
     { slug: 'rekening-bank', path: '/_fixtures/rekening?nummer=1100' },
     { slug: 'te-verwerken', path: '/_fixtures/te-verwerken' },
@@ -52,22 +65,18 @@ export const screens: Screen[] = [
     { slug: 'declaratie-goedgekeurd', path: '/_fixtures/declaraties/17' },
     { slug: 'declaratie-afgewezen', path: '/_fixtures/declaraties/12' },
     { slug: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
-    ...['grootboek', 'saldibalans', 'balans', 'resultaat', 'commissies', 'btw'].map((report) => ({
+    ...['grootboek', 'saldibalans', 'balans', 'resultaat', 'kostenplaatsen', 'btw'].map((report) => ({
         slug: `rapport-${report}`,
         path: `/_fixtures/rapporten/${report}`,
     })),
     { slug: 'rapport-saldibalans-debiteuren', path: '/_fixtures/rapporten/saldibalans?rekeningen=debiteuren' },
-    {
-        slug: 'rapport-commissies-commissiepenningmeester',
-        path: '/_fixtures/rapporten/commissies?role=commissiePenningmeester',
-    },
     { slug: 'beginbalans', path: '/_fixtures/beginbalans' },
     { slug: 'jaarafsluiting', path: '/_fixtures/jaarafsluiting' },
     ...[
         'vereniging',
         'gebruikers',
         'rekeningschema',
-        'commissies',
+        'kostenplaatsen',
         'boekjaren',
         'btw',
         'rekeningen',

@@ -20,12 +20,12 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { useMessages } from '@/lang';
 
-/** Names an enabled account as the server sends it; `commissie` is set when the account belongs to one. */
+/** Names an enabled account as the server sends it; `kostenplaats` is set when the account belongs to one. */
 export interface Account {
     value: number;
     number: string;
     name: string;
-    commissie?: string;
+    kostenplaats?: string;
     kind?: AccountKind;
 }
 
@@ -123,9 +123,9 @@ export function AccountSearch({
                                                 {account.number}
                                             </span>{' '}
                                             <span className="truncate">{account.name}</span>
-                                            {account.commissie && (
+                                            {account.kostenplaats && (
                                                 <Badge variant="outline" className="ml-auto">
-                                                    {account.commissie}
+                                                    {account.kostenplaats}
                                                 </Badge>
                                             )}
                                         </ComboboxItem>

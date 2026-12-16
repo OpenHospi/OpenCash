@@ -21,13 +21,10 @@ pub async fn vereniging(
             "link": "opencash.nl/v/sv-voorbeeld", "notices": "bestuur@example.org",
         }),
         "gebruikers" => json!({
-            "commissies": ["Almanakcommissie", "Activiteitencommissie", "Studiereiscommissie"],
             "people": [
                 { "name": "Sam de Penningmeester", "email": "penningmeester@example.org", "role": "penningmeester", "mayBook": true },
                 { "name": "Robin de Voorzitter", "email": "voorzitter@example.org", "role": "bestuur", "mayBook": false },
                 { "name": "Jip de Secretaris", "email": "secretaris@example.org", "role": "bestuur", "mayBook": true },
-                { "name": "Noor Jansen", "email": "noor@example.org", "role": "commissiePenningmeester", "commissie": "Almanakcommissie" },
-                { "name": "Lars de Boer", "email": "lars@example.org", "role": "commissielid", "commissie": "Activiteitencommissie" },
                 { "name": "Eva Visser", "email": "eva@example.org", "role": "declaratieIndiener" },
                 { "name": "Kim van de Kascommissie", "email": "kascommissie@example.org", "role": "kascommissie" },
             ],
@@ -39,13 +36,25 @@ pub async fn vereniging(
                 .collect();
             json!({ "accounts": accounts })
         }
-        "commissies" => json!({ "boekjaar": "2026-2027", "commissies": [
-            { "id": 1, "name": "Algemeen", "fixed": true, "active": true, "budget": 450000 },
-            { "id": 2, "name": "Almanakcommissie", "active": true, "budget": 150000 },
-            { "id": 3, "name": "Activiteitencommissie", "active": true, "budget": 80000 },
-            { "id": 4, "name": "Studiereiscommissie", "active": true, "budget": 120000 },
-            { "id": 5, "name": "Lustrumcommissie", "active": false, "budget": 0 },
-        ] }),
+        "kostenplaatsen" => json!({ "boekjaar": "2026-2027", "kostenplaatsen": [
+            { "id": 1, "name": "Algemeen", "fixed": true, "active": true, "commissie": false, "budget": 450000 },
+            { "id": 2, "name": "Almanakcommissie", "active": true, "commissie": true, "budget": 150000 },
+            { "id": 3, "name": "Activiteitencommissie", "active": true, "commissie": true, "budget": 80000 },
+            { "id": 4, "name": "Reiscommissie", "active": true, "commissie": true, "budget": 120000 },
+            { "id": 5, "name": "Borrel", "active": true, "commissie": false, "budget": 40000 },
+            { "id": 6, "name": "Bar", "active": true, "commissie": false, "budget": 30000 },
+            { "id": 7, "name": "Lustrumcommissie", "active": false, "commissie": true, "budget": 0 },
+        ], "activiteiten": {
+            "on": variant.activiteiten != "uit",
+            "list": [
+                { "id": 1, "kostenplaats": "Activiteitencommissie", "name": "Gala", "used": true },
+                { "id": 2, "kostenplaats": "Activiteitencommissie", "name": "Introweek", "used": true },
+                { "id": 3, "kostenplaats": "Activiteitencommissie", "name": "Kerstdiner", "used": false },
+                { "id": 4, "kostenplaats": "Reiscommissie", "name": "Studiereis", "used": true },
+                { "id": 5, "kostenplaats": "Borrel", "name": "Borrel november", "used": true },
+                { "id": 6, "kostenplaats": "Borrel", "name": "Borrel december", "used": true },
+            ],
+        } }),
         "boekjaren" => json!({ "boekjaren": [
             { "year": "2026-2027", "from": "2026-09-01", "to": "2027-08-31", "status": "open" },
             { "year": "2025-2026", "from": "2025-09-01", "to": "2026-08-31", "status": "afgesloten" },
@@ -53,9 +62,9 @@ pub async fn vereniging(
         ] }),
         "btw" => json!({ "liable": true, "period": "kwartaal" }),
         "rekeningen" => json!({ "accounts": [
-            { "name": "Bank", "iban": "NL91 ABNA 0417 1643 00", "ledger": "1100", "commissie": null, "statement": "2026-09-30" },
-            { "name": "Bank Almanakcommissie", "iban": "NL20 INGB 0001 2345 67", "ledger": "1101", "commissie": "Almanakcommissie", "statement": "2026-09-30" },
-            { "name": "Kas", "iban": null, "ledger": "1000", "commissie": null, "statement": null },
+            { "name": "Bank", "iban": "NL91 ABNA 0417 1643 00", "ledger": "1100", "kostenplaats": null, "statement": "2026-09-30" },
+            { "name": "Bank Almanakcommissie", "iban": "NL20 INGB 0001 2345 67", "ledger": "1101", "kostenplaats": "Almanakcommissie", "statement": "2026-09-30" },
+            { "name": "Kas", "iban": null, "ledger": "1000", "kostenplaats": null, "statement": null },
         ] }),
         "inloggen" => json!({
             "issuer": "https://login.example.org", "domains": [{ "name": "sv-voorbeeld.example.org", "verified": true }, { "name": "example.org", "verified": false }],
@@ -67,7 +76,6 @@ pub async fn vereniging(
                 "apiKey": if variant.state == "geen-sleutel" { Value::Null } else { json!({ "stored": "2026-09-02", "expires": "2027-09-02" }) },
                 "groups": [
                     { "group": "Bestuur 2026-2027", "role": "bestuur" },
-                    { "group": "Almanakcommissie", "role": "commissielid" },
                     { "group": "Kascommissie 2026", "role": "kascommissie" },
                 ],
             },

@@ -28,7 +28,7 @@ interface Line {
     counterparty: string;
     description: string;
     cents: number;
-    proposal: { account: string; commissie: string | null } | null;
+    proposal: { account: string; kostenplaats: string | null; activiteit: string | null } | null;
 }
 
 // The imported bank lines that wait for a booking, under each account's bank and ledger balance.
@@ -130,8 +130,12 @@ export default function TeVerwerken({ accounts, lines }: { accounts: BankAccount
                                     {line.proposal ? (
                                         <>
                                             <div>{line.proposal.account}</div>
-                                            {line.proposal.commissie && (
-                                                <div className="text-muted-foreground">{line.proposal.commissie}</div>
+                                            {line.proposal.kostenplaats && (
+                                                <div className="text-muted-foreground">
+                                                    {[line.proposal.kostenplaats, line.proposal.activiteit]
+                                                        .filter(Boolean)
+                                                        .join(' · ')}
+                                                </div>
                                             )}
                                         </>
                                     ) : (

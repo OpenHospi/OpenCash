@@ -87,3 +87,51 @@ test('the signup waits for the recovery codes to be kept', async ({ page, contex
     await expect(next).not.toHaveAttribute('aria-disabled', 'true');
     await expect(next).toHaveAttribute('href', '/_fixtures/aanmelden?stap=5');
 });
+
+test('a kostenplaats in the report opens to its activiteiten', async ({ page }) => {
+    await page.goto('/_fixtures/rapporten/kostenplaatsen');
+    const gala = page.getByRole('link', { name: 'Gala' });
+    await expect(gala).toBeHidden();
+    await page.getByRole('button', { name: 'Activiteiten van Activiteitencommissie' }).click();
+    await expect(page.getByRole('link', { name: 'Zonder activiteit' })).toBeVisible();
+    await gala.click();
+    await expect(page).toHaveURL(/kostenplaatsen\/3\?activiteit=Gala$/);
+    await expect(page.getByRole('heading', { name: 'Regels van Gala' })).toBeVisible();
+});
+
+test('the activiteit of a line follows its kostenplaats', async ({ page }) => {
+    await page.goto('/_fixtures/boekingen/nieuw?soort=uit&state=split');
+    const activiteit = page.getByRole('combobox', { name: 'Activiteit Regel 1' });
+    await expect(activiteit).toContainText('Gala');
+    await page.getByRole('combobox', { name: 'Kostenplaats Regel 1' }).click();
+    await page.getByRole('option', { name: 'Borrel', exact: true }).click();
+    await expect(activiteit).toContainText('Geen activiteit');
+    await activiteit.click();
+    await expect(page.getByRole('option', { name: 'Borrel november' })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Gala' })).toHaveCount(0);
+    await page.getByRole('option', { name: 'Nieuwe activiteit…' }).click();
+    await page.getByRole('dialog').getByLabel('Naam').fill('Borrel november');
+    await page.getByRole('button', { name: 'Toevoegen' }).click();
+    await expect(page.getByText('Deze kostenplaats heeft al een activiteit met die naam.')).toBeVisible();
+    await page.getByRole('dialog').getByLabel('Naam').fill('Borrel januari');
+    await page.getByRole('button', { name: 'Toevoegen' }).click();
+    await expect(activiteit).toContainText('Borrel januari');
+});
+
+test('without activiteiten the lines have no activiteit', async ({ page }) => {
+    await page.goto('/_fixtures/boekingen/nieuw?soort=uit&state=split&activiteiten=uit');
+    await expect(page.getByRole('combobox', { name: 'Kostenplaats Regel 1' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /Activiteit/ })).toHaveCount(0);
+});
+
+test('the penningmeester sets the account and kostenplaats when approving', async ({ page }) => {
+    await page.goto('/_fixtures/declaraties/19');
+    await page.getByRole('button', { name: 'Goedkeuren' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('combobox', { name: 'Categorie' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Activiteit' })).toBeVisible();
+    await page.goto('/_fixtures/declaraties');
+    await page.getByRole('button', { name: 'Nieuwe declaratie' }).click();
+    await expect(page.getByRole('dialog').getByRole('combobox')).toHaveCount(0);
+});

@@ -21,7 +21,7 @@ interface Asset {
     depreciated: number;
     bookValue: number;
     account: string;
-    commissie: string;
+    kostenplaats: string;
 }
 
 /** Lists the fixed assets with the depreciation and book value the server computed. */
@@ -106,7 +106,7 @@ export default function VasteActiva({
                                 <TableHead scope="row" className="font-normal whitespace-normal">
                                     {asset.name}
                                     <div className="text-xs text-muted-foreground">
-                                        {asset.account} · {asset.commissie}
+                                        {asset.account} · {asset.kostenplaats}
                                     </div>
                                 </TableHead>
                                 <TableCell className="hidden tabular-nums sm:table-cell">

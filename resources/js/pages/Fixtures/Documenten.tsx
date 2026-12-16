@@ -31,7 +31,7 @@ interface Archived {
     date: string;
     cents: number | null;
     counterparty: string;
-    commissie: string | null;
+    kostenplaats: string | null;
     entry: string;
 }
 
@@ -161,7 +161,7 @@ export default function Documenten({
                                         {d.counterparty}
                                     </TableHead>
                                     <TableHead scope="col" className="hidden lg:table-cell">
-                                        {t.common.commissie}
+                                        {t.common.kostenplaats}
                                     </TableHead>
                                     <TableHead scope="col" className="text-right">
                                         {t.common.amount}
@@ -176,7 +176,7 @@ export default function Documenten({
                                         <TableCell className="tabular-nums">{date(document.date)}</TableCell>
                                         <TableCell className="hidden md:table-cell">{document.counterparty}</TableCell>
                                         <TableCell className="hidden lg:table-cell">
-                                            {document.commissie ?? ''}
+                                            {document.kostenplaats ?? ''}
                                         </TableCell>
                                         <TableCell className="text-right tabular-nums">
                                             {document.cents === null ? '' : money(document.cents)}

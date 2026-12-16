@@ -42,6 +42,8 @@ export function FormDialog({ trigger, open, onOpenChange, title, line, submit, o
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
+                        // A dialog opened from a field of another form keeps its submit to itself.
+                        event.stopPropagation();
                         onSubmit?.();
                     }}
                     className="grid gap-6"

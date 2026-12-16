@@ -8,6 +8,7 @@
 pub mod boekingen;
 pub mod declaraties;
 pub mod instellingen;
+pub mod kostenplaatsen;
 pub mod publiek;
 pub mod rapporten;
 pub mod werk;
@@ -27,6 +28,9 @@ pub struct Variant {
     role: String,
     #[default]
     banner: String,
+    /// `uit` shows the vereniging with activiteiten off (docs/ARCHITECTURE.md 4.5).
+    #[default]
+    activiteiten: String,
 }
 
 fn render(component: &str, props: Props) -> laravel::Result<Page> {
@@ -43,8 +47,7 @@ fn reads_ledger(role: &str) -> bool {
 }
 
 /// The frame as each role sees it (docs/ARCHITECTURE.md 4.5): the penningmeester (the default),
-/// the bestuur, the commissie-penningmeester, the commissielid, the declaratie-indiener and the
-/// kascommissie, who reads everything and changes nothing.
+/// the bestuur, the declaratie-indiener and the kascommissie, who reads everything and changes nothing.
 fn shell(variant: &Variant) -> Value {
     let role = variant.role.as_str();
     let item = |href: &str, page: &str| json!({ "href": href, "page": page });
@@ -73,15 +76,11 @@ fn shell(variant: &Variant) -> Value {
         };
         items.push(documenten);
     }
-    if matches!(role, "commissiePenningmeester" | "commissielid") {
-        let href = format!("/_fixtures/rapporten/commissies?role={role}");
-        items.push(item(&href, "mijnCommissie"));
-    }
     let mut declaraties = Vec::new();
     if penningmeester {
         declaraties.push(json!({ "href": "/_fixtures/declaraties/beoordelen", "page": "beoordelen", "count": 3 }));
     }
-    // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur and the kascommissie see the register, the commissies do not.
+    // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur and the kascommissie see the register.
     if reads_ledger(role) {
         declaraties.push(item("/_fixtures/betalingen-aan-personen", "betalingenAanPersonen"));
     }
@@ -97,7 +96,7 @@ fn shell(variant: &Variant) -> Value {
             item("/_fixtures/rapporten/saldibalans", "saldibalans"),
             item("/_fixtures/rapporten/balans", "balans"),
             item("/_fixtures/rapporten/resultaat", "resultaat"),
-            item("/_fixtures/rapporten/commissies", "commissieRapport"),
+            item("/_fixtures/rapporten/kostenplaatsen", "kostenplaatsRapport"),
             item("/_fixtures/rapporten/btw", "btw"),
         ] }));
         items.push(item("/_fixtures/jaarafsluiting", "jaarafsluiting"));
@@ -111,8 +110,6 @@ fn shell(variant: &Variant) -> Value {
     }
     let (name, email) = match role {
         "bestuur" => ("Robin de Voorzitter", "voorzitter@example.org"),
-        "commissiePenningmeester" => ("Noor Jansen", "noor@example.org"),
-        "commissielid" => ("Lars de Boer", "lars@example.org"),
         "declaratieIndiener" => ("Eva Visser", "eva@example.org"),
         "kascommissie" => ("Kim van de Kascommissie", "kascommissie@example.org"),
         _ => ("Sam de Penningmeester", "penningmeester@example.org"),
@@ -170,7 +167,7 @@ fn chart() -> laravel::Result<Vec<DefaultAccount>> {
         .collect::<Result<_, _>>()?)
 }
 
-/// Lists the default chart's enabled accounts, numbered with `digits` digits, and one commissie's kas.
+/// Lists the default chart's enabled accounts, numbered with `digits` digits, and one kostenplaats's kas.
 fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
     let mut accounts: Vec<Value> = chart()?
         .into_iter()
@@ -189,19 +186,34 @@ fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
         "value": 1000,
         "number": format!("{:0<digits$}", "1010"),
         "name": "Kas Almanakcommissie",
-        "commissie": "Almanakcommissie",
+        "kostenplaats": "Almanakcommissie",
         "kind": "bezitting",
     }));
     accounts.sort_by(|a, b| a["number"].as_str().cmp(&b["number"].as_str()));
     Ok(accounts)
 }
 
-const COMMISSIES: [&str; 4] = [
+const KOSTENPLAATSEN: [&str; 6] = [
     "Algemeen",
     "Almanakcommissie",
     "Activiteitencommissie",
-    "Studiereiscommissie",
+    "Reiscommissie",
+    "Borrel",
+    "Bar",
 ];
+
+/// The activiteiten per kostenplaats, or null when the vereniging has them off.
+fn activiteiten(variant: &Variant) -> Value {
+    if variant.activiteiten == "uit" {
+        Value::Null
+    } else {
+        json!({
+            "Borrel": ["Borrel november", "Borrel december"],
+            "Activiteitencommissie": ["Gala", "Introweek"],
+            "Reiscommissie": ["Studiereis"],
+        })
+    }
+}
 
 /// Chooses the length of the account numbers: 4, 5 or 6 digits (docs/ARCHITECTURE.md 4.8).
 #[laravel::query]
@@ -223,33 +235,29 @@ pub async fn components(Query(query): Query<ComponentsQuery>, Query(variant): Qu
 
 /// Renders the home page as each role sees it (`?role=`): the penningmeester and the bestuur get
 /// the figures, the work waiting and the last entries; the kascommissie the saldibalans beside
-/// last year and the contributie against the members; a commissie its own budget; a
+/// last year and the contributie against the members; a
 /// declaratie-indiener only the own declaraties. `?state=empty` is a new vereniging.
 pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let empty = variant.state == "empty";
     let own_declaraties = json!({ "open": 1, "href": "/_fixtures/declaraties" });
-    let own_budget =
-        json!({ "commissie": "Almanakcommissie", "budget": 150000, "booked": 98000, "left": 52000, "percent": 65 });
     let view = match variant.role.as_str() {
         "kascommissie" => json!({
             "role": "kascommissie",
             "saldibalans": rapporten::saldibalans(),
             "contributie": { "members": 248, "fee": 5000, "expected": 1240000, "booked": 1250000 },
         }),
-        "commissiePenningmeester" => {
-            json!({ "role": "commissiePenningmeester", "budget": own_budget, "declaraties": own_declaraties })
-        }
-        "commissielid" => json!({ "role": "commissielid", "budget": own_budget, "declaraties": own_declaraties }),
         "declaratieIndiener" => json!({ "role": "declaratieIndiener", "declaraties": own_declaraties }),
         _ if empty => json!({
             "role": "ledger",
             "figures": { "money": 0, "result": 0, "receivable": 0, "budget": { "booked": 0, "total": 0, "percent": 0 } },
             "todo": [],
+            "commissies": [],
             "entries": [],
         }),
         _ => json!({
             "role": "ledger",
-            "figures": { "money": 1234567, "result": 1140310, "receivable": 45000, "budget": { "booked": 459090, "total": 800000, "percent": 57 } },
+            "figures": { "money": 1234567, "result": 1140310, "receivable": 45000, "budget": { "booked": 502590, "total": 870000, "percent": 57 } },
+            "commissies": kostenplaatsen::commissies(),
             "todo": if variant.role == "bestuur" { json!([]) } else { json!([
                 { "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 4 },
                 { "href": "/_fixtures/declaraties/beoordelen", "kind": "declaraties", "count": 3 },
@@ -257,10 +265,10 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 { "href": "/_fixtures/boekingen/concepten", "kind": "concepten", "count": 2 },
             ]) },
             "entries": [
-                { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "commissie": "Almanakcommissie", "cents": 25400 },
-                { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "commissie": "Algemeen", "cents": 312500 },
-                { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "commissie": "Algemeen", "cents": 18000 },
-                { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "commissie": "Studiereiscommissie", "cents": 145000 },
+                { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": "Almanakcommissie", "cents": 25400 },
+                { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": "Algemeen", "cents": 312500 },
+                { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": "Algemeen", "cents": 18000 },
+                { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": "Reiscommissie", "cents": 145000 },
             ],
         }),
     };

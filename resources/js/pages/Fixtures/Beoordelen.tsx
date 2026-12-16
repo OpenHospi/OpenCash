@@ -19,7 +19,6 @@ interface Declaratie {
     date: string;
     person: string;
     description: string;
-    commissie: string;
     cents: number;
     iban: string;
 }
@@ -57,9 +56,7 @@ export default function Beoordelen({ queue }: { queue: Declaratie[] }) {
                             >
                                 <ItemContent>
                                     <ItemTitle>{declaratie.description}</ItemTitle>
-                                    <ItemDescription>
-                                        {declaratie.person} · {declaratie.commissie}
-                                    </ItemDescription>
+                                    <ItemDescription>{declaratie.person}</ItemDescription>
                                 </ItemContent>
                                 <ItemActions className="tabular-nums">{format.money(declaratie.cents)}</ItemActions>
                             </Item>
@@ -81,7 +78,6 @@ export default function Beoordelen({ queue }: { queue: Declaratie[] }) {
                                 {[
                                     [t.declaraties.person, chosen.person],
                                     [t.common.date, format.date(chosen.date)],
-                                    [t.common.commissie, chosen.commissie],
                                     [t.common.amount, format.money(chosen.cents)],
                                     [t.declaraties.iban, chosen.iban],
                                 ].map(([term, value]) => (

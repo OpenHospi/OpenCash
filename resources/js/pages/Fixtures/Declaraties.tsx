@@ -5,14 +5,12 @@ import { Link } from '@inertiajs/react';
 import { PlusIcon } from 'lucide-react';
 
 import { AmountInput } from '@/components/AmountInput';
-import { DatePicker } from '@/components/DatePicker';
 import { type DeclaratieStatus, StatusBadge } from '@/components/declaratie-status';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 
@@ -21,14 +19,13 @@ interface Declaratie {
     href: string;
     date: string;
     description: string;
-    commissie: string;
     cents: number;
     status: DeclaratieStatus;
     reason?: string;
 }
 
 // The member's own declaraties, with the form to submit a new one.
-export default function Declaraties({ commissies, declaraties }: { commissies: string[]; declaraties: Declaratie[] }) {
+export default function Declaraties({ declaraties }: { declaraties: Declaratie[] }) {
     const t = useMessages();
     const format = useFormat();
 
@@ -46,34 +43,18 @@ export default function Declaraties({ commissies, declaraties }: { commissies: s
                     title={t.declaraties.new}
                     submit={t.declaraties.submit}
                 >
-                    <DatePicker name="date" label={t.common.date} />
+                    <Field>
+                        <FieldLabel htmlFor="declaratie-receipt">{t.declaraties.receipt}</FieldLabel>
+                        <Input id="declaratie-receipt" type="file" accept="image/*,.pdf" required />
+                    </Field>
+                    <AmountInput name="amount" label={t.common.amount} />
                     <Field>
                         <FieldLabel htmlFor="declaratie-description">{t.common.description}</FieldLabel>
                         <Input id="declaratie-description" required />
                     </Field>
-                    <AmountInput name="amount" label={t.common.amount} />
-                    <Field>
-                        <FieldLabel htmlFor="declaratie-commissie">{t.common.commissie}</FieldLabel>
-                        <Select items={commissies.map((value) => ({ value, label: value }))}>
-                            <SelectTrigger id="declaratie-commissie">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {commissies.map((value) => (
-                                    <SelectItem key={value} value={value}>
-                                        {value}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </Field>
                     <Field>
                         <FieldLabel htmlFor="declaratie-iban">{t.declaraties.iban}</FieldLabel>
                         <Input id="declaratie-iban" autoComplete="off" spellCheck={false} required />
-                    </Field>
-                    <Field>
-                        <FieldLabel htmlFor="declaratie-receipt">{t.declaraties.receipt}</FieldLabel>
-                        <Input id="declaratie-receipt" type="file" accept="image/*,.pdf" required />
                     </Field>
                 </FormDialog>
             }
@@ -85,9 +66,6 @@ export default function Declaraties({ commissies, declaraties }: { commissies: s
                         <TableRow>
                             <TableHead scope="col">{t.common.date}</TableHead>
                             <TableHead scope="col">{t.common.description}</TableHead>
-                            <TableHead scope="col" className="hidden md:table-cell">
-                                {t.common.commissie}
-                            </TableHead>
                             <TableHead scope="col" className="text-right">
                                 {t.common.amount}
                             </TableHead>
@@ -111,7 +89,6 @@ export default function Declaraties({ commissies, declaraties }: { commissies: s
                                             <div className="text-muted-foreground">{declaratie.reason}</div>
                                         )}
                                     </TableCell>
-                                    <TableCell className="hidden md:table-cell">{declaratie.commissie}</TableCell>
                                     <TableCell className="text-right tabular-nums">
                                         {format.money(declaratie.cents)}
                                     </TableCell>

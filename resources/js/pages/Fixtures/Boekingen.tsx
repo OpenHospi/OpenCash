@@ -34,7 +34,7 @@ interface Entry {
     number: string;
     date: string;
     description: string;
-    commissie: string | null;
+    kostenplaats: string | null;
     cents: number;
     corrects?: string;
     correctedBy?: string;
@@ -134,7 +134,7 @@ export default function Boekingen({ canBook, boekjaren, search, hideCorrected, e
                                     </TableHead>
                                     <TableHead scope="col">{t.common.description}</TableHead>
                                     <TableHead scope="col" className="hidden md:table-cell">
-                                        {t.common.commissie}
+                                        {t.common.kostenplaats}
                                     </TableHead>
                                     <TableHead scope="col" className="text-right">
                                         {t.common.amount}
@@ -190,7 +190,7 @@ export default function Boekingen({ canBook, boekjaren, search, hideCorrected, e
                                                 )}
                                             </TableCell>
                                             <TableCell className="hidden md:table-cell">
-                                                {entry.commissie ?? ''}
+                                                {entry.kostenplaats ?? ''}
                                             </TableCell>
                                             <TableCell className="text-right tabular-nums">
                                                 {format.money(entry.cents)}

@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Link } from '@inertiajs/react';
-import { CircleAlertIcon, XIcon } from 'lucide-react';
+import { ChevronRightIcon, CircleAlertIcon, XIcon } from 'lucide-react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
+import { type Activiteit, ActiviteitenTable } from '@/components/activiteiten-table';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Progress } from '@/components/ui/progress';
 import {
     Table,
@@ -40,8 +42,10 @@ interface Totals {
     budget: number;
     cents: number;
 }
-interface CommissieRow {
-    commissie: string;
+interface KostenplaatsRow {
+    kostenplaats: string;
+    href: string;
+    activiteiten: Activiteit[] | null;
     budget: number;
     booked: number;
     left: number;
@@ -78,11 +82,10 @@ type Report =
           data: { baten: Budgeted[]; batenTotal: Totals; lasten: Budgeted[]; lastenTotal: Totals; result: Totals };
       }
     | {
-          report: 'commissies';
+          report: 'kostenplaatsen';
           data: {
-              rows: CommissieRow[];
-              total?: { budget: number; booked: number; left: number };
-              lines?: { date: string; description: string; cents: number }[] | null;
+              rows: KostenplaatsRow[];
+              total: { budget: number; booked: number; left: number };
           };
       }
     | {
@@ -103,7 +106,7 @@ export default function Rapport(props: Props) {
         saldibalans: t.navigation.saldibalans,
         balans: t.navigation.balans,
         resultaat: t.navigation.resultaat,
-        commissies: t.navigation.commissieRapport,
+        kostenplaatsen: t.navigation.kostenplaatsRapport,
         btw: t.navigation.btw,
     };
 
@@ -322,107 +325,44 @@ function ReportBody(props: Props) {
                     </Card>
                 </div>
             );
-        case 'commissies':
+        case 'kostenplaatsen':
             return (
-                <div className="flex flex-col gap-6">
-                    <Card>
-                        <CardContent>
-                            <Table>
-                                <TableCaption className="sr-only">{t.begroting.caption(year)}</TableCaption>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>{t.common.commissie}</TableHead>
-                                        <TableHead className="text-right">{t.begroting.budget}</TableHead>
-                                        <TableHead className="text-right">{t.begroting.booked}</TableHead>
-                                        <TableHead className="text-right">{t.begroting.left}</TableHead>
-                                        <TableHead className="hidden w-48 md:table-cell">
-                                            <span className="sr-only">{t.common.status}</span>
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {props.data.rows.map((row) => (
-                                        <TableRow key={row.commissie}>
-                                            <TableHead scope="row" className="font-normal whitespace-normal">
-                                                {row.commissie}
-                                            </TableHead>
-                                            <TableCell className="text-right tabular-nums">
-                                                {money(row.budget)}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {money(row.booked)}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">{money(row.left)}</TableCell>
-                                            <TableCell className="hidden md:table-cell">
-                                                {row.percent > 100 ? (
-                                                    <Badge className="bg-brand-accent text-on-brand-accent">
-                                                        <CircleAlertIcon />
-                                                        {t.begroting.over}
-                                                    </Badge>
-                                                ) : (
-                                                    <div className="flex items-center gap-2">
-                                                        <Progress
-                                                            value={row.percent}
-                                                            aria-label={t.begroting.used(row.percent)}
-                                                            className="flex-1"
-                                                        />
-                                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                                            {row.percent}%
-                                                        </span>
-                                                    </div>
-                                                )}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                                {props.data.total && (
-                                    <TableFooter>
-                                        <TableRow>
-                                            <TableHead scope="row">{t.common.total}</TableHead>
-                                            <TableCell className="text-right tabular-nums">
-                                                {money(props.data.total.budget)}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {money(props.data.total.booked)}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {money(props.data.total.left)}
-                                            </TableCell>
-                                            <TableCell className="hidden md:table-cell" />
-                                        </TableRow>
-                                    </TableFooter>
-                                )}
-                            </Table>
-                        </CardContent>
-                    </Card>
-                    {props.data.lines && (
-                        <Card>
-                            <CardContent>
-                                <Table>
-                                    <TableCaption className="sr-only">{t.rapporten.ownLines}</TableCaption>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>{t.common.date}</TableHead>
-                                            <TableHead>{t.common.description}</TableHead>
-                                            <TableHead className="text-right">{t.common.amount}</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {props.data.lines.map((line) => (
-                                            <TableRow key={`${line.date}-${line.description}`}>
-                                                <TableCell className="tabular-nums">{line.date}</TableCell>
-                                                <TableCell>{line.description}</TableCell>
-                                                <TableCell className="text-right tabular-nums">
-                                                    {money(line.cents)}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </CardContent>
-                        </Card>
-                    )}
-                </div>
+                <Card>
+                    <CardContent>
+                        <Table>
+                            <TableCaption className="sr-only">{t.begroting.caption(year)}</TableCaption>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>{t.common.kostenplaats}</TableHead>
+                                    <TableHead className="text-right">{t.begroting.budget}</TableHead>
+                                    <TableHead className="text-right">{t.begroting.booked}</TableHead>
+                                    <TableHead className="text-right">{t.begroting.left}</TableHead>
+                                    <TableHead className="hidden w-48 md:table-cell">
+                                        <span className="sr-only">{t.common.status}</span>
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            {props.data.rows.map((row) => (
+                                <KostenplaatsRows key={row.kostenplaats} row={row} />
+                            ))}
+                            <TableFooter>
+                                <TableRow>
+                                    <TableHead scope="row">{t.common.total}</TableHead>
+                                    <TableCell className="text-right tabular-nums">
+                                        {money(props.data.total.budget)}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {money(props.data.total.booked)}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {money(props.data.total.left)}
+                                    </TableCell>
+                                    <TableCell className="hidden md:table-cell" />
+                                </TableRow>
+                            </TableFooter>
+                        </Table>
+                    </CardContent>
+                </Card>
             );
         case 'btw':
             return (
@@ -460,4 +400,67 @@ function ReportBody(props: Props) {
                 </Card>
             );
     }
+}
+
+/** One kostenplaats of the report, which opens to baten, lasten and saldo per activiteit. */
+function KostenplaatsRows({ row }: { row: KostenplaatsRow }) {
+    const t = useMessages();
+    const { money } = useFormat();
+
+    return (
+        <Collapsible render={<TableBody />}>
+            <TableRow>
+                <TableHead scope="row" className="font-normal whitespace-normal">
+                    <div className="flex items-center gap-1">
+                        {row.activiteiten ? (
+                            <CollapsibleTrigger
+                                render={
+                                    <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        aria-label={t.activiteiten.show(row.kostenplaats)}
+                                        className="group/trigger"
+                                    />
+                                }
+                            >
+                                <ChevronRightIcon className="transition-transform group-data-panel-open/trigger:rotate-90" />
+                            </CollapsibleTrigger>
+                        ) : (
+                            <span className="size-8 shrink-0" />
+                        )}
+                        <Link href={row.href} className="underline-offset-4 hover:underline">
+                            {row.kostenplaats}
+                        </Link>
+                    </div>
+                </TableHead>
+                <TableCell className="text-right tabular-nums">{money(row.budget)}</TableCell>
+                <TableCell className="text-right tabular-nums">{money(row.booked)}</TableCell>
+                <TableCell className="text-right tabular-nums">{money(row.left)}</TableCell>
+                <TableCell className="hidden md:table-cell">
+                    {row.percent > 100 ? (
+                        <Badge className="bg-brand-accent text-on-brand-accent">
+                            <CircleAlertIcon />
+                            {t.begroting.over}
+                        </Badge>
+                    ) : (
+                        <div className="flex items-center gap-2">
+                            <Progress
+                                value={row.percent}
+                                aria-label={t.begroting.used(row.percent)}
+                                className="flex-1"
+                            />
+                            <span className="text-xs text-muted-foreground tabular-nums">{row.percent}%</span>
+                        </div>
+                    )}
+                </TableCell>
+            </TableRow>
+            {row.activiteiten && (
+                <CollapsibleContent render={<TableRow />}>
+                    <TableCell colSpan={5} className="bg-muted/50 py-3 pl-11">
+                        <ActiviteitenTable kostenplaats={row.kostenplaats} activiteiten={row.activiteiten} />
+                    </TableCell>
+                </CollapsibleContent>
+            )}
+        </Collapsible>
+    );
 }

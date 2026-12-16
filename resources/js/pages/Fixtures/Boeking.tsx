@@ -36,7 +36,7 @@ interface Entry {
     correctedBy?: string;
     reverses?: string;
     reversedBy?: string;
-    lines: { number: string; name: string; commissie: string | null; debit: number; credit: number }[];
+    lines: { number: string; name: string; kostenplaats: string | null; debit: number; credit: number }[];
     document: string | null;
     total: number;
 }
@@ -125,7 +125,7 @@ export default function Boeking({ canBook, entry }: { canBook: boolean; entry: E
                                 <TableRow>
                                     <TableHead scope="col">{t.rapporten.account}</TableHead>
                                     <TableHead scope="col" className="hidden sm:table-cell">
-                                        {t.common.commissie}
+                                        {t.common.kostenplaats}
                                     </TableHead>
                                     <TableHead scope="col" className="text-right">
                                         <span className="inline-flex items-center gap-1">
@@ -157,7 +157,9 @@ export default function Boeking({ canBook, entry }: { canBook: boolean; entry: E
                                         <TableHead scope="row" className="font-normal whitespace-normal">
                                             <AccountLink number={line.number} name={line.name} />
                                         </TableHead>
-                                        <TableCell className="hidden sm:table-cell">{line.commissie ?? ''}</TableCell>
+                                        <TableCell className="hidden sm:table-cell">
+                                            {line.kostenplaats ?? ''}
+                                        </TableCell>
                                         <TableCell className="text-right tabular-nums">
                                             {line.debit ? money(line.debit) : ''}
                                         </TableCell>
