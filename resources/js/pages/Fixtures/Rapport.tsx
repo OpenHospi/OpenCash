@@ -160,7 +160,10 @@ function ReportBody(props: Props) {
             <TableBody>
                 {lines.map((line) => (
                     <TableRow key={line.number}>
-                        <TableHead scope="row" className="font-normal whitespace-normal">
+                        <TableHead
+                            scope="row"
+                            className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                        >
                             <AccountLink number={line.number} name={line.name} />
                         </TableHead>
                         <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
@@ -231,7 +234,10 @@ function ReportBody(props: Props) {
                                 <TableBody>
                                     {props.data.rows.map((row) => (
                                         <TableRow key={row.number}>
-                                            <TableHead scope="row" className="font-normal whitespace-normal">
+                                            <TableHead
+                                                scope="row"
+                                                className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                            >
                                                 <AccountLink number={row.number} name={row.name} />
                                             </TableHead>
                                             <TableCell className="hidden sm:table-cell">
@@ -379,11 +385,12 @@ function Btw({ tijdvak, sections, total, drill }: BtwData) {
                         <TableCaption className="sr-only">{r.caption(t.navigation.btw, tijdvak)}</TableCaption>
                         <TableHeader>
                             <TableRow>
-                                <TableHead scope="col" className="w-12">
+                                <TableHead scope="col" className="hidden w-12 sm:table-cell">
                                     {r.rubriek}
                                 </TableHead>
                                 <TableHead scope="col">
-                                    <span className="sr-only">{t.common.description}</span>
+                                    <span className="sm:hidden">{r.rubriek}</span>
+                                    <span className="sr-only max-sm:hidden">{t.common.description}</span>
                                 </TableHead>
                                 <TableHead scope="col" className="text-right">
                                     {r.base}
@@ -396,16 +403,22 @@ function Btw({ tijdvak, sections, total, drill }: BtwData) {
                         {sections.map(({ section, rows }) => (
                             <TableBody key={section}>
                                 <TableRow className="bg-muted/50 hover:bg-muted/50">
-                                    <TableHead scope="colgroup" colSpan={4} className="font-medium">
+                                    <TableHead scope="colgroup" colSpan={4} className="font-medium whitespace-normal">
                                         <span className="tabular-nums">{section}</span> {r.sections[section]}
                                     </TableHead>
                                 </TableRow>
                                 {rows.map((row) => (
                                     <TableRow key={row.rubriek}>
-                                        <TableCell className="text-muted-foreground tabular-nums">
+                                        <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
                                             {row.rubriek}
                                         </TableCell>
-                                        <TableHead scope="row" className="font-normal whitespace-normal">
+                                        <TableHead
+                                            scope="row"
+                                            className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                        >
+                                            <span className="text-muted-foreground tabular-nums sm:hidden">
+                                                {row.rubriek}{' '}
+                                            </span>
                                             {r.rubrieken[row.rubriek]}
                                         </TableHead>
                                         <TableCell className="text-right tabular-nums">
@@ -420,8 +433,10 @@ function Btw({ tijdvak, sections, total, drill }: BtwData) {
                         ))}
                         <TableFooter>
                             <TableRow>
-                                <TableCell />
-                                <TableHead scope="row">{r.totalBtw}</TableHead>
+                                <TableCell className="hidden sm:table-cell" />
+                                <TableHead scope="row" className="whitespace-normal">
+                                    {r.totalBtw}
+                                </TableHead>
                                 <TableCell />
                                 <TableCell className="text-right font-medium tabular-nums">
                                     {total === 0 ? '0' : money(total)}
@@ -463,7 +478,10 @@ function Btw({ tijdvak, sections, total, drill }: BtwData) {
                                 {drill.lines.map((line) => (
                                     <TableRow key={`${line.number}-${line.account}`}>
                                         <TableCell className="tabular-nums">{date(line.date)}</TableCell>
-                                        <TableHead scope="row" className="font-normal whitespace-normal">
+                                        <TableHead
+                                            scope="row"
+                                            className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                        >
                                             {line.description}
                                             <span className="block text-xs text-muted-foreground tabular-nums">
                                                 {line.number}

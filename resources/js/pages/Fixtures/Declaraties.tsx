@@ -70,7 +70,9 @@ export default function Declaraties({ declaraties }: { declaraties: Declaratie[]
                     <TableCaption className="sr-only">{t.declaraties.caption}</TableCaption>
                     <TableHeader className="bg-muted">
                         <TableRow>
-                            <TableHead scope="col">{t.common.date}</TableHead>
+                            <TableHead scope="col" className="hidden sm:table-cell">
+                                {t.common.date}
+                            </TableHead>
                             <TableHead scope="col">{t.common.description}</TableHead>
                             <TableHead scope="col" className="text-right">
                                 {t.common.amount}
@@ -82,7 +84,9 @@ export default function Declaraties({ declaraties }: { declaraties: Declaratie[]
                         {declaraties.map((declaratie) => {
                             return (
                                 <TableRow key={declaratie.id}>
-                                    <TableCell className="tabular-nums">{format.date(declaratie.date)}</TableCell>
+                                    <TableCell className="hidden tabular-nums sm:table-cell">
+                                        {format.date(declaratie.date)}
+                                    </TableCell>
                                     <TableCell className="whitespace-normal">
                                         <Link
                                             href={declaratie.href}
@@ -91,6 +95,9 @@ export default function Declaraties({ declaraties }: { declaraties: Declaratie[]
                                         >
                                             {declaratie.description}
                                         </Link>
+                                        <div className="text-muted-foreground tabular-nums sm:hidden">
+                                            {format.date(declaratie.date)}
+                                        </div>
                                         {declaratie.reason && (
                                             <div className="text-muted-foreground">{declaratie.reason}</div>
                                         )}

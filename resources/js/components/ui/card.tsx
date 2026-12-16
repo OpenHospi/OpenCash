@@ -57,7 +57,14 @@ function CardAction({ className, ...props }: React.ComponentProps<'div'>) {
 
 function CardContent({ className, ...props }: React.ComponentProps<'div'>) {
     return (
-        <div data-slot="card-content" className={cn('flex flex-col gap-3 px-(--card-spacing)', className)} {...props} />
+        <div
+            data-slot="card-content"
+            className={cn(
+                'flex flex-col gap-3 px-(--card-spacing) max-sm:has-[>[data-slot=table-container]]:px-0',
+                className,
+            )}
+            {...props}
+        />
     );
 }
 

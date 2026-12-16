@@ -16,8 +16,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useMessages } from '@/lang';
 
-/** The table cell of a row's ⋯ button: on a phone it stays at the right edge while the table scrolls. */
-export const rowActionsCell = 'w-12 max-sm:sticky max-sm:right-0 max-sm:bg-background';
+/** The table cell of a row's ⋯ button. */
+export const rowActionsCell = 'w-12';
 
 /** What a row action's dialog gets: its open state and where the focus returns on close. */
 export interface RowDialog {
