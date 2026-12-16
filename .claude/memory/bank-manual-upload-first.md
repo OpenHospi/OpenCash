@@ -1,6 +1,6 @@
 ---
 name: bank-manual-upload-first
-description: Bank data by manual statement upload from every bank that serves verenigingen, camt.053 for every bank and MT940 only for bunq; only the penningmeester imports, lines wait in a Te verwerken list; PSD2 is future work (owner 2026-12-14, 2026-12-15)
+description: Bank data by manual statement upload from every bank that serves verenigingen, camt.053 for every bank and MT940 only for bunq; only the penningmeester imports, lines wait in a Te verwerken list; PSD2 follows through Ponto Connect, paid by the vereniging (owner 2026-12-14, 2026-12-15, 2026-12-16)
 metadata:
   type: project
 ---
@@ -36,3 +36,5 @@ and a statement without an IBAN is refused with instructions.
 The owner supplies reusable code from elsewhere when it fits; never name or
 reference other private projects in this repository. Do not start PSD2 work.
 Related: [[integrations]], [[reference-repositories]].
+
+**PSD2 provider (owner, 2026-12-16):** Ponto Connect (Isabel NV). Each vereniging contracts with Ponto and pays Ponto itself; OpenCash pays nothing for the bank link and needs no DNB licence (`docs/research/psd2-providers.md`, `docs/research/ponto-integration.md`). The manual upload stays as the path that always works.
