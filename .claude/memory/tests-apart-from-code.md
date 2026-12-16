@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Rust tests live in `tests/it/<topic>.rs`, and `#[laravel::test]` always does.
 A private rule the public API cannot reach gets `src/<module>/tests.rs`, with

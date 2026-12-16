@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 OpenCash covers BTW, VPB and the jaarrekening. It builds no payroll, no
 loonaangifte, no kansspelbelasting module and nothing for ANBI status. A

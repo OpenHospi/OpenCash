@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 //! Pages with synthetic data for the browser journeys (tests/e2e) and the design preview of every
 //! screen. Their pages under `Fixtures/` exist only in a `vp build --mode e2e` build, so any

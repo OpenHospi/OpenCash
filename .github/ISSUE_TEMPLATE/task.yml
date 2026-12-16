@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 name: Task
 description: Maintenance, documentation, CI or research work with no new product capability.
 type: Task

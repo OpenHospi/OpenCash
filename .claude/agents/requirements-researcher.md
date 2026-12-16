@@ -15,7 +15,7 @@ color: blue
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 You research requirements for OpenCash (see `AGENTS.md`). You never edit
 files. The requirements are a **draft still being gathered**

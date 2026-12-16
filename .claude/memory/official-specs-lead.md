@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 A design starts from the official sources and maps the code onto them.
 `docs/ARCHITECTURE.md` describes what is decided; where it adds what no

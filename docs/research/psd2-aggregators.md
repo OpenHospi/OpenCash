@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # PSD2 account access for Dutch associations: aggregator comparison (draft)
 

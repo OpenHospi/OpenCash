@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # OpenCash: architectuur (concept v0)
 
@@ -426,7 +426,7 @@ Kan de vereniging de btw niet aftrekken, dan gaat de btw op de kosten mee in de 
 
 ## 6. Besluiten (eigenaar, 2026-12-14)
 
-- **Licentie:** AGPL-3.0-only, copyright OpenHospi. Een OSI-licentie mag verkoop niet verbieden; AGPL dwingt dat elke gehoste of aangepaste versie zijn bron publiceert. Bijdragen via een CLA, zodat dual licensing mogelijk blijft.
+- **Licentie:** MIT (eigenaar, 2026-12-16), copyright OpenHospi. Bijdragen komen binnen onder het Developer Certificate of Origin 1.1 (`DCO`): elke commit draagt een `Signed-off-by:`-regel.
 - **Inloggen:** eerst het e-mailadres, dan de OIDC-uitgever van de vereniging of een passkey; geen wachtwoorden, geen inlog per e-mail, geen SAML (4.4).
 - **Alleen verenigingen die in Nederland gevestigd zijn:** geen stichtingen, BV's of andere rechtsvormen. De boekhouding van een stichting werkt anders: er zijn geen leden en geen contributie. Doelgroep zijn vooral studie- en studentenverenigingen.
   - Gevolg voor de KvK-check: het gratis endpoint zegt alleen "Rechtspersoon" en kan een vereniging dus niet van een stichting of BV onderscheiden. Tot OpenKvK de rechtsvorm geeft, kijkt alleen de snelle route of de naam een andere rechtsvorm noemt (4.3); verder gaat de aanmelding naar de controle. Dat is in lijn met het eerdere besluit.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 import { Form, Link, router } from '@inertiajs/react';
 import { CopyIcon, MoreHorizontalIcon, NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';

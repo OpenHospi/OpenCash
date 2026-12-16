@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 The whole product is designed and its open questions decided now, across
 v0.1.0, v0.2.0 and v0.3.0. A milestone says when a screen is built, never

@@ -17,7 +17,7 @@ color: orange
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Consult your agent memory before you review: it holds the UI hazards
 confirmed here. After a review, save each newly confirmed pattern as one

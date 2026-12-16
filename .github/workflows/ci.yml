@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 
 # CI: every lane a change to main passes, and the one required check
 # (`conclusion`) that sums them up (no specification governs this: our own
@@ -16,8 +16,8 @@
 #   4. frontend: npm ci, `npm run check` (Vite Plus), `npm run types:check`
 #      and `npm run build`; e2e: the Playwright journeys with the axe scan.
 #   5. Supply chain: dependency review on a pull request; cargo-deny in 2.
-#   6. Pull-request guards: a Conventional Commits title, a linked issue and
-#      a changelog fragment. Each reads the pull request from the API when it
+#   6. Pull-request guards: a Conventional Commits title, a linked issue,
+#      a changelog fragment and a DCO sign-off on every commit. Each reads the pull request from the API when it
 #      runs; pr-guards.yml re-runs it when the title, the description or an
 #      escape label changes.
 name: CI
@@ -112,6 +112,7 @@ jobs:
         run: |
           bash scripts/checks/conflict-markers.sh --self-test
           bash scripts/checks/conflict-markers.sh
+          bash scripts/checks/dco.sh --self-test
       - name: The environment-file guard
         if: ${{ !cancelled() }}
         run: bash .claude/hooks/env_guard.sh --self-test
@@ -187,8 +188,8 @@ jobs:
       - name: clippy
         if: ${{ !cancelled() }}
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-      # Advisories (RustSec), yanked crates, licences against the AGPL-3.0
-      # compatible allowlist, bans and sources (deny.toml).
+      # Advisories (RustSec), yanked crates, licences against the
+      # permissive allowlist, bans and sources (deny.toml).
       - name: cargo-deny
         if: ${{ !cancelled() }}
         run: cargo deny --locked check
@@ -412,6 +413,29 @@ jobs:
   # The ruleset requires this job alone, so jobs can come and go without a
   # settings change. A skipped job (a guard in the merge queue) counts as a
   # pass; a failure or a cancel fails it.
+  # Every commit the pull request adds is signed off under the Developer
+  # Certificate of Origin (DCO). Bot commits are exempt; the script reads the
+  # commits from the merge base, so the full history is fetched.
+  dco:
+    name: dco
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Every commit carries its author's sign-off
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/checks/dco.sh "$BASE" "$HEAD"
+
   conclusion:
     name: conclusion
     needs:
@@ -424,6 +448,7 @@ jobs:
       - pr-title
       - linked-issue
       - changelog-guard
+      - dco
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

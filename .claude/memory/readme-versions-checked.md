@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 The README shows Rust, Node.js, Laravel for Rust, Inertia, React, TypeScript,
 Tailwind CSS, Vite Plus and PostgreSQL versions in its badges and stack

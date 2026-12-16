@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 #
 # Claude Code SessionStart hook: prints the open GitHub issue list (the
 # tracker, .claude/rules/issue-workflow.md) annotated with native issue

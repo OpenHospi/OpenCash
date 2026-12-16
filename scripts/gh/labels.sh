@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Cadasto B.V.
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0
+# SPDX-License-Identifier: MIT AND Apache-2.0
 # scripts/gh/labels.sh: sync the repository's labels to .github/labels.yml.
 #
 # .github/labels.yml is the single source of the taxonomy. This program

@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Post-quantum safety is a hard requirement: TLS 1.3 with the hybrid key
 exchange X25519MLKEM768 in transit, AES-256-GCM at rest, ML-DSA (FIPS 204)

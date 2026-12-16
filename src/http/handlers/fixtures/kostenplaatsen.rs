@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 //! The kostenplaatsen with their figures, subkostenplaatsen and lines, for the report, the Overzicht
 //! and each kostenplaats's own page (docs/ARCHITECTURE.md 4.5).

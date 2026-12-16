@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 The UI is built on shadcn/ui with Base UI as its primitive library
 (`components.json` style `base-vega`, the classic shadcn/ui look). The owner chose it on 2026-12-16 after

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Version-drift guard for the vendored specifications. docs/VERSIONS.md is
 # the single source of truth; every vendored byte under docs/specs/ is hashed
 # back against its row and its PROVENANCE.md. It runs offline. No

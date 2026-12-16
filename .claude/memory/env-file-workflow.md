@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 The deny rules in `.claude/settings.json` and `env_guard.sh` keep the local
 environment files out of every session, so secrets never enter one.

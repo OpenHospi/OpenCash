@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 `rust-toolchain.toml` pins the newest stable Rust and `Cargo.toml`
 `rust-version` is the toolchain minus one minor (1.100.1 and 1.99 at the

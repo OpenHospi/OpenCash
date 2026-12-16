@@ -6,7 +6,7 @@ argument-hint: "<what the migration does, e.g. create kostenplaats budgets>"
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # /db-migration
 

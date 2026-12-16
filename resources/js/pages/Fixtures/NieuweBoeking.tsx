@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, PlusIcon, Trash2Icon, Undo2Icon, UploadIcon } from 'lucide-react';

@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 #
 # REUSE Specification 3.3: https://reuse.software/spec-3.3/
 #
@@ -34,7 +34,7 @@ path = [
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
-SPDX-License-Identifier = "AGPL-3.0-only"
+SPDX-License-Identifier = "MIT"
 
 # The scaffold's files that take no header of their own: its TypeScript
 # configuration, its environment template and its ignore file.
@@ -42,28 +42,28 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 path = ["tsconfig.json", ".env.example", ".gitignore"]
 precedence = "closest"
 SPDX-FileCopyrightText = ["Laravel Holdings Inc.", "OpenHospi"]
-SPDX-License-Identifier = "AGPL-3.0-only AND MIT"
+SPDX-License-Identifier = "MIT"
 
 # Changelog fragments: their text moves into CHANGELOG.md, which has a header.
 [[annotations]]
 path = "changelog.d/*.md"
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
-SPDX-License-Identifier = "AGPL-3.0-only"
+SPDX-License-Identifier = "MIT"
 
 # Assistant instructions, skills and editor project files of the repository.
 [[annotations]]
 path = ["CLAUDE.md", "AGENTS.md", ".claude/**", ".agents/**", ".idea/**"]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
-SPDX-License-Identifier = "AGPL-3.0-only"
+SPDX-License-Identifier = "MIT"
 
 # The favicons and the e-mail logo scripts/brand/favicons.sh renders from assets/brand/.
 [[annotations]]
 path = ["public/favicon.ico", "public/apple-touch-icon.png", "public/mail/opencash-lockup.png"]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
-SPDX-License-Identifier = "AGPL-3.0-only"
+SPDX-License-Identifier = "MIT"
 
 # shadcn/ui components and hooks, written by `npx shadcn add` and rewritten by
 # it on an update; OpenHospi changes only the brand, the translations and
@@ -72,7 +72,15 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 path = ["resources/js/components/ui/**", "resources/js/hooks/use-mobile.ts", "resources/js/hooks/use-highlighted-code.ts", "resources/js/lib/highlighter.tsx", "components.json"]
 precedence = "closest"
 SPDX-FileCopyrightText = ["shadcn", "OpenHospi"]
-SPDX-License-Identifier = "AGPL-3.0-only AND MIT"
+SPDX-License-Identifier = "MIT"
+
+# The Developer Certificate of Origin 1.1, verbatim from
+# https://developercertificate.org; its own notice permits verbatim copies only.
+[[annotations]]
+path = "DCO"
+precedence = "override"
+SPDX-FileCopyrightText = "2004, 2006 The Linux Foundation and its contributors"
+SPDX-License-Identifier = "LicenseRef-Verbatim-Copies-Only"
 
 # ---- Vendored third-party material (docs/specs/) ---------------------------
 # Each tree keeps its upstream terms, which its PROVENANCE.md quotes. A
@@ -83,7 +91,7 @@ SPDX-License-Identifier = "AGPL-3.0-only AND MIT"
 path = "docs/specs/*/PROVENANCE.md"
 precedence = "override"
 SPDX-FileCopyrightText = "OpenHospi"
-SPDX-License-Identifier = "AGPL-3.0-only"
+SPDX-License-Identifier = "MIT"
 
 [[annotations]]
 path = "docs/specs/rfc/*.txt"
@@ -177,4 +185,4 @@ path = [
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "OpenHospi"
-SPDX-License-Identifier = "AGPL-3.0-only"
+SPDX-License-Identifier = "MIT"

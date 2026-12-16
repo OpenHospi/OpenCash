@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 name: Wrong bookkeeping or tax rule
 description: OpenCash applies a rule of the law or the Belastingdienst differently from the source.
 type: Bug

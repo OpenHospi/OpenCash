@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 The aspirant-penningmeester (English "treasurer-elect") reads everything the
 penningmeester reads: all bookkeeping, documents, reports and declaraties of

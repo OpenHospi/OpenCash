@@ -1,10 +1,8 @@
 OpenCash
 Copyright OpenHospi
 
-Licensed under the GNU Affero General Public License, version 3 only
-(AGPL-3.0-only); see the LICENSE file. Contributions are accepted under the
-OpenCash Contributor License Agreement (CLA.md), which lets OpenHospi also
-offer OpenCash under other terms.
+Licensed under the MIT License (MIT); see the LICENSE file. Contributions are
+accepted under the Developer Certificate of Origin 1.1 (the DCO file).
 
 This product includes software from the following projects.
 
@@ -13,8 +11,8 @@ Laravel for Rust application skeleton
   CLI 0.5.5), and the files it generated, as adapted here, keep its notice:
   Copyright (c) Laravel Holdings Inc.
   Licensed under the MIT License; see LICENSES/MIT.txt.
-  Files derived from it carry the licence expression "AGPL-3.0-only AND MIT"
-  in their SPDX header and name Laravel Holdings Inc. as a copyright holder.
+  Files derived from it carry the licence expression "MIT" in their SPDX
+  header and name Laravel Holdings Inc. as a copyright holder.
 
 Repository tooling adapted from Cadasto B.V.
   The pull-request guards, the GitHub helpers and the changelog tooling
@@ -24,7 +22,7 @@ Repository tooling adapted from Cadasto B.V.
   License, Version 2.0; see LICENSES/Apache-2.0.txt.
   Copyright Cadasto B.V.
   Files derived from them carry the licence expression
-  "AGPL-3.0-only AND Apache-2.0" in their SPDX header and name Cadasto B.V.
+  "MIT AND Apache-2.0" in their SPDX header and name Cadasto B.V.
   as a copyright holder.
 
 The vendored specifications and documentation under docs/specs/ keep their

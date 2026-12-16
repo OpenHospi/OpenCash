@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # Governance
 
@@ -14,10 +14,9 @@ of its own work and the licensor of the project.
 
 ## Licensing
 
-OpenCash is published under AGPL-3.0-only. Contributors sign the
-[Contributor License Agreement](CLA.md), which lets OpenHospi also offer
-OpenCash under other terms; in return, every version that includes a
-contribution stays available under the AGPL or another OSI-approved licence.
+OpenCash is published under the MIT License. Contributors keep the
+copyright in their work and sign off every commit under the
+[Developer Certificate of Origin](DCO).
 
 ## Where decisions are recorded
 

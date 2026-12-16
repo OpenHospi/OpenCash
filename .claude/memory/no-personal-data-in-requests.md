@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Every external call (a registry, a specification site, an API, an MCP
 server) uses a neutral User-Agent such as `opencash-check` and carries no

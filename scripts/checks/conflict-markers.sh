@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Cadasto B.V.
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0
+# SPDX-License-Identifier: MIT AND Apache-2.0
 # Conflict-marker guard: no tracked text file holds a line git writes for an
 # unresolved merge conflict, `<<<<<<<`, `=======` or `>>>>>>>` at the start
 # of a line, alone or before a space. No specification governs this:

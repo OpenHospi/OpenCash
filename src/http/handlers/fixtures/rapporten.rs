@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 //! The reports: grootboek, saldibalans, balans, staat van baten en lasten, the kostenplaatsen' budgets
 //! the btw figures, each beside last year's figures, and the reserves (docs/ARCHITECTURE.md 4.12).

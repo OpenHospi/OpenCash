@@ -20,7 +20,7 @@ color: red
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Consult your agent memory first: it holds the hazards confirmed in earlier
 reviews here. After a review, save each newly confirmed pattern as one line
@@ -96,7 +96,7 @@ Review priority (report in this order):
    no `dangerouslySetInnerHTML`, CSV export cells neutralised against
    formula injection, uploads parsed and size-capped, never executed.
 10. **Supply chain (ASVS V15).** New crates and packages vetted and pinned,
-    licences compatible with AGPL-3.0-only, `uses:` pinned to SHAs, no
+    permissive licences only (`deny.toml`), `uses:` pinned to SHAs, no
     secrets in workflows.
 
 For each finding give the severity (blocker, should-fix, nit), file:line,

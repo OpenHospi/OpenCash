@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 #
 # Claude Code PreToolUse hook (matcher: Bash). Blocks destructive commands:
 #   - a recursive forced delete outside /tmp
@@ -95,7 +95,7 @@ if grep -qE 'git[[:space:]]+push[^;|&]*(--force([^-]|$)|--force-with-lease|[[:sp
 fi
 
 if grep -qE '(^|[;&|[:space:]])(git[[:space:]]+rm|rm)[^;|&]*(LICENSE|CLAUDE\.md|AGENTS\.md)([[:space:]]|$|["'"'"';&|])' <<<"$cmd"; then
-  block "LICENSE (AGPL-3.0-only), CLAUDE.md and AGENTS.md (the working discipline) are never deleted."
+  block "LICENSE (MIT), CLAUDE.md and AGENTS.md (the working discipline) are never deleted."
 fi
 
 if grep -qiE '(^|[;&|[:space:]])dropdb[[:space:]]|drop[[:space:]]+(database|schema)[[:space:]]|(docker|podman)([[:space:]]+|-)compose[^;|&]*[[:space:]]down[^;|&]*([[:space:]]-v([[:space:]]|$)|--volumes)|(docker|podman)[[:space:]]+volume[[:space:]]+(rm|prune)' <<<"$cmd"; then

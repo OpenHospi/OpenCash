@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 `laravel-rust` is in beta (0.x): a minor release may break the API. The owner
 accepts the beta for OpenCash, with no rules beyond the ordinary ones for a

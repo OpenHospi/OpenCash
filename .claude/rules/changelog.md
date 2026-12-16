@@ -8,7 +8,7 @@ paths:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # Changelog discipline (Keep a Changelog 1.1.0)
 

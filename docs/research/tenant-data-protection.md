@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # Tenant data protection: zero-knowledge or isolated envelope encryption (decision document)
 
@@ -138,7 +138,7 @@ the limit:
 - **Reproducible builds plus signed deploys:** the binary is built in CI with
   a pinned toolchain (`rust-toolchain.toml`), signed (for example Sigstore
   `cosign`) with SLSA build provenance, and the host only runs a signed
-  digest. Because OpenCash is AGPL, anyone can rebuild and compare digests.
+  digest. Because OpenCash is open source, anyone can rebuild and compare digests.
   Without a TEE there is no remote attestation, so customers cannot verify
   which digest actually runs; they trust the published process
   ([reproducible-builds.org](https://reproducible-builds.org/),
@@ -302,7 +302,7 @@ OpenCash runs its own.
 
 | Option | What it is | Admin without decrypt rights | PQ status | Fit |
 |---|---|---|---|---|
-| **OpenBao** (Linux Foundation fork of Vault, MPL-2.0) | Self-hosted on one separate Hetzner server (owner, 2026-12-15), Transit engine for wrap/unwrap | Policies deny `transit/decrypt` to operators; Shamir or HSM seal; quorum for root | v2.7.3 (2026-11-19): ML-DSA in Transit and PKI, PQ TLS listeners with `tls_key_exchange_preferences` including `X25519MLKEM768` ([OpenBao CHANGELOG](https://github.com/openbao/openbao/blob/main/CHANGELOG.md)). ML-KEM in Transit: the PQC roadmap says Transit "needs ML-KEM" ([OpenBao PQC RFC](https://openbao.org/community/rfcs/pqc/)); InfoQ reports ML-KEM in Transit in 2.7 ([InfoQ, 2026-11-06](https://infoq.com/news/2026/11/vault-fork-openbao-27)) but the changelog does not list it **(conflicting, treat as absent)** | **Recommended.** Licence fits an AGPL project; PKCS#11 seal available as a KMS plugin from 2.6.0 ([OpenBao PKCS#11 seal](https://openbao.org/docs/configuration/seal/pkcs11/)) |
+| **OpenBao** (Linux Foundation fork of Vault, MPL-2.0) | Self-hosted on one separate Hetzner server (owner, 2026-12-15), Transit engine for wrap/unwrap | Policies deny `transit/decrypt` to operators; Shamir or HSM seal; quorum for root | v2.7.3 (2026-11-19): ML-DSA in Transit and PKI, PQ TLS listeners with `tls_key_exchange_preferences` including `X25519MLKEM768` ([OpenBao CHANGELOG](https://github.com/openbao/openbao/blob/main/CHANGELOG.md)). ML-KEM in Transit: the PQC roadmap says Transit "needs ML-KEM" ([OpenBao PQC RFC](https://openbao.org/community/rfcs/pqc/)); InfoQ reports ML-KEM in Transit in 2.7 ([InfoQ, 2026-11-06](https://infoq.com/news/2026/11/vault-fork-openbao-27)) but the changelog does not list it **(conflicting, treat as absent)** | **Recommended.** Licence fits an MIT project; PKCS#11 seal available as a KMS plugin from 2.6.0 ([OpenBao PKCS#11 seal](https://openbao.org/docs/configuration/seal/pkcs11/)) |
 | HashiCorp Vault | Same model | Same | Community v2.2.2 (latest tag on 2026-12-14). Transit ML-DSA (experimental in Enterprise 1.19), SLH-DSA in 1.20.1 ([HashiCorp blog](https://www.hashicorp.com/blog/nist-s-post-quantum-cryptography-standards-our-plans)) | Business Source License since 2023; HSM seal is Enterprise-only. No advantage here. |
 | Network HSM: Nitrokey NetHSM | Open-source HSM made in Germany | HSM roles separate admin from operator | ML-KEM/ML-DSA "via software updates" later, no version or date ([Nitrokey NetHSM](https://www.nitrokey.com/node/414)) **(not shipped as far as found)** | Good as OpenBao seal backend later; needs colocation or a host with the device. |
 | YubiHSM 2 | USB HSM | Same | No PQ found; Yubico's PQC beta is for YubiKey, not YubiHSM ([Yubico PQC beta](https://www.yubico.com/pqc-beta-program)) | Cheap seal backend; USB in a rented server is awkward. |

@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 A `vX.Y.Z` release is cut only when the milestone titled exactly as the tag
 holds no open issue or pull request, and that milestone is closed once the

@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 A kostenplaats is a cost centre (a dimension) in the tenant's one ledger,
 not a separate administration, so the annual accounts stay one whole. Each

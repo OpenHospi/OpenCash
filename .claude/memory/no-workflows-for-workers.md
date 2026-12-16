@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Start every worker with the `Agent` tool (`model: 'opus'`, in the
 background). Never fan workers out through the `Workflow` tool.

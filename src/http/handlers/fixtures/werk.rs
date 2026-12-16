@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 //! The work around the books: documents, the kas, fixed assets, payments to people, the
 //! beginbalans and the year end.

@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 
 # CodeQL code scanning with the security-extended suite: `actions` checks the
 # workflows, `rust` the server, `javascript-typescript` the Inertia frontend.

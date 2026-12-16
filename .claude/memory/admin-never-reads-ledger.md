@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 The platform admin dashboard shows metadata only (usage, status). It must never be able to read a tenant's bookkeeping: it is a
 separate role with its own database user without rights on ledger tables,

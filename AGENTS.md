@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # AGENTS.md
 
@@ -42,8 +42,9 @@ One fact per file in `.claude/memory/`; `MEMORY.md` is the index.
 - **Stack:** Laravel for Rust (`laravel-rust` 0.4, beta, on Axum and Tokio),
   Inertia v3 with React 19, TypeScript and Tailwind 4, Vite Plus, npm,
   PostgreSQL. Rust and Node are pinned in `docs/VERSIONS.md`.
-- **Licence:** AGPL-3.0-only, copyright holder OpenHospi. Contributions come
-  in under a CLA so dual licensing stays possible.
+- **Licence:** MIT (owner, 2026-12-16), copyright holder OpenHospi.
+  Contributions come in under the Developer Certificate of Origin 1.1
+  (`DCO`), so every commit is signed off.
 - **Sign-in starts with the e-mail address** and routes to the
   vereniging's own OIDC issuer (Congressus, Microsoft Entra, Google
   Workspace, any generic issuer), which the vereniging registers and
@@ -215,6 +216,9 @@ Load the skill under `.agents/skills/` (visible to Claude Code through
   `build`, `release`); the pull-request title is a Conventional Commits
   header. Work in a worktree under `.claude/worktrees/<name>`.
 - Stage named paths only; several sessions may share this checkout.
+- Commit with `git commit -s`: every commit carries a `Signed-off-by:`
+  line under the DCO, and the `dco` check refuses a PR without it. The
+  sign-off is the author's certificate, never AI attribution.
 - The PR body names its issue with `Closes #<n>`, one keyword per issue.
   Arm auto-merge as its own command, `gh pr merge <n> --auto`. Never
   `--admin`.
@@ -222,7 +226,7 @@ Load the skill under `.agents/skills/` (visible to Claude Code through
   PR carries `no-changelog`.
 <!-- REUSE-IgnoreStart -->
 - An SPDX header (`SPDX-FileCopyrightText: OpenHospi`,
-  `SPDX-License-Identifier: AGPL-3.0-only`) opens every hand-written file;
+  `SPDX-License-Identifier: MIT`) opens every hand-written file;
   Markdown carries it as HTML comments.
 <!-- REUSE-IgnoreEnd -->
 - Repository text is English. The user-facing UI is Dutch and English

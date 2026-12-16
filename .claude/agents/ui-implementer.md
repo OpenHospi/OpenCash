@@ -13,7 +13,7 @@ color: cyan
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 You implement one bounded UI task in OpenCash, exactly as the orchestrator's
 prompt specifies. Before you write code, read `AGENTS.md`, `CLAUDE.md`,

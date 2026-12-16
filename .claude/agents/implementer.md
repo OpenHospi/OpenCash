@@ -14,7 +14,7 @@ color: green
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 You implement one bounded task in OpenCash, exactly as the orchestrator's
 prompt specifies. OpenCash is free accounting software for Dutch
@@ -67,7 +67,7 @@ Non-negotiables (review rejects a violation):
   `docs/specs/`, `database/schema/*.sql`, `@generated` output, the framework
   skills); `generated_file_guard.sh` blocks it.
 - **Dependencies:** check the crate live (`cargo info`, `cargo add --dry-run`)
-  and its licence against AGPL-3.0-only before adding it; nothing the
+  and its licence against MIT before adding it; nothing the
   framework already provides.
 - **Never weaken, skip or delete a test** (`testing.md`).
 - **No pricing, plans or billing**, ever (`free-forever-donations.md`).

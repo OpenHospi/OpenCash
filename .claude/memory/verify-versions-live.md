@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Before adding a dependency or naming a version, check the live source
 (`cargo info`, `cargo add --dry-run`, `npm view`, the official docs); never

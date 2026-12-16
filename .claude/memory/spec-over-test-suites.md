@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 A third-party test set (a provider's sandbox fixtures, a taxonomy's sample
 instances, another package's output) is a signal, never the oracle. A

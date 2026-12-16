@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Remove a worktree under `.claude/worktrees/` and its local branch as soon as
 the PR carrying its work merges, and `git fetch --prune`.

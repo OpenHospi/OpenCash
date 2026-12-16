@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Every issue, comment, PR body and page reads like a person wrote it for a
 colleague. The banned lists in `.claude/rules/writing-style.md` apply

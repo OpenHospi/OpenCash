@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 OpenCash is **not** zero-knowledge. Each vereniging gets its own AES-256 data
 keys (envelope encryption), wrapped by OpenBao on a separate Hetzner host. The

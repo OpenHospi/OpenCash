@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 import { Form, usePage } from '@inertiajs/react';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from 'lucide-react';

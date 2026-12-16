@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 #
 # zizmor configuration (https://docs.zizmor.sh/configuration/). Every audit
 # runs at its default; an ignore names the workflow and why.

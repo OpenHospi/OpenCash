@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Cadasto B.V.
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0
+# SPDX-License-Identifier: MIT AND Apache-2.0
 # The pull-request title guard: the title is a Conventional Commits 1.0.0
 # header, because the merge queue squashes a pull request into one commit and
 # that commit takes the title as its subject.

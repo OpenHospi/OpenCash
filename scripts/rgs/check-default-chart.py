@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 """Checks default-chart.csv against the RGS 3.9 workbook.
 
 Usage: python3 -I scripts/rgs/check-default-chart.py <Definitieve_versie_RGS_3.9.xlsx> docs/research/default-chart-of-accounts.csv

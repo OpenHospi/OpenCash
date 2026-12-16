@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 <div align="center">
 
@@ -22,14 +22,13 @@
 **Project**<br>
 [![CI](https://img.shields.io/github/actions/workflow/status/OpenHospi/OpenCash/ci.yml?branch=main&logo=githubactions&logoColor=white&label=CI)](https://github.com/OpenHospi/OpenCash/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/OpenHospi/OpenCash/codeql.yml?branch=main&logo=github&label=CodeQL)](https://github.com/OpenHospi/OpenCash/actions/workflows/codeql.yml)
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTEyIDN2MThNNyAyMWgxME00IDdoMTZNNCA3TDEgMTRhMyAzIDAgMCAwIDYgMFpNMjAgN2wtMyA3YTMgMyAwIDAgMCA2IDBaIi8%2BPC9zdmc%2B)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTEyIDN2MThNNyAyMWgxME00IDdoMTZNNCA3TDEgMTRhMyAzIDAgMCAwIDYgMFpNMjAgN2wtMyA3YTMgMyAwIDAgMCA2IDBaIi8%2BPC9zdmc%2B)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/OpenHospi/OpenCash?logo=github&label=last%20commit)](https://github.com/OpenHospi/OpenCash/commits/main)
 [![Open issues](https://img.shields.io/github/issues/OpenHospi/OpenCash?logo=github&label=issues)](https://github.com/OpenHospi/OpenCash/issues)
 
 **Quality and security**<br>
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/OpenHospi/OpenCash?label=openssf%20scorecard&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZD0iTTEyIDJsOCAzdjZjMCA1LTMuNSA5LjUtOCAxMS00LjUtMS41LTgtNi04LTExVjVaTTguNSAxMmwyLjUgMi41IDQuNS01Ii8%2BPC9zdmc%2B)](https://scorecard.dev/viewer/?uri=github.com/OpenHospi/OpenCash)
 [![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-green)](REUSE.toml)
-[![CLA assistant](https://cla-assistant.io/readme/badge/OpenHospi/OpenCash)](https://cla-assistant.io/OpenHospi/OpenCash)
 [![Security policy](https://img.shields.io/badge/security-policy-brightgreen?logo=github)](SECURITY.md)
 
 <sub>Self-tested and self-assessed; none is a certification.</sub><br>
@@ -71,7 +70,7 @@ give the statements the general meeting (ALV) approves.
 
 OpenCash is **free, forever**. There are no subscriptions and no paid
 tiers, now or later; the project is financed by donations
-([Support OpenCash](#support-opencash)). It is open source under the AGPL,
+([Support OpenCash](#support-opencash)). It is open source under the MIT License,
 and it will be hosted in the EU, at Hetzner, as
 [opencash.nl](https://opencash.nl).
 
@@ -208,9 +207,8 @@ Never open a public issue for one.
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md): every
-change starts from an issue, and every contributor signs the
-[Contributor License Agreement](CLA.md) before their first pull request is
-merged. Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+change starts from an issue, and every commit carries a `Signed-off-by:`
+line under the [Developer Certificate of Origin](DCO) (`git commit -s`). Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Support OpenCash
 
@@ -220,8 +218,8 @@ page once it exists.
 
 ## Licence
 
-OpenCash is licensed under the GNU Affero General Public License, version 3
-only ([LICENSE](LICENSE), `AGPL-3.0-only`). Copyright OpenHospi.
+OpenCash is licensed under the MIT License ([LICENSE](LICENSE), `MIT`).
+Copyright OpenHospi.
 
 The application was generated from the Laravel for Rust skeleton, MIT,
 Copyright (c) Laravel Holdings Inc.; [NOTICE](NOTICE) carries its notice and

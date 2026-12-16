@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # The licence-header guard (no specification governs it: our own design).
 # Every hand-written first-party file carries an SPDX header in its first ten
 # lines: `SPDX-FileCopyrightText: OpenHospi` and an `SPDX-License-Identifier`
 # whose expression is one of
 #
-#   AGPL-3.0-only                 OpenHospi's own work;
-#   AGPL-3.0-only AND MIT         a file of the Laravel for Rust skeleton
-#                                 (Laravel Holdings Inc.) adapted here;
-#   AGPL-3.0-only AND Apache-2.0  tooling adapted from the Cadasto B.V.
-#                                 repositories.
+#   MIT                 OpenHospi's own work, and the files of the Laravel
+#                       for Rust skeleton (Laravel Holdings Inc.) and of
+#                       shadcn/ui adapted here;
+#   MIT AND Apache-2.0  tooling adapted from the Cadasto B.V. repositories.
 #
-# A file whose expression names MIT or Apache-2.0 also names the upstream
-# holder (Laravel Holdings Inc. or Cadasto B.V.) on a copyright line, so the
-# notice the upstream licence requires stays with the file. Files that cannot
+# A file whose expression names Apache-2.0 also names its upstream holder,
+# Cadasto B.V., on a copyright line, so the notice the upstream licence
+# requires stays with the file. Files that cannot
 # carry a comment (JSON, lockfiles, images), generated files and third-party
 # material are annotated in REUSE.toml instead and left out here; `reuse lint`
 # in CI covers them.
@@ -47,12 +46,8 @@ check_file() {
     return
   fi
   case "$expr" in
-    "AGPL-3.0-only") ;;
-    "AGPL-3.0-only AND MIT")
-      grep -qE 'SPDX-FileCopyrightText: (Laravel Holdings Inc\.|shadcn)( |$)' <<<"$head" ||
-        echo "$path: names MIT but not its holder, Laravel Holdings Inc. or shadcn"
-      ;;
-    "AGPL-3.0-only AND Apache-2.0")
+    "MIT") ;;
+    "MIT AND Apache-2.0")
       grep -qF 'SPDX-FileCopyrightText: Cadasto B.V.' <<<"$head" ||
         echo "$path: names Apache-2.0 but not its holder, Cadasto B.V."
       ;;
@@ -96,10 +91,10 @@ self_test() {
     echo "licence-headers: self-test FAILED: $*" >&2
     exit 1
   }
-  printf '// SPDX-FileCopyrightText: OpenHospi\n// SPDX-License-Identifier: AGPL-3.0-only\nfn main() {}\n' >"$tree/ours.rs"
-  printf '# SPDX-FileCopyrightText: Laravel Holdings Inc.\n# SPDX-FileCopyrightText: OpenHospi\n# SPDX-License-Identifier: AGPL-3.0-only AND MIT\n' >"$tree/Cargo.toml"
-  printf '<!-- SPDX-FileCopyrightText: OpenHospi -->\n<!-- SPDX-License-Identifier: AGPL-3.0-only -->\n# Title\n' >"$tree/README.md"
-  printf '/* SPDX-FileCopyrightText: OpenHospi */\n/* SPDX-License-Identifier: AGPL-3.0-only */\n' >"$tree/app.css"
+  printf '// SPDX-FileCopyrightText: OpenHospi\n// SPDX-License-Identifier: MIT\nfn main() {}\n' >"$tree/ours.rs"
+  printf '# SPDX-FileCopyrightText: Laravel Holdings Inc.\n# SPDX-FileCopyrightText: OpenHospi\n# SPDX-License-Identifier: MIT\n' >"$tree/Cargo.toml"
+  printf '<!-- SPDX-FileCopyrightText: OpenHospi -->\n<!-- SPDX-License-Identifier: MIT -->\n# Title\n' >"$tree/README.md"
+  printf '/* SPDX-FileCopyrightText: OpenHospi */\n/* SPDX-License-Identifier: MIT */\n' >"$tree/app.css"
   printf -- '- An entry.\n' >"$work/fragment"
   mkdir -p "$tree/changelog.d" "$tree/docs/specs/x"
   cp "$work/fragment" "$tree/changelog.d/1-entry.added.md"
@@ -118,10 +113,10 @@ self_test() {
   }
   expect_refusal "a file with no header" bare.rs 'fn main() {}\n' "bare.rs: no SPDX-License-Identifier"
   expect_refusal "another licence" gpl.rs '// SPDX-FileCopyrightText: OpenHospi\n// SPDX-License-Identifier: GPL-3.0-or-later\n' "claims 'GPL-3.0-or-later'"
-  expect_refusal "MIT without its holder" mit.ts '// SPDX-FileCopyrightText: OpenHospi\n// SPDX-License-Identifier: AGPL-3.0-only AND MIT\n' "not its holder, Laravel Holdings Inc."
-  expect_refusal "Apache-2.0 without its holder" tool.sh '# SPDX-FileCopyrightText: OpenHospi\n# SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0\n' "not its holder, Cadasto B.V."
-  expect_refusal "no OpenHospi line" other.md '<!-- SPDX-FileCopyrightText: Someone -->\n<!-- SPDX-License-Identifier: AGPL-3.0-only -->\n' "no 'SPDX-FileCopyrightText: OpenHospi' line"
-  expect_refusal "a header past line ten" late.rs '\n\n\n\n\n\n\n\n\n\n// SPDX-FileCopyrightText: OpenHospi\n// SPDX-License-Identifier: AGPL-3.0-only\n' "late.rs: no SPDX-License-Identifier"
+  expect_refusal "the former AGPL licence" agpl.ts '// SPDX-FileCopyrightText: OpenHospi\n// SPDX-License-Identifier: AGPL-3.0-only\n' "claims 'AGPL-3.0-only'"
+  expect_refusal "Apache-2.0 without its holder" tool.sh '# SPDX-FileCopyrightText: OpenHospi\n# SPDX-License-Identifier: MIT AND Apache-2.0\n' "not its holder, Cadasto B.V."
+  expect_refusal "no OpenHospi line" other.md '<!-- SPDX-FileCopyrightText: Someone -->\n<!-- SPDX-License-Identifier: MIT -->\n' "no 'SPDX-FileCopyrightText: OpenHospi' line"
+  expect_refusal "a header past line ten" late.rs '\n\n\n\n\n\n\n\n\n\n// SPDX-FileCopyrightText: OpenHospi\n// SPDX-License-Identifier: MIT\n' "late.rs: no SPDX-License-Identifier"
   echo "licence-headers: self-test OK (each defect refused by name; fragments, docs/specs/ and JSON skipped)."
 }
 

@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Every database connection OpenCash ships uses TLS with the server verified
 (`sslmode=verify-full` with a root certificate): deployment, compose files,

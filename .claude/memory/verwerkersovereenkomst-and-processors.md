@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Stichting OpenHospi is processor for a vereniging's bookkeeping and
 controller for signups, accounts and security logs. The verwerkersovereenkomst

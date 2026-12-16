@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Commit messages, PR descriptions, issue and comment bodies, release notes,
 changelog fragments and code describe the change only. No `Co-Authored-By`

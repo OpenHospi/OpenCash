@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 A refactor changes internal APIs as far as it needs to and leaves no trace
 of the old shape: no `#[deprecated]` item, no alias or re-export for old
