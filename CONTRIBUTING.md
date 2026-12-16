@@ -86,6 +86,10 @@ npm run types:check
 npm run build
 ```
 
+`scripts/dev/with-scratch-services.sh <dir> -- cargo test` runs the tests
+against a fresh PostgreSQL and OpenBao of their own instead, as CI does; the
+browser journeys run the same way with `-- npm run test:e2e`.
+
 A change under `.github/` or to a shell script also passes the repository
 tooling:
 

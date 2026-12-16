@@ -11,7 +11,7 @@ script) and re-run the script.
   <https://cheatsheetseries.owasp.org/>
 - Pin: commit `28f30c5c8134247c19ae4a0e7c7826365ceb92d7` (the head of `master`, committed 2026-12-14T12:54:55Z;
   the series publishes no release or tag)
-- Fetched: 2026-12-14
+- Fetched: 2026-12-16
 - Licence: Creative Commons Attribution-ShareAlike 4.0 International, the
   repository's `LICENSE.md`, vendored beside this file ("Attribution-
   ShareAlike 4.0 International", "SPDX-License-Identifier: CC-BY-SA-4.0").
@@ -19,9 +19,9 @@ script) and re-run the script.
   the OWASP Foundation's Cheat Sheet Series project's, from the source
   above.
 - Layout: the upstream paths, unchanged
-- Files: 30
+- Files: 31
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `c463b57678ed059dfd12bb69003cf85058f92b69891e1e4ed5d7a6667a6b3131`
+  `PROVENANCE.md` excluded): `b7340340eff76a4b2bb9837ed8b30e167e34fc01dc5b5bb6e1550072447b8921`
 
 ## What is here
 
@@ -49,6 +49,7 @@ browser-facing headers:
 - `cheatsheets/Logging_Vocabulary_Cheat_Sheet.md`
 - `cheatsheets/Mass_Assignment_Cheat_Sheet.md`
 - `cheatsheets/Multi_Tenant_Security_Cheat_Sheet.md`
+- `cheatsheets/Multifactor_Authentication_Cheat_Sheet.md`
 - `cheatsheets/OAuth2_Cheat_Sheet.md`
 - `cheatsheets/Post_Quantum_Cryptography_Cheat_Sheet.md`
 - `cheatsheets/Query_Parameterization_Cheat_Sheet.md`

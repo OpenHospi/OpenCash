@@ -4,14 +4,14 @@
 //! The pages outside a vereniging: signing up, a new board taking over, the admin dashboard of
 //! the OpenCash team, and every e-mail.
 
-use laravel::inertia::{Page, props};
+use laravel::inertia::{self, Page, props};
 use laravel::mail::{self, Email, Message};
 use laravel::prelude::*;
 use laravel::time::civil::date;
 use laravel::url;
 use serde_json::json;
 
-use super::{Variant, render};
+use super::Variant;
 use crate::http::handlers::language::Locale;
 use crate::mail::{strings, why as mail_why};
 use crate::models::{InvitationMail, ReopenedMail};
@@ -30,7 +30,7 @@ pub struct StepQuery {
 
 /// Shows a step of the signup of a new vereniging (docs/ARCHITECTURE.md 4.3).
 pub async fn aanmelden(Query(query): Query<StepQuery>) -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/Public/Aanmelden",
         props! {
             step => query.stap.clamp(1, 8),
@@ -45,21 +45,21 @@ pub async fn aanmelden(Query(query): Query<StepQuery>) -> laravel::Result<Page> 
                 _ => json!({ "error": null, "attemptsLeft": 5, "resendIn": 60 }),
             },
         },
-    )
+    ))
 }
 
 /// Shows how a new board claims the administration (docs/ARCHITECTURE.md 4.3).
 pub async fn overnemen() -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/Public/Overnemen",
         props! { vereniging => "Studievereniging Voorbeeld" },
-    )
+    ))
 }
 
 /// Shows the admin dashboard: the review queue with metadata only, and the appeals. It has its
 /// own frame and never reads a vereniging's books (docs/ARCHITECTURE.md 4.1, 4.3).
 pub async fn admin(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/Public/Admin",
         props! {
             tab => if variant.state == "bezwaren" { "bezwaren" } else { "aanmeldingen" },
@@ -72,7 +72,7 @@ pub async fn admin(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 { "id": "b1", "name": "Vereniging Voorbeeld", "reason": "notVereniging", "decided": "2026-12-01", "by": "Beheerder A", "note": "Statuten tonen een vereniging." },
             ]),
         },
-    )
+    ))
 }
 
 /// Picks the language of an e-mail (`?lang=en`); Dutch is the default.
@@ -85,9 +85,6 @@ pub struct MailQuery {
 /// Renders an e-mail as the HTML a mail client receives, with synthetic data: `uitnodiging`,
 /// `boekjaar-heropend` or the signup `code` (#172).
 pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) -> laravel::Result<Email> {
-    if !laravel::config().app.env.is_local() {
-        return Err(laravel::abort(404));
-    }
     let (locale, vereniging) = (query.lang, "Studievereniging Voorbeeld");
     match name.as_str() {
         "uitnodiging" => mail::render(InvitationMail::new(

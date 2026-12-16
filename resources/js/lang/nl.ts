@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+import { rubrieken, sections } from '@/lib/btw-rubrieken';
+
 const nl = {
     welcome: {
         tagline: 'Gratis boekhouding voor verenigingen.',
@@ -730,28 +732,8 @@ const nl = {
         base: 'Omzet',
         btw: 'Btw',
         rubriek: 'Rubriek',
-        rubrieken: {
-            '1a': 'Leveringen/diensten belast naar het algemene tarief',
-            '1b': 'Leveringen/diensten belast naar het verlaagde tarief',
-            '1c': 'Leveringen/diensten belast naar overige tarieven',
-            '1d': 'Privégebruik',
-            '1e': 'Leveringen/diensten met 0 procent of niet belast',
-            '2a': 'Leveringen/diensten waarbij de heffing is verlegd',
-            '3a': 'Leveringen naar landen buiten de EU',
-            '3b': 'Leveringen naar/diensten in landen binnen de EU',
-            '3c': 'Installatie/afstandsverkopen binnen de EU',
-            '4a': 'Leveringen/diensten uit landen buiten de EU',
-            '4b': 'Leveringen/diensten uit landen binnen de EU',
-            '5a': 'Verschuldigde omzetbelasting (rubrieken 1 t/m 4)',
-            '5b': 'Voorbelasting',
-        },
-        sections: {
-            1: 'Prestaties binnenland',
-            2: 'Verleggingsregelingen binnenland',
-            3: 'Prestaties naar of in het buitenland',
-            4: 'Prestaties vanuit het buitenland aan u verricht',
-            5: 'Voorbelasting en totaal',
-        },
+        rubrieken,
+        sections,
         totalBtw: 'Totaal te betalen/terug te vragen',
         tijdvak: 'Tijdvak',
         reportOnly: 'OpenCash toont alleen de cijfers en dient niets in.',
