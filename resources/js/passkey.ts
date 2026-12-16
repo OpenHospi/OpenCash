@@ -6,6 +6,11 @@ import type { FormDataConvertible } from '@inertiajs/core';
 /** The authenticator's answer as `PublicKeyCredential.toJSON()` gives it, ready to post. */
 export type PasskeyAnswer = Record<string, FormDataConvertible>;
 
+/** The sign-in options the server sends; webauthn-rs also asks for the `uvm` extension (WebAuthn Level 2, 10.5). */
+export interface RequestOptions {
+    publicKey: PublicKeyCredentialRequestOptionsJSON & { extensions?: { uvm?: boolean } };
+}
+
 /** Tells whether the browser reads WebAuthn options from JSON (WebAuthn Level 3, 5.1.8 and 5.1.9). */
 export function passkeysSupported(): boolean {
     return (
@@ -36,7 +41,7 @@ export async function conditionalMediationAvailable(): Promise<boolean> {
  * `conditional` waits for the user to pick a passkey in the autofill instead of opening a prompt.
  */
 export async function getPasskey(
-    options: { publicKey: PublicKeyCredentialRequestOptionsJSON },
+    options: RequestOptions,
     request: { signal?: AbortSignal; conditional?: boolean } = {},
 ): Promise<PasskeyAnswer> {
     const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey);

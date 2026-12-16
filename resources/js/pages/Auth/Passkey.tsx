@@ -6,16 +6,10 @@ import { Link } from '@inertiajs/react';
 import { AuthFrame } from '@/components/auth-frame';
 import { PasskeyCard } from '@/components/passkey-card';
 import { useMessages } from '@/lang';
-import { getPasskey } from '@/passkey';
+import { getPasskey, type RequestOptions } from '@/passkey';
 
 /** Asks for a passkey: of one vereniging behind its own link, or of any after the e-mail page. */
-export default function Passkey({
-    vereniging,
-    options,
-}: {
-    vereniging: string | null;
-    options: { publicKey: PublicKeyCredentialRequestOptionsJSON };
-}) {
+export default function Passkey({ vereniging, options }: { vereniging: string | null; options: RequestOptions }) {
     const t = useMessages();
 
     return (

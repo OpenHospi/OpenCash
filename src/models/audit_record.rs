@@ -13,6 +13,10 @@ use crate::models::{UserId, VerenigingId};
 pub enum AuditAction {
     /// A role was given; the subject is the role.
     RoleGranted,
+    /// A role was changed into another; the subject is the new role, which names the old one.
+    RoleChanged,
+    /// A role was revoked; the subject is the ended role.
+    RoleRevoked,
     /// A bestuurslid was proposed as penningmeester; the subject is the role.
     PenningmeesterProposed,
     /// A second bestuurslid confirmed the proposal; the subject is the role.

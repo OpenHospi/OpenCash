@@ -342,7 +342,7 @@ impl ReopenedNotice {
                     .await?;
                 let reason = encryption::decrypt(vereniging, &reason_record(boekjaar.id), &self.reason).await?;
                 let reason = String::from_utf8(reason).map_err(|_| KeyError::Undecryptable)?;
-                let bestuur = Role::query()
+                let bestuur = Role::current()
                     .filter(Role::vereniging_id.eq(vereniging))
                     .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
                     .select_column(Role::user_id);
