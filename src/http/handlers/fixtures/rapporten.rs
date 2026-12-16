@@ -6,7 +6,10 @@
 
 use laravel::inertia::{Page, props};
 use laravel::prelude::*;
+use laravel::time::civil::date;
 use serde_json::{Value, json};
+
+use crate::rules::{BtwForm, BtwRubriek};
 
 use super::{Variant, kostenplaatsen, render, shell};
 
@@ -140,14 +143,18 @@ const BTW_LINES: [BtwLine; 7] = [
 
 /// The aangifte omzetbelasting of one tijdvak, laid out like the form: its sections, each rubriek
 /// with its omzet and its btw (null where the form has no field), 5a and 5b, and the total.
-// NOTE: GSP OB aangifte & Suppletie 2025_3 (NT20): 509406 sums the btw of rubrieken 1 to 4 and
-// 509408 is 509406 minus 509407; the section headings and codes are not in the vendored sources.
+// NOTE: GSP OB aangifte & Suppletie 2025_3: 509406 (5a) sums the btw of rubrieken 1 to 4 and 509408
+// is 509406 minus 509407 (5b); the layout comes from the generated BtwForm of the tijdvak's year.
 fn btw(query: &ReportQuery) -> Value {
     let tijdvak = TIJDVAKKEN
         .iter()
         .find(|t| **t == query.tijdvak)
         .copied()
         .unwrap_or(TIJDVAKKEN[1]);
+    // Both fixture tijdvakken lie in 2026, whose ODB package is vendored.
+    let Some(form) = BtwForm::on(date(2026, 7, 1)) else {
+        return Value::Null;
+    };
     let lines: Vec<&BtwLine> = BTW_LINES.iter().filter(|_| tijdvak == "2026 K3").collect();
     let sum = |rubriek: &str, field: fn(&BtwLine) -> i64| {
         lines
@@ -162,16 +169,30 @@ fn btw(query: &ReportQuery) -> Value {
             tijdvak.replace(' ', "+")
         )
     };
-    let row = |rubriek: &str, base: bool, tax: bool| {
-        let (omzet, btw) = (sum(rubriek, |line| line.5), sum(rubriek, |line| line.6));
-        let used = lines.iter().any(|line| line.0 == rubriek);
-        json!({ "rubriek": rubriek, "base": base.then_some(omzet), "btw": tax.then_some(btw), "href": used.then(|| href(rubriek)) })
-    };
-    let owed: i64 = ["1a", "1b", "1c", "1d", "2a", "4a", "4b"]
-        .iter()
-        .map(|rubriek| sum(rubriek, |line| line.6))
+    let owed: i64 = form
+        .rubrieken()
+        .filter(|rubriek| rubriek.btw.is_some() && !rubriek.code.starts_with('5'))
+        .map(|rubriek| sum(rubriek.code, |line| line.6))
         .sum();
     let voorbelasting = sum("5b", |line| line.6);
+    let row = |rubriek: &BtwRubriek| {
+        let (omzet, btw) = match rubriek.code {
+            "5a" => (0, owed),
+            code => (sum(code, |line| line.5), sum(code, |line| line.6)),
+        };
+        let used = lines.iter().any(|line| line.0 == rubriek.code);
+        json!({
+            "rubriek": rubriek.code,
+            "base": rubriek.omzet.map(|_| omzet),
+            "btw": rubriek.btw.map(|_| btw),
+            "href": used.then(|| href(rubriek.code)),
+        })
+    };
+    let sections: Vec<Value> = form
+        .sections
+        .iter()
+        .map(|section| json!({ "section": section.number, "rows": section.rubrieken.iter().map(row).collect::<Vec<_>>() }))
+        .collect();
     let drill = lines.iter().any(|line| line.0 == query.rubriek).then(|| {
         let shown: Vec<Value> = lines
             .iter()
@@ -183,16 +204,7 @@ fn btw(query: &ReportQuery) -> Value {
     json!({
         "tijdvak": tijdvak,
         "tijdvakken": TIJDVAKKEN,
-        "sections": [
-            { "section": "1", "rows": [row("1a", true, true), row("1b", true, true), row("1c", true, true), row("1d", true, true), row("1e", true, false)] },
-            { "section": "2", "rows": [row("2a", true, true)] },
-            { "section": "3", "rows": [row("3a", true, false), row("3b", true, false), row("3c", true, false)] },
-            { "section": "4", "rows": [row("4a", true, true), row("4b", true, true)] },
-            { "section": "5", "rows": [
-                { "rubriek": "5a", "base": null, "btw": owed, "href": null },
-                { "rubriek": "5b", "base": null, "btw": voorbelasting, "href": (voorbelasting != 0).then(|| href("5b")) },
-            ] },
-        ],
+        "sections": sections,
         "total": owed - voorbelasting,
         "drill": drill,
     })

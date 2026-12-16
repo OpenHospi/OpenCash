@@ -5,6 +5,7 @@ mod accounts;
 mod api;
 mod audit;
 mod boekjaren;
+mod btw_rubrieken;
 mod database;
 mod encryption;
 mod fixtures;
