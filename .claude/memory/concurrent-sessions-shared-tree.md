@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 The owner runs several Claude sessions in one checkout; at the bootstrap
 five agents wrote to this tree at once.

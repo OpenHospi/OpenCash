@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 A worker never idles while its PR waits. It leaves a background wait
 running, starts its next issue that touches none of the waiting PR's files

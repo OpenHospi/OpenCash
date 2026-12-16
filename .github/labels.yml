@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 #
 # The issue and pull-request label taxonomy of OpenCash: the single source.
 # scripts/gh/labels.sh syncs the repository to this file.

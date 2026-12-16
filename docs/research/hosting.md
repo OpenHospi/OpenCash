@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # Hosting OpenCash: UpCloud, Hetzner, one.com and an EU market scan
 

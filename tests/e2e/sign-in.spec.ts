@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';

@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 OpenCash is built on the official Laravel for Rust (crate `laravel-rust`
 0.4, beta, on Axum and Tokio), with Inertia v3, React 19, TypeScript and

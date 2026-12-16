@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Laravel Holdings Inc.
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only AND MIT
+# SPDX-License-Identifier: MIT
 
 [workspace]
 members = ["crates/*"]
@@ -10,7 +10,7 @@ default-members = [".", "crates/opencash-money"]
 [workspace.package]
 edition = "2024"
 rust-version = "1.99"
-license = "AGPL-3.0-only"
+license = "MIT"
 publish = false
 
 [package]

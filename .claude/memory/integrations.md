@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 OpenCash integrates with Mollie (the vereniging's own contribution and
 ticket payments, booked through a Mollie-saldo tussenrekening under the

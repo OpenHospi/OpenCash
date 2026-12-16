@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # README version guard: the versions the README shows in its badges and its
 # stack table agree with what the repository pins and installs. A minor
 # bump (a Dependabot pull request included) fails until the README moves

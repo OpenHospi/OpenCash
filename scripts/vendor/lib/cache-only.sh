@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # shellcheck shell=bash
 # shellcheck disable=SC2154 # the corpus_* variables are set by scripts/vendor/lib/corpus.sh
 # Helpers for the cache-only sources under scripts/vendor/, sourced after

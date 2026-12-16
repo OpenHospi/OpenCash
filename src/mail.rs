@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 //! The strings of the e-mails, and the `smtp` mail transport, which sends through an SMTP relay
 //! that knows the server by its IPv4 address (Google Workspace's `smtp-relay.gmail.com`).

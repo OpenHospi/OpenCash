@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 v0.1.0 is the core: sign-in, a vereniging, its boekjaar, chart and
 kostenplaatsen, and balanced encrypted bookings. v0.2.0 is a pilot with two or

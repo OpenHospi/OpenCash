@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 ## What changed and why
 
@@ -9,7 +9,7 @@ Closes #NNN
 
 ## Checklist
 
-- [ ] I have signed the [Contributor License Agreement](https://github.com/OpenHospi/OpenCash/blob/main/CLA.md) as CONTRIBUTING.md describes.
+- [ ] Every commit is signed off under the [Developer Certificate of Origin](https://github.com/OpenHospi/OpenCash/blob/main/DCO) (`git commit -s`).
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass.
 - [ ] `npm run check`, `npm run types:check` and `npm run build` pass when the frontend changed.
 - [ ] A change to the interface was checked with the keyboard alone, and with a screen reader where it changes forms, tables or announcements; the description says how ([ACCESSIBILITY.md](https://github.com/OpenHospi/OpenCash/blob/main/ACCESSIBILITY.md)).

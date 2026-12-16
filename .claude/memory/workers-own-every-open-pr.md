@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 A worker owns every PR it opened: arm auto-merge if off, fix a failing
 check, merge `origin/main` on a conflict, re-run once on a GitHub outage.

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 /**
  * Reads an amount in euros as the given locale writes it ("1.250,00" in Dutch, "1,250.00" in English)

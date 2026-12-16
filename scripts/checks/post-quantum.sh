@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # The post-quantum guard (no specification governs the guard itself: our own
 # design). OpenCash's requirement is that every key exchange and signature it
 # relies on stays safe against a quantum adversary: ML-KEM (NIST FIPS 203) or

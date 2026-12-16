@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 #
 # Claude Code PreToolUse hook (matcher: Bash, and Read|Edit|Write).
 # Keeps environment files (`.env`, `.env.*` except `.env.example`) out of

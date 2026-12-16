@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 OpenCash produces the figures and overviews a vereniging needs for its BTW
 and VPB returns and its jaarrekening. It never files an aangifte with the

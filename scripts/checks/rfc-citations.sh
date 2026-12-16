@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Citation guard for the RFCs. Every RFC that src/, docs/ARCHITECTURE.md,
 # .claude/agents/ or .claude/rules/ cites, as "RFC NNNN" or "rfcNNNN", must
 # be vendored as docs/specs/rfc/rfcNNNN.txt, so a citation never names a

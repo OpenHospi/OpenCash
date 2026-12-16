@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 At onboarding OpenCash checks the KvK number with
 `GET https://free.bedrijfsdata.nl/v1.1/kvk?kvk=…`, which returns `status`,

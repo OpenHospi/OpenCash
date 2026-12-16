@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 OpenCash is for verenigingen only, mainly studie- en studentenverenigingen.
 It is not for stichtingen, BVs, NVs or any other legal form, and never for a

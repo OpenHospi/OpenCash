@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Observability uses Sentry, organisation `stichting-openhospi`, in the EU
 region (`de.sentry.io`), fed through the OpenTelemetry exporter the

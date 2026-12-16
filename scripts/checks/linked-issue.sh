@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Cadasto B.V.
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0
+# SPDX-License-Identifier: MIT AND Apache-2.0
 # The linked-issue guard: a pull request names the issue it closes, so every
 # change on main traces back to a tracked requirement or defect.
 #

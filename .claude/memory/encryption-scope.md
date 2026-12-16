@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Encrypted under the tenant's keys: descriptions and memo text, counterparty
 names, IBANs, every person field, documents, and integration credentials

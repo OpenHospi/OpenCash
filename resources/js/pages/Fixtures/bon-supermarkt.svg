@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 560" font-family="monospace" font-size="14">
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 <!-- A synthetic supermarket receipt for the design preview of a booking split over two btw tariffs. -->
 <rect width="300" height="560" fill="white"/>
 <g fill="black">

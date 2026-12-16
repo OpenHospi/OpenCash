@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Each vereniging's chart of accounts is built on the Referentie Grootboekschema
 (RGS): every account carries an RGS reference code, and the jaarrekening and

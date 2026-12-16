@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 The OpenCash team has no path into a tenant's bookkeeping. Break-glass is not
 built. For support the penningmeester shares their own screen.

@@ -1,5 +1,5 @@
 -- SPDX-FileCopyrightText: OpenHospi
--- SPDX-License-Identifier: AGPL-3.0-only
+-- SPDX-License-Identifier: MIT
 
 -- Run once per PostgreSQL server by a superuser, before the first migration.
 -- The application owns its tables, so every tenant table forces row-level

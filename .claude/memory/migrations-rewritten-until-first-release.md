@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Before the first release, every database migration stays one clean set: one
 migration per table or concern, edited in place, and every local database is

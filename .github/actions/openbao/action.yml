@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 name: Start the test OpenBao
 description: >-
   Start OpenBao in dev mode on 127.0.0.1:8200 with the Transit engine enabled,

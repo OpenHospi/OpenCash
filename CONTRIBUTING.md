@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # Contributing to OpenCash
 
@@ -9,26 +9,23 @@ React and TypeScript frontend and PostgreSQL. It is in its requirements
 phase, so most work today is research, design and the foundations. Read the
 [README](README.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first.
 
-## Contributor License Agreement
+## Developer Certificate of Origin
 
-Before a pull request can be merged, its author signs the
-[OpenCash Contributor License Agreement](CLA.md). You keep the copyright in
-your work; the CLA grants OpenHospi a licence broad enough to offer OpenCash
-under other terms besides the AGPL, and OpenHospi promises in return that
-every version with your contribution stays available under the AGPL or
-another OSI-approved licence.
+OpenCash is licensed under the MIT License, and you keep the copyright in
+your contribution. Every commit you contribute certifies the
+[Developer Certificate of Origin 1.1](DCO): you wrote the change, or you have
+the right to submit it under the project's licence. You certify it with a
+`Signed-off-by:` line in the commit message, carrying the name and e-mail
+address of the commit's author:
 
-- **As an individual:** sign Part A once. On your first pull request, the
-  CLA Assistant bot (<https://cla-assistant.io/OpenHospi/OpenCash>) posts a
-  comment with a link; open it, sign in with GitHub and accept the
-  agreement. The `license/cla` status on the pull request turns green, and
-  the signature covers every later pull request.
-- **For an organisation:** if your employer or another organisation owns what
-  you write, that organisation signs Part B and lists you on Schedule A.
-  Contact the maintainer ([MAINTAINERS.md](MAINTAINERS.md)) to arrange it
-  before you open the pull request.
+```text
+Signed-off-by: Your Name <you@example.org>
+```
 
-A pull request whose author has not signed is not reviewed further.
+`git commit -s` adds the line for you. The `dco` check fails a pull request
+with a commit that lacks it; `git commit --amend -s` fixes the last commit,
+and `git rebase --signoff main` fixes them all. Commits by Dependabot are
+exempt.
 
 ## Find or file an issue first
 
@@ -104,13 +101,14 @@ own:
 
 ```rust
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 ```
 
 Use the comment syntax of the file (`#` for shell, TOML and YAML; `<!-- -->`
 for Markdown and HTML; `/* */` for CSS). A file adapted from the Laravel for
-Rust skeleton keeps `Laravel Holdings Inc.` as a holder and the expression
-`AGPL-3.0-only AND MIT`; [NOTICE](NOTICE) lists the upstreams. Files that
+Rust skeleton keeps `Laravel Holdings Inc.` as a holder; a file adapted from
+the Cadasto B.V. tooling keeps `Cadasto B.V.` and the expression
+`MIT AND Apache-2.0`; [NOTICE](NOTICE) lists the upstreams. Files that
 cannot carry a comment (JSON, lockfiles, images) are covered by
 [REUSE.toml](REUSE.toml). `scripts/checks/licence-headers.sh` and `reuse lint`
 check both.

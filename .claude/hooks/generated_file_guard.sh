@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 #
 # Claude Code PreToolUse hook (matcher: Edit|Write).
 # Blocks a hand edit of a file a tool or an upstream owns:

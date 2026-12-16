@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Starts the test OpenBao in dev mode (OpenBao documentation, "Dev server
 # mode") with the Transit engine at transit/, as the app expects. The root
 # token is random per job and lives only in this job's environment.

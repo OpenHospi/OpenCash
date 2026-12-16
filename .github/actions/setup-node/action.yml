@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 name: Install Node.js and the npm dependencies
 description: >-
   Install the Node.js release .node-version pins, restore the npm cache, and

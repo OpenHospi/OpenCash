@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 A worker writes scratch files (PR bodies, comments, reports) under
 `<scratchpad>/<task>/`, never at the scratchpad root. A worktree never goes

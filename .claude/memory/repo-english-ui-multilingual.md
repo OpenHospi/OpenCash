@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Code, identifiers, comments, docs, rules, memory, commits, PRs and issues
 are English, as in the reference repositories. The user-facing UI and the

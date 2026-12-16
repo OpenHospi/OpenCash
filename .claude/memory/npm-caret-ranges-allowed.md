@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 `package.json` carries either an exact version or a caret range on one
 (`^3.11.0`). Wider ranges (`*`, `>=`, `x`), tags (`latest`) and URLs stay

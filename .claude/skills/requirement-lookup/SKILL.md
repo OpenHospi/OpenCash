@@ -6,7 +6,7 @@ argument-hint: "<topic, e.g. kostenplaats budget, BTW status, support access, Kv
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # /requirement-lookup
 

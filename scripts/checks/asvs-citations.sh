@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Citation guard for OWASP ASVS. Every ASVS id that src/,
 # docs/ARCHITECTURE.md, .claude/agents/ or .claude/rules/ cites must exist in
 # the vendored 5.0.0 text under docs/specs/owasp-asvs/5.0/en/, so a citation

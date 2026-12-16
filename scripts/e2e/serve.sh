@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Serves OpenCash for the Playwright journeys (playwright.config.ts): the
 # frontend build with the Fixtures pages (`--mode e2e`), the APP_KEY and APP_URL
 # the journeys share (playwright.config.ts) or a fresh key, database sessions,

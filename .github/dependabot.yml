@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 
 # Automated dependency updates for three ecosystems: the Rust crates
 # (Cargo.lock), the npm packages (package-lock.json), and the GitHub Actions

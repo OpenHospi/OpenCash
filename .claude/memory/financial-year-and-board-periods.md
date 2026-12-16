@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 The statuten name the boekjaar; without such a clause it is the calendar
 year (BW 2:10a). OpenCash assumes nothing: signup asks the start date, any

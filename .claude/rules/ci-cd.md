@@ -12,7 +12,7 @@ paths:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # CI/CD and supply-chain discipline
 
@@ -62,8 +62,8 @@ queue and the single `conclusion` check of `ci.yml`, which also runs on
   never a wider range or a tag. `package-lock.json` and `Cargo.lock` are
   committed and decide what is installed: CI installs with `npm ci` and
   builds with `--locked`.
-- **A new dependency** is checked live for its version, licence (compatible
-  with AGPL-3.0-only, gated by `deny.toml`) and maintenance before it is
+- **A new dependency** is checked live for its version, licence (permissive,
+  gated by `deny.toml`) and maintenance before it is
   added, and pinned to a version published at least a day earlier unless an
   advisory forces it.
 - **Releases** carry build provenance and an SBOM attested keylessly

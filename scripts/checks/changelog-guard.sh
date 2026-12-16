@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Cadasto B.V.
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0
+# SPDX-License-Identifier: MIT AND Apache-2.0
 # The changelog guard (no specification governs it: our own design, adapted
 # from the Cadasto B.V. repositories): a pull request records its user-visible effect in
 # the changelog. It passes when the change adds a fragment under changelog.d/

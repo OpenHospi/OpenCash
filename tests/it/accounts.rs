@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 use app::models::{
     Account, AccountChange, AuditAction, AuditRecord, Grant, Kostenplaats, NewAccount, Role, ShowWhen, Vereniging,

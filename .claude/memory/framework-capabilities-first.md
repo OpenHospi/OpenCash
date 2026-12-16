@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 OpenCash does everything the Laravel way: a feature the framework already
 provides is used, never rebuilt (owner, 2026-12-16, with the 0.4 upgrade).

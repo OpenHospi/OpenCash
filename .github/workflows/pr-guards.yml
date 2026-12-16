@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Cadasto B.V.
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0
+# SPDX-License-Identifier: MIT AND Apache-2.0
 
 # Re-runs a pull-request guard of ci.yml when the title, the description or an
 # escape label it reads changes (adapted from the Cadasto B.V. repositories).

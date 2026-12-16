@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Starts the test PostgreSQL over verified TLS. A throwaway CA made here signs
 # a certificate for localhost alone; an init container copies the certificate,
 # its key and a hostssl-only pg_hba.conf into a volume owned by the server's

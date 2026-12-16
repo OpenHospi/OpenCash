@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Cadasto B.V.
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0
+# SPDX-License-Identifier: MIT AND Apache-2.0
 # scripts/gh/repo-settings.sh: apply the repository configuration that
 # CONTRIBUTING.md and GOVERNANCE.md describe, through the REST API.
 #
@@ -116,7 +116,7 @@ apply() {
   api required PUT "repos/$REPO/topics" '{
     "names": ["bookkeeping", "accounting", "vereniging", "studievereniging", "netherlands",
       "rust", "laravel", "inertia", "react", "typescript", "postgresql", "post-quantum",
-      "agpl"]
+      "mit-license"]
   }'
 
   echo "== merging =="

@@ -14,7 +14,7 @@ color: yellow
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 You write tests for one bounded area of OpenCash, as the orchestrator's
 prompt specifies. Read `AGENTS.md`, `.claude/rules/testing.md`,

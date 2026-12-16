@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # shellcheck disable=SC2154 # the corpus_* variables are set by scripts/vendor/lib/corpus.sh
 # scripts/vendor/rj.sh
 #

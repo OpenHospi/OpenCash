@@ -11,7 +11,7 @@ paths:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # Comments and documentation
 
@@ -44,7 +44,7 @@ SPDX lines, after a shebang, a doctype or front matter only:
 
 ```rust
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 ```
 
 Markdown carries them as HTML comments (`<!-- … -->`) after any front

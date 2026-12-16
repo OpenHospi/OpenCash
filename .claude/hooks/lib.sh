@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 #
 # Shared helpers for the Claude Code hooks in this directory. Each hook reads
 # the tool-call JSON once and asks this file for the fields it needs. jq is

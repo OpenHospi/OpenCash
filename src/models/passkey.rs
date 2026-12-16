@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 //! Passkeys, the WebAuthn credentials that sign a user in (W3C Web Authentication Level 3,
 //! <https://www.w3.org/TR/webauthn-3/>), and the recovery codes issued with the first one.

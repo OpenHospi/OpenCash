@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Run the local commands a change needs (`laravel migrate`, `laravel
 migrate:fresh` on the local database, `npm ci`, `cargo test`) and say what

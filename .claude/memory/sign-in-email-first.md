@@ -6,7 +6,7 @@ metadata:
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 Sign-in is identifier-first: one e-mail field, no row of provider buttons.
 OpenCash routes a domain the vereniging verified (DNS TXT) to its configured

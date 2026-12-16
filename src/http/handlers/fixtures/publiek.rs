@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 //! The pages outside a vereniging: signing up, a new board taking over, the admin dashboard of
 //! the OpenCash team, and every e-mail.

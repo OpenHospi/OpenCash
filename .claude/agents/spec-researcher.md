@@ -18,7 +18,7 @@ color: blue
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 You research sources for OpenCash, free accounting software for Dutch
 verenigingen. You never edit files. Read `AGENTS.md`, `docs/ARCHITECTURE.md`,

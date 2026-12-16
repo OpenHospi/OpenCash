@@ -6,7 +6,7 @@ argument-hint: "<ASVS id, Top 10 id or topic, e.g. 8.2.2, A01, API1, multi-tenan
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # /owasp-lookup
 

@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # Memory index
 
@@ -19,8 +19,8 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [npm-caret-ranges-allowed](npm-caret-ranges-allowed.md): package.json may use caret ranges as the Laravel scaffold does; the lockfile and npm ci pin; wider ranges and tags refused (owner 2026-12-14)
 - [hosting-hetzner-eu](hosting-hetzner-eu.md): OpenCash is hosted at Hetzner in the EU; the landing page and the app are one Laravel for Rust app (owner 2026-12-14)
 - [backups-two-hetzner-locations](backups-two-hetzner-locations.md): Encrypted backups in two Hetzner locations, Germany and Helsinki; retention follows OpenCash's own schedule, not the bewaarplicht (owner 2026-12-14, 2026-12-15)
-- [licence-agpl-cla](licence-agpl-cla.md): Licence AGPL-3.0-only, copyright holder OpenHospi; contributions under a CLA so dual licensing stays possible (owner 2026-12-14)
-- [spdx-headers](spdx-headers.md): Every hand-written file opens with SPDX-FileCopyrightText: OpenHospi and SPDX-License-Identifier: AGPL-3.0-only; Markdown as HTML comments after front matter
+- [licence-mit-dco](licence-mit-dco.md): Licence MIT, copyright holder OpenHospi; contributions under the Developer Certificate of Origin 1.1, no CLA (owner 2026-12-16)
+- [spdx-headers](spdx-headers.md): Every hand-written file opens with SPDX-FileCopyrightText: OpenHospi and SPDX-License-Identifier: MIT; Markdown as HTML comments after front matter
 - [repo-english-ui-multilingual](repo-english-ui-multilingual.md): Repository text is English; the UI and landing page are Dutch and English, no German planned, Dutch by default, each user picks; the owner writes Dutch and English mixed (owner 2026-12-14)
 - [brand-identity](brand-identity.md): OpenCash has its own brand, direction "B · Euro": open ring reading O, C and €; cobalt #1838F0, coral #FF6B4A (fill only), Plus Jakarta Sans; assets/brand/tokens.css is the colour source; never OpenHospi teal (owner 2026-12-14)
 - [ui-shadcn-base-ui](ui-shadcn-base-ui.md): The UI is built on shadcn/ui with Base UI primitives, the app shell from shadcn's sidebar block, components added with npx shadcn add, themed with assets/brand/tokens.css (owner 2026-12-16)
@@ -28,7 +28,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [aspirant-penningmeester](aspirant-penningmeester.md): The aspirant-penningmeester (treasurer-elect) is a read-only full-ledger role; reads everything the penningmeester reads, changes nothing, needs the full-ledger second factor; one role per user, any number of holders (owner 2026-12-16)
 - [member-single-factor-scope](member-single-factor-scope.md): A member signed in with one factor (Congressus amr pwd) only submits and reads own declaraties; anything more needs a passkey or an issuer amr of mfa, hwk or swk; one account per vereniging (owner 2026-12-15)
 - [admin-never-reads-ledger](admin-never-reads-ledger.md): The platform admin dashboard shows metadata only and can never read a tenant bookkeeping: own role and DB user, per-tenant envelope encryption, no support access (owner 2026-12-14, 2026-12-15)
-- [owner-code-is-openhospi](owner-code-is-openhospi.md): Code the owner brings from their own earlier work is copyright OpenHospi, gets only the OpenHospi AGPL header and no origin notice (owner 2026-12-14)
+- [owner-code-is-openhospi](owner-code-is-openhospi.md): Code the owner brings from their own earlier work is copyright OpenHospi, gets only the OpenHospi MIT header and no origin notice (owner 2026-12-14)
 - [no-private-projects-in-repo](no-private-projects-in-repo.md): Never name, path or describe the owner's private projects, or any local path, in this public repo (owner 2026-12-14)
 - [financial-year-and-board-periods](financial-year-and-board-periods.md): Own 12-month boekjaar start per vereniging, asked at signup with no default; a bestuursperiode may cross two boekjaren, with a handover report and the wissel checklist (owner 2026-12-14, 2026-12-15)
 - [fiscal-scope](fiscal-scope.md): Fiscal scope is BTW, VPB and the jaarrekening; no payroll, loonaangifte, kansspelbelasting or ANBI; a register of payments to people warns at the vrijwilligersregeling limits (owner 2026-12-14, 2026-12-15)
@@ -99,6 +99,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [remove-worktrees-after-merge](remove-worktrees-after-merge.md): Remove a worktree, its local branch and its build output as soon as its PR merges; never one whose worker is still running
 - [respond-in-dutch](respond-in-dutch.md): Answer the owner in Dutch in chat; repository text (code, docs, rules, memory, commits, PRs, issues) stays English (owner 2026-12-15)
 - [run-commands-yourself](run-commands-yourself.md): Run every needed local command yourself (migrations, builds, installs, checks) instead of handing it to the owner; respect the permission system and the hooks
+- [sign-off-every-commit](sign-off-every-commit.md): Every commit carries a Signed-off-by line under the DCO (git commit -s) besides its signature; the dco CI check refuses a PR without it; bots exempt (owner 2026-12-16)
 - [signed-commits-only](signed-commits-only.md): Every commit and tag is signed with the configured key; never turn signing off with commit.gpgsign=false, --no-gpg-sign or --no-sign (owner 2026-12-15)
 - [spec-over-test-suites](spec-over-test-suites.md): External test suites and sample files are regression signals, never the oracle; the governing source decides
 - [subagent-reports-to-file](subagent-reports-to-file.md): A worker writes its long report to a file in its scratch subfolder; a read-only agent returns it and the orchestrator saves it

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # The pending-work guard (no specification governs it: our own design). A
 # TODO marker in first-party code names the issue that tracks it, as
 # `TODO(#123)`, so no pending work hides in the tree; FIXME, HACK, XXX and WIP

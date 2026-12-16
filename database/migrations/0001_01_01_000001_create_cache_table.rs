@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: Laravel Holdings Inc.
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only AND MIT
+// SPDX-License-Identifier: MIT
 
 laravel::cache::tables!();

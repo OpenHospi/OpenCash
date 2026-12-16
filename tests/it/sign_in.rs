@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: OpenHospi
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 //! Sign-in by passkey through a vereniging's link or the e-mail page, with a software
 //! authenticator that answers as WebAuthn Level 3 describes (sections 6.1, 6.5 and 7).

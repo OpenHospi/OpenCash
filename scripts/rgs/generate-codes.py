@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 """Writes the active codes of an RGS workbook as the CSV the rgs_codes migration loads.
 
 Usage: python3 -I scripts/rgs/generate-codes.py <Definitieve_versie_RGS_3.9.xlsx> > database/rgs/rgs-3.9.csv

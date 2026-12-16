@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 # Writes the favicons under public/ from the brand icon assets/brand/favicon.svg:
 # favicon.svg (a copy), favicon.ico (16, 32 and 48 px) and apple-touch-icon.png
 # (180 px). rsvg-convert renders the sizes; the .ico holds them as PNG images,

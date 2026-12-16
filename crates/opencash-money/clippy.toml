@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: OpenHospi
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 
 # Clippy reads the clippy.toml nearest to a crate's manifest and merges
 # nothing from a parent, so this file carries what the money crate needs of
