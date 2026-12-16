@@ -144,6 +144,10 @@ impl Boekjaar {
             .filter(User::id.is_in(bestuur))
             .get()
             .await?;
+        let mut people = Vec::with_capacity(bestuur.len());
+        for user in &bestuur {
+            people.push(user.person().await?);
+        }
         let notice = Message::new()
             .subject(format!(
                 "Boekjaar {} tot en met {} is heropend",
@@ -151,10 +155,12 @@ impl Boekjaar {
             ))
             .text(format!(
                 "{} heeft het boekjaar {} tot en met {} heropend.\n\nReden: {reason}",
-                actor.name, boekjaar.starts_on, boekjaar.ends_on
+                actor.person().await?.name,
+                boekjaar.starts_on,
+                boekjaar.ends_on
             ));
 
-        mail::to(&bestuur).queue(notice).await
+        mail::to(&people).queue(notice).await
     }
 
     async fn change(

@@ -20,6 +20,7 @@ No specification governs this file: our own design.
 | Laravel CLI | 0.5.5 (the scaffold was generated with it on 2026-12-14) | — |
 | laravel-rust crate | 0.3 (beta; breaking changes before 1.0) | `Cargo.toml`, `Cargo.lock` |
 | Node.js | 26.15.0 | `.node-version` (`package.json` `engines` keeps the scaffold's range) |
+| OpenBao (tests and CI) | 2.7.3 (2026-11-19, the newest release on 2026-12-15), `openbao_2.7.3_linux_amd64.tar.gz` sha256 `131df9a21cf3dd2dff47107110b369c9974cbdaa482bcbc723b81b3403c68ecd` | `.github/actions/openbao/action.yml` |
 
 ## Specifications
 

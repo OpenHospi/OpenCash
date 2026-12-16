@@ -25,11 +25,7 @@ async fn vereniging(app: &Application, args: &[&str]) -> laravel::Result<(Vereni
 }
 
 async fn member(pen: &User, name: &str, grant: Grant) -> laravel::Result<User> {
-    let user = create!(User {
-        name,
-        email: format!("{name}@example.test")
-    })
-    .await?;
+    let user = User::register(pen.vereniging_id, name, &format!("{name}@example.test")).await?;
     Role::grant(pen, user.id, grant).await?;
 
     Ok(user)
@@ -252,13 +248,13 @@ async fn the_penningmeester_closes_reopens_and_records_the_alv(app: Application)
             assert_eq!(Boekjaar::find_or_fail(id).await?.state, BoekjaarState::Open);
             Boekjaar::close(&pen, id).await?;
 
-            Ok((id, bestuurslid))
+            Ok((id, bestuurslid.person().await?.email))
         })
         .await?;
     mail.assert_queued_times::<mail::Message>(1);
     mail.assert_queued_where::<mail::Message>(|notice| {
         notice.has_to("pen@example.test")
-            && notice.has_to(&bestuurslid.email)
+            && notice.has_to(&bestuurslid)
             && !notice.has_to("kas@example.test")
             && notice
                 .text()

@@ -26,6 +26,8 @@ publish.workspace = true
 name = "app"
 
 [dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
+base64 = "0.23.1"
 csv = "1"
 laravel-rust = { version = "0.3", features = ["database-postgres", "opentelemetry", "redis"] }
 mimalloc = "0.1"
@@ -47,3 +49,4 @@ debug = false
 
 [dev-dependencies]
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
+tracing-subscriber = { version = "0.3.23", features = ["fmt"] }
