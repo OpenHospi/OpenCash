@@ -4,6 +4,8 @@
 
 mod handle_inertia_requests;
 mod sign_in_scope;
+mod sign_in_throttle;
 
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use sign_in_scope::{SignedIn, scope_to_vereniging};
+pub use sign_in_throttle::throttle_sign_in;

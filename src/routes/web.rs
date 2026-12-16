@@ -10,6 +10,7 @@ use crate::http::handlers::{
     fixtures, home, invitations, kostenplaatsen, language, passkey_sign_in, passkeys, recovery_codes, sessions,
     sign_in, subkostenplaatsen, subkostenplaatsen_layer, vereniging_sign_in, welcome,
 };
+use crate::http::middleware::throttle_sign_in;
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -43,14 +44,16 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/sign-in", sign_in::show);
-        route.post("/sign-in", sign_in::store);
+        route.post("/sign-in", sign_in::store).middleware(throttle_sign_in);
         route.get("/sign-in/passkey", passkey_sign_in::show);
-        route.post("/sign-in/passkey", passkey_sign_in::store);
+        route
+            .post("/sign-in/passkey", passkey_sign_in::store)
+            .middleware(throttle_sign_in);
         route.get("/v/{slug}", vereniging_sign_in::show);
         route
             .get("/v/{slug}/invitations/{user}", invitations::show)
             .middleware(ValidateSignature);
-        route.post("/passkeys", passkeys::store);
+        route.post("/passkeys", passkeys::store).middleware(throttle_sign_in);
     });
 
     route.middleware(Authenticate).group(|route| {
