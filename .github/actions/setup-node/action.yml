@@ -2,16 +2,21 @@
 # SPDX-License-Identifier: MIT
 name: Install Node.js and the npm dependencies
 description: >-
-  Install the Node.js release .node-version pins, restore the npm cache, and
-  run `npm ci`, which fails when package-lock.json and package.json disagree.
-  The calling job checks out the repository first.
+  Install the Node.js release .node-version pins, restore the npm cache unless
+  the caller turns it off, and run `npm ci`, which fails when package-lock.json
+  and package.json disagree. The calling job checks out the repository first.
+inputs:
+  cache:
+    description: The package manager whose cache is restored, npm by default; empty restores none.
+    required: false
+    default: npm
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: .node-version
-        cache: npm
+        cache: ${{ inputs.cache }}
     - name: npm ci
       shell: bash
       # --ignore-scripts: no dependency runs an install script on the runner.

@@ -1,0 +1,69 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use std::fs;
+
+use app::rules::BtwForm;
+use app::rules::btw_rubrieken::FORMS;
+use aws_lc_rs::digest::{SHA256, digest};
+use laravel::time::civil::date;
+
+const RUBRIEKEN: [&str; 13] = [
+    "1a", "1b", "1c", "1d", "1e", "2a", "3a", "3b", "3c", "4a", "4b", "5a", "5b",
+];
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+#[test]
+fn each_form_version_has_the_rubrieken_of_the_aangifte() {
+    let packages: Vec<&str> = FORMS.iter().map(|form| form.package).collect();
+    assert_eq!(
+        packages,
+        [
+            "Omzetbelasting-Aangifte-2026-NT20_20251210-v09",
+            "Omzetbelasting-Aangifte-2027-NT21_20261209-v03",
+        ]
+    );
+    for form in FORMS {
+        let codes: Vec<&str> = form.rubrieken().map(|rubriek| rubriek.code).collect();
+        assert_eq!(codes, RUBRIEKEN, "{}", form.package);
+        let one_a = form.rubrieken().next();
+        assert_eq!(one_a.map(|r| (r.omzet, r.btw)), Some((Some(509_382), Some(509_383))));
+    }
+}
+
+#[test]
+fn a_form_serves_the_tijdvakken_of_its_year() {
+    assert_eq!(
+        BtwForm::on(date(2026, 12, 31)).map(|form| form.package),
+        Some("Omzetbelasting-Aangifte-2026-NT20_20251210-v09")
+    );
+    assert_eq!(
+        BtwForm::on(date(2027, 1, 1)).map(|form| form.package),
+        Some("Omzetbelasting-Aangifte-2027-NT21_20261209-v03")
+    );
+    assert!(BtwForm::on(date(2025, 12, 31)).is_none());
+}
+
+// A changed vendored package, or labels the UI no longer matches, fail here until
+// `python3 -I scripts/rules/btw-rubrieken.py` regenerates both modules.
+#[test]
+fn the_generated_modules_match_the_vendored_sources() {
+    let labels = fs::read_to_string("resources/js/lib/btw-rubrieken.ts").unwrap();
+    for form in FORMS {
+        for (path, sha256) in form.sources {
+            let bytes = fs::read(format!("docs/specs/belastingdienst/odb/{path}")).unwrap();
+            assert_eq!(hex(digest(&SHA256, &bytes).as_ref()), *sha256, "{path}");
+            assert!(labels.contains(sha256), "the UI labels predate {path}");
+        }
+        for rubriek in form.rubrieken() {
+            assert!(
+                labels.contains(&format!("'{}': '{}'", rubriek.code, rubriek.label)),
+                "{}",
+                rubriek.code
+            );
+        }
+    }
+}
