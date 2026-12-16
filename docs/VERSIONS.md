@@ -180,3 +180,9 @@ vendored bytes again, and `scripts/checks/versions.sh` runs every `--check`.
 | Item | Pin | Repeated in |
 |---|---|---|
 | Laravel for Rust crate documentation | `laravel-rust` version 0.4.0 checksum `5b62647ae8de7a8ac0e58e72da576e41f146a2f81f599bb2891bad48fd6b4c6f` (the `.crate` from crates.io that Cargo.lock resolves; upstream commit `4271251a0a4839c8698088f9e2f2137289a86450`, tag `v0.4.0`; `docs/`, `LICENSE.md`, `README.md`, `UPGRADE.md`; MIT), tree sha256 `993de47b6cbd18c61069901a212809df79dfdd53b9e4a48da17f9423967c1a0c` | `scripts/vendor/laravel-rust-docs.sh`, `docs/specs/laravel-rust-docs/PROVENANCE.md`, `Cargo.lock` |
+
+### Frontend corpora
+
+| Item | Pin | Repeated in |
+|---|---|---|
+| shadcn Tailwind CSS | `https://registry.npmjs.org/shadcn/-/shadcn-4.24.1.tgz` (`shadcn` 4.24.1, `dist/tailwind.css` and `LICENSE.md`; MIT), integrity `sha512-5IRU24q2tnvgbdSq8ETiubSkOUci+HmcnRSWrOa1e1pXeiFdSbYbHNMF6/6/lgJeX6EK5matRuWUSv2LwqIFcA==`, `tailwind.css` sha256 `4c371f7a1ff5d219ae2f7ff28bd256b4346fd546fe46fbae22092e57db2f0fae` | `scripts/vendor/shadcn-css.sh`, `resources/css/vendor/shadcn/PROVENANCE.md`, `resources/css/app.css` |

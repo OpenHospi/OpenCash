@@ -2,11 +2,48 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+import { globSync, readFileSync } from 'node:fs';
 import inertia from '@inertiajs/vite';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { defineConfig, lazyPlugins } from 'vite-plus';
+import { defineConfig, lazyPlugins, type Plugin } from 'vite-plus';
+
+// Tailwind scans files, not the import graph, so a production build would carry the classes of the
+// fixture pages (only a `--mode e2e` build has them) and of every ui component no page imports. A ui
+// component counts as used when a module outside the fixture pages, or a used ui component, names
+// it in a string; a false match only keeps a component in.
+function productionSources(): Plugin {
+    let exclusions = '';
+    return {
+        name: 'opencash:production-sources',
+        enforce: 'pre',
+        configResolved({ command, mode }) {
+            if (command !== 'build' || mode === 'e2e') {
+                return;
+            }
+            const ui = 'resources/js/components/ui/';
+            const source = (files: string[]) => files.map((file) => readFileSync(file, 'utf8')).join('\n');
+            const named = (code: string, file: string) =>
+                new RegExp(`['"][^'"]*/${file.slice(ui.length, -'.tsx'.length)}['"]`).test(code);
+            let code = source(
+                globSync('resources/js/**/*.{ts,tsx}', { exclude: ['resources/js/pages/Fixtures/**', `${ui}*`] }),
+            );
+            let unused = globSync(`${ui}*.tsx`);
+            for (let used = unused.filter((file) => named(code, file)); used.length > 0;) {
+                unused = unused.filter((file) => !used.includes(file));
+                code = source(used);
+                used = unused.filter((file) => named(code, file));
+            }
+            exclusions = ['resources/js/pages/Fixtures', ...unused]
+                .map((path) => `@source not '../../${path}';`)
+                .join('\n');
+        },
+        transform(code, id) {
+            return exclusions && id.split('?')[0].endsWith('/resources/css/app.css') ? `${code}\n${exclusions}` : null;
+        },
+    };
+}
 
 export default defineConfig({
     lint: {
@@ -24,6 +61,7 @@ export default defineConfig({
         ignorePatterns: [
             '**/*.md',
             'resources/views/**',
+            'resources/css/vendor/**',
             'docs/specs/**',
             '.claude/**',
             '.agents/**',
@@ -46,6 +84,7 @@ export default defineConfig({
         }),
         inertia(),
         react(),
+        productionSources(),
         tailwindcss(),
     ]),
     server: {

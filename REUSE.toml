@@ -74,6 +74,13 @@ precedence = "closest"
 SPDX-FileCopyrightText = ["shadcn", "OpenHospi"]
 SPDX-License-Identifier = "MIT"
 
+# The shadcn package's Tailwind CSS, verbatim (scripts/vendor/shadcn-css.sh).
+[[annotations]]
+path = "resources/css/vendor/shadcn/**"
+precedence = "override"
+SPDX-FileCopyrightText = "shadcn"
+SPDX-License-Identifier = "MIT"
+
 # The Developer Certificate of Origin 1.1, verbatim from
 # https://developercertificate.org; its own notice permits verbatim copies only.
 [[annotations]]
