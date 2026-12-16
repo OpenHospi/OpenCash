@@ -5,7 +5,6 @@ use app::models::{
     Account, AccountChange, AuditAction, AuditRecord, Grant, Kostenplaats, NewAccount, Role, ShowWhen, Vereniging,
 };
 use laravel::db;
-use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::validation::Sometimes;
 use serde::Deserialize;
@@ -335,13 +334,10 @@ async fn the_penningmeester_renames_translates_renumbers_and_disables(app: Appli
 async fn only_a_kas_or_bank_account_belongs_to_a_kostenplaats(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let (b, _) = vereniging(&app, "B").await?;
-    let feest_b = b
-        .scope(async || create!(Kostenplaats { name: "Feest" }).await)
-        .await?
-        .id;
+    let feest_b = b.scope(async || Kostenplaats::add(b, 200, "Feest").await).await?.id;
 
     a.scope(async || {
-        let feest = create!(Kostenplaats { name: "Feest" }).await?.id;
+        let feest = Kostenplaats::add(a, 200, "Feest").await?.id;
         let barkas = Account::add(
             &pen,
             NewAccount {
@@ -412,6 +408,7 @@ async fn only_who_may_book_changes_the_chart(app: Application) -> laravel::Resul
                     appointed_on: laravel::time::civil::date(2026, 10, 1),
                 },
             ),
+            ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(name).await?;
             Role::grant(&pen, holder.id, grant).await?;

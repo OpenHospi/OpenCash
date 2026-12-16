@@ -45,7 +45,7 @@ labels:
     description: "Double-entry bookkeeping: accounts, journals, entries, periods and year-end closing."
   - name: kostenplaatsen
     color: "0e8a16"
-    description: "Kostenplaatsen (cost centres) and their activiteiten: budgets and the spending against them."
+    description: "Kostenplaatsen (cost centres) and their subkostenplaatsen: budgets and the spending against them."
   - name: members
     color: "5319e7"
     description: "Leden and contributie: members, roles and their permissions within a vereniging."

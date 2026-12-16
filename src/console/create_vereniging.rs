@@ -65,11 +65,7 @@ async fn create_vereniging(
         });
         Boekjaar::open_first(boekjaar_start, length).await?;
         Account::create_default().await?;
-        create!(Kostenplaats {
-            name: "Algemeen",
-            standard: true
-        })
-        .await?;
+        Kostenplaats::add_standard(id).await?;
 
         AuditRecord::write(None, AuditAction::RoleGranted, role.id, Some("vereniging:create")).await?;
 

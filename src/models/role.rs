@@ -17,6 +17,8 @@ pub enum RoleKind {
     Penningmeester,
     Bestuur,
     Kascommissie,
+    /// The treasurer-elect, who reads the whole ledger before taking over and changes nothing.
+    AspirantPenningmeester,
 }
 
 /// The one role a user holds in the vereniging.
@@ -41,6 +43,7 @@ pub struct Role {
 pub enum Grant {
     Bestuur,
     Kascommissie { appointed_on: Date },
+    AspirantPenningmeester,
 }
 
 impl Role {
@@ -55,6 +58,7 @@ impl Role {
         let (kind, appointed_on) = match grant {
             Grant::Bestuur => (RoleKind::Bestuur, None),
             Grant::Kascommissie { appointed_on } => (RoleKind::Kascommissie, Some(appointed_on)),
+            Grant::AspirantPenningmeester => (RoleKind::AspirantPenningmeester, None),
         };
 
         let role = create!(Role {
@@ -151,14 +155,15 @@ pub struct LedgerPolicy;
 
 #[policy]
 impl LedgerPolicy {
-    /// Allows every role: the bestuur and the kascommissie.
+    /// Allows every role: the bestuur, the kascommissie and the aspirant-penningmeester.
     // NOTE: BW 2:9 lid 2: every bestuurslid answers for the whole; BW 2:48 lid 2: the
     // kascommissie may consult all the books.
     pub async fn view(user: &User) -> laravel::Result<bool> {
         Ok(user.role().await?.is_some())
     }
 
-    /// Allows the penningmeester and each bestuurslid the bestuur let book.
+    /// Allows the penningmeester and each bestuurslid the bestuur let book; a read role never
+    /// books, which the database refuses as well.
     pub async fn book(user: &User) -> laravel::Result<bool> {
         Ok(user.role().await?.is_some_and(|role| role.may_book))
     }

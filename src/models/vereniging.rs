@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use laravel::db;
-use laravel::model::model;
+use laravel::model::{create, model};
+use laravel::prelude::*;
+
+use crate::encryption::{self, KeyError};
 
 super::id! {
     /// Identifies a vereniging.
@@ -47,13 +50,81 @@ pub struct Kostenplaats {
     pub id: KostenplaatsId,
     #[default]
     pub vereniging_id: VerenigingId,
-    pub name: String,
+    /// Three digits, unique in the vereniging; the penningmeester may renumber.
+    pub number: i32,
+    /// Encrypted under the vereniging's key, as record `kostenplaatsen/<id>/name`; a kostenplaats
+    /// is found by its number.
+    pub name: Vec<u8>,
+    /// Whether the booking selects offer it; reports show it either way. Algemeen stays active.
+    #[default]
+    pub active: bool,
     /// Whether this is Algemeen, the kostenplaats of a result line that names none.
     #[default]
     pub standard: bool,
     /// Whether the overview shows it as a commissie; it grants no role, access or right.
     #[default]
     pub is_commissie: bool,
+}
+
+impl Kostenplaats {
+    /// Creates a kostenplaats of `vereniging` with its name encrypted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and the database's refusal of
+    /// a number that is taken or not three digits.
+    pub async fn add(vereniging: VerenigingId, number: i32, name: &str) -> laravel::Result<Self> {
+        let id = next_id().await?;
+        create!(Self {
+            id,
+            vereniging_id: vereniging,
+            number,
+            name: encryption::encrypt(vereniging, &Self::name_record(id), name.as_bytes()).await?,
+        })
+        .await
+    }
+
+    /// Creates Algemeen, the standard kostenplaats of `vereniging`, with number 100.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Kostenplaats::add`], and the database's refusal of a second
+    /// standard kostenplaats.
+    pub async fn add_standard(vereniging: VerenigingId) -> laravel::Result<Self> {
+        let id = next_id().await?;
+        create!(Self {
+            id,
+            vereniging_id: vereniging,
+            number: 100,
+            name: encryption::encrypt(vereniging, &Self::name_record(id), b"Algemeen").await?,
+            standard: true,
+        })
+        .await
+    }
+
+    /// Decrypts the name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the name does not decrypt for this kostenplaats.
+    pub async fn decrypt_name(&self) -> laravel::Result<String> {
+        let plaintext = encryption::decrypt(self.vereniging_id, &Self::name_record(self.id), &self.name).await?;
+
+        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+    }
+
+    /// Returns the record that binds the ciphertext of a name to its row.
+    pub(crate) fn name_record(id: KostenplaatsId) -> String {
+        format!("kostenplaatsen/{id}/name")
+    }
+}
+
+// The id comes first, because it is bound into the ciphertext.
+async fn next_id() -> laravel::Result<KostenplaatsId> {
+    db::query!("SELECT nextval('kostenplaatsen_id_seq')")
+        .scalar::<KostenplaatsId>()
+        .await?
+        .or_abort(500)
 }
 
 impl VerenigingId {

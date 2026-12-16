@@ -109,10 +109,12 @@ paths:
   is UX, never the boundary.
 - Roles are per tenant, one per user, as docs/ARCHITECTURE.md 4.5 records
   them: the penningmeester (books, imports bank statements, approves
-  declaraties and sets their account, kostenplaats and activiteit), the
+  declaraties and sets their account, kostenplaats and subkostenplaats), the
   bestuur (every bestuurslid reads the whole ledger; the bestuur decides who
   else books), the kascommissie (appointed by the ALV, reads while
-  appointed, changes nothing, never a bestuurslid), and an optional
+  appointed, changes nothing, never a bestuurslid), the
+  aspirant-penningmeester (treasurer-elect: reads everything the
+  penningmeester reads, changes nothing; owner, 2026-12-16), and an optional
   read-only advisory body. Every member may submit a declaratie and sees
   only the own declaraties. No role or access exists per kostenplaats; the
   "Is een commissie" flag only groups the display and is never an access
