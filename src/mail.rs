@@ -1,0 +1,135 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! The `smtp` mail transport, which sends through an SMTP relay that knows the server by its IPv4
+//! address (Google Workspace's `smtp-relay.gmail.com`).
+
+use std::net::Ipv4Addr;
+use std::time::Duration;
+
+use laravel::config::Env;
+use laravel::mail::{Email, SentMessage, Transport};
+use lettre::Address;
+use lettre::address::{AddressError, Envelope};
+use lettre::transport::smtp::client::{AsyncSmtpConnection, TlsParameters};
+use lettre::transport::smtp::extension::ClientId;
+
+/// How long one delivery may take, from the connection to the relay's reply to the message.
+const TIMEOUT: Duration = Duration::from_secs(60);
+
+/// The relay of the `smtp` mailer, from `MAIL_HOST`, `MAIL_PORT` and `MAIL_REPLY_TO_ADDRESS`.
+#[derive(Debug, Clone)]
+pub struct SmtpRelay {
+    pub host: String,
+    pub port: u16,
+    /// The address of every message's `Reply-To` header, unless the message names its own.
+    pub reply_to: String,
+}
+
+impl SmtpRelay {
+    /// Reads the relay; a missing variable stops the application at startup.
+    pub fn from_env(env: &Env) -> Self {
+        Self {
+            host: env.require("MAIL_HOST"),
+            port: env.require("MAIL_PORT"),
+            reply_to: env.require("MAIL_REPLY_TO_ADDRESS"),
+        }
+    }
+}
+
+/// Sends each email over its own connection, which must upgrade with STARTTLS before any mail
+/// command.
+pub struct SmtpTransport {
+    pub host: String,
+    pub port: u16,
+    pub reply_to: Address,
+    pub tls: TlsParameters,
+    pub timeout: Duration,
+}
+
+impl SmtpTransport {
+    /// Builds the transport for `relay`, checking the server's certificate with `tls`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SmtpError::Address`] when the reply-to address is invalid.
+    pub fn new(relay: &SmtpRelay, tls: TlsParameters) -> Result<Self, SmtpError> {
+        Ok(Self {
+            host: relay.host.clone(),
+            port: relay.port,
+            reply_to: relay.reply_to.parse()?,
+            tls,
+            timeout: TIMEOUT,
+        })
+    }
+
+    async fn deliver(&self, envelope: &Envelope, hello: &ClientId, message: &[u8]) -> Result<(), SmtpError> {
+        // NOTE: the relay's allowlist holds this server's IPv4 address (owner, #109), so binding to
+        // 0.0.0.0 makes lettre connect to the A records only.
+        let mut connection = AsyncSmtpConnection::connect_tokio1(
+            (self.host.as_str(), self.port),
+            None,
+            hello,
+            None,
+            Some(Ipv4Addr::UNSPECIFIED.into()),
+        )
+        .await?;
+        // NOTE: RFC 3207 §4: a server without STARTTLS fails here, before any mail command.
+        connection.starttls(self.tls.clone(), hello).await?;
+        connection.send(envelope, message).await?;
+        // NOTE: RFC 5321 §4.1.1.4: the relay took the message with its reply to the end of DATA, so a
+        // failed QUIT must not fail the send and have it sent twice.
+        let _ = connection.quit().await;
+
+        Ok(())
+    }
+}
+
+impl Transport for SmtpTransport {
+    async fn send(&self, email: &Email) -> laravel::Result<SentMessage> {
+        let mut message = email.to_mime().await?;
+        if email.reply_to().is_empty() {
+            message.splice(0..0, format!("Reply-To: {}\r\n", self.reply_to).into_bytes());
+        }
+        let from: Address = email.from().email().parse().map_err(SmtpError::from)?;
+        let recipients = email
+            .to()
+            .iter()
+            .chain(email.cc())
+            .chain(email.bcc())
+            .map(|address| address.email().parse())
+            .collect::<Result<Vec<Address>, _>>()
+            .map_err(SmtpError::from)?;
+        // NOTE: Google asks for the sender's own domain in EHLO, not a generic name such as localhost
+        // ("Route outgoing SMTP relay messages through Google", Workspace Admin Help).
+        let hello = ClientId::Domain(from.domain().to_owned());
+        let envelope = Envelope::new(Some(from), recipients).map_err(SmtpError::from)?;
+
+        tokio::time::timeout(self.timeout, self.deliver(&envelope, &hello, &message))
+            .await
+            .map_err(|_| SmtpError::TimedOut(self.timeout))??;
+
+        Ok(SentMessage::default())
+    }
+}
+
+/// Why the relay did not take an email. The relay's reply text can quote an address, so only its
+/// code is shown; the full error stays the source.
+#[derive(Debug, thiserror::Error)]
+pub enum SmtpError {
+    #[error("an address of the email is invalid")]
+    Address(#[from] AddressError),
+    #[error("the email has no recipient")]
+    Envelope(#[from] lettre::error::Error),
+    #[error("the SMTP relay did not finish within {0:?}")]
+    TimedOut(Duration),
+    #[error("{}", describe(.0))]
+    Smtp(#[from] lettre::transport::smtp::Error),
+}
+
+fn describe(error: &lettre::transport::smtp::Error) -> String {
+    match error.status() {
+        Some(code) => format!("the SMTP relay replied {code}"),
+        None => format!("the SMTP relay failed: {error}"),
+    }
+}

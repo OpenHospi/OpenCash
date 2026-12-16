@@ -7,9 +7,9 @@ use std::sync::{Arc, Mutex};
 use app::config::services::OpenBao;
 use app::encryption::{self, KeyError};
 use app::models::{Person, User, VerenigingId};
-use laravel::db;
 use laravel::http::client;
 use laravel::testing::prelude::*;
+use laravel::{db, mail};
 use serde_json::{Value, json};
 use tracing::instrument::WithSubscriber;
 
@@ -244,6 +244,9 @@ impl Write for Log {
 // error tracker such as Sentry receives.
 #[laravel::test]
 async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::Result<()> {
+    // NOTE: the log mailer writes each whole message to the log by design, so the invitation
+    // goes to the fake; this test covers what OpenCash itself logs.
+    let _mail = mail::fake();
     let log = Log::default();
     let writer = log.clone();
     let subscriber = tracing_subscriber::fmt()
