@@ -4,4 +4,5 @@
 
 pub mod api;
 pub mod channels;
+pub mod fixtures;
 pub mod web;

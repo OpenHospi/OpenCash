@@ -5,7 +5,8 @@ import { randomBytes } from 'node:crypto';
 
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 8123;
+// scripts/dev/with-scratch-services.sh picks a free port, so journeys in two worktrees never share a server.
+const port = Number(process.env.E2E_PORT ?? 8123);
 
 // The journeys create verenigingen with the console command, whose links the server must accept:
 // both sign with this key, name this address and keep sessions in the database.

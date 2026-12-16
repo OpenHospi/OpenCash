@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! Pages with synthetic data for the browser journeys (tests/e2e) and the design preview of every
-//! screen. Their pages under `Fixtures/` exist only in a `vp build --mode e2e` build, so any
-//! environment but `local` answers 404.
+//! screen. Their pages under `Fixtures/` exist only in a `vp build --mode e2e` build, so their
+//! routes exist only in the `local` environment (`src/routes/fixtures.rs`).
 
 pub mod boekingen;
 pub mod declaraties;
@@ -13,7 +13,7 @@ pub mod publiek;
 pub mod rapporten;
 pub mod werk;
 
-use laravel::inertia::{self, Page, Props, props};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -31,14 +31,6 @@ pub struct Variant {
     /// `uit` shows the vereniging with subkostenplaatsen off (docs/ARCHITECTURE.md 4.5).
     #[default]
     subkostenplaatsen: String,
-}
-
-fn render(component: &str, props: Props) -> laravel::Result<Page> {
-    if laravel::config().app.env.is_local() {
-        Ok(inertia::render(component, props))
-    } else {
-        Err(laravel::abort(404))
-    }
 }
 
 /// Whether the role reads the whole ledger: the penningmeester, the aspirant-penningmeester, the
@@ -268,13 +260,13 @@ pub struct ComponentsQuery {
 
 /// Renders every shared component once, and every shadcn/ui component in its variants.
 pub async fn components(Query(query): Query<ComponentsQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/Components",
         props! {
             shell => shell(&variant),
             accounts => accounts(query.digits)?,
         },
-    )
+    ))
 }
 
 /// Renders the home page as each role sees it (`?role=`): the penningmeester and the bestuur get
@@ -316,8 +308,8 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             ],
         }),
     };
-    render(
+    Ok(inertia::render(
         "Fixtures/Home",
         props! { shell => shell(&variant), boekjaar => "2026-2027", view },
-    )
+    ))
 }

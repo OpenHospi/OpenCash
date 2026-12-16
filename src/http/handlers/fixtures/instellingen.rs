@@ -3,11 +3,11 @@
 
 //! The vereniging's settings and the signed-in person's own.
 
-use laravel::inertia::{Page, props};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, chart, render, shell, writes};
+use super::{Variant, chart, shell, writes};
 
 /// Picks the budget version shown under Begroting; empty is the current one.
 #[laravel::query]
@@ -119,10 +119,10 @@ pub async fn vereniging(
         }),
         _ => return Err(laravel::abort(404)),
     };
-    render(
+    Ok(inertia::render(
         "Fixtures/Instellingen",
         props! { shell => shell(&variant), "canEdit" => matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur"), section, data },
-    )
+    ))
 }
 
 /// The signed-in person's own settings, one section at a time.
@@ -138,5 +138,8 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
         "weergave" | "sessies" => json!({}),
         _ => return Err(laravel::abort(404)),
     };
-    render("Fixtures/Account", props! { shell => shell(&variant), section, data })
+    Ok(inertia::render(
+        "Fixtures/Account",
+        props! { shell => shell(&variant), section, data },
+    ))
 }
