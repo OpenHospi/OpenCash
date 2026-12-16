@@ -9,6 +9,7 @@ mod encryption;
 mod fixtures;
 mod journal;
 mod language;
+mod mail;
 mod sign_in;
 mod tls;
 mod verenigingen;

@@ -2,13 +2,16 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
+use laravel::config::mail::MailerConfig;
 use laravel::config::session::Driver;
 use laravel::foundation::ApplicationBuilder;
 use laravel::head::Head;
 use laravel::{Application, inertia};
+use lettre::transport::smtp::client::TlsParameters;
 use sentry::{ClientInitGuard, ClientOptions};
 
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging};
+use crate::mail::{SmtpRelay, SmtpTransport};
 use crate::models::Users;
 use crate::routes;
 
@@ -21,6 +24,13 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        // The relay's variables are read only for MAIL_MAILER=smtp, so `log` runs without them.
+        .with_config(|config, env| {
+            if config.mail.default == "smtp" {
+                let relay = MailerConfig::custom("smtp").settings(SmtpRelay::from_env(env));
+                config.mail.add_mailer("smtp", relay);
+            }
+        })
         // The default template joins with a middle dot, which the owner does not want (2026-12-16).
         .with_head(|head, config| {
             head.defaults(Head::new().title_template(format!("%s - {}", config.app.name)));
@@ -58,6 +68,11 @@ pub fn configure() -> ApplicationBuilder {
                     options = options.environment(environment);
                 }
                 Ok(sentry::init(options))
+            });
+            app.mail().extend("smtp", async |_, mailer| {
+                let relay = mailer.settings::<SmtpRelay>()?;
+                let tls = TlsParameters::new_rustls(relay.host.clone())?;
+                Ok(SmtpTransport::new(relay, tls)?)
             });
         })
         .booted(|app| async move { app.resolve::<ClientInitGuard>().await.map(drop) })
