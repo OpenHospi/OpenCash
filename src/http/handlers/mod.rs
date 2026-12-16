@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+pub mod account_passkeys;
 pub mod fixtures;
 pub mod home;
 pub mod invitations;

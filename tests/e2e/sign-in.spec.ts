@@ -42,7 +42,10 @@ function invite(testInfo: TestInfo) {
 }
 
 /** Adds Chrome's virtual authenticator (DevTools WebAuthn domain) to the page. */
-async function authenticator(page: Page, options: { transport: 'internal' | 'usb'; isUserVerified?: boolean }) {
+async function authenticator(
+    page: Page,
+    options: { transport: 'internal' | 'usb' | 'cable'; isUserVerified?: boolean },
+) {
     const client = await page.context().newCDPSession(page);
     await client.send('WebAuthn.enable');
     const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', {
@@ -59,6 +62,8 @@ async function authenticator(page: Page, options: { transport: 'internal' | 'usb
         /** Makes the authenticator pass or fail user verification from now on. */
         verifies: (isUserVerified: boolean) =>
             client.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified }),
+        /** Takes the authenticator away, as a person who puts a device down. */
+        remove: () => client.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }),
     };
 }
 
@@ -251,4 +256,88 @@ test('a passkey prompt that fails offers to try again', async ({ page }, testInf
     await key.verifies(true);
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+});
+
+// NOTE: WebAuthn Level 3, 5.8.4: the hybrid transport is a phone that scans the QR code and acts as
+// the key; Chrome's virtual authenticator names it `cable`.
+test('a phone as the key (hybrid) enrols and signs in', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const { slug, link } = invite(testInfo);
+    await authenticator(page, { transport: 'cable' });
+
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Bewaar je herstelcodes' })).toBeVisible();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await downloading;
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await page.getByRole('button', { name: /Sam Proef/ }).click();
+    await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+
+    await page.goto(`/v/${slug}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+});
+
+test('a user adds a second passkey and removes the first after signing in afresh', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const { slug, link } = invite(testInfo);
+    const laptop = await authenticator(page, { transport: 'internal' });
+
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await downloading;
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await page.getByRole('button', { name: /Sam Proef/ }).click();
+    await page.getByRole('menuitem', { name: 'Mijn account' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Mijn account' })).toBeVisible();
+    const passkeys = page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
+    await expect(passkeys).toHaveCount(1);
+    await expect(passkeys.first()).toContainText('Nog niet gebruikt');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '6-passkeys');
+
+    // The laptop signs in afresh, then the phone creates the new passkey. Chrome's virtual
+    // authenticators all answer, so the phone arrives as the laptop leaves; a person picks the device
+    // in the browser's prompt.
+    await page.exposeFunction('phoneArrives', async () => {
+        await laptop.remove();
+        await authenticator(page, { transport: 'cable' });
+    });
+    await page.evaluate(() => {
+        const create = navigator.credentials.create.bind(navigator.credentials);
+        const arrives = (window as unknown as { phoneArrives: () => Promise<void> }).phoneArrives;
+        navigator.credentials.create = async (options) => {
+            await arrives();
+            return create(options);
+        };
+    });
+    await page.getByRole('button', { name: 'Passkey toevoegen' }).click();
+    await expect(passkeys).toHaveCount(2);
+    await expectNoAxeViolations(page);
+
+    await passkeys.first().getByRole('button').click();
+    await page.getByRole('menuitem', { name: 'Verwijderen' }).click();
+    await expect(page.getByRole('alertdialog')).toContainText('Passkey verwijderen?');
+    await expectNoAxeViolations(page);
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }).click();
+    await expect(passkeys).toHaveCount(1);
+
+    // The last one stays.
+    await passkeys.first().getByRole('button').click();
+    await page.getByRole('menuitem', { name: 'Verwijderen' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Verwijderen' }).click();
+    await expect(page.getByRole('alert')).toContainText('Je enige passkey kun je niet verwijderen.');
+    await expect(passkeys).toHaveCount(1);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '6-passkeys-laatste');
+
+    await page.getByRole('button', { name: /Sam Proef/ }).click();
+    await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+    await page.goto(`/v/${slug}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });

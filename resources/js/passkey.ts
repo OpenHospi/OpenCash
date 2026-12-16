@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import type { RequestPayload } from '@inertiajs/core';
+import type { FormDataConvertible } from '@inertiajs/core';
+
+/** The authenticator's answer as `PublicKeyCredential.toJSON()` gives it, ready to post. */
+export type PasskeyAnswer = Record<string, FormDataConvertible>;
 
 /** Tells whether the browser reads WebAuthn options from JSON (WebAuthn Level 3, 5.1.8 and 5.1.9). */
 export function passkeysSupported(): boolean {
@@ -15,7 +18,7 @@ export function passkeysSupported(): boolean {
 /** Asks the authenticator for a new passkey and returns its answer as JSON for the server. */
 export async function createPasskey(options: {
     publicKey: PublicKeyCredentialCreationOptionsJSON;
-}): Promise<RequestPayload> {
+}): Promise<PasskeyAnswer> {
     const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey);
     const credential = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential;
     // JSON.stringify calls the credential's toJSON(), so the answer posts as plain JSON.
@@ -35,7 +38,7 @@ export async function conditionalMediationAvailable(): Promise<boolean> {
 export async function getPasskey(
     options: { publicKey: PublicKeyCredentialRequestOptionsJSON },
     request: { signal?: AbortSignal; conditional?: boolean } = {},
-): Promise<RequestPayload> {
+): Promise<PasskeyAnswer> {
     const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey);
     const credential = (await navigator.credentials.get({
         publicKey,

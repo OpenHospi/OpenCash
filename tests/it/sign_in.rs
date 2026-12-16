@@ -22,19 +22,19 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 /// User present (WebAuthn Level 3, 6.1).
-const UP: u8 = 0x01;
+pub(crate) const UP: u8 = 0x01;
 /// User verified.
-const UV: u8 = 0x04;
+pub(crate) const UV: u8 = 0x04;
 /// Attested credential data included.
 const AT: u8 = 0x40;
 
 /// A software passkey: one P-256 key, its credential id, the user handle it holds, its counter.
-struct Authenticator {
+pub(crate) struct Authenticator {
     // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
     key: EcdsaKeyPair,
     id: Vec<u8>,
     handle: String,
-    counter: u32,
+    pub(crate) counter: u32,
     origin: String,
 }
 
@@ -76,7 +76,7 @@ fn rp_id_hash() -> Vec<u8> {
 }
 
 impl Authenticator {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
             key: EcdsaKeyPair::generate(&ECDSA_P256_SHA256_ASN1_SIGNING).expect("a key"),
@@ -99,7 +99,7 @@ impl Authenticator {
     }
 
     /// Answers `navigator.credentials.create()` with the options the page got.
-    fn create(&mut self, options: &Value, flags: u8) -> Value {
+    pub(crate) fn create(&mut self, options: &Value, flags: u8) -> Value {
         self.handle = options["publicKey"]["user"]["id"]
             .as_str()
             .expect("a user handle")
@@ -148,7 +148,7 @@ impl Authenticator {
     }
 
     /// Answers `navigator.credentials.get()` with the options the page got.
-    fn get(&self, options: &Value, flags: u8) -> Value {
+    pub(crate) fn get(&self, options: &Value, flags: u8) -> Value {
         let auth_data = [rp_id_hash(), vec![flags], self.counter.to_be_bytes().to_vec()].concat();
         let client_data = self.client_data("webauthn.get", options);
         let signed = [auth_data.clone(), digest(&SHA256, &client_data).as_ref().to_vec()].concat();
@@ -176,7 +176,7 @@ fn rand_byte() -> u8 {
 }
 
 /// Creates a vereniging, runs its invitation job and returns the link the e-mail carries.
-async fn invited(app: &Application, name: &str, slug: &str) -> laravel::Result<(VerenigingId, String)> {
+pub(crate) async fn invited(app: &Application, name: &str, slug: &str) -> laravel::Result<(VerenigingId, String)> {
     let queue = queue::fake();
     app.command_args([
         "vereniging:create",
@@ -216,7 +216,7 @@ async fn invited(app: &Application, name: &str, slug: &str) -> laravel::Result<(
 }
 
 /// Enrols a passkey through an invitation link and returns the signed-in response.
-async fn enrolled(app: &Application, link: &str) -> (TestResponse, Authenticator) {
+pub(crate) async fn enrolled(app: &Application, link: &str) -> (TestResponse, Authenticator) {
     let page = app.get(link).await;
     let options = page
         .assert_inertia()
@@ -232,7 +232,7 @@ async fn enrolled(app: &Application, link: &str) -> (TestResponse, Authenticator
 }
 
 /// Opens a passkey prompt and answers it.
-async fn signed_in(app: &Application, prompt: &str, passkey: &Authenticator, flags: u8) -> TestResponse {
+pub(crate) async fn signed_in(app: &Application, prompt: &str, passkey: &Authenticator, flags: u8) -> TestResponse {
     let page = app.get(prompt).await;
     let options = page
         .assert_inertia()
@@ -248,7 +248,7 @@ async fn signed_in(app: &Application, prompt: &str, passkey: &Authenticator, fla
 }
 
 /// Follows a redirect with the response's cookies, as the browser does.
-async fn follow(app: &Application, response: &TestResponse) -> TestResponse {
+pub(crate) async fn follow(app: &Application, response: &TestResponse) -> TestResponse {
     response.assert_redirect();
     let location = response.header("location").expect("a location");
     let path = location.trim_start_matches(&app_url());

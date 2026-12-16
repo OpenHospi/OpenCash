@@ -26,6 +26,7 @@ const nl = {
         language: 'Kies Nederlands of English.',
         email: 'Vul je e-mailadres in, zoals naam@voorbeeld.nl.',
         passkey: 'Deze passkey werd niet geaccepteerd. Probeer het opnieuw.',
+        lastPasskey: 'Je enige passkey kun je niet verwijderen. Voeg eerst een andere toe.',
     },
     layout: {
         skip: 'Naar de inhoud',
@@ -892,6 +893,11 @@ const nl = {
         addPasskey: 'Passkey toevoegen',
         created: (date: string) => `Aangemaakt ${date}`,
         used: (date: string) => `Laatst gebruikt ${date}`,
+        unused: 'Nog niet gebruikt',
+        passkeyName: 'Passkey',
+        removeTitle: 'Passkey verwijderen?',
+        removeLine: 'Log eerst opnieuw in met een passkey. Daarna werkt deze passkey niet meer voor OpenCash.',
+        cancelled: 'Afgebroken. Er is niets veranderd.',
         backedUp: 'Met back-up',
         notBackedUp: 'Alleen op dit apparaat',
         backupWhy:
