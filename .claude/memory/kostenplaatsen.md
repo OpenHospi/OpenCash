@@ -10,9 +10,11 @@ metadata:
 
 A kostenplaats is a cost centre (a dimension) in the tenant's one ledger,
 not a separate administration, so the annual accounts stay one whole. Each
-kostenplaats has a net budget per financial year (costs, income,
-difference), in budget versions dated by the ALV, that never blocks a
-posting. Every result line carries a kostenplaats, default "Algemeen".
+kostenplaats has a budget per financial year with two amounts, budgeted
+income and budgeted costs, and OpenCash computes the balance; no budget per
+account (owner, 2026-12-16). Budget versions are dated by the ALV and never
+block a posting. The penningmeester may name a range of a hundred numbers
+(100 Bestuurskosten), which reports show as a heading. Every result line carries a kostenplaats, default "Algemeen".
 
 Each kostenplaats has a three-digit number (100 to 999), unique in the
 vereniging, so people find it fast; it works like an account number: the
