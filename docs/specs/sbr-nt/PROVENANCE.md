@@ -11,7 +11,7 @@ the tree, and `scripts/checks/versions.sh` fails when a copy reaches it.
   (choose "NT21 SBR" or "NT20 SBR"), the same files the publisher serves
   unpacked at <https://www.nltaxonomie.nl/>; and the RGS Kennisbank,
   <https://www.referentiegrootboekschema.nl/definitieve-versie-rgs-39>
-- Fetched: 2026-12-14
+- Fetched: 2026-12-16
 - Why it is kept: OpenCash only reports and never files (owner decision,
   2026-12-14), so the NT serves only as the definition of the report
   structure: the OB and VPB aangifte entry points and the KVK entry point
@@ -20,8 +20,16 @@ the tree, and `scripts/checks/versions.sh` fails when a copy reaches it.
   aangifte over 2027 and the VPB aangifte over 2026 (NT20 for OB tijdvakken
   in 2026, whose rubrieken the vendored ODB package already carries, so
   NT20 and the "SBR Light" variant are not cached). RGS 3.9 (final,
-  2026-12-11) is the reference chart of accounts that maps ledger accounts
-  onto the NT.
+  2026-12-11) is the reference chart of accounts whose codes OpenCash's
+  accounts carry. The workbook maps no account onto the NT: the RGS site
+  calls the Excel version "een laagdrempelige versie van de RGS Taxonomie
+  (zonder de koppelingen met SBR)"
+  (<https://www.referentiegrootboekschema.nl/softwareontwikkelaars/aan-de-slag>),
+  and the mapping onto NT entry points is in the RGS Taxonomie only. The
+  RGS Taxonomie for NT21 has no entry point for
+  `kvk-rpt-jaarverantwoording-2026-nlgaap-organisaties-zonder-winststreven`
+  (<https://www.nltaxonomie.nl/rgs/nt21/rgs/20261209.b/entrypoints/>), so
+  the mapping from accounts to that entry point is OpenCash's own work.
 - Licence: none granted. Every NT file opens with "This file is part of the
   Dutch Taxonomy (Nederlandse Taxonomie; NT) / Intellectual Property of the
   State of the Netherlands"; neither sbr-nl.nl nor nltaxonomie.nl states
