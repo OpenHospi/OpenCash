@@ -20,8 +20,8 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
             "canBook" => matches!(variant.role.as_str(), "" | "penningmeester"),
             boekjaren => ["2026-2027", "2025-2026"],
             inbox => json!([
-                { "id": "d1", "name": "bon-albert-heijn.jpg", "date": "2026-10-04", "cents": 3495, "counterparty": "Albert Heijn",
-                  "suggestion": { "date": "2026-10-05", "description": "Albert Heijn 1234", "cents": -3495 } },
+                { "id": "d1", "name": "bon-supermarkt.jpg", "date": "2026-10-04", "cents": 3495, "counterparty": "Supermarkt Fictief",
+                  "suggestion": { "date": "2026-10-05", "description": "Supermarkt Fictief 1234", "cents": -3495 } },
                 { "id": "d2", "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "cents": 60000, "counterparty": "Zaalverhuur Voorbeeld",
                   "suggestion": null },
             ]),

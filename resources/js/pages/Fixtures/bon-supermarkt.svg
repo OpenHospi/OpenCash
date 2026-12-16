@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 560" font-family="monospace" font-size="14">
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- A synthetic supermarket receipt for the design preview of a booking split over two btw tariffs. -->
+<rect width="300" height="560" fill="white"/>
+<g fill="black">
+<text x="150" y="40" text-anchor="middle" font-weight="bold">SUPERMARKT</text>
+<text x="150" y="60" text-anchor="middle" font-weight="bold">FICTIEF</text>
+<text x="150" y="82" text-anchor="middle">Verzonnenstraat 12</text>
+<text x="20" y="120">04-10-2026  16:05</text>
+<text x="20" y="156">Brood 2x</text><text x="250" y="156" text-anchor="end">4,98</text><text x="280" y="156" text-anchor="end">B</text>
+<text x="20" y="178">Kaas</text><text x="250" y="178" text-anchor="end">8,49</text><text x="280" y="178" text-anchor="end">B</text>
+<text x="20" y="200">Fruit</text><text x="250" y="200" text-anchor="end">3,99</text><text x="280" y="200" text-anchor="end">B</text>
+<text x="20" y="222">Koffie</text><text x="250" y="222" text-anchor="end">4,99</text><text x="280" y="222" text-anchor="end">B</text>
+<text x="20" y="244">Bekers 50x</text><text x="250" y="244" text-anchor="end">4,50</text><text x="280" y="244" text-anchor="end">A</text>
+<text x="20" y="266">Servetten</text><text x="250" y="266" text-anchor="end">3,00</text><text x="280" y="266" text-anchor="end">A</text>
+<text x="20" y="288">Slingers</text><text x="250" y="288" text-anchor="end">5,00</text><text x="280" y="288" text-anchor="end">A</text>
+<line x1="20" y1="306" x2="280" y2="306" stroke="black" stroke-dasharray="4 3"/>
+<text x="20" y="330" font-weight="bold">TOTAAL</text><text x="280" y="330" text-anchor="end" font-weight="bold">34,95</text>
+<text x="20" y="366">BTW</text><text x="130" y="366" text-anchor="end">over</text><text x="280" y="366" text-anchor="end">btw</text>
+<text x="20" y="388">B  9%</text><text x="130" y="388" text-anchor="end">22,45</text><text x="280" y="388" text-anchor="end">1,85</text>
+<text x="20" y="410">A 21%</text><text x="130" y="410" text-anchor="end">12,50</text><text x="280" y="410" text-anchor="end">2,17</text>
+<text x="20" y="446">PIN</text><text x="280" y="446" text-anchor="end">34,95</text>
+<text x="150" y="510" text-anchor="middle">Bedankt en tot ziens</text>
+</g>
+</svg>

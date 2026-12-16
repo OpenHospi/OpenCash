@@ -15,14 +15,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from 'cn';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
-import receipt from './bon.svg';
+import receipt from './bon-supermarkt.svg';
 
 type Kind = keyof Messages['newBooking']['kinds'];
 type BtwCode = keyof Messages['newBooking']['btwCodes'];
@@ -517,51 +516,60 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
                     </Field>
                 </div>
             </FieldGroup>
-            <div className="overflow-x-auto rounded-lg border" onKeyDown={onAmountKey}>
-                <Table className="min-w-[40rem]">
-                    <TableCaption className="sr-only">{n.lines}</TableCaption>
-                    <TableHeader className="bg-muted">
-                        <TableRow>
-                            <TableHead scope="col">{n.account}</TableHead>
-                            <TableHead scope="col" className="w-44">
-                                {t.common.commissie}
-                            </TableHead>
-                            <TableHead scope="col" className="w-32 text-right">
-                                {n.debit}
-                            </TableHead>
-                            <TableHead scope="col" className="w-32 text-right">
-                                {n.credit}
-                            </TableHead>
-                            <TableHead scope="col" className="w-10">
-                                <span className="sr-only">{t.common.actions}</span>
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {rows.map((row, index) => (
-                            <TableRow key={row.key} className="align-top">
-                                <TableCell id={`${tableId}-account-${row.key}`} className="min-w-56">
-                                    <AccountSearch
-                                        name={`lines[${index}][account]`}
-                                        label={`${n.line(index + 1)}: ${n.account}`}
-                                        accounts={accounts}
-                                        defaultNumber={row.account}
-                                        hideLabel
-                                        onAccount={(account) =>
-                                            update(row.key, { account: account?.number ?? '', kind: account?.kind })
-                                        }
-                                    />
-                                </TableCell>
-                                <TableCell>
-                                    {row.kind === 'baten' || row.kind === 'lasten' ? (
+            <fieldset className="@container flex flex-col gap-4" onKeyDown={onAmountKey}>
+                <legend className="sr-only">{n.lines}</legend>
+                {rows.map((row, index) => {
+                    const label = (field: string) => `${n.line(index + 1)}: ${field}`;
+                    return (
+                        <fieldset
+                            key={row.key}
+                            id={`${tableId}-account-${row.key}`}
+                            className="grid grid-cols-2 gap-3 border-t pt-4 first-of-type:border-t-0 first-of-type:pt-0 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_9rem_9rem]"
+                        >
+                            <legend className="sr-only">{n.line(index + 1)}</legend>
+                            <div className="col-span-full flex items-center justify-between">
+                                <span aria-hidden className="text-sm font-medium text-muted-foreground">
+                                    {n.line(index + 1)}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    disabled={rows.length <= 2}
+                                    aria-label={n.removeLine(index + 1)}
+                                    onClick={() =>
+                                        setRows((current) => current.filter((other) => other.key !== row.key))
+                                    }
+                                >
+                                    <Trash2Icon />
+                                </Button>
+                            </div>
+                            <div className="col-span-full @3xl:col-span-1">
+                                <AccountSearch
+                                    name={`lines[${index}][account]`}
+                                    label={n.account}
+                                    accounts={accounts}
+                                    defaultNumber={row.account}
+                                    onAccount={(account) =>
+                                        update(row.key, { account: account?.number ?? '', kind: account?.kind })
+                                    }
+                                />
+                            </div>
+                            <div className="col-span-full @3xl:col-span-1">
+                                {(row.kind === 'baten' || row.kind === 'lasten') && (
+                                    <Field>
+                                        <FieldLabel htmlFor={`${tableId}-commissie-${row.key}`}>
+                                            {t.common.commissie}
+                                        </FieldLabel>
                                         <Select
                                             name={`lines[${index}][commissie]`}
                                             defaultValue={row.commissie ?? commissies[0]}
                                             items={commissies.map((c) => ({ value: c, label: c }))}
                                         >
                                             <SelectTrigger
+                                                id={`${tableId}-commissie-${row.key}`}
                                                 className="w-full"
-                                                aria-label={`${n.line(index + 1)}: ${t.common.commissie}`}
+                                                aria-label={label(t.common.commissie)}
                                             >
                                                 <SelectValue />
                                             </SelectTrigger>
@@ -573,47 +581,27 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: 
                                                 ))}
                                             </SelectContent>
                                         </Select>
-                                    ) : null}
-                                </TableCell>
-                                <TableCell>
-                                    <AmountInput
-                                        name={`lines[${index}][debit]`}
-                                        label={`${n.line(index + 1)}: ${n.debit}`}
-                                        hideLabel
-                                        required={false}
-                                        defaultCents={row.debit || undefined}
-                                        onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
-                                    />
-                                </TableCell>
-                                <TableCell>
-                                    <AmountInput
-                                        name={`lines[${index}][credit]`}
-                                        label={`${n.line(index + 1)}: ${n.credit}`}
-                                        hideLabel
-                                        required={false}
-                                        defaultCents={row.credit || undefined}
-                                        onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
-                                    />
-                                </TableCell>
-                                <TableCell>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        disabled={rows.length <= 2}
-                                        aria-label={n.removeLine(index + 1)}
-                                        onClick={() =>
-                                            setRows((current) => current.filter((other) => other.key !== row.key))
-                                        }
-                                    >
-                                        <Trash2Icon />
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
+                                    </Field>
+                                )}
+                            </div>
+                            <AmountInput
+                                name={`lines[${index}][debit]`}
+                                label={n.debit}
+                                required={false}
+                                defaultCents={row.debit || undefined}
+                                onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
+                            />
+                            <AmountInput
+                                name={`lines[${index}][credit]`}
+                                label={n.credit}
+                                required={false}
+                                defaultCents={row.credit || undefined}
+                                onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
+                            />
+                        </fieldset>
+                    );
+                })}
+            </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <Button type="button" variant="outline" onClick={addLine}>
                     <PlusIcon data-icon="inline-start" />

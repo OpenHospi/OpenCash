@@ -197,8 +197,8 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
         "c1" => json!({ "id": "c1" }),
         _ => Value::Null,
     };
-    let document = (query.document == "d1")
-        .then(|| json!({ "name": "bon-albert-heijn.jpg", "date": "2026-10-04", "cents": 3495 }));
+    let document =
+        (query.document == "d1").then(|| json!({ "name": "bon-supermarkt.jpg", "date": "2026-10-04", "cents": 3495 }));
     let split = |account: &str, commissie: &str, btw: &str, cents: i64| json!({ "account": account, "commissie": commissie, "btw": btw, "cents": cents });
     let lines_money = match (query.state.as_str(), query.correctie.as_str(), query.concept.as_str()) {
         ("split", _, _) => json!([

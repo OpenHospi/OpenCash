@@ -4,9 +4,9 @@
 <!-- A synthetic receipt for the design preview of the declaratie review. -->
 <rect width="300" height="420" fill="white"/>
 <g fill="black">
-<text x="150" y="40" text-anchor="middle" font-weight="bold">KANTOORBOEKHANDEL</text>
-<text x="150" y="60" text-anchor="middle" font-weight="bold">VOORBEELD</text>
-<text x="150" y="82" text-anchor="middle">Voorbeeldstraat 1</text>
+<text x="150" y="40" text-anchor="middle" font-weight="bold">PAPIERHANDEL</text>
+<text x="150" y="60" text-anchor="middle" font-weight="bold">FICTIEF</text>
+<text x="150" y="82" text-anchor="middle">Verzonnenstraat 1</text>
 <text x="20" y="120">01-10-2026  14:32</text>
 <text x="20" y="160">Plakband 3x</text><text x="280" y="160" text-anchor="end">3,49</text>
 <text x="20" y="184">Stiften set</text><text x="280" y="184" text-anchor="end">9,50</text>
