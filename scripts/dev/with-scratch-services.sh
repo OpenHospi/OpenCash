@@ -11,9 +11,9 @@
 # Both services listen on free ports on localhost and keep their data in a
 # new folder under <dir>. PostgreSQL takes TLS 1.3 only, with the certificate
 # of scripts/dev/postgres-tls.sh, and DATABASE_URL verifies it
-# (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR and
-# OPENBAO_TOKEN, runs the command, then stops both services by PID and
-# removes the folder. It needs initdb, pg_ctl and psql (PostgreSQL 18), bao
+# (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR,
+# OPENBAO_TOKEN and a free E2E_PORT for the journeys' server, runs the
+# command, then stops both services by PID and removes the folder. It needs initdb, pg_ctl and psql (PostgreSQL 18), bao
 # (OpenBao, docs/VERSIONS.md), openssl and node on the PATH.
 set -euo pipefail
 
@@ -46,7 +46,7 @@ stop() {
     wait "$bao_pid" 2>/dev/null
   fi
   if [[ -f $run/pgdata/postmaster.pid ]]; then
-    pg_ctl -D "$run/pgdata" -m fast stop >/dev/null
+    pg_ctl -D "$run/pgdata" -m fast -t 300 stop >/dev/null
   fi
   rm -rf "$run"
   exit "$status"
@@ -76,4 +76,7 @@ unset BAO_ADDR BAO_TOKEN
 
 export DATABASE_URL="postgres://opencash@localhost:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"
 export OPENBAO_ADDR="http://127.0.0.1:$bao_port" OPENBAO_TOKEN="$token"
+# The port of the server the browser journeys start (playwright.config.ts).
+E2E_PORT="$(free_port)"
+export E2E_PORT
 "$@"
