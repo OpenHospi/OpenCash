@@ -3,8 +3,8 @@
 
 use app::encryption::{self, KeyError};
 use app::models::{
-    Aangifteperiode, Aangifteschema, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, Grant, Length,
-    ReopenedMail, ReopenedNotice, Role, User, Vereniging, VerenigingId,
+    Aangifteperiode, Aangifteschema, Account, AccountChange, AuditAction, AuditRecord, Boekjaar, BoekjaarId,
+    BoekjaarState, Grant, Length, ReopenedMail, ReopenedNotice, Role, User, Vereniging, VerenigingId,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -14,6 +14,7 @@ use laravel::model::{create, update};
 use laravel::queue;
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
+use laravel::validation::Sometimes;
 
 /// Creates a vereniging whose first boekjaar starts on `start`, and returns its penningmeester.
 async fn vereniging(app: &Application, args: &[&str]) -> laravel::Result<(VerenigingId, User)> {
@@ -482,8 +483,8 @@ async fn the_queued_notice_holds_ids_and_the_encrypted_reason_only(app: Applicat
 
     mail.assert_queued_times::<ReopenedMail>(0).assert_nothing_sent();
     let payload = format!("{job:?}");
-    for secret in ["Pen", "pen@example.test", "bestuurslid", reason] {
-        assert!(!payload.contains(secret), "{secret} in {payload}");
+    for plaintext in ["Pen", "pen@example.test", "bestuurslid", reason] {
+        assert!(!payload.contains(plaintext), "{plaintext} in {payload}");
     }
     assert!(
         !job.reason
@@ -618,4 +619,71 @@ async fn only_the_penningmeester_manages_the_boekjaar(app: Application) -> larav
     assert_eq!(state, BoekjaarState::Open);
 
     Ok(())
+}
+
+/// Reads the RGS code a boekjaar keeps for the account numbered `number`.
+async fn kept_code(boekjaar: BoekjaarId, number: &str) -> laravel::Result<Option<String>> {
+    db::query!(
+        "SELECT k.rgs_code FROM boekjaar_accounts k JOIN accounts a ON a.vereniging_id = k.vereniging_id AND a.id = k.account_id
+         WHERE k.boekjaar_id = {boekjaar} AND a.number = {number}"
+    )
+    .scalar::<String>()
+    .await
+}
+
+#[laravel::test]
+async fn a_closed_boekjaar_keeps_the_rgs_codes_it_closed_with(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let id = a
+        .scope(async || {
+            let boekjaar = Boekjaar::query().first_or_fail().await?;
+            assert_eq!(boekjaar.rgs_version, "3.9");
+            assert_eq!(
+                kept_code(boekjaar.id, "4000").await?,
+                None,
+                "an open boekjaar follows the account"
+            );
+            Boekjaar::close(&pen, boekjaar.id).await?;
+
+            let mut zaalhuur = Account::query()
+                .filter(Account::number.eq("4000"))
+                .first_or_fail()
+                .await?;
+            let change = AccountChange {
+                rgs_code: Sometimes::Present("WBedKanDru".to_owned()),
+                ..AccountChange::default()
+            };
+            Account::change(&pen, &mut zaalhuur, change).await?;
+            assert_eq!(kept_code(boekjaar.id, "4000").await?.as_deref(), Some("WBedHuiBeh"));
+
+            Ok(boekjaar.id)
+        })
+        .await?;
+
+    let updated = a
+        .scope(async || {
+            db::query!("UPDATE boekjaar_accounts SET rgs_code = 'WBedKanDru'")
+                .update()
+                .await
+        })
+        .await;
+    let deleted = a
+        .scope(async || db::query!("DELETE FROM boekjaar_accounts").delete().await)
+        .await;
+    for error in [updated.unwrap_err(), deleted.unwrap_err()] {
+        let error = error.to_string();
+        assert!(error.contains("in a closed boekjaar never changes"), "{error}");
+    }
+
+    a.scope(async || {
+        Boekjaar::reopen(&pen, id, "Late bon").await?;
+        assert_eq!(
+            kept_code(id, "4000").await?,
+            None,
+            "a reopened boekjaar follows the account again"
+        );
+
+        Ok(())
+    })
+    .await
 }

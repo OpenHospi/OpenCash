@@ -90,7 +90,7 @@ interface BtwRow {
 interface BtwData {
     tijdvak: string;
     tijdvakken: string[];
-    sections: { section: keyof Messages['rapporten']['sections']; rows: BtwRow[] }[];
+    sections: { section: `${keyof Messages['rapporten']['sections']}`; rows: BtwRow[] }[];
     total: number;
     drill: {
         rubriek: Rubriek;

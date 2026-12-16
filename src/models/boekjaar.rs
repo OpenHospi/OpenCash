@@ -46,6 +46,10 @@ pub struct Boekjaar {
     pub state: BoekjaarState,
     /// The date of the ALV that adopted the jaarstukken.
     pub vastgesteld_on: Option<Date>,
+    /// The RGS version its accounts use; a closed boekjaar keeps each account's code in
+    /// `boekjaar_accounts`.
+    #[default]
+    pub rgs_version: String,
 }
 
 /// How long a new boekjaar lasts.
@@ -338,7 +342,7 @@ impl ReopenedNotice {
                     .await?;
                 let reason = encryption::decrypt(vereniging, &reason_record(boekjaar.id), &self.reason).await?;
                 let reason = String::from_utf8(reason).map_err(|_| KeyError::Undecryptable)?;
-                let bestuur = Role::query()
+                let bestuur = Role::current()
                     .filter(Role::vereniging_id.eq(vereniging))
                     .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
                     .select_column(Role::user_id);

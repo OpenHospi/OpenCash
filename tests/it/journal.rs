@@ -5,20 +5,22 @@ use std::collections::HashMap;
 
 use app::encryption;
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, Boekjaar, Grant, JournalEntry, JournalEntryId, JournalLine,
-    Kostenplaats, Length, NewEntry, NewLine, PostingError, Role, RoleKind, User, VerenigingId,
+    Account, AccountChange, AccountId, AuditAction, AuditRecord, Boekjaar, Grant, JournalEntry, JournalEntryId,
+    JournalLine, Kostenplaats, Length, NewEntry, NewLine, PostingError, Role, RoleKind, User, VerenigingId,
 };
 use laravel::db;
 use laravel::model::create;
 use laravel::task;
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
+use laravel::validation::Sometimes;
 use opencash_money::{Amount, Side, Signed};
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
 
-use super::verenigingen::{assert_forbidden, borrowed_database, member, vereniging, with_committed_rows};
+use super::database::{check_now, with_own_database};
+use super::verenigingen::{assert_forbidden, member, vereniging};
 
 /// A day in the first boekjaar, which runs from 2026-09-01 to 2027-08-31.
 const ON: Date = date(2026, 10, 1);
@@ -95,11 +97,6 @@ async fn add_raw_line(entry: JournalEntryId, account: AccountId, amount: i64) ->
         .insert()
         .await
         .map(drop)
-}
-
-/// Runs the deferred checks now: a test's transaction never commits.
-async fn check_now() -> laravel::Result<()> {
-    db::query!("SET CONSTRAINTS ALL IMMEDIATE").statement().await.map(drop)
 }
 
 #[laravel::test]
@@ -236,22 +233,21 @@ async fn the_database_refuses_an_entry_that_does_not_balance(app: Application) -
 }
 
 /// The other tests run in one open transaction; this one commits, so the check runs at commit.
-#[laravel::test(app = with_committed_rows)]
+#[laravel::test]
 async fn the_database_refuses_an_unbalanced_entry_at_commit(app: Application) -> laravel::Result<()> {
-    let (credentials, database) = borrowed_database(&app).await?;
-    let pooled = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([("DATABASE_URL", format!("postgres://{credentials}@{database}"))])
-        .create();
     let a: VerenigingId = "1".parse().expect("an id");
 
-    let checked: laravel::Result<()> = pooled
-        .scope(async || {
+    with_own_database(
+        &app,
+        "the_database_refuses_an_unbalanced_entry_at_commit",
+        1,
+        async |_| {
             let counts = async || {
                 a.scope(async || Ok((count("journal_entries").await?, count("journal_lines").await?)))
                     .await
             };
             let before = counts().await?;
+            assert_eq!(before, (0, 0), "every run starts without committed entries");
             let refused = a
                 .scope(async || {
                     let pen = User::query().first_or_fail().await?;
@@ -276,27 +272,17 @@ async fn the_database_refuses_an_unbalanced_entry_at_commit(app: Application) ->
             assert_eq!(counts().await?, (before.0 + 1, before.1 + 2));
 
             Ok(())
-        })
-        .await;
-
-    checked
+        },
+    )
+    .await
 }
 
 /// Four writers commit at once; the boekjaar lock queues them into gapless numbers.
-#[laravel::test(app = with_committed_rows)]
+#[laravel::test]
 async fn concurrent_posts_take_gapless_numbers(app: Application) -> laravel::Result<()> {
-    let (credentials, database) = borrowed_database(&app).await?;
-    let pooled = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("DATABASE_URL", format!("postgres://{credentials}@{database}")),
-            ("DB_MAX_CONNECTIONS", "4".to_owned()),
-        ])
-        .create();
     let a: VerenigingId = "1".parse().expect("an id");
 
-    let posted: laravel::Result<()> = pooled
-        .scope(async || {
+    with_own_database(&app, "concurrent_posts_take_gapless_numbers", 4, async |_| {
             let post = async |cents| {
                 a.scope(async || {
                     let pen = User::query().first_or_fail().await?;
@@ -322,10 +308,8 @@ async fn concurrent_posts_take_gapless_numbers(app: Application) -> laravel::Res
             assert_eq!(gapless.flatten(), Some(true));
 
             Ok(())
-        })
-        .await;
-
-    posted
+    })
+    .await
 }
 
 #[laravel::test]
@@ -807,6 +791,154 @@ async fn the_trial_balance_always_sums_to_zero(app: Application) -> laravel::Res
         expected.retain(|_, total| *total != 0);
         assert_eq!(trial, expected);
         assert_eq!(trial.values().sum::<i64>(), 0);
+
+        Ok(())
+    })
+    .await
+}
+
+/// Changes the account numbered `number` as the penningmeester.
+async fn change_account(pen: &User, number: &str, change: AccountChange) -> laravel::Result<()> {
+    let mut account = Account::query()
+        .filter(Account::number.eq(number))
+        .first_or_fail()
+        .await?;
+    Account::change(pen, &mut account, change).await
+}
+
+fn disable() -> AccountChange {
+    AccountChange {
+        enabled: Sometimes::Present(false),
+        ..AccountChange::default()
+    }
+}
+
+fn move_to(rgs_code: &str) -> AccountChange {
+    AccountChange {
+        rgs_code: Sometimes::Present(rgs_code.to_owned()),
+        ..AccountChange::default()
+    }
+}
+
+fn refused_with(result: laravel::Result<()>, message: &str) {
+    let error = result.unwrap_err().to_string();
+    assert!(error.contains(message), "{error}");
+}
+
+// NOTE: BW 2:10 lid 1 and AWR art. 52 lid 1: postings stay readable on their account.
+#[laravel::test]
+async fn an_account_with_postings_is_never_deleted(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await)
+        .await?;
+
+    let deleted = a
+        .scope(async || Account::query().filter(Account::number.eq("4000")).delete().await)
+        .await
+        .map(drop);
+    refused_with(deleted, "has postings and is never deleted");
+    let kept = a
+        .scope(async || Account::query().filter(Account::number.eq("4000")).exists().await)
+        .await?;
+    assert!(kept);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_account_with_postings_keeps_its_side(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || {
+        // Without postings the penningmeester moves an account freely.
+        change_account(&pen, "4010", move_to("BLimKasKas")).await?;
+        change_account(&pen, "4010", move_to("WBedKanDru")).await?;
+        JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
+    })
+    .await?;
+
+    for (number, rgs_code, side) in [("4000", "BLimKasKas", "W"), ("1000", "WBedKanDru", "B")] {
+        let moved = a
+            .scope(async || change_account(&pen, number, move_to(rgs_code)).await)
+            .await;
+        refused_with(moved, &format!("has postings and stays on the {side} side"));
+    }
+    a.scope(async || change_account(&pen, "4000", move_to("WBedKanDru")).await)
+        .await
+}
+
+// NOTE: no specification governs this: our own design. A merge is a transfer entry, so the
+// postings stay on the account they were made on.
+#[laravel::test]
+async fn an_account_is_disabled_only_without_a_balance_in_an_open_boekjaar(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await)
+        .await?;
+    let disabled = a.scope(async || change_account(&pen, "4000", disable()).await).await;
+    refused_with(disabled, "has a balance in an open boekjaar");
+
+    a.scope(async || {
+        // Merging 4000 into 4010: one entry moves the balance, then 4000 is disabled.
+        let merge = NewEntry::new(
+            ON,
+            "Samenvoegen 4000 in 4010".to_owned(),
+            vec![
+                line(account("4010").await?, Side::Debit, 1_000),
+                line(account("4000").await?, Side::Credit, 1_000),
+            ],
+        )?;
+        JournalEntry::post(&pen, SOURCE, merge).await?;
+        change_account(&pen, "4000", disable()).await?;
+        assert_eq!(lines_of_account("4000").await?, 2, "the postings stay on 4000");
+
+        let first = Boekjaar::query().first_or_fail().await?.id;
+        Boekjaar::open_next(&pen, Length::TwelveMonths).await?;
+        Boekjaar::close(&pen, first).await
+    })
+    .await?;
+
+    // A balans account carries its balance into the next boekjaar; a result account does not.
+    let disabled = a.scope(async || change_account(&pen, "1000", disable()).await).await;
+    refused_with(disabled, "has a balance in an open boekjaar");
+    a.scope(async || change_account(&pen, "4010", disable()).await).await
+}
+
+async fn lines_of_account(number: &str) -> laravel::Result<u64> {
+    let account = account(number).await?;
+    JournalLine::query()
+        .filter(JournalLine::account_id.eq(account))
+        .count()
+        .await
+}
+
+// NOTE: BW 2:374 lid 1, second sentence: a voorziening may spread the costs of groot onderhoud
+// over the boekjaren before it; 0600 and 4710 are off by default and one change turns them on.
+#[laravel::test]
+async fn the_voorziening_groot_onderhoud_can_be_enabled(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let enable = || AccountChange {
+            enabled: Sometimes::Present(true),
+            ..AccountChange::default()
+        };
+        for number in ["0600", "4710"] {
+            let account = Account::query()
+                .filter(Account::number.eq(number))
+                .first_or_fail()
+                .await?;
+            assert!(!account.enabled, "{number} starts off");
+            change_account(&pen, number, enable()).await?;
+        }
+        let dotatie = NewEntry::new(
+            ON,
+            "Dotatie groot onderhoud".to_owned(),
+            vec![
+                line(account("4710").await?, Side::Debit, 50_000),
+                line(account("0600").await?, Side::Credit, 50_000),
+            ],
+        )?;
+        JournalEntry::post(&pen, SOURCE, dotatie).await?;
+        assert_eq!(lines_of_account("0600").await?, 1);
 
         Ok(())
     })

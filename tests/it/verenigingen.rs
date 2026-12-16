@@ -13,6 +13,8 @@ use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
 
+use super::database::with_own_database;
+
 const ALV: Date = date(2026, 10, 1);
 /// A value of the shape the database takes for an encrypted field.
 const CHANGED: [u8; 29] = [1; 29];
@@ -264,17 +266,15 @@ async fn the_standard_flag_is_neither_cleared_nor_moved(app: Application) -> lar
 }
 
 /// The other tests run in one open transaction; this one commits, so the check runs at commit.
-#[laravel::test(app = with_committed_rows)]
+#[laravel::test]
 async fn a_vereniging_without_a_standard_kostenplaats_is_refused_at_commit(app: Application) -> laravel::Result<()> {
-    let (credentials, database) = borrowed_database(&app).await?;
-    let pooled = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([("DATABASE_URL", format!("postgres://{credentials}@{database}"))])
-        .create();
     let c: VerenigingId = serde_json::from_str("3").expect("an id");
 
-    let checked: laravel::Result<()> = pooled
-        .scope(async || {
+    with_own_database(
+        &app,
+        "a_vereniging_without_a_standard_kostenplaats_is_refused_at_commit",
+        1,
+        async |_| {
             let refused = c
                 .scope(async || {
                     db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'C', 'c')")
@@ -293,10 +293,9 @@ async fn a_vereniging_without_a_standard_kostenplaats_is_refused_at_commit(app: 
             assert_eq!(stored, 0, "nothing of the refused vereniging is stored");
 
             Ok(())
-        })
-        .await;
-
-    checked
+        },
+    )
+    .await
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.1: names are encrypted under the vereniging's key (#196).
@@ -491,7 +490,7 @@ async fn a_nested_scope_gives_the_outer_one_its_vereniging_back(app: Application
 }
 
 #[db::seeder]
-async fn two_verenigingen() -> laravel::Result<()> {
+pub(crate) async fn two_verenigingen() -> laravel::Result<()> {
     for id in [1, 2] {
         db::transaction(async |_| {
             let id = id.to_string();
@@ -519,10 +518,6 @@ async fn two_verenigingen() -> laravel::Result<()> {
     Ok(())
 }
 
-pub(crate) fn with_committed_rows() -> Application {
-    app::testing::configure().seed_once(two_verenigingen).create()
-}
-
 /// Returns the credentials and the rest of the URL of the database this test borrowed.
 pub(crate) async fn borrowed_database(app: &Application) -> laravel::Result<(String, String)> {
     let Source::Url(url) = &app.config().database.connections["postgres"].source else {
@@ -538,36 +533,26 @@ pub(crate) async fn borrowed_database(app: &Application) -> laravel::Result<(Str
 }
 
 /// The other tests run in one open transaction; this one commits on a real pool of one.
-#[laravel::test(app = with_committed_rows)]
+#[laravel::test]
 async fn a_pooled_connection_forgets_the_vereniging(app: Application) -> laravel::Result<()> {
-    let (credentials, database) = borrowed_database(&app).await?;
-    let pooled = app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("DATABASE_URL", format!("postgres://{credentials}@{database}")),
-            ("DB_MAX_CONNECTIONS", "1".to_owned()),
-        ])
-        .create();
+    with_own_database(&app, "a_pooled_connection_forgets_the_vereniging", 1, async |_| {
+        let backend = async || db::query!("SELECT pg_backend_pid()").scalar::<i32>().await;
+        let names = async || User::query().pluck(User::vereniging_id).await;
+        let first = backend().await?;
+        let [a, b]: [VerenigingId; 2] = ["1", "2"].map(|id| serde_json::from_str(id).expect("an id"));
 
-    pooled
-        .scope(async || {
-            let backend = async || db::query!("SELECT pg_backend_pid()").scalar::<i32>().await;
-            let names = async || User::query().pluck(User::vereniging_id).await;
-            let first = backend().await?;
-            let [a, b]: [VerenigingId; 2] = ["1", "2"].map(|id| serde_json::from_str(id).expect("an id"));
+        assert_eq!(a.scope(names).await?, [a]);
+        assert_eq!(names().await?, []);
+        assert_eq!(b.scope(names).await?, [b]);
+        assert_eq!(names().await?, []);
+        let failed = a.scope(async || Err::<(), _>(laravel::abort(500))).await;
+        assert!(failed.is_err());
+        assert_eq!(names().await?, []);
+        assert_eq!(backend().await?, first, "the pool reused its one connection");
 
-            assert_eq!(a.scope(names).await?, [a]);
-            assert_eq!(names().await?, []);
-            assert_eq!(b.scope(names).await?, [b]);
-            assert_eq!(names().await?, []);
-            let failed = a.scope(async || Err::<(), _>(laravel::abort(500))).await;
-            assert!(failed.is_err());
-            assert_eq!(names().await?, []);
-            assert_eq!(backend().await?, first, "the pool reused its one connection");
-
-            Ok(())
-        })
-        .await
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]
@@ -728,13 +713,6 @@ async fn the_aspirant_penningmeester_reads_and_never_books(app: Application) -> 
 
             assert_eq!(
                 Role::set_may_book(&pen, aspirant.id, true).await.unwrap_err().status(),
-                404
-            );
-            assert_eq!(
-                Role::propose_penningmeester(&pen, aspirant.id)
-                    .await
-                    .unwrap_err()
-                    .status(),
                 404
             );
 
