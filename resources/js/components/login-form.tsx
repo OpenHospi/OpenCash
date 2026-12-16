@@ -11,13 +11,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useMessages, validationMessage } from '@/lang';
-import { conditionalMediationAvailable, getPasskey } from '@/passkey';
+import { conditionalMediationAvailable, getPasskey, type RequestOptions } from '@/passkey';
 
 // shadcn/ui block login-03, for sign-in by e-mail first (docs/ARCHITECTURE.md 4.4): no password, no
 // provider buttons. POST /sign-in answers every address with the passkey prompt; a domain that routes
 // to its vereniging's issuer is #45. The browser also offers the user's passkeys in the field's
 // autofill (conditional mediation), and picking one signs in without Verder.
-export function LoginForm({ options }: { options: { publicKey: PublicKeyCredentialRequestOptionsJSON } }) {
+export function LoginForm({ options }: { options: RequestOptions }) {
     const t = useMessages();
     const emailId = useId();
 
