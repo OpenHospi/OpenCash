@@ -47,9 +47,36 @@ pub(super) fn saldibalans() -> Value {
     })
 }
 
+/// Narrows the saldibalans to one group of accounts (`?rekeningen=debiteuren`).
+#[laravel::query]
+pub struct ReportQuery {
+    #[default]
+    rekeningen: String,
+}
+
+/// Keeps the saldibalans rows of the debiteuren (rubriek 12) and totals them again.
+fn debiteuren(mut balance: Value) -> Value {
+    let rows: Vec<Value> = balance["rows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["number"].as_str().is_some_and(|number| number.starts_with("12")))
+        .cloned()
+        .collect();
+    let sum = |side: &str| rows.iter().filter_map(|row| row[side].as_i64()).sum::<i64>();
+    balance["total"] = json!({ "debit": sum("debit"), "credit": sum("credit") });
+    balance["rows"] = Value::Array(rows);
+    balance
+}
+
 /// Shows one report of the boekjaar; every account line opens that account's page. A
 /// commissie-penningmeester and a commissielid see only their own commissie.
-pub async fn show(Params(report): Params<String>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
+pub async fn show(
+    Params(report): Params<String>,
+    Query(query): Query<ReportQuery>,
+    Query(variant): Query<Variant>,
+) -> laravel::Result<Page> {
+    let filter = (report == "saldibalans" && query.rekeningen == "debiteuren").then_some("debiteuren");
     let own_commissie = matches!(variant.role.as_str(), "commissiePenningmeester" | "commissielid");
     let data = match report.as_str() {
         "grootboek" => json!({
@@ -61,6 +88,7 @@ pub async fn show(Params(report): Params<String>, Query(variant): Query<Variant>
                 { "kind": "lasten", "lines": [line("4010", "Eten en drinken", 91240, 78500), line("4300", "Drukwerk", 98000, 102000), line("4020", "Vervoer, reis en verblijf", 145000, 0), line("4600", "Bankkosten", 12950, 11500)] },
             ],
         }),
+        "saldibalans" if filter.is_some() => debiteuren(saldibalans()),
         "saldibalans" => saldibalans(),
         "balans" => json!({
             "activa": [line("0100", "Inventaris", 120000, 150000), line("1000", "Kas", 23050, 18000), line("1100", "Bank", 1209567, 905617), line("1200", "Debiteuren", 45000, 30000)],
@@ -110,6 +138,6 @@ pub async fn show(Params(report): Params<String>, Query(variant): Query<Variant>
     };
     render(
         "Fixtures/Rapport",
-        props! { shell => shell(&variant), report, boekjaren => ["2026-2027", "2025-2026"], data },
+        props! { shell => shell(&variant), report, filter, boekjaren => ["2026-2027", "2025-2026"], data },
     )
 }

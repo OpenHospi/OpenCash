@@ -313,6 +313,7 @@ const nl = {
         steps: {
             email: 'Jouw e-mailadres',
             code: 'Code invullen',
+            passkey: 'Passkey',
             vereniging: 'Vereniging',
             boekjaar: 'Boekjaar en adres',
             overeenkomst: 'Verwerkersovereenkomst',
@@ -562,6 +563,15 @@ const nl = {
         reason: 'Reden',
         receiptOf: (description: string) => `Bon: ${description}`,
         emptyQueue: 'Niets te beoordelen',
+        title: (id: number) => `Declaratie ${id}`,
+        submittedAt: 'Ingediend op',
+        history: 'Verloop',
+        lines: 'Regels',
+        ibanEnding: (end: string) => `IBAN eindigend op ${end}`,
+        noReceipt: 'Geen bon',
+        noPreview: 'Geen voorbeeld',
+        open: (description: string) => `Declaratie ${description} openen`,
+        by: (name: string) => `door ${name}`,
     },
     rapporten: {
         balans: 'Balans',
@@ -593,6 +603,8 @@ const nl = {
         kind: 'Soort',
         caption: (report: string, year: string) => `${report} ${year}`,
         ownLines: 'Boekingsregels van je commissie',
+        filters: { debiteuren: 'Debiteuren' },
+        clearFilter: (filter: string) => `Filter ${filter} weghalen`,
     },
     settings: {
         vereniging: {

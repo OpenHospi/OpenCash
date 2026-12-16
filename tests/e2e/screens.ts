@@ -46,11 +46,17 @@ export const screens: Screen[] = [
     { slug: 'declaraties', path: '/_fixtures/declaraties' },
     { slug: 'declaraties-indiener', path: '/_fixtures/declaraties?role=declaratieIndiener' },
     { slug: 'declaraties-beoordelen', path: '/_fixtures/declaraties/beoordelen' },
+    { slug: 'declaratie-ingediend', path: '/_fixtures/declaraties/19' },
+    { slug: 'declaratie-ingediend-indiener', path: '/_fixtures/declaraties/19?role=declaratieIndiener' },
+    { slug: 'declaratie-uitbetaald', path: '/_fixtures/declaraties/14' },
+    { slug: 'declaratie-goedgekeurd', path: '/_fixtures/declaraties/17' },
+    { slug: 'declaratie-afgewezen', path: '/_fixtures/declaraties/12' },
     { slug: 'betalingen-aan-personen', path: '/_fixtures/betalingen-aan-personen' },
     ...['grootboek', 'saldibalans', 'balans', 'resultaat', 'commissies', 'btw'].map((report) => ({
         slug: `rapport-${report}`,
         path: `/_fixtures/rapporten/${report}`,
     })),
+    { slug: 'rapport-saldibalans-debiteuren', path: '/_fixtures/rapporten/saldibalans?rekeningen=debiteuren' },
     {
         slug: 'rapport-commissies-commissiepenningmeester',
         path: '/_fixtures/rapporten/commissies?role=commissiePenningmeester',
@@ -78,7 +84,7 @@ export const screens: Screen[] = [
         slug: `account-${section}`,
         path: `/_fixtures/account/${section}`,
     })),
-    ...[1, 2, 3, 4, 5, 6].map((step) => ({
+    ...[1, 2, 3, 4, 5, 6, 7].map((step) => ({
         slug: `aanmelden-stap-${step}`,
         path: `/_fixtures/aanmelden?stap=${step}`,
     })),
@@ -86,7 +92,7 @@ export const screens: Screen[] = [
         slug: `aanmelden-code-${code}`,
         path: `/_fixtures/aanmelden?stap=2&code=${code}`,
     })),
-    { slug: 'aanmelden-geen-kvk', path: '/_fixtures/aanmelden?stap=3&kvk=geen' },
+    { slug: 'aanmelden-geen-kvk', path: '/_fixtures/aanmelden?stap=4&kvk=geen' },
     { slug: 'bestuur-neemt-over', path: '/_fixtures/overnemen' },
     { slug: 'admin', path: '/_fixtures/admin' },
     { slug: 'admin-bezwaren', path: '/_fixtures/admin?state=bezwaren' },

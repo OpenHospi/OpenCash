@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Head, Link } from '@inertiajs/react';
-import { CheckIcon, CircleAlertIcon } from 'lucide-react';
+import { CheckIcon, CircleAlertIcon, FingerprintIcon } from 'lucide-react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useEffect, useState } from 'react';
 
@@ -20,7 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { DatePicker } from '@/components/DatePicker';
 import { useMessages } from '@/lang';
 
-const TOTAL = 6;
+const TOTAL = 7;
 
 interface Code {
     error: 'wrong' | 'expired' | 'blocked' | null;
@@ -43,6 +43,7 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
     const titles = [
         s.steps.email,
         s.steps.code,
+        s.steps.passkey,
         s.steps.vereniging,
         s.steps.boekjaar,
         s.steps.overeenkomst,
@@ -81,6 +82,12 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
                                 )}
                                 {step === 2 && <CodeStep email={email} code={code} />}
                                 {step === 3 && (
+                                    <Button type="button" className="w-full">
+                                        <FingerprintIcon data-icon="inline-start" />
+                                        {t.enrol.button}
+                                    </Button>
+                                )}
+                                {step === 4 && (
                                     <FieldGroup>
                                         <Field>
                                             <FieldLabel htmlFor="name">{s.name}</FieldLabel>
@@ -117,8 +124,8 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
                                                 onCheckedChange={() =>
                                                     window.location.assign(
                                                         noKvk
-                                                            ? '/_fixtures/aanmelden?stap=3'
-                                                            : '/_fixtures/aanmelden?stap=3&kvk=geen',
+                                                            ? '/_fixtures/aanmelden?stap=4'
+                                                            : '/_fixtures/aanmelden?stap=4&kvk=geen',
                                                     )
                                                 }
                                                 aria-describedby="no-kvk-why"
@@ -151,7 +158,7 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
                                         </Field>
                                     </FieldGroup>
                                 )}
-                                {step === 4 && (
+                                {step === 5 && (
                                     <FieldGroup>
                                         <DatePicker name="yearStart" label={s.yearStart} />
                                         <FieldDescription className="-mt-4">{s.yearStartHint}</FieldDescription>
@@ -161,13 +168,13 @@ export default function Aanmelden({ step, noKvk, roles, email, code }: Props) {
                                         </Field>
                                     </FieldGroup>
                                 )}
-                                {step === 5 && (
+                                {step === 6 && (
                                     <FieldGroup>
                                         <Button
                                             variant="link"
                                             className="self-start px-0"
                                             nativeButton={false}
-                                            render={<a href="/_fixtures/aanmelden?stap=5" />}
+                                            render={<a href="/_fixtures/aanmelden?stap=6" />}
                                         >
                                             {s.read}
                                         </Button>

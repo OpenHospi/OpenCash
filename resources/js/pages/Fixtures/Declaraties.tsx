@@ -1,39 +1,31 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { BanknoteIcon, CircleCheckIcon, CircleXIcon, ClockIcon, PlusIcon } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { PlusIcon } from 'lucide-react';
 
 import { AmountInput } from '@/components/AmountInput';
 import { DatePicker } from '@/components/DatePicker';
+import { type DeclaratieStatus, StatusBadge } from '@/components/declaratie-status';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
-import type { Messages } from '@/lang/nl';
-
-type Status = keyof Messages['declaraties']['status'];
 
 interface Declaratie {
     id: number;
+    href: string;
     date: string;
     description: string;
     commissie: string;
     cents: number;
-    status: Status;
+    status: DeclaratieStatus;
     reason?: string;
 }
-
-const statusIcons = {
-    ingediend: ClockIcon,
-    goedgekeurd: CircleCheckIcon,
-    afgewezen: CircleXIcon,
-    uitbetaald: BanknoteIcon,
-};
 
 // The member's own declaraties, with the form to submit a new one.
 export default function Declaraties({ commissies, declaraties }: { commissies: string[]; declaraties: Declaratie[] }) {
@@ -104,12 +96,18 @@ export default function Declaraties({ commissies, declaraties }: { commissies: s
                     </TableHeader>
                     <TableBody>
                         {declaraties.map((declaratie) => {
-                            const Icon = statusIcons[declaratie.status];
                             return (
                                 <TableRow key={declaratie.id}>
                                     <TableCell className="tabular-nums">{format.date(declaratie.date)}</TableCell>
                                     <TableCell className="whitespace-normal">
-                                        {declaratie.description}
+                                        <Link
+                                            data-stretched="row"
+                                            href={declaratie.href}
+                                            className="underline-offset-4 hover:underline"
+                                            aria-label={t.declaraties.open(declaratie.description)}
+                                        >
+                                            {declaratie.description}
+                                        </Link>
                                         {declaratie.reason && (
                                             <div className="text-muted-foreground">{declaratie.reason}</div>
                                         )}
@@ -119,10 +117,7 @@ export default function Declaraties({ commissies, declaraties }: { commissies: s
                                         {format.money(declaratie.cents)}
                                     </TableCell>
                                     <TableCell>
-                                        <Badge variant={declaratie.status === 'ingediend' ? 'outline' : 'secondary'}>
-                                            <Icon />
-                                            {t.declaraties.status[declaratie.status]}
-                                        </Badge>
+                                        <StatusBadge status={declaratie.status} />
                                     </TableCell>
                                 </TableRow>
                             );

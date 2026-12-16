@@ -28,7 +28,7 @@ pub async fn aanmelden(Query(query): Query<StepQuery>) -> laravel::Result<Page> 
     render(
         "Fixtures/Public/Aanmelden",
         props! {
-            step => query.stap.clamp(1, 6),
+            step => query.stap.clamp(1, 7),
             "noKvk" => query.kvk == "geen",
             roles => ["Voorzitter", "Secretaris", "Penningmeester", "Algemeen bestuurslid"],
             email => "penningmeester@example.org",

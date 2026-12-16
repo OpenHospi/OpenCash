@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { CircleAlertIcon } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { CircleAlertIcon, XIcon } from 'lucide-react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -20,6 +22,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
+import type { Messages } from '@/lang/nl';
 
 interface Line {
     number: string;
@@ -90,7 +93,7 @@ type Report =
           };
       };
 
-type Props = Report & { boekjaren: string[] };
+type Props = Report & { boekjaren: string[]; filter: keyof Messages['rapporten']['filters'] | null };
 
 /** Renders one report of the boekjaar as the server computed it. */
 export default function Rapport(props: Props) {
@@ -204,60 +207,75 @@ function ReportBody(props: Props) {
             );
         case 'saldibalans':
             return (
-                <Card>
-                    <CardContent>
-                        <Table>
-                            <TableCaption className="sr-only">
-                                {t.rapporten.caption(t.navigation.saldibalans, year)}
-                            </TableCaption>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{t.rapporten.account}</TableHead>
-                                    <TableHead className="hidden sm:table-cell">{t.rapporten.kind}</TableHead>
-                                    <TableHead className="text-right">{t.rapporten.debit}</TableHead>
-                                    <TableHead className="text-right">{t.rapporten.credit}</TableHead>
-                                    <TableHead className="hidden text-right text-muted-foreground md:table-cell">
-                                        {previousYear}
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {props.data.rows.map((row) => (
-                                    <TableRow key={row.number}>
-                                        <TableHead scope="row" className="font-normal whitespace-normal">
-                                            <AccountLink number={row.number} name={row.name} row />
+                <>
+                    {props.filter && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            className="self-start"
+                            nativeButton={false}
+                            aria-label={t.rapporten.clearFilter(t.rapporten.filters[props.filter])}
+                            render={<Link href="/_fixtures/rapporten/saldibalans" />}
+                        >
+                            {t.rapporten.filters[props.filter]}
+                            <XIcon data-icon="inline-end" />
+                        </Button>
+                    )}
+                    <Card>
+                        <CardContent>
+                            <Table>
+                                <TableCaption className="sr-only">
+                                    {t.rapporten.caption(t.navigation.saldibalans, year)}
+                                </TableCaption>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>{t.rapporten.account}</TableHead>
+                                        <TableHead className="hidden sm:table-cell">{t.rapporten.kind}</TableHead>
+                                        <TableHead className="text-right">{t.rapporten.debit}</TableHead>
+                                        <TableHead className="text-right">{t.rapporten.credit}</TableHead>
+                                        <TableHead className="hidden text-right text-muted-foreground md:table-cell">
+                                            {previousYear}
                                         </TableHead>
-                                        <TableCell className="hidden sm:table-cell">
-                                            <KindBadge kind={row.kind} />
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {row.debit ? money(row.debit) : ''}
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {row.credit ? money(row.credit) : ''}
-                                        </TableCell>
-                                        <TableCell className="hidden text-right text-muted-foreground tabular-nums md:table-cell">
-                                            {money(row.previous)}
-                                        </TableCell>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                            <TableFooter>
-                                <TableRow>
-                                    <TableHead scope="row">{t.common.total}</TableHead>
-                                    <TableCell className="hidden sm:table-cell" />
-                                    <TableCell className="text-right tabular-nums">
-                                        {money(props.data.total.debit)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {money(props.data.total.credit)}
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell" />
-                                </TableRow>
-                            </TableFooter>
-                        </Table>
-                    </CardContent>
-                </Card>
+                                </TableHeader>
+                                <TableBody>
+                                    {props.data.rows.map((row) => (
+                                        <TableRow key={row.number}>
+                                            <TableHead scope="row" className="font-normal whitespace-normal">
+                                                <AccountLink number={row.number} name={row.name} row />
+                                            </TableHead>
+                                            <TableCell className="hidden sm:table-cell">
+                                                <KindBadge kind={row.kind} />
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">
+                                                {row.debit ? money(row.debit) : ''}
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">
+                                                {row.credit ? money(row.credit) : ''}
+                                            </TableCell>
+                                            <TableCell className="hidden text-right text-muted-foreground tabular-nums md:table-cell">
+                                                {money(row.previous)}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                                <TableFooter>
+                                    <TableRow>
+                                        <TableHead scope="row">{t.common.total}</TableHead>
+                                        <TableCell className="hidden sm:table-cell" />
+                                        <TableCell className="text-right tabular-nums">
+                                            {money(props.data.total.debit)}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {money(props.data.total.credit)}
+                                        </TableCell>
+                                        <TableCell className="hidden md:table-cell" />
+                                    </TableRow>
+                                </TableFooter>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </>
             );
         case 'balans':
             return (

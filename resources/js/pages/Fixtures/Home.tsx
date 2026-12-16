@@ -76,11 +76,29 @@ export default function Home({ boekjaar, view }: { boekjaar: string; view: View 
     );
 }
 
-function Figure({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
+function Figure({
+    label,
+    value,
+    href,
+    children,
+}: {
+    label: string;
+    value: string;
+    href?: string;
+    children?: ReactNode;
+}) {
     return (
         <Card className="@container/card">
             <CardHeader>
-                <CardDescription>{label}</CardDescription>
+                <CardDescription>
+                    {href ? (
+                        <Link data-stretched="card" href={href} className="outline-none">
+                            {label}
+                        </Link>
+                    ) : (
+                        label
+                    )}
+                </CardDescription>
                 <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{value}</CardTitle>
             </CardHeader>
             {children && <CardFooter className="flex-col items-start gap-2 text-sm">{children}</CardFooter>}
@@ -137,10 +155,26 @@ function Body({ view }: { view: View }) {
             return (
                 <>
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <Figure label={t.home.money} value={money(figures.money)} />
-                        <Figure label={t.home.result} value={money(figures.result)} />
-                        <Figure label={t.home.receivable} value={money(figures.receivable)} />
-                        <Figure label={t.home.budget} value={money(figures.budget.booked)}>
+                        <Figure
+                            label={t.home.money}
+                            value={money(figures.money)}
+                            href="/_fixtures/rekening?nummer=1100"
+                        />
+                        <Figure
+                            label={t.home.result}
+                            value={money(figures.result)}
+                            href="/_fixtures/rapporten/resultaat"
+                        />
+                        <Figure
+                            label={t.home.receivable}
+                            value={money(figures.receivable)}
+                            href="/_fixtures/rapporten/saldibalans?rekeningen=debiteuren"
+                        />
+                        <Figure
+                            label={t.home.budget}
+                            value={money(figures.budget.booked)}
+                            href="/_fixtures/rapporten/commissies"
+                        >
                             <Progress
                                 value={figures.budget.percent}
                                 aria-label={t.begroting.used(figures.budget.percent)}
@@ -237,7 +271,11 @@ function Body({ view }: { view: View }) {
             return (
                 <>
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                        <Figure label={t.home.contributie} value={money(view.contributie.booked)}>
+                        <Figure
+                            label={t.home.contributie}
+                            value={money(view.contributie.booked)}
+                            href="/_fixtures/rekening?nummer=8000"
+                        >
                             <span className="text-muted-foreground">
                                 {t.home.contributieLine(view.contributie.members, money(view.contributie.fee))} ·{' '}
                                 {t.home.expected} {money(view.contributie.expected)}

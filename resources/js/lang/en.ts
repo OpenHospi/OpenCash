@@ -315,6 +315,7 @@ const en: Messages = {
         steps: {
             email: 'Your e-mail address',
             code: 'Enter the code',
+            passkey: 'Passkey',
             vereniging: 'Association',
             boekjaar: 'Financial year and address',
             overeenkomst: 'Processing agreement',
@@ -564,6 +565,15 @@ const en: Messages = {
         reason: 'Reason',
         receiptOf: (description: string) => `Receipt: ${description}`,
         emptyQueue: 'Nothing to review',
+        title: (id: number) => `Declaratie ${id}`,
+        submittedAt: 'Submitted on',
+        history: 'History',
+        lines: 'Lines',
+        ibanEnding: (end: string) => `IBAN ending in ${end}`,
+        noReceipt: 'No receipt',
+        noPreview: 'No preview',
+        open: (description: string) => `Open declaratie ${description}`,
+        by: (name: string) => `by ${name}`,
     },
     rapporten: {
         balans: 'Balance sheet',
@@ -595,6 +605,8 @@ const en: Messages = {
         kind: 'Kind',
         caption: (report: string, year: string) => `${report} ${year}`,
         ownLines: 'Posting lines of your commissie',
+        filters: { debiteuren: 'Debiteuren' },
+        clearFilter: (filter: string) => `Remove filter ${filter}`,
     },
     settings: {
         vereniging: {

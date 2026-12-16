@@ -24,6 +24,7 @@ pub fn routes(route: &mut Router) {
     route.get("/_fixtures/te-verwerken", fixtures::declaraties::te_verwerken);
     route.get("/_fixtures/declaraties", fixtures::declaraties::index);
     route.get("/_fixtures/declaraties/beoordelen", fixtures::declaraties::beoordelen);
+    route.get("/_fixtures/declaraties/{id}", fixtures::declaraties::show);
     route.get("/_fixtures/rapporten/{report}", fixtures::rapporten::show);
     route.get("/_fixtures/instellingen/{section?}", fixtures::instellingen::vereniging);
     route.get("/_fixtures/account/{section?}", fixtures::instellingen::account);
