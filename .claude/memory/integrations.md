@@ -1,6 +1,6 @@
 ---
 name: integrations
-description: Integrations: Mollie (own payments), Congressus (sign-in, members, contributie and SEPA direct debit which Congressus makes, groups proposing roles, optional API key; no declaraties in Congressus), bank statements by upload first, PSD2 later (owner 2026-12-14)
+description: Integrations: Mollie (own payments), Congressus (sign-in, members, contributie and SEPA direct debit which Congressus makes, groups proposing roles, optional API key; no declaraties in Congressus), bank statements by upload first, then PSD2 through Ponto Connect, paid by the vereniging (owner 2026-12-14, 2026-12-16)
 metadata:
   type: project
 ---
@@ -44,12 +44,14 @@ documents a final status, and a Mollie settlement is one proposal confirmed
 with one click, fully automatic only as a setting that is off by default
 (owner, 2026-12-15; `docs/ARCHITECTURE.md` 4.12).
 
-Bank data arrives by manual statement upload first ([[bank-manual-upload-first]]);
-PSD2 is future work, through a licensed provider chosen then.
+Bank data arrives by manual statement upload first ([[bank-manual-upload-first]]).
+The PSD2 link goes through Ponto Connect (Isabel NV; owner, 2026-12-16;
+#181): each vereniging contracts with Ponto and pays Ponto itself, and the
+post-quantum rule does not apply to that link ([[post-quantum-required]]).
 
 **Why:** owner decision, 2026-12-14.
 
 **How to apply:** each API is vendored and pinned before it is built against
 ([[rules-as-code]], `.claude/rules/vendored-inputs.md`); webhooks are
 idempotent and verified by fetching from the provider
-(`.claude/rules/reliability.md`). Never pick a PSD2 provider without the owner. Related: [[kvk-check-provider]].
+(`.claude/rules/reliability.md`). Changing the PSD2 provider is the owner's call. Related: [[kvk-check-provider]].
