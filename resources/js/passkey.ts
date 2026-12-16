@@ -3,7 +3,7 @@
 
 import type { RequestPayload } from '@inertiajs/core';
 
-/** Tells whether the browser reads WebAuthn options from JSON (WebAuthn Level 3, 5.1.9 and 5.1.10). */
+/** Tells whether the browser reads WebAuthn options from JSON (WebAuthn Level 3, 5.1.8 and 5.1.9). */
 export function passkeysSupported(): boolean {
     return (
         typeof window !== 'undefined' &&
@@ -22,11 +22,25 @@ export async function createPasskey(options: {
     return JSON.parse(JSON.stringify(credential));
 }
 
-/** Asks the authenticator to sign the challenge with a passkey and returns its answer as JSON. */
-export async function getPasskey(options: {
-    publicKey: PublicKeyCredentialRequestOptionsJSON;
-}): Promise<RequestPayload> {
+/** Tells whether the browser offers passkeys in the autofill of a `webauthn` field (WebAuthn Level 3, 5.1). */
+export async function conditionalMediationAvailable(): Promise<boolean> {
+    return passkeysSupported() && (await PublicKeyCredential.isConditionalMediationAvailable?.()) === true;
+}
+
+/**
+ * Asks the authenticator to sign the challenge with a passkey and returns its answer as JSON.
+ *
+ * `conditional` waits for the user to pick a passkey in the autofill instead of opening a prompt.
+ */
+export async function getPasskey(
+    options: { publicKey: PublicKeyCredentialRequestOptionsJSON },
+    request: { signal?: AbortSignal; conditional?: boolean } = {},
+): Promise<RequestPayload> {
     const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey);
-    const credential = (await navigator.credentials.get({ publicKey })) as PublicKeyCredential;
+    const credential = (await navigator.credentials.get({
+        publicKey,
+        signal: request.signal,
+        mediation: request.conditional ? 'conditional' : undefined,
+    })) as PublicKeyCredential;
     return JSON.parse(JSON.stringify(credential));
 }

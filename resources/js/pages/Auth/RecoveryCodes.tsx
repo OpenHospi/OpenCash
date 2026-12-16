@@ -7,7 +7,7 @@ import { useId, useState } from 'react';
 
 import { AuthFrame } from '@/components/auth-frame';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMessages } from '@/lang';
 import { recoveryCodesFile } from '@/recovery-codes';
 
@@ -52,7 +52,6 @@ export default function RecoveryCodes({ codes, vereniging }: { codes: string[]; 
                     <CardTitle className="text-xl">
                         <h1>{t.recoveryCodes.title}</h1>
                     </CardTitle>
-                    <CardDescription>{t.recoveryCodes.description}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <ol
@@ -80,7 +79,7 @@ export default function RecoveryCodes({ codes, vereniging }: { codes: string[]; 
                             {t.recoveryCodes.copy}
                         </Button>
                     </div>
-                    <p role="status" className="min-h-5 text-center text-sm">
+                    <p role="status" className="text-center text-sm">
                         {kept && t.recoveryCodes[kept]}
                     </p>
                     <p id={whyId} className="text-center text-sm text-muted-foreground">

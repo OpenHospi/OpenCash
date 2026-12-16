@@ -25,9 +25,7 @@ export default function Enrol({
                 cancelled={t.enrol.cancelled}
                 action="/passkeys"
                 ceremony={() => createPasskey(options)}
-            >
-                <p className="text-center text-sm text-muted-foreground">{t.enrol.hint}</p>
-            </PasskeyCard>
+            />
         </AuthFrame>
     );
 }
