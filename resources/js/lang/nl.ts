@@ -31,6 +31,7 @@ const nl = {
         close: 'Sluiten',
     },
     navigation: {
+        overzicht: 'Overzicht',
         boekingen: 'Boekingen',
         grootboek: 'Grootboek',
         commissies: 'Commissies',

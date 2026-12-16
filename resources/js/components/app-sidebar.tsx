@@ -3,7 +3,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpenTextIcon, CalendarRangeIcon, ListTreeIcon, NotebookPenIcon, UsersIcon } from 'lucide-react';
+import {
+    BookOpenTextIcon,
+    CalendarRangeIcon,
+    LayoutDashboardIcon,
+    ListTreeIcon,
+    NotebookPenIcon,
+    UsersIcon,
+} from 'lucide-react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
 import { NavUser } from '@/components/nav-user';
@@ -29,6 +36,7 @@ export interface Shell {
 }
 
 const icons = {
+    overzicht: LayoutDashboardIcon,
     boekingen: NotebookPenIcon,
     grootboek: BookOpenTextIcon,
     commissies: UsersIcon,
@@ -40,7 +48,8 @@ const icons = {
 // belongs to one vereniging), the pages the server allows, and the user menu at the bottom.
 export function AppSidebar({ shell }: { shell: Shell }) {
     const t = useMessages();
-    const { url } = usePage();
+    // The page's path, without a query, picks the current item.
+    const path = usePage().url.split('?')[0];
 
     return (
         <Sidebar collapsible="icon">
@@ -63,7 +72,7 @@ export function AppSidebar({ shell }: { shell: Shell }) {
                         <SidebarMenu>
                             {shell.navigation.map((item) => {
                                 const Icon = icons[item.page];
-                                const current = url === item.href;
+                                const current = path === item.href;
                                 return (
                                     <SidebarMenuItem key={item.href}>
                                         <SidebarMenuButton

@@ -4,8 +4,8 @@
 import { Head, usePage } from '@inertiajs/react';
 
 import { Badge } from '@/components/ui/badge';
-import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 // The look of a home page after shadcn/ui block dashboard-01 (figure cards and a table), with
 // synthetic figures, for the screenshots and the axe scan. What the real home page shows is #126.
@@ -51,31 +51,35 @@ export default function Home() {
                 </Card>
             </div>
             <Card>
-                <Table>
-                    <TableCaption>Laatste boekingen</TableCaption>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead scope="col">Datum</TableHead>
-                            <TableHead scope="col">Omschrijving</TableHead>
-                            <TableHead scope="col">Commissie</TableHead>
-                            <TableHead scope="col" className="text-right">
-                                Bedrag
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {entries.map((entry) => (
-                            <TableRow key={entry.date}>
-                                <TableCell>{day.format(new Date(entry.date))}</TableCell>
-                                <TableCell>{entry.description}</TableCell>
-                                <TableCell>{entry.commissie}</TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                    {euros.format(entry.cents / 100)}
-                                </TableCell>
+                <CardHeader>
+                    <CardTitle id="laatste-boekingen">Laatste boekingen</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Table aria-labelledby="laatste-boekingen">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead scope="col">Datum</TableHead>
+                                <TableHead scope="col">Omschrijving</TableHead>
+                                <TableHead scope="col">Commissie</TableHead>
+                                <TableHead scope="col" className="text-right">
+                                    Bedrag
+                                </TableHead>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                        </TableHeader>
+                        <TableBody>
+                            {entries.map((entry) => (
+                                <TableRow key={entry.date}>
+                                    <TableCell>{day.format(new Date(entry.date))}</TableCell>
+                                    <TableCell>{entry.description}</TableCell>
+                                    <TableCell>{entry.commissie}</TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {euros.format(entry.cents / 100)}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
             </Card>
         </>
     );

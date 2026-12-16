@@ -11,7 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useMessages, validationMessage } from '@/lang';
 
 // Every shared component once, for the browser journeys (tests/e2e/components.spec.ts). The page is
@@ -83,9 +83,11 @@ export default function Components({ accounts }: { accounts: Account[] }) {
             </Card>
 
             <Card className="w-full max-w-xl">
+                <CardHeader>
+                    <CardTitle id="grootboek-kas">Grootboek 1000 Kas</CardTitle>
+                </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableCaption>Grootboek 1000 Kas</TableCaption>
+                    <Table aria-labelledby="grootboek-kas">
                         <TableHeader>
                             <TableRow>
                                 <TableHead scope="col">Datum</TableHead>

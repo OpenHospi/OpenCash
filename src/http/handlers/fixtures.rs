@@ -22,8 +22,9 @@ fn shell() -> Value {
         "vereniging": "Studievereniging Voorbeeld",
         "user": { "name": "Sam de Penningmeester", "email": "penningmeester@example.org" },
         "navigation": [
+            { "href": "/_fixtures/home", "page": "overzicht" },
             { "href": "/_fixtures/components", "page": "boekingen" },
-            { "href": "/_fixtures/home", "page": "grootboek" },
+            { "href": "/_fixtures/grootboek", "page": "grootboek" },
             { "href": "/_fixtures/commissies", "page": "commissies" },
             { "href": "/_fixtures/rekeningschema", "page": "rekeningschema" },
             { "href": "/_fixtures/boekjaren", "page": "boekjaren" },

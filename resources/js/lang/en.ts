@@ -33,6 +33,7 @@ const en: Messages = {
         close: 'Close',
     },
     navigation: {
+        overzicht: 'Overview',
         boekingen: 'Entries',
         grootboek: 'Ledger',
         commissies: 'Commissies',

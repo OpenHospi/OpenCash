@@ -14,6 +14,7 @@ test('the frame and the components pass the axe scan', async ({ page }) => {
     await expectNoAxeViolations(page);
     await expect(page.getByRole('main')).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Boekingen' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('a[aria-current=page]')).toHaveCount(1);
     await expect(page).toHaveTitle(/^Onderdelen/);
 });
 
