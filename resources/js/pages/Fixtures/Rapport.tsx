@@ -148,7 +148,7 @@ function ReportBody(props: Props) {
     const [previousYear = ''] = props.boekjaren.slice(1);
 
     const comparative = (title: string, lines: Line[], total?: { cents: number; previous: number }) => (
-        <Table>
+        <Table stickyColumn>
             <TableCaption className="sr-only">{t.rapporten.caption(title, year)}</TableCaption>
             <TableHeader>
                 <TableRow>
@@ -216,7 +216,7 @@ function ReportBody(props: Props) {
                     )}
                     <Card>
                         <CardContent>
-                            <Table>
+                            <Table stickyColumn>
                                 <TableCaption className="sr-only">
                                     {t.rapporten.caption(t.navigation.saldibalans, year)}
                                 </TableCaption>
@@ -381,7 +381,7 @@ function Btw({ tijdvak, sections, total, drill }: BtwData) {
         <div className="flex flex-col gap-6">
             <Card>
                 <CardContent>
-                    <Table>
+                    <Table stickyColumn>
                         <TableCaption className="sr-only">{r.caption(t.navigation.btw, tijdvak)}</TableCaption>
                         <TableHeader>
                             <TableRow>
@@ -459,7 +459,7 @@ function Btw({ tijdvak, sections, total, drill }: BtwData) {
                         </CardAction>
                     </CardHeader>
                     <CardContent>
-                        <Table>
+                        <Table stickyColumn>
                             <TableCaption className="sr-only">{r.rubriekLines(drill.rubriek)}</TableCaption>
                             <TableHeader>
                                 <TableRow>

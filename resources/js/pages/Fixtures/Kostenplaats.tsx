@@ -94,7 +94,7 @@ export default function Kostenplaats({ kostenplaats, boekjaar, totals, subkosten
                     )}
                 </CardHeader>
                 <CardContent>
-                    <Table>
+                    <Table stickyColumn>
                         <TableCaption className="sr-only">{filterName ? a.lines(filterName) : a.recent}</TableCaption>
                         <TableHeader>
                             <TableRow>

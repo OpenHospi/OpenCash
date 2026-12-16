@@ -154,3 +154,31 @@
         cursor: pointer;
     }
 }
+
+/* On a phone a wide report keeps its first column in view while the figures scroll under it. */
+@layer components {
+    @variant max-sm {
+        :is([data-sticky-column] > thead > tr:first-child, [data-sticky-column] > :is(tbody, tfoot) > tr)
+            > :first-child:not([colspan]) {
+            position: sticky;
+            left: 0;
+            z-index: 10;
+            background-color: var(--color-card);
+        }
+
+        [data-sticky-column]
+            > :is(tbody, tfoot)
+            > tr:is(:hover, .bg-muted\/50, :has([aria-expanded='true'])):not(.hover\:bg-transparent)
+            > :first-child:not([colspan]) {
+            background-color: color-mix(in srgb, var(--color-muted) 50%, var(--color-card));
+        }
+
+        :is(
+                [data-scrolled] > [data-sticky-column] > thead > tr:first-child,
+                [data-scrolled] > [data-sticky-column] > :is(tbody, tfoot) > tr
+            )
+            > :first-child:not([colspan]) {
+            box-shadow: 6px 0 6px -6px color-mix(in srgb, var(--color-foreground) 35%, transparent);
+        }
+    }
+}

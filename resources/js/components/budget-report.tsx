@@ -63,7 +63,7 @@ export function BudgetReport({ data, year }: { data: BudgetData; year: string })
         <div className="flex flex-col gap-6">
             <Card>
                 <CardContent>
-                    <Table>
+                    <Table stickyColumn>
                         <TableCaption className="sr-only">{b.caption(year)}</TableCaption>
                         <TableHeader>
                             <TableRow>
@@ -106,8 +106,12 @@ export function BudgetReport({ data, year }: { data: BudgetData; year: string })
                                 <TableBody>
                                     <TableRow className="hover:bg-transparent">
                                         <TableHead colSpan={columns} scope="colgroup" className="pt-6 font-medium">
-                                            <span className="text-muted-foreground tabular-nums">{group.number}</span>{' '}
-                                            {group.name}
+                                            <span className="sticky left-2 inline-block">
+                                                <span className="text-muted-foreground tabular-nums">
+                                                    {group.number}
+                                                </span>{' '}
+                                                {group.name}
+                                            </span>
                                         </TableHead>
                                     </TableRow>
                                 </TableBody>
@@ -134,7 +138,7 @@ export function BudgetReport({ data, year }: { data: BudgetData; year: string })
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <Table>
+                    <Table stickyColumn>
                         <TableCaption className="sr-only">{b.reserveringen}</TableCaption>
                         <TableHeader>
                             <TableRow>
