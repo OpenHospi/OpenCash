@@ -13,7 +13,7 @@ derived from OpenHospi or any other project. The owner chose
 direction "B · Euro":
 
 - **Mark:** an open ring that reads as O, C and € (Open, Cash, money).
-- **Colours:** cobalt `#1838F0` primary; coral `#FF6B4A` accent, as a fill
+- **Colours:** cobalt `#1838F0` primary; coral `#FF6B4A` accent, as a fill Danger red `#D92D20` (dark `#F97066`) only for destructive actions and errors (owner, 2026-12-16).
   only and never as text on white; ink `#0A1033`; ground `#F4F6FF`; dark
   `#070B24` with surface `#111838`; primary on dark `#7C93FF`.
 - **Typeface:** Plus Jakarta Sans.
