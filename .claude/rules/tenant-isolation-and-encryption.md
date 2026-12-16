@@ -73,8 +73,9 @@ The OpenCash team has no support access to a tenant's books (owner,
   under the tenant's keys: descriptions and memo text, counterparty names,
   IBANs, every person field, documents, and integration credentials (OIDC
   client secret, Congressus API key, Mollie tokens).
-- **Blind indexes** exist only for exact match on IBAN, invoice number and
-  member number.
+- **Blind indexes** exist only for exact match on IBAN, invoice number,
+  member number and e-mail address (the e-mail index serves sign-in and
+  uniqueness, #122).
 - **What stays plaintext:** amounts (`bigint` cents, so the database checks
   that an entry balances, `reliability.md`), dates, the financial year,
   account and commissie ids, status and the tenant id. A field on neither

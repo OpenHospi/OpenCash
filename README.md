@@ -136,7 +136,8 @@ Everything below is **planned**, not built.
 
 For development. You need [rustup](https://rustup.rs/) (it installs the
 toolchain `rust-toolchain.toml` pins), Node.js at the version in
-`.node-version`, and a local PostgreSQL.
+`.node-version`, a local PostgreSQL, and [OpenBao](https://openbao.org/)
+(2.7, which wraps each vereniging's data key).
 
 ```sh
 git clone https://github.com/OpenHospi/OpenCash.git
@@ -144,6 +145,8 @@ cd OpenCash
 npm ci                       # the frontend dependencies, from package-lock.json
 cargo run -- key:generate    # writes your local environment file from .env.example, with a fresh APP_KEY
 psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash CREATEDB"   # once per PostgreSQL server
+bao server -dev &            # in-memory OpenBao; put its address and root token in OPENBAO_ADDR and OPENBAO_TOKEN
+bao secrets enable transit   # with BAO_ADDR and BAO_TOKEN set to the same
 cargo run -- migrate         # creates the database DATABASE_URL names, and its tables
 npm run dev                  # the server, a queue worker and Vite together
 ```
@@ -156,7 +159,7 @@ Run the checks CI runs before you open a pull request:
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                   # the feature tests need the PostgreSQL in DATABASE_URL
+cargo test                   # the feature tests need the PostgreSQL in DATABASE_URL and the OpenBao in OPENBAO_ADDR
 npm run check && npm run types:check && npm run build
 ```
 
@@ -171,6 +174,7 @@ npm run check && npm run types:check && npm run build
 | Frontend | Inertia 3, React 19.3, TypeScript 7.0, Tailwind CSS 4.3 | [`package.json`](package.json), [`package-lock.json`](package-lock.json) |
 | Build | Vite Plus 1.10 (`vp check`, `vp build`) | [`package.json`](package.json) |
 | Database | PostgreSQL (18 in CI, over verified TLS 1.3) | [`.github/actions/postgres-tls/action.yml`](.github/actions/postgres-tls/action.yml) |
+| Key service | OpenBao 2.7.3 (Transit), on its own server | [`.github/actions/openbao/action.yml`](.github/actions/openbao/action.yml) |
 | Hosting | Hetzner Cloud, EU | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 
 ## Specifications

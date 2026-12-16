@@ -1,0 +1,292 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::io::Write;
+use std::sync::{Arc, Mutex};
+
+use app::config::services::OpenBao;
+use app::encryption::{self, KeyError};
+use app::models::{Person, User, VerenigingId};
+use laravel::db;
+use laravel::http::client;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+use tracing::instrument::WithSubscriber;
+
+const PEN: &str = "Pien Penvoerder";
+
+/// Creates a vereniging through the console command, with a fresh id so its Transit key is its
+/// own in the OpenBao that every test database shares.
+async fn vereniging(app: &Application, name: &str, email: &str) -> laravel::Result<(VerenigingId, User)> {
+    db::query!("SELECT setval('verenigingen_id_seq', (random() * 1e12)::bigint)")
+        .statement()
+        .await?;
+    app.command_args(["vereniging:create", name, PEN, email, "2026-09-01"])
+        .await
+        .assert_successful();
+    let id = db::query!("SELECT last_value FROM verenigingen_id_seq")
+        .scalar::<VerenigingId>()
+        .await?
+        .expect("a sequence has a value");
+    let user = id.scope(async || User::query().first_or_fail().await).await?;
+
+    Ok((id, user))
+}
+
+/// Sends a request to OpenBao with the test server's root token.
+async fn bao(method: &str, path: &str, body: Value) -> laravel::Result<client::Response> {
+    let config = laravel::config();
+    let bao = config.section::<OpenBao>();
+    let url = format!("{}/v1/{path}", bao.address);
+    let request = match method {
+        "DELETE" => client::delete(url),
+        _ => client::post(url).json(body),
+    };
+
+    Ok(request.token(&bao.token).await?)
+}
+
+fn key_error(error: &laravel::Error) -> Option<&KeyError> {
+    error.downcast_ref::<KeyError>()
+}
+
+fn assert_undecryptable<T: std::fmt::Debug>(result: laravel::Result<T>) {
+    let error = result.unwrap_err();
+    assert!(matches!(key_error(&error), Some(KeyError::Undecryptable)), "{error:?}");
+}
+
+#[laravel::test]
+async fn each_vereniging_unwraps_only_its_own_data_key(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A", "pen@example.test").await?;
+    let (b, _) = vereniging(&app, "B", "pen@example.test").await?;
+    let wrapped_b = b
+        .scope(async || db::query!("SELECT wrapped FROM data_keys").scalar::<String>().await)
+        .await?
+        .expect("B has a data key");
+
+    let rows = a
+        .scope(async || {
+            db::query!("SELECT vereniging_id FROM data_keys")
+                .select_as::<VerenigingId>()
+                .await
+        })
+        .await?;
+    assert_eq!(rows, [a], "row-level security shows A its own key only");
+    assert!(wrapped_b.starts_with("vault:v1:"), "only the wrapped key is stored");
+    let refused = bao(
+        "POST",
+        &format!("transit/decrypt/vereniging-{a}"),
+        json!({ "ciphertext": wrapped_b }),
+    )
+    .await?;
+    assert!(refused.failed(), "A's Transit key cannot unwrap B's data key");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_value_moved_to_another_vereniging_or_record_does_not_decrypt(app: Application) -> laravel::Result<()> {
+    let (a, pen_a) = vereniging(&app, "A", "pen@example.test").await?;
+    let (b, _) = vereniging(&app, "B", "pen@example.test").await?;
+    let sealed = encryption::encrypt(a, "users/1/name", PEN.as_bytes()).await?;
+
+    assert_eq!(encryption::decrypt(a, "users/1/name", &sealed).await?, PEN.as_bytes());
+    assert_ne!(
+        encryption::encrypt(a, "users/1/name", PEN.as_bytes()).await?,
+        sealed,
+        "a fresh nonce"
+    );
+    assert_eq!(sealed[0], 1, "the algorithm id leads the ciphertext");
+    assert_undecryptable(encryption::decrypt(b, "users/1/name", &sealed).await);
+    assert_undecryptable(encryption::decrypt(a, "users/2/name", &sealed).await);
+    assert_undecryptable(encryption::decrypt(a, "users/1/email", &sealed).await);
+    let mut changed = sealed.clone();
+    *changed.last_mut().expect("a tag") ^= 1;
+    assert_undecryptable(encryption::decrypt(a, "users/1/name", &changed).await);
+
+    a.scope(async || {
+        let other = User::register(a, "Other", "other@example.test").await?;
+        let moved = User {
+            name: pen_a.name.clone(),
+            ..other
+        };
+        assert_undecryptable(moved.person().await);
+        assert_eq!(
+            pen_a.person().await?,
+            Person {
+                name: PEN.to_owned(),
+                email: "pen@example.test".to_owned()
+            }
+        );
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn the_database_holds_no_person_field_in_plaintext(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A", "pen@example.test").await?;
+
+    let plain = a
+        .scope(async || {
+            db::query!(
+                "SELECT count(*) FROM users
+                 WHERE position('Penvoerder'::bytea IN name) > 0 OR position('pen@example.test'::bytea IN email) > 0"
+            )
+            .scalar::<i64>()
+            .await
+        })
+        .await?;
+    assert_eq!(plain, Some(0));
+    let refused = a
+        .scope(async || db::query!("UPDATE users SET name = 'Pen'::bytea").statement().await)
+        .await;
+    assert!(refused.unwrap_err().to_string().contains("check constraint"));
+
+    Ok(())
+}
+
+// NOTE: ARCHITECTURE 4.1: an e-mail address is found and kept unique through its blind index.
+#[laravel::test]
+async fn the_blind_index_finds_an_address_and_keeps_it_unique(app: Application) -> laravel::Result<()> {
+    let (a, pen_a) = vereniging(&app, "A", "pen@example.test").await?;
+    let (b, _) = vereniging(&app, "B", "pen@example.test").await?;
+
+    a.scope(async || {
+        let index = User::index_of_email(a, "PEN@example.test").await?;
+        let found = User::query()
+            .filter(User::email_index.eq(index))
+            .first_or_fail()
+            .await?;
+        assert_eq!(found.id, pen_a.id);
+
+        Ok(())
+    })
+    .await?;
+    let taken = a
+        .scope(async || User::register(a, "Twin", "Pen@Example.test").await)
+        .await;
+    assert!(db::is_unique_violation(&taken.unwrap_err()));
+    assert_ne!(
+        User::index_of_email(a, "pen@example.test").await?,
+        User::index_of_email(b, "pen@example.test").await?,
+        "each vereniging has its own index key"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn destroying_the_transit_key_makes_the_data_unreadable(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A", "pen@example.test").await?;
+    let key = format!("transit/keys/vereniging-{a}");
+
+    assert!(
+        bao("POST", &format!("{key}/config"), json!({ "deletion_allowed": true }))
+            .await?
+            .successful()
+    );
+    assert!(bao("DELETE", &key, Value::Null).await?.successful());
+
+    // A new scope is a new request, which unwraps the data key again.
+    let read = app.scope(async || a.scope(async || pen.person().await).await).await;
+    let error = read.unwrap_err();
+    assert!(matches!(key_error(&error), Some(KeyError::Refused(_))), "{error:?}");
+
+    Ok(())
+}
+
+fn without_openbao() -> Application {
+    app::testing::configure()
+        .with_envs([("OPENBAO_ADDR", "http://127.0.0.1:9")])
+        .create()
+}
+
+#[laravel::test(app = without_openbao)]
+async fn an_unreachable_key_service_fails_loud(_app: Application) -> laravel::Result<()> {
+    let id: VerenigingId = serde_json::from_str("1").expect("an id");
+    id.scope(async || {
+        db::query!("INSERT INTO verenigingen (id, name) VALUES (current_vereniging(), 'A')")
+            .insert()
+            .await?;
+        db::query!("INSERT INTO data_keys (wrapped) VALUES ('vault:v1:synthetic')")
+            .insert()
+            .await
+    })
+    .await?;
+    let error = encryption::encrypt(id, "users/1/name", PEN.as_bytes())
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.status(), 503, "{error:?}");
+    assert!(matches!(key_error(&error), Some(KeyError::Unreachable(_))), "{error:?}");
+    assert_eq!(error.to_string(), "the key service cannot be reached");
+
+    Ok(())
+}
+
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("the log lock").extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+// NOTE: ASVS 5.0 16.2.5: no key, token or personal data in a log; reported errors are what an
+// error tracker such as Sentry receives.
+#[laravel::test]
+async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::Result<()> {
+    let log = Log::default();
+    let writer = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(move || writer.clone())
+        .finish();
+    let dispatch = tracing::Dispatch::new(subscriber);
+    let _default = tracing::dispatcher::set_default(&dispatch);
+    // The run carries the subscriber on whichever thread polls it.
+    let data_key = async {
+        // Another test may have cached a callsite as wanted by no subscriber.
+        tracing::callsite::rebuild_interest_cache();
+        let (a, pen) = vereniging(&app, "A", "secret.person@example.test").await?;
+        let wrapped = a
+            .scope(async || db::query!("SELECT wrapped FROM data_keys").scalar::<String>().await)
+            .await?
+            .expect("a data key");
+        let reply = bao(
+            "POST",
+            &format!("transit/decrypt/vereniging-{a}"),
+            json!({ "ciphertext": wrapped }),
+        )
+        .await?
+        .json::<Value>()?;
+        a.scope(async || pen.person().await).await?;
+        let moved = encryption::decrypt(a, "users/0/name", &pen.name).await.unwrap_err();
+        laravel::report(moved);
+
+        Ok::<_, laravel::Error>(reply["data"]["plaintext"].as_str().expect("a data key").to_owned())
+    }
+    .with_subscriber(dispatch.clone())
+    .await?;
+
+    let log = String::from_utf8(log.0.lock().expect("the log lock").clone()).expect("UTF-8");
+    let config = laravel::config();
+    let token = &config.section::<OpenBao>().token;
+    assert!(
+        log.contains("does not decrypt"),
+        "the log has the reported error: {log}"
+    );
+    for secret in [PEN, "secret.person@example.test", data_key.as_str(), token.as_str()] {
+        assert!(!log.contains(secret), "the log holds a secret: {log}");
+    }
+
+    Ok(())
+}

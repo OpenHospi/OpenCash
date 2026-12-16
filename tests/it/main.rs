@@ -5,6 +5,7 @@ mod accounts;
 mod api;
 mod audit;
 mod boekjaren;
+mod encryption;
 mod language;
 mod tls;
 mod verenigingen;

@@ -7,6 +7,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
+use crate::encryption;
 use crate::models::{
     Account, AuditAction, AuditRecord, Boekjaar, Length, Role, RoleKind, User, Vereniging, VerenigingId,
 };
@@ -36,11 +37,8 @@ async fn create_vereniging(
 
     id.scope(async || {
         create!(Vereniging { id, name }).await?;
-        let user = create!(User {
-            name: penningmeester,
-            email
-        })
-        .await?;
+        encryption::create_data_key(id).await?;
+        let user = User::register(id, &penningmeester, &email).await?;
         let role = create!(Role {
             user_id: user.id,
             kind: RoleKind::Penningmeester,
