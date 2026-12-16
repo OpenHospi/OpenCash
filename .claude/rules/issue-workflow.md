@@ -78,7 +78,7 @@ and a `Task` carries exactly one work-kind label. Labels come from
 
 - **Work kind, on a `Task` only, exactly one:** `documentation`, `chore`,
   `refactor`, `perf`, `test`, `ci`.
-- **Area:** `ledger`, `commissies`, `members`, `reporting`,
+- **Area:** `ledger`, `kostenplaatsen`, `members`, `reporting`,
   `rules-as-code`, `tenancy`, `admin`, `auth`, `crypto`,
   `integration:mollie`, `integration:bank`, `integration:congressus`,
   `integration:kvk`, `landing`, `ui`, `accessibility`, `i18n`, `deploy`, plus

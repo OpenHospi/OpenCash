@@ -10,8 +10,8 @@ super::id! {
 }
 
 super::id! {
-    /// Identifies a commissie.
-    CommissieId
+    /// Identifies a kostenplaats.
+    KostenplaatsId
 }
 
 /// A vereniging: the tenant every other row belongs to.
@@ -41,16 +41,19 @@ impl Vereniging {
     }
 }
 
-/// A commissie of a vereniging.
-#[model]
-pub struct Commissie {
-    pub id: CommissieId,
+/// A kostenplaats (cost centre) of a vereniging.
+#[model(table = "kostenplaatsen")]
+pub struct Kostenplaats {
+    pub id: KostenplaatsId,
     #[default]
     pub vereniging_id: VerenigingId,
     pub name: String,
-    /// Whether this is Algemeen, the commissie of a result line that names none.
+    /// Whether this is Algemeen, the kostenplaats of a result line that names none.
     #[default]
     pub standard: bool,
+    /// Whether the overview shows it as a commissie; it grants no role, access or right.
+    #[default]
+    pub is_commissie: bool,
 }
 
 impl VerenigingId {

@@ -39,7 +39,7 @@ const icons = {
     overzicht: LayoutDashboardIcon,
     boekingen: NotebookPenIcon,
     grootboek: BookOpenTextIcon,
-    commissies: UsersIcon,
+    kostenplaatsen: UsersIcon,
     rekeningschema: ListTreeIcon,
     boekjaren: CalendarRangeIcon,
 };

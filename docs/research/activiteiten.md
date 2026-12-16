@@ -6,7 +6,9 @@
 
 # Activities (activiteiten) under commissies: research and recommendation
 
-Research for OpenCash, 2026-12-16. Context: ARCHITECTURE 4.5 ("Binnen een commissie kan de vereniging een laag activiteiten aanzetten") and `.claude/memory/commissies-as-cost-centres.md`. Owner decision of 2026-12-16, given during this research: an activity is a name under a commissie that a booking line can carry, with no budget, dates or status. Sections 1 and 2 are kept short and only support that shape; section 3 is the recommendation.
+Research for OpenCash, 2026-12-16. Context: ARCHITECTURE 4.5 ("Binnen een commissie kan de vereniging een laag activiteiten aanzetten") and `.claude/memory/kostenplaatsen.md`. Owner decision of 2026-12-16, given during this research: an activity is a name under a commissie that a booking line can carry, with no budget, dates or status. Sections 1 and 2 are kept short and only support that shape; section 3 is the recommendation.
+
+This is a dated research record, not the decision. Later owner decisions of 2026-12-16 removed the commissie roles, made a commissie a plain kostenplaats under which any activity can hang, and took the kostenplaats and activity off the declaratie form. Where section 3 assumes a commissie-penningmeester, commissieleden or a submitter who picks a commissie or activity, `docs/ARCHITECTURE.md` 4.5 decides.
 
 ## 1. How bookkeeping packages model a second dimension
 

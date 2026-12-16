@@ -4,7 +4,7 @@ description: >
   Implementation worker for well-specified, bounded backend tasks in
   OpenCash: Laravel for Rust handlers, models, policies, migrations, actions,
   queued jobs and listeners, the ledger core (journal entries, accounts,
-  commissies as cost centres, budgets), the generated rules-as-code
+  kostenplaatsen as cost centres, budgets), the generated rules-as-code
   modules, integration clients (Mollie, Congressus, PSD2, KvK), and their
   tests. The orchestrator hands it the issue, the files and the governing
   sources; it delivers formatted, lint-clean, tested Rust. Not for open
@@ -50,8 +50,8 @@ Non-negotiables (review rejects a violation):
   database; posted entries are immutable; rounding is explicit; every change
   to financial data writes an audit record in the same transaction.
 - **Tenant isolation** (`tenant-isolation-and-encryption.md`): every query
-  is scoped to the session's tenant in the query, commissie roles are
-  enforced by policies, admin code never reads ledger data or keys, tenant
+  is scoped to the session's tenant in the query, roles are enforced by
+  policies, admin code never reads ledger data or keys, tenant
   data is encrypted as the design records. Every scoped handler gets
   negative tests per role and per tenant.
 - **Integrations are idempotent** and verified: a webhook body is never

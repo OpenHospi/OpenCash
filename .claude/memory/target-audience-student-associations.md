@@ -16,4 +16,4 @@ commissies. The motto is "Voor studenten, door studenten."
 
 **How to apply:** landing-page copy and the UI speak to a student
 penningmeester; the requirements still decide the features
-([[requirements-are-draft]]). Related: [[commissies-as-cost-centres]], [[verenigingen-only]].
+([[requirements-are-draft]]). Related: [[kostenplaatsen]], [[verenigingen-only]].

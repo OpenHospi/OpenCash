@@ -21,7 +21,7 @@ release cut assembles the fragments into the new version's section.
 ## Fragments
 
 - **Name:** `changelog.d/<issue>-<kebab-slug>.<section>.md`, for example
-  `changelog.d/42-commissie-budgets.added.md`.
+  `changelog.d/42-kostenplaats-budgets.added.md`.
 - **Section:** one of `added`, `changed`, `deprecated`, `removed`, `fixed`,
   `security`.
 - **Content:** one or two sentences in English for the people who use or

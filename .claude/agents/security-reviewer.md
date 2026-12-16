@@ -2,7 +2,7 @@
 name: security-reviewer
 description: >
   Read-only security reviewer for OpenCash diffs and subsystems: tenant
-  isolation (every query scoped, row-level security, commissie roles), the
+  isolation (every query scoped, row-level security, roles), the
   admin boundary (the admin role reads no ledger data and holds no key),
   envelope encryption and key handling, post-quantum TLS and signatures,
   per-tenant OIDC sign-in (PKCE, nonce, ID token checks, account linking,
@@ -52,11 +52,11 @@ yet, say so and cite the published version you read.
 
 Review priority (report in this order):
 
-1. **Tenant and commissie isolation (ASVS V8).** Every query on tenant data
+1. **Tenant isolation and roles (ASVS V8).** Every query on tenant data
    is scoped to the session's tenant in the query; an id from the request is
    checked in that query; derived data (totals, exports, search, reports)
    applies the same scope; row-level security policies exist for new tenant
-   tables; commissie policies deny by default; negative tests per role and
+   tables; role policies deny by default; negative tests per role and
    tenant exist.
 2. **The admin boundary.** No admin or platform code path selects from a
    ledger, document or key table, calls a decrypt function or reaches a

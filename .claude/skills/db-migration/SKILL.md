@@ -2,7 +2,7 @@
 name: db-migration
 description: Creates a forward-only PostgreSQL migration in OpenCash with the Laravel for Rust CLI (laravel make:migration), writes it against the installed framework's docs with Transaction<'_>, adds the tenant-isolation pieces (tenant_id, row-level security, grants for the admin user), runs it on the local database, refreshes the schema dump and adds the tests. Use whenever a change needs a new table, column, index, constraint, policy or grant.
 allowed-tools: Read, Grep, Glob, Edit, Write, Bash
-argument-hint: "<what the migration does, e.g. create commissie budgets>"
+argument-hint: "<what the migration does, e.g. create kostenplaats budgets>"
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->

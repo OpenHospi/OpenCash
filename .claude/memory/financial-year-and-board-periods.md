@@ -29,5 +29,5 @@ and Wet Vpb 1969 art. 7 lid 4 takes the boekjaar as the year.
 **How to apply:** never assume 1 January or a calendar-year default; derive
 every period, closing and report from the tenant's boekjaar, and never tie
 a bestuursperiode to one boekjaar. See docs/ARCHITECTURE.md 4.9. Related:
-[[chart-of-accounts-rgs]], [[commissies-as-cost-centres]],
+[[chart-of-accounts-rgs]], [[kostenplaatsen]],
 [[people-decide-opencash-reminds]].

@@ -49,8 +49,8 @@ behaviour; a defect found on the way is filed, not fixed in the split.
 - Money is a newtype over an integer number of cents (`i64`) or an exact
   decimal type, never `f32` or `f64` (`reliability.md`). Arithmetic on it is
   checked; an overflow is an error, never a wrap.
-- Identifiers are newtypes (`TenantId`, `CommissieId`, `JournalEntryId`),
-  so a commissie id can never be passed where a tenant id is expected.
+- Identifiers are newtypes (`TenantId`, `KostenplaatsId`, `JournalEntryId`),
+  so a kostenplaats id can never be passed where a tenant id is expected.
 - A state machine is an enum, and a `match` on it is exhaustive (no `_`
   arm that hides a new state).
 - Parse at the boundary into a type that cannot hold an invalid value; trust

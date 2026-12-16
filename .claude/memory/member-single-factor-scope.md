@@ -1,6 +1,6 @@
 ---
 name: member-single-factor-scope
-description: A member signed in with one factor (Congressus amr pwd) only submits and reads own declaraties and sees the own commissie budget total; anything more needs a passkey or an issuer amr of mfa, hwk or swk; one account per vereniging (owner 2026-12-15)
+description: A member signed in with one factor (Congressus amr pwd) only submits and reads own declaraties; anything more needs a passkey or an issuer amr of mfa, hwk or swk; one account per vereniging (owner 2026-12-15)
 metadata:
   type: project
 ---
@@ -9,7 +9,7 @@ metadata:
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 A member signed in with a single factor only submits and reads the own
-declaraties and sees the own commissie's budget total. Everything that shows
+declaraties. Everything that shows
 another person's data or posting lines needs a passkey or an issuer `amr` of
 `mfa`, `hwk` or `swk`. A new IBAN is a warning to the penningmeester, never
 a step-up. An account belongs to one vereniging; someone in two signs in to

@@ -65,7 +65,7 @@
 
 OpenCash is bookkeeping software for Dutch associations (verenigingen). A
 treasurer keeps the association's books in it: a double-entry ledger, the
-budget of each committee (commissie), the members who pay contributions, and
+budget of each cost centre (kostenplaats) such as a committee, the members who pay contributions, and
 the bank account the money moves through. At the end of the year the books
 give the statements the general meeting (ALV) approves.
 

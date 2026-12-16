@@ -8,20 +8,18 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{AuditAction, AuditRecord, CommissieId, User, UserId, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, User, UserId, VerenigingId};
 
-/// What a user is in the vereniging or in one commissie.
+/// What a user is in the vereniging.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum RoleKind {
     Penningmeester,
     Bestuur,
     Kascommissie,
-    CommissiePenningmeester,
-    Commissielid,
 }
 
-/// A role of a user: at most one in the vereniging, and at most one in each commissie.
+/// The one role a user holds in the vereniging.
 #[model]
 pub struct Role {
     pub id: i64,
@@ -29,7 +27,6 @@ pub struct Role {
     pub vereniging_id: VerenigingId,
     pub user_id: UserId,
     pub kind: RoleKind,
-    pub commissie_id: Option<CommissieId>,
     /// The date the ALV appointed a kascommissie member.
     pub appointed_on: Option<Date>,
     #[default]
@@ -44,8 +41,6 @@ pub struct Role {
 pub enum Grant {
     Bestuur,
     Kascommissie { appointed_on: Date },
-    CommissiePenningmeester(CommissieId),
-    Commissielid(CommissieId),
 }
 
 impl Role {
@@ -54,21 +49,18 @@ impl Role {
     /// # Errors
     ///
     /// Returns a `403` when `actor` may not give roles, and a unique violation when the user
-    /// already has a role in the vereniging or that commissie.
+    /// already has a role in the vereniging.
     pub async fn grant(actor: &User, user: UserId, grant: Grant) -> laravel::Result<Self> {
         actor.authorize(RolePolicy::grant, ()).await?;
-        let (kind, commissie_id, appointed_on) = match grant {
-            Grant::Bestuur => (RoleKind::Bestuur, None, None),
-            Grant::Kascommissie { appointed_on } => (RoleKind::Kascommissie, None, Some(appointed_on)),
-            Grant::CommissiePenningmeester(id) => (RoleKind::CommissiePenningmeester, Some(id), None),
-            Grant::Commissielid(id) => (RoleKind::Commissielid, Some(id), None),
+        let (kind, appointed_on) = match grant {
+            Grant::Bestuur => (RoleKind::Bestuur, None),
+            Grant::Kascommissie { appointed_on } => (RoleKind::Kascommissie, Some(appointed_on)),
         };
 
         let role = create!(Role {
             vereniging_id: actor.vereniging_id,
             user_id: user,
             kind,
-            commissie_id,
             appointed_on,
         })
         .await?;
@@ -148,7 +140,7 @@ pub struct RolePolicy;
 impl RolePolicy {
     /// Allows the bestuur, which holds every right that [`Grant`] can give.
     pub async fn grant(user: &User) -> laravel::Result<bool> {
-        let role = user.vereniging_role().await?;
+        let role = user.role().await?;
 
         Ok(role.is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur)))
     }
@@ -159,15 +151,15 @@ pub struct LedgerPolicy;
 
 #[policy]
 impl LedgerPolicy {
-    /// Allows every role in the vereniging itself: the bestuur and the kascommissie.
+    /// Allows every role: the bestuur and the kascommissie.
     // NOTE: BW 2:9 lid 2: every bestuurslid answers for the whole; BW 2:48 lid 2: the
     // kascommissie may consult all the books.
     pub async fn view(user: &User) -> laravel::Result<bool> {
-        Ok(user.vereniging_role().await?.is_some())
+        Ok(user.role().await?.is_some())
     }
 
     /// Allows the penningmeester and each bestuurslid the bestuur let book.
     pub async fn book(user: &User) -> laravel::Result<bool> {
-        Ok(user.vereniging_role().await?.is_some_and(|role| role.may_book))
+        Ok(user.role().await?.is_some_and(|role| role.may_book))
     }
 }

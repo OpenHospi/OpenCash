@@ -43,8 +43,7 @@ paths:
   (7.3.1, 7.3.2), and an option for the vereniging to require a hardware
   key.
 - **A member signed in with a single factor** (Congressus always sends
-  `amr` `["pwd"]`) submits and reads only the own declaraties and sees only
-  the own commissie's budget total. Everything that shows another person's
+  `amr` `["pwd"]`) submits and reads only the own declaraties. Everything that shows another person's
   data or posting lines needs a passkey, or an issuer `amr` of `mfa`, `hwk`
   or `swk` (RFC 8176; ASVS 5.0 6.8.4). This is a documented relaxation of
   ASVS 5.0 6.3.3 (owner, 2026-12-15) with the controls of
@@ -108,20 +107,20 @@ paths:
 - Checked on the server in every handler, before any data is read, with
   policies (`#[policy]`, the `auth-and-authorization` skill). A hidden button
   is UX, never the boundary.
-- Roles are per tenant and per commissie, as docs/ARCHITECTURE.md 4.5
-  records them: the penningmeester (books, imports bank statements, approves
-  declaraties), the bestuur (every bestuurslid reads the whole ledger; the
-  bestuur decides who else books), the commissie-penningmeester (opt-in per
-  commissie: reads the own budget and postings, submits declaraties, never
-  posts), the commissielid (sees the own budget, a setting), a declaratie
-  submitter (sees only the own declaraties), the kascommissie (appointed by
-  the ALV, reads while appointed, changes nothing, never a bestuurslid), and
-  an optional read-only advisory body. Nobody grants more rights than they
-  hold.
+- Roles are per tenant, one per user, as docs/ARCHITECTURE.md 4.5 records
+  them: the penningmeester (books, imports bank statements, approves
+  declaraties and sets their account, kostenplaats and activiteit), the
+  bestuur (every bestuurslid reads the whole ledger; the bestuur decides who
+  else books), the kascommissie (appointed by the ALV, reads while
+  appointed, changes nothing, never a bestuurslid), and an optional
+  read-only advisory body. Every member may submit a declaratie and sees
+  only the own declaraties. No role or access exists per kostenplaats; the
+  "Is een commissie" flag only groups the display and is never an access
+  check. Nobody grants more rights than they hold.
   The role model is draft: do not invent a role the requirements do not
   name; ask (`requirements-are-draft.md`).
 - Deny by default; no role implies another unless the requirements say so.
-- Tenant and commissie scope: `tenant-isolation-and-encryption.md`.
+- Tenant scope: `tenant-isolation-and-encryption.md`.
 
 ## The OWASP baseline
 
@@ -132,7 +131,7 @@ boundary with its tamper-evident audit log (owner, 2026-12-14). Read it from the
 `ASVS 5.0 <chapter>.<section>.<n>` after reading its text. The Top 10:2025
 (not vendored yet; cite owasp.org until it is) is the checklist:
 
-- **A01 Broken Access Control:** tenant, commissie and role checked in the
+- **A01 Broken Access Control:** tenant and role checked in the
   handler and the query; no IDOR; the admin role reads no ledger data.
 - **A02 Security Misconfiguration:** security headers (CSP, HSTS,
   `X-Content-Type-Options`, `frame-ancestors`), no debug output in

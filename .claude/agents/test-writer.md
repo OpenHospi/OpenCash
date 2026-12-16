@@ -4,7 +4,7 @@ description: >
   Writes tests for OpenCash: unit tests for money arithmetic, rounding, the
   double-entry invariant and the generated tax rules with their validity
   periods; Laravel for Rust feature tests per role and per tenant; isolation
-  tests proving tenant, commissie and admin boundaries; integration tests of
+  tests proving tenant, role and admin boundaries; integration tests of
   the Mollie, Congressus, PSD2 and KvK clients against synthetic recorded
   responses, with webhook replays; and Playwright journeys with the axe
   WCAG 2.2 AA scan. Use to close a coverage gap, to add the tests a source
@@ -37,7 +37,7 @@ Non-negotiables:
   test.
 - **Every refusal is an asserted negative test:** an unbalanced entry, an
   edit of a posted entry, a booking in a closed year, a user of another
-  tenant, a commissie-penningmeester on another commissie, the admin role on
+  tenant, a member without a role on the ledger, the admin role on
   a ledger table, a forged or replayed webhook, a sign-in with a wrong
   `iss`, `aud` or `nonce`.
 - **Expected figures are computed by hand** and written in the test, at,

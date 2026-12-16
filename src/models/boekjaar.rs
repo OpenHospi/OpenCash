@@ -254,7 +254,7 @@ impl BoekjaarPolicy {
     /// Allows the penningmeester.
     pub async fn manage(user: &User) -> laravel::Result<bool> {
         Ok(user
-            .vereniging_role()
+            .role()
             .await?
             .is_some_and(|role| role.kind == RoleKind::Penningmeester))
     }
