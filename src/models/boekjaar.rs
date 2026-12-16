@@ -191,7 +191,7 @@ pub struct ReopenedNotice {
 
 // NOTE: the retries of the framework's own queued mail (laravel-rust 0.3, queue::delivery). A
 // retry reads again and sends once more, and writes nothing.
-#[job(tries = 3, backoff = [10.seconds(), 1.minutes()])]
+#[job(name = "boekjaar.reopened_notice", tries = 3, backoff = [10.seconds(), 1.minutes()])]
 impl ReopenedNotice {
     async fn handle(self) -> laravel::Result<()> {
         let vereniging = self.vereniging;
