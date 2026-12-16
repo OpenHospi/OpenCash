@@ -5,12 +5,13 @@ use laravel::auth::Auth;
 use laravel::container::Inject;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{DiscoverableAuthentication, PublicKeyCredential, RequestChallengeResponse, Webauthn};
 
 use crate::http::handlers::home;
 use crate::http::middleware::SignedIn;
-use crate::models::{Passkey, PasskeyError, User, Vereniging, VerenigingId};
+use crate::models::{Passkey, User, Vereniging, VerenigingId};
 
 const CEREMONY: &str = "passkey_sign_in";
 
@@ -61,9 +62,8 @@ pub async fn store(
     session: Session,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let answer: PublicKeyCredential =
-        serde_json::from_value(request.json::<serde_json::Value>()?).map_err(|_| PasskeyError::Refused)?;
-    let Some(ceremony) = session.pull::<Ceremony>(CEREMONY) else {
+    let ceremony = session.pull::<Ceremony>(CEREMONY);
+    let (Some(answer), Some(ceremony)) = (answer::<PublicKeyCredential>(&request), ceremony) else {
         laravel::validation::invalid!(credential => "passkey");
     };
 
@@ -80,4 +80,12 @@ pub async fn store(
         }
         Err(error) => Err(error),
     }
+}
+
+/// Reads the authenticator's answer from the body, or `None` when the body is no such answer.
+///
+/// The framework's `request.json()` cannot decode the webauthn-rs types, so the body goes through
+/// `serde_json::Value`. A malformed body gets the refusal of a wrong passkey.
+pub(crate) fn answer<T: DeserializeOwned>(request: &Request) -> Option<T> {
+    serde_json::from_value(request.json::<serde_json::Value>().ok()?).ok()
 }
