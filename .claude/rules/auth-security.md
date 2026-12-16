@@ -27,8 +27,10 @@ paths:
   hardware-based factor Level 3 asks for (6.3.3); a synced passkey is not
   device-bound, so the factor's strength follows the authenticator's
   attestation and backup flags.
-  Sign-up confirms the e-mail address by a single-use link, then enrols the
-  passkey and issues recovery codes. A full-ledger role that signs in
+  Sign-up confirms the e-mail address with a six-digit code (15 minutes,
+  single use, bound to the signup session, 5 attempts; ASVS 5.0 6.6.2,
+  6.6.3), then enrols the passkey and issues recovery codes; an invitation
+  stays a signed link (owner, 2026-12-16). A full-ledger role that signs in
   through an issuer adds a passkey or a hardware security key in OpenCash,
   never TOTP (owner, 2026-12-15), unless the issuer's `amr` proves a
   phishing-resistant or multi-factor sign-in; otherwise the lowest strength
