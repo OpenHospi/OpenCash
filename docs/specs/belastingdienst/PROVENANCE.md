@@ -10,7 +10,7 @@ here: change the pin and re-run the script.
   <https://odb.belastingdienst.nl/> (Ondersteuning Digitaal Berichtenverkeer,
   the documentation for software that files through Digipoort)
 - Fetched: 2026-12-16
-- Pages: 34, each pinned by URL and sha256 in
+- Pages: 39, each pinned by URL and sha256 in
   the script; their tree digest is the "Belastingdienst guidance pages" row. Each sha256 and
   the tree digest hash the page with the value of its WordPress nonce
   (`"nonce":"..."`) blanked, because odb.belastingdienst.nl rotates that
@@ -29,7 +29,8 @@ here: change the pin and re-run the script.
   is de Creative Commons Zero verklaring (CC0 Public Domain) van
   toepassing. Dit betekent dat wij elke vorm van hergebruik van de tekst
   toestaan, tenzij bij een bepaald onderdeel anders staat vermeld." No
-  vendored member states other terms. The HTML pages only reference images
+  vendored member states other terms; the PDFs of the XAF package state
+  "© XML Platform" and stay cache only like every PDF. The HTML pages only reference images
   (the logo, screenshots) and none is vendored; the ODB PDFs embed images,
   so the PDFs and the nested ZIPs stay in `.vendor-cache/belastingdienst/` and are never
   committed.
@@ -99,6 +100,16 @@ here: change the pin and re-run the script.
   <https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/uiterste-aangifte-en-betaaldatums>
 - `pages/btw-id.html` sha256 `7f08510e7d89711e1ef6d1e41468c619ce013ec3ca0d566a361522b9a22ae10e`
   <https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/btw-identificatienummer-en-omzetbelastingnummer>
+- `pages/btw-aftrek-belast-vrijgesteld.html` sha256 `82b86be39d514214cc84f5718d2fc09e2876fd200729638d6c67d53ba8860c2b`
+  <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aftrekken/belaste_en_vrijgestelde_omzet/>
+- `pages/btw-aftrek-bepalen.html` sha256 `aa9c5206bed387485cea162b77a4c959b2fb664160130286a4b27c4fbecb3c2a`
+  <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aftrekken/belaste_en_vrijgestelde_omzet/inschatting_van_het_gebruik2/inschatting_van_het_gebruik>
+- `pages/btw-herziening-niet-investering.html` sha256 `48c71f7e1838d2da9bbeedd56187a7d2f4f2da69cc15ddcbbb14a77c72188db4`
+  <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aftrekken/belaste_en_vrijgestelde_omzet/inschatting_van_het_gebruik2/herziening_aftrek_niet_investeringsgoederen_en_diensten>
+- `pages/btw-vrijgesteld-leveren.html` sha256 `e8e3f241615f5ff19e7d500bd3dda2dbedb959c8a15723d7dc9ec95764c3ee9e`
+  <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/vrijstellingen/wat_moet_u_doen_als_u_vrijgestelde_goederen_of_diensten_levert>
+- `pages/btw-aangifte-corrigeren.html` sha256 `a8bc36a05082119992f80701055ae9f473b53abe7210041f5dadccc907709b10`
+  <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aangifte_doen_en_betalen/aangifte_corrigeren/>
 - `pages/administratie-bewaren.html` sha256 `8ef5505ac4c63ed8d3cc5e7ea6e301b7f5b37a953af8e7d6eae0741377502d95`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/hoelang-moet-u-gegevens-bewaren>
 - `pages/administratie-opzetten.html` sha256 `4c5784b0df4044ff022def0c9e3d796357386804c92d497cffee1beaf8fc33c9`
@@ -118,6 +129,9 @@ here: change the pin and re-run the script.
   the PDFs, nested ZIPs and filing-only members stay cache only)
 - Package VPB-Aangifte-2026-NT21_20261209-v06: `https://odb.belastingdienst.nl/wp-content/uploads/2026/11/VPB-Aangifte-2026-NT21_20261209-v06.zip` sha256 `9bd3d3c588eeca46dac31f0d99eeb64380a6afff1bb48d5d6c36e7708fbb3f1f` (12409729 bytes; cached as `.vendor-cache/belastingdienst/VPB-Aangifte-2026-NT21_20261209-v06.zip`)
 - Members digest VPB-Aangifte-2026-NT21_20261209-v06: `14913ecfe71a0bdcc7120edd8bacc978f8bd9affaad183e058b403b87c60ad18` (12 of its 24 files committed;
+  the PDFs, nested ZIPs and filing-only members stay cache only)
+- Package XMLAuditfile-Financieel-XAF-v-4.0.3: `https://odb.belastingdienst.nl/wp-content/uploads/2025/04/XMLAuditfile-Financieel-XAF-v-4.0.3.zip` sha256 `49ba39862d10277130b170002933bfdfe804b33c145a5b4f975341c7578c9f1c` (1127379 bytes; cached as `.vendor-cache/belastingdienst/XMLAuditfile-Financieel-XAF-v-4.0.3.zip`)
+- Members digest XMLAuditfile-Financieel-XAF-v-4.0.3: `c3b91da146b3d878bca5a0ebdf8e389c34097971b52a315c361a4172884045fa` (2 of its 8 files committed;
   the PDFs, nested ZIPs and filing-only members stay cache only)
 
 ## Refresh
