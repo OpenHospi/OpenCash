@@ -105,6 +105,7 @@ fn shell(variant: &Variant) -> Value {
             item("/_fixtures/rapporten/grootboek", "grootboek"),
             item("/_fixtures/rapporten/saldibalans", "saldibalans"),
             item("/_fixtures/rapporten/balans", "balans"),
+            item("/_fixtures/rapporten/reserves", "reserves"),
             item("/_fixtures/rapporten/resultaat", "resultaat"),
             item("/_fixtures/rapporten/kostenplaatsen", "kostenplaatsRapport"),
             item("/_fixtures/rapporten/btw", "btw"),

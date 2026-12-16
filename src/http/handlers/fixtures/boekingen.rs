@@ -26,6 +26,7 @@ pub struct ListQuery {
 pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let empty = variant.state == "empty";
     let all = json!([
+        { "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "kostenplaats": "Algemeen", "cents": 120000 },
         { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": "Almanakcommissie", "cents": 25400, "corrects": "2026-0021" },
         { "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak", "kostenplaats": "Algemeen", "cents": 24500, "reverses": "2026-0021" },
         { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": "Algemeen", "cents": 312500 },
@@ -114,6 +115,16 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
             "lines": [posted("4300", "Drukwerk", Some("Almanakcommissie"), 25400, 0), posted("1100", "Bank", None, 0, 25400)],
             "document": "factuur-2026-118.pdf",
         }),
+        "2026-0026" => {
+            let mut asset = posted("0100", "Inventaris", Some("100 Algemeen"), 120000, 0);
+            asset["asset"] = json!({ "date": "2026-10-05", "cost": 120000, "kostenplaats": "Algemeen", "id": null });
+            json!({
+                "total": 120000, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie",
+                "postedBy": "Sam de Penningmeester", "postedAt": "2026-10-05T11:20:00Z",
+                "lines": [asset, posted("1100", "Bank", None, 0, 120000)],
+                "document": "factuur-2026-131.pdf",
+            })
+        }
         "2026-0023" => json!({
             "total": 312500, "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober",
             "postedBy": "OpenCash automatisch", "postedAt": "2026-10-02T06:00:00Z", "rule": "Congressus-incassobatch, aangezet door Sam de Penningmeester",
@@ -124,7 +135,7 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
     };
     render(
         "Fixtures/Boeking",
-        props! { shell => shell(&variant), "canBook" => writes(&variant.role), entry },
+        props! { shell => shell(&variant), "canBook" => writes(&variant.role), entry, kostenplaatsen => kostenplaatsen() },
     )
 }
 

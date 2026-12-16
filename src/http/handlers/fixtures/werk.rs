@@ -6,7 +6,7 @@
 
 use laravel::inertia::{Page, props};
 use laravel::prelude::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{Variant, kostenplaatsen, render, shell, writes};
 
@@ -51,19 +51,70 @@ pub async fn kas(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     )
 }
 
-/// Shows the register of fixed assets with their depreciation, as the server computes it.
-pub async fn vaste_activa(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+/// Asks the gain or loss of disposing of an asset: its id and the proceeds in cents.
+#[laravel::query]
+pub struct Disposal {
+    #[default]
+    afvoeren: u32,
+    #[default]
+    opbrengst: i64,
+}
+
+/// Shows the register of fixed assets, each made from a booking line on an asset account, with the
+/// depreciation and book value the server computes; the total meets the balance account
+/// (docs/ARCHITECTURE.md 4.9).
+pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    // Id, name, purchase date, cost, years, depreciated, kostenplaats and the line it came from.
+    let assets = [
+        (
+            1,
+            "Tap-installatie",
+            "2024-09-15",
+            180000,
+            5,
+            72000,
+            "100 Algemeen",
+            "/_fixtures/beginbalans",
+        ),
+        (
+            2,
+            "Beamer",
+            "2025-02-01",
+            65000,
+            3,
+            23000,
+            "310 Activiteitencommissie",
+            "/_fixtures/beginbalans",
+        ),
+    ];
+    let rows: Vec<Value> = assets
+        .iter()
+        .map(|&(id, name, purchased, cost, years, depreciated, kostenplaats, source)| {
+            json!({
+                "id": id, "name": name, "purchased": purchased, "cost": cost, "years": years, "residual": 0,
+                "depreciated": depreciated, "bookValue": cost - depreciated, "kostenplaats": kostenplaats,
+                "links": { "cost": source, "depreciated": "/_fixtures/rekening?nummer=4700", "bookValue": "/_fixtures/rekening?nummer=0100" },
+            })
+        })
+        .collect();
+    let cost: i64 = assets.iter().map(|asset| asset.3).sum();
+    let depreciated: i64 = assets.iter().map(|asset| asset.5).sum();
+    let preview = assets.iter().find(|asset| asset.0 == disposal.afvoeren).map(|asset| {
+        let book_value = asset.3 - asset.5;
+        let result = disposal.opbrengst - book_value;
+        let kind = match result.signum() { 1 => "gain", -1 => "loss", _ => "none" };
+        json!({ "id": asset.0, "bookValue": book_value, "proceeds": disposal.opbrengst, "kind": kind, "cents": result.abs() })
+    });
     render(
         "Fixtures/VasteActiva",
         props! {
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
             threshold => 45000,
-            kostenplaatsen => kostenplaatsen(),
-            assets => json!([
-                { "name": "Tap-installatie", "purchased": "2024-09-15", "cost": 180000, "years": 5, "depreciated": 72000, "bookValue": 108000, "account": "0100 Inventaris", "kostenplaats": "Algemeen" },
-                { "name": "Beamer", "purchased": "2025-02-01", "cost": 65000, "years": 3, "depreciated": 34306, "bookValue": 30694, "account": "0100 Inventaris", "kostenplaats": "Activiteitencommissie" },
-            ]),
+            assets => rows,
+            total => json!({ "cost": cost, "depreciated": depreciated, "bookValue": cost - depreciated, "ledger": cost - depreciated, "account": "0100 Inventaris", "matches": true }),
+            pending => json!([{ "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "cents": 120000 }]),
+            disposal => preview,
         },
     )
 }
@@ -100,14 +151,19 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
         "Fixtures/Beginbalans",
         props! {
             shell => shell(&variant),
+            "canBook" => writes(&variant.role),
+            kostenplaatsen => kostenplaatsen(),
+            // Start balances on an asset account and how many fixed assets were made from each.
+            assetLines => json!([{ "account": "0100", "date": "2026-09-01", "cost": 150000, "assets": 2 }]),
             boekjaar => "2026-2027",
             rows => json!([
                 row("0100", "Inventaris", "bezitting", 150000, Some(150000)),
                 row("1000", "Kas", "bezitting", 18000, Some(18000)),
                 row("1100", "Bank", "bezitting", 905617, Some(905617)),
                 row("1200", "Debiteuren", "bezitting", 30000, Some(32500)),
-                row("0500", "Algemene reserve", "eigenVermogen", 800000, Some(800000)),
+                row("0500", "Algemene reserve", "eigenVermogen", 550000, Some(550000)),
                 row("0510", "Bestemmingsreserve lustrum", "eigenVermogen", 300000, Some(300000)),
+                row("0520", "Reserve nieuwe tap", "eigenVermogen", 250000, Some(250000)),
                 row("1410", "Te betalen declaraties", "schuld", 3617, None),
             ]),
             total => json!({ "debit": 1103617, "credit": 1103617 }),
@@ -118,6 +174,7 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
 /// Shows the year end of the boekjaar as one piece of work: the checklist, the kasopname, the
 /// entries for nog te ontvangen and nog te betalen, and the jaarstukken (docs/ARCHITECTURE.md 4.9, 4.12).
 pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let (bestemming, equity) = super::rapporten::resultaatbestemming();
     render(
         "Fixtures/Jaarafsluiting",
         props! {
@@ -130,8 +187,17 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
                 { "key": "voorraad", "done": false, "href": null },
                 { "key": "debiteuren", "done": false, "count": 2, "href": "/_fixtures/rekening?nummer=1200" },
                 { "key": "overlopend", "done": false, "href": null },
-                { "key": "afschrijvingen", "done": true, "href": "/_fixtures/vaste-activa" },
+                { "key": "afschrijvingen", "done": false, "href": "/_fixtures/vaste-activa" },
+                { "key": "resultaatbestemming", "done": false, "href": "/_fixtures/rapporten/reserves" },
             ]),
+            // NOTE: no specification governs this: our own design (docs/ARCHITECTURE.md 4.9). One
+            // proposed straight-line depreciation entry for every asset, which the penningmeester confirms.
+            depreciation => json!({ "date": "2026-08-31", "total": 57667, "lines": [
+                { "asset": "Tap-installatie", "kostenplaats": "100 Algemeen", "cents": 36000 },
+                { "asset": "Beamer", "kostenplaats": "310 Activiteitencommissie", "cents": 21667 },
+            ], "debit": "4700 Afschrijvingen", "credit": "0100 Inventaris", "entry": null }),
+            bestemming,
+            equity,
             accruals => json!([
                 { "kind": "ontvangen", "description": "Subsidie faculteit 2025-2026", "account": "1230 Nog te ontvangen bedragen", "cents": 75000, "entry": null },
                 { "kind": "betalen", "description": "Factuur drukwerk augustus", "account": "1440 Nog te betalen kosten", "cents": 12100, "entry": "2026-0002" },

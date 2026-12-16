@@ -26,6 +26,11 @@ export function validationMessage(t: Messages, key: string): string {
 export function useFormat() {
     const { locale } = usePage().props;
     const euros = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
+    const signedEuros = new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency: 'EUR',
+        signDisplay: 'exceptZero',
+    });
     const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
     const moment = new Intl.DateTimeFormat(locale, {
         dateStyle: 'medium',
@@ -34,6 +39,7 @@ export function useFormat() {
     });
     return {
         money: (cents: number) => euros.format(cents / 100),
+        signed: (cents: number) => signedEuros.format(cents / 100),
         date: (iso: string) => day.format(new Date(iso)),
         dateTime: (iso: string) => moment.format(new Date(iso)),
     };

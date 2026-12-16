@@ -197,3 +197,64 @@ test('the aspirant-penningmeester sees what the penningmeester sees and changes 
     await expect(page.getByRole('switch').first()).toBeDisabled();
     await expect(page.getByRole('row', { name: /Noa de Aspirant/ })).toContainText('Aspirant-penningmeester');
 });
+
+test('a booking line on an asset account becomes a fixed asset with its cost and date', async ({ page }) => {
+    await page.goto('/_fixtures/boekingen/2026-0026');
+    await page.getByRole('button', { name: 'Activum maken van regel 0100 Inventaris' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Activum maken' });
+    await expect(dialog).toContainText('Aanschafprijs € 1.200,00 op 5 okt 2026');
+    await expect(dialog.getByRole('combobox', { name: 'Kostenplaats' })).toHaveValue(/Algemeen/);
+    await expect(dialog.getByLabel('Restwaarde')).toHaveValue('0,00');
+    await expect(dialog).toContainText('Afschrijving: Lineair');
+    await page.goto('/_fixtures/boekingen/2026-0026?role=kascommissie');
+    await expect(page.getByRole('button', { name: /Activum maken/ })).toHaveCount(0);
+});
+
+test('the fixed asset register meets the balance and the server computes a disposal', async ({ page }) => {
+    await page.goto('/_fixtures/vaste-activa');
+    await expect(page.getByRole('button', { name: /^Actief toevoegen/ })).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /Saldo 0100 Inventaris/ })).toContainText('Sluit aan op de balans');
+    await expect(page.getByRole('link', { name: '2026-0026 Geluidsinstallatie' })).toBeVisible();
+    await page.getByRole('button', { name: 'Tap-installatie afvoeren of verkopen' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await expect(dialog.getByRole('status')).toHaveText('Boekverlies € 1.080,00');
+    await dialog.getByLabel('Opbrengst').fill('1500');
+    await dialog.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await expect(dialog.getByRole('status')).toHaveText('Boekwinst € 420,00');
+    await page.goto('/_fixtures/vaste-activa?role=kascommissie');
+    await expect(page.getByRole('button', { name: /afvoeren of verkopen/ })).toHaveCount(0);
+});
+
+test('the year end proposes the depreciation and the resultaatbestemming and prints the equity movement', async ({
+    page,
+}) => {
+    await page.goto('/_fixtures/jaarafsluiting');
+    await expect(page.getByRole('table', { name: 'Afschrijvingen' })).toContainText('€ 576,67');
+    const bestemming = page.getByRole('table', { name: 'Resultaatbestemming' });
+    await expect(bestemming.getByRole('row', { name: /Onttrekking aan Bestemmingsreserve lustrum/ })).toContainText(
+        '€ +1.840,00',
+    );
+    await expect(bestemming.getByRole('row', { name: /Rest naar Algemene reserve/ })).toContainText('€ +1.290,00');
+    await expect(page.getByRole('button', { name: 'Resultaatbestemming boeken' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Verloop eigen vermogen' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /^Algemene reserve/ })).toContainText('€ 6.790,00');
+    await page.goto('/_fixtures/jaarafsluiting?role=kascommissie');
+    await expect(page.getByRole('button', { name: /boeken$/ })).toHaveCount(0);
+});
+
+test('the reserves show their ALV decision, their movement and a release', async ({ page }) => {
+    await page.goto('/_fixtures/rapporten/reserves');
+    await expect(page.getByRole('heading', { name: '0520 Reserve nieuwe tap' })).toBeVisible();
+    await expect(page.getByText('Niet gebruikt sinds 2021')).toBeVisible();
+    await expect(page.getByText('Onder de ondergrens van € 6.000,00')).toBeVisible();
+    await expect(page.getByText(/Besloten door ALV op 12 mrt 2024/)).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Verloop Reserve nieuwe tap' }).getByRole('row')).toHaveCount(6);
+    await expect(page.getByRole('button', { name: 'Vrijval Algemene reserve' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Vrijval Reserve nieuwe tap' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('€ 2.500,00 gaat bij de volgende resultaatbestemming naar de algemene reserve.');
+    await expect(dialog.getByLabel('Reden')).toBeVisible();
+    await page.goto('/_fixtures/rapporten/reserves?role=kascommissie');
+    await expect(page.getByRole('button', { name: /^Vrijval/ })).toHaveCount(0);
+});

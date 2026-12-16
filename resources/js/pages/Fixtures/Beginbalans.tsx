@@ -1,10 +1,13 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { CircleAlertIcon, CircleCheckIcon, UploadIcon } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { CircleAlertIcon, CircleCheckIcon, PackagePlusIcon, UploadIcon } from 'lucide-react';
 
 import { type AccountKind, AccountLink, KindBadge } from '@/components/account-link';
 import { AmountInput } from '@/components/AmountInput';
+import { type AssetLine, MakeAssetDialog } from '@/components/make-asset-dialog';
+import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,10 +33,17 @@ interface Row {
 
 /** Takes one start balance per balance account, checked by the server against last year's eindsaldo. */
 export default function Beginbalans({
+    canBook,
+    kostenplaatsen,
+    assetLines,
     boekjaar,
     rows,
     total,
 }: {
+    canBook: boolean;
+    kostenplaatsen: Numbered[];
+    /** Start balances on an asset account and how many fixed assets were made from each. */
+    assetLines: (AssetLine & { account: string; assets: number })[];
     boekjaar: string;
     rows: Row[];
     total: { debit: number; credit: number };
@@ -41,6 +51,7 @@ export default function Beginbalans({
     const t = useMessages();
     const b = t.beginbalans;
     const { money } = useFormat();
+    const v = t.vasteActiva;
 
     return (
         <Page
@@ -78,6 +89,41 @@ export default function Beginbalans({
                                 <TableRow key={row.number}>
                                     <TableHead scope="row" className="font-normal whitespace-normal">
                                         <AccountLink number={row.number} name={row.name} />
+                                        {assetLines
+                                            .filter((line) => line.account === row.number)
+                                            .map((line) => (
+                                                <div
+                                                    key={line.account}
+                                                    className="mt-1 flex flex-wrap items-center gap-2"
+                                                >
+                                                    <Button
+                                                        variant="link"
+                                                        size="sm"
+                                                        className="h-auto px-0"
+                                                        nativeButton={false}
+                                                        render={<Link href="/_fixtures/vaste-activa" />}
+                                                    >
+                                                        {v.count(line.assets)}
+                                                    </Button>
+                                                    {canBook && (
+                                                        <MakeAssetDialog
+                                                            line={line}
+                                                            kostenplaatsen={kostenplaatsen}
+                                                            trigger={
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    aria-label={v.makeOf(`${row.number} ${row.name}`)}
+                                                                >
+                                                                    <PackagePlusIcon data-icon="inline-start" />
+                                                                    {v.make}
+                                                                </Button>
+                                                            }
+                                                        />
+                                                    )}
+                                                </div>
+                                            ))}
                                     </TableHead>
                                     <TableCell className="hidden md:table-cell">
                                         <KindBadge kind={row.kind} />

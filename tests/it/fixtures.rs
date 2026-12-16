@@ -30,6 +30,8 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "documenten",
         "kas",
         "vaste-activa",
+        "rapporten/reserves",
+        "boekingen/2026-0026",
         "betalingen-aan-personen",
         "beginbalans",
         "jaarafsluiting",
