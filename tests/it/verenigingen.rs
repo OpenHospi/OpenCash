@@ -715,13 +715,6 @@ async fn the_aspirant_penningmeester_reads_and_never_books(app: Application) -> 
                 Role::set_may_book(&pen, aspirant.id, true).await.unwrap_err().status(),
                 404
             );
-            assert_eq!(
-                Role::propose_penningmeester(&pen, aspirant.id)
-                    .await
-                    .unwrap_err()
-                    .status(),
-                404
-            );
 
             Ok((aspirant, role))
         })

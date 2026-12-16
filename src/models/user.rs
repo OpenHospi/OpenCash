@@ -152,7 +152,7 @@ impl User {
     ///
     /// Returns the database's error.
     pub async fn role(&self) -> laravel::Result<Option<Role>> {
-        Role::query()
+        Role::current()
             .filter(Role::vereniging_id.eq(self.vereniging_id))
             .filter(Role::user_id.eq(self.id))
             .first()

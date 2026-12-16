@@ -1,66 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-
-/**
- * Creates a vereniging with the console command and returns its slug and the invitation link the
- * e-mail carries (the log mailer writes it to the command's output).
- */
-function invite(testInfo: TestInfo) {
-    const slug = `proef-${testInfo.project.name}-${Date.now()}`;
-    const run = spawnSync(
-        'cargo',
-        [
-            'run',
-            '--locked',
-            '--quiet',
-            '--',
-            'vereniging:create',
-            'Studievereniging Proef',
-            'Sam Proef',
-            'sam@example.test',
-            '2026-09-01',
-            '--slug',
-            slug,
-        ],
-        {
-            encoding: 'utf8',
-            env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr', QUEUE_CONNECTION: 'sync' },
-        },
-    );
-    expect(run.status, run.stderr).toBe(0);
-    const link = /https?:\/\/[^\s"\\]+\/invitations\/[^\s"\\]+/.exec(run.stderr)?.[0];
-    expect(link).toBeTruthy();
-    return { slug, link: new URL(link ?? '').pathname + new URL(link ?? '').search };
-}
-
-/** Adds Chrome's virtual authenticator (DevTools WebAuthn domain) to the page. */
-async function authenticator(page: Page, options: { transport: 'internal' | 'usb'; isUserVerified?: boolean }) {
-    const client = await page.context().newCDPSession(page);
-    await client.send('WebAuthn.enable');
-    const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', {
-        options: {
-            protocol: 'ctap2',
-            transport: options.transport,
-            hasResidentKey: true,
-            hasUserVerification: true,
-            isUserVerified: options.isUserVerified ?? true,
-            automaticPresenceSimulation: true,
-        },
-    });
-    return {
-        /** Makes the authenticator pass or fail user verification from now on. */
-        verifies: (isUserVerified: boolean) =>
-            client.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified }),
-    };
-}
+import { authenticator, invite, screenshot } from './session';
 
 /**
  * Records the mediation of every passkey request the page makes, and `<mediation> refused` when one
@@ -107,22 +53,6 @@ async function signOutAndStay(
         .poll(async () => (await mediations()).filter((m) => m === 'conditional refused').length)
         .toBe(refused + 1);
     await key.verifies(true);
-}
-
-/** Writes a screenshot of the page, on a desktop and on a phone, when OPENCASH_SCREENSHOTS names a folder. */
-async function screenshot(page: Page, testInfo: TestInfo, name: string) {
-    const folder = process.env.OPENCASH_SCREENSHOTS;
-    if (!folder) {
-        return;
-    }
-    mkdirSync(folder, { recursive: true });
-    const desktop = page.viewportSize();
-    await page.screenshot({ path: path.join(folder, `${name}-desktop-${testInfo.project.name}.png`), fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: path.join(folder, `${name}-phone-${testInfo.project.name}.png`), fullPage: true });
-    if (desktop) {
-        await page.setViewportSize(desktop);
-    }
 }
 
 test('an invited penningmeester enrols a passkey, keeps the codes and signs in again', async ({ page }, testInfo) => {
