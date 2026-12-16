@@ -1,0 +1,1 @@
+- Every kostenplaats has a three-digit number, unique in the vereniging (Algemeen is 100), and an "Actief" switch: an inactive kostenplaats stays in the reports and can be made active again. A kostenplaats that booking lines use cannot be deleted, and Algemeen cannot be made inactive.

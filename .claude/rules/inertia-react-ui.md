@@ -60,7 +60,7 @@ the translations and these rules. Own code is the last resort.
   no hard-coded copy in a component or a handler. A new language is new
   translation files, never a change per screen.
 - Each language keeps one term per concept in a glossary. Dutch uses the terms
-  a penningmeester uses (grootboek, journaalpost, kostenplaats, activiteit,
+  a penningmeester uses (grootboek, journaalpost, kostenplaats, subkostenplaats,
   declaratie, btw); English names the same concept once and keeps a Dutch
   legal term where no English one is exact (btw, kascommissie, aangifte).
 - Error messages are specific and say what to fix ("Debet en credit

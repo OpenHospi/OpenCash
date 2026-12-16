@@ -66,6 +66,7 @@ async fn create_vereniging(
         Boekjaar::open_first(boekjaar_start, length).await?;
         Account::create_default().await?;
         create!(Kostenplaats {
+            number: 100,
             name: "Algemeen",
             standard: true
         })
