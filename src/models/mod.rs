@@ -18,7 +18,7 @@ pub use boekjaar::{
     ReopenedMail, ReopenedNotice,
 };
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
-pub use passkey::{Passkey, PasskeyError};
+pub use passkey::{Passkey, PasskeyChange, PasskeyChangedMail, PasskeyError, PasskeyNotice, backed_up};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use user::{Invitation, InvitationMail, Person, User, UserId, Users};
 pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId};

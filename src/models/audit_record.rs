@@ -46,6 +46,8 @@ pub enum AuditAction {
     JournalEntryReversed,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
+    /// A user removed a passkey; the subject is the passkey.
+    PasskeyRemoved,
     /// A user got new recovery codes; the subject is the user.
     RecoveryCodesIssued,
     /// A user signed in; the subject is the user.

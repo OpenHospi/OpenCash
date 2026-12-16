@@ -13,6 +13,7 @@ mod journal;
 mod language;
 mod mail;
 mod mailables;
+mod passkeys;
 mod roles;
 mod sentry;
 mod sign_in;
