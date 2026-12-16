@@ -6,10 +6,12 @@ use laravel::db;
 use laravel::mail::{self, Message};
 use laravel::model::{model, update};
 use laravel::prelude::*;
+use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User, VerenigingId};
+use crate::encryption::{self, KeyError};
+use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User, UserId, VerenigingId};
 
 super::id! {
     /// Identifies a boekjaar.
@@ -124,43 +126,26 @@ impl Boekjaar {
         .await
     }
 
-    /// Opens a closed boekjaar again and tells the bestuur why by e-mail.
+    /// Opens a closed boekjaar again and queues the e-mail that tells the bestuur why.
     ///
     /// # Errors
     ///
-    /// Returns a `422` without a reason, a `403` when `actor` is not the penningmeester, and a
-    /// `404` when the boekjaar is not afgesloten.
+    /// Returns a `422` without a reason, a `403` when `actor` is not the penningmeester, a `404`
+    /// when the boekjaar is not afgesloten, and a [`KeyError`] when the reason cannot be encrypted.
     pub async fn reopen(actor: &User, id: BoekjaarId, reason: &str) -> laravel::Result<()> {
         let reason = reason.trim();
         (!reason.is_empty()).then_some(()).or_abort(422)?;
         Self::change(actor, id, BoekjaarState::Afgesloten, BoekjaarState::Open, None).await?;
-        let boekjaar = Self::find_or_fail(id).await?;
-        let bestuur = Role::query()
-            .filter(Role::vereniging_id.eq(actor.vereniging_id))
-            .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
-            .select_column(Role::user_id);
-        let bestuur = User::query()
-            .filter(User::vereniging_id.eq(actor.vereniging_id))
-            .filter(User::id.is_in(bestuur))
-            .get()
-            .await?;
-        let mut people = Vec::with_capacity(bestuur.len());
-        for user in &bestuur {
-            people.push(user.person().await?);
+        let vereniging = actor.vereniging_id;
+        ReopenedNotice {
+            vereniging,
+            boekjaar: id,
+            actor: actor.id,
+            reason: encryption::encrypt(vereniging, &reason_record(id), reason.as_bytes()).await?,
         }
-        let notice = Message::new()
-            .subject(format!(
-                "Boekjaar {} tot en met {} is heropend",
-                boekjaar.starts_on, boekjaar.ends_on
-            ))
-            .text(format!(
-                "{} heeft het boekjaar {} tot en met {} heropend.\n\nReden: {reason}",
-                actor.person().await?.name,
-                boekjaar.starts_on,
-                boekjaar.ends_on
-            ));
-
-        mail::to(&people).queue(notice).await
+        .dispatch()
+        .await
+        .map(drop)
     }
 
     async fn change(
@@ -189,6 +174,76 @@ impl Boekjaar {
 
         AuditRecord::write(Some(actor.id), action, id.into(), None).await
     }
+}
+
+/// The e-mail that tells the bestuur a boekjaar was reopened, and why.
+///
+/// It waits on the queue with ids and the encrypted reason only; the recipients are decrypted when
+/// it runs, inside the vereniging.
+#[derive(Debug, Queueable)]
+pub struct ReopenedNotice {
+    pub vereniging: VerenigingId,
+    pub boekjaar: BoekjaarId,
+    pub actor: UserId,
+    /// The reason, encrypted for the record `boekjaren/<id>/reopen_reason`.
+    pub reason: Vec<u8>,
+}
+
+// NOTE: the retries of the framework's own queued mail (laravel-rust 0.3, queue::delivery). A
+// retry reads again and sends once more, and writes nothing.
+#[job(tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl ReopenedNotice {
+    async fn handle(self) -> laravel::Result<()> {
+        let vereniging = self.vereniging;
+        let (people, notice) = vereniging
+            .scope(async || {
+                let boekjaar = Boekjaar::query()
+                    .filter(Boekjaar::vereniging_id.eq(vereniging))
+                    .filter(Boekjaar::id.eq(self.boekjaar))
+                    .first_or_fail()
+                    .await?;
+                let actor = User::query()
+                    .filter(User::vereniging_id.eq(vereniging))
+                    .filter(User::id.eq(self.actor))
+                    .first_or_fail()
+                    .await?;
+                let reason = encryption::decrypt(vereniging, &reason_record(boekjaar.id), &self.reason).await?;
+                let reason = String::from_utf8(reason).map_err(|_| KeyError::Undecryptable)?;
+                let bestuur = Role::query()
+                    .filter(Role::vereniging_id.eq(vereniging))
+                    .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
+                    .select_column(Role::user_id);
+                let bestuur = User::query()
+                    .filter(User::vereniging_id.eq(vereniging))
+                    .filter(User::id.is_in(bestuur))
+                    .get()
+                    .await?;
+                let mut people = Vec::with_capacity(bestuur.len());
+                for user in &bestuur {
+                    people.push(user.person().await?);
+                }
+                let notice = Message::new()
+                    .subject(format!(
+                        "Boekjaar {} tot en met {} is heropend",
+                        boekjaar.starts_on, boekjaar.ends_on
+                    ))
+                    .text(format!(
+                        "{} heeft het boekjaar {} tot en met {} heropend.\n\nReden: {reason}",
+                        actor.person().await?.name,
+                        boekjaar.starts_on,
+                        boekjaar.ends_on
+                    ));
+
+                Ok((people, notice))
+            })
+            .await?;
+
+        mail::to(&people).send(notice).await.map(drop)
+    }
+}
+
+fn reason_record(boekjaar: BoekjaarId) -> String {
+    format!("boekjaren/{boekjaar}/reopen_reason")
 }
 
 /// Who may open, close, reopen and adopt a boekjaar.

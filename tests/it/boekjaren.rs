@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use app::encryption::{self, KeyError};
 use app::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarState, Commissie, Grant, Length, Role, User, Vereniging, VerenigingId,
+    AuditAction, AuditRecord, Boekjaar, BoekjaarId, BoekjaarState, Commissie, Grant, Length, ReopenedNotice, Role,
+    User, Vereniging, VerenigingId,
 };
 use laravel::db;
 use laravel::mail;
 use laravel::model::{create, update};
+use laravel::queue;
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
 
@@ -251,14 +254,15 @@ async fn the_penningmeester_closes_reopens_and_records_the_alv(app: Application)
             Ok((id, bestuurslid.person().await?.email))
         })
         .await?;
-    mail.assert_queued_times::<mail::Message>(1);
-    mail.assert_queued_where::<mail::Message>(|notice| {
-        notice.has_to("pen@example.test")
+    mail.assert_sent_times::<mail::Message>(1);
+    mail.assert_sent_where::<mail::Message>(|notice| {
+        notice.subject() == "Boekjaar 2026-09-01 tot en met 2027-08-31 is heropend"
+            && notice.has_to("pen@example.test")
             && notice.has_to(&bestuurslid)
             && !notice.has_to("kas@example.test")
-            && notice
-                .text()
-                .is_some_and(|text| text.contains("Reden: Late bon van de feestcommissie"))
+            && notice.text().is_some_and(|text| {
+                text.contains("Pen heeft het boekjaar") && text.contains("Reden: Late bon van de feestcommissie")
+            })
     });
 
     let early = a
@@ -300,6 +304,96 @@ async fn the_penningmeester_closes_reopens_and_records_the_alv(app: Application)
         Ok(())
     })
     .await
+}
+
+/// Closes and reopens the first boekjaar of the penningmeester's vereniging with the queue faked,
+/// and returns the job it queued.
+async fn reopened(pen: &User, reason: &str) -> laravel::Result<ReopenedNotice> {
+    let queue = queue::fake();
+    let id = pen
+        .vereniging_id
+        .scope(async || {
+            let id = Boekjaar::query().first_or_fail().await?.id;
+            Boekjaar::close(pen, id).await?;
+            Boekjaar::reopen(pen, id, reason).await?;
+
+            Ok(id)
+        })
+        .await?;
+    let pushed = queue.pushed::<ReopenedNotice>();
+    assert_eq!(pushed.len(), 1);
+    let job = pushed[0].job();
+    assert_eq!(
+        (job.vereniging, job.boekjaar, job.actor),
+        (pen.vereniging_id, id, pen.id)
+    );
+
+    Ok(ReopenedNotice {
+        reason: job.reason.clone(),
+        ..*job
+    })
+}
+
+#[laravel::test]
+async fn the_queued_notice_holds_ids_and_the_encrypted_reason_only(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let mail = mail::fake();
+    a.scope(async || member(&pen, "bestuurslid", Grant::Bestuur).await)
+        .await?;
+    let reason = "Late bon van de feestcommissie";
+    let job = reopened(&pen, reason).await?;
+
+    mail.assert_queued_times::<mail::Message>(0).assert_nothing_sent();
+    let payload = format!("{job:?}");
+    for secret in ["Pen", "pen@example.test", "bestuurslid", reason] {
+        assert!(!payload.contains(secret), "{secret} in {payload}");
+    }
+    assert!(
+        !job.reason
+            .windows(reason.len())
+            .any(|window| window == reason.as_bytes())
+    );
+    let record = format!("boekjaren/{}/reopen_reason", job.boekjaar);
+    assert_eq!(encryption::decrypt(a, &record, &job.reason).await?, reason.as_bytes());
+
+    app.job(job).await.assert_succeeded();
+    mail.assert_sent_times::<mail::Message>(1);
+    mail.assert_sent_where::<mail::Message>(|notice| {
+        notice.has_to("pen@example.test")
+            && notice.has_to("bestuurslid@example.test")
+            && notice
+                .text()
+                .is_some_and(|text| text.contains("Reden: Late bon van de feestcommissie"))
+    });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_notice_of_one_vereniging_reads_nothing_of_another(app: Application) -> laravel::Result<()> {
+    let (a, pen_a) = vereniging(&app, &["2026-09-01"]).await?;
+    let (b, pen_b) = vereniging(&app, &["2027-01-01"]).await?;
+    let mail = mail::fake();
+    let of_a = reopened(&pen_a, "Late bon").await?;
+    let boekjaar_b = b
+        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+    let notice = |vereniging: VerenigingId, boekjaar: BoekjaarId, actor: &User| ReopenedNotice {
+        vereniging,
+        boekjaar,
+        actor: actor.id,
+        reason: of_a.reason.clone(),
+    };
+
+    app.job(notice(b, of_a.boekjaar, &pen_b)).await.assert_failed();
+    app.job(notice(a, of_a.boekjaar, &pen_b)).await.assert_failed();
+    app.job(notice(a, boekjaar_b, &pen_a)).await.assert_failed();
+    app.job(notice(b, boekjaar_b, &pen_b))
+        .await
+        .assert_failed_with::<KeyError>();
+    mail.assert_nothing_sent();
+
+    Ok(())
 }
 
 #[laravel::test]

@@ -84,6 +84,9 @@ The OpenCash team has no support access to a tenant's books (owner,
   and it never goes to a log or to telemetry.
 - Background jobs (Mollie webhooks, the daily Congressus sync) need to write tenant data
   while nobody is signed in; that is why the model is not zero-knowledge.
+- **A queued job never carries decrypted tenant data.** Its payload holds
+  ids and ciphertext only; it decrypts what it needs when it runs, inside
+  the vereniging's scope (#149).
 - **A person starts every deletion of a tenant** and checks first that no
   preservation order runs (`docs/ARCHITECTURE.md` 4.14). Deletion that runs
   by itself needs a hold per tenant first.
