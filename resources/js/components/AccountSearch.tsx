@@ -49,7 +49,8 @@ export function AccountSearch({ name, label, accounts, error }: Props) {
                     id={id}
                     aria-label={label}
                     aria-invalid={error ? true : undefined}
-                    showTrigger={false}
+                    placeholder={t.account.placeholder}
+                    showClear
                     className="w-full"
                 />
                 <ComboboxContent>

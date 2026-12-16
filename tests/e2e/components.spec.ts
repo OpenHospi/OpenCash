@@ -28,6 +28,33 @@ test('dates and amounts follow the language', async ({ page }) => {
     await expect(amount).toHaveValue('1.250,00');
 });
 
+test('the date picker works with the keyboard and in Dutch', async ({ page }) => {
+    const trigger = page.getByRole('button', { name: 'Datum' });
+    await expect(trigger).toHaveText('Kies een datum');
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('grid')).toBeVisible();
+    const month = new Intl.DateTimeFormat('nl', { month: 'long' }).format(new Date());
+    await expect(page.getByRole('dialog')).toContainText(month);
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+});
+
+for (const size of [
+    { width: 1366, height: 768 },
+    { width: 1920, height: 1080 },
+]) {
+    test(`the sidebar stays put while the page scrolls at ${size.width}x${size.height}`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await page.mouse.wheel(0, 5000);
+        await page.waitForFunction(() => window.scrollY > 0 || document.documentElement.scrollHeight <= innerHeight);
+        const box = await page.locator('[data-slot=sidebar-container]').boundingBox();
+        expect(box).toMatchObject({ y: 0, height: size.height });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+    });
+}
+
 test('the sidebar collapses to icons and back', async ({ page }) => {
     const toggle = page.locator('[data-sidebar=trigger]');
     await expect(toggle).toHaveAccessibleName('Menu in- of uitklappen');
@@ -62,10 +89,22 @@ test('an account is found by number or name with the keyboard', async ({ page })
     await expect(page.getByRole('option')).toHaveText(['8000 Contributie']);
     await search.fill('xyz');
     await expect(page.getByText('Geen rekening gevonden. Zoek op nummer of naam.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Wissen' }).click();
+    await expect(search).toHaveValue('');
 });
 
+// The first day of the month the calendar opens on, as the form sends it.
+function firstOfThisMonth() {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+}
+
 async function fillTheForm(page: Page) {
-    await page.getByLabel('Datum').fill('2026-03-01');
+    await page.getByRole('button', { name: 'Datum' }).click();
+    await page.locator(`[data-day="${firstOfThisMonth()}"] button`).click();
+    await expect(page.locator('[data-slot=popover-content]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Datum' })).toBeFocused();
     await page.getByRole('combobox', { name: 'Rekening' }).fill('kas');
     await page.getByRole('option', { name: '1000 Kas' }).click();
     await page.getByRole('textbox', { name: 'Bedrag' }).fill('1.250,00');
@@ -79,7 +118,7 @@ test('the form submits the amount in whole cents', async ({ page }) => {
         route.request().method() === 'PUT' ? route.abort() : route.continue(),
     );
     await page.getByRole('button', { name: 'Boeken' }).click();
-    expect((await request).postDataJSON()).toEqual({ date: '2026-03-01', account: '1', amount: '125000' });
+    expect((await request).postDataJSON()).toEqual({ date: firstOfThisMonth(), account: '1', amount: '125000' });
 });
 
 test('a refused amount says what to fix', async ({ page }) => {

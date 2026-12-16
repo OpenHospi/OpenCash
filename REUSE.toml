@@ -36,9 +36,9 @@ SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 # The scaffold's files that take no header of their own: its TypeScript
-# configuration, its environment template, its ignore file and its favicon.
+# configuration, its environment template and its ignore file.
 [[annotations]]
-path = ["tsconfig.json", ".env.example", ".gitignore", "public/favicon.ico"]
+path = ["tsconfig.json", ".env.example", ".gitignore"]
 precedence = "closest"
 SPDX-FileCopyrightText = ["Laravel Holdings Inc.", "OpenHospi"]
 SPDX-License-Identifier = "AGPL-3.0-only AND MIT"
@@ -53,6 +53,13 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 # Assistant instructions, skills and editor project files of the repository.
 [[annotations]]
 path = ["CLAUDE.md", "AGENTS.md", ".claude/**", ".agents/**", ".idea/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "OpenHospi"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+# The favicons scripts/brand/favicons.sh renders from assets/brand/favicon.svg.
+[[annotations]]
+path = ["public/favicon.ico", "public/apple-touch-icon.png"]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "AGPL-3.0-only"

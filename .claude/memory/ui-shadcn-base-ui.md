@@ -9,7 +9,7 @@ metadata:
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 The UI is built on shadcn/ui with Base UI as its primitive library
-(`components.json` style `base-nova`). The owner chose it on 2026-12-16 after
+(`components.json` style `base-vega`, the classic shadcn/ui look). The owner chose it on 2026-12-16 after
 seeing screenshots of hand-styled components and finding them plain.
 
 - The app shell is shadcn's block `sidebar-07` (a sidebar that collapses to

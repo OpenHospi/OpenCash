@@ -48,9 +48,16 @@ const en: Messages = {
         email: 'E-mail address',
         continue: 'Continue',
     },
+    combobox: {
+        show: 'Show list',
+        clear: 'Clear',
+    },
+    date: {
+        pick: 'Pick a date',
+    },
     account: {
-        show: 'Show accounts',
         empty: 'No account found. Search by number or name.',
+        placeholder: 'Search by number or name',
     },
 };
 

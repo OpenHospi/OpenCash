@@ -26,3 +26,14 @@ test('the home page shows its figures in the frame', async ({ page }) => {
     await expect(page.getByText('€ 12.345,67')).toBeVisible();
     await expectNoAxeViolations(page);
 });
+
+test('the tab shows the OpenCash icon', async ({ page, request }) => {
+    await page.goto('/');
+    const hrefs = await page
+        .locator('link[rel=icon], link[rel=apple-touch-icon]')
+        .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+    expect(hrefs).toEqual(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png']);
+    for (const href of hrefs) {
+        expect((await request.get(href)).ok()).toBe(true);
+    }
+});

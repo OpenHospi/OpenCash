@@ -46,9 +46,16 @@ const nl = {
         email: 'E-mailadres',
         continue: 'Verder',
     },
+    combobox: {
+        show: 'Lijst tonen',
+        clear: 'Wissen',
+    },
+    date: {
+        pick: 'Kies een datum',
+    },
     account: {
-        show: 'Rekeningen tonen',
         empty: 'Geen rekening gevonden. Zoek op nummer of naam.',
+        placeholder: 'Zoek op nummer of naam',
     },
 };
 

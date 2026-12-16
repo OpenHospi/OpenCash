@@ -3,15 +3,14 @@
 
 import { Form, Head, usePage } from '@inertiajs/react';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from 'lucide-react';
-import { useId } from 'react';
 
 import { AccountSearch, type Account } from '@/components/AccountSearch';
 import { AmountInput } from '@/components/AmountInput';
+import { DatePicker } from '@/components/DatePicker';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { FieldGroup } from '@/components/ui/field';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useMessages, validationMessage } from '@/lang';
 
@@ -20,7 +19,6 @@ import { useMessages, validationMessage } from '@/lang';
 export default function Components({ accounts }: { accounts: Account[] }) {
     const t = useMessages();
     const { locale } = usePage().props;
-    const dateId = useId();
     const euros = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
     const day = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' });
     const lines = [
@@ -32,7 +30,7 @@ export default function Components({ accounts }: { accounts: Account[] }) {
         <>
             <Head title="Onderdelen" />
             <h1 className="text-2xl font-semibold">Onderdelen</h1>
-            <div className="grid max-w-2xl gap-3">
+            <div className="grid w-full max-w-xl gap-3">
                 <Alert role="status">
                     <InfoIcon />
                     <AlertTitle>Let op</AlertTitle>
@@ -50,19 +48,20 @@ export default function Components({ accounts }: { accounts: Account[] }) {
                 </Alert>
             </div>
 
-            <Card className="max-w-2xl">
+            <Card className="w-full max-w-xl">
                 <CardHeader>
                     <CardTitle>Boeking</CardTitle>
+                    <CardDescription>Geld ontvangen of betaald, op één rekening.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Form action="/_fixtures/components" method="put">
                         {({ errors }) => (
                             <FieldGroup>
-                                <Field data-invalid={errors.date ? true : undefined}>
-                                    <FieldLabel htmlFor={dateId}>Datum</FieldLabel>
-                                    <Input id={dateId} name="date" type="date" required />
-                                    <FieldError>{errors.date && validationMessage(t, errors.date)}</FieldError>
-                                </Field>
+                                <DatePicker
+                                    name="date"
+                                    label="Datum"
+                                    error={errors.date && validationMessage(t, errors.date)}
+                                />
                                 <AccountSearch
                                     name="account"
                                     label="Rekening"
@@ -83,7 +82,7 @@ export default function Components({ accounts }: { accounts: Account[] }) {
                 </CardContent>
             </Card>
 
-            <Card className="max-w-2xl">
+            <Card className="w-full max-w-xl">
                 <CardContent>
                     <Table>
                         <TableCaption>Grootboek 1000 Kas</TableCaption>
