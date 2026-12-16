@@ -184,6 +184,106 @@ async fn the_standard_kostenplaats_cannot_be_deleted(app: Application) -> larave
     .await
 }
 
+fn constraint(error: &laravel::Error) -> Option<&str> {
+    error
+        .downcast_ref::<DatabaseError>()
+        .and_then(DatabaseError::as_server_error)
+        .and_then(|server| server.constraint.as_deref())
+}
+
+// NOTE: every result line without a kostenplaats falls back to the standard one, so a vereniging
+// keeps exactly one (#199).
+#[laravel::test]
+async fn the_standard_flag_is_neither_cleared_nor_moved(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+    let borrel = a.scope(async || Kostenplaats::add(a, 210, "Borrel").await).await?;
+
+    let cleared = a
+        .scope(async || {
+            update!(Kostenplaats::query().filter(Kostenplaats::standard.eq(true)) { standard: false }).await
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(constraint(&cleared), Some("kostenplaatsen_standard_kept"), "{cleared}");
+
+    let moved = a
+        .scope(async || {
+            let borrel = borrel.id;
+            db::query!("UPDATE kostenplaatsen SET standard = (id = {borrel})")
+                .update()
+                .await
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(constraint(&moved), Some("kostenplaatsen_standard_kept"), "{moved}");
+
+    let doubled = a
+        .scope(async || update!(Kostenplaats::query().filter(Kostenplaats::id.eq(borrel.id)) { standard: true }).await)
+        .await
+        .unwrap_err();
+    assert_eq!(constraint(&doubled), Some("kostenplaatsen_standard_kept"), "{doubled}");
+
+    let second = a
+        .scope(async || {
+            let name = CHANGED.to_vec();
+            db::query!("INSERT INTO kostenplaatsen (number, name, standard) VALUES (300, {name}, true)")
+                .insert()
+                .await
+        })
+        .await
+        .unwrap_err();
+    assert!(db::is_unique_violation(&second), "{second}");
+    assert_eq!(constraint(&second), Some("kostenplaatsen_standard"), "{second}");
+
+    a.scope(async || {
+        let standard = Kostenplaats::query()
+            .filter(Kostenplaats::standard.eq(true))
+            .pluck(Kostenplaats::id)
+            .await?;
+        assert_eq!(standard.len(), 1);
+        assert_ne!(standard[0], borrel.id);
+
+        Ok(())
+    })
+    .await
+}
+
+/// The other tests run in one open transaction; this one commits, so the check runs at commit.
+#[laravel::test(app = with_committed_rows)]
+async fn a_vereniging_without_a_standard_kostenplaats_is_refused_at_commit(app: Application) -> laravel::Result<()> {
+    let (credentials, database) = borrowed_database(&app).await?;
+    let pooled = app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("DATABASE_URL", format!("postgres://{credentials}@{database}"))])
+        .create();
+    let c: VerenigingId = serde_json::from_str("3").expect("an id");
+
+    let checked: laravel::Result<()> = pooled
+        .scope(async || {
+            let refused = c
+                .scope(async || {
+                    db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'C', 'c')")
+                        .insert()
+                        .await
+                })
+                .await
+                .unwrap_err();
+            assert!(db::is_check_violation(&refused), "{refused}");
+            assert_eq!(
+                constraint(&refused),
+                Some("kostenplaatsen_standard_exists"),
+                "{refused}"
+            );
+            let stored = c.scope(async || db::table("verenigingen").count().await).await?;
+            assert_eq!(stored, 0, "nothing of the refused vereniging is stored");
+
+            Ok(())
+        })
+        .await;
+
+    checked
+}
+
 // NOTE: docs/ARCHITECTURE.md 4.1: names are encrypted under the vereniging's key (#196).
 #[laravel::test]
 async fn a_kostenplaats_name_is_stored_encrypted(app: Application) -> laravel::Result<()> {

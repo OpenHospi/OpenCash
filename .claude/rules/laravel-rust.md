@@ -69,13 +69,26 @@ reads the new changelog and docs again for features that replace our code.
 
 ## Migrations
 
-- Forward-only: there is no `down` and no rollback. A schema change is a new
-  migration made with `laravel make:migration <name>` (`/db-migration`).
-- A migration that has reached a released version is never edited or
-  renamed; one that is on no release yet is fixed in place and the local
-  database rebuilt with `laravel migrate:fresh`.
-- `database/schema/*.sql` is written by `laravel schema:dump`; never by
-  hand.
+- Forward-only: there is no `down` and no rollback (`migrations.md`,
+  "Changing a migration that has run").
+- **Until the first release, an unreleased migration is edited in place**
+  and every local database is rebuilt with `laravel migrate:fresh`; no data
+  migration is kept for local rows (owner, 2026-12-16). The set holds one
+  migration per table or concern, in dependency order.
+- **From the first release on, a migration on a release is never edited or
+  renamed.** A schema change is a new migration made with `laravel
+  make:migration <name>` (`/db-migration`), and a change that rewrites
+  existing rows carries a test that runs it on seeded rows.
+- The schema builder (`schema.md`) writes tables, columns, keys, indexes and
+  checks; raw SQL only for what it lacks (row-level security, policies,
+  triggers, partial indexes, `NULLS NOT DISTINCT`, grants), each with a
+  short why.
+- No schema dump is committed: `database/schema/` holds only `.gitkeep`. A
+  dump is the framework's squash, loaded before the migrations of every new
+  database (`migrations.md`, "Squashing migrations"), so it would be a
+  second copy of the schema. Squashing is a decision of its own; until then
+  nobody runs `laravel schema:dump` into the repository, and a dump is never
+  written by hand.
 - A session never runs `migrate --force` (the production path).
 
 ## Beta framework

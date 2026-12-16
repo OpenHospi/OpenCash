@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use app::encryption;
 use app::models::{
     Account, AccountId, AuditAction, AuditRecord, Boekjaar, Grant, JournalEntry, JournalEntryId, JournalLine,
-    Kostenplaats, Length, NewEntry, NewLine, PostingError, Role, User, VerenigingId,
+    Kostenplaats, Length, NewEntry, NewLine, PostingError, Role, RoleKind, User, VerenigingId,
 };
 use laravel::db;
-use laravel::model::update;
+use laravel::model::create;
 use laravel::task;
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
@@ -477,7 +477,7 @@ async fn a_rolled_back_post_leaves_no_gap(app: Application) -> laravel::Result<(
 async fn a_result_line_always_carries_a_kostenplaats(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
 
-    let refused = a
+    let fell_back = a
         .scope(async || {
             let bank = NewEntry::new(
                 ON,
@@ -489,8 +489,43 @@ async fn a_result_line_always_carries_a_kostenplaats(app: Application) -> larave
             )?;
             let transfer = JournalEntry::post(&pen, SOURCE, bank).await?;
             assert!(lines_of(transfer.id).await?.iter().all(|l| l.kostenplaats_id.is_none()));
-            // Without a standard kostenplaats, a result line has nothing to fall back on.
-            update!(Kostenplaats::query() { standard: false }).await?;
+            let result = JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await?;
+            let algemeen = Kostenplaats::query()
+                .filter(Kostenplaats::standard.eq(true))
+                .first_or_fail()
+                .await?;
+            let kostenplaatsen = lines_of(result.id).await?.into_iter().map(|l| l.kostenplaats_id);
+            assert!(
+                kostenplaatsen.into_iter().any(|k| k == Some(algemeen.id)),
+                "the result line falls back to Algemeen"
+            );
+
+            Ok(())
+        })
+        .await;
+    fell_back?;
+
+    // A vereniging has its standard kostenplaats from its first commit on; before it, inside the
+    // transaction that creates the vereniging, a result line has nothing to fall back on.
+    let c = db::query!("SELECT nextval('verenigingen_id_seq')")
+        .scalar::<VerenigingId>()
+        .await?
+        .expect("a sequence has a value");
+    let refused = c
+        .scope(async || {
+            db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'C', 'c')")
+                .insert()
+                .await?;
+            encryption::create_data_key(c).await?;
+            let pen = User::register(c, "Pen", "pen@example.test").await?;
+            create!(Role {
+                user_id: pen.id,
+                kind: RoleKind::Penningmeester,
+                may_book: true
+            })
+            .await?;
+            Boekjaar::open_first(date(2026, 9, 1), Length::TwelveMonths).await?;
+            Account::create_default().await?;
             JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
         })
         .await;

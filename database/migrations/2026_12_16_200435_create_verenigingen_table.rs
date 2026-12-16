@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use laravel::db::{self, Transaction};
+
+// NOTE: PostgreSQL 18 documentation, 5.9: FORCE applies a policy to the table's owner, the role
+// the application connects as. Foreign keys skip policies, so they carry the vereniging.
+// The sign-in link /v/<slug> names a vereniging before anyone is signed in, so the policy `sign_in`
+// shows the one row whose slug the transaction set in `opencash.slug`, and no other.
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.query(
+        "CREATE FUNCTION current_vereniging() RETURNS bigint LANGUAGE sql STABLE
+             RETURN nullif(current_setting('opencash.vereniging_id', true), '')::bigint",
+    )
+    .unprepared()
+    .await?;
+    tx.schema()
+        .create("verenigingen", |table| {
+            table.id();
+            table.text("name");
+            table.text("slug").unique();
+            table.small_integer("account_number_length").default(4);
+            // Accounts refer to the pair, so their numbers keep the vereniging's length.
+            table.unique(["id", "account_number_length"]);
+            table.check(
+                "verenigingen_slug_check",
+                db::raw!("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) <= 63"),
+            );
+            table.check(
+                "verenigingen_account_number_length_check",
+                db::raw!("account_number_length IN (4, 5, 6)"),
+            );
+        })
+        .await?;
+    // The schema builder has no row-level security.
+    tx.query(
+        "ALTER TABLE verenigingen ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+         CREATE POLICY vereniging ON verenigingen USING (id = current_vereniging());
+         CREATE POLICY sign_in ON verenigingen FOR SELECT USING (slug = current_setting('opencash.slug', true));",
+    )
+    .unprepared()
+    .await?;
+
+    Ok(())
+}
