@@ -9,9 +9,9 @@
 #
 #   mollie-api   the OpenAPI 3.1 document of mollie/openapi at the commit the
 #                "Mollie OpenAPI source" row of docs/VERSIONS.md pins. Its
-#                info.license is CC BY-NC-SA 4.0 (NonCommercial), which a
-#                commercial SaaS repository cannot rely on, so no copy is
-#                committed.
+#                info.license is CC BY-NC-SA 4.0 (NonCommercial); whether a
+#                free hosted service counts as NonCommercial is the owner's
+#                call, so no copy is committed.
 #   mollie-docs  the Markdown form of the docs.mollie.com pages on Mollie
 #                Connect (OAuth), webhooks, idempotency, rate limits and
 #                errors, pinned by the "Mollie documentation pages" row. The
@@ -136,9 +136,10 @@ the pin in docs/VERSIONS.md and re-run the script.
 - Licence: \`specs.yaml\` declares \`info.license\` "name: Attribution-
   NonCommercial-ShareAlike 4.0 International, identifier:
   CC-BY-NC-SA-4.0". The repository has no LICENSE file and GitHub detects
-  none. CC BY-NC-SA 4.0 allows sharing only for NonCommercial purposes;
-  OpenCash is a commercial SaaS, so this repository keeps no copy (mode
-  \`cache\`). Whether a copy may be committed is the owner's decision.
+  none. CC BY-NC-SA 4.0 allows sharing only for NonCommercial purposes.
+  Whether OpenCash, a free service run as a hosted application, counts as
+  NonCommercial is the owner's call, so this repository keeps no copy
+  (mode \`cache\`).
 
 ## Files
 

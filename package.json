@@ -53,7 +53,6 @@
         "concurrently": "^10.1.0",
         "laravel-vite-plugin": "^3.2.1",
         "nodemon": "3.1.14",
-        "shadcn": "4.24.1",
         "vite-plus": "1.10.0"
     },
     "overrides": {

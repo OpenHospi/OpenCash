@@ -1,0 +1,1330 @@
+<?xml version="1.0" encoding="UTF-8"?><toestand xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" bwb-ng-vast-deel="http://wetten.overheid.nl/id/BWBR0045211/2026-01-01/0" xsi:noNamespaceSchemaLocation="https://repository.officiele-overheidspublicaties.nl/Schema/BWB-toestand/2016-1/xsd/toestand_2016-1.xsd" bwb-id="BWBR0045211" inwerkingtreding="2026-01-01"><bwb-inputbestand>BWBR0045211_2024-07-01_0</bwb-inputbestand><bwb-wijzigingen/><redactionele-correcties><redactionele-correctie label-id="16683294" oud-revisie-id="44358201" nieuw-revisie-id="44793651"/></redactionele-correcties><wetgeving dtdversie="2.0" soort="AMvB" stam-id="15976933" versie-id="29449162" id="C42116071" label-id="15911114" inwerkingtredingsdatum="2023-06-03">
+  <intitule bwb-ng-variabel-deel="/Intitule" stam-id="15976963" versie-id="27806142" id="C39221751" label-id="15910704" inwerking="2021-07-01" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">Besluit van 3 juni 2021, houdende regels ter uitvoering van de Alcoholwet<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata></meta-data></intitule>
+  <citeertitel bwb-ng-variabel-deel="/Citeertitel" status="officieel" stam-id="15976973" versie-id="27806152" id="C39221761" label-id="15910714" inwerking="2021-07-01" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10">Alcoholbesluit<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata></meta-data></citeertitel>
+  <wet-besluit>
+    <aanhef bwb-ng-variabel-deel="/Aanhef" stam-id="15976983" versie-id="27806162" id="C39221771" label-id="15910724" inwerking="2021-07-01" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <wij>Wij Willem-Alexander, bij de gratie Gods, Koning der Nederlanden, Prins van Oranje-Nassau, enz. enz. enz.</wij>
+  <considerans>
+    <considerans.al bevat="voordracht">Op de voordracht van de Staatssecretaris van Volksgezondheid, Welzijn en Sport van 1 maart 2021, kenmerk 1818247-217500-WJZ, gedaan in overeenstemming met Onze Minister van Justitie en Veiligheid;</considerans.al>
+    <considerans.al bevat="grondslag">Gelet op de artikelen de <extref doc="jci1.3:c:BWBR0002458&amp;artikel=1" label-id="2885764" verwijzing-id="3079171" bwb-id="BWBR0002458">artikelen 1, eerste lid</extref>, <extref doc="jci1.3:c:BWBR0002458&amp;artikel=8" label-id="2885874" verwijzing-id="3079172" bwb-id="BWBR0002458">8, tweede lid</extref>, <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20a" label-id="15761514" verwijzing-id="3079173" bwb-id="BWBR0002458">20a, eerste lid</extref>, <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25e" label-id="15761674" verwijzing-id="3079174" bwb-id="BWBR0002458">25e</extref> en <extref doc="jci1.3:c:BWBR0002458&amp;artikel=44b" label-id="6058724" verwijzing-id="3079175" bwb-id="BWBR0002458">44b, eerste en vierde lid, van de Alcoholwet</extref>, <extref doc="jci1.3:c:BWBR0001903&amp;artikel=257b" label-id="8493414" verwijzing-id="3079176" bwb-id="BWBR0001903">artikel 257b van het Wetboek van Strafvordering</extref>, <extref doc="jci1.3:c:BWBR0014194&amp;artikel=2" label-id="3212424" verwijzing-id="3079177" bwb-id="BWBR0014194">artikel 2, tweede lid</extref>, en <extref doc="jci1.3:c:BWBR0014194&amp;artikel=9" label-id="3212504" verwijzing-id="3079178" bwb-id="BWBR0014194">9, eerste lid, van de Wet justitiële en strafvorderlijke gegevens</extref>, <extref doc="jci1.3:c:BWBR0022463&amp;artikel=18" label-id="9175474" verwijzing-id="3079179" bwb-id="BWBR0022463">artikel 18, eerste lid, van de Wet politiegegevens</extref>, <extref doc="jci1.3:c:BWBR0002469&amp;artikel=30c" label-id="1235424" verwijzing-id="3079180" bwb-id="BWBR0002469">artikel 30c, derde lid</extref>, en <extref doc="jci1.3:c:BWBR0002469&amp;artikel=30d" label-id="1235434" verwijzing-id="3079181" bwb-id="BWBR0002469">30d, vierde lid, van de Wet op de kansspelen</extref>, <extref doc="jci1.3:c:BWBR0011823&amp;artikel=10" label-id="1384204" verwijzing-id="3079182" bwb-id="BWBR0011823">artikel 10, eerste lid, van de Vreemdelingenwet 2000</extref> en <extref doc="jci1.3:c:BWBR0037885&amp;artikel=4.3" label-id="13452374" verwijzing-id="3079183" bwb-id="BWBR0037885">artikel 4.3, eerste lid, van de Omgevingswet</extref><noot id="n1e15910724_15910724" type="voet"><noot.nr>1</noot.nr><noot.al>Stb. 2016, 156.</noot.al></noot>;</considerans.al>
+    <considerans.al bevat="gehoord">De Afdeling advisering van de Raad van State gehoord (advies van 21 april 2021, no. W13.21.0052/III);</considerans.al>
+    <considerans.al bevat="gezien">Gezien het nader rapport van de Staatssecretaris van Volksgezondheid, Welzijn en Sport van 31 mei 2021, kenmerk 2363368-1006301-WJZ, uitgebracht in overeenstemming met Onze Minister van Justitie en Veiligheid;</considerans.al>
+  </considerans>
+  <afkondiging>
+    <al>Hebben goedgevonden en verstaan:</al>
+  </afkondiging>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata></meta-data></aanhef>
+    <wettekst>
+      <hoofdstuk bwb-ng-variabel-deel="/Hoofdstuk1" stam-id="15977003" versie-id="27806182" id="C39221791" label-id="15910744" inwerking="2021-07-01" label="Hoofdstuk 1" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Hoofdstuk</label>
+    <nr status="officieel">1</nr>
+    <titel status="officieel">Algemene bepalingen</titel>
+  </kop><artikel bwb-ng-variabel-deel="/Hoofdstuk1/Artikel1.1" stam-id="15976993" versie-id="27806172" id="C39221781" label-id="15910734" inwerking="2021-07-01" label="Artikel 1.1" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">1.1</nr>
+  </kop>
+  <al>In dit besluit en daarop berustende bepalingen wordt verstaan onder:</al>
+  <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+    <li bwb-ng-variabel-deel="/Hoofdstuk1/Artikel1.1/Onderdeel._1">
+      <li.nr>–</li.nr>
+      <al>
+        <nadruk type="cur">verkoper op afstand:</nadruk> degene die alcoholhoudende drank verstrekt in het kader van verkoop op afstand;</al>
+    </li>
+    <li bwb-ng-variabel-deel="/Hoofdstuk1/Artikel1.1/Onderdeel._2">
+      <li.nr>–</li.nr>
+      <al>
+        <nadruk type="cur">wet:</nadruk>
+        <extref doc="jci1.3:c:BWBR0002458" label-id="2886804" verwijzing-id="3079184" bwb-id="BWBR0002458">Alcoholwet</extref>.</al>
+    </li>
+  </lijst>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=1.1&amp;g=2026-01-01" onderdeel="artikel=1.1" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=1.1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=1&amp;artikel=1.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=1.1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=1.1"/></jcis></meta-data></artikel><meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=1&amp;g=2026-01-01" onderdeel="hoofdstuk=1" korte-verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="hoofdstuk=1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=1"/></jcis></meta-data></hoofdstuk>
+      <hoofdstuk bwb-ng-variabel-deel="/Hoofdstuk2" stam-id="15977033" versie-id="27806212" id="C39221821" label-id="15910774" inwerking="2021-07-01" label="Hoofdstuk 2" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Hoofdstuk</label>
+    <nr status="officieel">2</nr>
+    <titel status="officieel">Omschrijving slijtersbedrijf</titel>
+  </kop><artikel bwb-ng-variabel-deel="/Hoofdstuk2/Artikel2.1" stam-id="15977013" versie-id="27806192" id="C39221801" label-id="15910754" inwerking="2021-07-01" label="Artikel 2.1" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">2.1</nr>
+  </kop>
+  <al>Als handelingen als bedoeld in <extref doc="jci1.3:c:BWBR0002458&amp;artikel=1" label-id="2885764" verwijzing-id="3079185" bwb-id="BWBR0002458">artikel 1, eerste lid, onder slijtersbedrijf, van de wet</extref> worden aangewezen: het bedrijfsmatig aan particulieren verkopen van drinkglaswerk, schenkmandjes, kurkentrekkers, wijnrekjes, afsluitmiddelen voor flessen, koolzuurflessen, koolzuurcapsules, wijnkoelers, shakers, draagtassen, koelboxen en -tassen, onderzetters, papieren servetten, cocktailprikkers, schenkkurken, alsmede van voorlichtingsmaterialen over wijn, cocktails, longdrinks en borrelhapjes en van andere dergelijke voorlichtingsmaterialen, een en ander voor zover die verkoop geen overwegend bestanddeel van de bedrijfsuitoefening in de inrichting uitmaakt.</al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=2.1&amp;g=2026-01-01" onderdeel="artikel=2.1" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=2.1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=2&amp;artikel=2.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=2.1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=2.1"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk2/Artikel2.2" stam-id="15977023" versie-id="27806202" id="C39221811" label-id="15910764" inwerking="2021-07-01" label="Artikel 2.2" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">2.2</nr>
+  </kop>
+  <al>Als handeling als bedoeld in <extref doc="jci1.3:c:BWBR0002458&amp;artikel=1" label-id="2885764" verwijzing-id="3079186" bwb-id="BWBR0002458">artikel 1, eerste lid, onder slijtersbedrijf, van de wet</extref>, wordt eveneens aangewezen het bedrijfsmatig verhuren van biertapinstallaties, glaswerk en party-meubilair, een en ander voor zover die verhuur geen overwegend bestanddeel van de bedrijfsuitoefening in de inrichting uitmaakt.</al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=2.2&amp;g=2026-01-01" onderdeel="artikel=2.2" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=2.2"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=2&amp;artikel=2.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=2.2" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=2.2"/></jcis></meta-data></artikel><meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=2&amp;g=2026-01-01" onderdeel="hoofdstuk=2" korte-verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=2"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="hoofdstuk=2" korte-verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=2"/></jcis></meta-data></hoofdstuk>
+      <hoofdstuk bwb-ng-variabel-deel="/Hoofdstuk3" stam-id="15977103" versie-id="27806282" id="C39221891" label-id="15910844" inwerking="2021-07-01" label="Hoofdstuk 3" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Hoofdstuk</label>
+    <nr status="officieel">3</nr>
+    <titel status="officieel">Eisen zedelijk gedrag leidinggevende</titel>
+  </kop><artikel bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.1" stam-id="15977043" versie-id="27806222" id="C39221831" label-id="15910784" inwerking="2021-07-01" label="Artikel 3.1" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">3.1</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.1/Lid1" label-id="15910784L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Een leidinggevende voldoet aan de in dit hoofdstuk gestelde eisen ten aanzien van het zedelijk gedrag.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.1&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.1/Lid2" label-id="15910784L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>Met de eisen ter zake van het zedelijk gedrag als bedoeld in dit besluit worden gelijkgesteld de eisen die worden gesteld in een andere lidstaat van de Europese Unie dan wel een staat, niet zijnde een lidstaat van de Europese Unie, die partij is bij een daartoe strekkend of mede daartoe strekkend Verdrag dat Nederland bindt, en die een niveau van zedelijk gedrag waarborgen dat ten minste gelijkwaardig is aan het niveau dat met de nationale eisen wordt nagestreefd.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.1&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=3.1&amp;g=2026-01-01" onderdeel="artikel=3.1" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=3.1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=3.1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=3.1"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.2" stam-id="15977053" versie-id="27806232" id="C39221841" label-id="15910794" inwerking="2021-07-01" label="Artikel 3.2" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">3.2</nr>
+  </kop>
+  <al>Een leidinggevende is niet met toepassing van <extref doc="jci1.3:c:BWBR0001854&amp;artikel=37a" label-id="2963324" verwijzing-id="3079187" bwb-id="BWBR0001854">artikel 37a van het Wetboek van Strafrecht</extref> ter beschikking gesteld.</al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=3.2&amp;g=2026-01-01" onderdeel="artikel=3.2" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=3.2"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=3.2" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=3.2"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3" stam-id="15977063" versie-id="27806242" id="C39221851" label-id="15910804" inwerking="2021-07-01" label="Artikel 3.3" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">3.3</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3/Lid1" label-id="15910804L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Een leidinggevende is niet binnen de laatste vijf jaar wegens een misdrijf onherroepelijk veroordeeld tot een onvoorwaardelijke vrijheidsstraf van meer dan zes maanden door de rechter in Nederland, Aruba, Curaçao of Sint Maarten.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3/Lid2" label-id="15910804L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>Met een veroordeling als bedoeld in het eerste lid wordt gelijkgesteld een onherroepelijke veroordeling tot een onvoorwaardelijke vrijheidsstraf van meer dan zes maanden door een andere rechter wegens een misdrijf waarvoor naar Nederlands recht een bevel tot voorlopige hechtenis ingevolge <extref doc="jci1.3:c:BWBR0001903&amp;artikel=67" label-id="3002534" verwijzing-id="3079188" bwb-id="BWBR0001903">artikel 67, eerste lid, van het Wetboek van Strafvordering</extref> is toegelaten.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3/Lid3" label-id="15910804L3">
+    <lidnr status="officieel">3</lidnr>
+    <al>Met een veroordeling tot een onvoorwaardelijke vrijheidsstraf als bedoeld in het eerste lid wordt gelijkgesteld een bevel tot tenuitvoerlegging van een zodanige voorwaardelijke vrijheidsstraf.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;lid=3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=3"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3/Lid4" label-id="15910804L4">
+    <lidnr status="officieel">4</lidnr>
+    <al>De periode van vijf jaar, genoemd in het eerste lid, wordt:</al>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3/Lid4/Onderdeela">
+        <li.nr>a.</li.nr>
+        <al>bij de weigering van een vergunning of weigering van een wijziging van het aanhangsel teruggerekend vanaf de datum van beslissing op de aanvraag van de vergunning of op de aanvraag tot wijziging van het aanhangsel;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;lid=4&amp;o=a&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=a"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3/Lid4/Onderdeelb">
+        <li.nr>b.</li.nr>
+        <al>bij de intrekking van een vergunning teruggerekend vanaf de datum van de intrekking van deze vergunning.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;lid=4&amp;o=b&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=b"/></jcis></meta-data></li>
+    </lijst>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;lid=4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=4"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=3.3&amp;g=2026-01-01" onderdeel="artikel=3.3" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=3.3"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=3.3" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=3.3"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4" stam-id="15977073" versie-id="30018232" id="C43049331" label-id="15910814" inwerking="2024-07-01" label="Artikel 3.4" bron="Stb.2024-60" effect="wijziging" ondertekening_bron="2024-03-25" publicatie_bron="2024-03-27" publicatie_iwt="2024-03-27" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">3.4</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid1" label-id="15910814L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Onverminderd <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910804" verwijzing-id="3079290" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3">artikel 3.3</intref>, is een leidinggevende niet binnen de laatste vijf jaar bij meer dan één uitspraak onherroepelijk veroordeeld tot een onvoorwaardelijke geldboete van € 500,– of meer of tot een andere hoofdstraf als bedoeld in <extref doc="jci1.3:c:BWBR0001854&amp;artikel=9" label-id="2962464" verwijzing-id="3079189" bwb-id="BWBR0001854">artikel 9, onder a, van het Wetboek van Strafrecht</extref> wegens dan wel mede wegens overtreding van:</al>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid1/Onderdeela">
+        <li.nr>a.</li.nr>
+        <al>bepalingen gesteld bij of krachtens de <extref doc="jci1.3:c:BWBR0002458" label-id="2886804" verwijzing-id="3079190" bwb-id="BWBR0002458">wet</extref> en de <extref doc="jci1.3:c:BWBR0001941" label-id="2937014" verwijzing-id="3079191" bwb-id="BWBR0001941">Opiumwet</extref>;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=1&amp;o=a&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=a"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid1/Onderdeelb">
+        <li.nr>b.</li.nr>
+        <al>bepalingen gesteld bij of krachtens de <extref doc="jci1.3:c:BWBR0005251" label-id="883844" verwijzing-id="3079192" bwb-id="BWBR0005251">Wet op de accijns</extref> en de <extref doc="jci1.3:c:BWBR0023746" label-id="9453784" verwijzing-id="3079193" bwb-id="BWBR0023746">Algemene douanewet</extref>, voor zover het betreft alcoholhoudende dranken;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=1&amp;o=b&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=b"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid1/Onderdeelc">
+        <li.nr>c.</li.nr>
+        <al>de <extref doc="jci1.3:c:BWBR0001854&amp;artikel=137c" label-id="2965574,2965584,2965594,2965604,2965614" verwijzing-id="3079194" bwb-id="BWBR0001854">artikelen 137c tot en met 137g</extref>, <extref doc="jci1.3:c:BWBR0001854&amp;artikel=140" label-id="2965724" verwijzing-id="3079195" bwb-id="BWBR0001854">140</extref>, <extref doc="jci1.3:c:BWBR0001854&amp;artikel=151f" label-id="16969034" verwijzing-id="3300087" bwb-id="BWBR0001854">151f</extref>, <extref doc="jci1.3:c:BWBR0001854&amp;artikel=252" label-id="2967264" verwijzing-id="3079197" bwb-id="BWBR0001854">252</extref>, <extref doc="jci1.3:c:BWBR0001854&amp;artikel=416" label-id="2969374" verwijzing-id="3079198" bwb-id="BWBR0001854">416</extref>, <extref doc="jci1.3:c:BWBR0001854&amp;artikel=417" label-id="2969384" verwijzing-id="3079199" bwb-id="BWBR0001854">417</extref>, <extref doc="jci1.3:c:BWBR0001854&amp;artikel=417bis" label-id="2969394" verwijzing-id="3079200" bwb-id="BWBR0001854">417bis</extref>, <extref doc="jci1.3:c:BWBR0001854&amp;artikel=426" label-id="2969524" verwijzing-id="3079201" bwb-id="BWBR0001854">426</extref>, <extref doc="jci1.3:c:BWBR0001854&amp;artikel=429quater" label-id="2969604" verwijzing-id="3079202" bwb-id="BWBR0001854">429quater</extref> en <extref doc="jci1.3:c:BWBR0001854&amp;artikel=453" label-id="2970114" verwijzing-id="3079203" bwb-id="BWBR0001854">453 van het Wetboek van Strafrecht</extref>;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=1&amp;o=c&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=c"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid1/Onderdeeld">
+        <li.nr>d.</li.nr>
+        <al>de <extref doc="jci1.3:c:BWBR0006622&amp;artikel=8" label-id="2957004" verwijzing-id="3079204" bwb-id="BWBR0006622">artikelen 8</extref> en <extref doc="jci1.3:c:BWBR0006622&amp;artikel=162" label-id="2959004" verwijzing-id="3079205" bwb-id="BWBR0006622">162, derde lid</extref>, alsmede <extref doc="jci1.3:c:BWBR0006622&amp;artikel=6" label-id="2956984" verwijzing-id="3079206" bwb-id="BWBR0006622">artikel 6</extref> j° <extref doc="jci1.3:c:BWBR0006622&amp;artikel=8" label-id="2957004" verwijzing-id="3079207" bwb-id="BWBR0006622">artikel 8</extref> of <extref doc="jci1.3:c:BWBR0006622&amp;artikel=6" label-id="2956984" verwijzing-id="3079208" bwb-id="BWBR0006622">artikel 6</extref> j° <extref doc="jci1.3:c:BWBR0006622&amp;artikel=163" label-id="2959014" verwijzing-id="3079209" bwb-id="BWBR0006622">artikel 163 van de Wegenverkeerswet 1994</extref>;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=1&amp;o=d&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=d"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid1/Onderdeele">
+        <li.nr>e.</li.nr>
+        <al>de <extref doc="jci1.3:c:BWBR0002469&amp;artikel=1" label-id="1234644" verwijzing-id="3079210" bwb-id="BWBR0002469">artikelen 1, eerste lid, onder a, b en d</extref>, <extref doc="jci1.3:c:BWBR0002469&amp;artikel=13" label-id="1234834" verwijzing-id="3079211" bwb-id="BWBR0002469">13</extref>, <extref doc="jci1.3:c:BWBR0002469&amp;artikel=14" label-id="1234844" verwijzing-id="3079212" bwb-id="BWBR0002469">14</extref>, <extref doc="jci1.3:c:BWBR0002469&amp;artikel=27" label-id="1235054" verwijzing-id="3079213" bwb-id="BWBR0002469">27</extref> en <extref doc="jci1.3:c:BWBR0002469&amp;artikel=30b" label-id="1235414" verwijzing-id="3079214" bwb-id="BWBR0002469">30b van de Wet op de kansspelen</extref>;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=1&amp;o=e&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=e"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid1/Onderdeelf">
+        <li.nr>f.</li.nr>
+        <al>de <extref doc="jci1.3:c:BWBR0001980&amp;artikel=2" label-id="1356914" verwijzing-id="3079215" bwb-id="BWBR0001980">artikelen 2</extref> en <extref doc="jci1.3:c:BWBR0001980&amp;artikel=3" label-id="1356924" verwijzing-id="3079216" bwb-id="BWBR0001980">3 van de Wet op de weerkorpsen</extref>; of</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=1&amp;o=f&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=f"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid1/Onderdeelg">
+        <li.nr>g.</li.nr>
+        <al>de <extref doc="jci1.3:c:BWBR0008804&amp;artikel=54" label-id="2710784" verwijzing-id="3079217" bwb-id="BWBR0008804">artikelen 54</extref> en <extref doc="jci1.3:c:BWBR0008804&amp;artikel=55" label-id="2710794" verwijzing-id="3079218" bwb-id="BWBR0008804">55 van de Wet wapens en munitie</extref>.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=1&amp;o=g&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=g"/></jcis></meta-data></li>
+    </lijst>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid2" label-id="15910814L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>Met een veroordeling als bedoeld in het eerste lid wordt gelijkgesteld betaling van een geldsom als bedoeld in <extref doc="jci1.3:c:BWBR0001854&amp;artikel=74" label-id="2964094" verwijzing-id="3079219" bwb-id="BWBR0001854">artikel 74, tweede lid, onder a, van het Wetboek van Strafrecht</extref> of <extref doc="jci1.3:c:BWBR0002320&amp;artikel=76" label-id="2874784" verwijzing-id="3079220" bwb-id="BWBR0002320">artikel 76, tweede lid, van de Algemene wet inzake rijksbelastingen</extref> ter zake van een overtreding als bedoeld in het eerste lid, tenzij de geldsom € 375,– of minder bedraagt.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid3" label-id="15910814L3">
+    <lidnr status="officieel">3</lidnr>
+    <al>Met een veroordeling tot een onvoorwaardelijke geldboete van € 500,– of meer als bedoeld in het eerste lid wordt gelijkgesteld een bevel tot tenuitvoerlegging van een zodanige voorwaardelijke straf.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=3"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid4" label-id="15910814L4">
+    <lidnr status="officieel">4</lidnr>
+    <al>
+      <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910804" verwijzing-id="3079291" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3">Artikel 3.3, vierde lid</intref>, is van toepassing.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=4"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4/Lid5" label-id="15910814L5">
+    <lidnr status="officieel">5</lidnr>
+    <al>De bedragen, genoemd in het eerste, tweede en derde lid, worden elke twee jaar, met ingang van 1 januari van een jaar, bij ministeriële regeling, aangepast aan de ontwikkeling van de consumentenprijsindex sinds de vorige aanpassing van deze bedragen. Bij deze aanpassing wordt het geldbedrag op een veelvoud van € 5,– naar beneden afgerond.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;lid=5&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=5"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2024-60"><publicatiejaar>2024</publicatiejaar><publicatienr>60</publicatienr><uitgiftedatum isodatum="2024-03-27">27-03-2024</uitgiftedatum><ondertekeningsdatum isodatum="2024-03-25">25-03-2024</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2024-61"><publicatiejaar>2024</publicatiejaar><publicatienr>61</publicatienr><uitgiftedatum isodatum="2024-03-27">27-03-2024</uitgiftedatum><ondertekeningsdatum isodatum="2024-03-25">25-03-2024</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2024-07-01">01-07-2024</inwerkingtreding.datum></inwerkingtreding><opmerkingen-inhoud><al>Treedt in werking op het tijdstip waarop de Wet seksuele
+    misdrijven in werking treedt.</al></opmerkingen-inhoud></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=3.4&amp;g=2026-01-01" onderdeel="artikel=3.4" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=3.4"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=3.4" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=3.4"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.5" stam-id="15977083" versie-id="27806262" id="C39221871" label-id="15910824" inwerking="2021-07-01" label="Artikel 3.5" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">3.5</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.5/Lid1" label-id="15910824L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Een leidinggevende is binnen de laatste vijf jaar geen leidinggevende geweest van een inrichting waarvan de vergunning is ingetrokken op grond van <extref doc="jci1.3:c:BWBR0002458&amp;artikel=31" label-id="2886134" verwijzing-id="3079221" bwb-id="BWBR0002458">artikel 31, eerste lid, onder c, van de wet</extref> of die voor ten minste een maand is gesloten op grond van <extref doc="jci1.3:c:BWBR0001941&amp;artikel=13b" label-id="2937034" verwijzing-id="3079222" bwb-id="BWBR0001941">artikel 13b van de Opiumwet</extref> of van <extref doc="jci1.3:c:BWBR0005416&amp;artikel=174" label-id="2894794" verwijzing-id="3079223" bwb-id="BWBR0005416">artikel 174 Gemeentewet</extref> of van een op grond van <extref doc="jci1.3:c:BWBR0005416&amp;artikel=149" label-id="2894514" verwijzing-id="3079224" bwb-id="BWBR0005416">artikel 149 van de Gemeentewet</extref> vastgestelde verordening, tenzij aannemelijk is dat hem ter zake geen verwijt treft.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.5&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.5/Lid2" label-id="15910824L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>
+      <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910804" verwijzing-id="3079292" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3">Artikel 3.3, vierde lid</intref>, is van toepassing.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.5&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=3.5&amp;g=2026-01-01" onderdeel="artikel=3.5" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=3.5"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.5&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=3.5" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=3.5"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.6" stam-id="15977093" versie-id="27806272" id="C39221881" label-id="15910834" inwerking="2021-07-01" label="Artikel 3.6" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">3.6</nr>
+  </kop>
+  <al>Voor de berekening van de laatste vijf jaar, bedoeld in <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.3&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910804" verwijzing-id="3079293" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.3">artikel 3.3</intref>, <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.4&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910814" verwijzing-id="3079294" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.4">3.4</intref> en <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.5&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910824" verwijzing-id="3079295" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk3/Artikel3.5">3.5</intref>, telt de periode waarin een onvoorwaardelijke vrijheidsstraf is ondergaan, niet mee.</al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=3.6&amp;g=2026-01-01" onderdeel="artikel=3.6" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=3.6"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;artikel=3.6&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=3.6" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=3.6"/></jcis></meta-data></artikel><meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=3&amp;g=2026-01-01" onderdeel="hoofdstuk=3" korte-verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=3"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="hoofdstuk=3" korte-verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=3"/></jcis></meta-data></hoofdstuk>
+      <hoofdstuk bwb-ng-variabel-deel="/Hoofdstuk4" stam-id="15977133" versie-id="29449062" id="C42115971" label-id="15910874" inwerking="2023-06-03" label="Hoofstuk 4" bron="Stb.2023-190" effect="structuurwijziging" ondertekening_bron="2023-06-03" publicatie_bron="2023-06-09" publicatie_iwt="2023-06-09" status="goed">
+  <kop>
+    <label>Hoofstuk</label>
+    <nr status="officieel">4</nr>
+    <titel status="officieel">Sociale hygiëne</titel>
+  </kop><artikel bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1" stam-id="15977113" versie-id="29449052" id="C42115961" label-id="15910854" inwerking="2023-07-01" label="Artikel 4.1" bron="Stb.2023-190" effect="wijziging" ondertekening_bron="2023-06-03" publicatie_bron="2023-06-09" publicatie_iwt="2023-06-09" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">4.1</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid1" label-id="15910854L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Onder sociale hygiëne wordt verstaan, kennis en inzicht met betrekking tot:</al>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid1/Onderdeela">
+        <li.nr>a.</li.nr>
+        <al>de invloed van het gebruik van alcoholhoudende drank en van het gebruik van alcoholhoudende drank in combinatie met het gebruik van soft- en harddrugs op het menselijk lichaam en de menselijke geest;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=1&amp;o=a&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=a"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid1/Onderdeelb">
+        <li.nr>b.</li.nr>
+        <al>de invloed van het gebruik van alcoholhoudende drank in combinatie met bepaalde geneesmiddelen;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=1&amp;o=b&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=b"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid1/Onderdeelc">
+        <li.nr>c.</li.nr>
+        <al>alcoholmisbruik, alcoholafhankelijkheid en de sociale gevolgen daarvan;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=1&amp;o=c&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=c"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid1/Onderdeeld">
+        <li.nr>d.</li.nr>
+        <al>het gebruik van speelautomaten als bedoeld in de <extref doc="jci1.3:c:BWBR0002469" label-id="1235954" verwijzing-id="3079225" bwb-id="BWBR0002469">Wet op de kansspelen</extref> en de daaraan verbonden risico's van gokverslaving;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=1&amp;o=d&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=d"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid1/Onderdeele">
+        <li.nr>e.</li.nr>
+        <al>de wet- en andere regelgeving die verband houdt met alcoholhoudende drank;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=1&amp;o=e&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=e"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid1/Onderdeelf">
+        <li.nr>f.</li.nr>
+        <al>binnen de branche geldende codes voor alcoholhoudende dranken;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=1&amp;o=f&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=f"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid1/Onderdeelg">
+        <li.nr>g.</li.nr>
+        <al>de technische, bouwkundige en ruimtelijke voorzieningen van de inrichting;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=1&amp;o=g&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=g"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid1/Onderdeelh">
+        <li.nr>h.</li.nr>
+        <al>de verschillende bedrijfsformules en gedragskenmerken van de verschillende doelgroepen.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=1&amp;o=h&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=h"/></jcis></meta-data></li>
+    </lijst>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1/Lid2" label-id="15910854L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>De eisen, bedoeld in het eerste lid, onderdelen a tot en met h, zijn nader uitgewerkt in de in <intref doc="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;z=2026-01-01&amp;g=2026-01-01" label-id="16683424" verwijzing-id="3237545" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/BijlageII">bijlage II</intref> te behalen eindtermen.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2023-189"><publicatiejaar>2023</publicatiejaar><publicatienr>189</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2023-07-01">01-07-2023</inwerkingtreding.datum></inwerkingtreding><opmerkingen-inhoud><al>Treedt in werking op het tijdstip waarop artikel I, onderdeel E,
+    met betrekking tot de artikelen 11b en 11d tot en met 11f, van de
+    Wet van 16 december 2020 tot wijziging van de Drank- en Horecawet in
+    verband met het Nationaal Preventieakkoord en evaluatie van de wet
+    (Stb. 2021, 26), in werking treedt.</al></opmerkingen-inhoud></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=4.1&amp;g=2026-01-01" onderdeel="artikel=4.1" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=4.1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=4.1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=4.1"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1a" stam-id="16768083" versie-id="29449072" id="C42115981" label-id="16683284" inwerking="2023-07-01" label="Artikel 4.1a" bron="Stb.2023-190" effect="nieuw" ondertekening_bron="2023-06-03" publicatie_bron="2023-06-09" publicatie_iwt="2023-06-09" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">4.1a</nr>
+  </kop>
+  <al>Een diploma wordt door de Landelijke commissie sociale hygiëne erkend als bewijsstuk indien het diploma in ieder geval voldoet aan de in <intref doc="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;z=2026-01-01&amp;g=2026-01-01" label-id="16683424" verwijzing-id="3237546" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/BijlageII">bijlage II</intref> vastgestelde eindtermen.</al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuw" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuw" soort="Stb" urlidentifier="stb-2023-189"><publicatiejaar>2023</publicatiejaar><publicatienr>189</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2023-07-01">01-07-2023</inwerkingtreding.datum></inwerkingtreding><opmerkingen-inhoud><al>Treedt in werking op het tijdstip waarop artikel I, onderdeel E,
+    met betrekking tot de artikelen 11b en 11d tot en met 11f, van de
+    Wet van 16 december 2020 tot wijziging van de Drank- en Horecawet in
+    verband met het Nationaal Preventieakkoord en evaluatie van de wet
+    (Stb. 2021, 26), in werking treedt.</al></opmerkingen-inhoud></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=4.1a&amp;g=2026-01-01" onderdeel="artikel=4.1a" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=4.1a"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1a&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=4.1a" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=4.1a"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.2" stam-id="15977123" versie-id="27806302" id="C39221911" label-id="15910864" inwerking="2021-07-01" label="Artikel 4.2" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">4.2</nr>
+  </kop>
+  <al>Leidinggevenden beschikken over de kennis en het inzicht nodig om hun bedrijfsvoering af te stemmen op hun doelgroepen en het bedrijf te exploiteren met inachtneming van de bijzondere maatschappelijke verantwoordelijkheid die zij hebben.</al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=4.2&amp;g=2026-01-01" onderdeel="artikel=4.2" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=4.2"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=4.2" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=4.2"/></jcis></meta-data></artikel><meta-data><brondata><oorspronkelijk><publicatie effect="structuurwijziging" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="structuurwijziging" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2023-06-03">03-06-2023</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=4&amp;g=2026-01-01" onderdeel="hoofdstuk=4" korte-verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=4"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="hoofdstuk=4" korte-verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=4"/></jcis></meta-data></hoofdstuk>
+      <hoofdstuk bwb-ng-variabel-deel="/Hoofdstuk5" stam-id="15977163" versie-id="27806342" id="C39221951" label-id="15910904" inwerking="2021-07-01" label="Hoofdstuk 5" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Hoofdstuk</label>
+    <nr status="officieel">5</nr>
+    <titel status="officieel">Verkoop op afstand</titel>
+  </kop><artikel bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.1" stam-id="15977143" versie-id="27806322" id="C39221931" label-id="15910884" inwerking="2021-07-01" label="Artikel 5.1" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">5.1</nr>
+  </kop>
+  <al>Een leeftijdsverificatiesysteem als bedoeld in <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20a" label-id="15761514" verwijzing-id="3079226" bwb-id="BWBR0002458">artikel 20a, eerste lid, onderdeel a, van de wet</extref>:</al>
+  <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+    <li bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.1/Onderdeela">
+      <li.nr>a.</li.nr>
+      <al>stelt bij iedere aankoop, voor het sluiten van de verkoopovereenkomst, vast dat de koper de leeftijd van achttien jaar heeft bereikt;</al>
+    <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.1&amp;o=a&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=a"/></jcis></meta-data></li>
+    <li bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.1/Onderdeelb">
+      <li.nr>b.</li.nr>
+      <al>vereist van de koper een actieve handeling, teneinde de leeftijd vast te kunnen stellen op de wijze bedoeld in onderdeel a; en</al>
+    <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.1&amp;o=b&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=b"/></jcis></meta-data></li>
+    <li bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.1/Onderdeelc">
+      <li.nr>c.</li.nr>
+      <al>vermeldt bij iedere aankoop van alcoholhoudende drank, voor het sluiten van de verkoopovereenkomst, dat de leeftijd van de persoon aan wie de alcoholhoudende drank wordt geleverd, ook vastgesteld wordt op het moment van bezorging.</al>
+    <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.1&amp;o=c&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=c"/></jcis></meta-data></li>
+  </lijst>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=5.1&amp;g=2026-01-01" onderdeel="artikel=5.1" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=5.1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=5.1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=5.1"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.2" stam-id="15977153" versie-id="27806332" id="C39221941" label-id="15910894" inwerking="2021-07-01" label="Artikel 5.2" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">5.2</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.2/Lid1" label-id="15910894L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Een geborgde werkwijze als bedoeld in <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20a" label-id="15761514" verwijzing-id="3079227" bwb-id="BWBR0002458">artikel 20a, eerste lid, onderdeel b, van de wet</extref> bevat ten minste een concrete beschrijving van de wijze waarop:</al>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.2/Lid1/Onderdeela">
+        <li.nr>a.</li.nr>
+        <al>de verkoper op afstand er zorg voor draagt dat bij iedere eventuele overdracht van alcoholhoudende drank tussen ketenpartijen en bij de overdracht naar de koper, geborgd is dat de leeftijd van de persoon aan wie de alcoholhoudende drank wordt afgeleverd op het moment van aflevering wordt vastgesteld overeenkomstig <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20" label-id="2886004" verwijzing-id="3079228" bwb-id="BWBR0002458">artikel 20, tweede lid, van de wet</extref>;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.2&amp;lid=1&amp;o=a&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=a"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.2/Lid1/Onderdeelb">
+        <li.nr>b.</li.nr>
+        <al>de verkoper op afstand er zorg voor draagt dat de alcoholhoudende drank slechts op het adres van de geadresseerde of bij een distributiepunt wordt afgeleverd;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.2&amp;lid=1&amp;o=b&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=b"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.2/Lid1/Onderdeelc">
+        <li.nr>c.</li.nr>
+        <al>de verkoper op afstand er zorg voor draagt dat de actuele geborgde werkwijze bekend en inzichtelijk is voor degenen die werkzaam zijn onder verantwoordelijkheid van de verkoper; en</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.2&amp;lid=1&amp;o=c&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=c"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.2/Lid1/Onderdeeld">
+        <li.nr>d.</li.nr>
+        <al>de verkoper op afstand ten minste eens per jaar een onderzoek verricht naar de uitvoering van de bij en krachtens <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20a" label-id="15761514" verwijzing-id="3079229" bwb-id="BWBR0002458">artikel 20a, eerste lid, onderdeel b, van de wet</extref>, voor hem geldende verplichtingen en eventueel geconstateerde tekortkomingen corrigeert.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.2&amp;lid=1&amp;o=d&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=d"/></jcis></meta-data></li>
+    </lijst>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.2&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk5/Artikel5.2/Lid2" label-id="15910894L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>De beschrijving van de geborgde werkwijze is op elk moment actueel.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.2&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=5.2&amp;g=2026-01-01" onderdeel="artikel=5.2" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=5.2"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;artikel=5.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=5.2" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=5.2"/></jcis></meta-data></artikel><meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=5&amp;g=2026-01-01" onderdeel="hoofdstuk=5" korte-verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=5"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="hoofdstuk=5" korte-verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=5"/></jcis></meta-data></hoofdstuk>
+      <hoofdstuk bwb-ng-variabel-deel="/Hoofdstuk6" stam-id="15977183" versie-id="27806362" id="C39221971" label-id="15910924" inwerking="2021-07-01" label="Hoofdstuk 6" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Hoofdstuk</label>
+    <nr status="officieel">6</nr>
+    <titel status="officieel">Proeverijen in slijtlokaliteiten</titel>
+  </kop><artikel bwb-ng-variabel-deel="/Hoofdstuk6/Artikel6.1" stam-id="15977173" versie-id="27806352" id="C39221961" label-id="15910914" inwerking="2021-07-01" label="Artikel 6.1" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">6.1</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk6/Artikel6.1/Lid1" label-id="15910914L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Een proeverij als bedoeld in <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25e" label-id="15761674" verwijzing-id="3079230" bwb-id="BWBR0002458">artikel 25e van de wet</extref> voldoet aan de volgende eisen:</al>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/Hoofdstuk6/Artikel6.1/Lid1/Onderdeela">
+        <li.nr>a.</li.nr>
+        <al>in een slijtlokaliteit wordt maximaal één proeverij per dag gegeven en maximaal drie proeverijen per week;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=6&amp;artikel=6.1&amp;lid=1&amp;o=a&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=a"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk6/Artikel6.1/Lid1/Onderdeelb">
+        <li.nr>b.</li.nr>
+        <al>de kosten voor deelname aan een proeverij zijn voor aanvang van de proeverij door een leidinggevende van het slijtersbedrijf vastgesteld;</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=6&amp;artikel=6.1&amp;lid=1&amp;o=b&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=b"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk6/Artikel6.1/Lid1/Onderdeelc">
+        <li.nr>c.</li.nr>
+        <al>de deelnemers van een proeverij zijn voor aanvang van de proeverij bekend bij een leidinggevende van het slijtersbedrijf; en</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=6&amp;artikel=6.1&amp;lid=1&amp;o=c&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=c"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/Hoofdstuk6/Artikel6.1/Lid1/Onderdeeld">
+        <li.nr>d.</li.nr>
+        <al>de deur van de slijtlokaliteit is gedurende een proeverij gesloten voor publiek anders dan de deelnemers aan de proeverij.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=6&amp;artikel=6.1&amp;lid=1&amp;o=d&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=d"/></jcis></meta-data></li>
+    </lijst>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=6&amp;artikel=6.1&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk6/Artikel6.1/Lid2" label-id="15910914L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>Tijdens een proeverij is het verboden bedrijfsmatig of anders dan om niet alcoholhoudende en alcoholvrije drank te verstrekken voor gebruik elders dan ter plaatse, met uitzondering van alcoholhoudende en alcoholvrije drank die in het kader van die proeverij is verstrekt voor gebruik ter plaatse aan de deelnemers van de proeverij.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=6&amp;artikel=6.1&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=6.1&amp;g=2026-01-01" onderdeel="artikel=6.1" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=6.1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=6&amp;artikel=6.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=6.1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=6.1"/></jcis></meta-data></artikel><meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=6&amp;g=2026-01-01" onderdeel="hoofdstuk=6" korte-verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=6"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=6&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="hoofdstuk=6" korte-verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=6"/></jcis></meta-data></hoofdstuk>
+      <hoofdstuk bwb-ng-variabel-deel="/Hoofdstuk7" stam-id="15977223" versie-id="27806402" id="C39222011" label-id="15910964" inwerking="2021-07-01" label="Hoofdstuk 7" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Hoofdstuk</label>
+    <nr status="officieel">7</nr>
+    <titel status="officieel">Bestuurlijke boete</titel>
+  </kop><artikel bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.1" stam-id="15977193" versie-id="29449082" id="C42115991" label-id="15910934" inwerking="2023-07-01" label="Artikel 7.1" bron="Stb.2023-190" effect="wijziging" ondertekening_bron="2023-06-03" publicatie_bron="2023-06-09" publicatie_iwt="2023-06-09" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">7.1</nr>
+  </kop>
+  <al>Als bijlage als bedoeld in <extref doc="jci1.3:c:BWBR0002458&amp;artikel=44b" label-id="6058724" verwijzing-id="3079231" bwb-id="BWBR0002458">artikel 44b, eerste lid, van de wet</extref> wordt vastgesteld de bij dit besluit behorende <intref doc="jci1.3:c:BWBR0045211&amp;bijlage=I&amp;z=2026-01-01&amp;g=2026-01-01" label-id="16683294" verwijzing-id="3237547" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/BijlageI">bijlage I</intref>.</al>
+  <al/>
+<meta-data><brondata><oorspronkelijk><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2023-189"><publicatiejaar>2023</publicatiejaar><publicatienr>189</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2023-07-01">01-07-2023</inwerkingtreding.datum></inwerkingtreding><opmerkingen-inhoud><al>Treedt in werking op het tijdstip waarop artikel I, onderdeel E,
+    met betrekking tot de artikelen 11b en 11d tot en met 11f, van de
+    Wet van 16 december 2020 tot wijziging van de Drank- en Horecawet in
+    verband met het Nationaal Preventieakkoord en evaluatie van de wet
+    (Stb. 2021, 26), in werking treedt.</al></opmerkingen-inhoud></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=7.1&amp;g=2026-01-01" onderdeel="artikel=7.1" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=7.1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=7.1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=7.1"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.2" stam-id="15977203" versie-id="29449762" id="C42116671" label-id="15910944" inwerking="2023-07-01" label="Artikel 7.2" bron="Stb.2023-190" effect="wijziging" ondertekening_bron="2023-06-03" publicatie_bron="2023-06-09" publicatie_iwt="2023-06-09" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">7.2</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.2/Lid1" label-id="15910944L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Voor in de <intref doc="jci1.3:c:BWBR0045211&amp;bijlage=I&amp;z=2026-01-01&amp;g=2026-01-01" label-id="16683294" verwijzing-id="3237548" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/BijlageI">bijlage I</intref> omschreven overtredingen van voorschriften gesteld bij of krachtens de <extref doc="jci1.3:c:BWBR0002458" label-id="2886804" verwijzing-id="3079232" bwb-id="BWBR0002458">wet</extref>, bepaalt het in de kolommen I en II opgenomen bedrag de bestuurlijke boete die opgelegd kan worden.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.2&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.2/Lid2" label-id="15910944L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>Het bedrag van de op te leggen boete wordt elke twee jaar, met ingang van 1 januari van een jaar, bij ministeriele regeling aangepast aan de ontwikkeling van de consumentenprijsindex sinds de vorige aanpassing van dit bedrag. Bij deze aanpassing wordt dit bedrag op een veelvoud van € 5 naar beneden afgerond.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.2&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2023-189"><publicatiejaar>2023</publicatiejaar><publicatienr>189</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2023-07-01">01-07-2023</inwerkingtreding.datum></inwerkingtreding><opmerkingen-inhoud><al>Treedt in werking op het tijdstip waarop artikel I, onderdeel E,
+    met betrekking tot de artikelen 11b en 11d tot en met 11f, van de
+    Wet van 16 december 2020 tot wijziging van de Drank- en Horecawet in
+    verband met het Nationaal Preventieakkoord en evaluatie van de wet
+    (Stb. 2021, 26), in werking treedt.</al></opmerkingen-inhoud></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=7.2&amp;g=2026-01-01" onderdeel="artikel=7.2" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=7.2"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=7.2" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=7.2"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.3" stam-id="15977213" versie-id="29449772" id="C42116681" label-id="15910954" inwerking="2023-07-01" label="Artikel 7.3" bron="Stb.2023-190" effect="wijziging" ondertekening_bron="2023-06-03" publicatie_bron="2023-06-09" publicatie_iwt="2023-06-09" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">7.3</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.3/Lid1" label-id="15910954L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Het in kolom I van de <intref doc="jci1.3:c:BWBR0045211&amp;bijlage=I&amp;z=2026-01-01&amp;g=2026-01-01" label-id="16683294" verwijzing-id="3237549" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/BijlageI">bijlage I</intref> genoemde bedrag geldt voor de natuurlijke persoon of rechtspersoon die op de dag waarop de overtreding is begaan minder dan vijftig werknemers telde.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.3&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.3/Lid2" label-id="15910954L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>Het in kolom II van de <intref doc="jci1.3:c:BWBR0045211&amp;bijlage=I&amp;z=2026-01-01&amp;g=2026-01-01" label-id="16683294" verwijzing-id="3237550" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/BijlageI">bijlage I</intref> genoemde bedrag geldt voor de natuurlijke persoon of rechtspersoon die op de dag waarop de overtreding is begaan vijftig of meer werknemers telde.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.3&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.3/Lid3" label-id="15910954L3">
+    <lidnr status="officieel">3</lidnr>
+    <al>Het in de kolommen I en II opgenomen bedrag van de bestuurlijke boete wordt met 50% verhoogd, indien aan de natuurlijke persoon of de rechtspersoon aan wie de overtreding kan worden toegerekend, door de burgemeester of Onze Minister een bestuurlijke boete is opgelegd wegens overtreding van hetzelfde artikel van de <extref doc="jci1.3:c:BWBR0002458" label-id="2886804" verwijzing-id="3079233" bwb-id="BWBR0002458">wet</extref> en er nog geen twaalf maanden zijn verlopen sinds die eerdere bestuurlijke boete onherroepelijk is geworden.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.3&amp;lid=3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=3"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.3/Lid4" label-id="15910954L4">
+    <lidnr status="officieel">4</lidnr>
+    <al>Het in de kolommen I en II opgenomen bedrag van de bestuurlijke boete wordt met 100% verhoogd, indien aan de natuurlijke persoon of de rechtspersoon aan wie de overtreding kan worden toegerekend, door de burgemeester of Onze Minister tweemaal of vaker een bestuurlijke boete is opgelegd wegens overtreding van hetzelfde artikel van de <extref doc="jci1.3:c:BWBR0002458" label-id="2886804" verwijzing-id="3079234" bwb-id="BWBR0002458">wet</extref> en er nog geen twaalf maanden zijn verlopen sinds de eerste van die bestuurlijke boetes onherroepelijk is geworden.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.3&amp;lid=4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=4"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2023-189"><publicatiejaar>2023</publicatiejaar><publicatienr>189</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2023-07-01">01-07-2023</inwerkingtreding.datum></inwerkingtreding><opmerkingen-inhoud><al>Treedt in werking op het tijdstip waarop artikel I, onderdeel E,
+    met betrekking tot de artikelen 11b en 11d tot en met 11f, van de
+    Wet van 16 december 2020 tot wijziging van de Drank- en Horecawet in
+    verband met het Nationaal Preventieakkoord en evaluatie van de wet
+    (Stb. 2021, 26), in werking treedt.</al></opmerkingen-inhoud></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=7.3&amp;g=2026-01-01" onderdeel="artikel=7.3" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=7.3"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=7.3" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=7.3"/></jcis></meta-data></artikel><meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=7&amp;g=2026-01-01" onderdeel="hoofdstuk=7" korte-verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=7"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="hoofdstuk=7" korte-verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=7"/></jcis></meta-data></hoofdstuk>
+      <hoofdstuk bwb-ng-variabel-deel="/Hoofdstuk8" stam-id="15977303" versie-id="27806482" id="C39222091" label-id="15911044" inwerking="2021-07-01" label="Hoofdstuk 8" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Hoofdstuk</label>
+    <nr status="officieel">8</nr>
+    <titel status="officieel">Overige bepalingen</titel>
+  </kop><artikel bwb-ng-variabel-deel="/Hoofdstuk8/Artikel8.1" stam-id="15977233" versie-id="29986032" id="C42992521" label-id="15910974" inwerking="2024-04-01" label="Artikel 8.1" bron="Stb.2024-46" effect="wijziging" ondertekening_bron="2024-02-14" publicatie_bron="2024-03-04" publicatie_iwt="2024-03-04" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">8.1</nr>
+  </kop>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk8/Artikel8.1/Lid1" label-id="15910974L1">
+    <lidnr status="officieel">1</lidnr>
+    <al>Als categorie van personen als bedoeld in <extref doc="jci1.3:c:BWBR0002458&amp;artikel=30b" label-id="15761704" verwijzing-id="3295855" bwb-id="BWBR0002458">artikel 30b, eerste lid</extref>, wordt aangewezen: personen die onmiddellijk leidinggeven.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;artikel=8.1&amp;lid=1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=1"/></jcis></meta-data></lid>
+  <lid bwb-ng-variabel-deel="/Hoofdstuk8/Artikel8.1/Lid2" label-id="15910974L2">
+    <lidnr status="officieel">2</lidnr>
+    <al>Als categorie van horecabedrijven of slijtersbedrijven als bedoeld in <extref doc="jci1.3:c:BWBR0002458&amp;artikel=30b" label-id="15761704" verwijzing-id="3295856" bwb-id="BWBR0002458">artikel 30b, eerste lid</extref>, wordt aangewezen: horecabedrijven.</al>
+  <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;artikel=8.1&amp;lid=2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="lid=2"/></jcis></meta-data></lid>
+<meta-data><brondata><oorspronkelijk><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2024-46"><publicatiejaar>2024</publicatiejaar><publicatienr>46</publicatienr><uitgiftedatum isodatum="2024-03-04">04-03-2024</uitgiftedatum><ondertekeningsdatum isodatum="2024-02-14">14-02-2024</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="wijziging" soort="Stb" urlidentifier="stb-2024-46"><publicatiejaar>2024</publicatiejaar><publicatienr>46</publicatienr><uitgiftedatum isodatum="2024-03-04">04-03-2024</uitgiftedatum><ondertekeningsdatum isodatum="2024-02-14">14-02-2024</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2024-04-01">01-04-2024</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=8.1&amp;g=2026-01-01" onderdeel="artikel=8.1" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=8.1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;artikel=8.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=8.1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=8.1"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk8/Artikel8.2" stam-id="15977243" versie-id="27806422" id="C39222031" label-id="15910984" inwerking="2021-07-01" label="Artikel 8.2" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">8.2</nr>
+  </kop>
+  <al>
+    <redactie type="vervanging">Wijzigt het Besluit justitiële en strafvorderlijke gegevens.</redactie>
+  </al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=8.2&amp;g=2026-01-01" onderdeel="artikel=8.2" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=8.2"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;artikel=8.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=8.2" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=8.2"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk8/Artikel8.3" stam-id="15977253" versie-id="27806432" id="C39222041" label-id="15910994" inwerking="2021-07-01" label="Artikel 8.3" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">8.3</nr>
+  </kop>
+  <al>
+    <redactie type="vervanging">Wijzigt het Besluit politiegegevens.</redactie>
+  </al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=8.3&amp;g=2026-01-01" onderdeel="artikel=8.3" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=8.3"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;artikel=8.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=8.3" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=8.3"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk8/Artikel8.4" stam-id="15977263" versie-id="27806442" id="C39222051" label-id="15911004" inwerking="2021-07-01" label="Artikel 8.4" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">8.4</nr>
+  </kop>
+  <al>
+    <redactie type="vervanging">Wijzigt het Speelautomatenbesluit 2000.</redactie>
+  </al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=8.4&amp;g=2026-01-01" onderdeel="artikel=8.4" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=8.4"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;artikel=8.4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=8.4" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=8.4"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk8/Artikel8.5" stam-id="15977273" versie-id="27806452" id="C39222061" label-id="15911014" inwerking="2021-07-01" label="Artikel 8.5" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">8.5</nr>
+  </kop>
+  <al>
+    <redactie type="vervanging">Wijzigt het Vreemdelingenbesluit 2000.</redactie>
+  </al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=8.5&amp;g=2026-01-01" onderdeel="artikel=8.5" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=8.5"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;artikel=8.5&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=8.5" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=8.5"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk8/Artikel8.6" stam-id="15977283" versie-id="27806462" id="C39222071" label-id="15911024" inwerking="2021-07-01" label="Artikel 8.6" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">8.6</nr>
+  </kop>
+  <al>
+    <redactie type="vervanging">Wijzigt het Besluit bouwwerken leefomgeving.</redactie>
+  </al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=8.6&amp;g=2026-01-01" onderdeel="artikel=8.6" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=8.6"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;artikel=8.6&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=8.6" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=8.6"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk8/Artikel8.7" stam-id="15977293" versie-id="27806472" id="C39222081" label-id="15911034" inwerking="2021-07-01" label="Artikel 8.7" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">8.7</nr>
+  </kop>
+  <al>
+    <redactie type="vervanging">Wijzigt het Bouwbesluit 2012.</redactie>
+  </al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=8.7&amp;g=2026-01-01" onderdeel="artikel=8.7" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=8.7"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;artikel=8.7&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=8.7" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=8.7"/></jcis></meta-data></artikel><meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=8&amp;g=2026-01-01" onderdeel="hoofdstuk=8" korte-verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=8"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="hoofdstuk=8" korte-verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=8"/></jcis></meta-data></hoofdstuk>
+      <hoofdstuk bwb-ng-variabel-deel="/Hoofdstuk9" stam-id="15977343" versie-id="27806522" id="C39222131" label-id="15911084" inwerking="2021-07-01" label="Hoofdstuk 9" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Hoofdstuk</label>
+    <nr status="officieel">9</nr>
+    <titel status="officieel">Slotbepalingen</titel>
+  </kop><artikel bwb-ng-variabel-deel="/Hoofdstuk9/Artikel9.1" stam-id="15977313" versie-id="27806492" id="C39222101" label-id="15911054" inwerking="2021-07-01" label="Artikel 9.1" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">9.1</nr>
+  </kop>
+  <al>De volgende besluiten worden ingetrokken:</al>
+  <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+    <li bwb-ng-variabel-deel="/Hoofdstuk9/Artikel9.1/Onderdeela">
+      <li.nr>a.</li.nr>
+      <al>het <extref doc="jci1.3:c:BWBR0011700" label-id="2852514" verwijzing-id="3079235" bwb-id="BWBR0011700">Besluit eisen inrichtingen Drank- en Horecawet</extref>;</al>
+    <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9&amp;artikel=9.1&amp;o=a&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=a"/></jcis></meta-data></li>
+    <li bwb-ng-variabel-deel="/Hoofdstuk9/Artikel9.1/Onderdeelb">
+      <li.nr>b.</li.nr>
+      <al>het <extref doc="jci1.3:c:BWBR0002838" label-id="30924" verwijzing-id="3079236" bwb-id="BWBR0002838">Besluit aanvulling omschrijving slijtersbedrijf</extref>;</al>
+    <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9&amp;artikel=9.1&amp;o=b&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=b"/></jcis></meta-data></li>
+    <li bwb-ng-variabel-deel="/Hoofdstuk9/Artikel9.1/Onderdeelc">
+      <li.nr>c.</li.nr>
+      <al>het <extref doc="jci1.3:c:BWBR0010673" label-id="1125094" verwijzing-id="3079237" bwb-id="BWBR0010673">Besluit eisen zedelijk gedrag Drank- en Horecawet 1999</extref>;</al>
+    <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9&amp;artikel=9.1&amp;o=c&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=c"/></jcis></meta-data></li>
+    <li bwb-ng-variabel-deel="/Hoofdstuk9/Artikel9.1/Onderdeeld">
+      <li.nr>d.</li.nr>
+      <al>het <extref doc="jci1.3:c:BWBR0007689" label-id="637754" verwijzing-id="3079238" bwb-id="BWBR0007689">Besluit kennis en inzicht sociale hygiëne Drank- en Horecawet</extref>;</al>
+    <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9&amp;artikel=9.1&amp;o=d&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=d"/></jcis></meta-data></li>
+    <li bwb-ng-variabel-deel="/Hoofdstuk9/Artikel9.1/Onderdeele">
+      <li.nr>e.</li.nr>
+      <al>het <extref doc="jci1.3:c:BWBR0017606" label-id="6448894" verwijzing-id="3079239" bwb-id="BWBR0017606">Besluit bestuurlijke boete Drank- en Horecawet</extref>.</al>
+    <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9&amp;artikel=9.1&amp;o=e&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=e"/></jcis></meta-data></li>
+  </lijst>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=9.1&amp;g=2026-01-01" onderdeel="artikel=9.1" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=9.1"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9&amp;artikel=9.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=9.1" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=9.1"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk9/Artikel9.2" stam-id="15977323" versie-id="27806502" id="C39222111" label-id="15911064" inwerking="2021-07-01" label="Artikel 9.2" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">9.2</nr>
+  </kop>
+  <al>Dit besluit treedt in werking met ingang van 1 juli 2021.</al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=9.2&amp;g=2026-01-01" onderdeel="artikel=9.2" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=9.2"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9&amp;artikel=9.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=9.2" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=9.2"/></jcis></meta-data></artikel><artikel bwb-ng-variabel-deel="/Hoofdstuk9/Artikel9.3" stam-id="15977333" versie-id="27806512" id="C39222121" label-id="15911074" inwerking="2021-07-01" label="Artikel 9.3" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <kop>
+    <label>Artikel</label>
+    <nr status="officieel">9.3</nr>
+  </kop>
+  <al>Dit besluit wordt aangehaald als: Alcoholbesluit.</al>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;artikel=9.3&amp;g=2026-01-01" onderdeel="artikel=9.3" korte-verwijzing="1.0:c:BWBR0045211&amp;artikel=9.3"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9&amp;artikel=9.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="artikel=9.3" korte-verwijzing="jci1.3:c:BWBR0045211&amp;artikel=9.3"/></jcis></meta-data></artikel><meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=9&amp;g=2026-01-01" onderdeel="hoofdstuk=9" korte-verwijzing="1.0:c:BWBR0045211&amp;hoofdstuk=9"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="hoofdstuk=9" korte-verwijzing="jci1.3:c:BWBR0045211&amp;hoofdstuk=9"/></jcis></meta-data></hoofdstuk>
+    </wettekst>
+    <wetsluiting bwb-ng-variabel-deel="/SlotformulierEnOndertekening" stam-id="15977353" versie-id="27806532" id="C39222141" label-id="15911094" inwerking="2021-07-01" bron="Stb.2021-268" effect="nieuwe-regeling" ondertekening_bron="2021-06-03" publicatie_bron="2021-06-10" publicatie_iwt="2021-06-10" status="goed">
+  <slotformulering>
+    <al>Lasten en bevelen dat dit besluit met de daarbij behorende nota van toelichting in het Staatsblad zal worden geplaatst.</al>
+  </slotformulering>
+  <gegeven>
+    <dagtekening>
+      <plaats>’s-Gravenhage</plaats>
+      <datum isodatum="2021-06-03">3 juni 2021</datum>
+    </dagtekening>
+    <koning>Willem-Alexander</koning>
+  </gegeven>
+  <ondertekening>
+    <functie>De Staatssecretaris van Volksgezondheid, Welzijn en Sport,</functie>
+    <naam>
+      <voornaam>P.</voornaam>
+      <achternaam>Blokhuis</achternaam>
+    </naam>
+  </ondertekening>
+  <uitgifte>
+    <datum isodatum="2021-06-10">de <nadruk type="cur">tiende</nadruk> juni 2021</datum>
+    <ondertekening>
+      <functie>De Minister van Justitie en Veiligheid,</functie>
+      <naam>
+        <voornaam>F.B.J.</voornaam>
+        <achternaam>Grapperhaus</achternaam>
+      </naam>
+    </ondertekening>
+  </uitgifte>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuwe-regeling" soort="Stb" urlidentifier="stb-2021-268"><publicatiejaar>2021</publicatiejaar><publicatienr>268</publicatienr><uitgiftedatum isodatum="2021-06-10">10-06-2021</uitgiftedatum><ondertekeningsdatum isodatum="2021-06-03">03-06-2021</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2021-07-01">01-07-2021</inwerkingtreding.datum></inwerkingtreding></brondata></meta-data></wetsluiting>
+    <bijlage bwb-ng-variabel-deel="/BijlageI" stam-id="15977363" versie-id="30953922" id="C44793651" label-id="16683294" inwerking="2026-01-01" label="Bijlage I" bron="Stcrt.2025-33842" effect="wijziging" ondertekening_bron="2025-09-30" publicatie_bron="2025-10-07" publicatie_iwt="2025-10-07" status="goed">
+  <kop>
+    <label>Bijlage</label>
+    <nr status="officieel">I</nr>
+    <titel status="officieel">als bedoeld in de <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.1&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910934" verwijzing-id="3079289" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.1">artikelen 7.1</intref>, <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.2&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910944" verwijzing-id="3238006" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.2">7.2</intref> en <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=7&amp;artikel=7.3&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910954" verwijzing-id="3238007" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk7/Artikel7.3">7.3</intref></titel>
+  </kop>
+  <table colsep="0" frame="topbot" pgwide="1" rowsep="0" tabstyle="xml2">
+    <tgroup align="left" char="" charoff="50" cols="3" tgroupstyle="xml2">
+      <colspec colname="col1" colnum="1" colwidth="3.97*"/>
+      <colspec colname="col2" colnum="2" colwidth="2.12*"/>
+      <colspec colname="col3" colnum="3" colwidth="1.00*"/>
+      <thead valign="bottom">
+        <row rowsep="1">
+          <entry align="left" colname="col1" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>Overtreding</al>
+          </entry>
+          <entry align="left" colname="col2" colsep="0" morerows="0" nameend="col3" namest="col2" rotate="0" valign="top">
+            <al>Boetebedrag (€)</al>
+          </entry>
+        </row>
+      </thead>
+      <tbody valign="top">
+        <row rowsep="0">
+          <entry align="left" colname="col1" colsep="0" morerows="0" rotate="0" valign="top"/>
+          <entry align="left" colname="col2" colsep="0" morerows="0" rotate="0" rowsep="1" valign="top">
+            <al>I</al>
+          </entry>
+          <entry align="left" colname="col3" colsep="0" morerows="0" rotate="0" rowsep="1" valign="top">
+            <al>II</al>
+          </entry>
+        </row>
+        <row rowsep="1">
+          <entry align="left" colname="col1" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>Categorie A</al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=3" label-id="2885794" verwijzing-id="3079240" bwb-id="BWBR0002458">Artikel 3</extref> (als de vergunning nog niet is verleend)</al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=4" label-id="2885834" verwijzing-id="3079241" bwb-id="BWBR0002458">Artikel 4, vijfde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=9" label-id="2885884" verwijzing-id="3079242" bwb-id="BWBR0002458">Artikel 9, derde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=9" label-id="2885884" verwijzing-id="3079243" bwb-id="BWBR0002458">Artikel 9, vierde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20" label-id="2886004" verwijzing-id="3079244" bwb-id="BWBR0002458">Artikel 20, derde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=29" label-id="2886114" verwijzing-id="3079245" bwb-id="BWBR0002458">Artikel 29, derde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=35" label-id="2886174" verwijzing-id="3079246" bwb-id="BWBR0002458">Artikel 35, vierde lid</extref>
+            </al>
+          </entry>
+          <entry align="left" colname="col2" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>780<redactie type="extra">per 1 januari 2026: 830</redactie></al>
+          </entry>
+          <entry align="left" colname="col3" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>1565<redactie type="extra">per 1 januari 2026: 1665</redactie></al>
+          </entry>
+        </row>
+        <row rowsep="1">
+          <entry align="left" colname="col1" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>Categorie B</al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=4" label-id="2885834" verwijzing-id="3079247" bwb-id="BWBR0002458">Artikel 4, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=12" label-id="2885924" verwijzing-id="3079248" bwb-id="BWBR0002458">Artikel 12, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=12" label-id="2885924" verwijzing-id="3079249" bwb-id="BWBR0002458">Artikel 12, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=14" label-id="2885944" verwijzing-id="3079250" bwb-id="BWBR0002458">Artikel 14, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=14" label-id="2885944" verwijzing-id="3079251" bwb-id="BWBR0002458">Artikel 14, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=14a" label-id="15761504" verwijzing-id="3079252" bwb-id="BWBR0002458">Artikel 14a</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=15" label-id="2885954" verwijzing-id="3079253" bwb-id="BWBR0002458">Artikel 15, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=15" label-id="2885954" verwijzing-id="3079254" bwb-id="BWBR0002458">Artikel 15, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=16" label-id="2885964" verwijzing-id="3079255" bwb-id="BWBR0002458">Artikel 16</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=17" label-id="2885974" verwijzing-id="3079256" bwb-id="BWBR0002458">Artikel 17</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=18" label-id="2885984" verwijzing-id="3079257" bwb-id="BWBR0002458">Artikel 18, derde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=19" label-id="2885994" verwijzing-id="3079258" bwb-id="BWBR0002458">Artikel 19, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=19" label-id="2885994" verwijzing-id="3079259" bwb-id="BWBR0002458">Artikel 19, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=24" label-id="2886054" verwijzing-id="3079260" bwb-id="BWBR0002458">Artikel 24, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=24" label-id="2886054" verwijzing-id="3079261" bwb-id="BWBR0002458">Artikel 24, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=24" label-id="2886054" verwijzing-id="3079262" bwb-id="BWBR0002458">Artikel 24, derde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25a" label-id="11725674" verwijzing-id="3079263" bwb-id="BWBR0002458">Artikel 25a, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25b" label-id="11725684" verwijzing-id="3079264" bwb-id="BWBR0002458">Artikel 25b, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25c" label-id="11725694" verwijzing-id="3079265" bwb-id="BWBR0002458">Artikel 25c, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25d" label-id="11725704" verwijzing-id="3079266" bwb-id="BWBR0002458">Artikel 25d, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=35" label-id="2886174" verwijzing-id="3079267" bwb-id="BWBR0002458">Artikel 35, tweede lid</extref>
+            </al>
+          </entry>
+          <entry align="left" colname="col2" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>1175<redactie type="extra">per 1 januari 2026: 1250</redactie></al>
+          </entry>
+          <entry align="left" colname="col3" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>2350<redactie type="extra">per 1 januari 2026: 2505</redactie></al>
+          </entry>
+        </row>
+        <row rowsep="0">
+          <entry align="left" colname="col1" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>Categorie C</al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=2" label-id="2885774" verwijzing-id="3079268" bwb-id="BWBR0002458">Artikel 2, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=2a" label-id="15760944" verwijzing-id="3079269" bwb-id="BWBR0002458">Artikel 2a, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=2a" label-id="15760944" verwijzing-id="3079270" bwb-id="BWBR0002458">Artikel 2a, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=3" label-id="2885794" verwijzing-id="3079271" bwb-id="BWBR0002458">Artikel 3</extref> (als de vergunning niet is aangevraagd of is geweigerd)</al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=13" label-id="2885934" verwijzing-id="3079272" bwb-id="BWBR0002458">Artikel 13, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=13" label-id="2885934" verwijzing-id="3079273" bwb-id="BWBR0002458">Artikel 13, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=18" label-id="2885984" verwijzing-id="3079274" bwb-id="BWBR0002458">Artikel 18, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20" label-id="2886004" verwijzing-id="3079275" bwb-id="BWBR0002458">Artikel 20, eerste lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20" label-id="2886004" verwijzing-id="3079276" bwb-id="BWBR0002458">Artikel 20, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20a" label-id="15761514" verwijzing-id="3079277" bwb-id="BWBR0002458">Artikel 20a, derde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=20a" label-id="15761514" verwijzing-id="3079278" bwb-id="BWBR0002458">Artikel 20a, vierde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=22" label-id="2886024" verwijzing-id="3079279" bwb-id="BWBR0002458">Artikel 22, eerste lid, onder a</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=22" label-id="2886024" verwijzing-id="3079280" bwb-id="BWBR0002458">Artikel 22, eerste lid, onder b</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=22" label-id="2886024" verwijzing-id="3079281" bwb-id="BWBR0002458">Artikel 22, eerste lid, onder c</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=22" label-id="2886024" verwijzing-id="3079282" bwb-id="BWBR0002458">Artikel 22, tweede lid, onder a</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=22" label-id="2886024" verwijzing-id="3079283" bwb-id="BWBR0002458">Artikel 22, tweede lid, onder b</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25" label-id="2886074" verwijzing-id="3079284" bwb-id="BWBR0002458">Artikel 25, eerste lid, onder a</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25" label-id="2886074" verwijzing-id="3079285" bwb-id="BWBR0002458">Artikel 25, eerste lid, onder b</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25" label-id="2886074" verwijzing-id="3079286" bwb-id="BWBR0002458">Artikel 25, tweede lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25" label-id="2886074" verwijzing-id="3079287" bwb-id="BWBR0002458">Artikel 25, derde lid</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25e" label-id="15761674" verwijzing-id="3268748" bwb-id="BWBR0002458">Artikel 25e</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25f" label-id="15761684" verwijzing-id="3268749" bwb-id="BWBR0002458">Artikel 25f, tweede lid, onder a</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25f" label-id="15761684" verwijzing-id="3268750" bwb-id="BWBR0002458">Artikel 25f, tweede lid, onder c</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=25g" label-id="15761694" verwijzing-id="3268751" bwb-id="BWBR0002458">Artikel 25g</extref>
+            </al>
+            <al>
+              <extref doc="jci1.3:c:BWBR0002458&amp;artikel=38" label-id="2886214" verwijzing-id="3079288" bwb-id="BWBR0002458">Artikel 38</extref>
+            </al>
+          </entry>
+          <entry align="left" colname="col2" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>1565<redactie type="extra">per 1 januari 2026: 1665</redactie></al>
+          </entry>
+          <entry align="left" colname="col3" colsep="0" morerows="0" rotate="0" valign="top">
+            <al>3135<redactie type="extra">per 1 januari 2026: 3345</redactie></al>
+          </entry>
+        </row>
+      </tbody>
+    </tgroup>
+  </table>
+<meta-data><brondata><oorspronkelijk><publicatie effect="wijziging" soort="Stcrt" urlidentifier="stcrt-2025-33842"><publicatiejaar>2025</publicatiejaar><publicatienr>33842</publicatienr><uitgiftedatum isodatum="2025-10-07">07-10-2025</uitgiftedatum><ondertekeningsdatum isodatum="2025-09-30">30-09-2025</ondertekeningsdatum><kenmerk>3988869-1073852-WJZ</kenmerk><rectificatie><publicatie soort="Stcrt" urlidentifier="stcrt-2025-33842-n1"><publicatiejaar/><publicatienr>33842-n1</publicatienr><uitgiftedatum isodatum="2025-10-07">07-10-2025</uitgiftedatum></publicatie></rectificatie></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="wijziging" soort="Stcrt" urlidentifier="stcrt-2025-33842"><publicatiejaar>2025</publicatiejaar><publicatienr>33842</publicatienr><uitgiftedatum isodatum="2025-10-07">07-10-2025</uitgiftedatum><ondertekeningsdatum isodatum="2025-09-30">30-09-2025</ondertekeningsdatum><kenmerk>3988869-1073852-WJZ</kenmerk></publicatie><inwerkingtreding.datum isodatum="2026-01-01">01-01-2026</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;bijlage=I&amp;g=2026-01-01" onderdeel="bijlage=I" korte-verwijzing="1.0:c:BWBR0045211&amp;bijlage=I"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=I&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="bijlage=I" korte-verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=I"/></jcis></meta-data></bijlage>
+    <bijlage bwb-ng-variabel-deel="/BijlageII" stam-id="16768213" versie-id="29449482" id="C42116391" label-id="16683424" inwerking="2023-07-01" label="Bijlage II" bron="Stb.2023-190" effect="nieuw" ondertekening_bron="2023-06-03" publicatie_bron="2023-06-09" publicatie_iwt="2023-06-09" status="goed">
+  <kop>
+    <label>Bijlage</label>
+    <nr status="officieel">II</nr>
+    <titel status="officieel">als bedoeld in <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910854" verwijzing-id="3237544" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1">artikel 4.1</intref></titel>
+  </kop>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_1" opmaak="default">
+    <kop>
+      <label>Eindterm 1:</label>
+      <titel status="officieel">Sociale Hygiëne</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.1">
+        <li.nr>1.1</li.nr>
+        <al>De kandidaat heeft kennis over de Alcoholwet en andere regelgeving die verband houdt met alcohol en de introductie van sociale hygiëne.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=1.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=1.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.2">
+        <li.nr>1.2</li.nr>
+        <al>De kandidaat heeft kennis en inzicht in het begrip sociale hygiëne en weet wat onder sociaal gedrag verstaan wordt.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=1.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=1.2"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.3">
+        <li.nr>1.3</li.nr>
+        <al>De kandidaat heeft kennis over de eisen die de Alcoholregelgeving stelt aan leidinggevenden, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.3/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>wat onder leidinggevende wordt verstaan;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.3/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>aan welke wettelijke eisen een leidinggevende moet voldoen.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=1.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=1.3"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.4">
+        <li.nr>1.4</li.nr>
+        <al>De kandidaat heeft kennis over de eisen die het Alcoholbesluit (<intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.1&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910854" verwijzing-id="3238009" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.1">artikel 4.1</intref> en <intref doc="jci1.3:c:BWBR0045211&amp;hoofdstuk=4&amp;artikel=4.2&amp;z=2026-01-01&amp;g=2026-01-01" label-id="15910864" verwijzing-id="3238010" bwb-id="BWBR0045211" bwb-ng-variabel-deel="/Hoofdstuk4/Artikel4.2">4.2</intref>) stelt aan leidinggevenden.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=1.4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=1.4"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.5">
+        <li.nr>1.5</li.nr>
+        <al>De kandidaat heeft kennis over de verschillende doelgroepen die voorkomen in de markt, de gedragskenmerken van deze doelgroepen en kan voorzieningen treffen gericht op een specifieke doelgroep.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=1.5&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=1.5"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.6">
+        <li.nr>1.6</li.nr>
+        <al>De kandidaat heeft kennis en inzicht in verschillende bedrijfsformules en gastvrijheidsformules en de invloed, die deze formules kunnen hebben op de werving, dan wel wering van bepaalde doelgroepen.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=1.6&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=1.6"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.7">
+        <li.nr>1.7</li.nr>
+        <al>De kandidaat heeft kennis over hoe hij een sociaal-hygiënisch beleid kan opstellen en heeft inzicht hoe die gerealiseerd kan worden.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=1.7&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=1.7"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.8">
+        <li.nr>1.8</li.nr>
+        <al>De kandidaat heeft kennis over relevante wetsartikelen van de <extref doc="jci1.3:c:BWBR0010346" label-id="1016544" verwijzing-id="3238011" bwb-id="BWBR0010346">Arbeidsomstandighedenwet</extref>, zoals:</al>
+        <lijst bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.8/Opsomming_1" level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.8/Opsomming_1/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>veiligheid, gezondheid en welzijn;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.8/Opsomming_1/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>voorlichting, instructie, toezicht en werkoverleg.</al>
+          </li>
+        </lijst>
+        <al>De kandidaat heeft inzicht in:</al>
+        <lijst bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.8/Opsomming_2" level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.8/Opsomming_2/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>hoe hij de voorlichting en instructie vormgeeft;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.8/Opsomming_2/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>toezicht houdt op naleving van de instructies;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.8/Opsomming_2/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>het voeren van werkoverleg;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.8/Opsomming_2/Onderdeel._4">
+            <li.nr>•</li.nr>
+            <al>de verantwoordelijkheid die de <extref doc="jci1.3:c:BWBR0010346" label-id="1016544" verwijzing-id="3238012" bwb-id="BWBR0010346">Arbeidsomstandighedenwet</extref> stelt aan werknemers en werkgevers.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=1.8&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=1.8"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.9">
+        <li.nr>1.9</li.nr>
+        <al>De kandidaat kan een omschrijving geven van de slijters-/wijnhandelsmarkt en de op deze slijters-/wijnhandelsmarkt voorkomende aanbieders.</al>
+        <al>Formules die de kandidaat dient te onderscheiden zijn:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.9/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>slijterijketens;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.9/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>zelfstandige slijters/franchisegever;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.9/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>levensmiddelenhandel;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_1/Onderdeel1.9/Onderdeel._4">
+            <li.nr>•</li.nr>
+            <al>speciaalzaken in gedistilleerd/bier/wijn.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=1.9&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=1.9"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_2" opmaak="default">
+    <kop>
+      <label>Eindterm 2:</label>
+      <titel status="officieel">Grenzen stellen aan gedrag</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_2/Onderdeel2.1">
+        <li.nr>2.1</li.nr>
+        <al>De kandidaat heeft kennis over regels en huisregels opstellen.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=2.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=2.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_2/Onderdeel2.2">
+        <li.nr>2.2</li.nr>
+        <al>De kandidaat heeft kennis en inzicht over het handhaven van (wettelijke) regels en huisregels, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_2/Onderdeel2.2/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>controleren;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_2/Onderdeel2.2/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>corrigeren;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_2/Onderdeel2.2/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>sanctioneren.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=2.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=2.2"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_2/Onderdeel2.3">
+        <li.nr>2.3</li.nr>
+        <al>De kandidaat heeft kennis over het deurbeleid en de wettelijk geaccepteerde selectiecriteria.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=2.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=2.3"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_2/Onderdeel2.4">
+        <li.nr>2.4</li.nr>
+        <al>De kandidaat heeft kennis en inzicht over het effectief samenwerken met andere partijen, zoals de gemeente, de politie, collega-ondernemers en handhavers van de Alcoholregelgeving.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=2.4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=2.4"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_2/Onderdeel2.5">
+        <li.nr>2.5</li.nr>
+        <al>De kandidaat heeft kennis en inzicht in het voorkomen van en omgaan met huisvredebreuk.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=2.5&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=2.5"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_2/Onderdeel2.6">
+        <li.nr>2.6</li.nr>
+        <al>De kandidaat heeft kennis en inzicht in het voorkomen en omgaan met discriminatie.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=2.6&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=2.6"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_3" opmaak="default">
+    <kop>
+      <label>Eindterm 3:</label>
+      <titel status="officieel">Gespreksvaardigheden</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.1">
+        <li.nr>3.1</li.nr>
+        <al>De kandidaat heeft kennis over onderdelen van de communicatietheorie, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.1/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>informatie uitwisselen;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.1/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>inhoud en betrekking;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.1/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>contact maken.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=3.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=3.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.2">
+        <li.nr>3.2</li.nr>
+        <al>De kandidaat heeft inzicht in het communicatieproces en het herkennen van positieve en negatieve invloeden op het communicatieproces.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=3.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=3.2"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.3">
+        <li.nr>3.3</li.nr>
+        <al>De kandidaat heeft inzicht in de effecten van goede en gebrekkige gastgerichtheid.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=3.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=3.3"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.4">
+        <li.nr>3.4</li.nr>
+        <al>De kandidaat heeft kennis over samenwerking met collega’s bij (dreigende) conflicten met gasten, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.4/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>assistentie vragen;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.4/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>overnemen;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.4/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>scheiden van partijen.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=3.4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=3.4"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_3/Onderdeel3.5">
+        <li.nr>3.5</li.nr>
+        <al>De kandidaat heeft inzicht in wanneer en hoe de samenwerking met collega’s bij (dreigende) conflicten met gasten wordt uitgevoerd.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=3.5&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=3.5"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_4" opmaak="default">
+    <kop>
+      <label>Eindterm 4:</label>
+      <titel status="officieel">Risicogedrag bij regelhandhaving</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_4/Onderdeel4.1">
+        <li.nr>4.1</li.nr>
+        <al>De kandidaat heeft kennis van diverse soorten risicogedrag van gasten, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_4/Onderdeel4.1/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>tegenwerkend gedrag;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_4/Onderdeel4.1/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>agressie en geweld;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_4/Onderdeel4.1/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>groepsgedrag;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_4/Onderdeel4.1/Onderdeel._4">
+            <li.nr>•</li.nr>
+            <al>criminaliteit.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=4.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=4.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_4/Onderdeel4.2">
+        <li.nr>4.2</li.nr>
+        <al>De kandidaat heeft inzicht in de verschillende oorzaken van risicogedrag en de wijze waarop hij daarmee omgaat.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=4.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=4.2"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_5" opmaak="default">
+    <kop>
+      <label>Eindterm 5:</label>
+      <titel status="officieel">Gespreksmodellen</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_5/Onderdeel5.1">
+        <li.nr>5.1</li.nr>
+        <al>De kandidaat heeft kennis en inzicht in het kunnen toepassen van gesprekstechnieken ten behoeve van «Nee verkopen».</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=5.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=5.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_5/Onderdeel5.2">
+        <li.nr>5.2</li.nr>
+        <al>De kandidaat heeft kennis en inzicht in het kunnen toepassen van gesprekstechnieken ten behoeve van «Openlijke regelovertreding».</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=5.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=5.2"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_5/Onderdeel5.3">
+        <li.nr>5.3</li.nr>
+        <al>De kandidaat heeft kennis en inzicht in het kunnen toepassen van gesprekstechnieken ten behoeve van «Verborgen regelovertreding».</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=5.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=5.3"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_5/Onderdeel5.4">
+        <li.nr>5.4</li.nr>
+        <al>De kandidaat heeft kennis en inzicht in het kunnen toepassen van gesprekstechnieken ten behoeve van «Agressie en geweld».</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=5.4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=5.4"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_5/Onderdeel5.5">
+        <li.nr>5.5</li.nr>
+        <al>De kandidaat heeft kennis en inzicht in het kunnen toepassen van gesprekstechnieken ten behoeve van «Omgaan met klachten».</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=5.5&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=5.5"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_6" opmaak="default">
+    <kop>
+      <label>Eindterm 6:</label>
+      <titel status="officieel">Alcohol</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1">
+        <li.nr>6.1</li.nr>
+        <al>De kandidaat heeft kennis over alcohol, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>informatie over alcohol (de stof);</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>het bloedalcoholgehalte (Bag);</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>de effecten van alcohol op lichaam en geest;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._4">
+            <li.nr>•</li.nr>
+            <al>verantwoord alcohol gebruik;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._5">
+            <li.nr>•</li.nr>
+            <al>alcoholmisbruik;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._6">
+            <li.nr>•</li.nr>
+            <al>de Alcoholregelgeving;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._7">
+            <li.nr>•</li.nr>
+            <al>de <extref label-id="2959334" verwijzing-id="3238013" bwb-id="BWBR0006622" doc="onbekend">Wegenverkeerswet</extref>;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._8">
+            <li.nr>•</li.nr>
+            <al>het <extref doc="jci1.3:c:BWBR0001854" label-id="2970494" verwijzing-id="3238014" bwb-id="BWBR0001854">Wetboek van Strafrecht</extref>;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._9">
+            <li.nr>•</li.nr>
+            <al>alcoholgebruik in combinatie met drugs of geneesmiddelen;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.1/Onderdeel._10">
+            <li.nr>•</li.nr>
+            <al>de Reclamecode voor Alcoholhoudende dranken.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=6.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=6.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.2">
+        <li.nr>6.2</li.nr>
+        <al>De kandidaat heeft inzicht in hoe hij verantwoord alcoholgebruik kan bevorderen en alcoholmisbruik kan voorkomen of beperken.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=6.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=6.2"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_6/Onderdeel6.3">
+        <li.nr>6.3</li.nr>
+        <al>De kandidaat heeft inzicht hoe hij de Alcoholregelgeving effectief kan handhaven.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=6.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=6.3"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_7" opmaak="default">
+    <kop>
+      <label>Eindterm 7:</label>
+      <titel status="officieel">Drugs</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_7/Onderdeel7.1">
+        <li.nr>7.1</li.nr>
+        <al>De kandidaat heeft kennis over drugs, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_7/Onderdeel7.1/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>informatie over softdrugs en diverse soorten harddrugs (de stof) en de effecten van drugs op lichaam en geest;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_7/Onderdeel7.1/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>wijze waarop drugs gebruikt worden;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_7/Onderdeel7.1/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>de <extref doc="jci1.3:c:BWBR0001941" label-id="2937014" verwijzing-id="3238015" bwb-id="BWBR0001941">Opiumwet</extref> en het gedoogbeleid.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=7.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=7.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_7/Onderdeel7.2">
+        <li.nr>7.2</li.nr>
+        <al>De kandidaat heeft inzicht in hoe hij drugsgebruik en drugshandel kan voorkomen.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=7.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=7.2"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_7/Onderdeel7.3">
+        <li.nr>7.3</li.nr>
+        <al>De kandidaat heeft inzicht in hoe hij de <extref doc="jci1.3:c:BWBR0001941" label-id="2937014" verwijzing-id="3238016" bwb-id="BWBR0001941">Opiumwet</extref> effectief kan handhaven.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=7.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=7.3"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_8" opmaak="default">
+    <kop>
+      <label>Eindterm 8:</label>
+      <titel status="officieel">Tabak</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_8/Onderdeel8.1">
+        <li.nr>8.1</li.nr>
+        <al>De kandidaat heeft kennis over tabak, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_8/Onderdeel8.1/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>informatie over tabak (de stof) en de effecten van tabak op lichaam en geest;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_8/Onderdeel8.1/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>de Tabaks- en rookwarenregelgeving;</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=8.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=8.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_8/Onderdeel8.2">
+        <li.nr>8.2</li.nr>
+        <al>De kandidaat heeft inzicht in hoe hij de Tabaks- en rookwarenregelgeving effectief kan handhaven.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=8.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=8.2"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_9" opmaak="default">
+    <kop>
+      <label>Eindterm 9:</label>
+      <titel status="officieel">Gokken</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_9/Onderdeel9.1">
+        <li.nr>9.1</li.nr>
+        <al>De kandidaat heeft kennis over gokken, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_9/Onderdeel9.1/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>informatie over kansspelautomaten als spel en de effecten van problematisch gokken op lichaam en geest;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_9/Onderdeel9.1/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>de <extref doc="jci1.3:c:BWBR0002469" label-id="1235954" verwijzing-id="3238017" bwb-id="BWBR0002469">Wet op de kansspelen</extref>.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=9.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=9.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_9/Onderdeel9.2">
+        <li.nr>9.2</li.nr>
+        <al>De kandidaat heeft inzicht in hoe problematisch gokgedrag te herkennen en aan te pakken.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=9.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=9.2"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_9/Onderdeel9.3">
+        <li.nr>9.3</li.nr>
+        <al>De kandidaat heeft inzicht in hoe hij de <extref doc="jci1.3:c:BWBR0002469" label-id="1235954" verwijzing-id="3238018" bwb-id="BWBR0002469">Wet op de kansspelen</extref> effectief kan handhaven.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=9.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=9.3"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+  <divisie bwb-ng-variabel-deel="/BijlageII/Divisie_10" opmaak="default">
+    <kop>
+      <label>Eindterm 10:</label>
+      <titel status="officieel">Veiligheidsvoorzieningen</titel>
+    </kop>
+    <tussenkop kopopmaak="cur">Exameneis</tussenkop>
+    <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.1">
+        <li.nr>10.1</li.nr>
+        <al>De kandidaat heeft kennis over de bouwkundige eisen, voortvloeiend uit de Alcoholregelgeving en het <extref doc="jci1.3:c:BWBR0030461" label-id="11422974" verwijzing-id="3238019" bwb-id="BWBR0030461">Bouwbesluit</extref> en aanverwante regelgeving, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.1/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>de hoogte van de lokaliteiten;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.1/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>de ventilatie en voorzieningen.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=10.1&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=10.1"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.2">
+        <li.nr>10.2</li.nr>
+        <al>De kandidaat heeft kennis over de noodzaak van ruimtelijke voorzieningen, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.2/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>doorzicht;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.2/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>verlichting.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=10.2&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=10.2"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.3">
+        <li.nr>10.3</li.nr>
+        <al>De kandidaat heeft inzicht in het adequaat gebruik maken van de ruimtelijke voorzieningen.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=10.3&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=10.3"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.4">
+        <li.nr>10.4</li.nr>
+        <al>De kandidaat heeft kennis over de eisen die gesteld worden aan technische voorzieningen in een horecabedrijf, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.4/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>kluizen;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.4/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>camerasystemen;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.4/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>alarmsystemen;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.4/Onderdeel._4">
+            <li.nr>•</li.nr>
+            <al>controlesystemen.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=10.4&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=10.4"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.5">
+        <li.nr>10.5</li.nr>
+        <al>De kandidaat heeft inzicht in het adequaat gebruik maken van de technische voorzieningen.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=10.5&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=10.5"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.6">
+        <li.nr>10.6</li.nr>
+        <al> De kandidaat heeft kennis over brandveiligheid, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.6/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>een omgevingsvergunning;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.6/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>het ontstaan van brand en de oorzaken van brand;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.6/Onderdeel._3">
+            <li.nr>•</li.nr>
+            <al>verplichting en taken van bedrijfshulpverlening.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=10.6&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=10.6"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.7">
+        <li.nr>10.7</li.nr>
+        <al>De kandidaat heeft inzicht in het adequaat uitvoeren van brandalarm en het toepassen van brandcontroles.</al>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=10.7&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=10.7"/></jcis></meta-data></li>
+      <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.8">
+        <li.nr>10.8</li.nr>
+        <al>De kandidaat heeft inzicht in de wijze waarop persoonlijke voorzieningen adequaat worden ingezet bij toezicht en controle van de veiligheid, zoals:</al>
+        <lijst level="single" nr-sluiting="." start="1" type="expliciet">
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.8/Onderdeel._1">
+            <li.nr>•</li.nr>
+            <al>nachtportiers;</al>
+          </li>
+          <li bwb-ng-variabel-deel="/BijlageII/Divisie_10/Onderdeel10.8/Onderdeel._2">
+            <li.nr>•</li.nr>
+            <al>horecaportiers.</al>
+          </li>
+        </lijst>
+      <meta-data><jcis><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;o=10.8&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="o=10.8"/></jcis></meta-data></li>
+    </lijst>
+  </divisie>
+<meta-data><brondata><oorspronkelijk><publicatie effect="nieuw" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="nieuw" soort="Stb" urlidentifier="stb-2023-189"><publicatiejaar>2023</publicatiejaar><publicatienr>189</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2023-07-01">01-07-2023</inwerkingtreding.datum></inwerkingtreding><opmerkingen-inhoud><al>Treedt in werking op het tijdstip waarop artikel I, onderdeel E,
+    met betrekking tot de artikelen 11b en 11d tot en met 11f, van de
+    Wet van 16 december 2020 tot wijziging van de Drank- en Horecawet in
+    verband met het Nationaal Preventieakkoord en evaluatie van de wet
+    (Stb. 2021, 26), in werking treedt.</al></opmerkingen-inhoud></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;bijlage=II&amp;g=2026-01-01" onderdeel="bijlage=II" korte-verwijzing="1.0:c:BWBR0045211&amp;bijlage=II"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="bijlage=II" korte-verwijzing="jci1.3:c:BWBR0045211&amp;bijlage=II"/></jcis></meta-data></bijlage>
+  </wet-besluit>
+<meta-data><brondata><oorspronkelijk><publicatie effect="structuurwijziging" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie></oorspronkelijk><inwerkingtreding><publicatie effect="structuurwijziging" soort="Stb" urlidentifier="stb-2023-190"><publicatiejaar>2023</publicatiejaar><publicatienr>190</publicatienr><uitgiftedatum isodatum="2023-06-09">09-06-2023</uitgiftedatum><ondertekeningsdatum isodatum="2023-06-03">03-06-2023</ondertekeningsdatum></publicatie><inwerkingtreding.datum isodatum="2023-06-03">03-06-2023</inwerkingtreding.datum></inwerkingtreding></brondata><jcis><jci versie="1.0" verwijzing="1.0:c:BWBR0045211&amp;g=2026-01-01" onderdeel="wetgeving" korte-verwijzing="1.0:c:BWBR0045211"/><jci versie="1.3" verwijzing="jci1.3:c:BWBR0045211&amp;z=2026-01-01&amp;g=2026-01-01" onderdeel="wetgeving" korte-verwijzing="jci1.3:c:BWBR0045211"/></jcis></meta-data></wetgeving></toestand>

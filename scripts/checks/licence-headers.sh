@@ -31,9 +31,10 @@ readonly KINDS='\.(rs|ts|tsx|js|mjs|css|html|sh|ya?ml|toml|md)$|(^|/)(\.editorco
 # Paths REUSE.toml annotates instead, or that carry upstream terms: the
 # vendored corpora, the licence texts, the changelog fragments (their text
 # moves into CHANGELOG.md), the Code of Conduct (the Contributor Covenant,
-# CC-BY-SA-4.0), the assistant instruction files, the shadcn/ui files
-# its CLI writes and the generated rules-as-code modules.
-readonly SKIPPED='^(docs/specs/|src/rules/btw_rubrieken\.rs$|resources/js/lib/btw-rubrieken\.ts$|resources/js/components/ui/|resources/js/hooks/(use-mobile|use-highlighted-code)\.ts$|resources/js/lib/highlighter\.tsx$|LICENSES/|LICENSE$|CODE_OF_CONDUCT\.md$|changelog\.d/[^/]+\.(added|changed|deprecated|removed|fixed|security)\.md$|CLAUDE\.md$|AGENTS\.md$|\.claude/|\.agents/|\.idea/)'
+# CC-BY-SA-4.0), the assistant instruction files, the shadcn/ui files its
+# CLI writes and its vendored Tailwind CSS, and the generated rules-as-code
+# modules.
+readonly SKIPPED='^(docs/specs/|resources/css/vendor/|src/rules/btw_rubrieken\.rs$|resources/js/lib/btw-rubrieken\.ts$|resources/js/components/ui/|resources/js/hooks/(use-mobile|use-highlighted-code)\.ts$|resources/js/lib/highlighter\.tsx$|LICENSES/|LICENSE$|CODE_OF_CONDUCT\.md$|changelog\.d/[^/]+\.(added|changed|deprecated|removed|fixed|security)\.md$|CLAUDE\.md$|AGENTS\.md$|\.claude/|\.agents/|\.idea/)'
 
 # REUSE-IgnoreStart
 # check_file <path>: prints a defect line for the file, if any.

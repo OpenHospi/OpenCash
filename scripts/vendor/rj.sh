@@ -4,13 +4,15 @@
 # shellcheck disable=SC2154 # the corpus_* variables are set by scripts/vendor/lib/corpus.sh
 # scripts/vendor/rj.sh
 #
-# Records the Richtlijnen voor de Jaarverslaggeving OpenCash follows for the
-# jaarrekening of a vereniging or stichting, WITHHELD: RJ 640
+# Records the Richtlijnen voor de Jaarverslaggeving that speak to the
+# jaarrekening of a vereniging, WITHHELD and not cited: RJ 640
 # "Organisaties-zonder-winststreven" (RJ-bundel, middelgrote en grote
 # rechtspersonen) and RJk C1 "Kleine organisaties-zonder-winststreven"
 # (RJk-bundel, micro en kleine rechtspersonen). The Raad voor de
 # Jaarverslaggeving publishes them through Wolters Kluwer behind a paid
-# licence, so nothing is downloaded and no copy is committed or cached.
+# licence, so nothing is downloaded and no copy is committed or cached. The
+# owner decided not to license them (2026-12-14); the jaarrekening follows BW
+# Boek 2 Titel 9.
 #
 # For every `RJ ...` row of the "Dutch fiscal and legal corpora" table of
 # docs/VERSIONS.md that pins a sha256, the owner may place the file they
@@ -88,8 +90,9 @@ stamp() {
 
 # Provenance: Richtlijnen voor de Jaarverslaggeving (withheld)
 
-Recorded by `scripts/vendor/rj.sh`. **No copy may be committed or cached**:
-cite by chapter and paragraph only (for example "RJk C1.2" or "RJ 640.2").
+Recorded by `scripts/vendor/rj.sh`. **No copy may be committed or cached.**
+RJ 640 and RJk C1 are not licensed (owner, 2026-12-14) and are not cited;
+the jaarrekening follows BW Boek 2 Titel 9 (`docs/specs/wetten-overheid/`).
 
 - Source: the Raad voor de Jaarverslaggeving (<https://www.rjnet.nl/>). The
   Richtlijnen are published by Wolters Kluwer as the "Richtlijnen voor de
@@ -98,14 +101,11 @@ cite by chapter and paragraph only (for example "RJk C1.2" or "RJ 640.2").
   in the Inview platform, under a paid licence.
 - Editions: editie 2026 applies to boekjaren beginning on or after
   2026-01-01; editie 2027 is available in Inview (secondary sources read
-  on 2026-12-14). Each edition is a pin to record once the owner has it.
-- Licence: copyright of the RJ and its publisher; no reuse is granted. Mode
-  withheld until the owner licenses a copy and records its sha256 and
-  edition in the row; then the script finds it in `$OPENCASH_RJ_DIR` (mode
+  on 2026-12-14).
+- Licence: copyright of the RJ and its publisher; no reuse is granted.
+  Mode withheld. Should the owner ever license a copy, its row records the
+  sha256 and edition, the script finds it in `$OPENCASH_RJ_DIR` (mode
   supplied) and still never commits it.
-- How the owner obtains it: buy the RJk-bundel (and the RJ-bundel when a
-  client crosses the small-entity limits) from Wolters Kluwer, or take an
-  Inview subscription; a registeraccountant or AA usually has access.
 - Machine-readable side: the NT21 taxonomy (cache only, see
   `docs/specs/sbr-nt/`) carries the RJ and KVK entry points for
   organisaties-zonder-winststreven, which give the line items without
@@ -119,8 +119,9 @@ PROV
 
 ## Refresh
 
-1. When the owner has a licensed edition, record its sha256 and edition in
-   the `RJ ...` row and set `OPENCASH_RJ_DIR` to the directory holding it.
+1. Nothing to refresh while the RJ is not licensed. A licensed edition
+   would get its sha256 and edition in the `RJ ...` row, with
+   `OPENCASH_RJ_DIR` set to the directory holding it.
 2. Run `scripts/vendor/rj.sh` and `scripts/checks/versions.sh`.
 PROV
   } > "$dest/PROVENANCE.md"

@@ -9,6 +9,7 @@ use laravel::testing::prelude::*;
 use laravel::validation::Sometimes;
 use serde::Deserialize;
 
+use crate::database::check_now;
 use crate::verenigingen::{assert_forbidden, member, vereniging};
 
 #[derive(Deserialize)]
@@ -261,7 +262,7 @@ async fn a_longer_length_renumbers_every_account(app: Application) -> laravel::R
                         .update()
                         .await?;
                 }
-                db::query!("SET CONSTRAINTS ALL IMMEDIATE").statement().await
+                check_now().await
             })
             .await;
         assert!(db::is_foreign_key_violation(&committed.unwrap_err()), "{accounts_only}");

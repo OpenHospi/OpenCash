@@ -29,8 +29,9 @@ async fn create_vereniging(
     /// than twelve months.
     #[arg(long)]
     first_ends_on: Option<Date>,
-    /// The name in the vereniging's sign-in link `/v/<slug>`; by default its name in lower case,
-    /// with a hyphen for every run of other characters than a to z and 0 to 9.
+    /// The name in the vereniging's sign-in link `/v/<slug>`; by default its name in lower case
+    /// without accents or punctuation, with a hyphen between the words (`"S.V. Café Noir"` gives
+    /// `sv-cafe-noir`).
     #[arg(long)]
     slug: Option<String>,
     console: &mut Console,
@@ -41,13 +42,7 @@ async fn create_vereniging(
         .await?
         .or_abort(500)?;
 
-    let slug = slug.unwrap_or_else(|| {
-        name.to_lowercase()
-            .split(|c: char| !c.is_ascii_alphanumeric())
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join("-")
-    });
+    let slug = slug.unwrap_or_else(|| name.ascii().slug());
 
     id.scope(async || {
         create!(Vereniging { id, name, slug }).await?;

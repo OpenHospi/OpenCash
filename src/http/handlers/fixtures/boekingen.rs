@@ -3,11 +3,11 @@
 
 //! The bookings: the list, the concepts, one entry, the four ways to book, and the page of one account.
 
-use laravel::inertia::{Page, props};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, accounts, kostenplaatsen, numbered, render, shell, subkostenplaatsen, writes};
+use super::{Variant, accounts, kostenplaatsen, numbered, shell, subkostenplaatsen, writes};
 
 const BOEKJAREN: [&str; 3] = ["2026-2027", "2025-2026", "2024-2025"];
 
@@ -57,7 +57,7 @@ pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>
             .cloned()
             .collect()
     };
-    render(
+    Ok(inertia::render(
         "Fixtures/Boekingen",
         props! {
             shell => shell(&variant),
@@ -69,12 +69,12 @@ pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>
             entries,
             page => json!({ "current": 1, "last": if empty { 1 } else { 3 }, "total": if empty { 0 } else { 25 } }),
         },
-    )
+    ))
 }
 
 /// Lists the author's own concepts: saved forms with no number, posted by nobody yet.
 pub async fn concepts(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    render(
+    Ok(inertia::render(
         "Fixtures/Concepten",
         props! {
             shell => shell(&variant),
@@ -83,7 +83,7 @@ pub async fn concepts(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 { "id": "c1", "kind": "memoriaal", "saved": "2026-10-02", "date": "2026-09-30", "description": "Vooruitbetaalde zaalhuur", "cents": null },
             ]),
         },
-    )
+    ))
 }
 
 /// One line of a posted entry: the account, its kostenplaats, debit and credit.
@@ -133,10 +133,10 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
         }),
         _ => return Err(laravel::abort(404)),
     };
-    render(
+    Ok(inertia::render(
         "Fixtures/Boeking",
         props! { shell => shell(&variant), "canBook" => writes(&variant.role), entry, kostenplaatsen => kostenplaatsen() },
-    )
+    ))
 }
 
 /// Chooses the form (`uit`, `in`, `overboeking` or `memoriaal`), its state (`balanced`,
@@ -230,7 +230,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
     } else {
         json!({})
     };
-    render(
+    Ok(inertia::render(
         "Fixtures/NieuweBoeking",
         props! {
             shell => shell(&variant),
@@ -253,7 +253,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
             document,
             errors,
         },
-    )
+    ))
 }
 
 /// A line of an account: date, entry, description, kostenplaats, cents into the account, the other
@@ -416,7 +416,7 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
             })
         })
         .collect();
-    render(
+    Ok(inertia::render(
         "Fixtures/Rekening",
         props! {
             shell => shell(&variant),
@@ -429,5 +429,5 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
             boekjaren => BOEKJAREN,
             kostenplaatsen => kostenplaatsen(),
         },
-    )
+    ))
 }

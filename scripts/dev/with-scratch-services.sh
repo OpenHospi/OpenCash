@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Runs a command against a fresh PostgreSQL and a dev-mode OpenBao of its own,
+# as CI does (.github/actions/postgres-tls, .github/actions/openbao), so a
+# worktree runs the gate without the main checkout's environment file:
+#
+#   scripts/dev/with-scratch-services.sh <dir> -- cargo test
+#   scripts/dev/with-scratch-services.sh <dir> -- npm run test:e2e
+#
+# Both services listen on free ports on localhost and keep their data in a
+# new folder under <dir>. PostgreSQL takes TLS 1.3 only, with the certificate
+# of scripts/dev/postgres-tls.sh, and DATABASE_URL verifies it
+# (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR and
+# OPENBAO_TOKEN, runs the command, then stops both services by PID and
+# removes the folder. It needs initdb, pg_ctl and psql (PostgreSQL 18), bao
+# (OpenBao, docs/VERSIONS.md), openssl and node on the PATH.
+set -euo pipefail
+
+if [[ $# -lt 3 || $2 != "--" ]]; then
+  echo "usage: $0 <dir> -- <command> [args...]" >&2
+  exit 2
+fi
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+mkdir -p "$1"
+run="$(mktemp -d "$(cd "$1" && pwd)/services.XXXXXX")"
+shift 2
+
+for tool in initdb pg_ctl psql bao openssl node; do
+  command -v "$tool" >/dev/null || {
+    echo "$0: $tool is not on the PATH" >&2
+    exit 1
+  }
+done
+
+free_port() {
+  node -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); });'
+}
+
+bao_pid=""
+stop() {
+  local status=$?
+  set +e
+  if [[ -n $bao_pid ]]; then
+    kill "$bao_pid" 2>/dev/null
+    wait "$bao_pid" 2>/dev/null
+  fi
+  if [[ -f $run/pgdata/postmaster.pid ]]; then
+    pg_ctl -D "$run/pgdata" -m fast stop >/dev/null
+  fi
+  rm -rf "$run"
+  exit "$status"
+}
+trap stop EXIT
+trap 'exit 130' INT TERM
+
+"$root/scripts/dev/postgres-tls.sh" "$run/tls" >/dev/null
+initdb -D "$run/pgdata" -U postgres --auth=trust --encoding=UTF8 --locale=C >"$run/initdb.log"
+echo "include '$run/tls/tls.conf'" >>"$run/pgdata/postgresql.conf"
+pg_port="$(free_port)"
+pg_ctl -D "$run/pgdata" -o "-p $pg_port -k ''" -l "$run/postgres.log" -w start >/dev/null
+admin="host=localhost port=$pg_port user=postgres dbname=postgres sslmode=verify-full sslrootcert=$run/tls/ca.crt"
+psql "$admin" -q -v ON_ERROR_STOP=1 -f "$root/database/roles.sql" -c "ALTER ROLE opencash CREATEDB" -c "CREATE DATABASE opencash OWNER opencash"
+
+bao_port="$(free_port)"
+token="$(openssl rand -hex 24)"
+bao server -dev -dev-root-token-id="$token" -dev-listen-address="127.0.0.1:$bao_port" >"$run/openbao.log" 2>&1 &
+bao_pid=$!
+export BAO_ADDR="http://127.0.0.1:$bao_port" BAO_TOKEN="$token"
+for _ in $(seq 60); do
+  bao status >/dev/null 2>&1 && break
+  sleep 0.5
+done
+bao secrets enable transit >/dev/null
+unset BAO_ADDR BAO_TOKEN
+
+export DATABASE_URL="postgres://opencash@localhost:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"
+export OPENBAO_ADDR="http://127.0.0.1:$bao_port" OPENBAO_TOKEN="$token"
+"$@"

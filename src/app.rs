@@ -8,6 +8,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::head::Head;
 use laravel::{Application, inertia};
 use lettre::transport::smtp::client::TlsParameters;
+use sentry::protocol::{Event, Exception, Frame, Level, Stacktrace};
 use sentry::{ClientInitGuard, ClientOptions};
 
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging};
@@ -44,12 +45,22 @@ pub fn configure() -> ApplicationBuilder {
             );
             auth.session::<Users>();
         })
-        .with_routing(|routing, _| {
+        .with_routing(|routing, config| {
             routing
                 .web(routes::web::routes)
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
+            if config.app.env.is_local() {
+                routing.web(routes::fixtures::routes);
+            }
+        })
+        // NOTE: laravel-rust 0.4 errors.md, "Reporting errors": `report_all` receives every 5xx
+        // failure of a handler, a console command or a queued job, and caught panics too.
+        .with_errors(|errors, _| {
+            errors.capture_backtraces(true).report_all(|error| {
+                sentry::capture_event(failure_event(error));
+            });
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
@@ -57,8 +68,8 @@ pub fn configure() -> ApplicationBuilder {
                     .append(inertia::middleware(HandleInertiaRequests));
             });
         })
-        // Sentry must start in a boot hook, not in `main`, to capture handler panics.
-        // The DSN comes from SENTRY_DSN; without it the client stays disabled.
+        // NOTE: laravel-rust 0.4 logging.md, "Sentry": the client starts in a boot hook so it reads
+        // SENTRY_DSN from `.env`; without a DSN it stays disabled.
         .with_services(|app| {
             app.singleton(|_| async {
                 let mut options = ClientOptions::new()
@@ -76,6 +87,40 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .booted(|app| async move { app.resolve::<ClientInitGuard>().await.map(drop) })
+}
+
+/// The Sentry event of a failure: its type, status and stack frames. Error messages can carry
+/// ledger or personal data, so no message, cause or request field goes into the event.
+fn failure_event(error: &laravel::Error) -> Event<'static> {
+    // Sentry wants the oldest call first, and `frames` gives the most recent first.
+    let frames = error
+        .frames()
+        .into_iter()
+        .rev()
+        .map(|frame| Frame {
+            function: frame.function,
+            filename: frame.file,
+            lineno: frame.line.map(u64::from),
+            colno: frame.column.map(u64::from),
+            in_app: Some(frame.in_app),
+            ..Frame::default()
+        })
+        .collect();
+    let exception = Exception {
+        ty: error.type_name().to_owned(),
+        value: Some(error.status().to_string()),
+        stacktrace: Some(Stacktrace {
+            frames,
+            ..Stacktrace::default()
+        }),
+        ..Exception::default()
+    };
+
+    Event {
+        level: Level::Error,
+        exception: vec![exception].into(),
+        ..Event::default()
+    }
 }
 
 pub fn create() -> Application {
