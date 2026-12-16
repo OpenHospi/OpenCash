@@ -319,7 +319,11 @@ test('a new kostenplaats gets the next free number of its group', async ({ page 
 
 test('the btw report reads like the aangifte and opens the lines behind a figure', async ({ page }) => {
     await page.goto('/_fixtures/rapporten/btw');
-    for (const section of ['Prestaties binnenland', 'Verleggingsregelingen binnenland', 'Voorbelasting en totaal']) {
+    for (const section of [
+        'Leveringen en/of diensten binnenland',
+        'Verleggingsregelingen: BTW naar u verlegd',
+        'Voorbelasting en eindtotaal',
+    ]) {
         await expect(page.getByRole('columnheader', { name: section })).toBeVisible();
     }
     await expect(page.getByRole('row', { name: /^1c / })).toContainText('0');
