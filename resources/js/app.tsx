@@ -7,6 +7,8 @@ import '../css/app.css';
 import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/react';
 import { lazy } from 'react';
 
+import { ThemeProvider } from '@/components/theme-provider';
+
 // Loaded with the first page of the app, so the landing page does not carry the frame.
 const AppLayout = lazy(() => import('./layouts/AppLayout').then((module) => ({ default: module.AppLayout })));
 
@@ -31,7 +33,11 @@ void createInertiaApp({
         return (await page()).default;
     },
     // The landing page, the error page and the sign-in pages stand outside the app.
-    layout: (name) => (name === 'Welcome' || name === 'Error' || name.startsWith('Auth/') ? null : AppLayout),
+    layout: (name) =>
+        name === 'Welcome' || name === 'Error' || name.startsWith('Auth/') || name.startsWith('Fixtures/Public/')
+            ? null
+            : AppLayout,
+    withApp: (app) => <ThemeProvider>{app}</ThemeProvider>,
 });
 
 // The root view sets `lang` on the first page. A visit that returns to the same URL fires

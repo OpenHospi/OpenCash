@@ -4,51 +4,88 @@
 
 import { Link, usePage } from '@inertiajs/react';
 import {
-    BookOpenTextIcon,
-    CalendarRangeIcon,
+    CalendarCheckIcon,
+    ChevronRightIcon,
+    ComponentIcon,
+    FileTextIcon,
     LayoutDashboardIcon,
-    ListTreeIcon,
     NotebookPenIcon,
-    UsersIcon,
+    ReceiptIcon,
+    ScaleIcon,
+    SettingsIcon,
 } from 'lucide-react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
 import { NavUser } from '@/components/nav-user';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
     Sidebar,
     SidebarContent,
     SidebarFooter,
     SidebarGroup,
+    SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
+    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarMenuSub,
+    SidebarMenuSubButton,
+    SidebarMenuSubItem,
     SidebarRail,
 } from '@/components/ui/sidebar';
 import { useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
+type PageKey = keyof Messages['navigation'];
+
+interface NavItem {
+    href?: string;
+    page: PageKey;
+    /** Work waiting behind the item, counted by the server. */
+    count?: number;
+    children?: NavItem[];
+}
+
 /** Describes the frame as the server shares it: the vereniging, the user and what the user may open. */
 export interface Shell {
     vereniging: string;
     user: { name: string; email: string };
-    navigation: { href: string; page: keyof Messages['navigation'] }[];
+    /** The user's own settings, reached from the user menu. */
+    account: string | null;
+    /** Groups of pages; the `end` group stands at the bottom, above the user menu. */
+    navigation: { group?: keyof Messages['navGroups']; end?: boolean; items: NavItem[] }[];
+    /** The vereniging's status, when it limits what works. */
+    banner: Banner | null;
+    /** The role that reads everything and changes nothing, shown as "Alleen lezen" on every page. */
+    readOnly: keyof Messages['common']['readOnlyWhy'] | null;
 }
 
-const icons = {
+/** Names a status of the vereniging that limits the app: in review, read-only before deletion, dormant, or leaving on a date. */
+export type Banner =
+    | { kind: 'pending' }
+    | { kind: 'dormant' }
+    | { kind: 'readonly'; date: string }
+    | { kind: 'leaving'; date: string };
+
+const icons: Partial<Record<PageKey, typeof LayoutDashboardIcon>> = {
     overzicht: LayoutDashboardIcon,
     boekingen: NotebookPenIcon,
-    grootboek: BookOpenTextIcon,
-    kostenplaatsen: UsersIcon,
-    rekeningschema: ListTreeIcon,
-    boekjaren: CalendarRangeIcon,
+    documenten: FileTextIcon,
+    declaraties: ReceiptIcon,
+    rapporten: ScaleIcon,
+    jaarafsluiting: CalendarCheckIcon,
+    instellingen: SettingsIcon,
+    onderdelen: ComponentIcon,
 };
 
 // shadcn/ui block sidebar-07: the vereniging where the block has its team switcher (an account
-// belongs to one vereniging), the pages the server allows, and the user menu at the bottom.
+// belongs to one vereniging), the pages the server allows, and the user menu at the bottom. A page
+// with sub-pages links itself and lists them under it; a group without a page of its own opens and
+// closes, as the block's NavMain does.
 export function AppSidebar({ shell }: { shell: Shell }) {
     const t = useMessages();
-    // The page's path, without a query, picks the current item.
+    // The page's path, without a query, picks the current item; a section page counts for its own.
     const path = usePage().url.split('?')[0];
 
     return (
@@ -67,35 +104,89 @@ export function AppSidebar({ shell }: { shell: Shell }) {
                 </SidebarMenu>
             </SidebarHeader>
             <SidebarContent>
-                <SidebarGroup>
-                    <nav aria-label={t.layout.navigation}>
-                        <SidebarMenu>
-                            {shell.navigation.map((item) => {
-                                const Icon = icons[item.page];
-                                const current = path === item.href;
-                                return (
-                                    <SidebarMenuItem key={item.href}>
-                                        <SidebarMenuButton
-                                            render={
-                                                <Link href={item.href} aria-current={current ? 'page' : undefined} />
-                                            }
-                                            isActive={current}
-                                            tooltip={t.navigation[item.page]}
-                                        >
-                                            <Icon />
-                                            <span>{t.navigation[item.page]}</span>
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                );
-                            })}
-                        </SidebarMenu>
-                    </nav>
-                </SidebarGroup>
+                <nav aria-label={t.layout.navigation} className="contents">
+                    {shell.navigation.map((group) => (
+                        <SidebarGroup
+                            key={group.group ?? (group.end ? 'end' : 'start')}
+                            className={group.end ? 'mt-auto' : undefined}
+                        >
+                            {group.group && <SidebarGroupLabel>{t.navGroups[group.group]}</SidebarGroupLabel>}
+                            <SidebarMenu>
+                                {group.items.map((item) => (
+                                    <NavEntry key={item.page} item={item} path={path} />
+                                ))}
+                            </SidebarMenu>
+                        </SidebarGroup>
+                    ))}
+                </nav>
             </SidebarContent>
             <SidebarFooter>
-                <NavUser user={shell.user} />
+                <NavUser user={shell.user} account={shell.account} />
             </SidebarFooter>
             <SidebarRail />
         </Sidebar>
+    );
+}
+
+function NavEntry({ item, path }: { item: NavItem; path: string }) {
+    const t = useMessages();
+    const Icon = icons[item.page] ?? LayoutDashboardIcon;
+    const label = t.navigation[item.page];
+    const isCurrent = (href?: string) => href !== undefined && (path === href || path.startsWith(`${href}/`));
+    const childCurrent = item.children?.some((child) => isCurrent(child.href)) ?? false;
+    const current = isCurrent(item.href) && !childCurrent;
+    const badge = item.count !== undefined && <SidebarMenuBadge aria-hidden>{item.count}</SidebarMenuBadge>;
+    const counted = (entry: NavItem) =>
+        entry.count === undefined ? t.navigation[entry.page] : t.ui.withCount(t.navigation[entry.page], entry.count);
+    const children = item.children && (
+        <SidebarMenuSub>
+            {item.children.map((child) => (
+                <SidebarMenuSubItem key={child.page}>
+                    <SidebarMenuSubButton
+                        render={
+                            <Link href={child.href ?? ''} aria-current={isCurrent(child.href) ? 'page' : undefined} />
+                        }
+                        isActive={isCurrent(child.href)}
+                    >
+                        <span className="sr-only">{counted(child)}</span>
+                        <span aria-hidden>{t.navigation[child.page]}</span>
+                        {child.count !== undefined && (
+                            <span aria-hidden className="ml-auto text-xs tabular-nums">
+                                {child.count}
+                            </span>
+                        )}
+                    </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+            ))}
+        </SidebarMenuSub>
+    );
+
+    if (!item.href) {
+        return (
+            <Collapsible defaultOpen className="group/collapsible" render={<SidebarMenuItem />}>
+                <CollapsibleTrigger render={<SidebarMenuButton tooltip={label} />}>
+                    <Icon />
+                    <span>{label}</span>
+                    <ChevronRightIcon className="ml-auto transition-transform duration-200 group-data-open/collapsible:rotate-90" />
+                </CollapsibleTrigger>
+                {badge}
+                <CollapsibleContent>{children}</CollapsibleContent>
+            </Collapsible>
+        );
+    }
+    return (
+        <SidebarMenuItem>
+            <SidebarMenuButton
+                render={<Link href={item.href} aria-current={current ? 'page' : undefined} />}
+                isActive={current}
+                tooltip={label}
+            >
+                <Icon />
+                <span className="sr-only">{counted(item)}</span>
+                <span aria-hidden>{label}</span>
+            </SidebarMenuButton>
+            {badge}
+            {children}
+        </SidebarMenuItem>
     );
 }

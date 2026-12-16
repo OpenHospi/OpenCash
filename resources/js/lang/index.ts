@@ -21,3 +21,26 @@ export function validationMessage(t: Messages, key: string): string {
     const byKey: Partial<Record<string, string>> = t.validation;
     return byKey[key] ?? key;
 }
+
+/**
+ * Returns formatters for amounts in whole cents and ISO dates in the page's language. A sign stands
+ * before the euro sign in every language ("-€ 912,40"), as Dutch bookkeeping writes it.
+ */
+export function useFormat() {
+    const { locale } = usePage().props;
+    const euros = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
+    const sign = (cents: number, plus: boolean) => (cents < 0 ? '-' : plus && cents > 0 ? '+' : '');
+    const format = (cents: number, plus: boolean) => sign(cents, plus) + euros.format(Math.abs(cents) / 100);
+    const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+    const moment = new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Europe/Amsterdam',
+    });
+    return {
+        money: (cents: number) => format(cents, false),
+        signed: (cents: number) => format(cents, true),
+        date: (iso: string) => day.format(new Date(iso)),
+        dateTime: (iso: string) => moment.format(new Date(iso)),
+    };
+}

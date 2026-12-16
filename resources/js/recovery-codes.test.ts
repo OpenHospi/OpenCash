@@ -24,4 +24,10 @@ describe('recoveryCodesFile', () => {
             text: 'OpenCash recovery codes\nVereniging: Studievereniging Proef\nDate: December 16, 2026\n\nEach code works once.\n\nAAAAABBBBBCCCCC\nDDDDDEEEEEFFFFF\n',
         });
     });
+
+    test('leaves the vereniging out while a signup has not named it yet', () => {
+        expect(recoveryCodesFile(nl, 'nl', null, codes, today).text).toBe(
+            'OpenCash herstelcodes\nDatum: 16 december 2026\n\nElke code werkt één keer.\n\nAAAAABBBBBCCCCC\nDDDDDEEEEEFFFFF\n',
+        );
+    });
 });

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420" font-family="monospace" font-size="14">
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- A synthetic receipt for the design preview of the declaratie review. -->
+<rect width="300" height="420" fill="white"/>
+<g fill="black">
+<text x="150" y="40" text-anchor="middle" font-weight="bold">PAPIERHANDEL</text>
+<text x="150" y="60" text-anchor="middle" font-weight="bold">FICTIEF</text>
+<text x="150" y="82" text-anchor="middle">Verzonnenstraat 1</text>
+<text x="20" y="120">01-10-2026  14:32</text>
+<text x="20" y="160">Plakband 3x</text><text x="280" y="160" text-anchor="end">3,49</text>
+<text x="20" y="184">Stiften set</text><text x="280" y="184" text-anchor="end">9,50</text>
+<line x1="20" y1="204" x2="280" y2="204" stroke="black" stroke-dasharray="4 3"/>
+<text x="20" y="228" font-weight="bold">TOTAAL</text><text x="280" y="228" text-anchor="end" font-weight="bold">12,99</text>
+<text x="20" y="252">BTW 21%</text><text x="280" y="252" text-anchor="end">2,25</text>
+<text x="20" y="290">PIN</text><text x="280" y="290" text-anchor="end">12,99</text>
+<text x="150" y="360" text-anchor="middle">Bedankt en tot ziens</text>
+</g>
+</svg>

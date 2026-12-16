@@ -1,25 +1,29 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, usePage } from '@inertiajs/react';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from 'lucide-react';
+
+import { Gallery } from './gallery';
 
 import { AccountSearch, type Account } from '@/components/AccountSearch';
 import { AmountInput } from '@/components/AmountInput';
 import { DatePicker } from '@/components/DatePicker';
+import { Page } from '@/components/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useMessages, validationMessage } from '@/lang';
+import { useFormat, useMessages, validationMessage } from '@/lang';
 
-// Every shared component once, for the browser journeys (tests/e2e/components.spec.ts). The page is
-// test data: it exists only in a `--mode e2e` build and its route only in the local environment.
+// Every shared component once, for the browser journeys (tests/e2e/components.spec.ts), then every
+// shadcn/ui component in its variants and states. The page is test data: it exists only in a
+// `--mode e2e` build and its route only in the local environment.
 export default function Components({ accounts }: { accounts: Account[] }) {
     const t = useMessages();
     const { locale } = usePage().props;
-    const euros = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
+    const { money } = useFormat();
     const day = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' });
     const lines = [
         { date: '2026-03-01', description: 'Contributie', cents: 125000 },
@@ -27,9 +31,7 @@ export default function Components({ accounts }: { accounts: Account[] }) {
     ];
 
     return (
-        <>
-            <Head title="Onderdelen" />
-            <h1 className="text-2xl font-semibold">Onderdelen</h1>
+        <Page title="Onderdelen">
             <div className="grid w-full max-w-xl gap-3">
                 <Alert role="status">
                     <InfoIcon />
@@ -102,15 +104,14 @@ export default function Components({ accounts }: { accounts: Account[] }) {
                                 <TableRow key={line.date}>
                                     <TableCell>{day.format(new Date(line.date))}</TableCell>
                                     <TableCell>{line.description}</TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {euros.format(line.cents / 100)}
-                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
                     </Table>
                 </CardContent>
             </Card>
-        </>
+            <Gallery />
+        </Page>
     );
 }

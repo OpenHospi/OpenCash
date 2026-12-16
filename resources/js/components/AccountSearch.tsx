@@ -4,6 +4,7 @@
 import { usePage } from '@inertiajs/react';
 import { useId } from 'react';
 
+import type { AccountKind } from '@/components/account-link';
 import { Badge } from '@/components/ui/badge';
 import {
     Combobox,
@@ -25,6 +26,7 @@ export interface Account {
     number: string;
     name: string;
     kostenplaats?: string;
+    kind?: AccountKind;
 }
 
 interface Props {
@@ -33,6 +35,14 @@ interface Props {
     accounts: Account[];
     /** The server's message for this field, already in the page's language. */
     error?: string;
+    /** The number of the account the field starts with. */
+    defaultNumber?: string;
+    /** Classes for the label, such as `sr-only` under a column header that names the field. */
+    labelClassName?: string;
+    /** The ids of the elements that name the field, such as its column header and its line. */
+    labelledBy?: string;
+    /** Hears the chosen account, or null when the field is cleared. */
+    onAccount?: (account: Account | null) => void;
 }
 
 /**
@@ -43,7 +53,16 @@ interface Props {
  * focusable (axe `aria-hidden-focus`); Tab still moves on to the next field. The input carries its
  * label itself as well, since the open list hides the visible one.
  */
-export function AccountSearch({ name, label, accounts, error }: Props) {
+export function AccountSearch({
+    name,
+    label,
+    accounts,
+    error,
+    defaultNumber,
+    labelClassName,
+    labelledBy,
+    onAccount,
+}: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
     const id = useId();
@@ -58,13 +77,17 @@ export function AccountSearch({ name, label, accounts, error }: Props) {
 
     return (
         <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id} className={labelClassName}>
+                {label}
+            </FieldLabel>
             <Combobox
                 items={groups}
                 name={name}
                 locale={locale}
                 required
                 modal
+                defaultValue={accounts.find((account) => account.number === defaultNumber) ?? null}
+                onValueChange={(account: Account | null) => onAccount?.(account)}
                 itemToStringLabel={text}
                 itemToStringValue={(account: Account) => String(account.value)}
                 isItemEqualToValue={(item: Account, value: Account) => item.value === value.value}
@@ -77,7 +100,8 @@ export function AccountSearch({ name, label, accounts, error }: Props) {
             >
                 <ComboboxInput
                     id={id}
-                    aria-label={label}
+                    aria-label={labelledBy ? undefined : label}
+                    aria-labelledby={labelledBy}
                     aria-invalid={error ? true : undefined}
                     placeholder={t.account.placeholder}
                     showClear

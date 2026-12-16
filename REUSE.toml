@@ -65,9 +65,10 @@ SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
 # shadcn/ui components and hooks, written by `npx shadcn add` and rewritten by
-# it on an update; OpenHospi changes only the brand and the translations.
+# it on an update; OpenHospi changes only the brand, the translations and
+# accessibility fixes.
 [[annotations]]
-path = ["resources/js/components/ui/**", "resources/js/hooks/use-mobile.ts", "components.json"]
+path = ["resources/js/components/ui/**", "resources/js/hooks/use-mobile.ts", "resources/js/hooks/use-highlighted-code.ts", "resources/js/lib/highlighter.tsx", "components.json"]
 precedence = "closest"
 SPDX-FileCopyrightText = ["shadcn", "OpenHospi"]
 SPDX-License-Identifier = "AGPL-3.0-only AND MIT"

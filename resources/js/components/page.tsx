@@ -1,0 +1,161 @@
+// SPDX-FileCopyrightText: shadcn
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only AND MIT
+
+import { Head, Link, usePage } from '@inertiajs/react';
+import { EyeIcon, InfoIcon } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
+
+import {
+    Breadcrumb,
+    BreadcrumbItem,
+    BreadcrumbLink,
+    BreadcrumbList,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+import type { Shell } from '@/components/app-sidebar';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { SidebarTrigger } from '@/components/ui/sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useFormat, useMessages } from '@/lang';
+
+/** Names a step above the page in the breadcrumb; a group without a page of its own has no `href`. */
+export interface Crumb {
+    label: string;
+    href?: string;
+}
+
+interface Props {
+    title: string;
+    crumbs?: Crumb[];
+    /** The page's actions, at the right of its title: one primary button and at most one menu. */
+    action?: ReactNode;
+    /** At most one short line under the title. */
+    line?: ReactNode;
+    /** The selects that pick what the page shows (boekjaar, version), in one row under the title. */
+    filters?: ReactNode;
+    children: ReactNode;
+}
+
+// The top bar of shadcn/ui block sidebar-07 (trigger, separator, breadcrumb), then the page's
+// header with its actions and its content.
+export function Page({ title, crumbs = [], action, line, filters, children }: Props) {
+    const t = useMessages();
+    const { date } = useFormat();
+    const { banner, readOnly } = usePage<{ shell: Shell }>().props.shell;
+    const bannerText =
+        banner &&
+        (banner.kind === 'readonly'
+            ? t.banner.readonly(date(banner.date))
+            : banner.kind === 'leaving'
+              ? t.banner.leaving(date(banner.date))
+              : t.banner[banner.kind]);
+
+    return (
+        <>
+            <Head title={title} />
+            <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
+                <SidebarTrigger className="-ml-1" />
+                <Separator orientation="vertical" className="mr-2 data-vertical:h-4 data-vertical:self-auto" />
+                <Breadcrumb className="min-w-0 flex-1">
+                    <BreadcrumbList>
+                        {crumbs.map((crumb) => (
+                            <Fragment key={crumb.label}>
+                                <BreadcrumbItem className="hidden md:block">
+                                    {crumb.href ? (
+                                        <BreadcrumbLink render={<Link href={crumb.href} />}>
+                                            {crumb.label}
+                                        </BreadcrumbLink>
+                                    ) : (
+                                        crumb.label
+                                    )}
+                                </BreadcrumbItem>
+                                <BreadcrumbSeparator className="hidden md:block" />
+                            </Fragment>
+                        ))}
+                        <BreadcrumbItem>
+                            <BreadcrumbPage className="truncate">{title}</BreadcrumbPage>
+                        </BreadcrumbItem>
+                    </BreadcrumbList>
+                </Breadcrumb>
+            </header>
+            <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 *:min-w-0 md:p-6">
+                {banner && (
+                    <Alert>
+                        <InfoIcon />
+                        <AlertDescription>{bannerText}</AlertDescription>
+                        {(banner.kind === 'readonly' || banner.kind === 'leaving') && (
+                            <AlertAction>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    nativeButton={false}
+                                    render={<Link href="/_fixtures/instellingen/export" />}
+                                >
+                                    {t.banner.export}
+                                </Button>
+                            </AlertAction>
+                        )}
+                    </Alert>
+                )}
+                <PageHeader
+                    title={title}
+                    line={line}
+                    badge={
+                        readOnly && (
+                            <Tooltip>
+                                <TooltipTrigger render={<Badge variant="outline" tabIndex={0} />}>
+                                    <EyeIcon />
+                                    {t.common.readOnly}
+                                </TooltipTrigger>
+                                <TooltipContent>{t.common.readOnlyWhy[readOnly]}</TooltipContent>
+                            </Tooltip>
+                        )
+                    }
+                    actions={action}
+                />
+                {filters && <div className="flex flex-wrap items-center gap-x-6 gap-y-3">{filters}</div>}
+                {children}
+            </div>
+        </>
+    );
+}
+
+/**
+ * The title of a page or a settings section with its actions on the same line, aligned right; on a
+ * narrow screen the actions wrap below the title.
+ */
+export function PageHeader({
+    title,
+    line,
+    badge,
+    actions,
+    level = 1,
+}: {
+    title: string;
+    line?: ReactNode;
+    badge?: ReactNode;
+    actions?: ReactNode;
+    level?: 1 | 2;
+}) {
+    const Heading = level === 1 ? 'h1' : 'h2';
+
+    return (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                    <Heading className={level === 1 ? 'text-2xl font-semibold tracking-tight' : 'text-lg font-medium'}>
+                        {title}
+                    </Heading>
+                    {badge}
+                </div>
+                {line && <p className="text-muted-foreground">{line}</p>}
+            </div>
+            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        </div>
+    );
+}

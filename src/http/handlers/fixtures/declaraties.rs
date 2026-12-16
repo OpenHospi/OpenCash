@@ -1,0 +1,150 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! The work queues: bank lines to process and declaraties to submit and review.
+
+use laravel::inertia::{Page, props};
+use serde_json::{Value, json};
+
+use laravel::prelude::*;
+
+use super::{Variant, accounts, kostenplaatsen, numbered, render, shell, subkostenplaatsen, writes};
+
+/// Shows the bank lines that wait for a booking, with the bank balance against the ledger.
+pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    render(
+        "Fixtures/TeVerwerken",
+        props! {
+            shell => shell(&variant),
+            "canBook" => writes(&variant.role),
+            accounts => json!([
+                { "name": "Bank", "iban": "NL91 ABNA 0417 1643 00", "statement": "2026-09-30", "bank": 1234567, "ledger": 1209567, "difference": 25000 },
+                { "name": "Bank Almanakcommissie", "iban": "NL20 INGB 0001 2345 67", "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0 },
+            ]),
+            lines => json!([
+                { "id": 1, "date": "2026-09-29", "counterparty": "Drukkerij Voorbeeld", "description": "Factuur 2026-118", "cents": -24500, "proposal": { "account": "4300 Drukwerk", "kostenplaats": numbered("Almanakcommissie"), "subkostenplaats": null } },
+                { "id": 2, "date": "2026-09-29", "counterparty": "J. de Vries", "description": "Contributie 2026-2027", "cents": 2500, "proposal": { "account": "8000 Contributie", "kostenplaats": numbered("Algemeen"), "subkostenplaats": null } },
+                { "id": 3, "date": "2026-09-30", "counterparty": "Voorbeeld Catering", "description": "Borrel 26-09", "cents": -18750, "proposal": { "account": "4010 Eten en drinken", "kostenplaats": numbered("Borrel"), "subkostenplaats": (variant.subkostenplaatsen != "uit").then(|| numbered("Borrel november")) } },
+                { "id": 4, "date": "2026-09-30", "counterparty": "E. Visser", "description": "Declaratie 14", "cents": -3495, "proposal": { "account": "1600 Te betalen declaraties", "kostenplaats": null, "subkostenplaats": null } },
+            ]),
+        },
+    )
+}
+
+/// Lists the signed-in member's own declaraties, with the form to submit one; each row opens its page.
+pub async fn index(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let role = if variant.role.is_empty() {
+        String::new()
+    } else {
+        format!("?role={}", variant.role)
+    };
+    let row = |id: u32, date: &str, description: &str, cents: i64, status: &str| {
+        json!({ "id": id, "href": format!("/_fixtures/declaraties/{id}{role}"), "date": date, "description": description,
+                "cents": cents, "status": status })
+    };
+    let mut rejected = row(12, "2026-09-12", "Taxi na feest", 4500, "afgewezen");
+    rejected["reason"] = json!("Geen bon bijgevoegd.");
+    render(
+        "Fixtures/Declaraties",
+        props! {
+            shell => shell(&variant),
+            declaraties => json!([
+                row(14, "2026-09-26", "Boodschappen borrel", 3495, "uitbetaald"),
+                row(17, "2026-09-29", "Treinkaartje sponsorgesprek", 1840, "goedgekeurd"),
+                row(19, "2026-10-01", "Plakband en stiften", 1299, "ingediend"),
+                rejected,
+            ]),
+        },
+    )
+}
+
+/// Shows an IBAN with only its country, check digits and last four digits.
+fn masked(iban: &str) -> Value {
+    let digits: String = iban.chars().filter(|c| !c.is_whitespace()).collect();
+    let end = digits.get(digits.len().saturating_sub(4)..).unwrap_or_default();
+    let (head, tail) = (digits.get(..4).unwrap_or_default(), end.get(..2).unwrap_or_default());
+    json!({ "shown": format!("{head} •••• •••• ••{tail} {}", end.get(2..).unwrap_or_default()), "end": end })
+}
+
+/// Shows one declaratie: its receipt, lines, status and history, with Goedkeuren and Afwijzen for
+/// the penningmeester while it waits (docs/ARCHITECTURE.md 4.5).
+pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let line = |category: &str, kostenplaats: &str, cents: i64| json!({ "category": category, "kostenplaats": numbered(kostenplaats), "cents": cents });
+    let step = |status: &str, at: &str, by: &str| json!({ "status": status, "at": at, "by": by });
+    let declaratie = match id.as_str() {
+        "19" => json!({
+            "id": 19, "description": "Plakband en stiften", "status": "ingediend", "by": "A. Jansen", "at": "2026-10-01T14:40:00",
+            "iban": masked("NL02 ABNA 0123 4567 89"), "total": 1299,
+            "lines": [],
+            "history": [step("ingediend", "2026-10-01T14:40:00", "A. Jansen")],
+            "receipt": { "name": "bon-papierhandel.jpg", "image": "papierhandel" },
+        }),
+        "14" => json!({
+            "id": 14, "description": "Boodschappen borrel", "status": "uitbetaald", "by": "Eva Visser", "at": "2026-09-26T19:12:00",
+            "iban": masked("NL86 INGB 0002 4455 88"), "total": 3495,
+            "lines": [line("4010 Eten en drinken", "Activiteitencommissie", 2245), line("4040 Materialen en decoratie", "Activiteitencommissie", 1250)],
+            "history": [
+                step("ingediend", "2026-09-26T19:12:00", "Eva Visser"),
+                step("goedgekeurd", "2026-09-27T10:05:00", "Sam de Penningmeester"),
+                step("uitbetaald", "2026-09-30T09:00:00", "Sam de Penningmeester"),
+            ],
+            "receipt": { "name": "bon-supermarkt.jpg", "image": "supermarkt" },
+        }),
+        "17" => json!({
+            "id": 17, "description": "Treinkaartje sponsorgesprek", "status": "goedgekeurd", "by": "Eva Visser", "at": "2026-09-29T08:30:00",
+            "iban": masked("NL86 INGB 0002 4455 88"), "total": 1840,
+            "lines": [line("4020 Vervoer, reis en verblijf", "Algemeen", 1840)],
+            "history": [
+                step("ingediend", "2026-09-29T08:30:00", "Eva Visser"),
+                step("goedgekeurd", "2026-09-29T17:45:00", "Sam de Penningmeester"),
+            ],
+            "receipt": { "name": "treinkaartje.pdf", "image": null },
+        }),
+        "12" => json!({
+            "id": 12, "description": "Taxi na feest", "status": "afgewezen", "by": "Eva Visser", "at": "2026-09-12T02:10:00",
+            "iban": masked("NL86 INGB 0002 4455 88"), "total": 4500,
+            "lines": [line("4020 Vervoer, reis en verblijf", "Activiteitencommissie", 4500)],
+            "history": [
+                step("ingediend", "2026-09-12T02:10:00", "Eva Visser"),
+                { "status": "afgewezen", "at": "2026-09-13T11:00:00", "by": "Sam de Penningmeester", "reason": "Geen bon bijgevoegd." },
+            ],
+            "receipt": null,
+        }),
+        _ => return Err(laravel::abort(404)),
+    };
+    // NOTE: docs/ARCHITECTURE.md 4.5: the submitter gives no account or kostenplaats; the
+    // penningmeester sets them, and the subkostenplaats, when approving.
+    let review = (writes(&variant.role) && declaratie["status"] == "ingediend")
+        .then(|| -> laravel::Result<Value> {
+            let lasten: Vec<Value> = accounts(4)?
+                .into_iter()
+                .filter(|account| account["kind"] == "lasten")
+                .collect();
+            Ok(json!({ "accounts": lasten, "kostenplaatsen": kostenplaatsen(), "subkostenplaatsen": subkostenplaatsen(&variant) }))
+        })
+        .transpose()?;
+    render(
+        "Fixtures/Declaratie",
+        props! {
+            shell => shell(&variant),
+            review,
+            declaratie,
+        },
+    )
+}
+
+/// Shows the queue of submitted declaraties with the receipt of the selected one.
+pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    render(
+        "Fixtures/Beoordelen",
+        props! {
+            shell => shell(&variant),
+            "canBook" => writes(&variant.role),
+            queue => json!([
+                { "id": 19, "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "cents": 1299, "iban": "NL02 ABNA 0123 4567 89" },
+                { "id": 20, "date": "2026-10-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "cents": 2750, "iban": "NL44 RABO 0123 4567 89" },
+                { "id": 21, "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "cents": 1500, "iban": "NL86 INGB 0002 4455 88" },
+            ]),
+        },
+    )
+}

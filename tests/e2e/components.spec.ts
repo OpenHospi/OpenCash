@@ -13,7 +13,10 @@ test.beforeEach(async ({ page }) => {
 test('the frame and the components pass the axe scan', async ({ page }) => {
     await expectNoAxeViolations(page);
     await expect(page.getByRole('main')).toHaveCount(1);
-    await expect(page.getByRole('link', { name: 'Boekingen' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('[data-sidebar=sidebar]').getByRole('link', { name: 'Onderdelen' })).toHaveAttribute(
+        'aria-current',
+        'page',
+    );
     await expect(page.locator('a[aria-current=page]')).toHaveCount(1);
     await expect(page).toHaveTitle(/^Onderdelen/);
 });
@@ -21,7 +24,7 @@ test('the frame and the components pass the axe scan', async ({ page }) => {
 test('dates and amounts follow the language', async ({ page }) => {
     const row = page.getByRole('row', { name: /Drukwerk/ });
     await expect(row).toContainText('02-03-2026');
-    await expect(row).toContainText('€ -12,50');
+    await expect(row).toContainText('-€ 12,50');
 
     const amount = page.getByRole('textbox', { name: 'Bedrag' });
     await amount.fill('1250');
@@ -60,7 +63,7 @@ test('the sidebar collapses to icons and back', async ({ page }) => {
     const toggle = page.locator('[data-sidebar=trigger]');
     await expect(toggle).toHaveAccessibleName('Menu in- of uitklappen');
     await toggle.click();
-    await expect(page.getByRole('link', { name: 'Grootboek' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Overzicht' })).toBeVisible();
     await expect(page.locator('[data-slot=sidebar][data-state=collapsed]')).toHaveCount(1);
     await expectNoAxeViolations(page);
     await toggle.click();
@@ -182,7 +185,7 @@ test('the user menu works with the keyboard', async ({ page }) => {
     const trigger = page.getByRole('button', { name: /Sam de Penningmeester/ });
     await trigger.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menuitem', { name: 'English' })).toBeFocused();
+    await expect(page.getByRole('menuitem', { name: 'Mijn account' })).toBeFocused();
     await expectNoAxeViolations(page);
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
@@ -193,7 +196,7 @@ test('on a phone the navigation opens in a drawer', async ({ page }) => {
     await expect(page.getByRole('link', { name: 'Boekingen' })).toBeHidden();
     const trigger = page.locator('[data-sidebar=trigger]');
     await trigger.click();
-    await expect(page.getByRole('dialog').getByRole('link', { name: 'Grootboek' })).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Overzicht' })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();

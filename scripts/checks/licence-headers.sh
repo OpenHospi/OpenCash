@@ -34,7 +34,7 @@ readonly KINDS='\.(rs|ts|tsx|js|mjs|css|html|sh|ya?ml|toml|md)$|(^|/)(\.editorco
 # moves into CHANGELOG.md), the Code of Conduct (the Contributor Covenant,
 # CC-BY-SA-4.0), the assistant instruction files and the shadcn/ui files
 # its CLI writes.
-readonly SKIPPED='^(docs/specs/|resources/js/components/ui/|resources/js/hooks/use-mobile\.ts$|LICENSES/|LICENSE$|CODE_OF_CONDUCT\.md$|changelog\.d/[^/]+\.(added|changed|deprecated|removed|fixed|security)\.md$|CLAUDE\.md$|AGENTS\.md$|\.claude/|\.agents/|\.idea/)'
+readonly SKIPPED='^(docs/specs/|resources/js/components/ui/|resources/js/hooks/(use-mobile|use-highlighted-code)\.ts$|resources/js/lib/highlighter\.tsx$|LICENSES/|LICENSE$|CODE_OF_CONDUCT\.md$|changelog\.d/[^/]+\.(added|changed|deprecated|removed|fixed|security)\.md$|CLAUDE\.md$|AGENTS\.md$|\.claude/|\.agents/|\.idea/)'
 
 # REUSE-IgnoreStart
 # check_file <path>: prints a defect line for the file, if any.
