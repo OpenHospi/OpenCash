@@ -69,7 +69,7 @@ fn masked(iban: &str) -> Value {
 /// Shows one declaratie: its receipt, lines, status and history, with Goedkeuren and Afwijzen for
 /// the penningmeester while it waits (docs/ARCHITECTURE.md 4.5).
 pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let line = |category: &str, kostenplaats: &str, cents: i64| json!({ "category": category, "kostenplaats": kostenplaats, "cents": cents });
+    let line = |category: &str, kostenplaats: &str, cents: i64| json!({ "category": category, "kostenplaats": numbered(kostenplaats), "cents": cents });
     let step = |status: &str, at: &str, by: &str| json!({ "status": status, "at": at, "by": by });
     let declaratie = match id.as_str() {
         "19" => json!({

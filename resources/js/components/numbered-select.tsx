@@ -27,8 +27,8 @@ interface Props {
     label: string;
     items: Numbered[];
     defaultValue?: string | null;
-    /** The text of the empty choice; without it a choice is required. */
-    none?: string;
+    /** Starts empty and may stay empty, with a clear button; otherwise a choice is required. */
+    optional?: boolean;
     labelClassName?: string;
     labelledBy?: string;
     onValue?: (value: string) => void;
@@ -45,14 +45,13 @@ export function NumberedSelect({
     label,
     items,
     defaultValue,
-    none,
+    optional = false,
     labelClassName,
     labelledBy,
     onValue,
 }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
-    const choices = none === undefined ? items : [{ value: '', number: '', name: none }, ...items];
     const text = (item: Numbered) => (item.number ? `${item.number} ${item.name}` : item.name);
     const numberWidth = { width: `${Math.max(...items.map((item) => item.number.length), 0)}ch` };
 
@@ -62,12 +61,12 @@ export function NumberedSelect({
                 {label}
             </FieldLabel>
             <Combobox
-                items={choices}
+                items={items}
                 name={name}
                 locale={locale}
-                required={none === undefined}
+                required={!optional}
                 modal
-                defaultValue={choices.find((item) => item.value === (defaultValue ?? '')) ?? null}
+                defaultValue={items.find((item) => item.value === defaultValue) ?? null}
                 onValueChange={(item: Numbered | null) => onValue?.(item?.value ?? '')}
                 itemToStringLabel={text}
                 itemToStringValue={(item: Numbered) => item.value}
@@ -83,6 +82,7 @@ export function NumberedSelect({
                     aria-labelledby={labelledBy}
                     placeholder={t.numbered.placeholder}
                     className="w-full"
+                    showClear={optional}
                 />
                 <ComboboxContent>
                     <ComboboxEmpty>{t.numbered.empty}</ComboboxEmpty>

@@ -69,6 +69,7 @@ export default function Home({ boekjaar, view }: { boekjaar: string; view: View 
     );
 }
 
+/** One key figure: a label, its value and a link to what makes it up; `children` stay on one short line under the value. */
 function Figure({
     label,
     value,
@@ -76,7 +77,7 @@ function Figure({
     children,
 }: {
     label: string;
-    value: string;
+    value: ReactNode;
     href?: string;
     children?: ReactNode;
 }) {
@@ -97,8 +98,8 @@ function Figure({
                     </CardAction>
                 )}
                 <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{value}</CardTitle>
+                {children}
             </CardHeader>
-            {children && <CardFooter className="flex-col items-start gap-2 text-sm">{children}</CardFooter>}
         </Card>
     );
 }
@@ -169,17 +170,21 @@ function Body({ view }: { view: View }) {
                         />
                         <Figure
                             label={t.home.budget}
-                            value={money(figures.budget.booked)}
+                            value={
+                                <>
+                                    {money(figures.budget.booked)}{' '}
+                                    <span className="text-sm font-normal text-muted-foreground">
+                                        {t.home.budgetOf(money(figures.budget.total))}
+                                    </span>
+                                </>
+                            }
                             href="/_fixtures/rapporten/kostenplaatsen"
                         >
                             <Progress
                                 value={figures.budget.percent}
                                 aria-label={t.begroting.used(figures.budget.percent)}
-                                className="w-full"
+                                className="col-span-full mt-1 w-full"
                             />
-                            <span className="text-muted-foreground">
-                                {t.home.budgetOf(money(figures.budget.total))}
-                            </span>
                         </Figure>
                     </div>
                     {commissies.length > 0 && (
@@ -227,32 +232,38 @@ function Body({ view }: { view: View }) {
                     )}
                     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                         {todo.length > 0 && (
-                            <section aria-labelledby="todo" className="flex flex-col gap-3">
-                                <h2 id="todo" className="font-medium">
-                                    {t.home.todo}
-                                </h2>
-                                <ItemGroup className="gap-2">
-                                    {todo.map((item) => (
-                                        <Item
-                                            key={item.kind}
-                                            variant="outline"
-                                            size="sm"
-                                            render={<Link href={item.href} />}
-                                        >
-                                            <ItemContent>
-                                                <ItemTitle>{t.home.todoKinds[item.kind](item.count)}</ItemTitle>
-                                            </ItemContent>
-                                            <ItemActions>
-                                                <ChevronRightIcon className="size-4" />
-                                            </ItemActions>
-                                        </Item>
-                                    ))}
-                                </ItemGroup>
-                            </section>
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>
+                                        <h2>{t.home.todo}</h2>
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <ItemGroup className="gap-2">
+                                        {todo.map((item) => (
+                                            <Item
+                                                key={item.kind}
+                                                variant="outline"
+                                                size="sm"
+                                                render={<Link href={item.href} />}
+                                            >
+                                                <ItemContent>
+                                                    <ItemTitle>{t.home.todoKinds[item.kind](item.count)}</ItemTitle>
+                                                </ItemContent>
+                                                <ItemActions>
+                                                    <ChevronRightIcon className="size-4" />
+                                                </ItemActions>
+                                            </Item>
+                                        ))}
+                                    </ItemGroup>
+                                </CardContent>
+                            </Card>
                         )}
                         <Card className={todo.length === 0 ? 'xl:col-span-2' : undefined}>
                             <CardHeader>
-                                <CardTitle id="laatste-boekingen">{t.home.lastEntries}</CardTitle>
+                                <CardTitle id="laatste-boekingen">
+                                    <h2>{t.home.lastEntries}</h2>
+                                </CardTitle>
                                 <CardAction>
                                     <Button
                                         variant="ghost"

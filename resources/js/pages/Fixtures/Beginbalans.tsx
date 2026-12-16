@@ -107,6 +107,7 @@ export default function Beginbalans({
                                                     </Button>
                                                     {canBook && (
                                                         <MakeAssetDialog
+                                                            opening
                                                             line={line}
                                                             kostenplaatsen={kostenplaatsen}
                                                             trigger={

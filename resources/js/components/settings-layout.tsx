@@ -6,7 +6,7 @@ import { Link } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
-import { Page, type Crumb } from '@/components/page';
+import { Page, PageHeader, type Crumb } from '@/components/page';
 import { buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useMessages } from '@/lang';
@@ -18,12 +18,14 @@ interface Props {
     current: string;
     /** The section's own action, next to its title. */
     action?: ReactNode;
+    /** A section with a wide table takes the full width of the content. */
+    wide?: boolean;
     children: ReactNode;
 }
 
 // The settings layout of shadcn/ui's forms example: the sections in a side nav, the current one
 // with its title over a separator. On a phone the nav sits above the content and scrolls sideways.
-export function SettingsLayout({ title, crumbs, sections, current, action, children }: Props) {
+export function SettingsLayout({ title, crumbs, sections, current, action, wide = false, children }: Props) {
     const t = useMessages();
     const section = sections.find((item) => item.href === current);
 
@@ -52,11 +54,8 @@ export function SettingsLayout({ title, crumbs, sections, current, action, child
                         ))}
                     </nav>
                 </aside>
-                <div className="flex min-w-0 flex-1 flex-col gap-6 lg:max-w-2xl">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <h2 className="text-lg font-medium">{section?.label}</h2>
-                        {action}
-                    </div>
+                <div className={cn('flex min-w-0 flex-1 flex-col gap-6', !wide && 'lg:max-w-2xl')}>
+                    <PageHeader level={2} title={section?.label ?? title} actions={action} />
                     <Separator />
                     {children}
                 </div>

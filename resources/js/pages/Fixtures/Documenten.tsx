@@ -7,6 +7,7 @@ import { FileTextIcon, ImageIcon, LinkIcon, NotebookPenIcon, SearchIcon, UploadI
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
+import { RowActions } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -111,25 +112,20 @@ export default function Documenten({
                                     )}
                                 </ItemContent>
                                 {canBook && (
-                                    <ItemActions className="flex-wrap">
-                                        {document.suggestion && (
-                                            <Button variant="outline" size="sm">
-                                                <LinkIcon data-icon="inline-start" />
-                                                {d.link}
-                                            </Button>
-                                        )}
-                                        <Button
-                                            size="sm"
-                                            nativeButton={false}
-                                            render={
-                                                <Link
-                                                    href={`/_fixtures/boekingen/nieuw?soort=uit&document=${document.id}`}
-                                                />
-                                            }
-                                        >
-                                            <NotebookPenIcon data-icon="inline-start" />
-                                            {t.newBooking.fromDocument}
-                                        </Button>
+                                    <ItemActions>
+                                        <RowActions
+                                            name={document.name}
+                                            actions={[
+                                                {
+                                                    label: t.newBooking.fromDocument,
+                                                    icon: NotebookPenIcon,
+                                                    href: `/_fixtures/boekingen/nieuw?soort=uit&document=${document.id}`,
+                                                },
+                                                ...(document.suggestion
+                                                    ? [{ label: d.link, icon: LinkIcon, onSelect: () => undefined }]
+                                                    : []),
+                                            ]}
+                                        />
                                     </ItemActions>
                                 )}
                             </Item>

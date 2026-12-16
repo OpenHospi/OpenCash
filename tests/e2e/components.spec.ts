@@ -24,7 +24,7 @@ test('the frame and the components pass the axe scan', async ({ page }) => {
 test('dates and amounts follow the language', async ({ page }) => {
     const row = page.getByRole('row', { name: /Drukwerk/ });
     await expect(row).toContainText('02-03-2026');
-    await expect(row).toContainText('€ -12,50');
+    await expect(row).toContainText('-€ 12,50');
 
     const amount = page.getByRole('textbox', { name: 'Bedrag' });
     await amount.fill('1250');

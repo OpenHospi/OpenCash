@@ -7,7 +7,7 @@ use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, accounts, kostenplaatsen, render, shell, subkostenplaatsen, writes};
+use super::{Variant, accounts, kostenplaatsen, numbered, render, shell, subkostenplaatsen, writes};
 
 const BOEKJAREN: [&str; 3] = ["2026-2027", "2025-2026", "2024-2025"];
 
@@ -26,17 +26,17 @@ pub struct ListQuery {
 pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let empty = variant.state == "empty";
     let all = json!([
-        { "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "kostenplaats": "Algemeen", "cents": 120000 },
-        { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": "Almanakcommissie", "cents": 25400, "corrects": "2026-0021" },
-        { "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak", "kostenplaats": "Algemeen", "cents": 24500, "reverses": "2026-0021" },
-        { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": "Algemeen", "cents": 312500 },
-        { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": "Algemeen", "cents": 18000 },
-        { "number": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak", "kostenplaats": "Algemeen", "cents": 24500, "correctedBy": "2026-0025" },
-        { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": "Reiscommissie", "cents": 145000 },
-        { "number": "2026-0019", "date": "2026-09-27", "description": "Sponsoring Voorbeeld B.V.", "kostenplaats": "Algemeen", "cents": 50000 },
-        { "number": "2026-0018", "date": "2026-09-25", "description": "Boodschappen borrel", "kostenplaats": "Activiteitencommissie", "cents": 8735 },
+        { "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "kostenplaats": numbered("Algemeen"), "cents": 120000 },
+        { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": numbered("Almanakcommissie"), "cents": 25400, "corrects": "2026-0021" },
+        { "number": "2026-0024", "date": "2026-10-03", "description": "Tegenboeking drukwerk almanak", "kostenplaats": numbered("Algemeen"), "cents": 24500, "reverses": "2026-0021" },
+        { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": numbered("Algemeen"), "cents": 312500 },
+        { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": numbered("Algemeen"), "cents": 18000 },
+        { "number": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak", "kostenplaats": numbered("Algemeen"), "cents": 24500, "correctedBy": "2026-0025" },
+        { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": numbered("Reiscommissie"), "cents": 145000 },
+        { "number": "2026-0019", "date": "2026-09-27", "description": "Sponsoring Voorbeeld B.V.", "kostenplaats": numbered("Algemeen"), "cents": 50000 },
+        { "number": "2026-0018", "date": "2026-09-25", "description": "Boodschappen borrel", "kostenplaats": numbered("Activiteitencommissie"), "cents": 8735 },
         { "number": "2026-0017", "date": "2026-09-22", "description": "Kasopname", "kostenplaats": null, "cents": 2000 },
-        { "number": "2026-0016", "date": "2026-09-20", "description": "Bankkosten september", "kostenplaats": "Algemeen", "cents": 1295 },
+        { "number": "2026-0016", "date": "2026-09-20", "description": "Bankkosten september", "kostenplaats": numbered("Algemeen"), "cents": 1295 },
     ]);
     let search = list.zoek.to_lowercase();
     let entries: Vec<Value> = if empty {
@@ -88,7 +88,7 @@ pub async fn concepts(Query(variant): Query<Variant>) -> laravel::Result<Page> {
 
 /// One line of a posted entry: the account, its kostenplaats, debit and credit.
 fn posted(number: &str, name: &str, kostenplaats: Option<&str>, debit: i64, credit: i64) -> Value {
-    json!({ "number": number, "name": name, "kostenplaats": kostenplaats, "debit": debit, "credit": credit })
+    json!({ "number": number, "name": name, "kostenplaats": kostenplaats.map(numbered), "debit": debit, "credit": credit })
 }
 
 /// Shows one posted entry as a page: who posted it and when, its lines, its document, and the
@@ -411,7 +411,7 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
             saldo += cents;
             let (bij, af) = if cents >= 0 { (cents, 0) } else { (0, -cents) };
             json!({
-                "date": date, "entry": entry, "description": description, "kostenplaats": kostenplaats,
+                "date": date, "entry": entry, "description": description, "kostenplaats": kostenplaats.map(numbered),
                 "in": bij, "out": af, "saldo": saldo, "corrected": corrected, "counter": counter,
             })
         })

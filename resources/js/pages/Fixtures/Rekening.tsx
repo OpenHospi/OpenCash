@@ -83,7 +83,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
             title={`${account.number} ${account.name}`}
             crumbs={[{ label: t.navigation.grootboek, href: '/_fixtures/rapporten/grootboek' }]}
             line={<KindBadge kind={account.kind} />}
-            action={<BoekjaarSelect boekjaren={boekjaren} />}
+            filters={<BoekjaarSelect boekjaren={boekjaren} />}
         >
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 {filter(r.period, 'period', periods)}

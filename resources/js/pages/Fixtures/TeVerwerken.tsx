@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { CircleCheckIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
+import { CircleCheckIcon, NotebookPenIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
 
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
+import { RowActions, rowActionsCell } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from 'cn';
 import { useFormat, useMessages } from '@/lang';
 
 interface BankAccount {
@@ -152,15 +154,18 @@ export default function TeVerwerken({
                                         <span className="text-muted-foreground">{t.teVerwerken.noProposal}</span>
                                     )}
                                 </TableCell>
-                                <TableCell className="text-right">
+                                <TableCell className={cn(rowActionsCell, 'text-right')}>
                                     {canBook && (
-                                        <Button
-                                            size="sm"
-                                            variant={line.proposal ? 'default' : 'outline'}
-                                            aria-label={t.teVerwerken.bookLine(line.counterparty)}
-                                        >
-                                            {t.teVerwerken.book}
-                                        </Button>
+                                        <RowActions
+                                            name={line.counterparty}
+                                            actions={[
+                                                {
+                                                    label: t.teVerwerken.book,
+                                                    icon: NotebookPenIcon,
+                                                    onSelect: () => undefined,
+                                                },
+                                            ]}
+                                        />
                                     )}
                                 </TableCell>
                             </TableRow>

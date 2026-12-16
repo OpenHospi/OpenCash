@@ -17,11 +17,12 @@ type Place = (u32, &'static str, &'static str, bool, bool);
 type Figures = (i64, i64, i64, i64);
 
 /// The kostenplaatsen in number order; the inactive Lustrumcommissie has no budget this year.
-const PLACES: [(Place, Figures); 8] = [
+const PLACES: [(Place, Figures); 9] = [
     (
         (1, "100", "Algemeen", false, true),
-        (1500000, 1700000, 1450000, 1750000),
+        (1500000, 1580000, 1450000, 1630000),
     ),
+    ((9, "110", "Bestuur", false, true), (0, 120000, 0, 120000)),
     ((5, "210", "Borrel", false, true), (20000, 40000, 24000, 56000)),
     ((6, "220", "Bar", false, true), (60000, 50000, 60000, 50000)),
     (
@@ -43,9 +44,74 @@ const PLACES: [(Place, Figures); 8] = [
 /// Onvoorzien: begrote lasten without a kostenplaats, in the Begroting and the Herbegroting.
 const ONVOORZIEN: (i64, i64) = (50000, 30000);
 
+/// The budget versions of the boekjaar: key, name and the date the ALV decided it; the last is current.
+pub(super) const VERSIONS: [(&str, &str, &str); 2] = [
+    ("begroting", "Begroting", "2026-06-10"),
+    ("herbegroting", "Herbegroting", "2027-02-11"),
+];
+
+/// The kostenplaatsen of the settings: number, name, whether it is the fixed Algemeen, active, a
+/// commissie, and used by booking lines.
+pub(super) fn places() -> Vec<Value> {
+    PLACES
+        .iter()
+        .map(|&((id, number, name, commissie, active), _)| {
+            let used = SPLIT.iter().any(|split| split.0 == id);
+            json!({ "id": id, "number": number, "name": name, "fixed": id == 1, "active": active, "commissie": commissie, "used": used })
+        })
+        .collect()
+}
+
+/// The kostenplaatsen with the begrote baten, lasten and saldo of one budget version, and its
+/// Onvoorzien.
+pub(super) fn budget_rows(version: &str) -> (Vec<Value>, i64) {
+    let herbegroting = version == "herbegroting";
+    let rows = PLACES
+        .iter()
+        .map(|&((id, number, name, ..), figures)| {
+            let (baten, lasten) = if herbegroting { (figures.2, figures.3) } else { (figures.0, figures.1) };
+            json!({ "id": id, "number": number, "name": name, "baten": baten, "lasten": lasten, "saldo": baten - lasten })
+        })
+        .collect();
+    (rows, if herbegroting { ONVOORZIEN.1 } else { ONVOORZIEN.0 })
+}
+
+/// The next free kostenplaats number in the hundred that starts at `from`: the first free ten, else
+/// the first free number; none when the hundred is full.
+// NOTE: no specification governs this: our own design, so the user never has to pick a number.
+fn next_free(from: u32) -> Option<u32> {
+    let taken = |number: u32| PLACES.iter().any(|(place, _)| place.1.parse() == Ok(number));
+    (from + 10..from + 100)
+        .step_by(10)
+        .chain(from + 1..from + 100)
+        .find(|&number| !taken(number))
+}
+
+/// The groups with the number a new kostenplaats in each gets, and the next free ten after the
+/// highest number for a vereniging without groups.
+pub(super) fn numbering() -> (Vec<Value>, u32) {
+    let groups = GROUPS
+        .iter()
+        .map(|&(from, name)| {
+            let next = from
+                .parse()
+                .ok()
+                .and_then(next_free)
+                .map(|number| format!("{number:03}"));
+            json!({ "from": from, "name": name, "next": next })
+        })
+        .collect();
+    let highest = PLACES
+        .iter()
+        .filter_map(|(place, _)| place.1.parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
+    (groups, (highest / 10 + 1) * 10)
+}
+
 /// The groups of kostenplaatsen, one name per range of a hundred.
 pub(super) const GROUPS: [(&str, &str); 5] = [
-    ("100", "Bestuurskosten"),
+    ("100", "Algemeen"),
     ("200", "Overige activiteiten"),
     ("300", "Commissies"),
     ("400", "Vaste lasten"),
@@ -53,8 +119,9 @@ pub(super) const GROUPS: [(&str, &str); 5] = [
 ];
 
 /// Kostenplaats, subkostenplaats (none: zonder subkostenplaats), baten and lasten, in cents.
-const SPLIT: [(u32, Option<&str>, i64, i64); 12] = [
-    (1, None, 1250000, 1462350),
+const SPLIT: [(u32, Option<&str>, i64, i64); 13] = [
+    (1, None, 1250000, 1377350),
+    (9, None, 0, 85000),
     (2, None, 15000, 113000),
     (3, Some("Gala"), 87500, 140000),
     (3, Some("Introweek"), 0, 35240),
@@ -304,7 +371,7 @@ pub fn report(variant: &Variant, version: &str) -> Value {
     };
     let mut sum: Figures = (0, 0, 0, 0);
     let (mut baten, mut lasten) = (0, 0);
-    let mut groups: Vec<Value> = GROUPS
+    let groups: Vec<Value> = GROUPS
         .iter()
         .map(|&(from, name)| {
             let rows: Vec<Value> = PLACES
@@ -330,24 +397,16 @@ pub fn report(variant: &Variant, version: &str) -> Value {
                 .collect();
             json!({ "number": from, "name": name, "rows": rows })
         })
+        .filter(|group| group["rows"].as_array().is_some_and(|rows| !rows.is_empty()))
         .collect();
     let onvoorzien = (0, ONVOORZIEN.0, 0, ONVOORZIEN.1);
     sum = (sum.0, sum.1 + onvoorzien.1, sum.2, sum.3 + onvoorzien.3);
-    let mut row = budget_row(versions, onvoorzien, 0, 0);
-    row["number"] = Value::Null;
-    row["kostenplaats"] = Value::Null;
-    row["onvoorzien"] = json!(true);
-    row["active"] = json!(true);
-    row["href"] = Value::Null;
-    row["subkostenplaatsen"] = Value::Null;
-    if let Some(Value::Array(rows)) = groups.last_mut().map(|group| &mut group["rows"]) {
-        rows.push(row);
-    }
     json!({
         "version": versions.join("-"),
         "versions": versions,
         "total": budget_row(versions, sum, baten, lasten),
         "groups": groups,
+        "onvoorzien": budget_row(versions, onvoorzien, 0, 0),
         "reserveringen": [
             { "kind": "toevoeging", "reserve": "Bestemmingsreserve lustrum", "budgets": { "begroting": 150000, "herbegroting": 150000 }, "booked": 0 },
             { "kind": "onttrekking", "reserve": "Reserve nieuwe tap", "budgets": { "begroting": 0, "herbegroting": 250000 }, "booked": 0 },

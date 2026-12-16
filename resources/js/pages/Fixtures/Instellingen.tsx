@@ -5,16 +5,20 @@ import {
     CheckIcon,
     CopyIcon,
     DownloadIcon,
+    FileTextIcon,
+    HashIcon,
     InfoIcon,
+    KeyRoundIcon,
     LockIcon,
-    MoreHorizontalIcon,
     PencilIcon,
     PlusIcon,
     Trash2Icon,
     TriangleAlertIcon,
+    UserCogIcon,
     UserPlusIcon,
+    UserXIcon,
 } from 'lucide-react';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { createContext, Fragment, useContext, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { type AccountKind, KindBadge } from '@/components/account-link';
@@ -23,6 +27,7 @@ import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { DatePicker } from '@/components/DatePicker';
 import { AmountInput } from '@/components/AmountInput';
 import { FormDialog } from '@/components/form-dialog';
+import { RowActions, rowActionsCell } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import {
     AlertDialog,
@@ -37,12 +42,6 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Field, FieldContent, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -65,6 +64,7 @@ type Props = { canEdit: boolean } & (
     | { section: 'vereniging'; data: VerenigingData }
     | { section: 'gebruikers'; data: LedenData }
     | { section: 'kostenplaatsen'; data: KostenplaatsenData }
+    | { section: 'begroting'; data: BegrotingData }
     | { section: 'rekeningschema'; data: RekeningschemaData }
     | { section: 'boekjaren'; data: BoekjarenData }
     | { section: 'rekeningen'; data: BankData }
@@ -97,7 +97,7 @@ export default function Instellingen(props: Props) {
     const t = useMessages();
     const sections = t.settings.vereniging.sections;
     const href = (key: Section) => `/_fixtures/instellingen/${key}`;
-    const { body, action } = sectionBody(props);
+    const { body, action, wide } = sectionBody(props);
 
     return (
         <SettingsLayout
@@ -105,6 +105,7 @@ export default function Instellingen(props: Props) {
             sections={(Object.keys(sections) as Section[]).map((key) => ({ href: href(key), label: sections[key] }))}
             current={href(props.section)}
             action={props.canEdit && action}
+            wide={wide}
         >
             <Editable value={props.canEdit}>
                 <fieldset disabled={!props.canEdit} className="contents">
@@ -115,14 +116,19 @@ export default function Instellingen(props: Props) {
     );
 }
 
-function sectionBody(props: Props): { body: ReactNode; action?: ReactNode } {
+function sectionBody(props: Props): { body: ReactNode; action?: ReactNode; wide?: boolean } {
     switch (props.section) {
         case 'vereniging':
             return { body: <Vereniging {...props.data} /> };
         case 'gebruikers':
             return { body: <Leden {...props.data} />, action: <Invite /> };
         case 'kostenplaatsen':
-            return { body: <Kostenplaatsen {...props.data} />, action: props.data.canManage && <AddKostenplaats /> };
+            return {
+                body: <Kostenplaatsen {...props.data} />,
+                action: props.data.canManage && <AddKostenplaats groups={props.data.groups} next={props.data.next} />,
+            };
+        case 'begroting':
+            return { body: <Begroting {...props.data} />, wide: true };
         case 'rekeningschema':
             return { body: <Rekeningschema {...props.data} />, action: <AddAccount {...props.data} /> };
         case 'boekjaren':
@@ -274,24 +280,19 @@ function Leden({ people }: LedenData) {
                                     <span className="text-muted-foreground">—</span>
                                 )}
                             </TableCell>
-                            <TableCell className="w-10">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger
-                                        render={
-                                            <Button
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                aria-label={t.common.actionsFor(person.name)}
-                                            />
-                                        }
-                                    >
-                                        <MoreHorizontalIcon />
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-44">
-                                        <DropdownMenuItem>{t.leden.changeRole}</DropdownMenuItem>
-                                        <DropdownMenuItem variant="destructive">{t.common.remove}</DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                            <TableCell className={rowActionsCell}>
+                                <RowActions
+                                    name={person.name}
+                                    actions={[
+                                        { label: t.leden.changeRole, icon: UserCogIcon, onSelect: () => undefined },
+                                        {
+                                            label: t.common.remove,
+                                            icon: Trash2Icon,
+                                            destructive: true,
+                                            onSelect: () => undefined,
+                                        },
+                                    ]}
+                                />
                             </TableCell>
                         </TableRow>
                     ))}
@@ -768,23 +769,20 @@ function Inloggen({ issuer, domains, securityKey }: InloggenData) {
 }
 
 interface KostenplaatsenData {
-    boekjaar: string;
     kostenplaatsen: {
         id: number;
         number: string;
         name: string;
         fixed?: boolean;
         active: boolean;
+        /** Booking lines use it, so it cannot be deleted. */
+        used: boolean;
         commissie: boolean;
-        /** The Begroting of the boekjaar: begrote baten and lasten, and the saldo the server computed. */
-        baten: number;
-        lasten: number;
-        saldo: number;
     }[];
-    /** The begrote lasten for Onvoorzien, which belong to no kostenplaats. */
-    onvoorzien: number;
-    /** One name per range of a hundred kostenplaats numbers; `from` is its first number. */
-    groups: { from: string; name: string }[];
+    /** One name per range of a hundred kostenplaats numbers; `from` is its first number, `next` the number a new one gets. */
+    groups: { from: string; name: string; next: string | null }[];
+    /** The number a new kostenplaats gets while the vereniging has no groups. */
+    next: string;
     /** Only the penningmeester manages the kostenplaatsen and their subkostenplaatsen. */
     canManage: boolean;
     subkostenplaatsen: {
@@ -794,48 +792,120 @@ interface KostenplaatsenData {
     };
 }
 
+interface BegrotingData {
+    boekjaar: string;
+    /** The begrote baten and lasten per kostenplaats in the version shown, and the saldo the server computed. */
+    kostenplaatsen: { id: number; number: string; name: string; baten: number; lasten: number; saldo: number }[];
+    /** The begrote lasten for Onvoorzien, which belong to no kostenplaats. */
+    onvoorzien: number;
+    /** The budget version shown, its siblings dated by their ALV, and whether this one may change. */
+    version: string;
+    versions: { key: string; name: string; decided: string; current: boolean }[];
+    editable: boolean;
+}
+
 type Shown = keyof Messages['kostenplaatsen']['shown'];
 
 /** Places a kostenplaats or subkostenplaats under the chosen filter. */
 const visible = (shown: Shown, active: boolean) => shown === 'all' || (shown === 'active') === active;
 
-/** Its number, editable for the penningmeester, laid out like an account number. */
-function NumberCell({ value, label, canManage }: { value: string; label: string; canManage: boolean }) {
-    return canManage ? (
-        <Input
-            defaultValue={value}
-            aria-label={label}
-            inputMode="numeric"
-            maxLength={3}
-            pattern="[0-9]{3}"
-            required
-            className="w-16 tabular-nums"
+/**
+ * The ⋯ menu of a kostenplaats or subkostenplaats: rename, renumber, switch on or off, and delete
+ * while no booking line uses it.
+ */
+function PlaceActions({
+    id,
+    name,
+    number,
+    prefix,
+    digits,
+    active,
+    commissie,
+    fixed = false,
+    inUse,
+    renameTitle,
+}: {
+    id: string;
+    name: string;
+    number: string;
+    prefix?: string;
+    digits: number;
+    active: boolean;
+    /** Only a kostenplaats can be a commissie. */
+    commissie?: boolean;
+    fixed?: boolean;
+    inUse?: string;
+    renameTitle: string;
+}) {
+    const t = useMessages();
+    const k = t.kostenplaatsen;
+    const [on, setOn] = useState(active);
+    const [isCommissie, setCommissie] = useState(commissie === true);
+
+    return (
+        <RowActions
+            name={name}
+            actions={[
+                {
+                    label: t.common.rename,
+                    icon: PencilIcon,
+                    disabled: fixed,
+                    dialog: (dialog) => (
+                        <FormDialog {...dialog} title={renameTitle} submit={t.common.save}>
+                            <Field>
+                                <FieldLabel htmlFor={`${id}-name`}>{t.common.name}</FieldLabel>
+                                <Input id={`${id}-name`} name="name" defaultValue={name} required />
+                            </Field>
+                        </FormDialog>
+                    ),
+                },
+                {
+                    label: k.renumber,
+                    icon: HashIcon,
+                    dialog: (dialog) => (
+                        <FormDialog {...dialog} title={k.renumberOf(name)} submit={t.common.save}>
+                            <Field>
+                                <FieldLabel htmlFor={`${id}-number`}>{k.number}</FieldLabel>
+                                <InputGroup className="w-28">
+                                    {prefix && (
+                                        <InputGroupAddon className="pr-0 tabular-nums">{prefix}</InputGroupAddon>
+                                    )}
+                                    <InputGroupInput
+                                        id={`${id}-number`}
+                                        name="number"
+                                        defaultValue={number}
+                                        inputMode="numeric"
+                                        maxLength={digits}
+                                        pattern={`[0-9]{${digits}}`}
+                                        required
+                                        className="tabular-nums"
+                                    />
+                                </InputGroup>
+                            </Field>
+                        </FormDialog>
+                    ),
+                },
+                ...(commissie === undefined
+                    ? []
+                    : [{ label: k.commissie, checked: isCommissie, onCheckedChange: setCommissie }]),
+                { label: k.active, checked: on, onCheckedChange: setOn, disabled: fixed },
+                {
+                    label: t.common.remove,
+                    icon: Trash2Icon,
+                    destructive: true,
+                    disabled: fixed || inUse !== undefined,
+                    hint: inUse,
+                    onSelect: () => undefined,
+                },
+            ]}
         />
-    ) : (
-        <span className="text-muted-foreground tabular-nums">{value}</span>
     );
 }
 
-function Kostenplaatsen({
-    boekjaar,
-    kostenplaatsen,
-    onvoorzien,
-    groups,
-    canManage,
-    subkostenplaatsen,
-}: KostenplaatsenData) {
+function Kostenplaatsen({ kostenplaatsen, groups, canManage, subkostenplaatsen }: KostenplaatsenData) {
     const t = useMessages();
     const k = t.kostenplaatsen;
-    const b = t.begroting;
-    const { money } = useFormat();
-    const [renaming, setRenaming] = useState<string | null>(null);
     const [shown, setShown] = useState<Shown>('all');
-    const amount = (name: string, label: string, cents: number) =>
-        canManage ? (
-            <AmountInput name={name} label={label} labelClassName="sr-only" defaultCents={cents} required />
-        ) : (
-            money(cents)
-        );
     const shownItems = (Object.keys(k.shown) as Shown[]).map((value) => ({ value, label: k.shown[value] }));
 
     return (
@@ -866,37 +936,15 @@ function Kostenplaatsen({
                     <TableCaption className="sr-only">{k.caption}</TableCaption>
                     <TableHeader className="bg-muted">
                         <TableRow>
-                            <TableHead rowSpan={2} scope="col" className="w-20">
+                            <TableHead scope="col" className="w-20">
                                 {k.number}
                             </TableHead>
-                            <TableHead rowSpan={2} scope="col">
-                                {t.common.name}
-                            </TableHead>
-                            <TableHead colSpan={3} scope="colgroup" className="text-center">
-                                {b.form(boekjaar)}
-                            </TableHead>
-                            <TableHead rowSpan={2} scope="col" className="w-16">
-                                {k.commissie}
-                            </TableHead>
-                            <TableHead rowSpan={2} scope="col" className="w-16">
-                                {k.active}
-                            </TableHead>
+                            <TableHead scope="col">{t.common.name}</TableHead>
                             {canManage && (
-                                <TableHead rowSpan={2} scope="col" className="w-12">
+                                <TableHead scope="col" className="w-12">
                                     <span className="sr-only">{t.common.actions}</span>
                                 </TableHead>
                             )}
-                        </TableRow>
-                        <TableRow>
-                            <TableHead scope="col" className="w-36 text-right">
-                                {b.begroteBaten}
-                            </TableHead>
-                            <TableHead scope="col" className="w-36 text-right">
-                                {b.begroteLasten}
-                            </TableHead>
-                            <TableHead scope="col" className="text-right">
-                                {b.saldo}
-                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -904,15 +952,11 @@ function Kostenplaatsen({
                             .filter((kostenplaats) => visible(shown, kostenplaats.active))
                             .map((kostenplaats) => (
                                 <TableRow key={kostenplaats.id}>
-                                    <TableCell>
-                                        <NumberCell
-                                            value={kostenplaats.number}
-                                            label={k.numberFor(kostenplaats.name)}
-                                            canManage={canManage}
-                                        />
+                                    <TableCell className="text-muted-foreground tabular-nums">
+                                        {kostenplaats.number}
                                     </TableCell>
-                                    <TableHead scope="row" className="font-normal whitespace-normal">
-                                        <span className="flex flex-wrap items-center gap-2">
+                                    <TableHead scope="row" className="font-normal">
+                                        <span className="flex items-center gap-2">
                                             {kostenplaats.name}
                                             {kostenplaats.commissie && <Badge variant="secondary">{k.commissie}</Badge>}
                                             {!kostenplaats.active && <Badge variant="outline">{k.inactive}</Badge>}
@@ -935,97 +979,26 @@ function Kostenplaatsen({
                                             )}
                                         </span>
                                     </TableHead>
-                                    <TableCell className="text-right tabular-nums">
-                                        {amount(
-                                            `baten[${kostenplaats.id}]`,
-                                            b.batenFor(kostenplaats.name),
-                                            kostenplaats.baten,
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {amount(
-                                            `lasten[${kostenplaats.id}]`,
-                                            b.lastenFor(kostenplaats.name),
-                                            kostenplaats.lasten,
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {money(kostenplaats.saldo)}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Switch
-                                            defaultChecked={kostenplaats.commissie}
-                                            disabled={!canManage}
-                                            aria-label={k.commissieFor(kostenplaats.name)}
-                                        />
-                                    </TableCell>
-                                    <TableCell>
-                                        <Switch
-                                            defaultChecked={kostenplaats.active}
-                                            disabled={kostenplaats.fixed || !canManage}
-                                            aria-label={k.activeFor(kostenplaats.name)}
-                                        />
-                                    </TableCell>
                                     {canManage && (
-                                        <TableCell>
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger
-                                                    render={
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            aria-label={t.common.actionsFor(kostenplaats.name)}
-                                                        />
-                                                    }
-                                                >
-                                                    <MoreHorizontalIcon />
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem
-                                                        disabled={kostenplaats.fixed}
-                                                        onClick={() => setRenaming(kostenplaats.name)}
-                                                    >
-                                                        {t.common.rename}
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
+                                        <TableCell className={rowActionsCell}>
+                                            <PlaceActions
+                                                id={`kostenplaats-${kostenplaats.id}`}
+                                                name={kostenplaats.name}
+                                                number={kostenplaats.number}
+                                                digits={3}
+                                                active={kostenplaats.active}
+                                                commissie={kostenplaats.commissie}
+                                                fixed={kostenplaats.fixed === true}
+                                                inUse={kostenplaats.used ? k.inUse : undefined}
+                                                renameTitle={k.renameTitle}
+                                            />
                                         </TableCell>
                                     )}
                                 </TableRow>
                             ))}
-                        <TableRow>
-                            <TableCell />
-                            <TableHead scope="row" className="font-normal">
-                                {b.onvoorzien}
-                            </TableHead>
-                            <TableCell />
-                            <TableCell className="text-right tabular-nums">
-                                {amount('onvoorzien', b.lastenFor(b.onvoorzien), onvoorzien)}
-                            </TableCell>
-                            <TableCell />
-                            <TableCell />
-                            <TableCell />
-                            {canManage && <TableCell />}
-                        </TableRow>
                     </TableBody>
                 </Table>
-                <FormDialog
-                    open={renaming !== null}
-                    onOpenChange={(open) => !open && setRenaming(null)}
-                    title={k.renameTitle}
-                    submit={t.common.save}
-                >
-                    <Field>
-                        <FieldLabel htmlFor="kostenplaats-name">{t.common.name}</FieldLabel>
-                        <Input id="kostenplaats-name" defaultValue={renaming ?? ''} required />
-                    </Field>
-                </FormDialog>
             </div>
-            {canManage && (
-                <Button type="submit" className="self-start">
-                    {t.common.save}
-                </Button>
-            )}
             <Groups groups={groups} canManage={canManage} />
             <Subkostenplaatsen
                 {...subkostenplaatsen}
@@ -1034,6 +1007,144 @@ function Kostenplaatsen({
                 kostenplaatsen={kostenplaatsen.map(({ number, name }) => ({ number, name }))}
             />
         </form>
+    );
+}
+
+/** The budget per kostenplaats in one version, editable while it is the current one. */
+function Begroting({ boekjaar, kostenplaatsen, onvoorzien, version, versions, editable }: BegrotingData) {
+    const t = useMessages();
+    const b = t.begroting;
+    const { money } = useFormat();
+    const canManage = useContext(Editable);
+    const amount = (name: string, label: string, cents: number) =>
+        editable ? (
+            <AmountInput name={name} label={label} labelClassName="sr-only" defaultCents={cents} required />
+        ) : (
+            money(cents)
+        );
+
+    return (
+        <form onSubmit={(event) => event.preventDefault()} className="flex flex-col gap-6">
+            <BudgetVersions version={version} versions={versions} canManage={canManage} />
+            <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                    <TableCaption className="sr-only">{b.form(boekjaar)}</TableCaption>
+                    <TableHeader className="bg-muted">
+                        <TableRow>
+                            <TableHead scope="col">{t.common.kostenplaats}</TableHead>
+                            <TableHead scope="col" className="w-44 text-right">
+                                {b.begroteBaten}
+                            </TableHead>
+                            <TableHead scope="col" className="w-44 text-right">
+                                {b.begroteLasten}
+                            </TableHead>
+                            <TableHead scope="col" className="w-36 text-right">
+                                {b.saldo}
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {kostenplaatsen.map((kostenplaats) => (
+                            <TableRow key={kostenplaats.id}>
+                                <TableHead scope="row" className="font-normal">
+                                    <span className="text-muted-foreground tabular-nums">{kostenplaats.number}</span>{' '}
+                                    {kostenplaats.name}
+                                </TableHead>
+                                <TableCell className="text-right tabular-nums">
+                                    {amount(
+                                        `baten[${kostenplaats.id}]`,
+                                        b.batenFor(kostenplaats.name),
+                                        kostenplaats.baten,
+                                    )}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                    {amount(
+                                        `lasten[${kostenplaats.id}]`,
+                                        b.lastenFor(kostenplaats.name),
+                                        kostenplaats.lasten,
+                                    )}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">{money(kostenplaats.saldo)}</TableCell>
+                            </TableRow>
+                        ))}
+                        <TableRow>
+                            <TableHead scope="row" className="font-normal">
+                                {b.onvoorzien}
+                            </TableHead>
+                            <TableCell />
+                            <TableCell className="text-right tabular-nums">
+                                {amount('onvoorzien', b.lastenFor(b.onvoorzien), onvoorzien)}
+                            </TableCell>
+                            <TableCell />
+                        </TableRow>
+                    </TableBody>
+                </Table>
+            </div>
+            {editable && (
+                <Button type="submit" className="self-start">
+                    {t.common.save}
+                </Button>
+            )}
+        </form>
+    );
+}
+
+/** Picks the budget version shown; the penningmeester starts a new one, dated by its ALV. */
+function BudgetVersions({
+    version,
+    versions,
+    canManage,
+}: Pick<BegrotingData, 'version' | 'versions'> & { canManage: boolean }) {
+    const t = useMessages();
+    const b = t.begroting;
+    const { date } = useFormat();
+    const items = versions.map((v) => ({ value: v.key, label: b.versionOf(v.name, date(v.decided)) }));
+
+    return (
+        <div className="flex flex-wrap items-end gap-2">
+            <Field orientation="horizontal" className="w-auto">
+                <FieldLabel htmlFor="budget-version" className="flex-none">
+                    {b.version}
+                </FieldLabel>
+                <Select
+                    items={items}
+                    value={version}
+                    onValueChange={(value: string | null) =>
+                        value && router.reload({ data: { versie: value }, only: ['data'] })
+                    }
+                >
+                    <SelectTrigger id="budget-version" className="w-72">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {items.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </Field>
+            {canManage && (
+                <FormDialog
+                    trigger={
+                        <Button type="button" variant="outline">
+                            <PlusIcon data-icon="inline-start" />
+                            {b.newVersion}
+                        </Button>
+                    }
+                    title={b.newVersion}
+                    line={b.newVersionLine}
+                    submit={t.common.save}
+                >
+                    <Field>
+                        <FieldLabel htmlFor="version-name">{t.common.name}</FieldLabel>
+                        <Input id="version-name" name="name" required />
+                    </Field>
+                    <DatePicker name="decided" label={b.decidedOn} />
+                </FormDialog>
+            )}
+        </div>
     );
 }
 
@@ -1102,7 +1213,6 @@ function Subkostenplaatsen({
     const a = t.subkostenplaatsen;
     const k = t.kostenplaatsen;
     const [enabled, setEnabled] = useState(on);
-    const [renaming, setRenaming] = useState<string | null>(null);
     const names = new Map(kostenplaatsen.map(({ number, name }) => [number, name]));
 
     return (
@@ -1130,11 +1240,8 @@ function Subkostenplaatsen({
                                 </TableHead>
                                 <TableHead scope="col">{a.label}</TableHead>
                                 <TableHead scope="col">{t.common.kostenplaats}</TableHead>
-                                <TableHead scope="col" className="w-16">
-                                    {k.active}
-                                </TableHead>
                                 {canManage && (
-                                    <TableHead scope="col" className="w-24">
+                                    <TableHead scope="col" className="w-12">
                                         <span className="sr-only">{t.common.actions}</span>
                                     </TableHead>
                                 )}
@@ -1146,26 +1253,9 @@ function Subkostenplaatsen({
                                 .map((sub) => (
                                     <TableRow key={sub.id}>
                                         <TableCell>
-                                            {canManage ? (
-                                                <InputGroup className="w-24">
-                                                    <InputGroupAddon className="pr-0 tabular-nums">
-                                                        {sub.kostenplaats}.
-                                                    </InputGroupAddon>
-                                                    <InputGroupInput
-                                                        defaultValue={sub.number}
-                                                        aria-label={k.numberFor(sub.name)}
-                                                        inputMode="numeric"
-                                                        maxLength={2}
-                                                        pattern="[0-9]{2}"
-                                                        required
-                                                        className="tabular-nums"
-                                                    />
-                                                </InputGroup>
-                                            ) : (
-                                                <span className="text-muted-foreground tabular-nums">
-                                                    {sub.kostenplaats}.{sub.number}
-                                                </span>
-                                            )}
+                                            <span className="text-muted-foreground tabular-nums">
+                                                {sub.kostenplaats}.{sub.number}
+                                            </span>
                                         </TableCell>
                                         <TableHead scope="row" className="font-normal whitespace-normal">
                                             <span className="flex flex-wrap items-center gap-2">
@@ -1179,76 +1269,41 @@ function Subkostenplaatsen({
                                             </span>{' '}
                                             {names.get(sub.kostenplaats)}
                                         </TableCell>
-                                        <TableCell>
-                                            <Switch
-                                                defaultChecked={sub.active}
-                                                disabled={!canManage}
-                                                aria-label={k.activeFor(sub.name)}
-                                            />
-                                        </TableCell>
                                         {canManage && (
-                                            <TableCell>
-                                                <div className="flex justify-end gap-1">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        aria-label={`${sub.name}: ${t.common.rename}`}
-                                                        onClick={() => setRenaming(sub.name)}
-                                                    >
-                                                        <PencilIcon />
-                                                    </Button>
-                                                    {sub.used ? (
-                                                        <Tooltip>
-                                                            <TooltipTrigger
-                                                                render={
-                                                                    <Button
-                                                                        variant="destructive"
-                                                                        size="icon-sm"
-                                                                        disabled
-                                                                        focusableWhenDisabled
-                                                                        aria-label={t.common.removeNamed(sub.name)}
-                                                                    />
-                                                                }
-                                                            >
-                                                                <Trash2Icon />
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>{a.inUse}</TooltipContent>
-                                                        </Tooltip>
-                                                    ) : (
-                                                        <Button
-                                                            variant="destructive"
-                                                            size="icon-sm"
-                                                            aria-label={t.common.removeNamed(sub.name)}
-                                                        >
-                                                            <Trash2Icon />
-                                                        </Button>
-                                                    )}
-                                                </div>
+                                            <TableCell className={rowActionsCell}>
+                                                <PlaceActions
+                                                    id={`subkostenplaats-${sub.id}`}
+                                                    name={sub.name}
+                                                    number={sub.number}
+                                                    prefix={`${sub.kostenplaats}.`}
+                                                    digits={2}
+                                                    active={sub.active}
+                                                    inUse={sub.used ? a.inUse : undefined}
+                                                    renameTitle={a.renameTitle}
+                                                />
                                             </TableCell>
                                         )}
                                     </TableRow>
                                 ))}
                         </TableBody>
                     </Table>
-                    <FormDialog
-                        open={renaming !== null}
-                        onOpenChange={(open) => !open && setRenaming(null)}
-                        title={a.renameTitle}
-                        submit={t.common.save}
-                    >
-                        <Field>
-                            <FieldLabel htmlFor="subkostenplaats-name">{t.common.name}</FieldLabel>
-                            <Input id="subkostenplaats-name" defaultValue={renaming ?? ''} required />
-                        </Field>
-                    </FormDialog>
                 </div>
             )}
         </section>
     );
 }
 
-function AddKostenplaats() {
+/**
+ * Adds a kostenplaats by name and group; the number comes filled in as the next free one in the
+ * group, and may be changed.
+ */
+function AddKostenplaats({ groups, next }: Pick<KostenplaatsenData, 'groups' | 'next'>) {
     const t = useMessages();
+    const open = groups.filter((group) => group.next !== null);
+    const [group, setGroup] = useState(open[0]?.from ?? '');
+    const [number, setNumber] = useState(open[0]?.next ?? next);
+    const items = open.map((item) => ({ value: item.from, label: `${item.from} ${item.name}` }));
+
     return (
         <FormDialog
             trigger={
@@ -1261,9 +1316,42 @@ function AddKostenplaats() {
             submit={t.common.save}
         >
             <Field>
+                <FieldLabel htmlFor="new-kostenplaats">{t.common.name}</FieldLabel>
+                <Input id="new-kostenplaats" name="name" required />
+            </Field>
+            {items.length > 0 && (
+                <Field>
+                    <FieldLabel htmlFor="new-kostenplaats-group">{t.kostenplaatsen.group}</FieldLabel>
+                    <Select
+                        name="group"
+                        items={items}
+                        value={group}
+                        onValueChange={(value: string | null) => {
+                            if (value === null) return;
+                            setGroup(value);
+                            setNumber(open.find((item) => item.from === value)?.next ?? next);
+                        }}
+                    >
+                        <SelectTrigger id="new-kostenplaats-group" className="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {items.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </Field>
+            )}
+            <Field>
                 <FieldLabel htmlFor="new-kostenplaats-number">{t.kostenplaatsen.number}</FieldLabel>
                 <Input
                     id="new-kostenplaats-number"
+                    name="number"
+                    value={number}
+                    onChange={(event) => setNumber(event.target.value)}
                     inputMode="numeric"
                     maxLength={3}
                     pattern="[0-9]{3}"
@@ -1271,14 +1359,11 @@ function AddKostenplaats() {
                     className="w-20 tabular-nums"
                 />
             </Field>
-            <Field>
-                <FieldLabel htmlFor="new-kostenplaats">{t.common.name}</FieldLabel>
-                <Input id="new-kostenplaats" required />
-            </Field>
         </FormDialog>
     );
 }
 
+/** Adds a subkostenplaats by name under a kostenplaats; it gets the next free number there. */
 function AddSubkostenplaats({ kostenplaatsen }: { kostenplaatsen: { number: string; name: string }[] }) {
     const t = useMessages();
     const items = kostenplaatsen.map(({ number, name }) => ({ value: number, label: `${number} ${name}` }));
@@ -1307,17 +1392,6 @@ function AddSubkostenplaats({ kostenplaatsen }: { kostenplaatsen: { number: stri
                         ))}
                     </SelectContent>
                 </Select>
-            </Field>
-            <Field>
-                <FieldLabel htmlFor="new-subkostenplaats-number">{t.kostenplaatsen.number}</FieldLabel>
-                <Input
-                    id="new-subkostenplaats-number"
-                    inputMode="numeric"
-                    maxLength={2}
-                    pattern="[0-9]{2}"
-                    required
-                    className="w-16 tabular-nums"
-                />
             </Field>
             <Field>
                 <FieldLabel htmlFor="new-subkostenplaats">{t.common.name}</FieldLabel>
@@ -1369,12 +1443,18 @@ function Koppelingen({ congressus, mollie }: KoppelingenData) {
                                             </ItemDescription>
                                         </ItemContent>
                                         <ItemActions>
-                                            <Button type="button" variant="outline" size="sm">
-                                                {x.replace}
-                                            </Button>
-                                            <Button type="button" variant="ghost" size="sm">
-                                                {x.removeKey}
-                                            </Button>
+                                            <RowActions
+                                                name={x.apiKey}
+                                                actions={[
+                                                    { label: x.replace, icon: KeyRoundIcon, onSelect: () => undefined },
+                                                    {
+                                                        label: x.removeKey,
+                                                        icon: Trash2Icon,
+                                                        destructive: true,
+                                                        onSelect: () => undefined,
+                                                    },
+                                                ]}
+                                            />
                                         </ItemActions>
                                     </Item>
                                 ) : (
@@ -1481,9 +1561,10 @@ function Bestuur({ periods, checks }: BestuurData) {
                             </ItemContent>
                             {!period.current && (
                                 <ItemActions>
-                                    <Button variant="outline" size="sm">
-                                        {b.handover}
-                                    </Button>
+                                    <RowActions
+                                        name={period.name}
+                                        actions={[{ label: b.handover, icon: FileTextIcon, onSelect: () => undefined }]}
+                                    />
                                 </ItemActions>
                             )}
                         </Item>
@@ -1524,9 +1605,17 @@ function Bestuur({ periods, checks }: BestuurData) {
                             </ItemDescription>
                         </ItemContent>
                         <ItemActions>
-                            <Button variant="outline" size="sm">
-                                {b.revoke}
-                            </Button>
+                            <RowActions
+                                name={`${b.oldBoard}: ${former.name}`}
+                                actions={[
+                                    {
+                                        label: b.revoke,
+                                        icon: UserXIcon,
+                                        destructive: true,
+                                        onSelect: () => undefined,
+                                    },
+                                ]}
+                            />
                         </ItemActions>
                     </Item>
                 </section>

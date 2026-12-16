@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: AGPL-3.0-only AND MIT
 
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +23,8 @@ interface Props {
     trigger?: ReactElement;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
+    /** Where the focus goes on close when the dialog was opened from a menu that is gone. */
+    finalFocus?: RefObject<HTMLElement | null>;
     title: string;
     line?: string;
     submit: string;
@@ -32,13 +34,23 @@ interface Props {
 }
 
 // shadcn/ui's Dialog with a form, as its docs show it: title, fields, cancel and submit.
-export function FormDialog({ trigger, open, onOpenChange, title, line, submit, onSubmit, children }: Props) {
+export function FormDialog({
+    trigger,
+    open,
+    onOpenChange,
+    finalFocus,
+    title,
+    line,
+    submit,
+    onSubmit,
+    children,
+}: Props) {
     const t = useMessages();
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             {trigger && <DialogTrigger render={trigger} />}
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-md" finalFocus={finalFocus}>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();

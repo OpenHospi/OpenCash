@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldGroup } from '@/components/ui/field';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useMessages, validationMessage } from '@/lang';
+import { useFormat, useMessages, validationMessage } from '@/lang';
 
 // Every shared component once, for the browser journeys (tests/e2e/components.spec.ts), then every
 // shadcn/ui component in its variants and states. The page is test data: it exists only in a
@@ -23,7 +23,7 @@ import { useMessages, validationMessage } from '@/lang';
 export default function Components({ accounts }: { accounts: Account[] }) {
     const t = useMessages();
     const { locale } = usePage().props;
-    const euros = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
+    const { money } = useFormat();
     const day = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' });
     const lines = [
         { date: '2026-03-01', description: 'Contributie', cents: 125000 },
@@ -104,9 +104,7 @@ export default function Components({ accounts }: { accounts: Account[] }) {
                                 <TableRow key={line.date}>
                                     <TableCell>{day.format(new Date(line.date))}</TableCell>
                                     <TableCell>{line.description}</TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {euros.format(line.cents / 100)}
-                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>

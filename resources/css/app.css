@@ -18,11 +18,12 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * shadcn/ui's theme, every colour taken from assets/brand/tokens.css. The tokens have no grey, no
- * line and no error colour: lines and muted text are the text colour at a lower opacity, and an
- * error is told by its icon and words, in the text colour. Coral stays a fill. The hover and
- * selected tint (muted, accent) is the primary mixed into the surface, no new colour; in dark it is
- * stronger, because shadcn's ghost hover takes half of it.
+ * shadcn/ui's theme, every colour taken from assets/brand/tokens.css. The tokens have no grey and
+ * no line: lines and muted text are the text colour at a lower opacity. Destructive is the danger
+ * colour: red text and border on the surface at rest, a solid fill under its own foreground on
+ * hover; a tint of it under red text fails AA. Coral stays a fill. The hover and selected tint (muted, accent) is
+ * the primary mixed into the surface, no new colour; in dark it is stronger, because shadcn's ghost
+ * hover takes half of it.
  */
 :root {
     --tint: color-mix(in oklab, var(--oc-primary) 10%, var(--oc-surface));
@@ -40,7 +41,8 @@
     --muted-foreground: color-mix(in oklab, var(--oc-text) 75%, transparent);
     --accent: var(--tint);
     --accent-foreground: var(--oc-text);
-    --destructive: var(--oc-text);
+    --destructive: var(--oc-danger);
+    --destructive-foreground: var(--oc-on-danger);
     --border: color-mix(in oklab, var(--oc-text) 15%, transparent);
     --input: color-mix(in oklab, var(--oc-text) 55%, transparent);
     --ring: var(--oc-primary);
@@ -109,6 +111,7 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);

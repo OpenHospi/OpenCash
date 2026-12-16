@@ -29,11 +29,10 @@ interface Figures {
 }
 
 interface Row extends Figures {
-    number: string | null;
-    kostenplaats: string | null;
-    onvoorzien?: boolean;
+    number: string;
+    kostenplaats: string;
     active: boolean;
-    href: string | null;
+    href: string;
     subkostenplaatsen: Subkostenplaats[] | null;
 }
 
@@ -43,6 +42,8 @@ export interface BudgetData {
     versions: Version[];
     total: Figures;
     groups: { number: string; name: string; rows: Row[] }[];
+    /** The one budget line of the vereniging that belongs to no kostenplaats. */
+    onvoorzien: Figures;
     reserveringen: {
         kind: 'toevoeging' | 'onttrekking';
         reserve: string;
@@ -60,7 +61,6 @@ export function BudgetReport({ data, year }: { data: BudgetData; year: string })
 
     return (
         <div className="flex flex-col gap-6">
-            <VersionSelect version={data.version === 'begroting-herbegroting' ? 'vergelijken' : data.version} />
             <Card>
                 <CardContent>
                     <Table>
@@ -112,15 +112,18 @@ export function BudgetReport({ data, year }: { data: BudgetData; year: string })
                                     </TableRow>
                                 </TableBody>
                                 {group.rows.map((row) => (
-                                    <BudgetRow
-                                        key={row.number ?? 'onvoorzien'}
-                                        row={row}
-                                        versions={data.versions}
-                                        columns={columns}
-                                    />
+                                    <BudgetRow key={row.number} row={row} versions={data.versions} columns={columns} />
                                 ))}
                             </Fragment>
                         ))}
+                        <TableBody>
+                            <TableRow>
+                                <TableHead scope="row" className="pl-11 font-normal">
+                                    {b.onvoorzien}
+                                </TableHead>
+                                <Cells figures={data.onvoorzien} versions={data.versions} />
+                            </TableRow>
+                        </TableBody>
                     </Table>
                 </CardContent>
             </Card>
@@ -168,7 +171,7 @@ export function BudgetReport({ data, year }: { data: BudgetData; year: string })
     );
 }
 
-/** The budget, realisatie and difference cells of one row; the difference carries its sign and, when short, an icon and text. */
+/** The budget, realisatie and difference cells of one row; the difference carries its sign and, when short, an icon with text for a screen reader. */
 function Cells({ figures, versions }: { figures: Figures; versions: Version[] }) {
     const b = useMessages().begroting;
     const { money, signed } = useFormat();
@@ -190,10 +193,10 @@ function Cells({ figures, versions }: { figures: Figures; versions: Version[] })
             <TableCell className="text-right tabular-nums">
                 <span className="inline-flex items-center justify-end gap-1">
                     {figures.over && (
-                        <Badge className="bg-brand-accent text-on-brand-accent">
-                            <CircleAlertIcon />
-                            {b.over}
-                        </Badge>
+                        <>
+                            <CircleAlertIcon className="size-4" aria-hidden />
+                            <span className="sr-only">{b.over}</span>
+                        </>
                     )}
                     {signed(figures.verschil)}
                 </span>
@@ -205,7 +208,7 @@ function Cells({ figures, versions }: { figures: Figures; versions: Version[] })
 /** One kostenplaats of the report, which opens to baten, lasten and saldo per subkostenplaats. */
 function BudgetRow({ row, versions, columns }: { row: Row; versions: Version[]; columns: number }) {
     const t = useMessages();
-    const name = row.onvoorzien ? t.begroting.onvoorzien : (row.kostenplaats ?? '');
+    const name = row.kostenplaats;
 
     return (
         <Collapsible render={<TableBody />}>
@@ -228,13 +231,9 @@ function BudgetRow({ row, versions, columns }: { row: Row; versions: Version[]; 
                         ) : (
                             <span className="size-8 shrink-0" />
                         )}
-                        {row.href ? (
-                            <Link href={row.href} className="underline-offset-4 hover:underline">
-                                <span className="text-muted-foreground tabular-nums">{row.number}</span> {name}
-                            </Link>
-                        ) : (
-                            name
-                        )}
+                        <Link href={row.href} className="underline-offset-4 hover:underline">
+                            <span className="text-muted-foreground tabular-nums">{row.number}</span> {name}
+                        </Link>
                         {!row.active && (
                             <Badge variant="outline" className="ml-1">
                                 {t.kostenplaatsen.inactive}
@@ -256,7 +255,7 @@ function BudgetRow({ row, versions, columns }: { row: Row; versions: Version[]; 
 }
 
 /** Picks the budget version; comparing shows the Begroting beside the Herbegroting of the H-ALV. */
-function VersionSelect({ version }: { version: string }) {
+export function VersionSelect({ version }: { version: string }) {
     const b = useMessages().begroting;
     const items = (Object.keys(b.versions) as Choice[]).map((value) => ({ value, label: b.versions[value] }));
 

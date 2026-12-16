@@ -5,12 +5,13 @@ import { Link, router } from '@inertiajs/react';
 import { XIcon } from 'lucide-react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
-import { type BudgetData, BudgetReport } from '@/components/budget-report';
+import { type BudgetData, BudgetReport, VersionSelect } from '@/components/budget-report';
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Table,
@@ -117,15 +118,22 @@ export default function Rapport(props: Props) {
             title={titles[props.report]}
             crumbs={[{ label: t.navigation.rapporten }]}
             line={props.report === 'btw' ? t.rapporten.reportOnly : undefined}
-            action={
-                <div className="flex flex-wrap items-center gap-2">
-                    {props.report === 'btw' ? (
-                        <TijdvakSelect tijdvak={props.data.tijdvak} tijdvakken={props.data.tijdvakken} />
-                    ) : (
+            action={<ExportMenu />}
+            filters={
+                props.report === 'btw' ? (
+                    <TijdvakSelect tijdvak={props.data.tijdvak} tijdvakken={props.data.tijdvakken} />
+                ) : (
+                    <>
                         <BoekjaarSelect boekjaren={props.boekjaren} />
-                    )}
-                    <ExportMenu />
-                </div>
+                        {props.report === 'kostenplaatsen' && (
+                            <VersionSelect
+                                version={
+                                    props.data.version === 'begroting-herbegroting' ? 'vergelijken' : props.data.version
+                                }
+                            />
+                        )}
+                    </>
+                )
             }
         >
             <ReportBody {...props} />
@@ -316,24 +324,29 @@ function TijdvakSelect({ tijdvak, tijdvakken }: { tijdvak: string; tijdvakken: s
     const t = useMessages();
     const items = tijdvakken.map((value) => ({ value, label: value }));
     return (
-        <Select
-            items={items}
-            value={tijdvak}
-            onValueChange={(value: string | null) =>
-                value && router.get('/_fixtures/rapporten/btw', { tijdvak: value }, { preserveScroll: true })
-            }
-        >
-            <SelectTrigger aria-label={t.rapporten.tijdvak} className="w-36">
-                <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-                {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                    </SelectItem>
-                ))}
-            </SelectContent>
-        </Select>
+        <Field orientation="horizontal" className="w-auto">
+            <FieldLabel htmlFor="tijdvak" className="flex-none">
+                {t.rapporten.tijdvak}
+            </FieldLabel>
+            <Select
+                items={items}
+                value={tijdvak}
+                onValueChange={(value: string | null) =>
+                    value && router.get('/_fixtures/rapporten/btw', { tijdvak: value }, { preserveScroll: true })
+                }
+            >
+                <SelectTrigger id="tijdvak" className="w-36">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {items.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </Field>
     );
 }
 

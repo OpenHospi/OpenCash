@@ -6,6 +6,7 @@ import { CopyIcon, MoreHorizontalIcon, NotebookPenIcon, PlusIcon, SearchIcon, Un
 
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
+import { rowActionsCell } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -186,7 +187,7 @@ export default function Boekingen({ canBook, boekjaren, search, hideCorrected, e
                                                 {format.money(entry.cents)}
                                             </TableCell>
                                             {canBook && (
-                                                <TableCell className="w-10">
+                                                <TableCell className={rowActionsCell}>
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger
                                                             render={

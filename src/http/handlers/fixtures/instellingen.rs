@@ -9,14 +9,17 @@ use serde_json::{Value, json};
 
 use super::{Variant, chart, render, shell, writes};
 
-/// A kostenplaats row of the settings with its Begroting: begrote baten, begrote lasten and the saldo.
-fn place(id: u32, number: &str, name: &str, active: bool, commissie: bool, (baten, lasten): (i64, i64)) -> Value {
-    json!({ "id": id, "number": number, "name": name, "fixed": id == 1, "active": active, "commissie": commissie, "baten": baten, "lasten": lasten, "saldo": baten - lasten })
+/// Picks the budget version shown under Begroting; empty is the current one.
+#[laravel::query]
+pub struct BudgetVersion {
+    #[default]
+    versie: String,
 }
 
 /// The vereniging's settings, one section at a time.
 pub async fn vereniging(
     Params(section): Params<Option<String>>,
+    Query(budget): Query<BudgetVersion>,
     Query(variant): Query<Variant>,
 ) -> laravel::Result<Page> {
     let section = section.unwrap_or_else(|| "vereniging".into());
@@ -42,28 +45,37 @@ pub async fn vereniging(
                 .collect();
             json!({ "accounts": accounts })
         }
-        "kostenplaatsen" => json!({ "boekjaar": "2026-2027", "kostenplaatsen": [
-            place(1, "100", "Algemeen", true, false, (1500000, 1700000)),
-            place(5, "210", "Borrel", true, false, (20000, 40000)),
-            place(6, "220", "Bar", true, false, (60000, 50000)),
-            place(3, "310", "Activiteitencommissie", true, true, (90000, 160000)),
-            place(4, "320", "Reiscommissie", true, true, (250000, 300000)),
-            place(7, "330", "Lustrumcommissie", false, true, (0, 0)),
-            place(2, "340", "Almanakcommissie", true, true, (20000, 130000)),
-            place(8, "410", "Huisvesting", true, false, (0, 240000)),
-        ], "onvoorzien": 50000,
-        "groups": super::kostenplaatsen::GROUPS.iter().map(|&(from, name)| json!({ "from": from, "name": name })).collect::<Vec<_>>(),
-        "canManage": writes(&variant.role), "subkostenplaatsen": {
-            "on": variant.subkostenplaatsen != "uit",
-            "list": [
-                { "id": 5, "kostenplaats": "210", "number": "01", "name": "Borrel november", "active": true, "used": true },
-                { "id": 6, "kostenplaats": "210", "number": "02", "name": "Borrel december", "active": true, "used": true },
-                { "id": 1, "kostenplaats": "310", "number": "01", "name": "Gala", "active": true, "used": true },
-                { "id": 2, "kostenplaats": "310", "number": "02", "name": "Introweek", "active": true, "used": true },
-                { "id": 3, "kostenplaats": "310", "number": "03", "name": "Kerstdiner", "active": false, "used": false },
-                { "id": 4, "kostenplaats": "320", "number": "01", "name": "Studiereis", "active": true, "used": true },
-            ],
-        } }),
+        "kostenplaatsen" => {
+            let (groups, next) = super::kostenplaatsen::numbering();
+            json!({
+            "kostenplaatsen": super::kostenplaatsen::places(),
+            "groups": groups,
+            "next": format!("{next:03}"),
+            "canManage": writes(&variant.role),
+            "subkostenplaatsen": {
+                "on": variant.subkostenplaatsen != "uit",
+                "list": [
+                    { "id": 5, "kostenplaats": "210", "number": "01", "name": "Borrel november", "active": true, "used": true },
+                    { "id": 6, "kostenplaats": "210", "number": "02", "name": "Borrel december", "active": true, "used": true },
+                    { "id": 1, "kostenplaats": "310", "number": "01", "name": "Gala", "active": true, "used": true },
+                    { "id": 2, "kostenplaats": "310", "number": "02", "name": "Introweek", "active": true, "used": true },
+                    { "id": 3, "kostenplaats": "310", "number": "03", "name": "Kerstdiner", "active": false, "used": false },
+                    { "id": 4, "kostenplaats": "320", "number": "01", "name": "Studiereis", "active": true, "used": true },
+                ],
+            },
+            })
+        }
+        "begroting" => {
+            let versions = super::kostenplaatsen::VERSIONS;
+            let current = versions[versions.len() - 1].0;
+            let version = versions.iter().find(|v| v.0 == budget.versie).map_or(current, |v| v.0);
+            let (rows, onvoorzien) = super::kostenplaatsen::budget_rows(version);
+            json!({
+                "boekjaar": "2026-2027", "kostenplaatsen": rows, "onvoorzien": onvoorzien, "version": version,
+                "versions": versions.iter().map(|&(key, name, decided)| json!({ "key": key, "name": name, "decided": decided, "current": key == current })).collect::<Vec<_>>(),
+                "editable": writes(&variant.role) && version == current,
+            })
+        }
         "boekjaren" => json!({ "boekjaren": [
             { "year": "2026-2027", "from": "2026-09-01", "to": "2027-08-31", "status": "open" },
             { "year": "2025-2026", "from": "2025-09-01", "to": "2026-08-31", "status": "afgesloten" },

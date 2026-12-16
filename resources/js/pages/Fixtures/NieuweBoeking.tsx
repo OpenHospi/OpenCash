@@ -97,7 +97,7 @@ export default function NieuweBoeking(props: Props) {
         );
         return document ? (
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-                <Card className="lg:sticky lg:top-4">
+                <Card className="lg:sticky lg:top-20">
                     <CardHeader>
                         <CardTitle className="truncate text-base">{document.name}</CardTitle>
                     </CardHeader>
@@ -112,7 +112,7 @@ export default function NieuweBoeking(props: Props) {
                 {fields}
             </div>
         ) : (
-            <div className="max-w-4xl">{fields}</div>
+            <div className="max-w-5xl">{fields}</div>
         );
     };
 
@@ -337,11 +337,11 @@ function Lines({
     const amountLabel = btw ? n.amountIncl : t.common.amount;
     const columns = subkostenplaatsen
         ? btw
-            ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_7rem_9rem_2rem]'
-            : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_9rem_2rem]'
+            ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_6rem_9rem_2rem]'
+            : '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_9rem_2rem]'
         : btw
-          ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_8rem_10rem_2rem]'
-          : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_10rem_2rem]';
+          ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_6rem_9rem_2rem]'
+          : '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_9rem_2rem]';
     const btwItems = (Object.keys(n.btwCodes) as BtwCode[]).map((code) => ({ value: code, label: n.btwCodes[code] }));
 
     return (
@@ -595,7 +595,7 @@ function Memoriaal({ accounts, kostenplaatsen, subkostenplaatsen, memoriaal, con
     const balanced = difference === 0 && rows.some((row) => row.debit > 0);
     const error = errors.date && validationMessage(t, errors.date);
     const columns = subkostenplaatsen
-        ? '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_8rem_8rem_2rem]'
+        ? '@3xl:grid-cols-[1.5rem_minmax(0,1.8fr)_minmax(0,1.5fr)_minmax(0,1.3fr)_8rem_8rem_2rem]'
         : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_9rem_9rem_2rem]';
 
     const update = (key: number, change: Partial<Row>) =>

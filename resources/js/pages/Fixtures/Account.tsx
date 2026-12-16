@@ -4,6 +4,7 @@
 import { usePage } from '@inertiajs/react';
 import { CloudIcon, InfoIcon, KeyRoundIcon, MonitorIcon, MoonIcon, PlusIcon, SunIcon, Trash2Icon } from 'lucide-react';
 
+import { RowActions } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import {
     AlertDialog,
@@ -125,9 +126,17 @@ function Body(props: Props) {
                                 </ItemDescription>
                             </ItemContent>
                             <ItemActions>
-                                <Button variant="ghost" size="icon" aria-label={m.removePasskey(passkey.name)}>
-                                    <Trash2Icon />
-                                </Button>
+                                <RowActions
+                                    name={passkey.name}
+                                    actions={[
+                                        {
+                                            label: t.common.remove,
+                                            icon: Trash2Icon,
+                                            destructive: true,
+                                            onSelect: () => undefined,
+                                        },
+                                    ]}
+                                />
                             </ItemActions>
                         </Item>
                     ))}
@@ -158,7 +167,7 @@ function Body(props: Props) {
             return (
                 <div className="flex flex-col items-start gap-4">
                     <p className="text-muted-foreground">{m.endAllLine}</p>
-                    <Button variant="outline">{t.session.endAll}</Button>
+                    <Button variant="destructive">{t.session.endAll}</Button>
                 </div>
             );
     }

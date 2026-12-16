@@ -8,7 +8,7 @@ use laravel::inertia::{Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, kostenplaatsen, render, shell, writes};
+use super::{Variant, kostenplaatsen, numbered, render, shell, writes};
 
 /// Shows the inbox of documents without an entry, with a suggested bank line, and the archive of
 /// every document (docs/ARCHITECTURE.md 4.10).
@@ -26,9 +26,9 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
                   "suggestion": null },
             ]),
             archive => json!([
-                { "id": "d3", "name": "factuur-2026-118.pdf", "date": "2026-10-03", "cents": 25400, "counterparty": "Drukkerij Voorbeeld", "kostenplaats": "Almanakcommissie", "entry": "2026-0025" },
+                { "id": "d3", "name": "factuur-2026-118.pdf", "date": "2026-10-03", "cents": 25400, "counterparty": "Drukkerij Voorbeeld", "kostenplaats": numbered("Almanakcommissie"), "entry": "2026-0025" },
                 { "id": "d4", "name": "afschrift-2026-10-02.xml", "date": "2026-10-02", "cents": null, "counterparty": "Bank", "kostenplaats": null, "entry": "2026-0023" },
-                { "id": "d5", "name": "bon-busreis-gent.pdf", "date": "2026-09-28", "cents": 145000, "counterparty": "Touringcar Voorbeeld", "kostenplaats": "Reiscommissie", "entry": "2026-0020" },
+                { "id": "d5", "name": "bon-busreis-gent.pdf", "date": "2026-09-28", "cents": 145000, "counterparty": "Touringcar Voorbeeld", "kostenplaats": numbered("Reiscommissie"), "entry": "2026-0020" },
             ]),
         },
     )
@@ -161,9 +161,10 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
                 row("1000", "Kas", "bezitting", 18000, Some(18000)),
                 row("1100", "Bank", "bezitting", 905617, Some(905617)),
                 row("1200", "Debiteuren", "bezitting", 30000, Some(32500)),
-                row("0500", "Algemene reserve", "eigenVermogen", 550000, Some(550000)),
+                row("0500", "Algemene reserve", "eigenVermogen", 500000, Some(500000)),
                 row("0510", "Bestemmingsreserve lustrum", "eigenVermogen", 300000, Some(300000)),
                 row("0520", "Reserve nieuwe tap", "eigenVermogen", 250000, Some(250000)),
+                row("0530", "Reserve jubileumboek", "eigenVermogen", 50000, Some(50000)),
                 row("1410", "Te betalen declaraties", "schuld", 3617, None),
             ]),
             total => json!({ "debit": 1103617, "credit": 1103617 }),

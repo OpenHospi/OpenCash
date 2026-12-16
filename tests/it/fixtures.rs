@@ -25,6 +25,7 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "rapporten/saldibalans",
         "instellingen",
         "instellingen/gebruikers",
+        "instellingen/begroting",
         "account",
         "account/passkeys",
         "documenten",

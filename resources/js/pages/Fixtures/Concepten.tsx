@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Link } from '@inertiajs/react';
-import { FilePenLineIcon, Trash2Icon } from 'lucide-react';
+import { FilePenLineIcon, FolderOpenIcon, Trash2Icon } from 'lucide-react';
 
 import { Page } from '@/components/page';
+import { RowActions, rowActionsCell } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
@@ -84,14 +84,23 @@ export default function Concepten({ concepts }: { concepts: Concept[] }) {
                                     <TableCell className="text-right tabular-nums">
                                         {concept.cents === null ? '' : money(concept.cents)}
                                     </TableCell>
-                                    <TableCell className="w-10">
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            aria-label={t.common.removeNamed(concept.description)}
-                                        >
-                                            <Trash2Icon />
-                                        </Button>
+                                    <TableCell className={rowActionsCell}>
+                                        <RowActions
+                                            name={concept.description}
+                                            actions={[
+                                                {
+                                                    label: t.common.open,
+                                                    icon: FolderOpenIcon,
+                                                    href: `/_fixtures/boekingen/nieuw?concept=${concept.id}`,
+                                                },
+                                                {
+                                                    label: t.common.remove,
+                                                    icon: Trash2Icon,
+                                                    destructive: true,
+                                                    onSelect: () => undefined,
+                                                },
+                                            ]}
+                                        />
                                     </TableCell>
                                 </TableRow>
                             ))}

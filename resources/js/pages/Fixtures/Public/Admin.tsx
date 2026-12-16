@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Head, Link } from '@inertiajs/react';
-import { ShieldIcon, ZapIcon } from 'lucide-react';
-import { useState } from 'react';
+import { CheckIcon, ShieldIcon, XIcon, ZapIcon } from 'lucide-react';
 
 import mark from '../../../../../assets/brand/opencash-mark.svg';
 import { FormDialog } from '@/components/form-dialog';
+import { type RowDialog, RowActions, rowActionsCell } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -57,8 +56,6 @@ export default function Admin({
     const t = useMessages();
     const a = t.admin;
     const { date, dateTime } = useFormat();
-    const [rejecting, setRejecting] = useState<Application | null>(null);
-    const reasons = Object.keys(a.reasons) as Reason[];
     const tabs = [
         { key: 'aanmeldingen', label: a.queue, href: '/_fixtures/admin' },
         { key: 'bezwaren', label: a.appeals, href: '/_fixtures/admin?state=bezwaren' },
@@ -160,17 +157,21 @@ export default function Admin({
                                         <TableCell className="hidden tabular-nums sm:table-cell">
                                             {dateTime(application.submitted)}
                                         </TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-col gap-2 sm:flex-row">
-                                                <Button size="sm">{a.approve}</Button>
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() => setRejecting(application)}
-                                                >
-                                                    {a.reject}
-                                                </Button>
-                                            </div>
+                                        <TableCell className={rowActionsCell}>
+                                            <RowActions
+                                                name={application.name}
+                                                actions={[
+                                                    { label: a.approve, icon: CheckIcon, onSelect: () => undefined },
+                                                    {
+                                                        label: a.reject,
+                                                        icon: XIcon,
+                                                        destructive: true,
+                                                        dialog: (dialog) => (
+                                                            <Reject name={application.name} dialog={dialog} />
+                                                        ),
+                                                    },
+                                                ]}
+                                            />
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -211,13 +212,14 @@ export default function Admin({
                                             <TableCell className="hidden md:table-cell">
                                                 {date(appeal.decided)} · {appeal.by}
                                             </TableCell>
-                                            <TableCell>
-                                                <div className="flex flex-col gap-2 sm:flex-row">
-                                                    <Button size="sm">{a.grant}</Button>
-                                                    <Button size="sm" variant="outline">
-                                                        {a.uphold}
-                                                    </Button>
-                                                </div>
+                                            <TableCell className={rowActionsCell}>
+                                                <RowActions
+                                                    name={appeal.name}
+                                                    actions={[
+                                                        { label: a.grant, icon: CheckIcon, onSelect: () => undefined },
+                                                        { label: a.uphold, icon: XIcon, onSelect: () => undefined },
+                                                    ]}
+                                                />
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -226,31 +228,35 @@ export default function Admin({
                         </div>
                     </>
                 )}
-                <FormDialog
-                    open={rejecting !== null}
-                    onOpenChange={(open) => !open && setRejecting(null)}
-                    title={`${a.reject}: ${rejecting?.name ?? ''}`}
-                    submit={a.decide}
-                >
-                    <Field>
-                        <FieldLabel id="reason-label">{a.reason}</FieldLabel>
-                        <RadioGroup aria-labelledby="reason-label" defaultValue={reasons[0]}>
-                            {reasons.map((reason) => (
-                                <Field key={reason} orientation="horizontal">
-                                    <RadioGroupItem id={`reason-${reason}`} value={reason} />
-                                    <FieldLabel htmlFor={`reason-${reason}`} className="font-normal">
-                                        {a.reasons[reason]}
-                                    </FieldLabel>
-                                </Field>
-                            ))}
-                        </RadioGroup>
-                    </Field>
-                    <Field>
-                        <FieldLabel htmlFor="reject-note">{a.note}</FieldLabel>
-                        <Textarea id="reject-note" />
-                    </Field>
-                </FormDialog>
             </main>
         </>
+    );
+}
+
+/** Rejects an application with one of the fixed reasons and an optional note for the applicant. */
+function Reject({ name, dialog }: { name: string; dialog: RowDialog }) {
+    const a = useMessages().admin;
+    const reasons = Object.keys(a.reasons) as Reason[];
+
+    return (
+        <FormDialog {...dialog} title={`${a.reject}: ${name}`} submit={a.decide}>
+            <Field>
+                <FieldLabel id="reason-label">{a.reason}</FieldLabel>
+                <RadioGroup aria-labelledby="reason-label" defaultValue={reasons[0]}>
+                    {reasons.map((reason) => (
+                        <Field key={reason} orientation="horizontal">
+                            <RadioGroupItem id={`reason-${reason}`} value={reason} />
+                            <FieldLabel htmlFor={`reason-${reason}`} className="font-normal">
+                                {a.reasons[reason]}
+                            </FieldLabel>
+                        </Field>
+                    ))}
+                </RadioGroup>
+            </Field>
+            <Field>
+                <FieldLabel htmlFor="reject-note">{a.note}</FieldLabel>
+                <Textarea id="reject-note" />
+            </Field>
+        </FormDialog>
     );
 }

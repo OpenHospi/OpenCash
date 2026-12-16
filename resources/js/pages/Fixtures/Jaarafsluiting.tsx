@@ -5,6 +5,7 @@ import { Link } from '@inertiajs/react';
 import { CalendarClockIcon, ChevronRightIcon, DownloadIcon, PlusIcon } from 'lucide-react';
 
 import { Page } from '@/components/page';
+import { RowActions } from '@/components/row-actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
     AlertDialog,
@@ -57,7 +58,7 @@ interface Depreciation {
 interface Bestemming {
     year: string;
     result: number;
-    rows: { kind: 'toevoeging' | 'onttrekking' | 'vrijval'; reserve: string; cents: number; why: string }[];
+    rows: { kind: 'toevoeging' | 'onttrekking'; reserve: string; cents: number; why: string }[];
     rest: number;
     restTo: string;
     entry: string | null;
@@ -69,6 +70,8 @@ interface Movement {
     begin: number;
     added: number;
     withdrawn: number;
+    /** The herbestemming into this reserve, negative out of it; outside the result. */
+    moved: number;
     end: number;
 }
 
@@ -228,10 +231,12 @@ export default function Jaarafsluiting({
                                         </ItemTitle>
                                     </ItemContent>
                                     <ItemActions>
-                                        <Button variant="outline" size="sm" aria-label={s.downloadOf(document.name)}>
-                                            <DownloadIcon data-icon="inline-start" />
-                                            {s.download}
-                                        </Button>
+                                        <RowActions
+                                            name={document.name}
+                                            actions={[
+                                                { label: s.download, icon: DownloadIcon, onSelect: () => undefined },
+                                            ]}
+                                        />
                                     </ItemActions>
                                 </Item>
                             ))}
@@ -401,12 +406,13 @@ function BestemmingStep({ canBook, bestemming }: { canBook: boolean; bestemming:
 function EquityTable({ equity }: { equity: { rows: Movement[]; total: Omit<Movement, 'name'> } }) {
     const t = useMessages();
     const r = t.reserves;
-    const { money } = useFormat();
+    const { money, signed } = useFormat();
     const cells = (row: Omit<Movement, 'name'>) => (
         <>
             <TableCell className="hidden text-right tabular-nums sm:table-cell">{money(row.begin)}</TableCell>
             <TableCell className="hidden text-right tabular-nums md:table-cell">{money(row.added)}</TableCell>
             <TableCell className="hidden text-right tabular-nums md:table-cell">{money(row.withdrawn)}</TableCell>
+            <TableCell className="hidden text-right tabular-nums md:table-cell">{signed(row.moved)}</TableCell>
             <TableCell className="text-right tabular-nums">{money(row.end)}</TableCell>
         </>
     );
@@ -430,6 +436,9 @@ function EquityTable({ equity }: { equity: { rows: Movement[]; total: Omit<Movem
                             </TableHead>
                             <TableHead scope="col" className="hidden text-right md:table-cell">
                                 {r.withdrawn}
+                            </TableHead>
+                            <TableHead scope="col" className="hidden text-right md:table-cell">
+                                {r.moved}
                             </TableHead>
                             <TableHead scope="col" className="text-right">
                                 {r.end}

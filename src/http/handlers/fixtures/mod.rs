@@ -207,8 +207,9 @@ fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
 }
 
 /// The active kostenplaatsen with their numbers, for the selects; Lustrumcommissie (330) is inactive.
-const KOSTENPLAATSEN: [(&str, &str); 7] = [
+const KOSTENPLAATSEN: [(&str, &str); 8] = [
     ("100", "Algemeen"),
+    ("110", "Bestuur"),
     ("210", "Borrel"),
     ("220", "Bar"),
     ("310", "Activiteitencommissie"),
@@ -308,10 +309,10 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 { "href": "/_fixtures/boekingen/concepten", "kind": "concepten", "count": 2 },
             ]) },
             "entries": [
-                { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": "Almanakcommissie", "cents": 25400 },
-                { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": "Algemeen", "cents": 312500 },
-                { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": "Algemeen", "cents": 18000 },
-                { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": "Reiscommissie", "cents": 145000 },
+                { "number": "2026-0025", "date": "2026-10-03", "description": "Drukwerk almanak", "kostenplaats": numbered("Almanakcommissie"), "cents": 25400 },
+                { "number": "2026-0023", "date": "2026-10-02", "description": "Contributie oktober", "kostenplaats": numbered("Algemeen"), "cents": 312500 },
+                { "number": "2026-0022", "date": "2026-10-01", "description": "Huur zaal ALV", "kostenplaats": numbered("Algemeen"), "cents": 18000 },
+                { "number": "2026-0020", "date": "2026-09-28", "description": "Bus studiereis Gent", "kostenplaats": numbered("Reiscommissie"), "cents": 145000 },
             ],
         }),
     };

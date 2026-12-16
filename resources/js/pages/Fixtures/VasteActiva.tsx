@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Link, router } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, MinusIcon, PlusIcon } from 'lucide-react';
+import { ArchiveXIcon, CircleAlertIcon, CircleCheckIcon, MinusIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
+import { type RowDialog, RowActions, rowActionsCell } from '@/components/row-actions';
 import { Page } from '@/components/page';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { cn } from 'cn';
 import { useFormat, useMessages } from '@/lang';
 
 interface Asset {
@@ -164,8 +166,24 @@ export default function VasteActiva({
                                     {amount(asset.bookValue, asset.links.bookValue)}
                                 </TableCell>
                                 {canBook && (
-                                    <TableCell className="text-right">
-                                        <Dispose asset={asset} disposal={disposal?.id === asset.id ? disposal : null} />
+                                    <TableCell className={cn(rowActionsCell, 'text-right')}>
+                                        <RowActions
+                                            name={asset.name}
+                                            actions={[
+                                                {
+                                                    label: v.dispose,
+                                                    icon: ArchiveXIcon,
+                                                    destructive: true,
+                                                    dialog: (dialog) => (
+                                                        <Dispose
+                                                            asset={asset}
+                                                            disposal={disposal?.id === asset.id ? disposal : null}
+                                                            dialog={dialog}
+                                                        />
+                                                    ),
+                                                },
+                                            ]}
+                                        />
                                     </TableCell>
                                 )}
                             </TableRow>
@@ -210,7 +228,7 @@ export default function VasteActiva({
 }
 
 /** Disposes of or sells one asset; the server computes the gain or loss against the book value. */
-function Dispose({ asset, disposal }: { asset: Asset; disposal: Disposal | null }) {
+function Dispose({ asset, disposal, dialog }: { asset: Asset; disposal: Disposal | null; dialog: RowDialog }) {
     const t = useMessages();
     const v = t.vasteActiva;
     const { money } = useFormat();
@@ -218,11 +236,7 @@ function Dispose({ asset, disposal }: { asset: Asset; disposal: Disposal | null 
 
     return (
         <FormDialog
-            trigger={
-                <Button variant="outline" size="sm" aria-label={v.disposeOf(asset.name)}>
-                    {v.dispose}
-                </Button>
-            }
+            {...dialog}
             title={v.disposeOf(asset.name)}
             line={`${v.bookValue} ${money(asset.bookValue)}`}
             submit={v.disposeSubmit}
