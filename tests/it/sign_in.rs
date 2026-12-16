@@ -283,6 +283,7 @@ async fn an_invited_penningmeester_enrols_a_passkey_and_sees_recovery_codes_once
         .await
         .assert_inertia()
         .component("Auth/RecoveryCodes")
+        .equals("vereniging", "Synthetica")
         .prop("codes")
         .and_then(Value::as_array)
         .cloned()
@@ -447,6 +448,30 @@ async fn a_passkey_signs_in_through_the_vereniging_link_and_the_e_mail_page(app:
             Ok(())
         })
         .await
+}
+
+// NOTE: WebAuthn Level 3, 5.1.4.1: the e-mail page's challenge serves its autofill (conditional mediation).
+#[laravel::test]
+async fn a_passkey_signs_in_from_the_autofill_of_the_e_mail_page(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, mut passkey) = enrolled(&app, &link).await;
+
+    passkey.counter = 2;
+    let page = app.get("/sign-in").await;
+    let options = page
+        .assert_inertia()
+        .component("Auth/SignIn")
+        .prop("options")
+        .cloned()
+        .expect("options");
+    app.post("/sign-in/passkey")
+        .with_cookies_from(&page)
+        .json(passkey.get(&options, UP | UV))
+        .await
+        .assert_redirect_to("/home")
+        .assert_authenticated();
+
+    Ok(())
 }
 
 // NOTE: ASVS 5.0 6.3.8: the e-mail page answers every address alike; it never looks the address up.

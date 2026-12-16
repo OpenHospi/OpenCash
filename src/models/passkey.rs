@@ -163,7 +163,7 @@ impl Passkey {
         let (mut options, state) = webauthn
             .start_discoverable_authentication()
             .map_err(|_| PasskeyError::Refused)?;
-        // The prompt opens on the button, not in the autofill of the e-mail field.
+        // The page chooses the mediation: conditional on the e-mail page, the modal prompt elsewhere.
         options.mediation = None;
 
         Ok((options, state))

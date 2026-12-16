@@ -22,14 +22,13 @@ export default function Passkey({
         <AuthFrame title={t.passkey.title}>
             <PasskeyCard
                 title={t.passkey.title}
-                description={vereniging ? t.passkey.vereniging(vereniging) : t.passkey.anyVereniging}
-                button={t.passkey.button}
+                description={vereniging ? t.passkey.vereniging(vereniging) : undefined}
+                button={t.passkey.retry}
                 cancelled={t.passkey.cancelled}
                 action="/sign-in/passkey"
-                ceremony={() => getPasskey(options)}
-            >
-                <p className="text-center text-sm text-muted-foreground">{t.passkey.description}</p>
-            </PasskeyCard>
+                ceremony={(signal) => getPasskey(options, { signal })}
+                automatic
+            />
             <Link href="/sign-in" className="self-center text-sm underline underline-offset-4">
                 {t.passkey.other}
             </Link>

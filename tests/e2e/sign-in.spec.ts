@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
@@ -45,7 +45,7 @@ function invite(testInfo: TestInfo) {
 async function authenticator(page: Page, options: { transport: 'internal' | 'usb'; isUserVerified?: boolean }) {
     const client = await page.context().newCDPSession(page);
     await client.send('WebAuthn.enable');
-    await client.send('WebAuthn.addVirtualAuthenticator', {
+    const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', {
         options: {
             protocol: 'ctap2',
             transport: options.transport,
@@ -55,7 +55,58 @@ async function authenticator(page: Page, options: { transport: 'internal' | 'usb
             automaticPresenceSimulation: true,
         },
     });
-    return client;
+    return {
+        /** Makes the authenticator pass or fail user verification from now on. */
+        verifies: (isUserVerified: boolean) =>
+            client.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified }),
+    };
+}
+
+/**
+ * Records the mediation of every passkey request the page makes, and `<mediation> refused` when one
+ * fails, so a test sees the autofill request and knows when it has ended.
+ */
+async function recordMediation(page: Page) {
+    // Kept in sessionStorage, since signing in and out loads the page anew.
+    await page.addInitScript(() => {
+        const get = navigator.credentials.get.bind(navigator.credentials);
+        const record = (entry: string) => {
+            const seen: unknown = JSON.parse(sessionStorage.getItem('mediations') ?? '[]');
+            sessionStorage.setItem('mediations', JSON.stringify([...(Array.isArray(seen) ? seen : []), entry]));
+        };
+        navigator.credentials.get = async (options) => {
+            const mediation = options?.mediation ?? 'optional';
+            record(mediation);
+            try {
+                return await get(options);
+            } catch (error) {
+                record(`${mediation} refused`);
+                throw error;
+            }
+        };
+    });
+    return () => page.evaluate((): string[] => JSON.parse(sessionStorage.getItem('mediations') ?? '[]'));
+}
+
+/**
+ * Signs out with a passkey that fails user verification, so the e-mail page's autofill request ends
+ * refused and the page stays, then lets the passkey verify again.
+ */
+async function signOutAndStay(
+    page: Page,
+    key: { verifies: (isUserVerified: boolean) => Promise<unknown> },
+    mediations: () => Promise<string[]>,
+    menuitem: string,
+) {
+    const refused = (await mediations()).filter((m) => m === 'conditional refused').length;
+    await key.verifies(false);
+    await page.getByRole('button', { name: /Sam Proef/ }).click();
+    await page.getByRole('menuitem', { name: menuitem, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+    await expect
+        .poll(async () => (await mediations()).filter((m) => m === 'conditional refused').length)
+        .toBe(refused + 1);
+    await key.verifies(true);
 }
 
 /** Writes a screenshot of the page, on a desktop and on a phone, when OPENCASH_SCREENSHOTS names a folder. */
@@ -66,9 +117,9 @@ async function screenshot(page: Page, testInfo: TestInfo, name: string) {
     }
     mkdirSync(folder, { recursive: true });
     const desktop = page.viewportSize();
-    await page.screenshot({ path: path.join(folder, `${name}-desktop-${testInfo.project.name}.png`) });
+    await page.screenshot({ path: path.join(folder, `${name}-desktop-${testInfo.project.name}.png`), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: path.join(folder, `${name}-phone-${testInfo.project.name}.png`) });
+    await page.screenshot({ path: path.join(folder, `${name}-phone-${testInfo.project.name}.png`), fullPage: true });
     if (desktop) {
         await page.setViewportSize(desktop);
     }
@@ -77,7 +128,8 @@ async function screenshot(page: Page, testInfo: TestInfo, name: string) {
 test('an invited penningmeester enrols a passkey, keeps the codes and signs in again', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     const { slug, link } = invite(testInfo);
-    await authenticator(page, { transport: 'internal' });
+    const key = await authenticator(page, { transport: 'internal' });
+    const mediations = await recordMediation(page);
 
     await page.goto(link);
     await expect(page.getByRole('heading', { level: 1, name: 'Maak je passkey aan' })).toBeVisible();
@@ -87,38 +139,59 @@ test('an invited penningmeester enrols a passkey, keeps the codes and signs in a
 
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Bewaar je herstelcodes' })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem')).toHaveCount(10);
+    const codes = page.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem');
+    await expect(codes).toHaveCount(10);
+    const next = page.getByRole('button', { name: 'Verder naar OpenCash' });
+    await expect(next).toBeDisabled();
+    await expect(next).toHaveAccessibleDescription(/alleen weer binnen met een nieuwe uitnodiging van het bestuur/);
+    await next.click({ force: true });
+    await next.focus();
+    await expect(next).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Bewaar je herstelcodes' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '2-herstelcodes');
 
-    await page.getByRole('link', { name: 'Verder naar OpenCash' }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toMatch(/^opencash-herstelcodes-\d{4}-\d{2}-\d{2}\.txt$/);
+    const file = readFileSync(await download.path(), 'utf8');
+    expect(file).toContain('Vereniging: Studievereniging Proef');
+    for (const code of await codes.allTextContents()) {
+        expect(file).toContain(code.replaceAll(' ', ''));
+    }
+    await expect(page.getByRole('status')).toHaveText('Gedownload.');
+    await expect(next).toBeEnabled();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '2-herstelcodes-gedownload');
+
+    await next.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     await expect(page.getByText('Welkom, Sam Proef.')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '3-ingelogd');
 
+    // The e-mail page offers the passkey in the field's autofill (conditional mediation). Chrome's
+    // virtual authenticator answers that request at once, where a person taps the passkey.
     await page.getByRole('button', { name: /Sam Proef/ }).click();
     await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
-
-    await page.goto(`/v/${slug}`);
-    await expect(page.getByText('Log in bij Studievereniging Proef.')).toBeVisible();
-    await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, '4-inloglink-vereniging');
-    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
+    await expect.poll(mediations).toEqual(['conditional']);
+    await expect(page).toHaveURL(/\/home$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
-    await page.getByRole('button', { name: /Sam Proef/ }).click();
-    await page.getByRole('menuitem', { name: 'Overal uitloggen' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+    await signOutAndStay(page, key, mediations, 'Uitloggen');
+    await expect(page.getByLabel('E-mailadres')).toHaveAttribute('autocomplete', 'username webauthn');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '5-inloggen-e-mail');
+    // The vereniging's link asks for the passkey by itself.
+    await page.goto(`/v/${slug}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
+    // Verder leads to the passkey page, which asks by itself too.
+    await signOutAndStay(page, key, mediations, 'Overal uitloggen');
     await page.getByLabel('E-mailadres').fill('sam@example.test');
     await page.getByRole('button', { name: 'Verder' }).click();
-    await expect(page.getByText('Log in bij je vereniging.')).toBeVisible();
-    await screenshot(page, testInfo, '6-passkey-vragen');
-    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
@@ -130,25 +203,52 @@ test('a hardware security key enrols and signs in', async ({ page }, testInfo) =
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Bewaar je herstelcodes' })).toBeVisible();
-    await page.getByRole('link', { name: 'Verder naar OpenCash' }).click();
+    const next = page.getByRole('button', { name: 'Verder naar OpenCash' });
+    await expect(next).toBeDisabled();
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Kopiëren' }).click();
+    await expect(page.getByRole('status')).toHaveText('Gekopieerd.');
+    const shown = await page.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem').allTextContents();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(shown.map((code) => code.replaceAll(' ', '')).join('\n'));
+    await expect(next).toBeEnabled();
+    await next.click();
+    // Chrome offers no security key in the autofill, so the e-mail page waits for the address.
     await page.getByRole('button', { name: /Sam Proef/ }).click();
     await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
 
     await page.goto(`/v/${slug}`);
-    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
-test('a passkey prompt without a working authenticator shows why', async ({ page }, testInfo) => {
-    const { slug } = invite(testInfo);
-    await authenticator(page, { transport: 'internal', isUserVerified: false });
+test('a passkey prompt that fails offers to try again', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const { slug, link } = invite(testInfo);
+    const key = await authenticator(page, { transport: 'internal' });
+    const mediations = await recordMediation(page);
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await downloading;
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await signOutAndStay(page, key, mediations, 'Uitloggen');
 
+    await key.verifies(false);
     await page.goto(`/v/${slug}`);
+    await expect(page.getByRole('alert')).toContainText('Het inloggen is afgebroken.');
+    await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toBeFocused();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '4-opnieuw-proberen');
+
     await page.getByRole('button', { name: 'English' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in with your passkey' })).toBeVisible();
-    await page.getByRole('button', { name: 'Sign in with passkey' }).click();
     await expect(page.getByRole('alert')).toContainText('Signing in was cancelled.');
     await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, '7-afgebroken-en');
+    await screenshot(page, testInfo, '4-opnieuw-proberen-en');
+
+    await key.verifies(true);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 });

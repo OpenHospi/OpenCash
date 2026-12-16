@@ -2,16 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use laravel::auth::Auth;
-use laravel::inertia::{self, Inertia, Page};
+use laravel::container::Inject;
+use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
+use webauthn_rs::prelude::Webauthn;
 
 use crate::http::handlers::passkey_sign_in;
 use crate::models::User;
 
-/// Shows the sign-in page, which asks for the e-mail address only.
+/// Shows the sign-in page, which asks for the e-mail address and offers the browser's passkeys in
+/// its autofill (WebAuthn Level 3, 5.1.4.1, conditional mediation).
 #[laravel::auth::page(login)]
-pub async fn show() -> Page {
-    inertia::render("Auth/SignIn", ())
+pub async fn show(webauthn: Inject<Webauthn>, session: Session) -> laravel::Result<Page> {
+    let options = passkey_sign_in::challenge(&webauthn, &session, None)?;
+
+    Ok(inertia::render("Auth/SignIn", props! { options => options }))
 }
 
 #[laravel::input]
