@@ -73,12 +73,14 @@ const en: Messages = {
     newBooking: {
         title: 'New entry',
         kinds: { uit: 'Money out', in: 'Money in', overboeking: 'Transfer', memoriaal: 'Journal' },
-        kindLines: {
-            uit: 'Paid from bank or cash',
-            in: 'Received in bank or cash',
-            overboeking: 'Between own bank and cash accounts',
-            memoriaal: 'Debit and credit, for everything else',
-        },
+        memoriaalInfo:
+            'Journal: an entry with debit and credit, for everything that is not money out, money in or a transfer.',
+        documentPick: 'Choose a file or take a photo',
+        amountIncl: 'Amount incl. btw',
+        total: 'Total',
+        documentTotal: 'Total on document',
+        documentMatches: 'Matches the document',
+        documentDiffers: (amount: string) => `Differs ${amount} from the document`,
         kindLabel: 'Kind of entry',
         from: 'From',
         to: 'To',

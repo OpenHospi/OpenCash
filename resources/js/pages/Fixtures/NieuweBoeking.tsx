@@ -2,17 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Link } from '@inertiajs/react';
-import {
-    ArrowLeftRightIcon,
-    CircleAlertIcon,
-    CircleCheckIcon,
-    MinusIcon,
-    NotebookPenIcon,
-    PlusIcon,
-    Trash2Icon,
-    Undo2Icon,
-} from 'lucide-react';
-import { type KeyboardEvent, useId, useRef, useState } from 'react';
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, PlusIcon, Trash2Icon, Undo2Icon, UploadIcon } from 'lucide-react';
+import { type DragEvent, type KeyboardEvent, useId, useRef, useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
 import { AmountInput } from '@/components/AmountInput';
@@ -23,16 +14,18 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from 'cn';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
 import receipt from './bon.svg';
 
 type Kind = keyof Messages['newBooking']['kinds'];
+type BtwCode = keyof Messages['newBooking']['btwCodes'];
 
 interface MemoriaalLine {
     account: string;
@@ -41,131 +34,119 @@ interface MemoriaalLine {
     credit: number;
 }
 
+/** A split of a receipt or invoice by category, commissie and btw tariff; never a product on it. */
+interface MoneyLine {
+    account: string;
+    commissie: string;
+    btw: BtwCode;
+    cents: number | null;
+}
+
 interface Props {
     kind: Kind;
     accounts: Account[];
     moneyAccounts: { number: string; name: string }[];
     commissies: string[];
     btw: boolean;
+    today: string;
+    lines: MoneyLine[];
     memoriaal: { date: string; description: string; lines: MemoriaalLine[] };
-    correction: {
-        corrects: string;
-        date: string;
-        description: string;
-        from: string;
-        account: string;
-        commissie: string;
-        cents: number;
-        document: string;
-    } | null;
-    concept: {
-        id: string;
-        date?: string;
-        description?: string;
-        from?: string;
-        account?: string;
-        commissie?: string;
-        cents?: number;
-    } | null;
+    correction: { corrects: string; date: string; description: string; from: string; document: string } | null;
+    concept: { id: string; date?: string; description?: string; from?: string } | null;
     document: { name: string; date: string; cents: number } | null;
     errors: Partial<Record<string, string>>;
 }
-
-const kindIcons = { uit: MinusIcon, in: PlusIcon, overboeking: ArrowLeftRightIcon, memoriaal: NotebookPenIcon };
 
 /** Books money out, money in, a transfer between own accounts, or a memoriaal; a correction is one form with a reason. */
 export default function NieuweBoeking(props: Props) {
     const t = useMessages();
     const n = t.newBooking;
-    const { kind, correction, document } = props;
+    const { correction, document } = props;
+    const [kind, setKind] = useState<Kind>(props.kind);
     const title = correction ? t.boekingen.correctTitle(correction.corrects) : n.title;
 
-    const form = (
-        <form onSubmit={(event) => event.preventDefault()} className="flex flex-col gap-6">
-            {correction && (
-                <Alert>
-                    <Undo2Icon />
-                    <AlertTitle>{n.correcting(correction.corrects)}</AlertTitle>
-                    <AlertDescription>{t.boekingen.correctLine}</AlertDescription>
-                </Alert>
-            )}
-            {kind === 'memoriaal' ? (
-                <Memoriaal {...props} />
-            ) : kind === 'overboeking' ? (
-                <Overboeking {...props} />
-            ) : (
-                <Money {...props} />
-            )}
-            {correction && (
-                <Field>
-                    <FieldLabel htmlFor="reason">{t.boekingen.reason}</FieldLabel>
-                    <Textarea id="reason" name="reason" required aria-describedby="reason-hint" />
-                    <FieldDescription id="reason-hint">{n.reasonRequired}</FieldDescription>
-                </Field>
-            )}
-            {kind !== 'memoriaal' && <Actions correcting={Boolean(correction)} />}
-        </form>
-    );
+    const form = (current: Kind) => {
+        const fields = (
+            <form onSubmit={(event) => event.preventDefault()} className="flex flex-col gap-6">
+                {correction && (
+                    <Alert>
+                        <Undo2Icon />
+                        <AlertTitle>{n.correcting(correction.corrects)}</AlertTitle>
+                        <AlertDescription>{t.boekingen.correctLine}</AlertDescription>
+                    </Alert>
+                )}
+                {current === 'memoriaal' ? (
+                    <Memoriaal {...props} />
+                ) : current === 'overboeking' ? (
+                    <Overboeking {...props} />
+                ) : (
+                    <Money {...props} kind={current} />
+                )}
+                {correction && (
+                    <Field>
+                        <FieldLabel htmlFor="reason">{t.boekingen.reason}</FieldLabel>
+                        <Textarea id="reason" name="reason" required aria-describedby="reason-hint" />
+                        <FieldDescription id="reason-hint">{n.reasonRequired}</FieldDescription>
+                    </Field>
+                )}
+                {current !== 'memoriaal' && <Actions correcting={Boolean(correction)} />}
+            </form>
+        );
+        return document ? (
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+                <Card className="lg:sticky lg:top-4">
+                    <CardHeader>
+                        <CardTitle className="truncate text-base">{document.name}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <img
+                            src={receipt}
+                            alt={t.documenten.preview(document.name)}
+                            className="w-full rounded-md border"
+                        />
+                    </CardContent>
+                </Card>
+                {fields}
+            </div>
+        ) : (
+            <div className="max-w-4xl">{fields}</div>
+        );
+    };
 
     return (
         <Page title={title} crumbs={[{ label: t.navigation.boekingen, href: '/_fixtures/boekingen' }]}>
-            {!correction && <KindChoice current={kind} />}
-            {document ? (
-                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-                    <Card className="lg:sticky lg:top-4">
-                        <CardHeader>
-                            <CardTitle className="truncate text-base">{document.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <img
-                                src={receipt}
-                                alt={t.documenten.preview(document.name)}
-                                className="w-full rounded-md border"
-                            />
-                        </CardContent>
-                    </Card>
-                    {form}
-                </div>
+            {correction ? (
+                form(kind)
             ) : (
-                <div className="max-w-3xl">{form}</div>
+                <Tabs value={kind} onValueChange={(value: Kind) => setKind(value)} className="gap-6">
+                    <div className="flex items-center gap-1 sm:self-start">
+                        <TabsList
+                            aria-label={n.kindLabel}
+                            className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto sm:flex sm:w-fit"
+                        >
+                            {(Object.keys(n.kinds) as Kind[]).map((option) => (
+                                <TabsTrigger key={option} value={option}>
+                                    {n.kinds[option]}
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                        <Tooltip>
+                            <TooltipTrigger
+                                render={<Button variant="ghost" size="icon-sm" aria-label={n.memoriaalInfo} />}
+                            >
+                                <InfoIcon />
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-64">{n.memoriaalInfo}</TooltipContent>
+                        </Tooltip>
+                    </div>
+                    {(Object.keys(n.kinds) as Kind[]).map((option) => (
+                        <TabsContent key={option} value={option} className="text-base">
+                            {form(option)}
+                        </TabsContent>
+                    ))}
+                </Tabs>
             )}
         </Page>
-    );
-}
-
-function KindChoice({ current }: { current: Kind }) {
-    const t = useMessages();
-    const n = t.newBooking;
-    const kinds = Object.keys(n.kinds) as Kind[];
-
-    return (
-        <nav aria-label={n.kindLabel} className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {kinds.map((kind) => {
-                const Icon = kindIcons[kind];
-                return (
-                    <Item
-                        key={kind}
-                        variant="outline"
-                        size="sm"
-                        className={cn('h-full', kind === current && 'border-primary bg-muted')}
-                        render={
-                            <Link
-                                href={`/_fixtures/boekingen/nieuw?soort=${kind}`}
-                                aria-current={kind === current ? 'page' : undefined}
-                            />
-                        }
-                    >
-                        <ItemMedia variant="icon">
-                            <Icon />
-                        </ItemMedia>
-                        <ItemContent>
-                            <ItemTitle>{n.kinds[kind]}</ItemTitle>
-                            <ItemDescription className="hidden sm:block">{n.kindLines[kind]}</ItemDescription>
-                        </ItemContent>
-                    </Item>
-                );
-            })}
-        </nav>
     );
 }
 
@@ -194,17 +175,24 @@ function SimpleSelect({
     items,
     defaultValue,
     name,
+    onValue,
 }: {
     id: string;
     label: string;
     items: { value: string; label: string }[];
     defaultValue?: string;
     name: string;
+    onValue?: (value: string) => void;
 }) {
     return (
         <Field>
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
-            <Select name={name} defaultValue={defaultValue ?? items[0]?.value} items={items}>
+            <Select
+                name={name}
+                defaultValue={defaultValue ?? items[0]?.value}
+                items={items}
+                onValueChange={(value: string | null) => value !== null && onValue?.(value)}
+            >
                 <SelectTrigger id={id} className="w-full">
                     <SelectValue />
                 </SelectTrigger>
@@ -220,17 +208,64 @@ function SimpleSelect({
     );
 }
 
-function Money({ kind, accounts, moneyAccounts, commissies, btw, correction, concept, document, errors }: Props) {
+/** Picks the receipt or invoice: a click opens the file chooser or the camera, a drop takes the file. */
+function DocumentField({ current }: { current?: string }) {
+    const n = useMessages().newBooking;
+    const id = useId();
+    const input = useRef<HTMLInputElement>(null);
+    const [name, setName] = useState(current);
+    const onDrop = (event: DragEvent<HTMLLabelElement>) => {
+        event.preventDefault();
+        const files = event.dataTransfer.files;
+        if (input.current && files.length > 0) {
+            input.current.files = files;
+            setName(files[0]?.name);
+        }
+    };
+
+    return (
+        <Field>
+            <FieldLabel htmlFor={id}>{n.document}</FieldLabel>
+            <label
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={onDrop}
+                className="relative flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-input px-4 py-6 text-center transition-colors hover:bg-(--hover) has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+            >
+                <input
+                    ref={input}
+                    id={id}
+                    name="document"
+                    type="file"
+                    accept="image/*,application/pdf"
+                    capture="environment"
+                    className="sr-only"
+                    onChange={(event) => setName(event.target.files?.[0]?.name ?? current)}
+                />
+                <UploadIcon aria-hidden className="size-5 text-muted-foreground" />
+                <span className="font-medium">{n.documentPick}</span>
+                <span className="text-sm break-all text-muted-foreground">{name ?? n.documentHint}</span>
+            </label>
+        </Field>
+    );
+}
+
+function Money({ kind, moneyAccounts, correction, concept, document, today, errors, ...rest }: Props) {
     const t = useMessages();
     const n = t.newBooking;
     const start = correction ?? concept;
     const money = moneyAccounts.map((account) => ({ value: account.number, label: account.name }));
-    const categories = accounts.filter((account) => account.kind === (kind === 'in' ? 'baten' : 'lasten'));
     const error = errors.date && validationMessage(t, errors.date);
 
     return (
         <FieldGroup>
+            {!document && <DocumentField current={correction?.document} />}
             <div className="grid gap-6 sm:grid-cols-2">
+                <DatePicker
+                    name="date"
+                    label={t.common.date}
+                    defaultValue={start?.date ?? document?.date ?? today}
+                    error={error}
+                />
                 <SimpleSelect
                     id="from"
                     name="from"
@@ -238,63 +273,159 @@ function Money({ kind, accounts, moneyAccounts, commissies, btw, correction, con
                     items={money}
                     defaultValue={start?.from}
                 />
-                <DatePicker
-                    name="date"
-                    label={t.common.date}
-                    defaultValue={start?.date ?? document?.date}
-                    error={error}
-                />
             </div>
-            <AccountSearch name="account" label={n.category} accounts={categories} defaultNumber={start?.account} />
-            <div className="grid gap-6 sm:grid-cols-2">
-                <SimpleSelect
-                    id="commissie"
-                    name="commissie"
-                    label={t.common.commissie}
-                    items={commissies.map((name) => ({ value: name, label: name }))}
-                    defaultValue={start?.commissie}
-                />
-                {btw && (
-                    <SimpleSelect
-                        id="btw"
-                        name="btw"
-                        label={n.btw}
-                        items={(Object.keys(n.btwCodes) as (keyof typeof n.btwCodes)[]).map((code) => ({
-                            value: code,
-                            label: n.btwCodes[code],
-                        }))}
-                        defaultValue="hoog"
-                    />
-                )}
-            </div>
-            <div className="sm:max-w-56">
-                <AmountInput name="cents" label={t.common.amount} defaultCents={start?.cents ?? document?.cents} />
-            </div>
+            <Lines kind={kind} document={document} {...rest} />
             <Field>
                 <FieldLabel htmlFor="description">{t.common.description}</FieldLabel>
                 <Input id="description" name="description" defaultValue={start?.description} required />
             </Field>
-            {!document && (
-                <Field>
-                    <FieldLabel htmlFor="document">{n.document}</FieldLabel>
-                    <Input
-                        id="document"
-                        name="document"
-                        type="file"
-                        accept="image/*,application/pdf"
-                        capture="environment"
-                        aria-describedby="document-hint"
-                    />
-                    <FieldDescription id="document-hint">
-                        {correction ? correction.document : n.documentHint}
-                    </FieldDescription>
-                </Field>
-            )}
         </FieldGroup>
     );
 }
 
-function Overboeking({ moneyAccounts }: Props) {
+interface MoneyRow extends MoneyLine {
+    key: number;
+}
+
+function Lines({
+    kind,
+    accounts,
+    commissies,
+    btw,
+    lines,
+    document,
+}: Pick<Props, 'kind' | 'accounts' | 'commissies' | 'btw' | 'lines' | 'document'>) {
+    const t = useMessages();
+    const n = t.newBooking;
+    const { money } = useFormat();
+    const id = useId();
+    const categories = accounts.filter((account) => account.kind === (kind === 'in' ? 'baten' : 'lasten'));
+    const [rows, setRows] = useState<MoneyRow[]>(() => lines.map((line, key) => ({ ...line, key })));
+    const next = useRef(rows.length);
+    // NOTE: no specification governs this: our own design. The total only guides the form in whole
+    // cents; the server adds the lines again before it posts (docs/ARCHITECTURE.md 4.12).
+    const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
+    const difference = document ? total - document.cents : 0;
+    const update = (key: number, change: Partial<MoneyRow>) =>
+        setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
+    const addLine = () => {
+        const key = next.current++;
+        setRows((current) => [
+            ...current,
+            {
+                key,
+                account: '',
+                commissie: current.at(-1)?.commissie ?? commissies[0] ?? '',
+                btw: 'hoog',
+                cents: difference < 0 ? -difference : null,
+            },
+        ]);
+        requestAnimationFrame(() =>
+            window.document.getElementById(`${id}-line-${key}`)?.querySelector('input')?.focus(),
+        );
+    };
+    const commissieItems = commissies.map((name) => ({ value: name, label: name }));
+    const btwItems = (Object.keys(n.btwCodes) as BtwCode[]).map((code) => ({ value: code, label: n.btwCodes[code] }));
+
+    return (
+        <fieldset className="@container flex flex-col gap-4">
+            <legend className="sr-only">{n.lines}</legend>
+            {rows.map((row, index) => (
+                <fieldset
+                    key={row.key}
+                    id={`${id}-line-${row.key}`}
+                    className={cn(
+                        'grid grid-cols-1 gap-3',
+                        btw
+                            ? '@md:grid-cols-[minmax(0,1fr)_6rem_9rem] @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_6rem_10rem]'
+                            : '@md:grid-cols-[minmax(0,1fr)_10rem] @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_10rem]',
+                        rows.length > 1 && 'border-t pt-4 first-of-type:border-t-0 first-of-type:pt-0',
+                    )}
+                >
+                    <legend className="sr-only">{n.line(index + 1)}</legend>
+                    {rows.length > 1 && (
+                        <div className="col-span-full flex items-center justify-between">
+                            <span aria-hidden className="text-sm font-medium text-muted-foreground">
+                                {n.line(index + 1)}
+                            </span>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={n.removeLine(index + 1)}
+                                onClick={() => setRows((current) => current.filter((other) => other.key !== row.key))}
+                            >
+                                <Trash2Icon />
+                            </Button>
+                        </div>
+                    )}
+                    <div className="@md:col-span-full @3xl:col-span-1">
+                        <AccountSearch
+                            name={`lines[${index}][account]`}
+                            label={n.category}
+                            accounts={categories}
+                            defaultNumber={row.account || undefined}
+                            onAccount={(account) => update(row.key, { account: account?.number ?? '' })}
+                        />
+                    </div>
+                    <SimpleSelect
+                        id={`${id}-commissie-${row.key}`}
+                        name={`lines[${index}][commissie]`}
+                        label={t.common.commissie}
+                        items={commissieItems}
+                        defaultValue={row.commissie}
+                        onValue={(commissie) => update(row.key, { commissie })}
+                    />
+                    {btw && (
+                        <SimpleSelect
+                            id={`${id}-btw-${row.key}`}
+                            name={`lines[${index}][btw]`}
+                            label={n.btw}
+                            items={btwItems}
+                            defaultValue={row.btw}
+                        />
+                    )}
+                    <AmountInput
+                        name={`lines[${index}][cents]`}
+                        label={btw ? n.amountIncl : t.common.amount}
+                        defaultCents={row.cents ?? undefined}
+                        onCents={(cents) => update(row.key, { cents })}
+                    />
+                </fieldset>
+            ))}
+            <div className="flex flex-wrap items-start justify-between gap-4 border-t pt-4">
+                <Button type="button" variant="outline" onClick={addLine}>
+                    <PlusIcon data-icon="inline-start" />
+                    {n.addLine}
+                </Button>
+                <div className="flex flex-col items-end gap-2">
+                    <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right tabular-nums">
+                        <dt className="text-muted-foreground">{n.total}</dt>
+                        <dd className="font-semibold">{money(total)}</dd>
+                        {document && (
+                            <>
+                                <dt className="text-muted-foreground">{n.documentTotal}</dt>
+                                <dd>{money(document.cents)}</dd>
+                            </>
+                        )}
+                    </dl>
+                    {document && (
+                        <p aria-live="polite" className="flex items-center gap-2 text-sm font-medium">
+                            {difference === 0 ? (
+                                <CircleCheckIcon aria-hidden className="size-4 text-primary" />
+                            ) : (
+                                <CircleAlertIcon aria-hidden className="size-4" />
+                            )}
+                            {difference === 0 ? n.documentMatches : n.documentDiffers(money(Math.abs(difference)))}
+                        </p>
+                    )}
+                </div>
+            </div>
+        </fieldset>
+    );
+}
+
+function Overboeking({ moneyAccounts, today }: Props) {
     const t = useMessages();
     const n = t.newBooking;
     const money = moneyAccounts.map((account) => ({ value: account.number, label: account.name }));
@@ -306,7 +437,7 @@ function Overboeking({ moneyAccounts }: Props) {
                 <SimpleSelect id="to" name="to" label={n.to} items={money} defaultValue={money[1]?.value} />
             </div>
             <div className="grid gap-6 sm:grid-cols-2">
-                <DatePicker name="date" label={t.common.date} />
+                <DatePicker name="date" label={t.common.date} defaultValue={today} />
                 <AmountInput name="cents" label={t.common.amount} />
             </div>
             <Field>
@@ -322,7 +453,7 @@ interface Row extends MemoriaalLine {
     kind?: Account['kind'];
 }
 
-function Memoriaal({ accounts, commissies, memoriaal, concept, errors }: Props) {
+function Memoriaal({ accounts, commissies, memoriaal, concept, today, errors }: Props) {
     const t = useMessages();
     const n = t.newBooking;
     const { money } = useFormat();
@@ -377,7 +508,7 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, errors }: Props) 
                     <DatePicker
                         name="date"
                         label={t.common.date}
-                        defaultValue={memoriaal.date || undefined}
+                        defaultValue={memoriaal.date || today}
                         error={error}
                     />
                     <Field>
@@ -408,7 +539,7 @@ function Memoriaal({ accounts, commissies, memoriaal, concept, errors }: Props) 
                     </TableHeader>
                     <TableBody>
                         {rows.map((row, index) => (
-                            <TableRow key={row.key} className="align-top hover:bg-transparent">
+                            <TableRow key={row.key} className="align-top">
                                 <TableCell id={`${tableId}-account-${row.key}`} className="min-w-56">
                                     <AccountSearch
                                         name={`lines[${index}][account]`}

@@ -5,7 +5,7 @@ import { usePage } from '@inertiajs/react';
 import { useId, useState } from 'react';
 
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { useMessages } from '@/lang';
 import { parseCents } from '@/money';
 
@@ -47,27 +47,32 @@ export function AmountInput({ name, label, error, defaultCents, onCents, hideLab
             <FieldLabel htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
                 {label}
             </FieldLabel>
-            <Input
-                id={id}
-                inputMode="decimal"
-                autoComplete="off"
-                required={required}
-                value={text}
-                onChange={(event) => {
-                    setText(event.target.value);
-                    onCents?.(parseCents(event.target.value, locale));
-                }}
-                onBlur={() => {
-                    setLeft(true);
-                    if (cents !== null) {
-                        const euros = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 });
-                        setText(euros.format(cents / 100));
-                    }
-                }}
-                aria-invalid={message ? true : undefined}
-                aria-describedby={message ? `${id}-error` : undefined}
-                className="text-right tabular-nums"
-            />
+            <InputGroup>
+                <InputGroupAddon>
+                    <InputGroupText aria-hidden>€</InputGroupText>
+                </InputGroupAddon>
+                <InputGroupInput
+                    id={id}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    required={required}
+                    value={text}
+                    onChange={(event) => {
+                        setText(event.target.value);
+                        onCents?.(parseCents(event.target.value, locale));
+                    }}
+                    onBlur={() => {
+                        setLeft(true);
+                        if (cents !== null) {
+                            const euros = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 });
+                            setText(euros.format(cents / 100));
+                        }
+                    }}
+                    aria-invalid={message ? true : undefined}
+                    aria-describedby={message ? `${id}-error` : undefined}
+                    className="text-right tabular-nums"
+                />
+            </InputGroup>
             <input type="hidden" name={name} value={cents ?? ''} />
             <FieldError id={`${id}-error`}>{message}</FieldError>
         </Field>

@@ -71,12 +71,14 @@ const nl = {
     newBooking: {
         title: 'Nieuwe boeking',
         kinds: { uit: 'Geld uit', in: 'Geld in', overboeking: 'Overboeking', memoriaal: 'Memoriaal' },
-        kindLines: {
-            uit: 'Betaald van bank of kas',
-            in: 'Ontvangen op bank of kas',
-            overboeking: 'Tussen eigen bank- en kasrekeningen',
-            memoriaal: 'Debet en credit, voor de rest',
-        },
+        memoriaalInfo:
+            'Memoriaal: een boeking met debet en credit, voor alles wat geen geld uit, geld in of overboeking is.',
+        documentPick: 'Bestand kiezen of foto maken',
+        amountIncl: 'Bedrag incl. btw',
+        total: 'Totaal',
+        documentTotal: 'Totaal op document',
+        documentMatches: 'Klopt met het document',
+        documentDiffers: (amount: string) => `Verschilt ${amount} met het document`,
         kindLabel: 'Soort boeking',
         from: 'Van',
         to: 'Naar',

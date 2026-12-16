@@ -143,6 +143,8 @@ pub struct NewQuery {
     concept: String,
     #[default]
     document: String,
+    #[default]
+    btw: String,
 }
 
 /// Shows the form for a new booking: money out, money in, a transfer between own accounts, or a
@@ -150,7 +152,7 @@ pub struct NewQuery {
 pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let correction = (query.correctie == "2026-0021").then(|| {
         json!({ "corrects": "2026-0021", "date": "2026-09-30", "description": "Drukwerk almanak",
-                "from": "1100", "account": "4300", "commissie": "Algemeen", "cents": 24500, "document": "factuur-2026-118.pdf" })
+                "from": "1100", "document": "factuur-2026-118.pdf" })
     });
     let kind = match query.soort.as_str() {
         "in" | "overboeking" | "memoriaal" => query.soort.as_str(),
@@ -190,13 +192,28 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
     };
     let concept = match query.concept.as_str() {
         "c2" => {
-            json!({ "id": "c2", "date": "2026-10-04", "description": "Taart bestuurswissel", "from": "1000", "account": "4010", "commissie": "Algemeen", "cents": 3495 })
+            json!({ "id": "c2", "date": "2026-10-04", "description": "Taart bestuurswissel", "from": "1000" })
         }
         "c1" => json!({ "id": "c1" }),
         _ => Value::Null,
     };
     let document = (query.document == "d1")
         .then(|| json!({ "name": "bon-albert-heijn.jpg", "date": "2026-10-04", "cents": 3495 }));
+    let split = |account: &str, commissie: &str, btw: &str, cents: i64| json!({ "account": account, "commissie": commissie, "btw": btw, "cents": cents });
+    let lines_money = match (query.state.as_str(), query.correctie.as_str(), query.concept.as_str()) {
+        ("split", _, _) => json!([
+            split("4010", "Activiteitencommissie", "laag", 2245),
+            split("4040", "Activiteitencommissie", "hoog", 1250)
+        ]),
+        ("verschil", _, _) => json!([
+            split("4010", "Activiteitencommissie", "laag", 2245),
+            split("4040", "Activiteitencommissie", "hoog", 1050)
+        ]),
+        (_, "2026-0021", _) => json!([split("4300", "Algemeen", "hoog", 24500)]),
+        (_, _, "c2") => json!([split("4010", "Algemeen", "laag", 3495)]),
+        _ if query.document == "d1" => json!([split("4010", "Algemeen", "laag", 3495)]),
+        _ => json!([{ "account": "", "commissie": "Algemeen", "btw": "hoog", "cents": null }]),
+    };
     let errors = if query.state == "closed" {
         json!({ "date": "boekjaarClosed" })
     } else {
@@ -214,7 +231,9 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
                 { "number": "1101", "name": "Bank Almanakcommissie" },
             ]),
             commissies => COMMISSIES,
-            btw => true,
+            btw => query.btw != "nee",
+            today => "2026-10-05",
+            lines => lines_money,
             "openBoekjaar" => json!({ "from": "2026-09-01", "to": "2027-08-31" }),
             memoriaal => json!({ "date": date, "description": description, "lines": lines }),
             correction,
