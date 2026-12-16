@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use app::encryption;
-use app::models::{Commissie, Grant, LedgerPolicy, Role, RoleKind, User, UserId, Vereniging, VerenigingId};
+use app::models::{
+    Account, Boekjaar, Commissie, Grant, LedgerPolicy, Length, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+};
 use laravel::auth::Authorizable;
 use laravel::config::database::{ConnectionConfig, Source};
 use laravel::db::{self, DatabaseManager};
@@ -73,7 +75,13 @@ async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel
         assert!(User::find(pen_b.id).await?.is_none());
         assert!(Commissie::find(commissie_b.id).await?.is_none());
         assert_eq!(update!(User::query() { name: CHANGED.to_vec() }).await?, 1);
-        assert_eq!(Commissie::query().delete().await?, 0);
+        assert_eq!(
+            Commissie::query()
+                .filter(Commissie::id.eq(commissie_b.id))
+                .delete()
+                .await?,
+            0
+        );
         assert!(pen_b.vereniging_role().await?.is_none());
         assert_forbidden(Role::grant(&pen_b, pen_b.id, Grant::Bestuur).await);
 
@@ -93,7 +101,7 @@ async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel
 
     b.scope(async || {
         assert_eq!(User::find_or_fail(pen_b.id).await?.person().await?.name, "Pen");
-        assert_eq!(count("commissies").await?, 1);
+        assert_eq!(count("commissies").await?, 2, "Algemeen and Feest");
 
         Ok(())
     })
@@ -122,7 +130,16 @@ async fn without_a_vereniging_every_tenant_table_is_empty(app: Application) -> l
     let (a, pen) = vereniging(&app, "A").await?;
     a.scope(async || create!(Commissie { name: "Feest" }).await).await?;
 
-    for table in ["verenigingen", "data_keys", "users", "commissies", "roles", "accounts"] {
+    for table in [
+        "verenigingen",
+        "data_keys",
+        "users",
+        "commissies",
+        "roles",
+        "accounts",
+        "journal_entries",
+        "journal_lines",
+    ] {
         assert_eq!(count(table).await?, 0, "{table}");
     }
     assert_eq!(update!(User::query() { name: CHANGED.to_vec() }).await?, 0);
@@ -169,7 +186,20 @@ async fn two_verenigingen() -> laravel::Result<()> {
                 .insert()
                 .await?;
             encryption::create_data_key(serde_json::from_str(&id).expect("an id")).await?;
-            member("pen").await
+            let pen = member("pen").await?;
+            create!(Role {
+                user_id: pen.id,
+                kind: RoleKind::Penningmeester,
+                may_book: true
+            })
+            .await?;
+            Boekjaar::open_first(date(2026, 9, 1), Length::TwelveMonths).await?;
+            Account::create_default().await?;
+            create!(Commissie {
+                name: "Algemeen",
+                standard: true
+            })
+            .await
         })
         .await?;
     }
@@ -265,7 +295,16 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
         .resolve::<DatabaseManager>()
         .await
         .connect(ConnectionConfig::new(format!("postgres://opencash_admin@{database}")))?;
-    for table in ["verenigingen", "data_keys", "users", "commissies", "roles", "accounts"] {
+    for table in [
+        "verenigingen",
+        "data_keys",
+        "users",
+        "commissies",
+        "roles",
+        "accounts",
+        "journal_entries",
+        "journal_lines",
+    ] {
         let refused = admin.table(table).count().await.unwrap_err();
         assert!(refused.to_string().contains("permission denied"), "{refused}");
     }

@@ -187,7 +187,7 @@ impl Boekjaar {
             BoekjaarState::Vastgesteld => AuditAction::BoekjaarVastgesteld,
         };
 
-        AuditRecord::write(Some(actor.id), action, id.into()).await
+        AuditRecord::write(Some(actor.id), action, id.into(), None).await
     }
 }
 

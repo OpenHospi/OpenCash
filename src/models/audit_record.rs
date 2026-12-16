@@ -34,6 +34,10 @@ pub enum AuditAction {
     AccountChanged,
     /// Every account number got longer; the subject is the vereniging.
     AccountNumbersLengthened,
+    /// A journal entry was posted; the subject is the entry.
+    JournalEntryPosted,
+    /// A journal entry was posted that reverses another; the subject is the new entry.
+    JournalEntryReversed,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and
@@ -47,19 +51,28 @@ pub struct AuditRecord {
     pub actor_id: Option<UserId>,
     pub action: AuditAction,
     pub subject_id: i64,
+    /// The request id, the job id or the console command the change came from.
+    pub source: Option<String>,
 }
 
 impl AuditRecord {
-    /// Records a change in the current vereniging, in the transaction that makes the change.
+    /// Records a change in the current vereniging, in the transaction that makes the change, with
+    /// the request, job or command it came from.
     ///
     /// # Errors
     ///
     /// Returns the database's error, which rolls the change back with the record.
-    pub async fn write(actor: Option<UserId>, action: AuditAction, subject_id: i64) -> laravel::Result<()> {
+    pub async fn write(
+        actor: Option<UserId>,
+        action: AuditAction,
+        subject_id: i64,
+        source: Option<&str>,
+    ) -> laravel::Result<()> {
         create!(AuditRecord {
             actor_id: actor,
             action,
-            subject_id
+            subject_id,
+            source: source.map(str::to_owned),
         })
         .await
         .map(drop)

@@ -72,7 +72,7 @@ impl Role {
             appointed_on,
         })
         .await?;
-        AuditRecord::write(Some(actor.id), AuditAction::RoleGranted, role.id).await?;
+        AuditRecord::write(Some(actor.id), AuditAction::RoleGranted, role.id, None).await?;
 
         Ok(role)
     }
@@ -92,7 +92,7 @@ impl Role {
             AuditAction::BookingWithdrawn
         };
 
-        AuditRecord::write(Some(actor.id), action, role.id).await
+        AuditRecord::write(Some(actor.id), action, role.id, None).await
     }
 
     /// Proposes a bestuurslid as penningmeester, which another bestuurslid then confirms.
@@ -105,7 +105,7 @@ impl Role {
         let mut role = Self::bestuurslid(actor, user, Self::query()).await?;
         update!(role { proposed_by: actor.id }).await?;
 
-        AuditRecord::write(Some(actor.id), AuditAction::PenningmeesterProposed, role.id).await
+        AuditRecord::write(Some(actor.id), AuditAction::PenningmeesterProposed, role.id, None).await
     }
 
     /// Makes a proposed bestuurslid penningmeester, who may then book.
@@ -125,7 +125,7 @@ impl Role {
         })
         .await?;
 
-        AuditRecord::write(Some(actor.id), AuditAction::PenningmeesterConfirmed, role.id).await
+        AuditRecord::write(Some(actor.id), AuditAction::PenningmeesterConfirmed, role.id, None).await
     }
 
     /// Locks the bestuur role of `user` that `query` finds, or returns a `404`.

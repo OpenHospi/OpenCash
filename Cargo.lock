@@ -2929,6 +2929,8 @@ dependencies = [
  "csv",
  "laravel-rust",
  "mimalloc",
+ "opencash-money",
+ "proptest",
  "rcgen",
  "rustls",
  "sentry",

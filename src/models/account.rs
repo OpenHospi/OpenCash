@@ -124,7 +124,7 @@ impl Account {
             ..account
         })
         .await?;
-        AuditRecord::write(Some(actor.id), AuditAction::AccountAdded, account.id.into()).await?;
+        AuditRecord::write(Some(actor.id), AuditAction::AccountAdded, account.id.into(), None).await?;
 
         Ok(account)
     }
@@ -142,7 +142,7 @@ impl Account {
 
         update!(account { ..change }).await?;
 
-        AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into()).await
+        AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into(), None).await
     }
 
     /// Tells whether the first digit puts the account on the side of its RGS code: 0 to 3 on the
@@ -177,6 +177,6 @@ impl Vereniging {
         .update()
         .await?;
 
-        AuditRecord::write(Some(actor.id), AuditAction::AccountNumbersLengthened, id.into()).await
+        AuditRecord::write(Some(actor.id), AuditAction::AccountNumbersLengthened, id.into(), None).await
     }
 }
