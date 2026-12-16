@@ -19,6 +19,6 @@ runs:
       shell: bash
       env:
         # PostgreSQL 18, the major the scaffold's CI used, pinned by digest.
-        IMAGE: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        IMAGE: mirror.gcr.io/library/postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         DATABASE: ${{ inputs.database }}
       run: bash "$GITHUB_ACTION_PATH/start.sh"
