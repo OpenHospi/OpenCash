@@ -1,0 +1,1 @@
+Request traces sent over OTLP name a request by its route template only: the filled-in path and every cache key stay out of the spans, so no slug, e-mail address or IP address reaches the tracing tool.
