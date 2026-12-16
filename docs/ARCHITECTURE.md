@@ -88,7 +88,7 @@ flowchart LR
   - OpenBao draait op één kleine server, los van de servers van de app. Na een herstart ontgrendelt hij zichzelf met een vaste sleutel die alleen op die server staat ([OpenBao, static seal](https://openbao.org/docs/configuration/seal/static/)). Staat de server stil, dan kan de app geen versleutelde velden lezen of schrijven.
   - Alleen de eigenaar heeft voorlopig root op de server (eigenaar, 2026-12-15); een tweede persoon kan er later bij. De eigenaar bewaart offline kopieën van de sleutel op twee verschillende plekken. Gaan de server en alle kopieën verloren, dan is de versleutelde data van elke vereniging voorgoed onleesbaar.
   - Elke dag gaat een versleutelde snapshot van OpenBao naar de back-ups. De ontgrendelsleutel gaat nooit in een back-up.
-  - Er komt een draaiboek voor het terugzetten (OWASP Secrets Management Cheat Sheet §2.9; #96).
+  - De inrichting, het beleid van het app-token en het draaiboek voor het terugzetten staan in `docs/operations/openbao.md` (OWASP Secrets Management Cheat Sheet §2.9; #96).
   - **Restrisico:** wie root heeft op die server, kan bij de sleutels. Tegen die persoon beschermt de versleuteling dus niet. Dit is een vastgelegde afwijking van ASVS 5.0 niveau 3 (6).
 - **Geen herstelsleutel per vereniging (eigenaar, 2026-12-15).** Een nieuw bestuur krijgt toegang via 4.3 en de vereniging heeft de export (4.11). Post-quantum HPKE is bovendien nog een concept (`draft-ietf-hpke-pq-05`).
 

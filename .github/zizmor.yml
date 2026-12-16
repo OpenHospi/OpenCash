@@ -6,9 +6,10 @@
 rules:
   # zizmor asks for GitHub's self-repository form (`uses: $/...`) for an
   # in-repository action. actionlint 1.7.12, the release ci.yml pins, rejects
-  # that form, so the tree keeps `./...` for the composite actions ci.yml
-  # calls. Remove this ignore, and rewrite the calls, when actionlint parses
+  # that form, so the tree keeps `./...` for the composite actions ci.yml and
+  # release.yml call. Remove this ignore, and rewrite the calls, when actionlint parses
   # `$/`.
   self-repository:
     ignore:
       - ci.yml
+      - release.yml
