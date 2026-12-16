@@ -47,6 +47,26 @@ feature tests create a database per test, so the `opencash` role needs
 psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash CREATEDB"
 ```
 
+Every command, `laravel make:*` and `migrate` included, refuses to start
+without an OpenBao that has the Transit engine. Run one in dev mode, which
+keeps everything in memory:
+
+```sh
+bao server -dev &            # prints its address and root token
+export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN=<the root token>
+bao secrets enable transit
+```
+
+Put the same address and token in `OPENBAO_ADDR` and `OPENBAO_TOKEN`.
+`.env.example` sets `APP_ENV=local` and `SESSION_DRIVER=database`; the app
+refuses to start with the framework's default cookie session driver. A shell
+that does not load your environment file, such as one in a git worktree,
+sets both itself:
+
+```sh
+export APP_ENV=local SESSION_DRIVER=database
+```
+
 Before the first release, a pull request may rewrite a migration in place;
 rebuild your local database with `laravel migrate:fresh` after you pull one.
 

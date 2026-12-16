@@ -30,7 +30,9 @@ is a new, forward-only migration (`.claude/rules/laravel-rust.md`,
    belongs to. Otherwise, or for a new table, **generate the file** with the
    CLI, never by hand: `laravel make:migration <snake_case_description>`. It
    writes the timestamped file under `database/migrations/`, which
-   `laravel::db::migrations!` picks up.
+   `laravel::db::migrations!` picks up. The CLI compiles the whole app
+   first, so run it on a tree that compiles: generate the file before you
+   change the Rust code that uses it, or after that code builds again.
 3. **Write `migrate`** against `&mut Transaction<'_>` with the schema builder
    (`schema.md`): `text`, `binary`, `timestamp_tz` for every point in time,
    named `check`s with `db::raw!`. Raw SQL only for what the builder lacks
