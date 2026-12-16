@@ -214,13 +214,15 @@ pub struct Aangifteschema {
 
 impl Aangifteschema {
     // NOTE: Uitvoeringsregeling AWR 1994 art. 25 lid 1 and 2: calendar quarters, or
-    // boekjaarkwartalen for a boekjaar of twelve months that is not the calendar year.
+    // boekjaarkwartalen for a boekjaar of twelve months that is not the calendar year. The first
+    // tijdvak is the one that holds the first day of the boekjaar (#276).
     async fn open_default(boekjaar: BoekjaarId) -> laravel::Result<()> {
         db::query!(
             "INSERT INTO aangifteschema (ingangsdatum, periode, eerste_maand)
-             SELECT starts_on, 'kwartaal',
-                    CASE WHEN ends_on + 1 = starts_on + interval '12 months' THEN extract(month FROM starts_on) ELSE 1 END
-             FROM boekjaren WHERE vereniging_id = current_vereniging() AND id = {boekjaar}"
+             SELECT CASE WHEN twelve THEN starts_on ELSE date_trunc('quarter', starts_on)::date END, 'kwartaal',
+                    CASE WHEN twelve THEN extract(month FROM starts_on) ELSE 1 END
+             FROM (SELECT starts_on, ends_on + 1 = starts_on + interval '12 months' AS twelve
+                   FROM boekjaren WHERE vereniging_id = current_vereniging() AND id = {boekjaar}) b"
         )
         .statement()
         .await
