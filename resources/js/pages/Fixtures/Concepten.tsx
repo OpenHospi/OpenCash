@@ -66,6 +66,7 @@ export default function Concepten({ concepts }: { concepts: Concept[] }) {
                                     <TableCell className="whitespace-normal">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Link
+                                                data-stretched="row"
                                                 href={`/_fixtures/boekingen/nieuw?concept=${concept.id}`}
                                                 className="font-medium underline-offset-4 hover:underline"
                                             >

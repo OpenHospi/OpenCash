@@ -131,7 +131,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        <TableRow className="bg-muted/50 hover:bg-muted/50">
+                        <TableRow className="bg-muted/50">
                             <TableCell className="tabular-nums">{date(begin.date)}</TableCell>
                             <TableCell className="hidden sm:table-cell" />
                             <TableHead scope="row">{r.begin}</TableHead>
@@ -149,6 +149,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
                                     {date(line.date)}
                                     <div className="sm:hidden">
                                         <Link
+                                            data-stretched="row"
                                             href={`/_fixtures/boekingen/${line.entry}`}
                                             className="underline-offset-4 hover:underline"
                                             aria-label={r.openEntry(line.entry)}
@@ -159,6 +160,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, hideCo
                                 </TableCell>
                                 <TableCell className="hidden tabular-nums sm:table-cell">
                                     <Link
+                                        data-stretched="row"
                                         href={`/_fixtures/boekingen/${line.entry}`}
                                         className="underline-offset-4 hover:underline"
                                         aria-label={r.openEntry(line.entry)}

@@ -374,7 +374,7 @@ function Rekeningschema({ accounts }: RekeningschemaData) {
                 </TableHeader>
                 {groups.map(([rubriek, items]) => (
                     <TableBody key={rubriek}>
-                        <TableRow className="bg-muted/50 hover:bg-muted/50">
+                        <TableRow className="bg-muted/50">
                             <TableHead scope="colgroup" colSpan={5} className="font-semibold">
                                 {rubriek} · {rubrieken[rubriek]}
                             </TableHead>
@@ -384,6 +384,7 @@ function Rekeningschema({ accounts }: RekeningschemaData) {
                                 <TableCell className="tabular-nums">{account.number}</TableCell>
                                 <TableCell className="whitespace-normal">
                                     <Link
+                                        data-stretched="row"
                                         href={`/_fixtures/rekening?nummer=${account.number}`}
                                         className="underline-offset-4 hover:underline"
                                     >

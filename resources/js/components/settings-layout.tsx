@@ -39,9 +39,7 @@ export function SettingsLayout({ title, crumbs, sections, current, action, child
                                 aria-current={item.href === current ? 'page' : undefined}
                                 className={cn(
                                     buttonVariants({ variant: 'ghost' }),
-                                    item.href === current
-                                        ? 'bg-muted hover:bg-muted'
-                                        : 'hover:bg-transparent hover:underline',
+                                    item.href === current && 'bg-muted',
                                     'shrink-0 justify-start',
                                 )}
                             >

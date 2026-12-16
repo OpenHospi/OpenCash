@@ -10,11 +10,15 @@ import type { Messages } from '@/lang/nl';
 /** Names an account's kind as the screens show it. */
 export type AccountKind = keyof Messages['kinds'];
 
-/** Links an account by its name, with its number small in front, to the account's own page. */
-export function AccountLink({ number, name }: { number: string; name: string }) {
+/**
+ * Links an account by its name, with its number small in front, to the account's own page. With
+ * `row`, a click anywhere on the table row opens it; a row that holds a form field leaves it off.
+ */
+export function AccountLink({ number, name, row = false }: { number: string; name: string; row?: boolean }) {
     const t = useMessages();
     return (
         <Link
+            data-stretched={row ? 'row' : undefined}
             href={`/_fixtures/rekening?nummer=${number}`}
             className="underline-offset-4 hover:underline"
             aria-label={t.rapporten.openAccount(`${number} ${name}`)}

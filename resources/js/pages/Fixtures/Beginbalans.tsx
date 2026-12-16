@@ -75,7 +75,7 @@ export default function Beginbalans({
                         </TableHeader>
                         <TableBody>
                             {rows.map((row) => (
-                                <TableRow key={row.number} className="hover:bg-transparent">
+                                <TableRow key={row.number}>
                                     <TableHead scope="row" className="font-normal whitespace-normal">
                                         <AccountLink number={row.number} name={row.name} />
                                     </TableHead>

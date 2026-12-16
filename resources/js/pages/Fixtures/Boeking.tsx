@@ -155,7 +155,7 @@ export default function Boeking({ canBook, entry }: { canBook: boolean; entry: E
                                 {entry.lines.map((line) => (
                                     <TableRow key={line.number}>
                                         <TableHead scope="row" className="font-normal whitespace-normal">
-                                            <AccountLink number={line.number} name={line.name} />
+                                            <AccountLink number={line.number} name={line.name} row />
                                         </TableHead>
                                         <TableCell className="hidden sm:table-cell">{line.commissie ?? ''}</TableCell>
                                         <TableCell className="text-right tabular-nums">

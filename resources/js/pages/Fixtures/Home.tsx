@@ -210,6 +210,7 @@ function Body({ view }: { view: View }) {
                                                 <TableCell className="tabular-nums">{date(entry.date)}</TableCell>
                                                 <TableCell className="whitespace-normal">
                                                     <Link
+                                                        data-stretched="row"
                                                         href={`/_fixtures/boekingen/${entry.number}`}
                                                         className="underline-offset-4 hover:underline"
                                                     >
@@ -281,7 +282,7 @@ function Body({ view }: { view: View }) {
                                     {view.saldibalans.rows.map((row) => (
                                         <TableRow key={row.number}>
                                             <TableHead scope="row" className="font-normal whitespace-normal">
-                                                <AccountLink number={row.number} name={row.name} />
+                                                <AccountLink number={row.number} name={row.name} row />
                                             </TableHead>
                                             <TableCell className="hidden sm:table-cell">
                                                 <KindBadge kind={row.kind} />
