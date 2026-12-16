@@ -112,6 +112,9 @@ jobs:
         run: |
           bash scripts/checks/conflict-markers.sh --self-test
           bash scripts/checks/conflict-markers.sh
+      - name: The environment-file guard
+        if: ${{ !cancelled() }}
+        run: bash .claude/hooks/env_guard.sh --self-test
       - name: Every pending-work marker names an open issue
         if: ${{ !cancelled() }}
         env:
