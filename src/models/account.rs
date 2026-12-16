@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use laravel::validation::Sometimes;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{AuditAction, AuditRecord, CommissieId, LedgerPolicy, User, Vereniging, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, KostenplaatsId, LedgerPolicy, User, Vereniging, VerenigingId};
 
 super::id! {
     /// Identifies a grootboekrekening.
@@ -42,8 +42,8 @@ pub struct Account {
     pub rgs_code: String,
     pub show_when: ShowWhen,
     pub enabled: bool,
-    /// The commissie whose own kas or bank account this is.
-    pub commissie_id: Option<CommissieId>,
+    /// The kostenplaats whose own kas or bank account this is.
+    pub kostenplaats_id: Option<KostenplaatsId>,
 }
 
 /// An account the penningmeester adds under an RGS code.
@@ -54,7 +54,7 @@ pub struct NewAccount {
     pub name: String,
     pub name_en: String,
     pub rgs_code: String,
-    pub commissie_id: Option<CommissieId>,
+    pub kostenplaats_id: Option<KostenplaatsId>,
 }
 
 /// What the penningmeester changes on an account; a missing field stays as it is.
@@ -66,7 +66,7 @@ pub struct AccountChange {
     pub name_en: Sometimes<String>,
     pub rgs_code: Sometimes<String>,
     pub enabled: Sometimes<bool>,
-    pub commissie_id: Sometimes<Option<CommissieId>>,
+    pub kostenplaats_id: Sometimes<Option<KostenplaatsId>>,
 }
 
 /// A row of `docs/research/default-chart-of-accounts.csv`.

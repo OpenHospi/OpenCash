@@ -18,7 +18,7 @@ pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, New
 pub use passkey::{Passkey, PasskeyError};
 pub use role::{Grant, LedgerPolicy, Role, RoleKind, RolePolicy};
 pub use user::{Invitation, Person, User, UserId, Users};
-pub use vereniging::{Commissie, CommissieId, Vereniging, VerenigingId};
+pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId};
 
 /// Defines the id of a model, so one id never passes for another.
 macro_rules! id {

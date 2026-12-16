@@ -34,7 +34,7 @@ end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
 - Inactive (no sign-in by any role holder): notices at 12 and 18 months, at
   24 months dormant (read-only, integrations off, a yearly notice); the
   schedule continues and inactivity never deletes early.
-- Nothing is kept after deletion, not even totals: a total per commissie
+- Nothing is kept after deletion, not even totals: a total per kostenplaats
   can be personal data (AVG art. 4 punt 1, recital 26).
 - A person of the OpenCash team starts a deletion, never while a
   preservation order runs ([[justice-demands-and-legal-hold]]). An instruction to delete posted

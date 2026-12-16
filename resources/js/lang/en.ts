@@ -38,7 +38,7 @@ const en: Messages = {
         overzicht: 'Overview',
         boekingen: 'Entries',
         grootboek: 'Ledger',
-        commissies: 'Commissies',
+        kostenplaatsen: 'Cost centres',
         rekeningschema: 'Chart of accounts',
         boekjaren: 'Financial years',
     },

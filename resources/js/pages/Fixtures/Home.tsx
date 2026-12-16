@@ -19,8 +19,8 @@ export default function Home() {
         { label: 'Resultaat boekjaar', cents: 125000, note: 'Boekjaar 2026' },
     ];
     const entries = [
-        { date: '2026-03-02', description: 'Drukwerk almanak', commissie: 'Almanakcommissie', cents: -1250 },
-        { date: '2026-03-01', description: 'Contributie maart', commissie: 'Algemeen', cents: 125000 },
+        { date: '2026-03-02', description: 'Drukwerk almanak', kostenplaats: 'Almanakcommissie', cents: -1250 },
+        { date: '2026-03-01', description: 'Contributie maart', kostenplaats: 'Algemeen', cents: 125000 },
     ];
 
     return (
@@ -60,7 +60,7 @@ export default function Home() {
                             <TableRow>
                                 <TableHead scope="col">Datum</TableHead>
                                 <TableHead scope="col">Omschrijving</TableHead>
-                                <TableHead scope="col">Commissie</TableHead>
+                                <TableHead scope="col">Kostenplaats</TableHead>
                                 <TableHead scope="col" className="text-right">
                                     Bedrag
                                 </TableHead>
@@ -71,7 +71,7 @@ export default function Home() {
                                 <TableRow key={entry.date}>
                                     <TableCell>{day.format(new Date(entry.date))}</TableCell>
                                     <TableCell>{entry.description}</TableCell>
-                                    <TableCell>{entry.commissie}</TableCell>
+                                    <TableCell>{entry.kostenplaats}</TableCell>
                                     <TableCell className="text-right tabular-nums">
                                         {euros.format(entry.cents / 100)}
                                     </TableCell>

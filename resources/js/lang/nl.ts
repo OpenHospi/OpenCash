@@ -36,7 +36,7 @@ const nl = {
         overzicht: 'Overzicht',
         boekingen: 'Boekingen',
         grootboek: 'Grootboek',
-        commissies: 'Commissies',
+        kostenplaatsen: 'Kostenplaatsen',
         rekeningschema: 'Rekeningschema',
         boekjaren: 'Boekjaren',
     },

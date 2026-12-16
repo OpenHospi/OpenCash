@@ -24,8 +24,8 @@ is the rubriek): digits only, one length per vereniging (4, 5 or 6, default
 4), unique per vereniging, changeable with an audit record; postings
 reference the account, never the number. Rubriek 7 holds only inkoopwaarde
 (bar, merchandise, books); all other costs go in 4 by nature, with the
-commissie as dimension. An imported per-commissie account maps to an
-account by nature plus the commissie, confirmed by the penningmeester.
+kostenplaats as dimension. An imported per-commissie account maps to an
+account by nature plus a kostenplaats, confirmed by the penningmeester.
 
 **Why:** owner, 2026-12-14. RGS is the Dutch standard accountants know, and
 reports keep working whatever a vereniging calls its accounts. Penningmeesters
@@ -37,4 +37,4 @@ account with postings or change its RGS code after a closed year; the btw
 rubriek comes from a btw code per line, the vpb onderneming split is a
 per-account default overridable per line. The default list is reviewed by
 the owner before it ships. RGS files stay cache only (no stated terms).
-Related: [[rules-as-code]], [[commissies-as-cost-centres]].
+Related: [[rules-as-code]], [[kostenplaatsen]].

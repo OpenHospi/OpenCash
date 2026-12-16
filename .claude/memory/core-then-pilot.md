@@ -9,7 +9,7 @@ metadata:
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
 v0.1.0 is the core: sign-in, a vereniging, its boekjaar, chart and
-commissies, and balanced encrypted bookings. v0.2.0 is a pilot with two or
+kostenplaatsen, and balanced encrypted bookings. v0.2.0 is a pilot with two or
 three verenigingen next to their current bookkeeping: bank statements,
 declaraties, budgets, reports, a full export. v0.3.0 holds what waits for the
 pilot: public signup, Mollie, the Congressus API, more banks, extra modules.

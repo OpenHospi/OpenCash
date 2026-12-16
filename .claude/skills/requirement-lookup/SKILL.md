@@ -2,7 +2,7 @@
 name: requirement-lookup
 description: Finds what the draft OpenCash requirements and the owner's decisions say about a topic (docs/ARCHITECTURE.md concept v0 and its open questions, the project memories in .claude/memory/, owner decisions on issues), quotes it with its source, and flags where it is open, unclear, missing or in conflict with the task. Use before planning, implementing, testing or reviewing behaviour a requirement covers.
 allowed-tools: Read, Grep, Glob, Bash(gh issue list:*), Bash(gh issue view:*)
-argument-hint: "<topic, e.g. commissie budget, BTW status, support access, KvK check>"
+argument-hint: "<topic, e.g. kostenplaats budget, BTW status, support access, KvK check>"
 ---
 
 <!-- SPDX-FileCopyrightText: OpenHospi -->
@@ -25,7 +25,7 @@ where it falls short; never settle an open point.
 2. **The project memories:** the OpenCash section of
    `.claude/memory/MEMORY.md` and the files it lists (verenigingen only,
    audience, free forever, reports only, e-mail-first sign-in (issuer or passkey), admin boundary, post-quantum,
-   commissies, integrations, KvK, brand).
+   kostenplaatsen, integrations, KvK, brand).
 3. **`docs/ARCHITECTURE.md`** (concept v0, Dutch): the proposals in its
    sections and the open questions it lists. A proposal is not a decision
    unless the document or a memory records it as decided.
@@ -36,8 +36,8 @@ where it falls short; never settle an open point.
 - Quote the decided text verbatim with its source (memory file, issue and
   comment, document section). Dutch stays Dutch in the quote, with an
   English gloss.
-- Name the other decisions that constrain the same behaviour (a commissie
-  feature touches `commissies-as-cost-centres.md` and the isolation rule; a
+- Name the other decisions that constrain the same behaviour (a kostenplaats
+  feature touches `kostenplaatsen.md` and the isolation rule; a
   payment feature touches `free-forever-donations.md` and `integrations.md`).
 - **Flag, never fill.** Say so when the topic:
   - is an open question in section 7 of `docs/ARCHITECTURE.md`;

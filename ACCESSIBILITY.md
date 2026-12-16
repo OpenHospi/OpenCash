@@ -4,7 +4,7 @@
 # Accessibility
 
 OpenCash is bookkeeping for verenigingen, and the people who keep those books
-change every year. A new penningmeester, a commissie treasurer or a member of
+change every year. A new penningmeester, a member with a declaratie or a member of
 the kascommissie should be able to do the work whether they use a mouse, a
 keyboard, a screen reader, voice control, a magnifier or a phone. The same
 holds for the people who build OpenCash.
@@ -30,7 +30,7 @@ The areas that matter most for bookkeeping work:
 - **Screen readers:** every field has a label, tables of entries have real
   column headers, and the result of an action ("Journaalpost geboekt") is
   read out.
-- **Meaning without colour:** a negative amount, a commissie over budget or
+- **Meaning without colour:** a negative amount, a kostenplaats over budget or
   a failed import shows a sign, an icon and text as well as a colour.
 - **Zoom and small screens:** pages reflow at 320 pixels wide; a wide ledger
   table scrolls in its own area while the rest of the page stays put.

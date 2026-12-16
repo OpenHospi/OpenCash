@@ -25,7 +25,7 @@ a wish, so a new rule comes with its check.
   wire and in props it is an integer or a decimal string, never a JSON
   float. (Tier 1 and 2.)
 - **Rounding is explicit.** Every division (a VAT share, a split over
-  commissies) names its rounding mode and where the remainder goes, as the
+  kostenplaatsen) names its rounding mode and where the remainder goes, as the
   governing rule states it; the parts always sum to the whole. (Tier 3.)
 - **Currency is EUR.** A foreign-currency amount, if it ever enters through
   an integration, is converted at a recorded rate with its source; never
@@ -40,7 +40,7 @@ a wish, so a new rule comes with its check.
   deleted; a correction is a reversing or correcting entry that references
   the original. A closed financial year takes no new entries. (Tier 2 and 3.)
 - **Every entry is complete:** date, financial year, accounts, amounts,
-  description, the source document or event it came from, the commissie
+  description, the source document or event it came from, the kostenplaats
   (cost centre) where the chart of accounts requires one, and who posted it.
   (Tier 1 and 2.)
 - **Sequences have no gaps where the law needs them** (invoice numbers);

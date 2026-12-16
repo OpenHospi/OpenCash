@@ -43,9 +43,9 @@ labels:
   - name: ledger
     color: "1d76db"
     description: "Double-entry bookkeeping: accounts, journals, entries, periods and year-end closing."
-  - name: commissies
+  - name: kostenplaatsen
     color: "0e8a16"
-    description: "Commissies as cost centres: their budgets, roles and the spending against them."
+    description: "Kostenplaatsen (cost centres) and their activiteiten: budgets and the spending against them."
   - name: members
     color: "5319e7"
     description: "Leden and contributie: members, roles and their permissions within a vereniging."
@@ -156,7 +156,8 @@ labels:
     description: "Extra attention is needed."
 
 renamed:
-  - budgets: commissies
+  - budgets: kostenplaatsen
+  - commissies: kostenplaatsen
   - payments: integration:mollie
   - bank: integration:bank
   - integrations: integration:congressus

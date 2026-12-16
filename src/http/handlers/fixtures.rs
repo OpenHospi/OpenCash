@@ -25,7 +25,7 @@ fn shell() -> Value {
             { "href": "/_fixtures/home", "page": "overzicht" },
             { "href": "/_fixtures/components", "page": "boekingen" },
             { "href": "/_fixtures/grootboek", "page": "grootboek" },
-            { "href": "/_fixtures/commissies", "page": "commissies" },
+            { "href": "/_fixtures/kostenplaatsen", "page": "kostenplaatsen" },
             { "href": "/_fixtures/rekeningschema", "page": "rekeningschema" },
             { "href": "/_fixtures/boekjaren", "page": "boekjaren" },
         ],
@@ -50,7 +50,7 @@ struct DefaultAccount {
     on: String,
 }
 
-/// Lists the default chart's enabled accounts, numbered with `digits` digits, and one commissie's kas.
+/// Lists the default chart's enabled accounts, numbered with `digits` digits, and one kostenplaats's kas.
 fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
     let chart = include_str!("../../../docs/research/default-chart-of-accounts.csv");
     let mut accounts = Vec::new();
@@ -67,7 +67,7 @@ fn accounts(digits: usize) -> laravel::Result<Vec<Value>> {
         "value": 1000,
         "number": format!("{:0<digits$}", "1010"),
         "name": "Kas Almanakcommissie",
-        "commissie": "Almanakcommissie",
+        "kostenplaats": "Almanakcommissie",
     }));
     accounts.sort_by(|a, b| a["number"].as_str().cmp(&b["number"].as_str()));
     Ok(accounts)

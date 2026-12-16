@@ -11,7 +11,7 @@ use opencash_money::{Balance, Cents, Overflow, Side, Signed};
 
 use crate::encryption;
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, BoekjaarId, CommissieId, LedgerPolicy, User, UserId, VerenigingId,
+    AccountId, AuditAction, AuditRecord, BoekjaarId, KostenplaatsId, LedgerPolicy, User, UserId, VerenigingId,
 };
 
 super::id! {
@@ -45,7 +45,7 @@ pub struct NewLine {
     pub account: AccountId,
     pub booking: Signed,
     /// Required on a result account; the database fills in Algemeen when it is missing there.
-    pub commissie: Option<CommissieId>,
+    pub kostenplaats: Option<KostenplaatsId>,
     pub btw_code: Option<String>,
 }
 
@@ -118,7 +118,7 @@ pub struct JournalLine {
     pub vereniging_id: VerenigingId,
     pub journal_entry_id: JournalEntryId,
     pub account_id: AccountId,
-    pub commissie_id: Option<CommissieId>,
+    pub kostenplaats_id: Option<KostenplaatsId>,
     /// Cents, debit positive and credit negative.
     pub amount: i64,
     pub btw_code: Option<String>,
@@ -132,7 +132,7 @@ impl JournalEntry {
     ///
     /// Returns a `403` when `actor` may not book, [`PostingError::NoOpenBoekjaar`], a
     /// [`KeyError`](crate::encryption::KeyError), and the database's refusal of an account or
-    /// commissie of another vereniging.
+    /// kostenplaats of another vereniging.
     pub async fn post(actor: &User, source: &str, entry: NewEntry) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::book, ()).await?;
 
@@ -170,7 +170,7 @@ impl JournalEntry {
                 Ok(NewLine {
                     account: line.account_id,
                     booking: Signed::new(side, cents.magnitude()),
-                    commissie: line.commissie_id,
+                    kostenplaats: line.kostenplaats_id,
                     btw_code: line.btw_code,
                 })
             })
@@ -229,7 +229,7 @@ impl JournalEntry {
                     vereniging_id: vereniging,
                     journal_entry_id: id,
                     account_id: line.account,
-                    commissie_id: line.commissie,
+                    kostenplaats_id: line.kostenplaats,
                     amount: line.booking.cents().get(),
                     btw_code: line.btw_code,
                 })

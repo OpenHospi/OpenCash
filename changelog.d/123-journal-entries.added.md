@@ -1,1 +1,1 @@
-- Journal entries that always balance and never change once posted: each is numbered without gaps in its boekjaar, refused in a closed boekjaar, corrected by a reversing entry, and a line on a result account carries a commissie, Algemeen by default (BW 2:10 lid 1, AWR art. 52 lid 1).
+- Journal entries that always balance and never change once posted: each is numbered without gaps in its boekjaar, refused in a closed boekjaar, corrected by a reversing entry, and a line on a result account carries a kostenplaats, Algemeen by default (BW 2:10 lid 1, AWR art. 52 lid 1).
