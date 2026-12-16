@@ -46,6 +46,10 @@ pub struct Boekjaar {
     pub state: BoekjaarState,
     /// The date of the ALV that adopted the jaarstukken.
     pub vastgesteld_on: Option<Date>,
+    /// The RGS version its accounts use; a closed boekjaar keeps each account's code in
+    /// `boekjaar_accounts`.
+    #[default]
+    pub rgs_version: String,
 }
 
 /// How long a new boekjaar lasts.
