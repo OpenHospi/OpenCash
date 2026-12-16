@@ -1,0 +1,231 @@
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: MIT -->
+
+# OpenBao: setup and restore runbook
+
+OpenBao holds one Transit key per vereniging, which wraps that vereniging's
+data key (`docs/ARCHITECTURE.md` 4.1). This page records how the key server
+is set up and how you rebuild it from a snapshot and the offline unseal key.
+It follows the OWASP Secrets Management Cheat Sheet §2.9 ("Downtime,
+Break-glass, Backup and Restore") and the OpenBao 2.7 documentation; every
+command below ran against OpenBao 2.7.3 in the drill at the end.
+
+## The setup
+
+- **One small server**, apart from the app servers, with raft storage on its
+  own disk. Only the owner has root on it for now (owner, 2026-12-15).
+- **Static seal.** The server unseals itself after a restart with a 32-byte
+  AES-256-GCM key in a file on that server only
+  (<https://openbao.org/docs/configuration/seal/static/>). The key never goes
+  into a backup.
+- **Two offline copies** of the unseal key, kept by the owner in two
+  different places. The places are recorded by the owner outside this
+  repository; a public repository never names where a key lies.
+- **A daily snapshot** (`bao operator raft snapshot save`) goes to the
+  encrypted backups in the two Hetzner locations. A snapshot holds the
+  Transit keys encrypted under the seal key, so a snapshot without the unseal
+  key opens nothing.
+- **An audit device** logs every request; OpenBao HMACs the tokens and the
+  values in each entry. OpenBao 2.7 refuses to enable an audit device
+  through the API ("cannot enable audit device via API"), so it is declared
+  in the server configuration.
+
+### Server configuration
+
+```hcl
+storage "raft" {
+  path    = "/var/lib/openbao/data"
+  node_id = "bao-1"
+}
+
+listener "tcp" {
+  address       = "0.0.0.0:8200"
+  tls_cert_file = "/etc/openbao/tls/server.crt"
+  tls_key_file  = "/etc/openbao/tls/server.key"
+}
+
+seal "static" {
+  current_key_id = "unseal-1"
+  current_key    = "file:///etc/openbao/unseal/unseal-1.key"
+}
+
+audit "file" "file" {
+  options {
+    file_path = "/var/log/openbao/audit.log"
+  }
+}
+
+api_addr     = "https://<key server>:8200"
+cluster_addr = "https://<key server>:8201"
+```
+
+Make the key with `openssl rand -out /etc/openbao/unseal/unseal-1.key 32`,
+readable by the `openbao` user only, and make the two offline copies before
+the first start.
+
+### First start
+
+```sh
+bao operator init -recovery-shares=1 -recovery-threshold=1
+bao secrets enable transit
+bao policy write opencash-app opencash-app.hcl
+bao token create -policy=opencash-app -no-default-policy -orphan -period=768h
+```
+
+With a static seal, `init` hands out recovery keys instead of unseal keys
+(five shares by default). One share matches the decision of no Shamir
+scheme; it goes offline with the unseal key. Revoke the root token once the
+policies exist (`bao token revoke -self`); a new one needs the recovery key
+(`bao operator generate-root`).
+
+### The app's token
+
+The app calls three paths (`src/encryption.rs`): it creates a vereniging's
+key, asks for a wrapped data key and unwraps it. Its token carries this
+policy and nothing else:
+
+```hcl
+path "transit/keys/vereniging-*" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "type" = ["aes256-gcm96"]
+  }
+}
+path "transit/datakey/wrapped/vereniging-*" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "bits" = []
+  }
+}
+path "transit/decrypt/vereniging-*" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "ciphertext" = []
+  }
+}
+```
+
+What the drill showed about this policy:
+
+- Transit creates a key on an `update`; a policy with only `create` on
+  `transit/keys/vereniging-*` gets a 403 on the create.
+- A trailing `*` also matches the key's sub-paths (`config`, `rotate`,
+  `trim`). Without `allowed_parameters` the app token could set
+  `exportable=true` or `deletion_allowed=true` through `config`; the drill
+  did exactly that. With the parameter list, those writes get a 403. A
+  `rotate` takes no parameters and stays allowed; it adds a key version and
+  removes none.
+- A `*` in the middle of a path (`transit/keys/vereniging-*/*`) does not
+  match: OpenBao globs only at the end.
+- `allowed_parameters` compares values as strings, so `"bits" = [512]`
+  refuses the app's JSON number 512; the policy allows any `bits`.
+- The token cannot delete or read a key, encrypt, export, ask for a
+  plaintext data key, or touch a key whose name does not start with
+  `vereniging-` (each checked: 403).
+
+### Deleting a key at exit
+
+The key of a vereniging goes first when it leaves (`docs/ARCHITECTURE.md`
+4.11). The app never holds this right. The person who starts the deletion
+asks the owner for a short-lived token that allows two requests:
+
+```hcl
+path "transit/keys/vereniging-*" {
+  capabilities = ["update", "delete"]
+  allowed_parameters = {
+    "deletion_allowed" = ["true"]
+  }
+}
+```
+
+```sh
+bao token create -policy=opencash-delete-key -no-default-policy -orphan -ttl=15m -use-limit=2
+bao write transit/keys/vereniging-<id>/config deletion_allowed=true
+bao delete transit/keys/vereniging-<id>
+```
+
+The key stays in the snapshots until the last one expires, within 35 days.
+
+## Restore runbook
+
+Use this when the key server is lost or its storage is damaged. Until it is
+back, the app answers 503 on every page that reads encrypted fields.
+
+1. **Get the inputs.** The newest snapshot from the backups (check its
+   sha256 against the backup's record) and one offline copy of the unseal
+   key. The recovery key is needed only to make a new root token.
+2. **Build the server.** A new Hetzner server with the same OpenBao version,
+   the configuration above, and the unseal key at its path, mode 600, owned
+   by `openbao`.
+3. **Start it and initialise it.** `bao operator init -recovery-shares=1
+   -recovery-threshold=1`. This fresh cluster exists only to receive the
+   snapshot; its root token is used once in the next step.
+4. **Restore.** `bao operator raft snapshot restore -force <snapshot>`. The
+   storage, the Transit keys, the policies and the tokens of the snapshot
+   come back, so the app's own token works again. `-force` is needed because
+   the snapshot comes from another cluster.
+5. **Check.** `bao status` shows `Sealed false`; `bao list transit/keys`
+   lists the verenigingen; `bao audit list` shows `file/`. Restart the
+   server once and check that it unseals itself.
+6. **Point the app at it.** Set `OPENBAO_ADDR` if the address changed and
+   restart the app. Sign in as a test member and open a page with encrypted
+   fields.
+7. **Record it.** Write the date, the snapshot used and the time it took on
+   the tracker issue of the incident.
+
+A request made after the snapshot was taken is lost: a vereniging created
+after it has a wrapped data key in the database whose Transit key is not in
+OpenBao. List those verenigingen (`data_keys` rows newer than the snapshot):
+their encrypted fields cannot be read. What OpenCash then tells each bestuur
+is open (owner question on #96).
+
+## The unseal key
+
+- **One copy lost (a place is gone, a copy is damaged or may be seen by
+  someone else):** make a new key and rotate to it, then destroy every copy
+  of the old one. A copy that may be in other hands is a compromised key,
+  not a lost one, so rotate either way.
+
+  ```hcl
+  seal "static" {
+    current_key_id  = "unseal-2"
+    current_key     = "file:///etc/openbao/unseal/unseal-2.key"
+    previous_key_id = "unseal-1"
+    previous_key    = "file:///etc/openbao/unseal/unseal-1.key"
+  }
+  ```
+
+  Restart the server, check `bao status`, take a snapshot, make the two
+  offline copies of `unseal-2`, then remove `previous_key` and restart once
+  more. Snapshots made before the rotation still need `unseal-1`: keep its
+  copies until the last of those snapshots expires (35 days), then destroy
+  them.
+- **Both copies and the server lost:** every encrypted field of every
+  vereniging is unreadable for good (`docs/ARCHITECTURE.md` 4.1). Each
+  vereniging keeps its own export (4.11).
+- **A second key holder:** the owner chooses the person and hands over
+  one of the two offline copies, or a third copy, in person, never over a
+  network. Root on the server is a separate grant. Who holds a copy is
+  recorded on the owner's offline list, never in this repository. Whether
+  a second holder also holds the recovery key is open (owner question on
+  #96).
+
+## Restore drill
+
+Followed on 2026-12-16 on a laptop, with OpenBao 2.7.3 (darwin arm64,
+checksum checked against the release's `checksums.txt`), raft storage and a
+static seal, steps 2 to 5:
+
+- set up as above, made Transit keys `vereniging-1` and `vereniging-2`,
+  a wrapped 512-bit data key, and the snapshot;
+- moved the storage away, started an empty server with the same unseal
+  key, initialised it, restored the snapshot with `-force`;
+- the app's token from before the loss unwrapped the data key to the same
+  bytes; both keys and the audit device were back;
+- restarted without the key file: the server refused to start ("Error
+  configuring seal"); with the file back it unsealed itself;
+- the audit log held the requests with every token and value HMAC-ed.
+
+The drill did not run on a Hetzner server, did not measure the time to
+restore a full backup, and did not cover TLS on the listener. A drill on
+the production server is still to do.

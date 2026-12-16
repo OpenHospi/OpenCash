@@ -70,3 +70,79 @@ async fn outbound_tls_still_connects_to_a_classical_server(_app: Application) {
     let group = negotiated_group(&[kx_group::X25519]);
     assert_eq!(group, NamedGroup::X25519);
 }
+
+const OPENBAO: [(&str, &str); 2] = [
+    ("OPENBAO_ADDR", "http://openbao.example.test:8200"),
+    ("OPENBAO_TOKEN", "t"),
+];
+
+/// Starts the application in `environment` with `url` as DATABASE_URL; it never connects.
+fn start(environment: &str, url: &str) {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("APP_ENV", environment), ("DATABASE_URL", url)])
+        .with_envs(OPENBAO)
+        .create();
+}
+
+// NOTE: laravel-rust-database 0.4.0 `src/db/driver/tls.rs` accepts any certificate for `prefer`
+// and `require`; outside APP_ENV=local only `verify-full` may start the server.
+#[test]
+#[should_panic(expected = "must use sslmode=verify-full outside APP_ENV=local")]
+fn production_refuses_sslmode_require() {
+    start(
+        "production",
+        "postgres://opencash@db.example.test/opencash?sslmode=require",
+    );
+}
+
+#[test]
+#[should_panic(expected = "must use sslmode=verify-full outside APP_ENV=local")]
+fn production_refuses_a_url_without_sslmode() {
+    start("production", "postgres://opencash@db.example.test/opencash");
+}
+
+#[test]
+#[should_panic(expected = "must use sslmode=verify-full outside APP_ENV=local")]
+fn staging_refuses_sslmode_verify_ca() {
+    start(
+        "staging",
+        "postgres://opencash@db.example.test/opencash?sslmode=verify-ca&sslrootcert=ca.crt",
+    );
+}
+
+#[test]
+#[should_panic(expected = "must use sslmode=verify-full outside APP_ENV=local")]
+fn testing_refuses_sslmode_prefer() {
+    start("testing", "postgres://opencash@localhost/opencash?sslmode=prefer");
+}
+
+#[test]
+#[should_panic(expected = "must use sslmode=verify-full outside APP_ENV=local")]
+fn the_last_sslmode_decides_as_in_the_driver() {
+    start(
+        "production",
+        "postgres://opencash@db.example.test/opencash?sslmode=verify-full&sslmode=require",
+    );
+}
+
+#[test]
+fn production_starts_with_sslmode_verify_full() {
+    start(
+        "production",
+        "postgres://opencash@db.example.test/opencash?sslmode=verify-full&sslrootcert=ca.crt",
+    );
+}
+
+#[test]
+fn sslrootcert_system_alone_means_verify_full() {
+    start(
+        "production",
+        "postgres://opencash@db.example.test/opencash?sslrootcert=system",
+    );
+}
+
+#[test]
+fn local_development_may_use_any_sslmode() {
+    start("local", "postgres://opencash@localhost/opencash?sslmode=disable");
+}

@@ -1,0 +1,1 @@
+- Each release publishes a Linux x86_64 tarball with the binary, `public/` and `resources/views/`, an SPDX SBOM and `SHA256SUMS`, with build provenance and the SBOM attested; check them with `gh attestation verify` (`docs/release.md`).
