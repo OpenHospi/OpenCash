@@ -4405,24 +4405,10 @@ dependencies = [
  "httpdate",
  "reqwest",
  "rustls",
- "sentry-backtrace",
  "sentry-contexts",
  "sentry-core",
- "sentry-panic",
- "sentry-tracing",
  "tokio",
  "ureq",
-]
-
-[[package]]
-name = "sentry-backtrace"
-version = "0.49.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f68328b53eb7defc20f993ed7cd1f4ce10d06feecefdf914db062ce2523e4b77"
-dependencies = [
- "backtrace",
- "regex",
- "sentry-core",
 ]
 
 [[package]]
@@ -4449,29 +4435,6 @@ dependencies = [
  "sentry-types",
  "serde_json",
  "url",
-]
-
-[[package]]
-name = "sentry-panic"
-version = "0.49.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ab095af8f107e893941f857d8e204f5d25404247c34af131c7d199e3021679f"
-dependencies = [
- "sentry-backtrace",
- "sentry-core",
-]
-
-[[package]]
-name = "sentry-tracing"
-version = "0.49.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7cae82b121a812e69a1cfaaacb800112f5f261f362fbf5a08e13d1c11ef349e"
-dependencies = [
- "bitflags",
- "sentry-backtrace",
- "sentry-core",
- "tracing-core",
- "tracing-subscriber",
 ]
 
 [[package]]
