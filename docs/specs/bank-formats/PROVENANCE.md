@@ -10,14 +10,20 @@ Fetched verbatim by `scripts/vendor/bank-formats.sh` into the git-ignored
   Betaalvereniging Nederland implementation guide for camt.053.001.02, and
   the format descriptions and samples ABN AMRO, de Volksbank (ASN Bank, SNS,
   RegioBank), Triodos, ING and Rabobank publish for business accounts
-- Editions: camt.053.001.02 (2009) and camt.053.001.08 (2019) XSDs; BVN IG
-  v2.0 (June 2016) and v1.1; ING CAMT.053 v2 (March 2025), v8 CGI
-  (2025-05-26), MT940/MT942 v6.0 (2023-08-01), Codification Annex
-  (2026-03-02); Rabobank CAMT.053 v1.5.4 (February 2021, camt.053.001.02),
-  transaction sort codes (February 2024)
+- Editions, each as the document states it, or its PDF dates where it
+  states none: camt.053.001.02 (2009) and camt.053.001.08 (2019) XSDs;
+  BVN IG v2.0 (June 2016) and v1.1 (October 2013); ABN AMRO addendum v1.5
+  (July 2015) and its sample file (2013-10-30); ASN Bank (no edition, PDF
+  of 2022-05-16), SNS 8.4735.00 (30-07-2024), RegioBank (26-07-2024);
+  Triodos (no edition, PDF of 2014-04-10, modified 2019-11-22); ING
+  CAMT.053 v2 (March 2025), v8 CGI (2025-05-26), MT940/MT942 v6.0
+  (2023-08-01), Codification Annex (2026-03-02), CAMT v2 samples (PDF of
+  2026-10-28), v8 sample, MT940 samples (PDF of 2025-08-18); Rabobank
+  CAMT.053 v1.5.4 (February 2021, camt.053.001.02), transaction sort codes
+  (February 2024), SWIFT FileAct samples (2024)
 - Pin: the cache tree digest below; no URL is versioned, so the script
   refuses a fetch whose bytes moved
-- Fetched: 2026-12-14
+- Fetched: 2026-12-16
 - Mode: cache
 - Cache tree digest (sha256 over the sorted per-file `sha256  path`
   listing of `.vendor-cache/bank-formats/`): `93dfc05dbb28b0d541e8debc4ee62f10b6904c1802b0c634ce98ac19cbaeb1a9`
@@ -27,9 +33,9 @@ Fetched verbatim by `scripts/vendor/bank-formats.sh` into the git-ignored
   is committed (mode `cache`).
 - Samples are regression signals only; fixtures are synthetic and built to
   the descriptions.
-- Not here: Qonto publishes no format description, and bunq none for its
-  MT940 export; the MT940 descriptions of the other banks come with the
-  MT940 reader.
+- Not here: Qonto publishes no format description; the owner supplies the
+  one Qonto sent (#48). bunq publishes none for its MT940 export. The
+  MT940 descriptions of the other banks come with the MT940 reader.
 
 ## Files
 

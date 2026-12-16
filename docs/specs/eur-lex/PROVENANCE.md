@@ -11,9 +11,9 @@ change its `EU CELEX ...` row in docs/VERSIONS.md and re-run the script.
   from; each file is the Dutch XHTML manifestation of the act as first
   published in the Official Journal (not a consolidated version)
 - Pinned by: Cellar manifestation URL + sha256, one row per act
-- Fetched: 2026-12-14
-- Files: 5
-- Tree digest: `6f748a4e1733d20a654b0cb22a0c992328b75b9b832f8afb702e6e2090e601c5`
+- Fetched: 2026-12-16
+- Files: 13
+- Tree digest: `90ab2d3771b0558c5ad82c7a0dae48cb807e83546a2be43a7e92222b9ee40cdc`
 - Licence: reuse is authorised. Commission Decision 2011/833/EU (CELEX
   32011D0833, vendored here), art. 6 lid 1, read on 2026-12-14: "Documenten
   voor hergebruik worden ter beschikking gesteld zonder dat hiervoor een
@@ -33,7 +33,8 @@ change its `EU CELEX ...` row in docs/VERSIONS.md and re-run the script.
   could not be read by an automated client on 2026-12-14 (bot challenge);
   the owner should read it in a browser and confirm, and the acts revert to
   cache only if it says otherwise. Only the Official Journal is authentic;
-  later corrigenda and amendments are not in these files.
+  a corrigendum is its own file (CELEX `...R(NN)`) beside its act, and
+  later amendments are not in these files.
 
 ## Files
 
@@ -47,6 +48,22 @@ change its `EU CELEX ...` row in docs/VERSIONS.md and re-run the script.
   <https://publications.europa.eu/resource/cellar/aa43e4f2-2557-4db6-b774-9e732f091a43.0022.02/DOC_1>
 - CELEX 32011D0833, van 12 december 2011 (L_2011330NL.01003901.xml): `32011D0833.nl.xhtml` sha256 `f043f4db74063779555f4dd4cfdfa219c31c2a6ca66c9c35310eade43e161bc7` (47309 bytes)
   <https://publications.europa.eu/resource/cellar/cb76d4a0-c886-40bd-99d7-8db018a723d0.0011.03/DOC_1>
+- CELEX 32016R0679R(02), Rectificatie van Verordening (EU) 2016/679 van het Europees Parlement en de Raad van 27 april 2016 betreffende de bescherming van natuurlijke personen in verband met de verwerking van persoonsgegevens en betreffende het vrije verkeer van die gegevens en tot intrekking van Richtlijn 95/46/EG (algemene verordening gegevensbescherming) (L_2018127NL.01000201.xml): `32016R0679R02.nl.xhtml` sha256 `b66d8f78082f73c09e53afaff7eca51f0b1e685f9c514605e961e423ccf9e925` (72732 bytes)
+  <https://publications.europa.eu/resource/cellar/683d5816-5e52-11e8-ab9c-01aa75ed71a1.0017.03/DOC_1>
+- CELEX 32016R0679R(03), Rectificatie van Verordening (EU) 2016/679 van het Europees Parlement en de Raad van 27 april 2016 betreffende de bescherming van natuurlijke personen in verband met de verwerking van persoonsgegevens en betreffende het vrije verkeer van die gegevens en tot intrekking van Richtlijn 95/46/EG (algemene verordening gegevensbescherming) (L_2021074NL.01003501.xml): `32016R0679R03.nl.xhtml` sha256 `7dbe039dbcbc7822f804124e192ffc9526cd38c83d4dc6b29087f6df09ed1214` (78751 bytes)
+  <https://publications.europa.eu/resource/cellar/1b20ec09-7c8c-11eb-9ac9-01aa75ed71a1.0010.03/DOC_1>
+- CELEX 32023R1543, van 12 juli 2023 (L_2023191NL.01011801.xml): `32023R1543.nl.xhtml` sha256 `8861b660a0876e188ebf4b7ae99b55da1726cca7a28a71036441fc27453fee32` (8096503 bytes)
+  <https://publications.europa.eu/resource/cellar/1b9e472a-2ce3-11ee-95a2-01aa75ed71a1.0017.03/DOC_1>
+- CELEX 32023R1543R(02), Rectificatie van Verordening (EU) 2023/1543 van het Europees Parlement en de Raad van 12 juli 2023 betreffende het Europees verstrekkingsbevel en het Europees bewaringsbevel voor elektronisch bewijsmateriaal in strafzaken en de tenuitvoerlegging van vrijheidsstraffen als gevolg van een strafprocedure (L_202690580NL.000101.fmx.xml): `32023R1543R02.nl.xhtml` sha256 `7a2f53ade60e8fbfb7d73303092f3a7602f73f0a0a2d78f1a03ade437c978528` (15907 bytes)
+  <https://publications.europa.eu/resource/cellar/5c139e85-7e57-11f1-bf5e-01aa75ed71a1.0017.03/DOC_1>
+- CELEX 32023L1544, van 12 juli 2023 (L_2023191NL.01018101.xml): `32023L1544.nl.xhtml` sha256 `0f86a78d7eed20beec0a4a6bb2658ec392d230573e60025ca0c112b36c124e39` (90918 bytes)
+  <https://publications.europa.eu/resource/cellar/3a2d3206-2ce4-11ee-95a2-01aa75ed71a1.0017.03/DOC_1>
+- CELEX 32021D0915, van 4 juni 2021 (L_2021199NL.01001801.xml): `32021D0915.nl.xhtml` sha256 `56a32fc4a7892b6ae54015e7cc91b04efd66e271dc83b54cf5130586fe763c5e` (98915 bytes)
+  <https://publications.europa.eu/resource/cellar/2b85eb9d-c72b-11eb-a925-01aa75ed71a1.0017.03/DOC_1>
+- CELEX 32021D0915R(01), Rectificatie van Uitvoeringsbesluit (EU) 2021/915 van de Commissie van 4 juni 2021 betreffende standaardcontractbepalingen tussen verwerkingsverantwoordelijken en verwerkers uit hoofde van artikel 28, lid 7, van Verordening (EU) 2016/679 van het Europees Parlement en de Raad en artikel 29, lid 7, van Verordening (EU) 2018/1725 van het Europees Parlement en de Raad (L_202590740NL.000101.fmx.xml): `32021D0915R01.nl.xhtml` sha256 `6ed48ec6162b8b55fe9d67867e7dc5290b4811201cdb46bbc7803ad2910a957e` (3079 bytes)
+  <https://publications.europa.eu/resource/cellar/8d4c4390-94f1-11f0-97c8-01aa75ed71a1.0001.03/DOC_1>
+- CELEX 32006L0112, van 28 november 2006 (L_2006347NL.01000101.xml): `32006L0112.nl.xhtml` sha256 `98bfc052df41933f18b85db14d27357e7c562f79df9b586f132241810241491e` (1762093 bytes)
+  <https://publications.europa.eu/resource/cellar/ded2ee9c-f30e-4ed1-ab74-b2b7d7a7a6b6.0015.03/DOC_1>
 
 ## Refresh
 

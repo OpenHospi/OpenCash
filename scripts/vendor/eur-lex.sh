@@ -49,13 +49,14 @@ pins() {
   local item pin celex url sha
   while IFS= read -r item; do
     celex="${item#"$prefix"}"
-    grep -qE '^3[0-9]{4}[A-Z][0-9]{4}$' <<< "$celex" || die "the '$item' row names no CELEX number"
+    # An act (32016R0679) or one of its corrigenda (32016R0679R(02)).
+    grep -qE '^3[0-9]{4}[A-Z][0-9]{4}(R\([0-9]{2}\))?$' <<< "$celex" || die "the '$item' row names no CELEX number"
     pin="$(corpus_pin_cell "$item")"
     url="$(awk '{ print $1; exit }' <<< "$pin")"
     grep -qE "^$cellar/cellar/[0-9a-f-]{36}\\.[0-9]{4}\\.[0-9]{2}/DOC_1\$" <<< "$url" ||
       die "the '$item' row names no Cellar manifestation URL: '$url'"
     sha="$(corpus_pin_sha256 "$pin")"
-    printf '%s %s %s %s\n' "$celex" "$url" "$sha" "$celex.nl.xhtml"
+    printf '%s %s %s %s\n' "$celex" "$url" "$sha" "${celex//[()]/}.nl.xhtml"
   done < <(corpus_pin_items "$prefix")
 }
 
@@ -83,7 +84,7 @@ check() {
 }
 
 fetch() {
-  local celex url want file got now title oj
+  local celex url want file got now title oj encoded
   : > "$tmp/files.md"
   while read -r celex url want file; do
     say "$celex $url"
@@ -92,12 +93,15 @@ fetch() {
     [[ "$got" = "$want" ]] || die "$file hashes to $got, the pin records $want; Cellar changed this manifestation, read it and re-pin"
     grep -qF 'Publicatieblad van de Europese Unie' "$tmp/$file" || die "$file is not a Dutch Official Journal publication"
     # The manifestation the CELEX number resolves to for Dutch XHTML today.
+    encoded="${celex//(/%28}"
     now="$(curl --proto '=https' --tlsv1.2 -sS -A "$corpus_ua" -o /dev/null -w '%{redirect_url}' \
-      -H 'Accept: application/xhtml+xml' -H 'Accept-Language: nld' "$cellar/celex/$celex")"
+      -H 'Accept: application/xhtml+xml' -H 'Accept-Language: nld' "$cellar/celex/${encoded//)/%29}")"
     now="${now/#http:/https:}"
     [[ "$now" = "$url" ]] || say "warning: CELEX $celex now resolves to $now, not the pinned $url; read it and decide"
-    title="$(grep -oE '<p class="(oj-)?doc-ti"[^>]*>[^<]+' "$tmp/$file" | head -n1 | sed 's/.*>//')"
-    oj="$(grep -oE 'L_[0-9]{7}NL\.[0-9]{8}\.xml' "$tmp/$file" | head -n1)"
+    # The OJ reference has two forms: L_<series+number>NL.<page>.xml, and
+    # L_<year+act>NL.<page>.fmx.xml for the act-by-act OJ since 2023.
+    title="$(grep -oE '<p class="(oj-)?doc-ti"[^>]*>[^<]+' "$tmp/$file" | head -n1 | sed 's/.*>//' || true)"
+    oj="$(grep -oE 'L_[0-9]{7,9}NL\.[0-9]{6,8}(\.fmx)?\.xml' "$tmp/$file" | head -n1 || true)"
     # shellcheck disable=SC2016 # the backticks are Markdown, not a command
     printf -- '- CELEX %s, %s (%s): `%s` sha256 `%s` (%s bytes)\n  <%s>\n' \
       "$celex" "${title:-title not read}" "${oj:-OJ reference not read}" "$file" "$got" \
@@ -148,7 +152,8 @@ change its \`EU CELEX ...\` row in docs/VERSIONS.md and re-run the script.
   could not be read by an automated client on 2026-12-14 (bot challenge);
   the owner should read it in a browser and confirm, and the acts revert to
   cache only if it says otherwise. Only the Official Journal is authentic;
-  later corrigenda and amendments are not in these files.
+  a corrigendum is its own file (CELEX \`...R(NN)\`) beside its act, and
+  later amendments are not in these files.
 
 ## Files
 
