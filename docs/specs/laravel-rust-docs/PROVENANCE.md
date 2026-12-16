@@ -1,26 +1,26 @@
 <!-- This file describes vendored third-party material; the bytes beside it
      keep their upstream licence, not the licence of this repository. -->
 
-# Provenance: Laravel for Rust 0.3.0 documentation (crate `laravel-rust`)
+# Provenance: Laravel for Rust 0.4.0 documentation (crate `laravel-rust`)
 
 Vendored verbatim by `scripts/vendor/laravel-rust-docs.sh`. Never edit a
 file here: change the pin in docs/VERSIONS.md (with Cargo.lock) and re-run
 the script.
 
-- Source: <https://crates.io/crates/laravel-rust/0.3.0>, the crate file
-  <https://static.crates.io/crates/laravel-rust/laravel-rust-0.3.0.crate>
-- Version: 0.3.0 (published 2026-12-08T19:44:10.643266Z), the version Cargo.lock resolves
-- Crate checksum: `59366132999ea50a4e84ddffdce03be71a457b3da391df31f26067eb5ad11c90` (sha256 of the `.crate` file; Cargo.lock's
+- Source: <https://crates.io/crates/laravel-rust/0.4.0>, the crate file
+  <https://static.crates.io/crates/laravel-rust/laravel-rust-0.4.0.crate>
+- Version: 0.4.0 (published 2026-12-16T16:08:36.44019Z), the version Cargo.lock resolves
+- Crate checksum: `5b62647ae8de7a8ac0e58e72da576e41f146a2f81f599bb2891bad48fd6b4c6f` (sha256 of the `.crate` file; Cargo.lock's
   `checksum` and crates.io's record, both verified)
-- Upstream commit: `e67594d1f2f941b69cd873c1f20aee96cce907c7` of <https://github.com/laravel/rust-framework>
-  (the crate's `.cargo_vcs_info.json`; tag `v0.3.0`)
-- Fetched: 2026-12-14
+- Upstream commit: `4271251a0a4839c8698088f9e2f2137289a86450` of <https://github.com/laravel/rust-framework>
+  (the crate's `.cargo_vcs_info.json`; tag `v0.4.0`)
+- Fetched: 2026-12-16
 - Mode: vendored
 - Files: 75 under `crate/` (70 Markdown pages in `crate/docs/`,
   the two images they embed, and `LICENSE.md`, `README.md`,
   `UPGRADE.md`), at the crate's own layout
 - Crate tree digest (sha256 over the sorted per-file `sha256  path`
-  listing of `crate/`): `16464b423bc3a8bed74458799c5f2661a67d32da0b1312d0e6cc4276f1a475ec`
+  listing of `crate/`): `993de47b6cbd18c61069901a212809df79dfdd53b9e4a48da17f9423967c1a0c`
 - Licence: MIT, the crate's `license` and its `LICENSE.md`, quoted as
   read: "The MIT License (MIT) / Copyright (c) Laravel Holdings Inc. /
   Permission is hereby granted, free of charge, to any person obtaining a

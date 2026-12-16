@@ -131,9 +131,8 @@ impl Role {
                 Role::vereniging_id.eq(actor.vereniging_id) & Role::user_id.eq(user) & Role::kind.eq(RoleKind::Bestuur),
             )
             .lock_for_update()
-            .first()
-            .await?
-            .or_abort(404)
+            .first_or_fail()
+            .await
     }
 }
 

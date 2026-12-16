@@ -75,8 +75,10 @@ paths:
 - **Per-tenant configuration lives in the database,** not the environment:
   issuer URL (discovery), client id, client secret, allowed e-mail domains.
   The framework's social login registers providers at boot and reads their
-  client id and secret from the environment (`social-login.md` in the
-  bundled docs); its docs cover no `nonce` and no ID-token signature check.
+  client id and secret from the environment, unless a login passes its own
+  client with `social::provider(..).client(..)` (laravel-rust 0.4,
+  `social-login.md`, "Dynamic client credentials"); its docs cover no
+  `nonce` and no ID-token signature check.
   Whether the per-tenant client fits on `social::Driver` or needs its own
   OIDC client is decided in `docs/ARCHITECTURE.md` 4.4 before it is built;
   the checks below are ours either way.
