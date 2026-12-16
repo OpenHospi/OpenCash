@@ -238,6 +238,9 @@ jobs:
         run: npm run types:check
       - name: Unit tests (Vitest through Vite Plus)
         if: ${{ !cancelled() }}
+        # laravel-vite-plugin refuses a dev server under CI, and Vitest starts one.
+        env:
+          LARAVEL_BYPASS_ENV_CHECK: "1"
         run: npm test
       - name: Build assets
         if: ${{ !cancelled() }}
