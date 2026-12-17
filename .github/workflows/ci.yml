@@ -128,7 +128,9 @@ jobs:
       # and every vendored corpus still hashes to its PROVENANCE.md.
       - name: Pinned versions and vendored corpora
         if: ${{ !cancelled() }}
-        run: bash scripts/checks/versions.sh
+        run: |
+          bash scripts/checks/versions.sh --self-test
+          bash scripts/checks/versions.sh
       - name: The README shows the pinned versions
         if: ${{ !cancelled() }}
         run: |

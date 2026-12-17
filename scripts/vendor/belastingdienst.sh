@@ -19,12 +19,14 @@
 #           itself stays verbatim as served.
 #   odb/    for every `Belastingdienst ODB ...` row, the versioned
 #           documentation package of Ondersteuning Digitaal Berichtenverkeer
-#           (odb.belastingdienst.nl) for one aangifte stream: the ZIP, pinned
+#           (odb.belastingdienst.nl) for one aangifte stream or for the XML
+#           Auditfile Financieel (XAF): the ZIP, pinned
 #           by URL and sha256, is cached in .vendor-cache/belastingdienst/
 #           and only its machine-readable, image-free members that define
 #           the aangifte's rubrieken and rules (gegevensspecificaties incl.
-#           RegelSpraak, XBRL Formula, mappings, parameters: xml, csv, xlsx,
-#           html, xbrl) are committed, byte for byte as the ZIP holds them.
+#           RegelSpraak, XBRL Formula, mappings, parameters, the XAF schema
+#           and its test auditfile: xml, csv, xlsx, html, xbrl, xsd, xaf) are
+#           committed, byte for byte as the ZIP holds them.
 #           OpenCash reports and never files, so the Digipoort-only members
 #           (the response message XSD, example messages, test facilities,
 #           dialogue models) stay cache only.
@@ -58,7 +60,7 @@ pages_item="Belastingdienst guidance pages"
 odb_prefix="Belastingdienst ODB "
 # The members of an ODB package that are committed; everything else is cache
 # only. The filing-only members are left out (OpenCash never files).
-member_pattern='\.(xml|csv|xlsx|html|xbrl)$'
+member_pattern='\.(xml|csv|xlsx|html|xbrl|xsd|xaf)$'
 filing_only='^(Dialoogmodel|Testvoorzieningen|Known errors)/|Responsemessage|Voorbeeldberichten'
 
 # The pages, one per line: `name sha256 url` (the URL after redirects).
@@ -94,6 +96,11 @@ btw-altijd-aangifte 89d91636478650e2cd4e5324b244f230fb59bad33e9d983584da9605c98b
 btw-aangifte-invullen f4fc58ce8ce9a0a8925ab39d75b7e343a6bc0799dfb6236f817dd2fb987c5808 https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/ik-moet-btw-aangifte-doen-hoe-vul-ik-die-in
 btw-uiterste-data 908fd0ef063741cf941dd68d6f0c4c2b30b0e3c6c7b71778e03074f82700ca73 https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/uiterste-aangifte-en-betaaldatums
 btw-id 7f08510e7d89711e1ef6d1e41468c619ce013ec3ca0d566a361522b9a22ae10e https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/btw-identificatienummer-en-omzetbelastingnummer
+btw-aftrek-belast-vrijgesteld 82b86be39d514214cc84f5718d2fc09e2876fd200729638d6c67d53ba8860c2b https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aftrekken/belaste_en_vrijgestelde_omzet/
+btw-aftrek-bepalen aa9c5206bed387485cea162b77a4c959b2fb664160130286a4b27c4fbecb3c2a https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aftrekken/belaste_en_vrijgestelde_omzet/inschatting_van_het_gebruik2/inschatting_van_het_gebruik
+btw-herziening-niet-investering 48c71f7e1838d2da9bbeedd56187a7d2f4f2da69cc15ddcbbb14a77c72188db4 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aftrekken/belaste_en_vrijgestelde_omzet/inschatting_van_het_gebruik2/herziening_aftrek_niet_investeringsgoederen_en_diensten
+btw-vrijgesteld-leveren e8e3f241615f5ff19e7d500bd3dda2dbedb959c8a15723d7dc9ec95764c3ee9e https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/tarieven_en_vrijstellingen/vrijstellingen/wat_moet_u_doen_als_u_vrijgestelde_goederen_of_diensten_levert
+btw-aangifte-corrigeren a8bc36a05082119992f80701055ae9f473b53abe7210041f5dadccc907709b10 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/btw_aangifte_doen_en_betalen/aangifte_corrigeren/
 administratie-bewaren 8ef5505ac4c63ed8d3cc5e7ea6e301b7f5b37a953af8e7d6eae0741377502d95 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/hoelang-moet-u-gegevens-bewaren
 administratie-opzetten 4c5784b0df4044ff022def0c9e3d796357386804c92d497cffee1beaf8fc33c9 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/een_administratie_opzetten
 anbi-voorwaarden f2c7d5a1daf45cb9060fac505359b1e48800b2dbcd4c9103c461a47e51e14077 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/goede_doelen/algemeen_nut_beogende_instellingen/aan_welke_voorwaarden_moet_een_anbi_voldoen/
@@ -131,7 +138,7 @@ odb_pins() {
   while IFS= read -r item; do
     pin="$(corpus_pin_cell "$item")"
     url="$(awk '{ print $1; exit }' <<< "$pin")"
-    grep -qE '^https://odb\.belastingdienst\.nl/wp-content/uploads/[0-9]{4}/[0-9]{2}/[^/]+-v[0-9]+\.zip$' <<< "$url" ||
+    grep -qE '^https://odb\.belastingdienst\.nl/wp-content/uploads/[0-9]{4}/[0-9]{2}/[^/]+-v-?[0-9]+(\.[0-9]+)*\.zip$' <<< "$url" ||
       die "the '$item' row names no versioned ODB package URL: '$url'"
     sha="$(corpus_pin_sha256 "$pin")"
     base="${url##*/}"
@@ -272,7 +279,8 @@ here: change the pin and re-run the script.
   is de Creative Commons Zero verklaring (CC0 Public Domain) van
   toepassing. Dit betekent dat wij elke vorm van hergebruik van de tekst
   toestaan, tenzij bij een bepaald onderdeel anders staat vermeld." No
-  vendored member states other terms. The HTML pages only reference images
+  vendored member states other terms; the PDFs of the XAF package state
+  "© XML Platform" and stay cache only like every PDF. The HTML pages only reference images
   (the logo, screenshots) and none is vendored; the ODB PDFs embed images,
   so the PDFs and the nested ZIPs stay in \`$cache/\` and are never
   committed.

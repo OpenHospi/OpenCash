@@ -29,7 +29,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     Ok(json!({
         "vereniging": vereniging.name,
         "user": { "name": person.name, "email": person.email },
-        "account": null,
+        "account": "/account/passkeys",
         "banner": null,
         "readOnly": null,
         "navigation": navigation,

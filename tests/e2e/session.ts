@@ -40,7 +40,10 @@ export function invite(testInfo: TestInfo) {
 }
 
 /** Adds Chrome's virtual authenticator (DevTools WebAuthn domain) to the page. */
-export async function authenticator(page: Page, options: { transport: 'internal' | 'usb'; isUserVerified?: boolean }) {
+export async function authenticator(
+    page: Page,
+    options: { transport: 'internal' | 'usb' | 'cable'; isUserVerified?: boolean },
+) {
     const client = await page.context().newCDPSession(page);
     await client.send('WebAuthn.enable');
     const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', {
@@ -57,6 +60,8 @@ export async function authenticator(page: Page, options: { transport: 'internal'
         /** Makes the authenticator pass or fail user verification from now on. */
         verifies: (isUserVerified: boolean) =>
             client.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified }),
+        /** Takes the authenticator away, as a person who puts a device down. */
+        remove: () => client.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }),
     };
 }
 

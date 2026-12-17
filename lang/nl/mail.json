@@ -24,5 +24,19 @@
         "valid": ":minutes minuten geldig.",
         "ignore": "Niet aangevraagd? Negeer deze e-mail.",
         "why": "Je krijgt deze e-mail omdat iemand met dit adres een vereniging aanmeldt bij OpenCash."
+    },
+    "passkey_added": {
+        "subject": "Passkey toegevoegd aan het account van :name",
+        "title": "Passkey toegevoegd",
+        "body": "Er is een passkey toegevoegd aan het account van :name bij :vereniging.",
+        "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat of omdat je penningmeester bent van :vereniging."
+    },
+    "passkey_removed": {
+        "subject": "Passkey verwijderd van het account van :name",
+        "title": "Passkey verwijderd",
+        "body": "Er is een passkey verwijderd van het account van :name bij :vereniging.",
+        "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat of omdat je penningmeester bent van :vereniging."
     }
 }
