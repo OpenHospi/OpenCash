@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "opencash-bank"
+version = "0.1.0"
+description = "Bank statement records and the camt.053 reader"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+opencash-money = { version = "0.1.0", path = "../opencash-money" }
+quick-xml = "0.42.0"
+sha2 = "0.11.3"
+thiserror = "2"
+
+[dev-dependencies]
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+
+# The reader takes untrusted files and holds money: no wrap, no panic, no
+# float (clippy.toml bans the float types).
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+as_conversions = "deny"
+disallowed_types = "deny"
+expect_used = "deny"
+float_arithmetic = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"
