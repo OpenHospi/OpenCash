@@ -900,7 +900,9 @@ function Memoriaal({
                                 error={error(path('credit'))}
                                 onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
                             />
-                            {row.rubriek && <input type="hidden" name={`lines[${index}][rubriek]`} value={row.rubriek} />}
+                            {row.rubriek && (
+                                <input type="hidden" name={`lines[${index}][rubriek]`} value={row.rubriek} />
+                            )}
                         </LineRow>
                     );
                 })}
