@@ -62,6 +62,7 @@ pub async fn create(
                 credit: (cents.get() < 0).then(|| cents.magnitude().get()),
                 btw: None,
                 btw_cents: None,
+                rubriek: line.btw_code,
             })
         })
         .collect::<laravel::Result<Vec<_>>>()?;
