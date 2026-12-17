@@ -27,6 +27,10 @@
         "title": "Processing agreement",
         "description": "The agreement between an association and OpenCash about the data in the bookkeeping."
     },
+    "export": {
+        "title": "Export and switching",
+        "description": "What you can export from OpenCash, in which formats, and how you switch."
+    },
     "toegankelijkheid": {
         "title": "Accessibility",
         "description": "The accessibility rules OpenCash holds itself to, and how to report a barrier."

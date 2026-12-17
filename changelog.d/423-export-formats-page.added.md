@@ -1,0 +1,1 @@
+- A new page, /juridisch/export, lists the columns and formats of every report export, the switching steps and where the data is kept (Data Act, Regulation (EU) 2023/2854, art. 25, 26 and 28); the verwerkersovereenkomst and the privacy statement link to it.

@@ -34,6 +34,7 @@ pub enum LegalDocument {
     Verwerkersovereenkomst,
     Toegankelijkheid,
     KwetsbaarheidMelden,
+    Export,
 }
 
 impl SitePage {
@@ -78,9 +79,10 @@ struct Text {
 }
 
 impl LegalDocument {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::Privacyverklaring,
         Self::Verwerkersovereenkomst,
+        Self::Export,
         Self::Toegankelijkheid,
         Self::KwetsbaarheidMelden,
     ];
@@ -91,6 +93,7 @@ impl LegalDocument {
             Self::Verwerkersovereenkomst => "verwerkersovereenkomst",
             Self::Toegankelijkheid => "toegankelijkheid",
             Self::KwetsbaarheidMelden => "kwetsbaarheid-melden",
+            Self::Export => "export",
         }
     }
 
@@ -111,6 +114,16 @@ impl LegalDocument {
             (Self::Verwerkersovereenkomst, _) => (
                 include_str!("../../../docs/legal/verwerkersovereenkomst.md"),
                 Locale::Nl,
+                "docs/legal/",
+            ),
+            (Self::Export, Locale::Nl) => (
+                include_str!("../../../docs/legal/exportformaten.md"),
+                Locale::Nl,
+                "docs/legal/",
+            ),
+            (Self::Export, Locale::En) => (
+                include_str!("../../../docs/legal/export-formats.md"),
+                Locale::En,
                 "docs/legal/",
             ),
             (Self::Toegankelijkheid, _) => (include_str!("../../../ACCESSIBILITY.md"), Locale::En, ""),

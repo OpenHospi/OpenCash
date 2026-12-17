@@ -27,6 +27,10 @@
         "title": "Verwerkersovereenkomst",
         "description": "De afspraken tussen een vereniging en OpenCash over de gegevens in de boekhouding."
     },
+    "export": {
+        "title": "Export en overstappen",
+        "description": "Wat je uit OpenCash kunt exporteren, in welke formaten, en hoe je overstapt."
+    },
     "toegankelijkheid": {
         "title": "Toegankelijkheid",
         "description": "Waar OpenCash zich aan houdt voor toegankelijkheid en hoe je een drempel meldt."
