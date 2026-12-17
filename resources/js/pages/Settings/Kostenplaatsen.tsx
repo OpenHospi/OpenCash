@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { FormDialog } from '@/components/form-dialog';
 import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
+import { useVerenigingSections } from '@/lib/settings-sections';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -72,21 +73,12 @@ export default function Kostenplaatsen({
 }: Props) {
     const t = useMessages();
     const k = t.kostenplaatsen;
+    const sections = useVerenigingSections(canViewUsers);
     const [shown, setShown] = useState<Shown>('all');
     const shownItems = (Object.keys(k.shown) as Shown[]).map((value) => ({ value, label: k.shown[value] }));
 
     return (
-        <SettingsLayout
-            title={t.settings.vereniging.title}
-            sections={[
-                ...(canViewUsers
-                    ? [{ href: '/settings/users', label: t.settings.vereniging.sections.gebruikers }]
-                    : []),
-                { href: SETTINGS, label: t.settings.vereniging.sections.kostenplaatsen },
-                ...(canViewUsers ? [{ href: '/settings/btw', label: t.settings.vereniging.sections.btw }] : []),
-            ]}
-            current={SETTINGS}
-        >
+        <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
             <div className="flex flex-col gap-8">
                 <Field orientation="horizontal" className="w-auto">
                     <FieldLabel htmlFor="kostenplaatsen-shown" className="flex-none">

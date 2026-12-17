@@ -5,7 +5,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use serde_json::{Value, json};
 
-use crate::models::{LedgerPolicy, RoleKind, RolePolicy, User, Vereniging};
+use crate::models::{Concept, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging};
 
 /// Shows the home page of the signed-in user, in the frame of the app.
 #[laravel::auth::page(home)]
@@ -23,7 +23,13 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     let person = user.person().await?;
     let mut items = vec![json!({ "href": "/home", "page": "overzicht" })];
     if user.can(LedgerPolicy::view, ()).await? {
-        items.push(json!({ "href": "/boekingen", "page": "boekingen" }));
+        let mut boekingen = json!({ "href": "/boekingen", "page": "boekingen" });
+        // Concepten are the own drafts of whoever books.
+        if user.can(LedgerPolicy::book, ()).await? {
+            let count = Concept::count_of(user).await?;
+            boekingen["children"] = json!([{ "href": "/boekingen/concepten", "page": "concepten", "count": count }]);
+        }
+        items.push(boekingen);
         items.push(json!({ "page": "rapporten", "children": [
             { "href": "/rapporten/grootboek", "page": "grootboek" },
             { "href": "/rapporten/saldibalans", "page": "saldibalans" },

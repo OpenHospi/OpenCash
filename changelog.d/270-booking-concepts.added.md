@@ -1,0 +1,1 @@
+- A booking form can be saved as a concept that only its author sees: Concepten under Boekingen counts and lists them, a concept opens its form again, changes or goes away freely, and Boeken posts it as an entry with a number and removes the concept.
