@@ -30,6 +30,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.boolean("vpb_plichtig").default(false);
             table.boolean("voorraad").default(false);
             table.boolean("boekverkoop").default(false);
+            // NOTE: docs/ARCHITECTURE.md 4.5 (#391): OpenCash warns once a kostenplaats books this
+            // share of its begrote lasten; above 100% it is over budget.
+            table.small_integer("budget_warning_percent").default(80);
             // Accounts refer to the pair, so their numbers keep the vereniging's length.
             table.unique(["id", "account_number_length"]);
             table.check(
@@ -39,6 +42,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "verenigingen_status_check",
                 db::raw!("status IN ('pending', 'active', 'rejected', 'suspended')"),
+            );
+            table.check(
+                "verenigingen_budget_warning_percent_check",
+                db::raw!("budget_warning_percent BETWEEN 1 AND 100"),
             );
             table.check(
                 "verenigingen_account_number_length_check",

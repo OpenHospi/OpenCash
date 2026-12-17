@@ -148,6 +148,7 @@ vendored bytes again, and `scripts/checks/versions.sh` runs every `--check`.
 | RFC 9180 | Hybrid Public Key Encryption, sha256 `f45a8b7c30231b26d668b1e8168074e5ab514b174d656b67e859895117f1f8f6` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 9207 | OAuth 2.0 Authorization Server Issuer Identification, sha256 `c9c17b9824315aca9bda5c0b5e3627cb24aa28d54324292f3761006209b705fd` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 9449 | OAuth 2.0 Demonstrating Proof of Possession (DPoP), sha256 `3842c58e1f6043389416023b9bb8d765048266024982fbbd90640e05943f4e13` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
+| RFC 9580 | OpenPGP, sha256 `36540e57b63d24c0b17be0748b704bdeed3d643ce99a4fb1abb6469c1eb1ff18` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 9700 | Best Current Practice for OAuth 2.0 Security, sha256 `9919d061d40a97886ca866b51c69389b6c81c65cd4b979056c14fdbebfcf622a` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 9846 | The Transport Layer Security (TLS) Protocol Version 1.3, sha256 `b1bee06a814f92ca4677c85b97519be53869b2bf8edc79ade955fb51c0402b17` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 9864 | Fully-Specified Algorithms for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE), sha256 `0f9b6dd26b3285fd9fe7f7e0a82e684d06512dee642703d51c6f88a7b0edaa2b` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |

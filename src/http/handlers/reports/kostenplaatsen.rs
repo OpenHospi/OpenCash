@@ -18,8 +18,8 @@ use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, Lines};
 use crate::models::{
-    Begroting, BegrotingId, BoekjaarId, JournalEntry, JournalEntryId, Kostenplaats, KostenplaatsId, LedgerPolicy,
-    Subkostenplaats, SubkostenplaatsId, User,
+    Begroting, BegrotingId, BoekjaarId, BudgetWarning, BudgetWarnings, JournalEntry, JournalEntryId, Kostenplaats,
+    KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
 };
 use crate::models::{Boekjaren, Kostenplaatsgroep};
 
@@ -56,7 +56,9 @@ impl Row {
         ))
     }
 
-    fn props(&self, keys: &[String]) -> laravel::Result<Value> {
+    /// The figures of the row, with the warning on its lasten against the last version shown at the
+    /// threshold `percent`, or none for a row that is no kostenplaats.
+    fn props(&self, keys: &[String], percent: Option<i16>) -> laravel::Result<Value> {
         let budgets: serde_json::Map<String, Value> = keys
             .iter()
             .zip(&self.budgets)
@@ -69,7 +71,7 @@ impl Row {
             "lasten": self.lasten,
             "saldo": self.baten.checked_sub(self.lasten).or_abort(500)?,
             "verschil": verschil,
-            "over": verschil.is_some_and(|verschil| verschil < 0),
+            "warning": percent.zip(self.budgets.last()).and_then(|(percent, &(_, begroot))| BudgetWarning::of(begroot, self.lasten, percent)),
         }))
     }
 
@@ -214,9 +216,10 @@ pub async fn index(
         }
         return Ok(table.download(format)?.into_response());
     }
+    let percent = Vereniging::budget_warning_percent(vereniging).await?;
     let mut listed = Vec::with_capacity(rows.len());
     for (place, name, row) in &rows {
-        let mut props = row.props(&keys)?;
+        let mut props = row.props(&keys, Some(percent))?;
         props["group"] = json!(heading(place.number).map(|(start, name)| label(start, name)));
         props["number"] = json!(format!("{:03}", place.number));
         props["kostenplaats"] = json!(name);
@@ -231,9 +234,9 @@ pub async fn index(
     let onvoorzien = if shown.is_empty() {
         None
     } else {
-        Some(onvoorzien.props(&keys)?)
+        Some(onvoorzien.props(&keys, None)?)
     };
-    let total = total.props(&keys)?;
+    let total = total.props(&keys, None)?;
 
     Ok(inertia::render(
         "Rapporten/Kostenplaatsen",
@@ -310,15 +313,16 @@ pub async fn show(
         .into_iter()
         .find(|saldo| saldo.kostenplaats_id == id);
     let figures = Subkostenplaats::figures(vereniging, id, boekjaar.id).await?;
-    // The begrote saldo in the latest version of the begroting, and what is left of it.
-    let budget = match Begroting::versions(boekjaar).await?.last() {
+    // The begrote saldo in the current version of the begroting, what is left of it, and its warning.
+    let budget = match Begroting::current(boekjaar).await? {
         Some(version) => {
             let line = version.lines().await?.get(&id).copied();
             let begroot = line
                 .map_or(Some(0), |line| line.baten.checked_sub(line.lasten))
                 .or_abort(500)?;
             let saldo = totals.as_ref().map_or(0, |totals| totals.saldo);
-            Some(json!({ "saldo": begroot, "left": saldo.checked_sub(begroot).or_abort(500)? }))
+            let warning = BudgetWarnings::of(boekjaar).await?.of_kostenplaats(id);
+            Some(json!({ "saldo": begroot, "left": saldo.checked_sub(begroot).or_abort(500)?, "warning": warning }))
         }
         None => None,
     };
