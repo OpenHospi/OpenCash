@@ -606,6 +606,7 @@ const en: Messages = {
         account: 'My account',
     },
     boekingen: {
+        noMatch: (search: string) => `No entries with “${search}” in this financial year.`,
         new: 'New entry',
         search: 'Search by description or number',
         number: 'Number',
