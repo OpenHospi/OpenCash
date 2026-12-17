@@ -21,7 +21,11 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
 pub async fn shell(user: &User) -> laravel::Result<Value> {
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
     let person = user.person().await?;
-    let mut navigation = vec![json!({ "items": [{ "href": "/home", "page": "overzicht" }] })];
+    let mut items = vec![json!({ "href": "/home", "page": "overzicht" })];
+    if user.can(LedgerPolicy::view, ()).await? {
+        items.push(json!({ "href": "/boekingen", "page": "boekingen" }));
+    }
+    let mut navigation = vec![json!({ "items": items })];
     let settings = if user.can(RolePolicy::view, ()).await? {
         Some("/settings/users")
     } else if user.can(LedgerPolicy::view, ()).await? {

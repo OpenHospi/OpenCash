@@ -1,0 +1,535 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { Form, Link, useForm } from '@inertiajs/react';
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from 'lucide-react';
+import { type KeyboardEvent, useId, useRef, useState } from 'react';
+
+import { type Account, AccountSearch } from '@/components/AccountSearch';
+import { AmountInput } from '@/components/AmountInput';
+import { LineFooter, LineHeader, LineRow, SimpleSelect } from '@/components/booking-lines';
+import { DatePicker } from '@/components/DatePicker';
+import { FormDialog } from '@/components/form-dialog';
+import { type Numbered, NumberedSelect } from '@/components/numbered-select';
+import { Page } from '@/components/page';
+import { type Subkostenplaatsen, SubkostenplaatsSelect } from '@/components/subkostenplaats-select';
+import { Button } from '@/components/ui/button';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { type Messages } from '@/lang/nl';
+import { useFormat, useMessages, validationMessage } from '@/lang';
+import { cn } from 'cn';
+
+type Kind = keyof Messages['newBooking']['kinds'];
+type Errors = Partial<Record<string, string>>;
+
+interface Props {
+    /** The enabled accounts by number. */
+    accounts: Account[];
+    /** The enabled kas and bank accounts. */
+    moneyAccounts: { value: number; number: string; name: string }[];
+    /** The active kostenplaatsen by number; the value is the id. */
+    kostenplaatsen: Numbered[];
+    subkostenplaatsen: Subkostenplaatsen;
+    today: string;
+}
+
+const BOEKINGEN = '/boekingen';
+
+/** Books money out, money in, a transfer between own accounts, or a memoriaal (docs/ARCHITECTURE.md 4.12). */
+export default function Create(props: Props) {
+    const t = useMessages();
+    const n = t.newBooking;
+    const [kind, setKind] = useState<Kind>('uit');
+    const [adding, setAdding] = useState<string | null>(null);
+    const kinds = Object.keys(n.kinds) as Kind[];
+    const withNew = { ...props, onNewSubkostenplaats: setAdding };
+
+    return (
+        <Page title={n.title} crumbs={[{ label: t.navigation.boekingen, href: BOEKINGEN }]}>
+            <Tabs value={kind} onValueChange={(value: Kind) => setKind(value)} className="gap-6">
+                <div className="flex items-center gap-1 sm:self-start">
+                    <TabsList
+                        aria-label={n.kindLabel}
+                        className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto sm:flex sm:w-fit"
+                    >
+                        {kinds.map((option) => (
+                            <TabsTrigger key={option} value={option}>
+                                {n.kinds[option]}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                    <Tooltip>
+                        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={n.memoriaalInfo} />}>
+                            <InfoIcon />
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-64">{n.memoriaalInfo}</TooltipContent>
+                    </Tooltip>
+                </div>
+                {kinds.map((option) => (
+                    <TabsContent key={option} value={option} className="max-w-5xl text-base">
+                        <Form action={BOEKINGEN} method="post" className="flex flex-col gap-6">
+                            {({ errors, processing }) => (
+                                <>
+                                    <input type="hidden" name="kind" value={option} />
+                                    {option === 'memoriaal' ? (
+                                        <Memoriaal {...withNew} errors={errors} processing={processing} />
+                                    ) : (
+                                        <>
+                                            {option === 'overboeking' ? (
+                                                <Overboeking {...props} errors={errors} />
+                                            ) : (
+                                                <Money {...withNew} kind={option} errors={errors} />
+                                            )}
+                                            <Actions disabled={processing} />
+                                        </>
+                                    )}
+                                </>
+                            )}
+                        </Form>
+                    </TabsContent>
+                ))}
+            </Tabs>
+            {adding !== null && (
+                <NewSubkostenplaats
+                    kostenplaats={props.kostenplaatsen.find((item) => item.value === adding)}
+                    onClose={() => setAdding(null)}
+                />
+            )}
+        </Page>
+    );
+}
+
+interface FormProps extends Props {
+    errors: Errors;
+    onNewSubkostenplaats: (kostenplaats: string) => void;
+}
+
+/** The message of the server for a field, in the page's language. */
+function useError(errors: Errors) {
+    const t = useMessages();
+    return (field: string) => {
+        const key = errors[field];
+        return key === undefined ? undefined : validationMessage(t, key);
+    };
+}
+
+function Actions({ disabled }: { disabled: boolean }) {
+    const t = useMessages();
+    return (
+        <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={disabled}>
+                {t.newBooking.book}
+            </Button>
+            <Button variant="ghost" nativeButton={false} render={<Link href={BOEKINGEN} />}>
+                {t.common.cancel}
+            </Button>
+        </div>
+    );
+}
+
+function Description({ error }: { error?: string }) {
+    const t = useMessages();
+    return (
+        <Field data-invalid={error ? true : undefined}>
+            <FieldLabel htmlFor="description">{t.common.description}</FieldLabel>
+            <Input
+                id="description"
+                name="description"
+                maxLength={500}
+                required
+                aria-invalid={error ? true : undefined}
+            />
+            <FieldError>{error}</FieldError>
+        </Field>
+    );
+}
+
+interface MoneyRow {
+    key: number;
+    account: string;
+    kostenplaats: string;
+    cents: number | null;
+}
+
+function Money({
+    kind,
+    accounts,
+    moneyAccounts,
+    kostenplaatsen,
+    subkostenplaatsen,
+    today,
+    errors,
+    onNewSubkostenplaats,
+}: FormProps & { kind: 'uit' | 'in' }) {
+    const t = useMessages();
+    const n = t.newBooking;
+    const { money } = useFormat();
+    const error = useError(errors);
+    const id = useId();
+    const categories = accounts.filter((account) => account.kind === (kind === 'in' ? 'baten' : 'lasten'));
+    const first = kostenplaatsen[0]?.value ?? '';
+    const [rows, setRows] = useState<MoneyRow[]>([{ key: 0, account: '', kostenplaats: first, cents: null }]);
+    const next = useRef(1);
+    // NOTE: no specification governs this: our own design. The total only guides the form in whole
+    // cents; the server adds the lines again before it posts (docs/ARCHITECTURE.md 4.12).
+    const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
+    const update = (key: number, change: Partial<MoneyRow>) =>
+        setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
+    const addLine = () => {
+        const key = next.current++;
+        setRows((current) => [
+            ...current,
+            { key, account: '', kostenplaats: current.at(-1)?.kostenplaats ?? first, cents: null },
+        ]);
+        requestAnimationFrame(() =>
+            window.document.getElementById(`${id}-line-${key}`)?.querySelector('input')?.focus(),
+        );
+    };
+    const columns = subkostenplaatsen
+        ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_9rem_2rem]'
+        : '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_9rem_2rem]';
+    const items = moneyAccounts.map((account) => ({ value: String(account.value), label: account.name }));
+
+    return (
+        <FieldGroup>
+            <div className="grid gap-6 sm:grid-cols-2">
+                <DatePicker name="date" label={t.common.date} defaultValue={today} error={error('date')} />
+                <SimpleSelect
+                    id={`${id}-from`}
+                    name="from"
+                    label={kind === 'in' ? n.receivedOn : n.paidFrom}
+                    items={items}
+                    error={error('from')}
+                />
+            </div>
+            <fieldset className="@container flex flex-col gap-4 @3xl:gap-2">
+                <legend className="sr-only">{n.lines}</legend>
+                <LineHeader
+                    id={id}
+                    columns={columns}
+                    headers={[
+                        { key: 'category', label: n.category },
+                        { key: 'kostenplaats', label: t.common.kostenplaats },
+                        ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
+                        { key: 'amount', label: t.common.amount, end: true },
+                    ]}
+                />
+                {rows.map((row, index) => {
+                    const rowId = `${id}-line-${row.key}`;
+                    const named = (column: string) => `${id}-${column} ${rowId}-name`;
+                    const field = (name: string) => `lines.${index}.${name}`;
+                    return (
+                        <LineRow
+                            key={row.key}
+                            id={rowId}
+                            number={index + 1}
+                            columns={columns}
+                            onRemove={
+                                rows.length > 1
+                                    ? () => setRows((current) => current.filter((other) => other.key !== row.key))
+                                    : undefined
+                            }
+                        >
+                            <AccountSearch
+                                name={`lines[${index}][account]`}
+                                label={n.category}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('category')}
+                                accounts={categories}
+                                error={error(field('account'))}
+                                onAccount={(account) => update(row.key, { account: account?.number ?? '' })}
+                            />
+                            <NumberedSelect
+                                id={`${id}-kostenplaats-${row.key}`}
+                                name={`lines[${index}][kostenplaats]`}
+                                label={t.common.kostenplaats}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('kostenplaats')}
+                                items={kostenplaatsen}
+                                defaultValue={row.kostenplaats}
+                                onValue={(kostenplaats) => update(row.key, { kostenplaats })}
+                            />
+                            {subkostenplaatsen && (
+                                <SubkostenplaatsSelect
+                                    key={row.kostenplaats}
+                                    id={`${id}-subkostenplaats-${row.key}`}
+                                    name={`lines[${index}][subkostenplaats]`}
+                                    kostenplaats={row.kostenplaats}
+                                    subkostenplaatsen={subkostenplaatsen}
+                                    labelClassName="@3xl:sr-only"
+                                    labelledBy={named('subkostenplaats')}
+                                    onNew={() => onNewSubkostenplaats(row.kostenplaats)}
+                                />
+                            )}
+                            <AmountInput
+                                name={`lines[${index}][cents]`}
+                                label={t.common.amount}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('amount')}
+                                error={
+                                    error(field('cents')) ??
+                                    error(field('kostenplaats')) ??
+                                    error(field('subkostenplaats'))
+                                }
+                                onCents={(cents) => update(row.key, { cents })}
+                            />
+                        </LineRow>
+                    );
+                })}
+                <LineFooter columns={columns} addLine={addLine}>
+                    <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right tabular-nums">
+                        <dt className="text-muted-foreground">{n.total}</dt>
+                        <dd className="font-semibold">{money(total)}</dd>
+                    </dl>
+                    {error('lines') && <p className="text-sm text-destructive">{error('lines')}</p>}
+                </LineFooter>
+            </fieldset>
+            <Description error={error('description')} />
+        </FieldGroup>
+    );
+}
+
+function Overboeking({ moneyAccounts, today, errors }: Props & { errors: Errors }) {
+    const t = useMessages();
+    const n = t.newBooking;
+    const error = useError(errors);
+    const items = moneyAccounts.map((account) => ({ value: String(account.value), label: account.name }));
+
+    return (
+        <FieldGroup>
+            <div className="grid gap-6 sm:grid-cols-2">
+                <SimpleSelect id="from" name="from" label={n.from} items={items} error={error('from')} />
+                <SimpleSelect
+                    id="to"
+                    name="to"
+                    label={n.to}
+                    items={items}
+                    defaultValue={items[1]?.value}
+                    error={error('to')}
+                />
+            </div>
+            <div className="grid gap-6 sm:grid-cols-2">
+                <DatePicker name="date" label={t.common.date} defaultValue={today} error={error('date')} />
+                <AmountInput name="cents" label={t.common.amount} error={error('cents')} />
+            </div>
+            <Description error={error('description')} />
+        </FieldGroup>
+    );
+}
+
+interface Row {
+    key: number;
+    account: string;
+    kind?: Account['kind'];
+    kostenplaats: string;
+    debit: number;
+    credit: number;
+}
+
+function Memoriaal({
+    accounts,
+    kostenplaatsen,
+    subkostenplaatsen,
+    today,
+    errors,
+    processing,
+    onNewSubkostenplaats,
+}: FormProps & { processing: boolean }) {
+    const t = useMessages();
+    const n = t.newBooking;
+    const { money } = useFormat();
+    const error = useError(errors);
+    const first = kostenplaatsen[0]?.value ?? '';
+    const empty = (key: number): Row => ({ key, account: '', kostenplaats: first, debit: 0, credit: 0 });
+    const [rows, setRows] = useState<Row[]>([empty(0), empty(1)]);
+    const next = useRef(rows.length);
+    const tableId = useId();
+    // NOTE: no specification governs this: our own design. The difference only guides the form in
+    // whole cents; the server checks the balance again before it posts (docs/ARCHITECTURE.md 4.12).
+    const difference = rows.reduce((sum, row) => sum + row.debit - row.credit, 0);
+    const balanced = difference === 0 && rows.some((row) => row.debit > 0);
+    const columns = subkostenplaatsen
+        ? '@3xl:grid-cols-[1.5rem_minmax(0,1.8fr)_minmax(0,1.5fr)_minmax(0,1.3fr)_8rem_8rem_2rem]'
+        : '@3xl:grid-cols-[1.5rem_minmax(0,2fr)_minmax(0,1.3fr)_9rem_9rem_2rem]';
+    const update = (key: number, change: Partial<Row>) =>
+        setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
+    const addLine = () => {
+        const key = next.current++;
+        setRows((current) => [
+            ...current,
+            { ...empty(key), debit: difference < 0 ? -difference : 0, credit: difference > 0 ? difference : 0 },
+        ]);
+        requestAnimationFrame(() =>
+            window.document.getElementById(`${tableId}-account-${key}`)?.querySelector('input')?.focus(),
+        );
+    };
+    const onAmountKey = (event: KeyboardEvent<HTMLElement>) => {
+        if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.inputMode === 'decimal') {
+            event.preventDefault();
+            addLine();
+        }
+    };
+
+    return (
+        <>
+            <FieldGroup>
+                <div className="grid gap-6 sm:grid-cols-2">
+                    <DatePicker name="date" label={t.common.date} defaultValue={today} error={error('date')} />
+                    <Description error={error('description')} />
+                </div>
+            </FieldGroup>
+            <fieldset className="@container flex flex-col gap-4 @3xl:gap-2" onKeyDown={onAmountKey}>
+                <legend className="sr-only">{n.lines}</legend>
+                <LineHeader
+                    id={tableId}
+                    columns={columns}
+                    headers={[
+                        { key: 'account', label: n.account },
+                        { key: 'kostenplaats', label: t.common.kostenplaats },
+                        ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
+                        { key: 'debit', label: n.debit, end: true },
+                        { key: 'credit', label: n.credit, end: true },
+                    ]}
+                />
+                {rows.map((row, index) => {
+                    const rowId = `${tableId}-account-${row.key}`;
+                    const named = (column: string) => `${tableId}-${column} ${rowId}-name`;
+                    const field = (name: string) => `lines.${index}.${name}`;
+                    const result = row.kind === 'baten' || row.kind === 'lasten';
+                    return (
+                        <LineRow
+                            key={row.key}
+                            id={rowId}
+                            number={index + 1}
+                            columns={columns}
+                            onRemove={
+                                rows.length > 2
+                                    ? () => setRows((current) => current.filter((other) => other.key !== row.key))
+                                    : undefined
+                            }
+                        >
+                            <AccountSearch
+                                name={`lines[${index}][account]`}
+                                label={n.account}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('account')}
+                                accounts={accounts}
+                                error={error(field('account'))}
+                                onAccount={(account) =>
+                                    update(row.key, { account: account?.number ?? '', kind: account?.kind })
+                                }
+                            />
+                            {result ? (
+                                <>
+                                    <NumberedSelect
+                                        id={`${tableId}-kostenplaats-${row.key}`}
+                                        name={`lines[${index}][kostenplaats]`}
+                                        label={t.common.kostenplaats}
+                                        labelClassName="@3xl:sr-only"
+                                        labelledBy={named('kostenplaats')}
+                                        items={kostenplaatsen}
+                                        defaultValue={row.kostenplaats}
+                                        onValue={(kostenplaats) => update(row.key, { kostenplaats })}
+                                    />
+                                    {subkostenplaatsen && (
+                                        <SubkostenplaatsSelect
+                                            key={row.kostenplaats}
+                                            id={`${tableId}-subkostenplaats-${row.key}`}
+                                            name={`lines[${index}][subkostenplaats]`}
+                                            kostenplaats={row.kostenplaats}
+                                            subkostenplaatsen={subkostenplaatsen}
+                                            labelClassName="@3xl:sr-only"
+                                            labelledBy={named('subkostenplaats')}
+                                            onNew={() => onNewSubkostenplaats(row.kostenplaats)}
+                                        />
+                                    )}
+                                </>
+                            ) : (
+                                <>
+                                    <span className="hidden @3xl:block" />
+                                    {subkostenplaatsen && <span className="hidden @3xl:block" />}
+                                </>
+                            )}
+                            <AmountInput
+                                name={`lines[${index}][debit]`}
+                                label={n.debit}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('debit')}
+                                required={false}
+                                error={
+                                    error(field('debit')) ??
+                                    error(field('kostenplaats')) ??
+                                    error(field('subkostenplaats'))
+                                }
+                                onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
+                            />
+                            <AmountInput
+                                name={`lines[${index}][credit]`}
+                                label={n.credit}
+                                labelClassName="@3xl:sr-only"
+                                labelledBy={named('credit')}
+                                required={false}
+                                error={error(field('credit'))}
+                                onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
+                            />
+                        </LineRow>
+                    );
+                })}
+                <LineFooter columns={columns} addLine={addLine}>
+                    <p
+                        aria-live="polite"
+                        className={cn(
+                            'flex items-center gap-2 font-medium tabular-nums',
+                            !balanced && 'text-muted-foreground',
+                        )}
+                    >
+                        {balanced ? (
+                            <CircleCheckIcon aria-hidden className="size-4 text-primary" />
+                        ) : (
+                            <CircleAlertIcon aria-hidden className="size-4" />
+                        )}
+                        {balanced ? n.balanced : n.differenceOf(money(Math.abs(difference)))}
+                    </p>
+                    {error('lines') && <p className="text-sm text-destructive">{error('lines')}</p>}
+                </LineFooter>
+            </fieldset>
+            <Actions disabled={!balanced || processing} />
+        </>
+    );
+}
+
+/** Adds a subkostenplaats under the line's kostenplaats; the form keeps what was filled in. */
+function NewSubkostenplaats({ kostenplaats, onClose }: { kostenplaats?: Numbered; onClose: () => void }) {
+    const t = useMessages();
+    const form = useForm({ kostenplaats_id: kostenplaats?.value ?? '', name: '' });
+    const error = form.errors.name ?? form.errors.kostenplaats_id;
+
+    return (
+        <FormDialog
+            open
+            onOpenChange={(open) => !open && onClose()}
+            title={t.subkostenplaatsen.add}
+            line={kostenplaats && `${kostenplaats.number} ${kostenplaats.name}`}
+            submit={t.common.save}
+            onSubmit={() =>
+                form.post('/subkostenplaatsen', { preserveState: true, preserveScroll: true, onSuccess: onClose })
+            }
+        >
+            <Field data-invalid={error ? true : undefined}>
+                <FieldLabel htmlFor="new-subkostenplaats">{t.common.name}</FieldLabel>
+                <Input
+                    id="new-subkostenplaats"
+                    value={form.data.name}
+                    onChange={(event) => form.setData('name', event.target.value)}
+                    maxLength={100}
+                    required
+                    aria-invalid={error ? true : undefined}
+                />
+                <FieldError>{error && validationMessage(t, error)}</FieldError>
+            </Field>
+        </FormDialog>
+    );
+}

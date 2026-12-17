@@ -1,0 +1,70 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { expect, test } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+import { screenshot, signInAsPenningmeester } from './session';
+
+test('the penningmeester books Geld uit and a memoriaal and sees them in Boekingen', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
+    await expect(page.getByText('Nog geen boekingen')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'nieuwe-boeking');
+
+    // Geld uit: the category picker finds an account by its number and offers only lasten.
+    const category = page.getByRole('combobox', { name: /Categorie/ }).first();
+    await category.fill('8000');
+    await expect(page.getByRole('option')).toHaveCount(0);
+    await category.fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    await page
+        .getByRole('textbox', { name: /Bedrag/ })
+        .first()
+        .fill('34,95');
+    await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '€ 34,95' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '100 Algemeen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // Memoriaal: Boeken waits until debet and credit are equal.
+    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page.getByRole('tab', { name: 'Memoriaal' }).click();
+    const accounts = page.getByRole('combobox', { name: /Rekening/ });
+    await accounts.nth(0).fill('1240');
+    await page.getByRole('option', { name: /1240/ }).click();
+    await accounts.nth(1).fill('1100');
+    await page.getByRole('option', { name: /1100/ }).click();
+    await page.getByRole('textbox', { name: /Debet/ }).first().fill('600');
+    await page
+        .getByRole('textbox', { name: /Credit/ })
+        .nth(1)
+        .fill('500');
+    await page.getByLabel('Omschrijving').fill('Vooruitbetaalde zaalhuur');
+    const book = page.getByRole('button', { name: 'Boeken' });
+    await expect(page.getByText('Verschil € 100,00')).toBeVisible();
+    await expect(book).toBeDisabled();
+    await expectNoAxeViolations(page);
+    await page
+        .getByRole('textbox', { name: /Credit/ })
+        .nth(1)
+        .fill('600');
+    await expect(page.getByText('In balans')).toBeVisible();
+    await book.click();
+
+    await expect(page.getByRole('cell', { name: /Vooruitbetaalde zaalhuur/ })).toBeVisible();
+    await expect(page.getByText('2 boekingen')).toBeVisible();
+    await screenshot(page, testInfo, 'boekingen');
+});
