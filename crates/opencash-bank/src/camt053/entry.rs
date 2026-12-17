@@ -6,6 +6,8 @@
 
 use std::collections::HashMap;
 
+use jiff::civil::Date;
+
 use opencash_money::Cents;
 
 use super::value::{
@@ -228,13 +230,25 @@ const AMOUNT_DETAILS: &[Field] = &[
     many("PrtryAmt"),
 ];
 
+/// What a line key is built on, before its ordinal.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(super) enum Base {
+    AccountServicer(String),
+    Entry(String),
+    Derived([u8; 32]),
+}
+
+/// The lines of one account seen so far in the file, per booking date and
+/// key base.
+pub(super) type Seen = HashMap<(Date, Base), u32>;
+
 /// Reads one entry of the statement of `account`; `seen` counts the lines
-/// of each derived key in the file.
+/// of the account per booking date and key base.
 pub(super) fn entry(
     el: El<'_>,
     version: Camt053Version,
     account: &AccountNumber,
-    seen: &mut HashMap<[u8; 32], u32>,
+    seen: &mut Seen,
 ) -> Result<BankTransaction, ReadError> {
     let v08 = version == Camt053Version::V08;
     let fields = el.fields(if v08 { ENTRY_V08 } else { ENTRY_V02 })?;
@@ -295,11 +309,11 @@ pub(super) fn entry(
     if !batches.is_empty() && batch_totals.is_some_and(|sum| sum != amount.cents()) {
         return Err(el.error(ErrorKind::BatchMismatch));
     }
-    let key = match (&account_servicer_reference, &entry_reference) {
-        (Some(reference), _) => LineKey::AccountServicer(reference.clone()),
-        (None, Some(reference)) => LineKey::Entry(reference.clone()),
-        (None, None) => {
-            let content = LineContent {
+    let base = match (&account_servicer_reference, &entry_reference) {
+        (Some(reference), _) => Base::AccountServicer(reference.clone()),
+        (None, Some(reference)) => Base::Entry(reference.clone()),
+        (None, None) => Base::Derived(
+            LineContent {
                 account,
                 booking_date,
                 value_date,
@@ -308,15 +322,17 @@ pub(super) fn entry(
                 code: &code,
                 payments: &payments,
                 additional_info: additional_info.as_deref(),
-            };
-            let digest = content.digest();
-            let ordinal = seen.entry(digest).or_insert(0);
-            *ordinal = ordinal.saturating_add(1);
-            LineKey::Derived {
-                digest,
-                ordinal: *ordinal,
             }
-        }
+            .digest(),
+        ),
+    };
+    let count = seen.entry((booking_date, base.clone())).or_insert(0);
+    *count = count.saturating_add(1);
+    let ordinal = *count;
+    let key = match base {
+        Base::AccountServicer(reference) => LineKey::AccountServicer { reference, ordinal },
+        Base::Entry(reference) => LineKey::Entry { reference, ordinal },
+        Base::Derived(digest) => LineKey::Derived { digest, ordinal },
     };
     Ok(BankTransaction {
         key,

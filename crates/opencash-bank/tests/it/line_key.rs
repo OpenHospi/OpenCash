@@ -9,7 +9,13 @@ use crate::{DAILY, MULTI_ACCOUNT, edit, read};
 fn the_bank_reference_is_the_key_where_present() {
     let file = read(DAILY);
     let first = &file.statements[0].transactions[0];
-    assert_eq!(first.key, LineKey::AccountServicer("0000000000000001".into()));
+    assert_eq!(
+        first.key,
+        LineKey::AccountServicer {
+            reference: "0000000000000001".into(),
+            ordinal: 1
+        }
+    );
 }
 
 #[test]
@@ -21,7 +27,10 @@ fn the_bank_reference_wins_over_the_entry_reference() {
     );
     assert_eq!(
         read(&xml).statements[0].transactions[0].key,
-        LineKey::AccountServicer("0000000000000001".into())
+        LineKey::AccountServicer {
+            reference: "0000000000000001".into(),
+            ordinal: 1
+        }
     );
 }
 
@@ -35,7 +44,10 @@ fn the_entry_reference_is_the_key_without_a_bank_reference() {
     );
     assert_eq!(
         read(&xml).statements[0].transactions[0].key,
-        LineKey::Entry("N-1".into())
+        LineKey::Entry {
+            reference: "N-1".into(),
+            ordinal: 1
+        }
     );
 }
 
@@ -128,7 +140,10 @@ fn every_key_survives_a_round_trip_through_its_stored_form() {
             .flat_map(|s| s.transactions)
             .map(|t| t.key),
     );
-    keys.push(LineKey::Entry("N-1".into()));
+    keys.push(LineKey::Entry {
+        reference: "N-1".into(),
+        ordinal: 1,
+    });
     for key in keys {
         assert_eq!(
             LineKey::from_stored(&key.to_stored()),
@@ -140,18 +155,39 @@ fn every_key_survives_a_round_trip_through_its_stored_form() {
 }
 
 #[test]
+fn two_lines_with_one_bank_reference_on_one_day_get_two_keys() {
+    // NOTE: the ABN AMRO sample file (2013-10-30) gives AcctSvcrRef
+    // 3095D4322561460S0PS to a single acceptgiro and to an acceptgiro batch.
+    let xml = edit(
+        DAILY,
+        "<AcctSvcrRef>0000000000000002</AcctSvcrRef>",
+        "<AcctSvcrRef>0000000000000001</AcctSvcrRef>",
+    );
+    let file = read(&xml);
+    let keys = file.statements[0]
+        .transactions
+        .iter()
+        .take(2)
+        .map(|t| t.key.to_stored())
+        .collect::<Vec<_>>();
+    assert_eq!(keys, ["svcr:1:0000000000000001", "svcr:2:0000000000000001"]);
+}
+
+#[test]
 fn refuses_a_malformed_stored_key() {
     let digest = "ab".repeat(32);
     for stored in [
         String::new(),
-        "svcr:".into(),
-        format!("svcr:{}", "x".repeat(36)),
-        "other:1".into(),
+        "svcr:1:".into(),
+        "svcr:0000000000000001".into(),
+        format!("svcr:1:{}", "x".repeat(36)),
+        "svcr:0:REF".into(),
+        "other:1:REF".into(),
         format!("drv:{digest}"),
-        format!("drv:{digest}:0"),
-        format!("drv:{digest}:01"),
-        format!("drv:{}:1", "AB".repeat(32)),
-        format!("drv:{}:1", "ab".repeat(31)),
+        format!("drv:0:{digest}"),
+        format!("drv:01:{digest}"),
+        format!("drv:1:{}", "AB".repeat(32)),
+        format!("drv:1:{}", "ab".repeat(31)),
     ] {
         assert_eq!(LineKey::from_stored(&stored), Err(MalformedLineKey), "{stored}");
     }

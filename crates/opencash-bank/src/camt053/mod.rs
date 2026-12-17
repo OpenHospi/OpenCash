@@ -17,8 +17,8 @@ use value::{
 use crate::error::{ErrorKind, ReadError};
 use crate::xml::{El, Field, Tree, many, one, opt};
 use crate::{
-    BalanceKind, BankAccountKind, BankBalance, BankFile, BankStatement, BankTransaction, Camt053Version, CreditDebit,
-    Page, StatementAccount,
+    AccountNumber, BalanceKind, BankAccountKind, BankBalance, BankFile, BankStatement, BankTransaction, Camt053Version,
+    CreditDebit, Page, StatementAccount,
 };
 
 const NAMESPACE_V02: &str = "urn:iso:std:iso:20022:tech:xsd:camt.053.001.02";
@@ -182,7 +182,7 @@ fn statement(
     version: Camt053Version,
     message_id: &str,
     message_page: Option<Page>,
-    seen: &mut HashMap<[u8; 32], u32>,
+    seen: &mut HashMap<AccountNumber, entry::Seen>,
 ) -> Result<BankStatement, ReadError> {
     let v08 = version == Camt053Version::V08;
     let fields = el.fields(if v08 { STATEMENT_V08 } else { STATEMENT_V02 })?;
@@ -191,6 +191,7 @@ fn statement(
         date(created)?;
     }
     let account = statement_account(fields.one("Acct")?, v08)?;
+    let seen = seen.entry(account.number.clone()).or_default();
     let balances = fields
         .all("Bal")
         .iter()

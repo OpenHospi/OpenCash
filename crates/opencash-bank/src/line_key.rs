@@ -16,20 +16,31 @@ use crate::{AccountNumber, BankAmount, BankTransactionCode, CreditDebit, Payment
 ///
 /// The bank's own reference wins, then the entry reference; a line with
 /// neither gets a derived key. Both references are optional in the
-/// Betaalvereniging guideline ([0..1], items 2.77 and 2.84).
+/// Betaalvereniging guideline ([0..1], items 2.77 and 2.84). Every key
+/// carries the line's ordinal among the lines with the same reference or
+/// content on the same account and booking date in the file, counted from 1:
+/// the ABN AMRO sample file gives one `AcctSvcrRef` to several entries.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum LineKey {
     /// The bank's reference, `AcctSvcrRef`.
-    AccountServicer(String),
+    AccountServicer {
+        /// The reference.
+        reference: String,
+        /// The ordinal among lines with this reference.
+        ordinal: u32,
+    },
     /// The entry reference, `NtryRef`.
-    Entry(String),
-    /// The SHA-256 of the line's content, with the line's ordinal among the
-    /// lines of the same content on the same account and booking date in the
-    /// file, counted from 1.
+    Entry {
+        /// The reference.
+        reference: String,
+        /// The ordinal among lines with this reference.
+        ordinal: u32,
+    },
+    /// The SHA-256 of the line's content.
     Derived {
         /// The digest of the content.
         digest: [u8; 32],
-        /// The ordinal among equal lines.
+        /// The ordinal among lines with this content.
         ordinal: u32,
     },
 }
@@ -114,15 +125,14 @@ impl LineKey {
     /// Returns the key as text, for a unique index next to the account.
     pub fn to_stored(&self) -> String {
         match self {
-            Self::AccountServicer(reference) => format!("svcr:{reference}"),
-            Self::Entry(reference) => format!("ntry:{reference}"),
+            Self::AccountServicer { reference, ordinal } => format!("svcr:{ordinal}:{reference}"),
+            Self::Entry { reference, ordinal } => format!("ntry:{ordinal}:{reference}"),
             Self::Derived { digest, ordinal } => {
-                let mut stored = String::from("drv:");
+                let mut stored = format!("drv:{ordinal}:");
                 for byte in digest {
                     // Writing to a String cannot fail.
                     let _ = write!(stored, "{byte:02x}");
                 }
-                let _ = write!(stored, ":{ordinal}");
                 stored
             }
         }
@@ -135,34 +145,39 @@ impl LineKey {
     /// Returns [`MalformedLineKey`] for text [`LineKey::to_stored`] does not
     /// write.
     pub fn from_stored(stored: &str) -> Result<Self, MalformedLineKey> {
-        let reference = |text: &str| {
-            (1..=35)
-                .contains(&text.chars().count())
-                .then(|| text.to_owned())
-                .ok_or(MalformedLineKey)
-        };
-        if let Some(text) = stored.strip_prefix("svcr:") {
-            return reference(text).map(Self::AccountServicer);
-        }
-        if let Some(text) = stored.strip_prefix("ntry:") {
-            return reference(text).map(Self::Entry);
-        }
-        let (hex, ordinal) = stored
-            .strip_prefix("drv:")
-            .and_then(|rest| rest.split_once(':'))
-            .ok_or(MalformedLineKey)?;
+        let (kind, rest) = stored.split_once(':').ok_or(MalformedLineKey)?;
+        let (ordinal, value) = rest.split_once(':').ok_or(MalformedLineKey)?;
         let ordinal = match ordinal.parse::<u32>() {
             Ok(number) if number >= 1 && number.to_string() == ordinal => number,
             _ => return Err(MalformedLineKey),
         };
-        if hex.len() != 64 || !hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-            return Err(MalformedLineKey);
+        let reference = || {
+            (1..=35)
+                .contains(&value.chars().count())
+                .then(|| value.to_owned())
+                .ok_or(MalformedLineKey)
+        };
+        match kind {
+            "svcr" => Ok(Self::AccountServicer {
+                reference: reference()?,
+                ordinal,
+            }),
+            "ntry" => Ok(Self::Entry {
+                reference: reference()?,
+                ordinal,
+            }),
+            "drv" => {
+                if value.len() != 64 || !value.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+                    return Err(MalformedLineKey);
+                }
+                let mut digest = [0_u8; 32];
+                for (byte, pair) in digest.iter_mut().zip(value.as_bytes().chunks(2)) {
+                    let pair = std::str::from_utf8(pair).map_err(|_| MalformedLineKey)?;
+                    *byte = u8::from_str_radix(pair, 16).map_err(|_| MalformedLineKey)?;
+                }
+                Ok(Self::Derived { digest, ordinal })
+            }
+            _ => Err(MalformedLineKey),
         }
-        let mut digest = [0_u8; 32];
-        for (byte, pair) in digest.iter_mut().zip(hex.as_bytes().chunks(2)) {
-            let pair = std::str::from_utf8(pair).map_err(|_| MalformedLineKey)?;
-            *byte = u8::from_str_radix(pair, 16).map_err(|_| MalformedLineKey)?;
-        }
-        Ok(Self::Derived { digest, ordinal })
     }
 }
