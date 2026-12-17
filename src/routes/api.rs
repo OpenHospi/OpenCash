@@ -6,5 +6,8 @@ use laravel::prelude::*;
 use serde_json::json;
 
 pub fn routes(route: &mut Router) {
-    route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
+    // The deploy workflow requires this exact body from the public URL, so it holds the version and nothing else.
+    route.get("/version", async || {
+        Json(json!({ "version": env!("CARGO_PKG_VERSION") }))
+    });
 }
