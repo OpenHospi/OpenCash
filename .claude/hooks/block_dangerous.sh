@@ -6,7 +6,8 @@
 #   - a recursive forced delete outside /tmp
 #   - a force push to main, a force push of anything but a conventional-type
 #     branch, deleting main on a remote, a mirror push, and deleting or
-#     moving a pushed release tag
+#     moving a pushed release tag, and deleting a release or a tag ref
+#     through the GitHub API (`gh release delete`, `gh api -X DELETE`)
 #   - deleting LICENSE, CLAUDE.md or AGENTS.md
 #   - dropping a database, schema or database volume, `migrate --force` and
 #     `migrate:fresh --force` (production paths), and `cargo publish` (the
@@ -96,6 +97,16 @@ if [[ "${1:-}" == --self-test ]]; then
   expect 0 'git tag -s v0.2.0 -m "never git tag -d v0.1.0"'
   expect 0 'git tag -l'
   expect 0 $'gh issue create --body-file - <<EOF\ngit tag -d v0.1.0 and gh release delete v0.1.0\nEOF'
+  expect 2 'gh api -X DELETE repos/OpenHospi/OpenCash/releases/123'
+  expect 2 'gh api -XDELETE /repos/{owner}/{repo}/releases/123'
+  expect 2 'gh api --method delete repos/{owner}/{repo}/releases/assets/9'
+  expect 2 'gh api --method=DELETE repos/{owner}/{repo}/git/refs/tags/v0.1.0'
+  expect 2 'gh api repos/{owner}/{repo}/git/refs/tags/v0.1.0 -X Delete'
+  expect 2 'gh api -iX DELETE repos/{owner}/{repo}/git/refs/tags/v0.1.0'
+  expect 0 'gh api repos/{owner}/{repo}/releases/latest'
+  expect 0 'gh api -X DELETE repos/{owner}/{repo}/git/refs/heads/fix/x'
+  expect 0 'gh pr comment 1 --body "gh api -X DELETE repos/o/r/releases/1 is refused"'
+  expect 0 $'gh issue create --body-file - <<EOF\ngh api --method DELETE repos/o/r/git/refs/tags/v1\nEOF'
   # A database, schema or database volume.
   expect 2 'dropdb opencash'
   expect 2 'psql -c "DROP DATABASE opencash"'
@@ -359,8 +370,34 @@ check_git() {
   return 0
 }
 
-# gh release delete and gh pr merge --admin, by the first two words of the
-# gh command that are not options.
+# A gh api call with the DELETE method, in any spelling of the flag, on a
+# release, a release asset or a tag ref.
+check_gh_api() {
+  local j x method="" endpoint=0
+  for ((j = $1; j < n; j++)); do
+    x="${w[j]}"
+    case "$x" in
+    --method) method="${w[j + 1]:-}" && j=$((j + 1)) ;;
+    --method=*) method="${x#*=}" ;;
+    -f | -F | -H | -p | -q | -t | --field | --raw-field | --header | --preview | --jq | --template | --input | --cache | --hostname) j=$((j + 1)) ;;
+    --*) ;;
+    -*X*)
+      [[ "$x" =~ ^-[a-zA-Z]*X=?(.*)$ ]] || continue
+      method="${BASH_REMATCH[1]}"
+      [[ -z "$method" ]] && method="${w[j + 1]:-}" && j=$((j + 1))
+      ;;
+    -*) ;;
+    *) [[ "$x" =~ (^|/)(releases|git/refs/tags)(/|$) ]] && endpoint=1 ;;
+    esac
+  done
+  if ((endpoint)) && [[ "$(tr '[:upper:]' '[:lower:]' <<<"$method")" == delete ]]; then
+    block "$release_tag"
+  fi
+  return 0
+}
+
+# gh release delete, gh api DELETE on a release or tag, and gh pr merge
+# --admin, by the first two words of the gh command that are not options.
 check_gh() {
   local j=$1 x
   local -a sub=()
@@ -373,6 +410,7 @@ check_gh() {
     esac
   done
   [[ "${sub[0]:-}" == release && "${sub[1]:-}" == delete* ]] && block "$release_tag"
+  [[ "${sub[0]:-}" == api ]] && check_gh_api "$1"
   if [[ "${sub[0]:-}" == pr && "${sub[1]:-}" == merge ]]; then
     for ((; j < n; j++)); do
       [[ "${w[j]}" == --admin || "${w[j]}" == --admin=* ]] &&
