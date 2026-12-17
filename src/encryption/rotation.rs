@@ -20,7 +20,7 @@ use crate::models::{AuditAction, AuditRecord, Document, User, VerenigingId};
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
 /// record is `<table>/<id>/<column>`, as the models bind it. The one blind index, `users.email_index`,
 /// is rebuilt from `users.email`, and the files of each document in storage move too.
-pub const ENCRYPTED: [(&str, &str); 14] = [
+pub const ENCRYPTED: [(&str, &str); 16] = [
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
@@ -29,6 +29,8 @@ pub const ENCRYPTED: [(&str, &str); 14] = [
     ("kostenplaatsen", "name"),
     ("kostenplaatsgroepen", "name"),
     ("subkostenplaatsen", "name"),
+    ("accounts", "name"),
+    ("accounts", "name_en"),
     ("begrotingen", "name"),
     ("journal_entries", "description"),
     ("journal_entries", "reason"),

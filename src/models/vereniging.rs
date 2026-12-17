@@ -94,7 +94,7 @@ impl Vereniging {
         encryption::create_data_key(id).await?;
         let user = User::register(id, &penningmeester.name, &penningmeester.email).await?;
         Boekjaar::open_first(boekjaar_start, length).await?;
-        Account::create_default().await?;
+        Account::create_default(id).await?;
         Kostenplaats::add_standard(id).await?;
         Invitation::from_console(&user, Offer::Penningmeester, source).await?;
 

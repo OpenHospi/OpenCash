@@ -203,7 +203,7 @@ Dit schema is jullie opdracht aan ons.
 **Wat jullie moeten weten:**
 
 - Bedragen, datums, boekjaren, nummers van rekeningen in het rekeningschema en van kostenplaatsen, en de status van een boeking zijn niet met jullie eigen sleutel versleuteld. De database rekent ermee.
-- Ook de namen van de rekeningen in het rekeningschema en de naam van jullie vereniging zijn niet met jullie eigen sleutel versleuteld. Zet daarom geen naam van een persoon in de naam van een rekening.
+- Ook de naam van jullie vereniging is niet met jullie eigen sleutel versleuteld. De namen van rekeningen en kostenplaatsen zijn dat wel.
 - Eén persoon van het team beheert de server met de sleutels. Die persoon kan technisch bij de sleutels en dus bij jullie gegevens. De software kan dat niet verhinderen. Die persoon heeft een geheimhoudingsverklaring getekend en mag dit alleen doen als de wet ons ertoe verplicht.
 - Gaan die server en alle kopieën van de sleutel waarmee die server opstart verloren, dan is wat versleuteld is voorgoed onleesbaar. Maak daarom regelmatig een export.
 
