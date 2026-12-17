@@ -17,7 +17,7 @@ opencash.nl will; there are no maintenance branches and no backports.
 ## Reporting a vulnerability
 
 **Do not open a public issue for a security vulnerability.** Report it
-privately through
+privately by e-mail to <security@opencash.nl>, or through
 [GitHub private vulnerability reporting](https://github.com/OpenHospi/OpenCash/security/advisories/new)
 ("Report a vulnerability" on the repository's Security tab).
 

@@ -92,6 +92,8 @@ pub enum AuditAction {
     BankAccountRegistered,
     /// A bank statement was imported; the subject is the statement.
     BankStatementImported,
+    /// An accepted statement upload was kept as it came; the subject is the kept file.
+    BankFileKept,
     /// A bank line was booked from Te verwerken; the subject is the line.
     BankLineProcessed,
     /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
