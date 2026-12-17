@@ -27,3 +27,6 @@ docs/specs/** linguist-vendored=true
 
 # Vendored bytes are pinned by sha256: git must store and check them out unchanged.
 docs/specs/** -text
+
+# The camt.053 fixtures keep the CRLF line ends a bank export may carry.
+crates/opencash-bank/tests/fixtures/** -text
