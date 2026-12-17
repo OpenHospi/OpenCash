@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
-    Boekjaar, BoekjaarId, Boekjaren, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind,
-    RolePolicy, User, Vereniging, today,
+    Boekjaar, BoekjaarId, Boekjaren, Concept, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
+    RoleKind, RolePolicy, User, Vereniging, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -115,6 +115,10 @@ async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
     let can_book = user.can(LedgerPolicy::book, ()).await?;
     let mut todo = Vec::new();
     if can_book {
+        let documenten = Document::unlinked(vereniging).await?;
+        if documenten > 0 {
+            todo.push(json!({ "href": "/documenten", "kind": "documenten", "count": documenten }));
+        }
         let concepten = Concept::count_of(user).await?;
         if concepten > 0 {
             todo.push(json!({ "href": "/boekingen/concepten", "kind": "concepten", "count": concepten }));
@@ -206,6 +210,11 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             boekingen["children"] = json!([{ "href": "/boekingen/concepten", "page": "concepten", "count": count }]);
         }
         items.push(boekingen);
+        let mut documenten = json!({ "href": "/documenten", "page": "documenten" });
+        if user.can(LedgerPolicy::book, ()).await? {
+            documenten["count"] = json!(Document::unlinked(user.vereniging_id).await?);
+        }
+        items.push(documenten);
         items.push(json!({ "page": "rapporten", "children": [
             { "href": "/rapporten/grootboek", "page": "grootboek" },
             { "href": "/rapporten/saldibalans", "page": "saldibalans" },
