@@ -40,6 +40,7 @@ pub mod kostenplaatsen;
 pub mod kostenplaatsgroepen;
 pub mod language;
 pub mod other_sessions;
+pub mod passkey_resets;
 pub mod passkey_sign_in;
 pub mod passkeys;
 pub mod penningmeester_proposals;

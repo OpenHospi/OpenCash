@@ -222,6 +222,7 @@ const en: Messages = {
         other: 'This page cannot be shown.',
     },
     validation: {
+        liftReason: 'Give a reason for lifting the suspension.',
         preservationOrder: 'Confirm that no preservation order runs.',
         boekjaarClosed: 'This date is not in an open financial year.',
         date: 'Enter a valid date.',
@@ -286,6 +287,8 @@ const en: Messages = {
         ibanTaken: 'This IBAN has been added already.',
         lastPasskey: 'You cannot remove your only passkey. Add another one first.',
         lastPenningmeester: 'The association always keeps at least one treasurer.',
+        ownReset: 'You do not reset your own passkeys; use a recovery code.',
+        noPasskey: 'They have no passkey yet; send the invitation again.',
         appointedOn: 'Fill in the date of the ALV, for the kascommissie only.',
         kind: 'Choose board, kascommissie or treasurer-elect.',
         inviteKind: 'Choose board, kascommissie, treasurer-elect or no role.',
@@ -794,6 +797,8 @@ const en: Messages = {
         statuses: { pending: 'Pending', active: 'Active', rejected: 'Rejected', suspended: 'Suspended' },
         suspend: 'Suspend',
         suspendTitle: (name: string) => `Suspend ${name}?`,
+        lift: 'Lift suspension',
+        liftTitle: (name: string) => `Lift the suspension of ${name}?`,
         deletion: 'Start deletion',
         deletionTitle: (name: string) => `Start the deletion of ${name}?`,
         deletionStarted: (date: string) => `Deletion started on ${date}.`,
@@ -1202,6 +1207,15 @@ const en: Messages = {
         confirm: 'Confirm as treasurer',
         proposed: 'Proposed as treasurer',
         invited: 'Invited',
+        reset: 'Reset passkeys',
+        resetTitle: (name: string) => `Reset the passkeys of ${name}?`,
+        resetLine:
+            'Every passkey and recovery code stops working and every session ends. They get a new invitation and keep their role.',
+        proposeReset: 'Propose a passkey reset',
+        proposeResetLine:
+            'A second board member confirms the reset. Then every passkey and recovery code stops working, every session ends and a new invitation follows.',
+        confirmReset: 'Confirm the passkey reset',
+        resetProposed: 'Reset proposed',
         resend: 'Send the invitation again',
     },
     rekeningschema: {

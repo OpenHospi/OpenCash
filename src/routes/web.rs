@@ -13,9 +13,9 @@ use crate::http::handlers::{
     buffer_floor, concepts, corrections, current_session, declaratie_approvals, declaratie_queue, declaratie_receipts,
     declaratie_rejections, declaraties, document_details, document_files, document_pages, documents, entry_documents,
     exports, fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language,
-    other_sessions, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
-    roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
-    vereniging_sign_in,
+    other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
+    recovery_codes, reports, roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
+    user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -133,6 +133,8 @@ pub fn routes(route: &mut Router) {
             penningmeester_proposals::store,
         );
         route.post("/settings/users/{user}/penningmeester", penningmeesters::store);
+        route.post("/settings/users/{user}/passkey-reset", passkey_resets::store);
+        route.put("/settings/users/{user}/passkey-reset", passkey_resets::update);
         route.get("/rapporten/grootboek", reports::grootboek::index);
         route.get("/rapporten/grootboek/{account}", reports::grootboek::show);
         route.get("/rapporten/saldibalans", reports::saldibalans::show);

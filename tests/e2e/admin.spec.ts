@@ -36,3 +36,24 @@ test('support reads the metadata and gets no decisions of the bestuur', async ({
     await expect(page.getByRole('button', { name: 'Schorsen' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Verwijderen starten' })).toHaveCount(0);
 });
+
+test('the bestuur lifts a suspension only with a reason', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?state=suspended');
+    await expect(page.getByRole('button', { name: 'Schorsen' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Schorsing opheffen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Schorsing van Studentenvereniging Voorbeeld opheffen?' });
+    await expect(dialog).toBeVisible();
+    const reason = dialog.getByRole('textbox', { name: 'Reden' });
+    await expect(reason).toHaveAttribute('required', '');
+    await expect(reason).toHaveAttribute('maxlength', '500');
+    await dialog.getByRole('button', { name: 'Schorsing opheffen' }).click();
+    // The browser keeps the dialog open on the empty reason; nothing leaves the page.
+    await expect(dialog).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('support gets no lift of a suspension', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?role=support&state=suspended');
+    await expect(page.getByRole('heading', { level: 1, name: 'Studentenvereniging Voorbeeld' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Schorsing opheffen' })).toHaveCount(0);
+});

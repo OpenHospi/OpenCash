@@ -34,6 +34,7 @@ mod log;
 mod mail;
 mod mailables;
 mod overview;
+mod passkey_resets;
 mod passkeys;
 mod recovery;
 mod reports;

@@ -53,7 +53,9 @@ pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, New
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
-pub use passkey::{Check, Passkey, PasskeyError, Recovered, Recovery, RecoveryCodeMail, backed_up};
+pub use passkey::{
+    Check, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery, RecoveryCodeMail, ResetError, backed_up,
+};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};

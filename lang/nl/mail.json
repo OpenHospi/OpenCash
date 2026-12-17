@@ -61,6 +61,20 @@
         "unexpected": "Niet door jou ingediend? Neem dan meteen contact op met de penningmeester.",
         "why": "Je krijgt deze e-mail omdat er een declaratie op jouw naam is ingediend bij :vereniging."
     },
+    "passkey_reset_proposed": {
+        "subject": "Voorstel om de passkeys van :name te resetten",
+        "title": "Reset voorgesteld",
+        "body": "Een bestuurslid stelt voor om alle passkeys van :name bij :vereniging in te trekken. Bevestigt een tweede bestuurslid dat, dan eindigen alle sessies van :name en volgt een nieuwe uitnodiging.",
+        "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
+    },
+    "passkey_reset": {
+        "subject": "De passkeys van :name zijn gereset",
+        "title": "Passkeys gereset",
+        "body": "Alle passkeys van :name bij :vereniging zijn ingetrokken en alle sessies zijn beëindigd. :name krijgt een nieuwe uitnodiging om een passkey aan te maken; de rol blijft.",
+        "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
+    },
     "unknown_device": {
         "subject": "Nieuwe aanmelding bij :vereniging in OpenCash",
         "title": "Aangemeld op een nieuw apparaat",
