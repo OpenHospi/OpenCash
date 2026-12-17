@@ -42,6 +42,7 @@ test('the overview shows the figures, the commissies and the last entries the se
     await page.getByRole('link', { name: 'Overzicht' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Saldo bank en kas openen' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toBeVisible();
     await expect(page.getByText('-€ 34,95').first()).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Commissies' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Taart bestuurswissel' })).toBeVisible();
@@ -52,7 +53,9 @@ test('the overview shows the figures, the commissies and the last entries the se
     await expect(page.getByRole('heading', { level: 1, name: '100 Algemeen' })).toBeVisible();
 });
 
-test('each role reads the overview it may, and only whoever books gets an action', async ({ browser }, testInfo) => {
+test('each role reads the overview it may: the kascommissie its own view, and only whoever books gets an action', async ({
+    browser,
+}, testInfo) => {
     test.setTimeout(180_000);
     const { invitations } = seedCast();
     for (const { role, link } of invitations) {
@@ -73,11 +76,34 @@ test('each role reads the overview it may, and only whoever books gets an action
         if (role === 'lid') {
             await expect(page.getByText(/^Welkom, /)).toBeVisible();
             await expect(page.getByText('Nog geen boekingen')).toHaveCount(0);
-        } else {
+        } else if (role === 'penningmeester') {
             await expect(page.getByText('Nog geen boekingen')).toBeVisible();
-            await expect(page.getByRole('button', { name: 'Nieuwe boeking' })).toHaveCount(
-                role === 'penningmeester' ? 1 : 0,
-            );
+            await page.getByRole('button', { name: 'Nieuwe boeking' }).click();
+            await page
+                .getByRole('combobox', { name: /Categorie/ })
+                .first()
+                .fill('4010');
+            await page.getByRole('option', { name: /4010/ }).click();
+            await page
+                .getByRole('textbox', { name: /Bedrag/ })
+                .first()
+                .fill('34,95');
+            await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
+            await page.getByRole('button', { name: 'Boeken' }).click();
+            await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
+            await page.getByRole('link', { name: 'Overzicht' }).click();
+            await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toBeVisible();
+        } else if (role === 'kascommissie') {
+            await expect(page.getByRole('heading', { level: 2, name: 'Saldibalans' })).toBeVisible();
+            await expect(page.getByRole('rowheader', { name: /4010/ })).toBeVisible();
+            await expect(page.getByRole('link', { name: 'Contributie openen' })).toBeVisible();
+            await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toHaveCount(0);
+            await expect(page.getByRole('button', { name: 'Nieuwe boeking' })).toHaveCount(0);
+            await expect(page.getByRole('heading', { name: 'Te doen' })).toHaveCount(0);
+        } else {
+            await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toBeVisible();
+            await expect(page.getByRole('cell', { name: 'Taart bestuurswissel' })).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Nieuwe boeking' })).toHaveCount(0);
         }
         await expectNoAxeViolations(page);
         await screenshot(page, testInfo, `overzicht-${role}`);
