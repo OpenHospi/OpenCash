@@ -4,30 +4,40 @@
 
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{LimitUploads, ValidateSignature};
+use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_passkeys, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights,
-    btw_statuses, budget_warning, concepts, corrections, document_files, document_pages, documents, entry_documents,
-    fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language, other_sessions,
-    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions,
-    sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
+    btw_statuses, budget_warning, concepts, corrections, current_session, document_files, document_pages, documents,
+    entry_documents, fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language,
+    other_sessions, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
+    roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
     vereniging_sign_in,
 };
-use crate::http::middleware::{HandleInertiaRequests, throttle_sign_in};
+use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
 pub fn routes(route: &mut Router) {
     route.put("/language", language::update);
+    // An answer of no page: it renews no session and shares no props.
+    route
+        .get("/session", current_session::show)
+        .without_middleware::<scope_to_vereniging>()
+        .without_middleware::<inertia::Adapter<HandleInertiaRequests>>();
     route.get("/functies", site::features);
     route.get("/veiligheid", site::security);
     route.get("/over", site::about);
     route.get("/contact", site::contact);
     route.get("/juridisch/{document}", site::legal);
-    route.without_middleware::<HandleInertiaRequests>().group(|route| {
-        route.get("/sitemap.xml", site::sitemap);
-        route.get("/robots.txt", site::robots);
-        route.get("/.well-known/security.txt", site::security_txt);
-    });
+    // Plain text and XML for crawlers and researchers, outside the vereniging's scope.
+    route
+        .without_middleware::<scope_to_vereniging>()
+        .without_middleware::<inertia::Adapter<HandleInertiaRequests>>()
+        .group(|route| {
+            route.get("/sitemap.xml", site::sitemap);
+            route.get("/robots.txt", site::robots);
+            route.get("/.well-known/security.txt", site::security_txt);
+        });
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/", site::home);

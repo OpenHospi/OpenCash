@@ -234,13 +234,38 @@ binary runs against the newer schema.
          aws s3api get-bucket-lifecycle-configuration --bucket opencash-backups'
        ```
 
-    4. `ALERT_TO` in `/etc/opencash/alert.env` is `ops@opencash.nl`, a
+    4. Limit the bucket to this server. Hetzner Object Storage has no
+       private network, so a bucket policy denies every request whose source
+       address is not the server's public IPv4 or its IPv6 /64, whatever
+       key it carries (Hetzner Docs, Object Storage FAQ, "Is it possible to
+       change the visibility of existing Buckets?"). Copy
+       `bucket-policy.json` to `/root/` and run on the server:
+
+       ```sh
+       sudo bash -c 'set -euo pipefail; set -a; . /etc/opencash/backup/backup.env; set +a
+         ipv4="$(ip -4 -o addr show scope global | awk "{ split(\$4, a, \"/\"); print a[1]; exit }")"
+         ipv6="$(ip -6 route show proto kernel | awk "\$1 ~ /\/64\$/ && \$1 !~ /^fe80/ { print \$1; exit }")"
+         [[ -n $ipv4 && -n $ipv6 ]]
+         sed -e "s|SERVER_IPV4_32|$ipv4/32|" -e "s|SERVER_IPV6_64|$ipv6|" /root/bucket-policy.json >/root/bucket-policy.server.json
+         aws s3api put-bucket-policy --bucket opencash-backups --policy file:///root/bucket-policy.server.json
+         aws s3api get-bucket-policy --bucket opencash-backups --query Policy --output text'
+       ```
+
+       Wait 15 minutes before the first backup; Hetzner applies a bucket
+       change with that delay (the same FAQ). From then on the Hetzner
+       Console can no longer list or show the bucket's objects; read them
+       from the server with `aws s3 ls s3://opencash-backups/opencash/`.
+       To change the addresses, run the step again from the new address;
+       when no allowed host is left, the Console's "Reset visibility/policy"
+       to Private removes the policy.
+    5. `ALERT_TO` in `/etc/opencash/alert.env` is `ops@opencash.nl`, a
        Google Group of the team. The group's "Who can post" setting must let
        `meldingen@opencash.nl` post, or the relay's alerts bounce; send
        step 11's test mail to it too.
-    5. Run `sudo systemctl start backup.service` once, read
+    6. Run `sudo systemctl start backup.service` once, read
        `journalctl -u backup.service`, and check that
-       `opencash/<time>/` holds three objects in the Console.
+       `aws s3 ls s3://opencash-backups/opencash/<time>/` on the server lists
+       three objects.
 11. Send one test mail through the relay from the server, over IPv4 with
     STARTTLS and `EHLO opencash.nl` (curl takes the EHLO name from the URL
     path), to an inbox you read:
@@ -294,6 +319,10 @@ binary runs against the newer schema.
 
 ## Restore
 
+- **The bucket answers only the old server** (step 10.4). On a new
+  host, first reset the policy: Hetzner Console, Object Storage, the
+  bucket's menu, "Reset visibility/policy", Private. Wait 15 minutes, restore,
+  then run step 10.4 on the new host.
 - **The database:** as root, with `<time>` the backup to restore:
 
   ```sh
