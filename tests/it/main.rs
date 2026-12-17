@@ -20,6 +20,7 @@ mod fiscal_status;
 mod fixtures;
 mod invitations;
 mod journal;
+mod key_rotation;
 mod kostenplaatsen;
 mod language;
 mod log;

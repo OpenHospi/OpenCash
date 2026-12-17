@@ -1,0 +1,346 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! Rotates a vereniging's Transit key and replaces its data key while the app keeps working.
+//!
+//! OWASP Key Management Cheat Sheet, "Cryptoperiods and Rotation": rewrapping leaves the data key
+//! unchanged ([`RotateTransitKey`]); replacing it re-encrypts the data ([`ReplaceDataKey`]). An
+//! error is a [`KeyError`], which holds no ciphertext, plaintext or key.
+
+use laravel::db::{self, Values, col};
+use laravel::prelude::*;
+use laravel::queue::{Attempt, Queueable, job};
+use serde_json::json;
+
+use super::{KeyError, Keys, StoredKeys, Wrapped, data, keys, new_data_key, transit};
+use crate::encryption;
+use crate::models::{AuditAction, AuditRecord, Document, User, VerenigingId};
+
+/// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
+/// record is `<table>/<id>/<column>`, as the models bind it. The one blind index, `users.email_index`,
+/// is rebuilt from `users.email`, and the files of each document in storage move too.
+pub const ENCRYPTED: [(&str, &str); 12] = [
+    ("users", "name"),
+    ("users", "email"),
+    ("users", "locale"),
+    ("passkeys", "passkey"),
+    ("passkeys", "name"),
+    ("kostenplaatsen", "name"),
+    ("kostenplaatsgroepen", "name"),
+    ("subkostenplaatsen", "name"),
+    ("journal_entries", "description"),
+    ("journal_entries", "reason"),
+    ("concepts", "form"),
+    ("documents", "name"),
+];
+
+/// The rows one transaction re-encrypts.
+const BATCH: u64 = 100;
+
+/// Rotates the vereniging's Transit key to a new version and rewraps its stored data key under it.
+///
+/// The data key itself stays the same, so every field still decrypts and the app keeps working.
+#[derive(Queueable)]
+pub struct RotateTransitKey {
+    pub vereniging: VerenigingId,
+}
+
+// NOTE: a retry rotates once more, which adds a key version and removes none; the rewrap takes
+// whatever version is newest. Transit keeps the older versions able to decrypt (OpenBao 2.7 Transit
+// API, min_decryption_version stays 1), so a request that read the old wrapped key still unwraps it.
+#[job(name = "keys.rotate_transit", tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl RotateTransitKey {
+    async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
+        let vereniging = self.vereniging;
+        transit(&format!("keys/vereniging-{vereniging}/rotate"), json!({})).await?;
+
+        vereniging
+            .scope(async || {
+                let stored = stored_for_update(vereniging).await?;
+                let wrapped = rewrap(vereniging, &stored.wrapped).await?;
+                let retiring = match &stored.retiring {
+                    Some(retiring) => Some(rewrap(vereniging, retiring).await?),
+                    None => None,
+                };
+                db::query!(
+                    "UPDATE data_keys SET wrapped = {wrapped}, retiring = {retiring}
+                     WHERE vereniging_id = {vereniging}"
+                )
+                .update()
+                .await?;
+
+                audit(AuditAction::TransitKeyRotated, vereniging, attempt).await
+            })
+            .await
+    }
+}
+
+/// Replaces the vereniging's data key with a new one and re-encrypts every encrypted field and
+/// blind index under it, in batches.
+///
+/// The first run makes the new key current and keeps the old one as `retiring`, so a field not yet
+/// re-encrypted still decrypts; it re-encrypts every row and queues the finishing run. The
+/// finishing run re-encrypts what a request wrote under the old key in between, and drops the old
+/// key once a pass finds nothing left.
+#[derive(Queueable)]
+pub struct ReplaceDataKey {
+    pub vereniging: VerenigingId,
+    /// Whether this is the finishing run.
+    pub finish: bool,
+}
+
+/// How long the finishing run waits after a pass.
+// NOTE: a request or job that unwrapped the old key before the swap may still write under it; a
+// request ends within seconds, and the one queued job that carries ciphertext
+// (`boekjaar.reopened_notice`) has given up after its last retry at one minute.
+const SETTLE: i32 = 15;
+
+// NOTE: every step can run again: the swap happens only while no key is retiring, a pass skips a
+// value that already decrypts under the current key, and the old key goes only after a clean pass.
+#[job(
+    name = "keys.replace_data_key",
+    tries = 3,
+    backoff = [10.seconds(), 1.minutes()],
+    timeout = 10.minutes()
+)]
+impl ReplaceDataKey {
+    async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
+        let vereniging = self.vereniging;
+        let now = laravel::now().timestamp();
+        let since = vereniging
+            .scope(async || {
+                let stored = stored_for_update(vereniging).await?;
+                if self.finish || stored.retiring.is_some() {
+                    return Ok(stored.retiring_since);
+                }
+                let wrapped = new_data_key(vereniging).await?;
+                db::query!(
+                    "UPDATE data_keys SET wrapped = {wrapped}, retiring = {stored.wrapped}, retiring_since = {now}
+                     WHERE vereniging_id = {vereniging}"
+                )
+                .update()
+                .await?;
+                audit(AuditAction::DataKeyReplacementStarted, vereniging, attempt).await?;
+
+                Ok(Some(now))
+            })
+            .await?;
+        // Another run finished the replacement.
+        let Some(since) = since else { return Ok(()) };
+
+        // Unwrapped only now, so the keys of this run are the ones the swap stored.
+        let keys = keys(vereniging).await?;
+        let mut changed = 0;
+        for (table, column) in ENCRYPTED {
+            changed += reencrypt(vereniging, table, column, attempt).await?;
+        }
+        changed += reindex_emails(vereniging, &keys, attempt).await?;
+        changed += reencrypt_documents(vereniging, attempt).await?;
+
+        // NOTE: the old key goes only after a clean pass, at least SETTLE after the swap this run
+        // saw, and only if no later swap replaced it, so a stale run never drops a key in use.
+        if self.finish && changed == 0 {
+            let dropped = vereniging
+                .scope(async || {
+                    let dropped = db::query!(
+                        "UPDATE data_keys SET retiring = NULL, retiring_since = NULL
+                         WHERE vereniging_id = {vereniging} AND retiring_since = {since}
+                           AND retiring_since <= {now} - make_interval(mins => {SETTLE})"
+                    )
+                    .update()
+                    .await?;
+                    if dropped > 0 {
+                        audit(AuditAction::DataKeyReplaced, vereniging, attempt).await?;
+                    }
+
+                    Ok(dropped > 0)
+                })
+                .await?;
+            if dropped {
+                return Ok(());
+            }
+        }
+
+        Self {
+            vereniging,
+            finish: true,
+        }
+        .dispatch()
+        .delay(i64::from(SETTLE).minutes())
+        .await
+        .map(drop)
+    }
+}
+
+/// Reads the stored keys and locks them, so a rotation and a replacement never interleave.
+async fn stored_for_update(vereniging: VerenigingId) -> laravel::Result<StoredKeys> {
+    db::query!("SELECT wrapped, retiring, retiring_since FROM data_keys WHERE vereniging_id = {vereniging} FOR UPDATE")
+        .select_one_as::<StoredKeys>()
+        .await?
+        .ok_or_else(|| KeyError::Missing.into())
+}
+
+async fn rewrap(vereniging: VerenigingId, wrapped: &str) -> Result<String, KeyError> {
+    let response = transit(
+        &format!("rewrap/vereniging-{vereniging}"),
+        json!({ "ciphertext": wrapped }),
+    )
+    .await?;
+
+    Ok(data::<Wrapped>(&response)?.ciphertext)
+}
+
+/// Re-encrypts one column under the current key, a batch per transaction, and returns how many
+/// values changed.
+async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt: &Attempt) -> laravel::Result<u64> {
+    let mut after = 0_i64;
+    let mut changed = 0;
+    loop {
+        let (last, count) = vereniging
+            .scope(async || {
+                // NOTE: the triggers that keep posted entries and linked documents let this
+                // transaction change their ciphertext and nothing else.
+                let posted = table == "journal_entries";
+                let kept = posted || table == "documents";
+                if kept {
+                    reencrypting("on").await?;
+                }
+                let rows = db::table(table)
+                    .select(["id", column])
+                    .filter(col("vereniging_id").eq(vereniging) & col("id").gt(after))
+                    .order_by("id")
+                    .limit(BATCH)
+                    .lock_for_update()
+                    .get::<(i64, Option<Vec<u8>>)>()
+                    .await?;
+                let mut count = 0;
+                for (id, value) in &rows {
+                    let Some(value) = value else { continue };
+                    let record = format!("{table}/{id}/{column}");
+                    let Some(sealed) = encryption::reseal(vereniging, &record, value).await? else {
+                        continue;
+                    };
+                    db::table(table)
+                        .filter(col("vereniging_id").eq(vereniging) & col("id").eq(*id))
+                        .update(Values::new().set(column, sealed))
+                        .await?;
+                    if posted {
+                        AuditRecord::write(
+                            None,
+                            AuditAction::EntryReencrypted,
+                            *id,
+                            Some(&attempt.id().to_string()),
+                        )
+                        .await?;
+                    }
+                    count += 1;
+                }
+                if kept {
+                    reencrypting("").await?;
+                }
+                if !posted && count > 0 {
+                    audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+                }
+
+                Ok((rows.last().map(|(id, _)| *id), count))
+            })
+            .await?;
+        changed += count;
+        match last {
+            Some(id) => after = id,
+            None => return Ok(changed),
+        }
+    }
+}
+
+/// Rebuilds the blind index of every e-mail address under the current index key, a batch per
+/// transaction, and returns how many changed.
+async fn reindex_emails(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
+    let mut after = 0_i64;
+    let mut changed = 0;
+    loop {
+        let (last, count) = vereniging
+            .scope(async || {
+                let users = User::query()
+                    .filter(User::vereniging_id.eq(vereniging))
+                    .filter(col("id").gt(after))
+                    .order_by(User::id)
+                    .limit(BATCH)
+                    .lock_for_update()
+                    .get()
+                    .await?;
+                let mut count = 0;
+                for user in &users {
+                    let record = format!("users/{}/email", user.id);
+                    let email = String::from_utf8(keys.open(vereniging, &record, &user.email)?)
+                        .map_err(|_| KeyError::Undecryptable)?;
+                    let index = User::index_of_email(vereniging, &email).await?;
+                    if index != user.email_index {
+                        db::query!(
+                            "UPDATE users SET email_index = {index}
+                             WHERE vereniging_id = {vereniging} AND id = {user.id}"
+                        )
+                        .update()
+                        .await?;
+                        count += 1;
+                    }
+                }
+                if count > 0 {
+                    audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+                }
+
+                Ok((users.last().map(|user| user.id), count))
+            })
+            .await?;
+        changed += count;
+        match last {
+            Some(id) => after = id.into(),
+            None => return Ok(changed),
+        }
+    }
+}
+
+/// Moves the files of every document to the current key, a batch at a time, and returns how many
+/// moved. A file is rewritten whole, so each one is under one key or the other.
+async fn reencrypt_documents(vereniging: VerenigingId, attempt: &Attempt) -> laravel::Result<u64> {
+    let mut after = 0_i64;
+    let mut changed = 0;
+    loop {
+        let (last, count) = vereniging
+            .scope(async || {
+                let documents = Document::query()
+                    .filter(Document::vereniging_id.eq(vereniging))
+                    .filter(col("id").gt(after))
+                    .order_by(Document::id)
+                    .limit(BATCH)
+                    .get()
+                    .await?;
+                let mut count = 0;
+                for document in &documents {
+                    count += document.reencrypt_files().await?;
+                }
+                if count > 0 {
+                    audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+                }
+
+                Ok((documents.last().map(|document| document.id), count))
+            })
+            .await?;
+        changed += count;
+        match last {
+            Some(id) => after = id.into(),
+            None => return Ok(changed),
+        }
+    }
+}
+
+async fn reencrypting(value: &str) -> laravel::Result<()> {
+    db::query!("SELECT set_config('opencash.reencrypting', {value}, true)")
+        .statement()
+        .await
+        .map(drop)
+}
+
+async fn audit(action: AuditAction, vereniging: VerenigingId, attempt: &Attempt) -> laravel::Result<()> {
+    AuditRecord::write(None, action, vereniging.into(), Some(&attempt.id().to_string())).await
+}

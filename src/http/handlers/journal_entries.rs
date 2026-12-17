@@ -227,7 +227,7 @@ pub async fn show(
         props! {
             shell => home::shell(&user).await?,
             canCorrect => can_book && !answered,
-            canAddDocument => can_book,
+            canAddDocument => can_book && (!entry.opening || user.can(LedgerPolicy::configure, ()).await?),
             documents,
             unlinked,
             entry => json!({

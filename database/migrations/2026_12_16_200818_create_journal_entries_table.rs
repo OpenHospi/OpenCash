@@ -183,8 +183,26 @@ BEGIN
     RAISE EXCEPTION '% are posted and never change; post a correction', TG_TABLE_NAME
         USING ERRCODE = 'integrity_constraint_violation';
 END $$;
-CREATE TRIGGER posted BEFORE UPDATE OR DELETE OR TRUNCATE ON journal_entries
+CREATE TRIGGER posted BEFORE DELETE OR TRUNCATE ON journal_entries
     FOR EACH STATEMENT EXECUTE FUNCTION journal_posted();
+
+-- A replacement of the data key re-encrypts the description and reason of a posted entry under
+-- the new key; the transaction says so, and every other column stays as posted.
+CREATE FUNCTION journal_entry_reencrypted() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    kept journal_entries := NEW;
+BEGIN
+    kept.description := OLD.description;
+    kept.reason := OLD.reason;
+    IF current_setting('opencash.reencrypting', true) = 'on' AND kept IS NOT DISTINCT FROM OLD
+        AND (NEW.reason IS NULL) = (OLD.reason IS NULL) THEN
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION '% are posted and never change; post a correction', TG_TABLE_NAME
+        USING ERRCODE = 'integrity_constraint_violation';
+END $$;
+CREATE TRIGGER posted_kept BEFORE UPDATE ON journal_entries
+    FOR EACH ROW EXECUTE FUNCTION journal_entry_reencrypted();
 CREATE TRIGGER posted BEFORE UPDATE OR DELETE OR TRUNCATE ON journal_lines
     FOR EACH STATEMENT EXECUTE FUNCTION journal_posted();
 
