@@ -58,6 +58,9 @@ pub enum AuditAction {
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.
     JournalEntryReversed,
+    /// A journal entry was posted that corrects another, after the reversal of the original; the
+    /// subject is the new entry.
+    JournalEntryCorrected,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.

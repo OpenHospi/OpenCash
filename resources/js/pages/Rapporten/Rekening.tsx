@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+import { Link } from '@inertiajs/react';
+
 import { KindBadge, type AccountKind } from '@/components/account-link';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
@@ -18,7 +20,7 @@ import {
 import { useFormat, useMessages } from '@/lang';
 
 interface Line {
-    /** The entry's id. */
+    /** The entry's id, which its page opens on. */
     id: number;
     number: string;
     date: string;
@@ -46,8 +48,15 @@ export default function Rekening({ account, boekjaren, begin, end, lines }: Prop
     const { date, money } = useFormat();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
     const title = `${account.number} ${account.name}`;
-    // TODO(#271): link the number to the entry's own page once that page exists.
-    const entry = (line: Line) => <span className="font-medium text-foreground">{line.number}</span>;
+    const entry = (line: Line) => (
+        <Link
+            href={`/boekingen/${line.id}`}
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+            aria-label={r.openEntry(line.number)}
+        >
+            {line.number}
+        </Link>
+    );
 
     return (
         <Page

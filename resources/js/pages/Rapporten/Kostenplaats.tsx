@@ -126,7 +126,15 @@ export default function Kostenplaats({ kostenplaats, boekjaren, totals, subkoste
                                         <TableCell className="tabular-nums">{date(line.date)}</TableCell>
                                         <TableCell className="whitespace-normal">
                                             {line.description}
-                                            <div className="text-muted-foreground tabular-nums">{line.number}</div>
+                                            <div className="text-muted-foreground tabular-nums">
+                                                <Link
+                                                    href={`/boekingen/${line.id}`}
+                                                    className="underline-offset-4 hover:underline"
+                                                    aria-label={t.rekening.openEntry(line.number)}
+                                                >
+                                                    {line.number}
+                                                </Link>
+                                            </div>
                                         </TableCell>
                                         <TableCell className="hidden md:table-cell">{line.account}</TableCell>
                                         {subkostenplaatsen && !filter && (
