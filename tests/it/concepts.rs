@@ -78,8 +78,8 @@ async fn the_author_saves_changes_and_deletes_a_concept_that_is_never_posted(app
         .with_session(session(a))
         .await
         .assert_inertia()
-        .equals("shell.navigation.0.items.1.children.0.page", "concepten")
-        .equals("shell.navigation.0.items.1.children.0.count", 1);
+        .equals("shell.navigation.0.items.1.children.1.page", "concepten")
+        .equals("shell.navigation.0.items.1.children.1.count", 1);
 
     let mut changed = half_done(&food);
     changed["description"] = json!("Taart en koffie");

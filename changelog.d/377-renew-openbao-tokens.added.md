@@ -1,0 +1,1 @@
+- The app renews its OpenBao token every day and the backup renews its token at every run, so neither expires after its 768-hour period; a refused renewal mails the team. Write the `opencash-app` and `opencash-backup` policies again on a running server, because both now grant `auth/token/renew-self`.

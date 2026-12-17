@@ -26,10 +26,15 @@ export function useMessages(): Messages {
     return messages[usePage().props.locale];
 }
 
-/** Returns a server validation message, which arrives as a key of `validation`, in the page's language. */
+/**
+ * Returns a server validation message, which arrives as a key of `validation`, in the page's
+ * language. A key may carry one argument after a `|`, such as `bankUnknownAccount|…0001`.
+ */
 export function validationMessage(t: Messages, key: string): string {
-    const byKey: Partial<Record<string, string>> = t.validation;
-    return byKey[key] ?? key;
+    const [name = key, argument = ''] = key.split('|');
+    const byKey: Partial<Record<string, string | ((argument: string) => string)>> = t.validation;
+    const message = byKey[name];
+    return typeof message === 'function' ? message(argument) : (message ?? key);
 }
 
 /**

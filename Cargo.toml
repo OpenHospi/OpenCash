@@ -31,9 +31,11 @@ base64 = "0.23.1"
 csv = "1"
 hayro = "0.10.0"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 laravel-rust = { version = "0.4", features = ["database-postgres", "opentelemetry", "redis"] }
 lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
 mimalloc = "0.1"
+opencash-bank = { version = "0.1.0", path = "crates/opencash-bank" }
 opencash-money = { version = "0.1.0", path = "crates/opencash-money" }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }

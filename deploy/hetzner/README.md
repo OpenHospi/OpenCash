@@ -166,7 +166,9 @@ binary runs against the newer schema.
    Keep the recovery key offline with the unseal key. Put the first token in
    `OPENBAO_TOKEN` of `/etc/opencash/app.env` and the second in `BAO_TOKEN`
    of `/etc/opencash/backup/backup.env`. A periodic token lives as long as it
-   is renewed within its period; the app and the backup renew neither yet.
+   is renewed within its period: the app renews its token every day from its
+   scheduler and the backup at every run. A refused renewal fails
+   `opencash-schedule` or `backup`, which mails `ALERT_TO`.
 
 ### HTTPS, the app and the backups
 
