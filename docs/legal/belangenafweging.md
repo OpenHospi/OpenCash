@@ -50,6 +50,6 @@ Deze belangen zijn echt en nu aanwezig: zonder deze verwerkingen werkt OpenCash 
 
 | | |
 |---|---|
-| Vastgesteld door | `[IN TE VULLEN: naam en functie]` |
-| Datum | `[IN TE VULLEN]` |
-| Opnieuw bekijken | `[IN TE VULLEN: bijvoorbeeld elk jaar]` |
+| Vastgesteld door | Ruben Talstra, voorzitter |
+| Datum | nog niet vastgesteld |
+| Opnieuw bekijken | elk jaar |
