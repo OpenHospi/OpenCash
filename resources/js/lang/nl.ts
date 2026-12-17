@@ -63,6 +63,9 @@ const nl = {
         kind: 'Kies bestuur, kascommissie of aspirant-penningmeester.',
         ingangsdatum: 'Kies een ingangsdatum.',
         btwStatus: 'Kies btw-plichtig, KOR of niet btw-plichtig.',
+        tooManySaldi: 'Een beginbalans heeft hoogstens 1.000 regels.',
+        beginbalansPosted: 'Dit boekjaar heeft al een beginbalans. Corrigeer de boeking.',
+        balansAccount: 'Kies elke balansrekening hoogstens één keer.',
     },
     layout: {
         skip: 'Naar de inhoud',
@@ -219,6 +222,8 @@ const nl = {
         differs: 'Wijkt af',
         caption: (year: string) => `Beginbalans ${year}`,
         import: 'XAF inlezen',
+        none: 'Nog geen beginbalans.',
+        entry: (number: string) => `Boeking ${number}`,
     },
     jaarafsluiting: {
         title: (year: string) => `Jaarafsluiting ${year}`,

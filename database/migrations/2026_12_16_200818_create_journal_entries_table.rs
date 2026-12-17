@@ -21,6 +21,10 @@ BEGIN
         RAISE EXCEPTION 'no open boekjaar holds %', NEW.booked_on
             USING ERRCODE = 'check_violation', CONSTRAINT = 'open_boekjaar';
     END IF;
+    IF NEW.opening AND (boekjaar.follows IS NOT NULL OR NEW.booked_on <> boekjaar.starts_on) THEN
+        RAISE EXCEPTION 'the opening entry opens the first boekjaar on its first day, not %', NEW.booked_on
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'opening_entry';
+    END IF;
     NEW.boekjaar_id := boekjaar.id;
     NEW.number := 1 + coalesce((SELECT max(number) FROM journal_entries WHERE boekjaar_id = boekjaar.id), 0);
 
@@ -44,6 +48,32 @@ BEGIN
 END $$;
 CREATE TRIGGER kostenplaats BEFORE INSERT ON journal_lines
     FOR EACH ROW EXECUTE FUNCTION journal_line_kostenplaats();
+
+-- NOTE: RGS 3.9 (referentiegrootboekschema.nl): the level-5 code Beg under a balans code is
+-- 'Beginbalans (overname eindsaldo vorig jaar)', so each line of the opening entry carries it
+-- where RGS has one, and a reserve's verloop (BW 2:378 lid 1) starts from its own beginsaldo.
+CREATE FUNCTION journal_line_opening() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    account accounts;
+BEGIN
+    IF NOT EXISTS (SELECT FROM journal_entries
+                    WHERE vereniging_id = NEW.vereniging_id AND id = NEW.journal_entry_id AND opening) THEN
+        RETURN NEW;
+    END IF;
+    SELECT * INTO account FROM accounts WHERE vereniging_id = NEW.vereniging_id AND id = NEW.account_id;
+    IF account.rgs_code NOT LIKE 'B%' THEN
+        RAISE EXCEPTION 'the opening entry takes balans accounts only, not %', account.number
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'opening_balans';
+    END IF;
+    NEW.rgs_version := NULL;
+    NEW.rgs_mutatie := (SELECT code FROM rgs_codes
+                         WHERE version = account.rgs_version AND code = account.rgs_code || 'Beg'
+                           AND parent = account.rgs_code AND level = 5);
+
+    RETURN NEW;
+END $$;
+CREATE TRIGGER opening BEFORE INSERT ON journal_lines
+    FOR EACH ROW EXECUTE FUNCTION journal_line_opening();
 
 -- NOTE: RGS 3.9 (referentiegrootboekschema.nl): a level-5 mutatie code under a
 -- balans code names the kind of movement, which the verloop of BW 2:368 lid 1 and 2:378 lid 1 needs.
@@ -139,6 +169,9 @@ CREATE TRIGGER posted BEFORE UPDATE OR DELETE OR TRUNCATE ON journal_entries
 CREATE TRIGGER posted BEFORE UPDATE OR DELETE OR TRUNCATE ON journal_lines
     FOR EACH STATEMENT EXECUTE FUNCTION journal_posted();
 
+-- A boekjaar holds at most one opening entry.
+CREATE UNIQUE INDEX journal_entries_opening ON journal_entries (boekjaar_id) WHERE opening;
+
 ALTER TABLE journal_entries ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 ALTER TABLE journal_lines ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON journal_entries USING (vereniging_id = current_vereniging());
@@ -166,6 +199,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("corrects").nullable();
             table.binary("reason").nullable();
             table.integer("line_count");
+            // The beginbalans of the vereniging's first boekjaar in OpenCash.
+            table.boolean("opening").default(false);
             table.unique(["vereniging_id", "id"]);
             table.unique(["boekjaar_id", "number"]);
             table.unique(["vereniging_id", "corrects"]);
@@ -181,6 +216,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("length(description) > 29 AND get_byte(description, 0) = 1"),
             );
             table.check("journal_entries_line_count_check", db::raw!("line_count >= 2"));
+            table.check(
+                "journal_entries_opening_check",
+                db::raw!("NOT opening OR (reverses IS NULL AND corrects IS NULL)"),
+            );
             table.check(
                 "journal_entries_reason_check",
                 db::raw!("(reason IS NULL OR (length(reason) > 29 AND get_byte(reason, 0) = 1)) AND (corrects IS NULL OR reason IS NOT NULL)"),

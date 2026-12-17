@@ -38,6 +38,8 @@ interface Entry {
 
 interface Props {
     canBook: boolean;
+    /** The shown boekjaar is the first one, which holds the beginbalans. */
+    beginbalans: boolean;
     boekjaren: { id: number; label: string }[];
     boekjaar: number;
     entries: Entry[];
@@ -49,7 +51,7 @@ interface Props {
 const BOEKINGEN = '/boekingen';
 
 /** The entries of a boekjaar, the newest first, after shadcn/ui's data table. */
-export default function Index({ canBook, boekjaren, boekjaar, entries, search, page }: Props) {
+export default function Index({ canBook, beginbalans, boekjaren, boekjaar, entries, search, page }: Props) {
     const t = useMessages();
     const format = useFormat();
     const year = boekjaren.find((item) => item.id === boekjaar)?.label ?? '';
@@ -66,7 +68,18 @@ export default function Index({ canBook, boekjaren, boekjaar, entries, search, p
     return (
         <Page
             title={t.navigation.boekingen}
-            action={canBook && newEntry}
+            action={
+                (beginbalans || canBook) && (
+                    <div className="flex flex-wrap gap-2">
+                        {beginbalans && (
+                            <Button variant="outline" nativeButton={false} render={<Link href="/beginbalans" />}>
+                                {t.navigation.beginbalans}
+                            </Button>
+                        )}
+                        {canBook && newEntry}
+                    </div>
+                )
+            }
             filters={
                 <>
                     <Field orientation="horizontal" className="w-auto">

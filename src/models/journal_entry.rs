@@ -42,6 +42,9 @@ pub enum PostingError {
     #[error("the entry is a reversal, or a reversal or correction answers it already")]
     #[status(422)]
     AlreadyAnswered,
+    #[error("the boekjaar holds its opening entry already")]
+    #[status(422)]
+    OpeningExists,
 }
 
 /// A line of an entry still to be posted.
@@ -68,6 +71,8 @@ pub struct NewEntry {
     line_count: i32,
     /// Why the entry was booked as it is, where OpenCash warned.
     reason: Option<String>,
+    /// The beginbalans of the first boekjaar.
+    opening: bool,
 }
 
 impl NewEntry {
@@ -98,7 +103,15 @@ impl NewEntry {
             lines,
             line_count,
             reason: None,
+            opening: false,
         })
+    }
+
+    /// Makes the entry the beginbalans of the first boekjaar: only the penningmeester posts it,
+    /// on the first day of that boekjaar, on balans accounts only.
+    #[must_use]
+    pub fn opening(self) -> Self {
+        Self { opening: true, ..self }
     }
 
     /// Keeps the reason the booker gave for overriding a warning, such as a btw amount that
@@ -138,6 +151,9 @@ pub struct JournalEntry {
     /// was overridden; encrypted as record `journal_entries/<id>/reason`.
     pub reason: Option<Vec<u8>>,
     pub line_count: i32,
+    /// The beginbalans of the vereniging's first boekjaar; a boekjaar holds at most one.
+    #[default]
+    pub opening: bool,
 }
 
 /// What a new entry answers to.
@@ -171,10 +187,14 @@ impl JournalEntry {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, [`PostingError::NoOpenBoekjaar`], a
+    /// Returns a `403` when `actor` may not book, or for an opening entry is not the
+    /// penningmeester, [`PostingError::NoOpenBoekjaar`], [`PostingError::OpeningExists`], a
     /// [`KeyError`](crate::encryption::KeyError), and the database's refusal of an account or
     /// kostenplaats of another vereniging.
     pub async fn post(actor: &User, source: &str, entry: NewEntry) -> laravel::Result<Self> {
+        if entry.opening {
+            actor.authorize(LedgerPolicy::configure, ()).await?;
+        }
         actor.authorize(LedgerPolicy::book, ()).await?;
 
         Self::book(actor, source, entry, Link::None).await
@@ -329,6 +349,7 @@ impl JournalEntry {
             corrects,
             reason,
             line_count: entry.line_count,
+            opening: entry.opening,
         })
         .await
         .map_err(|error| {
@@ -336,10 +357,10 @@ impl JournalEntry {
                 .downcast_ref::<DatabaseError>()
                 .and_then(DatabaseError::as_server_error)
                 .and_then(|server| server.constraint.as_deref());
-            if constraint == Some("open_boekjaar") {
-                PostingError::NoOpenBoekjaar(booked_on).into()
-            } else {
-                error
+            match constraint {
+                Some("open_boekjaar") => PostingError::NoOpenBoekjaar(booked_on).into(),
+                Some("journal_entries_opening") => PostingError::OpeningExists.into(),
+                _ => error,
             }
         })?;
         let lines = entry
