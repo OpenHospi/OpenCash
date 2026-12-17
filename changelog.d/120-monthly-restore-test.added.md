@@ -1,0 +1,1 @@
+- The server tests a restore of the newest backup every month in a throwaway database and a throwaway OpenBao: it checks the migrations, the row counts, that every entry balances and that a synthetic canary still decrypts, removes both, and mails the team when a run fails or none passed in 35 days.

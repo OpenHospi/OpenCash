@@ -22,7 +22,7 @@ use super::super::reports::{balans, grootboek, kostenplaatsen, saldibalans, staa
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
-use crate::models::{BankFile, Boekjaar, Document, DocumentId, LineDetails, User, VerenigingId};
+use crate::models::{BankFile, Boekjaar, Boekjaren, Document, DocumentId, LineDetails, User, VerenigingId};
 use crate::rules::btw_tarieven::TARIEVEN;
 
 /// The ZIP being written, with the SHA-256 of every file in it for `MANIFEST.sha256`.
@@ -160,9 +160,11 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Vec<u
     bank_files(&mut archive, boekjaar).await?;
     people(&mut archive, vereniging).await?;
     audit_log(&mut archive, vereniging).await?;
+    // The balans and the staat show the prior boekjaar beside this one.
+    let boekjaren = Boekjaren::of(vereniging, Some(boekjaar.id)).await?;
     for table in [
-        balans::table(boekjaar, locale).await?,
-        staat_van_baten_en_lasten::table(boekjaar, locale).await?,
+        balans::table(&boekjaren, locale).await?,
+        staat_van_baten_en_lasten::table(&boekjaren, locale).await?,
         grootboek::table(boekjaar, locale).await?,
         saldibalans::table(boekjaar, locale).await?,
         kostenplaatsen::table(boekjaar, locale).await?,

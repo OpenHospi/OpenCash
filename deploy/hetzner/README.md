@@ -27,11 +27,12 @@ Nuremberg (NBG1).
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
 | OpenBao 2.7.3 | the release's `.deb`, user `openbao`, raft storage, static seal (`docs/operations/openbao.md`) | 127.0.0.1:8200 |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
-| `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours | none |
+| `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours or no restore test passed in the last 35 days | none |
+| `restore-test.timer` | `opencash-restore-test` on the first of every month at 04:00: restores the newest backup in the bucket into a throwaway PostgreSQL cluster and a throwaway OpenBao, checks them, removes both | 127.0.0.1:8210 and 8211 during the run |
 | `openbao-watch.timer` | `opencash-bao-watch` every five minutes, as `openbao`: fails on unusual use in the OpenBao audit log (`docs/operations/openbao.md`) and marks a new vereniging key | none |
 | `openbao-snapshot.path` | starts `backup.service` when the watch marked a new vereniging key | none |
 | logrotate | rotates `/var/log/openbao/audit.log` every day and keeps 90 days; OpenBao reopens the file on the reload's SIGHUP | none |
-| `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `openbao`, `openbao-watch` or an `opencash-*` unit fails | none |
+| `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `restore-test`, `openbao`, `openbao-watch` or an `opencash-*` unit fails | none |
 | `localhost-tls.timer` | renews the localhost certificates of PostgreSQL and OpenBao | none |
 
 The app speaks plain HTTP only to nginx on the same host; the framework has no
@@ -62,9 +63,10 @@ glibc keeps old symbol versions, so it runs on 26.04's newer glibc.
 ## Backups
 
 Every night `opencash-backup` writes a `pg_dump` of the database and a raft
-snapshot of OpenBao. The snapshot holds no unseal key: it holds the keys
-encrypted under it. GnuPG encrypts each file with AES-256 in OCB mode, an
-authenticated mode, under a passphrase made at first boot. The files go to:
+snapshot of OpenBao, and `canary.txt` for the restore test. The snapshot
+holds no unseal key: it holds the keys encrypted under it. GnuPG encrypts
+the dump and the snapshot with AES-256 in OCB mode, an authenticated mode,
+under a passphrase made at first boot. The files go to:
 
 - the bucket `opencash-backups` (private, no Object Lock) under
   `opencash/<time>/`, the only copy off the server. The bucket's lifecycle
@@ -77,6 +79,26 @@ The script fails when a step fails or when the disk is fuller than 80% after
 the run, and a failed `backup.service` mails `ALERT_TO`. Every hour
 `backup-check.service` fails, and so mails `ALERT_TO`, when no backup
 finished in the last 26 hours; it starts with the first backup.
+
+Every month `restore-test.service` proves a backup can be restored. It
+takes the newest backup from the bucket, checks its `SHA256SUMS`, and
+restores the dump into a throwaway PostgreSQL cluster that listens only on a
+socket in a folder under `/var/tmp`, with production's `opencash*` roles.
+The snapshot goes into a throwaway OpenBao on 127.0.0.1:8210, unsealed by
+the same static key. It then checks that:
+
+- the restored `migrations` are production's, or the start of them;
+- `journal_entries`, `journal_lines` and `audit_records` hold no more rows
+  than production, which never deletes them;
+- every restored journal entry has its `line_count` lines and sums to zero;
+- the restored OpenBao decrypts `canary.txt`, a fixed text the backup
+  encrypted under the transit key `restore-canary` with the backup token,
+  whose policy reaches no vereniging key.
+
+It stops both and removes the folder on every exit, also after a failed
+check. A failure mails `ALERT_TO` with the unit name only, and
+`backup-check` fails when no run passed in 35 days, so a run that never
+starts alerts too.
 
 Hetzner's Backups and snapshots of the whole server stay off, because such
 an image holds the database, the OpenBao storage and the unseal key together.
@@ -280,7 +302,8 @@ binary runs against the newer schema.
     6. Run `sudo systemctl start backup.service` once, read
        `journalctl -u backup.service`, and check that
        `aws s3 ls s3://opencash-backups/opencash/<time>/` on the server lists
-       three objects.
+       four objects. Then run `sudo systemctl start restore-test.service` and
+       read `journalctl -u restore-test.service`.
 11. Send one test mail through the relay from the server, over IPv4 with
     STARTTLS and `EHLO opencash.nl` (curl takes the EHLO name from the URL
     path), to an inbox you read:
@@ -412,6 +435,12 @@ Arm64 container, with `systemctl` and
   `opencash-alert` building its mail for a stub `curl`.
 - `opencash-backup-check` on macOS bash against an empty folder, a fresh
   run and one older than 26 hours (fails, passes, fails).
+- `opencash-backup` with the canary and `opencash-restore-test`, against
+  PostgreSQL 18, the OpenBao 2.7.3 package and a stub in place of `aws`: a
+  restore of a seeded schema that passed and left no folder, process or
+  audit line behind, and refusals of a set that failed its `SHA256SUMS` and
+  of a canary that decrypted to other text, each cleaned up; `backup-check`
+  failing on a restore stamp 40 days old.
 
 Ran on the production server on 2026-12-17: the deploy of v0.1.0 through
 the Deploy workflow, with `gh attestation verify` accepting the release's

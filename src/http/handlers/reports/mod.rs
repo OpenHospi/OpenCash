@@ -15,7 +15,9 @@ use laravel::prelude::*;
 
 use crate::http::handlers::language::Locale;
 use crate::models::report::AccountSaldo;
-use crate::models::{AccountId, AccountKind, BoekjaarId, Role, RoleKind, User, UserId, VerenigingId};
+use crate::models::{
+    AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, User, UserId, VerenigingId,
+};
 
 /// Picks the boekjaar a report shows, without one the boekjaar that holds today, and the file to
 /// export it to.
@@ -45,7 +47,8 @@ impl export::Table {
     }
 }
 
-/// One account line of the balans or the staat, its amount on the side the report shows it.
+/// One account line of the balans or the staat, its amount on the side the report shows it, and
+/// the amount of the prior year when the report has one.
 #[derive(Debug, serde::Serialize)]
 struct Line {
     /// The account; none for a line no account holds yet.
@@ -53,6 +56,7 @@ struct Line {
     number: String,
     name: String,
     cents: i64,
+    previous: Option<i64>,
 }
 
 /// The accounts of one RGS category under its heading.
@@ -64,17 +68,55 @@ struct Group {
     lines: Vec<Line>,
 }
 
+/// What the column of the prior year holds: the boekjaar before, or for a first boekjaar its
+/// beginbalans; none when OpenCash has neither.
+#[derive(Clone, Copy, Debug)]
+enum Prior<'a> {
+    Boekjaar(&'a Boekjaar),
+    Beginbalans,
+}
+
+impl Prior<'_> {
+    /// Describes the column for the page: `{ "label": "2025-2026" }`, `{ "beginbalans": true }`.
+    fn props(prior: Option<&Self>) -> serde_json::Value {
+        match prior {
+            Some(Self::Boekjaar(boekjaar)) => serde_json::json!({ "label": boekjaar.label() }),
+            Some(Self::Beginbalans) => serde_json::json!({ "beginbalans": true }),
+            None => serde_json::Value::Null,
+        }
+    }
+}
+
+/// Returns the boekjaar right before the one `boekjaren` shows, if OpenCash holds it.
+// NOTE: BW 2:363 lid 5: "Zoveel mogelijk wordt bij iedere post van de jaarrekening het bedrag van
+// het voorafgaande boekjaar vermeld"; for a vereniging under BW 2:48 lid 1 it is good practice.
+fn prior_boekjaar(boekjaren: &Boekjaren) -> Option<&Boekjaar> {
+    let shown = boekjaren.shown();
+    boekjaren
+        .all
+        .iter()
+        .filter(|boekjaar| boekjaar.starts_on < shown.starts_on)
+        .max_by_key(|boekjaar| boekjaar.starts_on)
+}
+
 /// Groups the saldi of `kinds` as they show, after the omslagcode, under the categories of
 /// `categories` in their order; a code without a category comes last under its own code. Each
-/// amount is on the side of its kind.
+/// amount is on the side of its kind. The saldi of the prior year, when given, join each account
+/// by its id: an account compares under its RGS code of today, on the side its saldo had in that
+/// year.
 fn groups(
     saldi: &[AccountSaldo],
+    previous: Option<&[AccountSaldo]>,
     categories: &[(&str, &str, &str)],
     locale: Locale,
     kinds: &[AccountKind],
 ) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
-    for saldo in saldi {
+    let years = saldi
+        .iter()
+        .map(|saldo| (saldo, false))
+        .chain(previous.into_iter().flatten().map(|saldo| (saldo, true)));
+    for (saldo, prior) in years {
         let (code, kind) = saldo.shown();
         if !kinds.contains(&kind) || saldo.cents == 0 {
             continue;
@@ -87,32 +129,51 @@ fn groups(
                 account_name(locale, nl, en).to_owned()
             },
         );
-        let line = Line {
-            id: Some(saldo.account_id),
-            number: saldo.number.clone(),
-            name: account_name(locale, &saldo.name, &saldo.name_en).to_owned(),
-            cents: if kind.debit_side() { saldo.cents } else { -saldo.cents },
+        let cents = if kind.debit_side() { saldo.cents } else { -saldo.cents };
+        let at = match groups.iter().position(|group| group.heading == heading) {
+            Some(at) => at,
+            None => {
+                groups.push(Group {
+                    place,
+                    heading,
+                    lines: Vec::new(),
+                });
+                groups.len() - 1
+            }
         };
-        match groups.iter_mut().find(|group| group.heading == heading) {
-            Some(group) => group.lines.push(line),
-            None => groups.push(Group {
-                place,
-                heading,
-                lines: vec![line],
+        let group = &mut groups[at];
+        match group.lines.iter_mut().find(|line| line.id == Some(saldo.account_id)) {
+            Some(line) if prior => line.previous = Some(cents),
+            Some(line) => line.cents = cents,
+            None => group.lines.push(Line {
+                id: Some(saldo.account_id),
+                number: saldo.number.clone(),
+                name: account_name(locale, &saldo.name, &saldo.name_en).to_owned(),
+                cents: if prior { 0 } else { cents },
+                previous: prior.then_some(cents),
             }),
         }
+    }
+    for group in &mut groups {
+        if previous.is_some() {
+            for line in &mut group.lines {
+                line.previous.get_or_insert(0);
+            }
+        }
+        group.lines.sort_by(|a, b| a.number.cmp(&b.number));
     }
     groups.sort_by_key(|group| group.place.unwrap_or(usize::MAX));
     groups
 }
 
-/// Sums the lines of the groups.
-fn total(groups: &[Group]) -> i64 {
-    groups
-        .iter()
-        .flat_map(|group| &group.lines)
-        .map(|line| line.cents)
-        .sum()
+/// Sums the lines of the groups, this year and the prior year when the groups have one.
+fn total(groups: &[Group]) -> (i64, Option<i64>) {
+    let lines = || groups.iter().flat_map(|group| &group.lines);
+    let previous = lines().any(|line| line.previous.is_some());
+    (
+        lines().map(|line| line.cents).sum(),
+        previous.then(|| lines().filter_map(|line| line.previous).sum()),
+    )
 }
 
 /// Lists the names of the bestuurders in force, who sign the balans and the staat, by name.
