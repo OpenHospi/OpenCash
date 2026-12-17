@@ -604,6 +604,7 @@ const nl = {
         account: 'Mijn account',
     },
     boekingen: {
+        noMatch: (search: string) => `Geen boekingen met “${search}” in dit boekjaar.`,
         new: 'Nieuwe boeking',
         search: 'Zoek op omschrijving of nummer',
         number: 'Nummer',
@@ -882,6 +883,7 @@ const nl = {
         korWhy: 'Kleineondernemersregeling: geregistreerd, maar geen btw-aangifte.',
         ingangsdatum: 'Ingangsdatum',
         history: 'Btw-status per ingangsdatum',
+        fromStart: 'Vanaf het begin',
         none: 'Niet btw-plichtig',
         change: 'Status vastleggen',
         switches: 'Rekeningen',

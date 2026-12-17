@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router } from '@inertiajs/react';
-import { NotebookPenIcon, PlusIcon, Undo2Icon } from 'lucide-react';
+import { Form, Link, router } from '@inertiajs/react';
+import { NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';
 
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldLabel } from '@/components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import {
     Pagination,
     PaginationContent,
@@ -40,17 +41,20 @@ interface Props {
     boekjaren: { id: number; label: string }[];
     boekjaar: number;
     entries: Entry[];
+    /** What the list searched the descriptions and numbers of the boekjaar for. */
+    search: string | null;
     page: { current: number; last: number; total: number };
 }
 
 const BOEKINGEN = '/boekingen';
 
 /** The entries of a boekjaar, the newest first, after shadcn/ui's data table. */
-export default function Index({ canBook, boekjaren, boekjaar, entries, page }: Props) {
+export default function Index({ canBook, boekjaren, boekjaar, entries, search, page }: Props) {
     const t = useMessages();
     const format = useFormat();
     const year = boekjaren.find((item) => item.id === boekjaar)?.label ?? '';
-    const href = (number: number) => `${BOEKINGEN}?boekjaar=${boekjaar}&page=${number}`;
+    const href = (number: number) =>
+        `${BOEKINGEN}?${new URLSearchParams({ boekjaar: String(boekjaar), ...(search ? { zoek: search } : {}), page: String(number) })}`;
     const items = boekjaren.map((item) => ({ value: String(item.id), label: item.label }));
     const newEntry = (
         <Button nativeButton={false} render={<Link href={`${BOEKINGEN}/nieuw`} />}>
@@ -64,30 +68,51 @@ export default function Index({ canBook, boekjaren, boekjaar, entries, page }: P
             title={t.navigation.boekingen}
             action={canBook && newEntry}
             filters={
-                <Field orientation="horizontal" className="w-auto">
-                    <FieldLabel htmlFor="boekjaar" className="flex-none">
-                        {t.common.boekjaar}
-                    </FieldLabel>
-                    <Select
-                        items={items}
-                        value={String(boekjaar)}
-                        onValueChange={(value: string | null) => value && router.get(BOEKINGEN, { boekjaar: value })}
-                    >
-                        <SelectTrigger id="boekjaar" className="w-36">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {items.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
+                <>
+                    <Field orientation="horizontal" className="w-auto">
+                        <FieldLabel htmlFor="boekjaar" className="flex-none">
+                            {t.common.boekjaar}
+                        </FieldLabel>
+                        <Select
+                            items={items}
+                            value={String(boekjaar)}
+                            onValueChange={(value: string | null) =>
+                                value && router.get(BOEKINGEN, { boekjaar: value })
+                            }
+                        >
+                            <SelectTrigger id="boekjaar" className="w-36">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {items.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </Field>
+                    <Form action={BOEKINGEN} method="get" role="search" className="w-full sm:w-72">
+                        <input type="hidden" name="boekjaar" value={boekjaar} />
+                        <InputGroup>
+                            <InputGroupAddon>
+                                <SearchIcon />
+                            </InputGroupAddon>
+                            <InputGroupInput
+                                type="search"
+                                name="zoek"
+                                defaultValue={search ?? ''}
+                                aria-label={t.boekingen.searchIn(year)}
+                                placeholder={t.boekingen.search}
+                            />
+                        </InputGroup>
+                    </Form>
+                </>
             }
         >
-            {entries.length === 0 ? (
+            {entries.length === 0 && search ? (
+                <p className="text-muted-foreground">{t.boekingen.noMatch(search)}</p>
+            ) : entries.length === 0 ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>
                         <EmptyMedia variant="icon">

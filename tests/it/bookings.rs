@@ -3,12 +3,13 @@
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, BtwPlicht, BtwStatus, Grant, JournalEntry, JournalLine, Kostenplaats,
-    KostenplaatsId, Role, Subkostenplaats, User, Vereniging, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Boekjaar, BtwPlicht, BtwStatus, Grant, JournalEntry, JournalLine,
+    Kostenplaats, KostenplaatsId, Length, NewEntry, NewLine, Role, Subkostenplaats, User, Vereniging, VerenigingId,
 };
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
+use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
 use super::database::check_now;
@@ -560,6 +561,128 @@ async fn the_list_shows_the_entries_of_the_own_vereniging_to_every_ledger_role(
         .assert_ok()
         .assert_inertia()
         .has_count("entries", 0);
+
+    Ok(())
+}
+
+/// Posts an entry of `cents` from the bank on 4010 with `description`.
+async fn spent(pen: &User, on: laravel::time::civil::Date, description: &str) -> laravel::Result<()> {
+    let line = async |number: &str, side: Side| -> laravel::Result<NewLine> {
+        Ok(NewLine {
+            account: id_of(number).await?,
+            booking: Signed::new(side, Amount::new(500).expect("a positive amount")),
+            kostenplaats: None,
+            subkostenplaats: None,
+            btw_code: None,
+            rgs_mutatie: None,
+        })
+    };
+    let lines = vec![line("4010", Side::Debit).await?, line("1100", Side::Credit).await?];
+    JournalEntry::post(pen, "bookings-test", NewEntry::new(on, description.to_owned(), lines)?)
+        .await
+        .map(drop)
+}
+
+/// The descriptions of a list response.
+fn descriptions(response: &laravel::testing::TestResponse) -> Vec<String> {
+    response
+        .assert_ok()
+        .assert_inertia()
+        .prop("entries")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry["description"].as_str().map(str::to_owned))
+        .collect()
+}
+
+// NOTE: owner decision 2026-12-16 on #124: search decrypts and filters the descriptions of the
+// selected boekjaar on the server, so it runs within one boekjaar.
+#[laravel::test]
+async fn search_finds_descriptions_and_numbers_within_the_selected_boekjaar(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (first, kas, nobody) = a
+        .scope(async || {
+            let first = Boekjaar::query().first_or_fail().await?.id;
+            Boekjaar::open_next(&pen, Length::TwelveMonths).await?;
+            spent(&pen, date(2026, 10, 1), "Borrel november").await?;
+            spent(&pen, date(2026, 10, 2), "Bitterballen BORREL").await?;
+            spent(&pen, date(2026, 10, 3), "Drukwerk almanak").await?;
+            spent(&pen, date(2027, 9, 10), "Borrel september").await?;
+            let kas = with_role(
+                &pen,
+                "kas",
+                Grant::Kascommissie {
+                    appointed_on: date(2026, 10, 1),
+                },
+            )
+            .await?;
+            Ok((first, kas, member("nobody").await?))
+        })
+        .await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let search = |user: &User, vereniging: VerenigingId, query: String| {
+        app.get(format!("/boekingen?{query}"))
+            .acting_as(user)
+            .with_session(session(vereniging))
+    };
+
+    for user in [&pen, &kas] {
+        let found = search(user, a, format!("boekjaar={first}&zoek=borrel")).await;
+        assert_eq!(descriptions(&found), ["Bitterballen BORREL", "Borrel november"]);
+        found
+            .assert_inertia()
+            .equals("search", "borrel")
+            .equals("page.total", 2);
+    }
+    assert_eq!(
+        descriptions(&search(&pen, a, format!("boekjaar={first}&zoek=2026-0003")).await),
+        ["Drukwerk almanak"]
+    );
+    let none = search(&pen, a, format!("boekjaar={first}&zoek=lustrum")).await;
+    assert!(descriptions(&none).is_empty());
+    assert_eq!(
+        descriptions(&search(&pen, a, format!("boekjaar={first}&zoek=%20%20")).await).len(),
+        3,
+        "a blank search lists every entry"
+    );
+
+    search(&nobody, a, format!("boekjaar={first}&zoek=borrel"))
+        .await
+        .assert_forbidden();
+    assert!(descriptions(&search(&pen_b, b, "zoek=borrel".to_owned()).await).is_empty());
+    search(&pen_b, b, format!("boekjaar={first}&zoek=borrel"))
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn search_results_come_a_page_at_a_time(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || {
+        for day in 1..=26 {
+            spent(&pen, date(2026, 10, day), "Borrel").await?;
+        }
+        spent(&pen, date(2026, 10, 27), "Drukwerk").await
+    })
+    .await?;
+    let page = |number: u32| {
+        app.get(format!("/boekingen?zoek=borrel&page={number}"))
+            .acting_as(&pen)
+            .with_session(session(a))
+    };
+
+    let first = page(1).await;
+    assert_eq!(descriptions(&first).len(), 25);
+    first.assert_inertia().equals("page.total", 26).equals("page.last", 2);
+    let second = page(2).await;
+    assert_eq!(descriptions(&second).len(), 1);
+    second
+        .assert_inertia()
+        .equals("page.current", 2)
+        .equals("entries.0.number", "2026-0001");
 
     Ok(())
 }
