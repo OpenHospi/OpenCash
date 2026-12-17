@@ -4,8 +4,8 @@
 use std::io::Cursor;
 
 use app::models::{
-    Account, AuditAction, AuditRecord, BankLine, Declaratie, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
-    DeclaratieStatus, Document, JournalEntry, JournalLine, User, VerenigingId,
+    Account, AuditAction, AuditRecord, BankLine, BtwPlicht, BtwStatus, Declaratie, DeclaratieKind, DeclaratieMail,
+    DeclaratieNotice, DeclaratieStatus, Document, JournalEntry, JournalLine, User, VerenigingId,
 };
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use laravel::db;
@@ -15,9 +15,11 @@ use laravel::queue;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 use super::bank_import::{Line, by_iban, camt, iban, register, upload};
+use super::corrections::btw_per_rubriek;
 use super::database::check_now;
 use super::documents::session;
 use super::roles::Cast;
@@ -432,6 +434,35 @@ async fn approval_books_the_cost_against_te_betalen_declaraties_with_the_receipt
         json!([]),
         "the member sees no booking lines"
     );
+    Ok(())
+}
+
+// NOTE: Wet OB 1968 art. 15 lid 1 and art. 35a, GSP OB aangifte & Suppletie 2025_3 rubriek 5b: the
+// btw on an invoice a declaratie repays is voorbelasting of the tijdvak it is booked in.
+#[laravel::test]
+async fn the_btw_of_an_approved_invoice_reaches_the_aangifte(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    a.scope(async || BtwStatus::set(&cast.pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await)
+        .await?;
+    submit(&app, a, &cast.lid, 3630, 7).await.assert_redirect();
+    let declaratie = last(a).await?;
+    let cost = account(a, "4010").await?;
+
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{DECLARATIES}/{}/goedkeuring", declaratie.id),
+        json!({ "account": cost, "kind": "aankoop", "btw": "hoog", "invoice": true }),
+    )
+    .await
+    .assert_redirect();
+    check_now().await?;
+
+    assert_eq!(btw_per_rubriek(a).await?, [("5b".to_owned(), 630)]);
     Ok(())
 }
 

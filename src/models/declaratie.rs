@@ -387,6 +387,7 @@ impl Declaratie {
                 credit: None,
                 btw,
                 btw_cents: btw.and(form.btw_cents),
+                rubriek: None,
             }],
             concept: None,
             reason: form.reason,
