@@ -48,6 +48,15 @@ pub async fn database() -> laravel::Result<()> {
             invited.push(user.id);
         }
 
+        // A bestuurslid with an address long enough to wrap on a phone; nobody signs in as her.
+        let long = User::register(
+            id,
+            "Mees Lang",
+            "mees.van.der.langeadressen@studievereniging-proef.example.test",
+        )
+        .await?;
+        Role::grant(&penningmeester, long.id, Grant::Bestuur).await?;
+
         for user in invited {
             Invitation { vereniging: id, user }.dispatch().await?;
         }

@@ -1,0 +1,1 @@
+- On a phone, a long e-mail address on Gebruikers en rollen wraps after its @ and its dots instead of in the middle of a word.

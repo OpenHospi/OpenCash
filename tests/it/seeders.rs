@@ -42,6 +42,10 @@ async fn the_default_seeder_invites_a_user_of_every_role_and_a_member_without(ap
             ("bestuur@example.test".to_owned(), Some(RoleKind::Bestuur)),
             ("kascommissie@example.test".to_owned(), Some(RoleKind::Kascommissie)),
             ("lid@example.test".to_owned(), None),
+            (
+                "mees.van.der.langeadressen@studievereniging-proef.example.test".to_owned(),
+                Some(RoleKind::Bestuur)
+            ),
             ("penningmeester@example.test".to_owned(), Some(RoleKind::Penningmeester)),
         ]
     );
