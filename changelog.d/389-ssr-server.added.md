@@ -1,0 +1,1 @@
+- The public pages arrive rendered on the server: the release carries the SSR bundle and the server runs it as `opencash-ssr.service` on 127.0.0.1:13714, so a visitor or a search engine gets the page text before any JavaScript runs.

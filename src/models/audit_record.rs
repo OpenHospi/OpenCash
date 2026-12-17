@@ -72,6 +72,9 @@ pub enum AuditAction {
     /// The penningmeester set the share of the begrote lasten at which OpenCash warns; the subject
     /// is the vereniging.
     BudgetWarningSet,
+    /// The penningmeester set or cleared the floor of the algemene reserve; the subject is the
+    /// vereniging.
+    BufferFloorSet,
     /// A journal entry was posted; the subject is the entry.
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.
@@ -92,6 +95,8 @@ pub enum AuditAction {
     BankAccountRegistered,
     /// A bank statement was imported; the subject is the statement.
     BankStatementImported,
+    /// An accepted statement upload was kept as it came; the subject is the kept file.
+    BankFileKept,
     /// A bank line was booked from Te verwerken; the subject is the line.
     BankLineProcessed,
     /// A user added a passkey; the subject is the passkey.
@@ -104,7 +109,8 @@ pub enum AuditAction {
     RecoveryCodeUsed,
     /// A user signed in; the subject is the user.
     SignedIn,
-    /// A user ended every own session; the subject is the user.
+    /// Every session of a user ended, by the user or by a change to their role; the subject is the
+    /// user.
     SessionsEnded,
     /// The vereniging's Transit key got a new version, which rewrapped its data key; the subject is
     /// the vereniging.

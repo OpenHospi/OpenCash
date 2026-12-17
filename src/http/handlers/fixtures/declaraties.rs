@@ -18,8 +18,8 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
             accounts => json!([
-                { "name": "Bank", "iban": "NL91 ABNA 0417 1643 00", "statement": "2026-09-30", "bank": 1234567, "ledger": 1209567, "difference": 25000 },
-                { "name": "Bank Almanakcommissie", "iban": "NL20 INGB 0001 2345 67", "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0 },
+                { "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "statement": "2026-09-30", "bank": 1234567, "ledger": 1209567, "difference": 25000 },
+                { "name": "Bank Almanakcommissie", "iban": "NL61 TEST 0001 2345 67", "statement": "2026-09-30", "bank": 98000, "ledger": 98000, "difference": 0 },
             ]),
             lines => json!([
                 { "id": 1, "date": "2026-09-29", "counterparty": "Drukkerij Voorbeeld", "description": "Factuur 2026-118", "cents": -24500, "proposal": { "account": "4300 Drukwerk", "kostenplaats": numbered("Almanakcommissie"), "subkostenplaats": null } },
@@ -74,14 +74,14 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
     let declaratie = match id.as_str() {
         "19" => json!({
             "id": 19, "description": "Plakband en stiften", "status": "ingediend", "by": "A. Jansen", "at": "2026-10-01T14:40:00",
-            "iban": masked("NL02 ABNA 0123 4567 89"), "total": 1299,
+            "iban": masked("NL13 TEST 0123 4567 89"), "total": 1299,
             "lines": [],
             "history": [step("ingediend", "2026-10-01T14:40:00", "A. Jansen")],
             "receipt": { "name": "bon-papierhandel.jpg", "image": "papierhandel" },
         }),
         "14" => json!({
             "id": 14, "description": "Boodschappen borrel", "status": "uitbetaald", "by": "Eva Visser", "at": "2026-09-26T19:12:00",
-            "iban": masked("NL86 INGB 0002 4455 88"), "total": 3495,
+            "iban": masked("NL30 TEST 0002 4455 88"), "total": 3495,
             "lines": [line("4010 Eten en drinken", "Activiteitencommissie", 2245), line("4040 Materialen en decoratie", "Activiteitencommissie", 1250)],
             "history": [
                 step("ingediend", "2026-09-26T19:12:00", "Eva Visser"),
@@ -92,7 +92,7 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
         }),
         "17" => json!({
             "id": 17, "description": "Treinkaartje sponsorgesprek", "status": "goedgekeurd", "by": "Eva Visser", "at": "2026-09-29T08:30:00",
-            "iban": masked("NL86 INGB 0002 4455 88"), "total": 1840,
+            "iban": masked("NL30 TEST 0002 4455 88"), "total": 1840,
             "lines": [line("4020 Vervoer, reis en verblijf", "Algemeen", 1840)],
             "history": [
                 step("ingediend", "2026-09-29T08:30:00", "Eva Visser"),
@@ -102,7 +102,7 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
         }),
         "12" => json!({
             "id": 12, "description": "Taxi na feest", "status": "afgewezen", "by": "Eva Visser", "at": "2026-09-12T02:10:00",
-            "iban": masked("NL86 INGB 0002 4455 88"), "total": 4500,
+            "iban": masked("NL30 TEST 0002 4455 88"), "total": 4500,
             "lines": [line("4020 Vervoer, reis en verblijf", "Activiteitencommissie", 4500)],
             "history": [
                 step("ingediend", "2026-09-12T02:10:00", "Eva Visser"),
@@ -141,9 +141,9 @@ pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page>
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
             queue => json!([
-                { "id": 19, "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "cents": 1299, "iban": "NL02 ABNA 0123 4567 89" },
-                { "id": 20, "date": "2026-10-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "cents": 2750, "iban": "NL44 RABO 0123 4567 89" },
-                { "id": 21, "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "cents": 1500, "iban": "NL86 INGB 0002 4455 88" },
+                { "id": 19, "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "cents": 1299, "iban": "NL13 TEST 0123 4567 89" },
+                { "id": 20, "date": "2026-10-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "cents": 2750, "iban": "NL62 TEST 0123 4567 80" },
+                { "id": 21, "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "cents": 1500, "iban": "NL30 TEST 0002 4455 88" },
             ]),
         },
     ))

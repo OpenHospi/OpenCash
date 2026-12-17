@@ -41,6 +41,8 @@ if [[ "${1:-}" == --self-test ]]; then
   expect 0 Bash command "git commit -m 'list the settings in $e.example.'"
   expect 0 Bash command "git add $e.example && gh pr create --body 'adds them to $e.example, with paths'"
   expect 2 Bash command "cp $e /tmp/x"
+  expect 2 Bash command "echo x > $e"
+  expect 2 Bash command "printf x 2>&1 >>$e"
   expect 2 Bash command "cat \"my dir/$e\""
   expect 2 Bash command "gh issue list; cat $e"
   expect 2 Bash command "echo \"\$(cat $e)\""

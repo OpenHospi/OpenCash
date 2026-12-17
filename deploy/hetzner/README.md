@@ -4,8 +4,8 @@
 # OpenCash on one Hetzner server
 
 One Arm64 server in Falkenstein (FSN1) runs everything until the pilot ends
-(owner, 2026-12-17): the app, its queue worker and scheduler, PostgreSQL 18
-and OpenBao. `cloud-init.yaml` builds it from a fresh Ubuntu 26.04 LTS image;
+(owner, 2026-12-17): the app, its queue worker, scheduler and SSR server,
+PostgreSQL 18 and OpenBao. `cloud-init.yaml` builds it from a fresh Ubuntu 26.04 LTS image;
 `.github/workflows/deploy.yml` puts a release on it. Every file the server
 gets is in `root/`, under its path on the server (`root/etc/...` is
 `/etc/...`). `scripts/checks/cloud-init.sh --write` packs `root/` into
@@ -22,6 +22,7 @@ Nuremberg (NBG1).
 | nginx | Ubuntu package; serves `opencash.nl` and `admin.opencash.nl` to the app and redirects `www` to the apex; terminates TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate | 80, 443 |
 | `opencash-web.service` | the release binary, user `opencash` | 127.0.0.1:8000 |
 | `opencash-queue.service` | `opencash queue:work` | none |
+| `opencash-ssr.service` | `node bootstrap/ssr/app.js` of the release, Ubuntu's `nodejs`: renders the first page of a visit for the app (`INERTIA_SSR=true`); without it the app renders on the client | 127.0.0.1:13714 |
 | `opencash-schedule.timer` | `opencash schedule:run` every minute | none |
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
 | OpenBao 2.7.3 | the release's `.deb`, user `openbao`, raft storage, static seal (`docs/operations/openbao.md`) | 127.0.0.1:8200 |
@@ -41,8 +42,10 @@ that exists only on this server and sits in the system trust store.
 
 Ubuntu 26.04 is required: its OpenSSL 3.5 gives nginx and PostgreSQL the
 X25519MLKEM768 group, and its own archive carries PostgreSQL 18.7, nginx
-1.28, GnuPG 2.4 and the AWS CLI 2.31 (universe), so no third-party apt
-repository is needed. On 24.04 (OpenSSL 3.0) neither nginx nor PostgreSQL
+1.28, GnuPG 2.4, the AWS CLI 2.31 and Node.js 22.22 (both universe), so no
+third-party apt repository is needed. The SSR bundle is one self-contained
+file tree with no `node_modules`; CI builds it with the Node.js that
+`docs/VERSIONS.md` pins, and the server runs it on Ubuntu's Node.js 22. On 24.04 (OpenSSL 3.0) neither nginx nor PostgreSQL
 could offer the hybrid group, so `opencash-first-boot` stops there.
 
 Two programs come from their GitHub releases, pinned by sha256 in
@@ -102,12 +105,13 @@ On the server the deploy key can only start
    `opencash_owner` through `DB_MIGRATIONS_URL` in `/etc/opencash/migrate.env`,
    which only this step reads;
 4. points `/opt/opencash/current` at the release in one rename, restarts the
-   web server and the queue worker, and waits for `/api/version`, asked with
-   `Host: opencash.nl` as nginx forwards it;
+   SSR server, the web server and the queue worker, and waits for
+   `/api/version`, asked with `Host: opencash.nl` as nginx forwards it;
 5. switches back to the previous release when the new one does not answer.
 
 The workflow then fetches `https://opencash.nl/api/version` from the runner
-and fails unless it reads `{"version":"<version>"}`. To go back, run the
+and fails unless it reads `{"version":"<version>"}`, and fails when
+`https://opencash.nl/` lacks the server-rendered motto (`id="motto"`). To go back, run the
 workflow with the earlier version. Migrations do not go back, so the earlier
 binary runs against the newer schema.
 
@@ -310,7 +314,10 @@ binary runs against the newer schema.
     minutes; when it fails, it opens the issue "opencash.nl is down" with
     the label `deploy` unless it is open already, and it closes that
     issue once `/up` answers again. GitHub mails the issue to whoever
-    watches the repository.
+    watches the repository. GitHub turns off a scheduled workflow after 60
+    days without repository activity, so the workflow enables itself again
+    every Monday; GitHub does not define that activity, so when the
+    Actions tab ever shows Uptime as disabled, enable it there.
 
 ## Secrets and where they live
 

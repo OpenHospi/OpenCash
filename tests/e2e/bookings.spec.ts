@@ -212,4 +212,13 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await expect(page.getByRole('cell', { name: '€ 99,95' })).toBeVisible();
     await expect(page.getByText('Factuur rondt per regel af')).toBeVisible();
     await expectNoAxeViolations(page);
+
+    // The btw overview of the tijdvak counts the voorbelasting in 5b and opens its lines.
+    await page.getByRole('link', { name: 'Btw', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Btw' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'rapporten-btw');
+    await page.getByRole('link', { name: /€ 21,05, Regels van rubriek 5b openen/ }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Regels van rubriek 5b' })).toBeVisible();
+    await expectNoAxeViolations(page);
 });
