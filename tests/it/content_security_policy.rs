@@ -97,7 +97,12 @@ async fn debug_mode_only_reports_what_the_policy_would_block(app: Application) {
 
 /// Posts a violation report and returns what the app logged.
 async fn report(app: &Application, content_type: &str, body: &str) -> String {
-    let (written, response) = capture(app.post("/api/csp-report").header("content-type", content_type).body(body.to_owned())).await;
+    let (written, response) = capture(
+        app.post("/api/csp-report")
+            .header("content-type", content_type)
+            .body(body.to_owned()),
+    )
+    .await;
     response.assert_no_content();
     written
 }
@@ -113,7 +118,10 @@ async fn a_report_uri_violation_is_logged_without_the_page_or_the_blocked_path(a
     }});
     let written = report(&app, "application/csp-report", &body.to_string()).await;
 
-    let line = written.lines().find(|line| line.contains("Content-Security-Policy violation")).expect("a logged violation");
+    let line = written
+        .lines()
+        .find(|line| line.contains("Content-Security-Policy violation"))
+        .expect("a logged violation");
     assert!(line.contains("directive=\"script-src-elem\""), "{line}");
     assert!(line.contains("blocked=\"https://cdn.example.test\""), "{line}");
     for secret in ["zoek", "Sam", "secret", "track.js", "member=42"] {
@@ -131,10 +139,21 @@ async fn a_reporting_api_batch_logs_each_violation(app: Application) {
     ]);
     let written = report(&app, "application/reports+json", &body.to_string()).await;
 
-    let lines: Vec<_> = written.lines().filter(|line| line.contains("Content-Security-Policy violation")).collect();
+    let lines: Vec<_> = written
+        .lines()
+        .filter(|line| line.contains("Content-Security-Policy violation"))
+        .collect();
     assert_eq!(lines.len(), 2, "{written}");
-    assert!(lines[0].contains("directive=\"script-src-elem\"") && lines[0].contains("blocked=\"inline\""), "{}", lines[0]);
-    assert!(lines[1].contains("directive=\"other\"") && lines[1].contains("blocked=\"other\""), "{}", lines[1]);
+    assert!(
+        lines[0].contains("directive=\"script-src-elem\"") && lines[0].contains("blocked=\"inline\""),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        lines[1].contains("directive=\"other\"") && lines[1].contains("blocked=\"other\""),
+        "{}",
+        lines[1]
+    );
     assert!(!written.contains("boekjaar") && !written.contains("alert"), "{written}");
 }
 
