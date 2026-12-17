@@ -17,10 +17,11 @@ version = 1
 # ---- First-party files that take no comment -----------------------------
 
 # Machine-written lockfiles, tool configuration without comment syntax, and
-# NOTICE, which is plain text read as is.
+# NOTICE and the LEESMIJ of the export, which are plain text read as is.
 [[annotations]]
 path = [
   "NOTICE",
+  "src/http/handlers/exports/leesmij.txt",
   "Cargo.lock",
   "crates/opencash-bank/fuzz/Cargo.lock",
   "package-lock.json",

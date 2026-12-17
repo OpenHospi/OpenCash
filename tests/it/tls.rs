@@ -76,12 +76,18 @@ const OPENBAO: [(&str, &str); 2] = [
     ("OPENBAO_TOKEN", "t"),
 ];
 
-/// Starts the application in `environment` with `url` as DATABASE_URL and DB_REKEY_URL; it never
+/// Starts the application in `environment` with `url` as DATABASE_URL, DB_REKEY_URL and DB_ADMIN_URL; it never
 /// connects.
 fn start(environment: &str, url: &str) {
     app::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([("APP_ENV", environment), ("DATABASE_URL", url), ("DB_REKEY_URL", url)])
+        .with_envs([
+            ("APP_ENV", environment),
+            ("DATABASE_URL", url),
+            ("DB_REKEY_URL", url),
+            ("DB_ADMIN_URL", url),
+            ("ADMIN_HOST", "admin.example.test"),
+        ])
         .with_envs(OPENBAO)
         .create();
 }
@@ -152,6 +158,8 @@ fn start_with(extra: (&str, &str)) {
             ("APP_ENV", "production"),
             ("DATABASE_URL", url),
             ("DB_REKEY_URL", url),
+            ("DB_ADMIN_URL", url),
+            ("ADMIN_HOST", "admin.example.test"),
             extra,
         ])
         .with_envs(OPENBAO)

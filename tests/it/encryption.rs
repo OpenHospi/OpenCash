@@ -401,6 +401,11 @@ fn start_with_openbao_at(environment: &str, address: &str) -> Application {
                 "DB_REKEY_URL",
                 "postgres://opencash_rekey@db.example.test/opencash?sslmode=verify-full",
             ),
+            (
+                "DB_ADMIN_URL",
+                "postgres://opencash_admin@db.example.test/opencash?sslmode=verify-full",
+            ),
+            ("ADMIN_HOST", "admin.example.test"),
             ("OPENBAO_ADDR", address),
             ("OPENBAO_TOKEN", "t"),
         ])

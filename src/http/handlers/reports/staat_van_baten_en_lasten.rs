@@ -30,6 +30,12 @@ pub async fn show(
 ) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
+    if let Some(format) = query.formaat {
+        return Ok(table(&boekjaren, Locale::of(&request))
+            .await?
+            .download(format)?
+            .into_response());
+    }
     let saldi = report::saldi(boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?;
     let bestemming = report::resultaatbestemming(boekjaren.shown()).await?;
@@ -46,62 +52,6 @@ pub async fn show(
     let locale = Locale::of(&request);
     let side = |kind| groups(&saldi, previous.as_deref(), &report::CATEGORIES, locale, &[kind]);
     let (baten, lasten) = (side(AccountKind::Baten), side(AccountKind::Lasten));
-    if let Some(format) = query.formaat {
-        let mut table = Table::new(locale, "staatVanBatenEnLasten", boekjaren.shown().label())?
-            .columns(&["account", "kind", "amount", "previous"])?;
-        let previous_cell = |cents: Option<i64>| cents.map_or(Cell::Empty, Cell::Cents);
-        let heading = |text: String| vec![Cell::Text(text), Cell::Empty, Cell::Empty, Cell::Empty];
-        for (kind, side) in [(AccountKind::Baten, &baten), (AccountKind::Lasten, &lasten)] {
-            let word = table.kind(kind)?;
-            for group in side {
-                table.rows.push(heading(group.heading.clone()));
-                for line in &group.lines {
-                    table.rows.push(vec![
-                        Cell::Text(format!("{} {}", line.number, line.name)),
-                        Cell::Text(word.clone()),
-                        Cell::Cents(line.cents),
-                        previous_cell(line.previous),
-                    ]);
-                }
-            }
-        }
-        let before = previous_result.as_ref();
-        for (key, cents, previous) in [
-            ("baten", result.baten, before.map(|result| result.baten)),
-            ("lasten", result.lasten, before.map(|result| result.lasten)),
-        ] {
-            let label = format!("{} {}", table.text("total")?, table.text(key)?.to_lowercase());
-            table.rows.push(vec![
-                Cell::Text(label),
-                Cell::Empty,
-                Cell::Cents(cents),
-                previous_cell(previous),
-            ]);
-        }
-        table.rows.push(vec![
-            Cell::Text(table.text("result")?),
-            Cell::Empty,
-            Cell::Cents(result.saldo),
-            previous_cell(before.map(|result| result.saldo)),
-        ]);
-        if !bestemming.is_empty() {
-            table.rows.push(heading(table.text("resultaatbestemming")?));
-            for line in &bestemming {
-                table.rows.push(vec![
-                    Cell::Text(format!(
-                        "{} {}",
-                        line.number,
-                        account_name(locale, &line.name, &line.name_en)
-                    )),
-                    Cell::Text(table.kind(AccountKind::EigenVermogen)?),
-                    Cell::Cents(line.cents),
-                    Cell::Empty,
-                ]);
-            }
-        }
-        table.signers = bestuurders(user.vereniging_id).await?;
-        return Ok(table.download(format)?.into_response());
-    }
     let bestemming: Vec<_> = bestemming
         .iter()
         .map(|line| {
@@ -135,4 +85,83 @@ pub async fn show(
         },
     )
     .into_response())
+}
+
+/// Writes the staat van baten en lasten of the boekjaar `boekjaren` shows, beside the prior one, with a line per
+/// bestuurder to sign, as a table to export.
+///
+/// # Errors
+///
+/// Returns the database's error, a key error when a name does not decrypt, and a `500` when the
+/// strings lack a key.
+pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Result<Table> {
+    let saldi = report::saldi(boekjaren.shown()).await?;
+    let result = report::result(boekjaren.shown()).await?;
+    let bestemming = report::resultaatbestemming(boekjaren.shown()).await?;
+    // A first boekjaar has no prior year in OpenCash, so its column stays empty.
+    let prior = prior_boekjaar(boekjaren);
+    let (previous, previous_result) = match prior {
+        Some(boekjaar) => (
+            Some(report::saldi(boekjaar).await?),
+            Some(report::result(boekjaar).await?),
+        ),
+        None => (None, None),
+    };
+    let side = |kind| groups(&saldi, previous.as_deref(), &report::CATEGORIES, locale, &[kind]);
+    let (baten, lasten) = (side(AccountKind::Baten), side(AccountKind::Lasten));
+    let mut table = Table::new(locale, "staatVanBatenEnLasten", boekjaren.shown().label())?
+        .columns(&["account", "kind", "amount", "previous"])?;
+    let previous_cell = |cents: Option<i64>| cents.map_or(Cell::Empty, Cell::Cents);
+    let heading = |text: String| vec![Cell::Text(text), Cell::Empty, Cell::Empty, Cell::Empty];
+    for (kind, side) in [(AccountKind::Baten, &baten), (AccountKind::Lasten, &lasten)] {
+        let word = table.kind(kind)?;
+        for group in side {
+            table.rows.push(heading(group.heading.clone()));
+            for line in &group.lines {
+                table.rows.push(vec![
+                    Cell::Text(format!("{} {}", line.number, line.name)),
+                    Cell::Text(word.clone()),
+                    Cell::Cents(line.cents),
+                    previous_cell(line.previous),
+                ]);
+            }
+        }
+    }
+    let before = previous_result.as_ref();
+    for (key, cents, previous) in [
+        ("baten", result.baten, before.map(|result| result.baten)),
+        ("lasten", result.lasten, before.map(|result| result.lasten)),
+    ] {
+        let label = format!("{} {}", table.text("total")?, table.text(key)?.to_lowercase());
+        table.rows.push(vec![
+            Cell::Text(label),
+            Cell::Empty,
+            Cell::Cents(cents),
+            previous_cell(previous),
+        ]);
+    }
+    table.rows.push(vec![
+        Cell::Text(table.text("result")?),
+        Cell::Empty,
+        Cell::Cents(result.saldo),
+        previous_cell(before.map(|result| result.saldo)),
+    ]);
+    if !bestemming.is_empty() {
+        table.rows.push(heading(table.text("resultaatbestemming")?));
+        for line in &bestemming {
+            table.rows.push(vec![
+                Cell::Text(format!(
+                    "{} {}",
+                    line.number,
+                    account_name(locale, &line.name, &line.name_en)
+                )),
+                Cell::Text(table.kind(AccountKind::EigenVermogen)?),
+                Cell::Cents(line.cents),
+                Cell::Empty,
+            ]);
+        }
+    }
+    table.signers = bestuurders(boekjaren.shown().vereniging_id).await?;
+
+    Ok(table)
 }

@@ -636,6 +636,8 @@ async fn every_table_is_a_framework_table_or_forces_row_level_security(_app: App
     assert_eq!(
         open,
         [
+            // The admin user's metadata view, which reads through the owner's policies (ARCHITECTURE 4.1).
+            "admin_verenigingen",
             "cache",
             "cache_locks",
             "failed_jobs",
@@ -679,11 +681,13 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
         "SELECT c.relname::text FROM pg_class c
          WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
            AND (has_table_privilege('opencash_admin', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
-                OR has_any_column_privilege('opencash_admin', c.oid, 'SELECT, INSERT, UPDATE'))"
+                OR has_any_column_privilege('opencash_admin', c.oid, 'SELECT, INSERT, UPDATE'))
+         ORDER BY 1"
     )
     .select_as::<String>()
     .await?;
-    assert_eq!(granted, Vec::<String>::new());
+    // NOTE: docs/ARCHITECTURE.md 4.1: the metadata view and the admin audit log, nothing else.
+    assert_eq!(granted, ["admin_audit_records", "admin_verenigingen"]);
 
     Ok(())
 }
