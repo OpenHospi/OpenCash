@@ -146,8 +146,8 @@ impl Account {
         AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into(), None).await
     }
 
-    /// Lists the enabled accounts of the current vereniging whose status shows them on `on`: the
-    /// accounts the pickers and the chart offer.
+    /// Lists the enabled accounts of the current vereniging whose status shows them on `on`, or
+    /// that hold a balance in an open boekjaar: the accounts the pickers and the chart offer.
     ///
     /// # Errors
     ///
@@ -155,7 +155,7 @@ impl Account {
     pub async fn shown(on: Date) -> laravel::Result<Vec<Self>> {
         Self::query()
             .filter(Self::enabled.eq(true))
-            .filter(db::raw!("account_shown(show_when, {on})"))
+            .filter(db::raw!("account_shown(accounts, {on})"))
             .order_by(Self::number)
             .get()
             .await

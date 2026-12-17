@@ -5,8 +5,8 @@ use laravel::db::{self, Transaction};
 
 // NOTE: BW 2:10 lid 1 and AWR art. 52 lid 1: postings stay readable on their account, so an
 // account with postings is never deleted, keeps its balans or result side, and is disabled only
-// when no open boekjaar shows a balance on it; a merge is a transfer entry.
-// A balans account carries its balance into the next boekjaar; a result account starts at zero.
+// when no open boekjaar shows a balance on it (`account_holds_balance`); a merge is a transfer
+// entry.
 const RULES: &str = "
 CREATE FUNCTION account_postings_kept() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
@@ -22,14 +22,7 @@ BEGIN
         RAISE EXCEPTION 'account % has postings and stays on the % side', OLD.number, left(OLD.rgs_code, 1)
             USING ERRCODE = 'check_violation', CONSTRAINT = 'accounts_side_kept';
     END IF;
-    IF posted AND OLD.enabled AND NOT NEW.enabled AND EXISTS (
-        SELECT FROM boekjaren b
-         WHERE b.vereniging_id = OLD.vereniging_id AND b.state = 'open'
-           AND (SELECT coalesce(sum(l.amount), 0)
-                  FROM journal_lines l
-                  JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
-                 WHERE l.vereniging_id = OLD.vereniging_id AND l.account_id = OLD.id AND e.booked_on <= b.ends_on
-                   AND (OLD.rgs_code LIKE 'B%' OR e.booked_on >= b.starts_on)) <> 0) THEN
+    IF posted AND OLD.enabled AND NOT NEW.enabled AND account_holds_balance(OLD) THEN
         RAISE EXCEPTION 'account % has a balance in an open boekjaar; transfer it with an entry first', OLD.number
             USING ERRCODE = 'check_violation', CONSTRAINT = 'accounts_disabled_balance';
     END IF;
