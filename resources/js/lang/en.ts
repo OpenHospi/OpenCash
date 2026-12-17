@@ -63,6 +63,9 @@ const en: Messages = {
         kind: 'Choose board, kascommissie or treasurer-elect.',
         ingangsdatum: 'Choose a start date.',
         btwStatus: 'Choose liable for btw, KOR or not liable for btw.',
+        tooManySaldi: 'An opening balance has at most 1,000 lines.',
+        beginbalansPosted: 'This financial year has its opening balance already. Correct the entry.',
+        balansAccount: 'Choose each balance sheet account at most once.',
     },
     layout: {
         skip: 'Skip to content',
@@ -218,6 +221,8 @@ const en: Messages = {
         differs: 'Differs',
         caption: (year: string) => `Opening balance ${year}`,
         import: 'Read XAF',
+        none: 'No opening balance yet.',
+        entry: (number: string) => `Entry ${number}`,
     },
     jaarafsluiting: {
         title: (year: string) => `Year end ${year}`,

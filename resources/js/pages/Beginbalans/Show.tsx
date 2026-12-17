@@ -1,0 +1,213 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { Form, Link } from '@inertiajs/react';
+import { CircleAlertIcon, CircleCheckIcon, ScaleIcon } from 'lucide-react';
+import { useState } from 'react';
+
+import { type AccountKind, AccountLink, KindBadge } from '@/components/account-link';
+import { AmountInput } from '@/components/AmountInput';
+import { Page } from '@/components/page';
+import { Button } from '@/components/ui/button';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import {
+    Table,
+    TableBody,
+    TableCaption,
+    TableCell,
+    TableFooter,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { useFormat, useMessages, validationMessage } from '@/lang';
+import { cn } from 'cn';
+
+interface Saldo {
+    account: number;
+    number: string;
+    name: string;
+    kind: AccountKind;
+    /** The account stands on the credit side by nature. */
+    credit: boolean;
+    /** The saldo on the account's own side, negative on the other side. */
+    cents: number;
+}
+
+interface Props {
+    boekjaar: { id: number; label: string; date: string };
+    /** The posted opening entry. */
+    entry: { id: number; number: string } | null;
+    /** The penningmeester may enter the beginbalans: none is posted and the boekjaar is open. */
+    canEnter: boolean;
+    saldi: Saldo[];
+}
+
+/** Sums the saldi on the debit and the credit side. */
+function totals(saldi: Saldo[], cents: (saldo: Saldo) => number) {
+    let debit = 0;
+    let credit = 0;
+    for (const saldo of saldi) {
+        const signed = saldo.credit ? -cents(saldo) : cents(saldo);
+        if (signed > 0) {
+            debit += signed;
+        } else {
+            credit -= signed;
+        }
+    }
+    return { debit, credit };
+}
+
+/** Takes one start saldo per balans account of the first boekjaar, posted as one opening entry. */
+export default function Show({ boekjaar, entry, canEnter, saldi }: Props) {
+    const t = useMessages();
+    const b = t.beginbalans;
+    const { money, date } = useFormat();
+    const [typed, setTyped] = useState<Record<number, number>>({});
+    const cents = (saldo: Saldo) => (canEnter ? (typed[saldo.account] ?? 0) : saldo.cents);
+    const total = totals(saldi, cents);
+    const balanced = total.debit === total.credit && total.debit > 0;
+    const grootboek = (account: number) => `/rapporten/grootboek/${account}?boekjaar=${boekjaar.id}`;
+
+    return (
+        <Page
+            title={`${t.navigation.beginbalans} ${boekjaar.label}`}
+            crumbs={[{ label: t.navigation.boekingen, href: '/boekingen' }]}
+            line={
+                entry ? (
+                    <Link href={`/boekingen/${entry.id}`} className="underline underline-offset-4">
+                        {b.entry(entry.number)}
+                    </Link>
+                ) : canEnter ? (
+                    `${b.line} ${date(boekjaar.date)}`
+                ) : undefined
+            }
+        >
+            {!entry && !canEnter ? (
+                <Empty className="border border-dashed">
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                            <ScaleIcon />
+                        </EmptyMedia>
+                        <EmptyTitle>{b.none}</EmptyTitle>
+                    </EmptyHeader>
+                </Empty>
+            ) : (
+                <Form action="/beginbalans" method="post" className="flex max-w-4xl flex-col gap-4">
+                    {({ errors, processing }) => {
+                        const error = (field: string) => {
+                            const key = errors[field];
+                            return key === undefined ? undefined : validationMessage(t, key);
+                        };
+                        return (
+                            <>
+                                <div className="overflow-x-auto rounded-lg border">
+                                    <Table>
+                                        <TableCaption className="sr-only">{b.caption(boekjaar.label)}</TableCaption>
+                                        <TableHeader className="bg-muted">
+                                            <TableRow>
+                                                <TableHead scope="col">{t.rapporten.account}</TableHead>
+                                                <TableHead scope="col" className="hidden md:table-cell">
+                                                    {t.rapporten.kind}
+                                                </TableHead>
+                                                <TableHead scope="col" className="w-36 text-right sm:w-44">
+                                                    {b.start}
+                                                </TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {saldi.map((saldo, index) => (
+                                                <TableRow key={saldo.account}>
+                                                    <TableHead scope="row" className="font-normal whitespace-normal">
+                                                        <AccountLink
+                                                            number={saldo.number}
+                                                            name={saldo.name}
+                                                            href={grootboek(saldo.account)}
+                                                        />
+                                                    </TableHead>
+                                                    <TableCell className="hidden md:table-cell">
+                                                        <KindBadge kind={saldo.kind} />
+                                                    </TableCell>
+                                                    <TableCell className="text-right tabular-nums">
+                                                        {canEnter ? (
+                                                            <>
+                                                                <input
+                                                                    type="hidden"
+                                                                    name={`saldi[${index}][account]`}
+                                                                    value={saldo.account}
+                                                                />
+                                                                <AmountInput
+                                                                    name={`saldi[${index}][cents]`}
+                                                                    label={`${b.start} ${saldo.number} ${saldo.name}`}
+                                                                    labelClassName="sr-only"
+                                                                    required={false}
+                                                                    signed
+                                                                    error={
+                                                                        error(`saldi.${index}.cents`) ??
+                                                                        error(`saldi.${index}.account`)
+                                                                    }
+                                                                    onCents={(value) =>
+                                                                        setTyped((current) => ({
+                                                                            ...current,
+                                                                            [saldo.account]: value ?? 0,
+                                                                        }))
+                                                                    }
+                                                                />
+                                                            </>
+                                                        ) : (
+                                                            money(saldo.cents)
+                                                        )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                        <TableFooter>
+                                            <TableRow>
+                                                <TableHead scope="row">{t.common.total}</TableHead>
+                                                <TableCell className="hidden md:table-cell" />
+                                                <TableCell className="text-right whitespace-normal tabular-nums">
+                                                    <span className="inline-block">
+                                                        {t.rapporten.debit} {money(total.debit)}
+                                                    </span>{' '}
+                                                    <span className="inline-block">
+                                                        {t.rapporten.credit} {money(total.credit)}
+                                                    </span>
+                                                </TableCell>
+                                            </TableRow>
+                                        </TableFooter>
+                                    </Table>
+                                </div>
+                                {canEnter && (
+                                    <div className="flex flex-wrap items-center gap-4">
+                                        <Button type="submit" disabled={!balanced || processing}>
+                                            {t.newBooking.book}
+                                        </Button>
+                                        <p
+                                            aria-live="polite"
+                                            className={cn(
+                                                'flex items-center gap-2 font-medium tabular-nums',
+                                                !balanced && 'text-muted-foreground',
+                                            )}
+                                        >
+                                            {balanced ? (
+                                                <CircleCheckIcon aria-hidden className="size-4 text-primary" />
+                                            ) : (
+                                                <CircleAlertIcon aria-hidden className="size-4" />
+                                            )}
+                                            {balanced
+                                                ? t.newBooking.balanced
+                                                : t.newBooking.differenceOf(
+                                                      money(Math.abs(total.debit - total.credit)),
+                                                  )}
+                                        </p>
+                                        {error('saldi') && <p className="text-sm text-destructive">{error('saldi')}</p>}
+                                    </div>
+                                )}
+                            </>
+                        );
+                    }}
+                </Form>
+            )}
+        </Page>
+    );
+}
