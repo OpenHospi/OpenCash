@@ -1,0 +1,109 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The notice that tells people a passkey of a user was added or removed.
+
+use laravel::mail::{self, Mailable};
+use laravel::queue::{Queueable, job};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::http::handlers::language::Locale;
+use crate::models::{User, UserId, Vereniging, VerenigingId};
+
+/// What changed in a user's passkeys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PasskeyChange {
+    Added,
+    Removed,
+}
+
+impl PasskeyChange {
+    fn strings(self) -> &'static str {
+        match self {
+            Self::Added => "passkey_added",
+            Self::Removed => "passkey_removed",
+        }
+    }
+}
+
+/// The e-mail that tells a user, the penningmeester and, for a change to the penningmeester's own
+/// passkeys, the bestuur that a passkey of the user was added or removed.
+#[derive(Debug, Mailable)]
+#[mail(subject = "{subject}", view = "mail.passkey-changed")]
+pub struct PasskeyChangedMail {
+    subject: String,
+    t: Value,
+    why: String,
+    locale: Locale,
+    change: &'static str,
+    name: String,
+    vereniging: String,
+}
+
+impl PasskeyChangedMail {
+    /// Writes the notice of `change` to the passkeys of `name` in `vereniging`, in `locale`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the strings of `locale` cannot be read.
+    pub fn new(locale: Locale, change: PasskeyChange, name: &str, vereniging: &str) -> laravel::Result<Self> {
+        let change = change.strings();
+        let (t, subject) = crate::mail::strings(locale, change)?;
+        let why = crate::mail::why(&t, change)?.replace(":vereniging", vereniging);
+        Ok(Self {
+            subject: subject.replace(":name", name),
+            t,
+            why,
+            locale,
+            change,
+            name: name.to_owned(),
+            vereniging: vereniging.to_owned(),
+        })
+    }
+}
+
+/// The job that sends [`PasskeyChangedMail`] to one recipient, in the recipient's language.
+///
+/// It waits on the queue with ids only; the address is decrypted when it runs, and a retry sends
+/// only this recipient's mail again.
+#[derive(Debug, Queueable)]
+pub struct PasskeyNotice {
+    pub vereniging: VerenigingId,
+    /// The user whose passkeys changed.
+    pub user: UserId,
+    pub recipient: UserId,
+    pub change: PasskeyChange,
+}
+
+// NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
+// retry reads again and sends once more, and writes nothing.
+#[job(name = "passkey.notice", tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl PasskeyNotice {
+    async fn handle(self) -> laravel::Result<()> {
+        let vereniging = self.vereniging;
+        let (person, notice) = vereniging
+            .scope(async || {
+                let user = |id: UserId| {
+                    User::query()
+                        .filter(User::vereniging_id.eq(vereniging))
+                        .filter(User::id.eq(id))
+                        .first_or_fail()
+                };
+                let changed = user(self.user).await?.person().await?;
+                let recipient = user(self.recipient).await?;
+                let notice = PasskeyChangedMail::new(
+                    recipient.language().await?,
+                    self.change,
+                    &changed.name,
+                    &Vereniging::find_or_fail(vereniging).await?.name,
+                )?;
+
+                Ok((recipient.person().await?, notice))
+            })
+            .await?;
+
+        mail::to(&person).send(notice).await.map(drop)
+    }
+}

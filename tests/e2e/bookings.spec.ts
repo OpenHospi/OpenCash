@@ -115,3 +115,53 @@ test('a concept keeps a half-filled booking for its author until Boeken posts it
     await expect(page.getByRole('cell', { name: /Koffie/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Concepten, 0 open' })).toBeVisible();
 });
+
+test('an entry opens as a page and Corrigeren posts the reversal and the corrected entry', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page
+        .getByRole('combobox', { name: /Categorie/ })
+        .first()
+        .fill('4300');
+    await page.getByRole('option', { name: /4300/ }).click();
+    await page
+        .getByRole('textbox', { name: /Bedrag/ })
+        .first()
+        .fill('245');
+    await page.getByLabel('Omschrijving').fill('Drukwerk almanak');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+
+    await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001' })).toBeVisible();
+    await expect(page.getByRole('main').getByText('Sam Proef')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('button', { name: 'Corrigeren' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001 corrigeren' })).toBeVisible();
+    await page.getByRole('textbox', { name: /Debet/ }).first().fill('254');
+    await page
+        .getByRole('textbox', { name: /Credit/ })
+        .nth(1)
+        .fill('254');
+    await page.getByLabel('Reden').fill('Verkeerd bedrag.');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'corrigeren');
+    await page.getByRole('button', { name: 'Corrigeren en boeken' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0003' })).toBeVisible();
+    await expect(page.getByText('Verkeerd bedrag.')).toBeVisible();
+    await expect(page.getByRole('link', { name: '2026-0001' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '€ 254,00' }).first()).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'boeking');
+
+    await page.getByRole('link', { name: '2026-0001' }).click();
+    await expect(page.getByRole('link', { name: '2026-0002' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '2026-0003' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Corrigeren' })).toHaveCount(0);
+});

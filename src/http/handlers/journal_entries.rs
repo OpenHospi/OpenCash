@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Account, Boekjaar, BoekjaarId, Booking, Concept, ConceptId, JournalEntry, JournalEntryId, JournalLine,
-    Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, User, Vereniging, VerenigingId,
+    Account, AccountId, Boekjaar, BoekjaarId, Booking, Concept, ConceptId, JournalEntry, JournalEntryId, JournalLine,
+    Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId,
 };
 
 const PER_PAGE: u64 = 25;
@@ -101,6 +101,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
             "description": description,
             "kostenplaats": summary.kostenplaats.and_then(|id| names.get(&id)),
             "cents": summary.cents,
+            "correction": entry.reverses.is_some() || entry.corrects.is_some(),
         }));
     }
 
@@ -151,6 +152,105 @@ async fn found(
     Ok(Paginator::new(shown, total, PER_PAGE, page))
 }
 
+/// Shows a posted entry: who posted it and when, its lines, and its reversal and correction.
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<JournalEntryId>,
+    request: Request,
+) -> laravel::Result<Page> {
+    user.authorize(LedgerPolicy::view, ()).await?;
+    let vereniging = user.vereniging_id;
+    let entry = JournalEntry::query()
+        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.eq(id))
+        .first_or_fail()
+        .await?;
+    let english = matches!(Locale::of(&request), Locale::En);
+    let accounts: HashMap<AccountId, Account> = Account::query()
+        .filter(Account::vereniging_id.eq(vereniging))
+        .get()
+        .await?
+        .into_iter()
+        .map(|account| (account.id, account))
+        .collect();
+    let names = kostenplaats_names(vereniging).await?;
+    let subs = subkostenplaats_names(vereniging).await?;
+    let lines = JournalLine::query()
+        .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.eq(id))
+        .order_by(JournalLine::id)
+        .get()
+        .await?;
+    let mut total = 0_i64;
+    let mut shown = Vec::with_capacity(lines.len());
+    for line in &lines {
+        let account = accounts.get(&line.account_id).or_abort(500)?;
+        if line.amount > 0 {
+            total = total.checked_add(line.amount).or_abort(500)?;
+        }
+        shown.push(json!({
+            "id": line.id,
+            "number": account.number,
+            "name": if english { &account.name_en } else { &account.name },
+            "kostenplaats": line.kostenplaats_id.and_then(|id| names.get(&id)),
+            "subkostenplaats": line.subkostenplaats_id.and_then(|id| subs.get(&id)),
+            "debit": line.amount.max(0),
+            "credit": line.amount.min(0).checked_neg().or_abort(500)?,
+        }));
+    }
+    let boekjaren: HashMap<BoekjaarId, Boekjaar> = Boekjaar::query()
+        .filter(Boekjaar::vereniging_id.eq(vereniging))
+        .get()
+        .await?
+        .into_iter()
+        .map(|boekjaar| (boekjaar.id, boekjaar))
+        .collect();
+    let link = |other: &JournalEntry| -> laravel::Result<Value> {
+        let boekjaar = boekjaren.get(&other.boekjaar_id).or_abort(500)?;
+        Ok(json!({ "id": other.id, "number": boekjaar.entry_number(other.number) }))
+    };
+    let linked = async |id: Option<JournalEntryId>| -> laravel::Result<Value> {
+        match id {
+            Some(id) => link(
+                &JournalEntry::query()
+                    .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.eq(id))
+                    .first_or_fail()
+                    .await?,
+            ),
+            None => Ok(Value::Null),
+        }
+    };
+    let reversed_by = entry.reversed_by().await?;
+    let corrected_by = entry.corrected_by().await?;
+    let poster = User::query()
+        .filter(User::vereniging_id.eq(vereniging) & User::id.eq(entry.posted_by))
+        .first_or_fail()
+        .await?;
+    let can_book = user.can(LedgerPolicy::book, ()).await?;
+    let answered = entry.reverses.is_some() || reversed_by.is_some() || corrected_by.is_some();
+
+    Ok(inertia::render(
+        "Boekingen/Show",
+        props! {
+            shell => home::shell(&user).await?,
+            canCorrect => can_book && !answered,
+            entry => json!({
+                "id": entry.id,
+                "number": boekjaren.get(&entry.boekjaar_id).or_abort(500)?.entry_number(entry.number),
+                "date": entry.booked_on,
+                "description": entry.decrypt_description().await?,
+                "postedBy": poster.person().await?.name,
+                "postedAt": entry.posted_at,
+                "reason": entry.decrypt_reason().await?,
+                "reverses": linked(entry.reverses).await?,
+                "corrects": linked(entry.corrects).await?,
+                "reversedBy": reversed_by.as_ref().map(link).transpose()?,
+                "correctedBy": corrected_by.as_ref().map(link).transpose()?,
+                "lines": shown,
+                "total": total,
+            }),
+        },
+    ))
+}
+
 /// Shows the form for a new booking: Geld uit, Geld in, Overboeking or Memoriaal.
 pub async fn create(
     Authenticated(user): Authenticated<User>,
@@ -165,8 +265,18 @@ pub async fn create(
         }
         None => Value::Null,
     };
+
+    form(&user, &request, concept, Value::Null).await
+}
+
+/// Renders the booking form, going on with a concept or correcting an entry.
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when a name does not decrypt.
+pub async fn form(user: &User, request: &Request, concept: Value, correction: Value) -> laravel::Result<Page> {
     let vereniging = user.vereniging_id;
-    let english = matches!(Locale::of(&request), Locale::En);
+    let english = matches!(Locale::of(request), Locale::En);
     let names = kostenplaats_names(vereniging).await?;
     let mut accounts = Vec::new();
     let mut money = Vec::new();
@@ -188,13 +298,14 @@ pub async fn create(
     Ok(inertia::render(
         "Boekingen/Create",
         props! {
-            shell => home::shell(&user).await?,
+            shell => home::shell(user).await?,
             accounts,
             moneyAccounts => money,
             kostenplaatsen => kostenplaatsen(vereniging).await?,
             subkostenplaatsen => subkostenplaatsen(vereniging).await?,
             today,
             concept,
+            correction,
         },
     ))
 }
@@ -232,6 +343,28 @@ async fn kostenplaats_names(vereniging: VerenigingId) -> laravel::Result<HashMap
     let mut names = HashMap::with_capacity(places.len());
     for place in places {
         names.insert(place.id, format!("{:03} {}", place.number, place.decrypt_name().await?));
+    }
+
+    Ok(names)
+}
+
+/// Names every subkostenplaats of the vereniging as a line shows it: "210.01 Gala".
+async fn subkostenplaats_names(vereniging: VerenigingId) -> laravel::Result<HashMap<SubkostenplaatsId, String>> {
+    let places: HashMap<KostenplaatsId, Kostenplaats> = Kostenplaats::query()
+        .filter(Kostenplaats::vereniging_id.eq(vereniging))
+        .get()
+        .await?
+        .into_iter()
+        .map(|place| (place.id, place))
+        .collect();
+    let subs = Subkostenplaats::query()
+        .filter(Subkostenplaats::vereniging_id.eq(vereniging))
+        .get()
+        .await?;
+    let mut names = HashMap::with_capacity(subs.len());
+    for sub in subs {
+        let place = places.get(&sub.kostenplaats_id).or_abort(500)?;
+        names.insert(sub.id, format!("{} {}", sub.code(place), sub.decrypt_name().await?));
     }
 
     Ok(names)

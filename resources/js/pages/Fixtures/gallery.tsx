@@ -335,12 +335,12 @@ export function Gallery() {
                             <FieldSet>
                                 <FieldLegend variant="label">Btw-aangifte</FieldLegend>
                                 <RadioGroup defaultValue="kwartaal" aria-label="Btw-aangifte">
-                                    {['maand', 'kwartaal', 'jaar'].map((value) => (
+                                    {['maand', 'kwartaal'].map((value) => (
                                         <Field key={value} orientation="horizontal">
                                             <RadioGroupItem
                                                 id={`g-r-${value}`}
                                                 value={value}
-                                                disabled={value === 'jaar'}
+                                                disabled={value === 'maand'}
                                             />
                                             <FieldLabel htmlFor={`g-r-${value}`} className="font-normal">
                                                 {value}

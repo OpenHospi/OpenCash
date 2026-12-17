@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { InfoIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -38,9 +38,8 @@ const switchFields = { vpbPlichtig: 'vpb_plichtig', voorraad: 'voorraad', boekve
 
 // The settings section Btw en vpb: the btw status per ingangsdatum, and the switches that show the
 // vpb, voorraad and boekverkoop accounts. Only the penningmeester changes them.
-export default function Btw() {
+export default function Btw({ statuses, switches, canEdit, errors }: Props) {
     const t = useMessages();
-    const { statuses, switches, canEdit, errors } = usePage<Props>().props;
     const format = useFormat();
     const form = useRef<HTMLFormElement>(null);
     const [status, setStatus] = useState<Status>(statuses[0]?.status ?? 'btw_plichtig');

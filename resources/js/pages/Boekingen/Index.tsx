@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, Link, router } from '@inertiajs/react';
-import { NotebookPenIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';
 
 import { Page } from '@/components/page';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -31,6 +32,8 @@ interface Entry {
     kostenplaats: string | null;
     /** The total of the debit lines, in cents. */
     cents: number;
+    /** A reversal or a corrected entry. */
+    correction: boolean;
 }
 
 interface Props {
@@ -146,17 +149,37 @@ export default function Index({ canBook, boekjaren, boekjaar, entries, search, p
                                 {entries.map((entry) => (
                                     <TableRow key={entry.id}>
                                         <TableCell className="hidden font-medium tabular-nums sm:table-cell">
-                                            {entry.number}
+                                            <Link
+                                                href={`${BOEKINGEN}/${entry.id}`}
+                                                className="underline-offset-4 hover:underline"
+                                                aria-label={t.rekening.openEntry(entry.number)}
+                                            >
+                                                {entry.number}
+                                            </Link>
                                         </TableCell>
                                         <TableCell className="hidden tabular-nums sm:table-cell">
                                             {format.date(entry.date)}
                                         </TableCell>
                                         <TableCell className="whitespace-normal sm:max-w-64">
                                             <div className="text-muted-foreground tabular-nums sm:hidden">
-                                                <span className="font-medium text-foreground">{entry.number}</span> ·{' '}
-                                                {format.date(entry.date)}
+                                                <Link
+                                                    href={`${BOEKINGEN}/${entry.id}`}
+                                                    className="font-medium text-foreground underline-offset-4 hover:underline"
+                                                    aria-label={t.rekening.openEntry(entry.number)}
+                                                >
+                                                    {entry.number}
+                                                </Link>{' '}
+                                                · {format.date(entry.date)}
                                             </div>
-                                            {entry.description}
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {entry.description}
+                                                {entry.correction && (
+                                                    <Badge variant="secondary">
+                                                        <Undo2Icon />
+                                                        {t.boekingen.correction}
+                                                    </Badge>
+                                                )}
+                                            </div>
                                         </TableCell>
                                         <TableCell className="hidden md:table-cell">
                                             {entry.kostenplaats ?? ''}
