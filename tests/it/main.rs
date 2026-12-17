@@ -10,6 +10,7 @@ mod database;
 mod encryption;
 mod fixtures;
 mod journal;
+mod kostenplaatsen;
 mod language;
 mod mail;
 mod mailables;

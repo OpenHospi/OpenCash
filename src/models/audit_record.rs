@@ -40,6 +40,15 @@ pub enum AuditAction {
     AccountChanged,
     /// Every account number got longer; the subject is the vereniging.
     AccountNumbersLengthened,
+    /// A kostenplaats was added; the subject is the kostenplaats.
+    KostenplaatsAdded,
+    /// A kostenplaats was renamed, renumbered, switched on or off, or marked as a commissie or not;
+    /// the subject is the kostenplaats.
+    KostenplaatsChanged,
+    /// An unused kostenplaats was removed; the subject is the kostenplaats.
+    KostenplaatsRemoved,
+    /// The penningmeester named the groups of kostenplaatsen; the subject is the vereniging.
+    KostenplaatsgroepenNamed,
     /// A subkostenplaats was added; the subject is the subkostenplaats.
     SubkostenplaatsAdded,
     /// A subkostenplaats was renamed, renumbered, or switched on or off; the subject is the

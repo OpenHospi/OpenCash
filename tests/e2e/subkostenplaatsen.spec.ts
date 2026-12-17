@@ -24,7 +24,7 @@ test('the penningmeester turns subkostenplaatsen on and adds, renames and deacti
     await expect(layer).toBeChecked();
 
     await page.getByRole('button', { name: 'Subkostenplaats toevoegen' }).click();
-    await page.getByLabel('Naam').fill('Borrel november');
+    await page.getByRole('dialog').getByLabel('Naam', { exact: true }).fill('Borrel november');
     await page.getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.getByRole('rowheader', { name: 'Borrel november' })).toBeVisible();
     await expect(page.getByRole('cell', { name: '100.01' })).toBeVisible();
@@ -33,7 +33,7 @@ test('the penningmeester turns subkostenplaatsen on and adds, renames and deacti
 
     // The same name again under the same kostenplaats is refused, whatever its case.
     await page.getByRole('button', { name: 'Subkostenplaats toevoegen' }).click();
-    await page.getByLabel('Naam').fill('borrel NOVEMBER');
+    await page.getByRole('dialog').getByLabel('Naam', { exact: true }).fill('borrel NOVEMBER');
     await page.getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.getByText('Deze kostenplaats heeft al een subkostenplaats met deze naam.')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -41,7 +41,7 @@ test('the penningmeester turns subkostenplaatsen on and adds, renames and deacti
 
     await page.getByRole('button', { name: 'Acties voor Borrel november' }).click();
     await page.getByRole('menuitem', { name: 'Hernoemen' }).click();
-    await page.getByLabel('Naam').fill('Borrel kerst');
+    await page.getByRole('dialog').getByLabel('Naam', { exact: true }).fill('Borrel kerst');
     await page.getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.getByRole('rowheader', { name: 'Borrel kerst' })).toBeVisible();
 

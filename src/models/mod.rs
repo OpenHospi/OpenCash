@@ -6,6 +6,7 @@ mod account;
 mod audit_record;
 mod boekjaar;
 mod journal_entry;
+mod kostenplaats;
 mod passkey;
 mod role;
 mod subkostenplaats;
@@ -19,6 +20,7 @@ pub use boekjaar::{
     ReopenedMail, ReopenedNotice,
 };
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
+pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use passkey::{Passkey, PasskeyChange, PasskeyChangedMail, PasskeyError, PasskeyNotice, backed_up};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};

@@ -1,0 +1,70 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { expect, test } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+import { screenshot, signInAsPenningmeester } from './session';
+
+test('the penningmeester names a group and adds, changes and removes kostenplaatsen', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Kostenplaatsen' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Kostenplaatsen' })).toBeVisible();
+
+    await page.getByLabel('Naam groep 200 – 299').fill('Activiteiten');
+    const saved = page.waitForResponse((response) => response.url().endsWith('/settings/kostenplaatsen'));
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await saved;
+
+    // The group proposes its next free ten; the number may change before saving.
+    await page.getByRole('button', { name: 'Kostenplaats toevoegen' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Naam', { exact: true }).fill('Borrel');
+    await expect(dialog.getByRole('combobox', { name: 'Groep' })).toContainText('200 Activiteiten');
+    await expect(dialog.getByLabel('Nummer')).toHaveValue('210');
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Borrel' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Kostenplaats toevoegen' }).click();
+    await dialog.getByLabel('Naam', { exact: true }).fill('Bar');
+    await expect(dialog.getByLabel('Nummer')).toHaveValue('220');
+    await dialog.getByLabel('Nummer').fill('210');
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(dialog.getByText('Dit nummer is al in gebruik.')).toBeVisible();
+    await dialog.getByLabel('Nummer').fill('230');
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Bar' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '230' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
+    await page.getByRole('menuitem', { name: 'Nummer wijzigen' }).click();
+    await dialog.getByLabel('Nummer').fill('310');
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByRole('cell', { name: '310' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Commissie' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('rowheader', { name: 'Borrel Commissie' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Actief' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('rowheader', { name: 'Borrel Commissie Inactief' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'kostenplaatsen');
+
+    await page.getByRole('button', { name: 'Acties voor Bar' }).click();
+    await page.getByRole('menuitem', { name: 'Verwijderen' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Bar' })).toHaveCount(0);
+
+    // Algemeen stays: it can be neither removed nor made inactive.
+    await page.getByRole('button', { name: 'Acties voor Algemeen' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Verwijderen' })).toBeDisabled();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Actief' })).toBeDisabled();
+    await page.keyboard.press('Escape');
+});

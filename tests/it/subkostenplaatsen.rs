@@ -71,8 +71,8 @@ async fn a_subkostenplaats_takes_the_next_free_number_under_its_kostenplaats(app
     let (a, pen) = vereniging(&app, "A").await?;
 
     a.scope(async || {
-        let borrel = Kostenplaats::add(a, 210, "Borrel").await?;
-        let bar = Kostenplaats::add(a, 220, "Bar").await?;
+        let borrel = Kostenplaats::seed(a, 210, "Borrel").await?;
+        let bar = Kostenplaats::seed(a, 220, "Bar").await?;
         let november = Subkostenplaats::add(&pen, borrel.id, "Borrel november").await?;
         let mut december = Subkostenplaats::add(&pen, borrel.id, "Borrel december").await?;
         let tap = Subkostenplaats::add(&pen, bar.id, "Borrel november").await?;
@@ -140,8 +140,8 @@ async fn a_line_carries_only_a_subkostenplaats_of_its_own_kostenplaats(app: Appl
     let (a, pen) = vereniging(&app, "A").await?;
     let (borrel, bar, november) = a
         .scope(async || {
-            let borrel = Kostenplaats::add(a, 210, "Borrel").await?;
-            let bar = Kostenplaats::add(a, 220, "Bar").await?;
+            let borrel = Kostenplaats::seed(a, 210, "Borrel").await?;
+            let bar = Kostenplaats::seed(a, 220, "Bar").await?;
             let november = Subkostenplaats::add(&pen, borrel.id, "Borrel november").await?;
             let posted = post(
                 &pen,
@@ -234,7 +234,7 @@ async fn a_vereniging_cannot_reach_the_subkostenplaatsen_of_another(app: Applica
     let (b, pen_b) = vereniging(&app, "B").await?;
     let (feest_b, gala_b) = b
         .scope(async || {
-            let feest = Kostenplaats::add(b, 210, "Feest").await?;
+            let feest = Kostenplaats::seed(b, 210, "Feest").await?;
             Ok((feest.id, Subkostenplaats::add(&pen_b, feest.id, "Gala").await?))
         })
         .await?;
@@ -262,7 +262,7 @@ async fn only_who_may_book_manages_subkostenplaatsen(app: Application) -> larave
     let (a, pen) = vereniging(&app, "A").await?;
 
     a.scope(async || {
-        let borrel = Kostenplaats::add(a, 210, "Borrel").await?.id;
+        let borrel = Kostenplaats::seed(a, 210, "Borrel").await?.id;
         let november = Subkostenplaats::add(&pen, borrel, "Borrel november").await?;
         for (name, grant) in [
             ("bestuurslid", Grant::Bestuur),
@@ -332,8 +332,8 @@ async fn the_figures_per_subkostenplaats_add_up_to_the_kostenplaats(app: Applica
     let (a, pen) = vereniging(&app, "A").await?;
 
     a.scope(async || {
-        let borrel = Kostenplaats::add(a, 210, "Borrel").await?.id;
-        let bar = Kostenplaats::add(a, 220, "Bar").await?.id;
+        let borrel = Kostenplaats::seed(a, 210, "Borrel").await?.id;
+        let bar = Kostenplaats::seed(a, 220, "Bar").await?.id;
         let november = Subkostenplaats::add(&pen, borrel, "Borrel november").await?;
         let mut december = Subkostenplaats::add(&pen, borrel, "Borrel december").await?;
         // 8100 Deelnemersbijdragen is a baat, 4010 Eten en drinken a last.
@@ -397,7 +397,7 @@ async fn the_settings_list_the_subkostenplaatsen_per_role(app: Application) -> l
     let (a, pen) = vereniging(&app, "A").await?;
     let (kas, nobody) = a
         .scope(async || {
-            let borrel = Kostenplaats::add(a, 210, "Borrel").await?;
+            let borrel = Kostenplaats::seed(a, 210, "Borrel").await?;
             Subkostenplaats::add(&pen, borrel.id, "Borrel november").await?;
             Vereniging::set_subkostenplaatsen(&pen, true).await?;
             let kas = with_role(
@@ -451,13 +451,13 @@ async fn the_forms_add_change_and_remove_a_subkostenplaats(app: Application) -> 
     let (b, pen_b) = vereniging(&app, "B").await?;
     let gala_b = b
         .scope(async || {
-            let feest = Kostenplaats::add(b, 210, "Feest").await?;
+            let feest = Kostenplaats::seed(b, 210, "Feest").await?;
             Subkostenplaats::add(&pen_b, feest.id, "Gala").await
         })
         .await?;
     let (borrel, bestuurslid) = a
         .scope(async || {
-            let borrel = Kostenplaats::add(a, 210, "Borrel").await?.id;
+            let borrel = Kostenplaats::seed(a, 210, "Borrel").await?.id;
             Ok((borrel, with_role(&pen, "bestuurslid", Grant::Bestuur).await?))
         })
         .await?;

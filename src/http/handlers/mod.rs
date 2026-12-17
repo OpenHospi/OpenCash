@@ -8,6 +8,7 @@ pub mod fixtures;
 pub mod home;
 pub mod invitations;
 pub mod kostenplaatsen;
+pub mod kostenplaatsgroepen;
 pub mod language;
 pub mod passkey_sign_in;
 pub mod passkeys;
