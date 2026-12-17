@@ -96,13 +96,14 @@ async fn twelve_months_end_the_day_before_the_same_day_a_year_later(app: Applica
 }
 
 // NOTE: ODB OB aangifte rules 1029331 and 1029337: a btw tijdvak runs from the 1st to the last
-// day of a month, so a boekjaar holds whole months.
+// day of a month, so a boekjaar ends with a month and the next one starts on the 1st (#276).
 #[laravel::test]
-async fn a_boekjaar_starts_on_the_first_of_a_month(app: Application) -> laravel::Result<()> {
+async fn a_later_boekjaar_starts_on_the_first_of_a_month(app: Application) -> laravel::Result<()> {
     for args in [
         vec!["2027-02-28"],
-        vec!["2026-11-14", "--first-ends-on", "2027-08-31"],
+        vec!["2026-11-14"],
         vec!["2026-11-01", "--first-ends-on", "2027-08-15"],
+        vec!["2026-11-14", "--first-ends-on", "2027-08-15"],
     ] {
         let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test"];
         command.extend_from_slice(&args);
@@ -126,15 +127,33 @@ async fn a_boekjaar_starts_on_the_first_of_a_month(app: Application) -> laravel:
         db::is_check_violation(&short.unwrap_err()),
         "a transition year ends with a month"
     );
+    let mid_month = a
+        .scope(async || {
+            create!(Boekjaar {
+                starts_on: date(2027, 9, 15),
+                ends_on: date(2028, 8, 31),
+                statuten_on: Some(date(2027, 9, 15)),
+                follows: Some(date(2027, 9, 14))
+            })
+            .await
+        })
+        .await;
+    assert!(
+        db::is_check_violation(&mid_month.unwrap_err()),
+        "only the first boekjaar starts on another day than the 1st"
+    );
 
     Ok(())
 }
 
 #[laravel::test]
 async fn a_new_vereniging_may_start_with_a_shorter_or_longer_year(app: Application) -> laravel::Result<()> {
+    // NOTE: BW 2:10a: the first boekjaar may start on the founding day (#276).
     for (founded, end) in [
         (date(2026, 11, 1), date(2027, 8, 31)),
         (date(2026, 3, 1), date(2027, 8, 31)),
+        (date(2026, 11, 14), date(2027, 8, 31)),
+        (date(2027, 3, 15), date(2027, 12, 31)),
     ] {
         let (id, _) = vereniging(&app, &[&founded.to_string(), "--first-ends-on", &end.to_string()]).await?;
         let first = id.scope(async || Boekjaar::query().first_or_fail().await).await?;
@@ -231,16 +250,22 @@ async fn btw_tijdvakken_default_to_art_25_and_cross_the_boekjaar_end(app: Applic
             vec!["2027-01-01"],
             "2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-09-30 2027-10-01..2027-12-31",
         ),
-        // A short first boekjaar: calendar quarters, the last one past its end.
+        // A short first boekjaar: calendar quarters from the one that holds its first day, the
+        // last one past its end.
         (
             vec!["2026-11-01", "--first-ends-on", "2027-08-31"],
-            "2026-11-01..2026-12-31 2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-09-30",
+            "2026-10-01..2026-12-31 2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-09-30",
         ),
         // A long first boekjaar.
         (
             vec!["2026-03-01", "--first-ends-on", "2027-08-31"],
-            "2026-03-01..2026-03-31 2026-04-01..2026-06-30 2026-07-01..2026-09-30 2026-10-01..2026-12-31 \
+            "2026-01-01..2026-03-31 2026-04-01..2026-06-30 2026-07-01..2026-09-30 2026-10-01..2026-12-31 \
              2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-09-30",
+        ),
+        // A first boekjaar from the founding day: never a tijdvak that starts on that day.
+        (
+            vec!["2027-03-15", "--first-ends-on", "2027-12-31"],
+            "2027-01-01..2027-03-31 2027-04-01..2027-06-30 2027-07-01..2027-09-30 2027-10-01..2027-12-31",
         ),
     ] {
         let (id, _) = vereniging(&app, &args).await?;
@@ -254,6 +279,24 @@ async fn btw_tijdvakken_default_to_art_25_and_cross_the_boekjaar_end(app: Applic
     }
 
     Ok(())
+}
+
+// NOTE: Uitvoeringsregeling AWR 1994 art. 25 lid 1: a first boekjaar from the founding day files
+// per calendar month from the month that holds that day (#276).
+#[laravel::test]
+async fn a_first_boekjaar_from_the_founding_day_files_per_calendar_month(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, &["2027-03-15", "--first-ends-on", "2027-12-31"]).await?;
+
+    a.scope(async || {
+        Aangifteschema::set(&pen, date(2027, 3, 1), Aangifteperiode::Maand, None).await?;
+        assert_eq!(
+            tijdvakken(date(2027, 3, 15), date(2027, 5, 31)).await?,
+            "2027-03-01..2027-03-31 2027-04-01..2027-04-30 2027-05-01..2027-05-31"
+        );
+
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]

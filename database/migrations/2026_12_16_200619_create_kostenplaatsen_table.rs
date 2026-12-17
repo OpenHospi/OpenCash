@@ -42,6 +42,8 @@ CREATE CONSTRAINT TRIGGER standard_kostenplaats AFTER INSERT ON verenigingen DEF
 
 ALTER TABLE kostenplaatsen ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON kostenplaatsen USING (vereniging_id = current_vereniging());
+ALTER TABLE subkostenplaatsen ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON subkostenplaatsen USING (vereniging_id = current_vereniging());
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -68,6 +70,32 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("length(name) >= 29 AND get_byte(name, 0) = 1"),
             );
             table.check("kostenplaatsen_standard_active", db::raw!("active OR NOT standard"));
+        })
+        .await?;
+    // A subkostenplaats hangs under one kostenplaats with two digits of its own ("210.01"). Lines
+    // refer to the triple, so a used one can be neither deleted nor moved to another kostenplaats.
+    tx.schema()
+        .create("subkostenplaatsen", |table| {
+            table.id();
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.foreign_id("kostenplaats_id");
+            table.small_integer("number");
+            // Encrypted like a kostenplaats name, so the application keeps names unique.
+            table.binary("name");
+            table.boolean("active").default(true);
+            table.unique(["vereniging_id", "kostenplaats_id", "id"]);
+            table.unique(["vereniging_id", "kostenplaats_id", "number"]);
+            table
+                .foreign(["vereniging_id", "kostenplaats_id"])
+                .references("kostenplaatsen", ["vereniging_id", "id"]);
+            table.check("subkostenplaatsen_number_digits", db::raw!("number BETWEEN 1 AND 99"));
+            table.check(
+                "subkostenplaatsen_name_check",
+                db::raw!("length(name) >= 29 AND get_byte(name, 0) = 1"),
+            );
         })
         .await?;
     // The schema builder has no partial index, trigger or row-level security.

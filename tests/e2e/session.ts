@@ -80,3 +80,16 @@ export async function screenshot(page: Page, testInfo: TestInfo, name: string) {
         await page.setViewportSize(desktop);
     }
 }
+
+/** Signs in a new vereniging's penningmeester through the invitation: a passkey, then the codes. */
+export async function signInAsPenningmeester(page: Page, testInfo: TestInfo) {
+    const { link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await downloading;
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+}

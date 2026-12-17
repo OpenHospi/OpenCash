@@ -17,6 +17,7 @@ mod passkeys;
 mod roles;
 mod sentry;
 mod sign_in;
+mod subkostenplaatsen;
 mod tls;
 mod traces;
 mod verenigingen;

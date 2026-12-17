@@ -1,0 +1,1 @@
+- The first boekjaar of a vereniging may start on its founding day; every later boekjaar starts on the first of a month. Its first btw tijdvak is the calendar quarter or month that holds the founding day.

@@ -11,7 +11,8 @@ use opencash_money::{Balance, Cents, Overflow, Side, Signed};
 
 use crate::encryption;
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, BoekjaarId, KostenplaatsId, LedgerPolicy, User, UserId, VerenigingId,
+    AccountId, AuditAction, AuditRecord, BoekjaarId, KostenplaatsId, LedgerPolicy, SubkostenplaatsId, User, UserId,
+    VerenigingId,
 };
 
 super::id! {
@@ -46,6 +47,8 @@ pub struct NewLine {
     pub booking: Signed,
     /// Required on a result account; the database fills in Algemeen when it is missing there.
     pub kostenplaats: Option<KostenplaatsId>,
+    /// Optional, and only one under `kostenplaats`, which the database checks.
+    pub subkostenplaats: Option<SubkostenplaatsId>,
     pub btw_code: Option<String>,
 }
 
@@ -119,6 +122,7 @@ pub struct JournalLine {
     pub journal_entry_id: JournalEntryId,
     pub account_id: AccountId,
     pub kostenplaats_id: Option<KostenplaatsId>,
+    pub subkostenplaats_id: Option<SubkostenplaatsId>,
     /// Cents, debit positive and credit negative.
     pub amount: i64,
     pub btw_code: Option<String>,
@@ -171,6 +175,7 @@ impl JournalEntry {
                     account: line.account_id,
                     booking: Signed::new(side, cents.magnitude()),
                     kostenplaats: line.kostenplaats_id,
+                    subkostenplaats: line.subkostenplaats_id,
                     btw_code: line.btw_code,
                 })
             })
@@ -230,6 +235,7 @@ impl JournalEntry {
                     journal_entry_id: id,
                     account_id: line.account,
                     kostenplaats_id: line.kostenplaats,
+                    subkostenplaats_id: line.subkostenplaats,
                     amount: line.booking.cents().get(),
                     btw_code: line.btw_code,
                 })

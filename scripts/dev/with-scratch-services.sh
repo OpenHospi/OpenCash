@@ -12,9 +12,12 @@
 # new folder under <dir>. PostgreSQL takes TLS 1.3 only, with the certificate
 # of scripts/dev/postgres-tls.sh, and DATABASE_URL verifies it
 # (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR,
-# OPENBAO_TOKEN, a free E2E_PORT for the journeys' server and RUST_TEST_THREADS, runs the
-# command, then stops both services by PID and removes the folder. It needs initdb, pg_ctl and psql (PostgreSQL 18), bao
-# (OpenBao, docs/VERSIONS.md), openssl and node on the PATH.
+# OPENBAO_TOKEN, a free E2E_PORT for the journeys' server and RUST_TEST_THREADS,
+# runs the command, then stops both services by PID and removes the folder. It
+# needs initdb, pg_ctl and psql (PostgreSQL 18), bao (OpenBao, docs/VERSIONS.md),
+# openssl and node on the PATH. On macOS, Homebrew's openbao formula links
+# bao; postgresql@18 is keg-only, so add "$(brew --prefix postgresql@18)/bin"
+# to the PATH yourself.
 set -euo pipefail
 
 if [[ $# -lt 3 || $2 != "--" ]]; then

@@ -98,7 +98,10 @@ export default function Users() {
     return (
         <SettingsLayout
             title={t.settings.vereniging.title}
-            sections={[{ href: users, label: t.settings.vereniging.sections.gebruikers }]}
+            sections={[
+                { href: users, label: t.settings.vereniging.sections.gebruikers },
+                { href: '/settings/kostenplaatsen', label: t.settings.vereniging.sections.kostenplaatsen },
+            ]}
             current={users}
         >
             {errors.role && (
