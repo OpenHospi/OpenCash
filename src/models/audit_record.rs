@@ -63,6 +63,12 @@ pub enum AuditAction {
     SubkostenplaatsRemoved,
     /// The penningmeester turned the subkostenplaatsen on or off; the subject is the vereniging.
     SubkostenplaatsenSwitched,
+    /// A version of the begroting of a boekjaar was started; the subject is the version.
+    BegrotingAdded,
+    /// The begrote amounts of a voorlopig version were set; the subject is the version.
+    BegrotingChanged,
+    /// The ALV adopted a version of the begroting; the subject is the version.
+    BegrotingAdopted,
     /// A journal entry was posted; the subject is the entry.
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.

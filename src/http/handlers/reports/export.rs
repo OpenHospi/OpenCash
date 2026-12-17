@@ -163,8 +163,8 @@ impl Table {
     // NOTE: ISO 32000-1 9.6.2.2: the 14 standard fonts need no embedding; Courier's glyphs are all
     // 600 units wide, which right-aligns an amount without font metrics.
     fn pdf(&self) -> Vec<u8> {
-        const WIDTH: f32 = 210.0;
-        const HEIGHT: f32 = 297.0;
+        const SHORT: f32 = 210.0;
+        const LONG: f32 = 297.0;
         const MARGIN: f32 = 15.0;
         const SIZE: f32 = 9.0;
         const LINE: f32 = 5.0;
@@ -173,14 +173,20 @@ impl Table {
         const AMOUNT: f32 = 30.0;
 
         let amounts = self.columns.len().saturating_sub(self.text_columns());
+        // A4 in landscape when the amounts would leave less than a third of a portrait page for text.
+        let (width, height) = if AMOUNT * amounts as f32 > (SHORT - 2.0 * MARGIN) * 2.0 / 3.0 {
+            (LONG, SHORT)
+        } else {
+            (SHORT, LONG)
+        };
         // The first column (the account, the description) takes two shares of the room for text.
         let shares = self.text_columns() + 1;
-        let share = (WIDTH - 2.0 * MARGIN - AMOUNT * amounts as f32) / shares as f32;
+        let share = (width - 2.0 * MARGIN - AMOUNT * amounts as f32) / shares as f32;
         // Helvetica averages about half the font size per character; one stays free.
         let fits = |width: f32| ((width / (0.5 * SIZE * 0.3528)) as usize).saturating_sub(1);
         let mut pages = Vec::new();
         let mut ops = Vec::new();
-        let mut y = HEIGHT - MARGIN;
+        let mut y = height - MARGIN;
         let text = |ops: &mut Vec<Op>, x: f32, y: f32, font: BuiltinFont, value: &str| {
             ops.extend([
                 Op::StartTextSection,
@@ -228,8 +234,8 @@ impl Table {
         for cells in &self.rows {
             y -= LINE;
             if y < MARGIN {
-                pages.push(PdfPage::new(Mm(WIDTH), Mm(HEIGHT), std::mem::take(&mut ops)));
-                y = HEIGHT - MARGIN;
+                pages.push(PdfPage::new(Mm(width), Mm(height), std::mem::take(&mut ops)));
+                y = height - MARGIN;
             }
             let shown: Vec<Cow<'_, str>> = cells
                 .iter()
@@ -241,7 +247,7 @@ impl Table {
                 .collect();
             row(&mut ops, y, &shown, &kinds, false);
         }
-        pages.push(PdfPage::new(Mm(WIDTH), Mm(HEIGHT), ops));
+        pages.push(PdfPage::new(Mm(width), Mm(height), ops));
 
         PdfDocument::new(&self.heading())
             .with_pages(pages)

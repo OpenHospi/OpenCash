@@ -7,10 +7,10 @@ use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passkeys, booking_rights, btw_statuses, concepts, corrections, fiscal_status, home, invitations,
-    journal_entries, kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys,
-    penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in, subkostenplaatsen,
-    subkostenplaatsen_layer, users, vereniging_sign_in, welcome,
+    account_passkeys, begrotingen, booking_rights, btw_statuses, concepts, corrections, fiscal_status, home,
+    invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in,
+    passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in,
+    subkostenplaatsen, subkostenplaatsen_layer, users, vereniging_sign_in, welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -86,6 +86,10 @@ pub fn routes(route: &mut Router) {
         route.post("/subkostenplaatsen", subkostenplaatsen::store);
         route.patch("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::update);
         route.delete("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::destroy);
+        route.get("/settings/begroting", begrotingen::index);
+        route.post("/begrotingen", begrotingen::store);
+        route.put("/begrotingen/{begroting}", begrotingen::update);
+        route.put("/begrotingen/{begroting}/vaststelling", begrotingen::adopt);
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);
         route.post("/settings/btw/status", btw_statuses::store);

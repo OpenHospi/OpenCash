@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 
 use crate::models::report;
 use crate::models::{
-    Boekjaren, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User,
-    Vereniging,
+    Begroting, Boekjaren, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy,
+    User, Vereniging,
 };
 
 /// How many of the last entries the overview lists.
@@ -98,6 +98,27 @@ async fn ledger(user: &User) -> laravel::Result<Value> {
         })
         .collect::<laravel::Result<Vec<_>>>()?;
 
+    // The lasten booked against the begrote lasten of the latest version, Onvoorzien included.
+    let budget = match Begroting::versions(boekjaar).await?.last() {
+        Some(version) => {
+            let total = version
+                .lines()
+                .await?
+                .values()
+                .try_fold(version.onvoorzien, |sum, line| sum.checked_add(line.lasten))
+                .or_abort(500)?;
+            // NOTE: no specification governs this: our own design; the share rounds down to a whole
+            // percent, so the bar never shows a budget as used before it is.
+            let percent = if total > 0 {
+                result.lasten.max(0).checked_mul(100).or_abort(500)? / total
+            } else {
+                0
+            };
+            Some(json!({ "booked": result.lasten, "total": total, "percent": percent }))
+        }
+        None => None,
+    };
+
     Ok(json!({
         "boekjaar": boekjaar.label(),
         "canBook": can_book,
@@ -105,6 +126,7 @@ async fn ledger(user: &User) -> laravel::Result<Value> {
             "money": report::money(boekjaar).await?,
             "result": result.saldo,
             "lasten": result.lasten,
+            "budget": budget,
         },
         "todo": todo,
         "commissies": commissies,

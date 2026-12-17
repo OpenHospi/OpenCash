@@ -119,7 +119,7 @@ async fn the_overview_shows_the_hand_computed_figures_of_the_boekjaar(app: Appli
     // Bank 100000 + 50000 - 12000 and kas 5000; contributie 55000 less lasten 12000.
     assert_eq!(
         shown["figures"],
-        json!({ "money": 143_000, "result": 43_000, "lasten": 12_000 })
+        json!({ "money": 143_000, "result": 43_000, "lasten": 12_000, "budget": null })
     );
     assert_eq!(
         shown["commissies"],
@@ -222,7 +222,10 @@ async fn another_vereniging_sees_none_of_the_figures(app: Application) -> larave
     let (b, other) = vereniging(&app, "B").await?;
 
     let shown = ledger(&home(&app, b, &other).await);
-    assert_eq!(shown["figures"], json!({ "money": 0, "result": 0, "lasten": 0 }));
+    assert_eq!(
+        shown["figures"],
+        json!({ "money": 0, "result": 0, "lasten": 0, "budget": null })
+    );
     assert_eq!(shown["commissies"], json!([]));
     assert_eq!(shown["entries"], json!([]));
 

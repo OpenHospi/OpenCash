@@ -3,6 +3,7 @@
 
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import type { Shell } from '@/components/app-sidebar';
 import { Page } from '@/components/page';
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/item';
+import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
@@ -26,7 +28,13 @@ import type { Messages } from '@/lang/nl';
 interface Ledger {
     boekjaar: string;
     canBook: boolean;
-    figures: { money: number; result: number; lasten: number };
+    figures: {
+        money: number;
+        result: number;
+        lasten: number;
+        /** The lasten booked against the begrote lasten of the latest version; null without a begroting. */
+        budget: { booked: number; total: number; percent: number } | null;
+    };
     todo: { href: string; kind: keyof Messages['home']['todoKinds']; count: number }[];
     commissies: {
         id: number;
@@ -68,7 +76,17 @@ export default function Home({ ledger }: { ledger: Ledger | null }) {
 }
 
 /** One key figure with a link to the report that makes it up. */
-function Figure({ label, value, href }: { label: string; value: string; href: string }) {
+function Figure({
+    label,
+    value,
+    href,
+    children,
+}: {
+    label: string;
+    value: string;
+    href: string;
+    children?: ReactNode;
+}) {
     const t = useMessages();
     return (
         <Card className="@container/card">
@@ -84,6 +102,7 @@ function Figure({ label, value, href }: { label: string; value: string; href: st
                     </Link>
                 </CardAction>
                 <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{value}</CardTitle>
+                {children}
             </CardHeader>
         </Card>
     );
@@ -125,7 +144,20 @@ function Books({ ledger }: { ledger: Ledger }) {
                     value={money(figures.result)}
                     href="/rapporten/staat-van-baten-en-lasten"
                 />
-                <Figure label={t.figures.lasten} value={money(figures.lasten)} href="/rapporten/kostenplaatsen" />
+                {figures.budget ? (
+                    <Figure label={t.home.budget} value={money(figures.budget.booked)} href="/rapporten/kostenplaatsen">
+                        <p className="col-span-full text-sm text-muted-foreground tabular-nums">
+                            {t.home.budgetOf(money(figures.budget.total))}
+                        </p>
+                        <Progress
+                            value={Math.min(figures.budget.percent, 100)}
+                            aria-label={t.begroting.used(figures.budget.percent)}
+                            className="col-span-full mt-1 w-full"
+                        />
+                    </Figure>
+                ) : (
+                    <Figure label={t.figures.lasten} value={money(figures.lasten)} href="/rapporten/kostenplaatsen" />
+                )}
             </div>
             {commissies.length > 0 && (
                 <section aria-labelledby="commissies" className="flex flex-col gap-3">
