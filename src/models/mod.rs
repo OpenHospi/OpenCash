@@ -9,6 +9,7 @@ mod begroting;
 mod boekjaar;
 mod booking;
 mod concept;
+mod document;
 mod fiscal_status;
 mod journal_entry;
 mod kostenplaats;
@@ -28,6 +29,7 @@ pub use boekjaar::{
 };
 pub use booking::{Booking, BookingKind, BookingLine, Draft, DraftLine};
 pub use concept::{Concept, ConceptId};
+pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};

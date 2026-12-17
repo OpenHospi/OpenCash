@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::db::{self, Transaction};
+
+// NOTE: BW 2:10 lid 3 and AWR art. 52 lid 4: the vereniging keeps its source documents, so a
+// document linked to a posted entry is never unlinked or deleted by a user; only the retention
+// schedule and the exit flow remove one (docs/ARCHITECTURE.md 4.10 and 4.11). A document without
+// an entry may be linked once.
+const RULES: &str = "
+CREATE FUNCTION documents_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages)
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages) THEN
+        RETURN NEW;
+    END IF;
+    IF TG_OP = 'DELETE' AND OLD.journal_entry_id IS NULL THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'a document is only linked once, and a linked document is kept'
+        USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'documents_kept';
+END $$;
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON documents
+    FOR EACH ROW EXECUTE FUNCTION documents_kept();
+CREATE FUNCTION documents_not_truncated() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'documents are kept' USING ERRCODE = 'integrity_constraint_violation';
+END $$;
+CREATE TRIGGER kept_whole BEFORE TRUNCATE ON documents
+    FOR EACH STATEMENT EXECUTE FUNCTION documents_not_truncated();
+
+ALTER TABLE documents ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON documents USING (vereniging_id = current_vereniging());
+";
+
+// A document is a receipt, invoice or statement; its file and its preview pages are encrypted under
+// the vereniging's key before they reach the file storage, which holds them by id.
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("documents", |table| {
+            table.id();
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.foreign_id("uploaded_by");
+            table.timestamp_tz("uploaded_at").use_current();
+            // The file name the uploader gave, encrypted as record `documents/<id>/name`.
+            table.binary("name");
+            // The number of preview images: one for a photo, one per page shown of a PDF.
+            table.small_integer("pages");
+            table.foreign_id("journal_entry_id").nullable();
+            table.unique(["vereniging_id", "id"]);
+            table.index(["vereniging_id", "journal_entry_id"]);
+            table
+                .foreign(["vereniging_id", "uploaded_by"])
+                .references("users", ["vereniging_id", "id"]);
+            table
+                .foreign(["vereniging_id", "journal_entry_id"])
+                .references("journal_entries", ["vereniging_id", "id"]);
+            table.check(
+                "documents_name_check",
+                db::raw!("length(name) > 29 AND get_byte(name, 0) = 1"),
+            );
+            table.check("documents_pages_check", db::raw!("pages BETWEEN 1 AND 20"));
+        })
+        .await?;
+    // The schema builder has no trigger or row-level security.
+    tx.query(RULES).unprepared().await?;
+
+    Ok(())
+}

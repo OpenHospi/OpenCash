@@ -1,0 +1,255 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::auth::Authorizable;
+use laravel::db;
+use laravel::errors::Status;
+use laravel::http::UploadedFile;
+use laravel::model::{create, model, update};
+use laravel::prelude::*;
+use laravel::storage::{self, NotFound};
+use laravel::task;
+use laravel::time::Timestamp;
+
+use crate::encryption::{self, KeyError};
+use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
+
+pub mod preview;
+
+super::id! {
+    /// Identifies a document.
+    DocumentId
+}
+
+/// The largest file a document may be, in kilobytes: a phone photo or an invoice fits well within.
+pub const MAX_KILOBYTES: u64 = 10 * 1024;
+
+/// Why an upload is refused.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum DocumentError {
+    #[error("only a PDF or a JPEG, PNG or WebP photo is kept")]
+    #[status(422)]
+    Kind,
+    #[error("the file cannot be read: {0}")]
+    #[status(422)]
+    Unreadable(#[from] preview::Unreadable),
+    #[error("the document is linked to an entry already")]
+    #[status(422)]
+    Linked,
+}
+
+/// A receipt, invoice or other source document of the vereniging (docs/ARCHITECTURE.md 4.10). Its
+/// file and preview pages sit encrypted in the file storage; a linked one is never deleted by a user.
+#[model(table = "documents")]
+pub struct Document {
+    pub id: DocumentId,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub uploaded_by: UserId,
+    #[default]
+    pub uploaded_at: Timestamp,
+    /// The file name the uploader gave, encrypted as record `documents/<id>/name`.
+    pub name: Vec<u8>,
+    /// The number of preview pages.
+    pub pages: i16,
+    /// The posted entry the document belongs to, once linked.
+    pub journal_entry_id: Option<JournalEntryId>,
+}
+
+impl Document {
+    /// Keeps an upload as a document of `actor`'s vereniging, linked to `entry` when given. A photo
+    /// is encoded again; a PDF is kept as it came, with a drawn preview of its pages.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` may not book, a `404` for an entry of another vereniging,
+    /// [`DocumentError::Kind`] or [`DocumentError::Unreadable`] for a file OpenCash does not keep,
+    /// a [`KeyError`], and the error of the file storage.
+    // NOTE: OWASP File Upload Cheat Sheet, "File Content Validation": the type comes from the
+    // contents, and the kept file is written again by OpenCash, so nothing of the upload runs.
+    pub async fn upload(actor: &User, file: &UploadedFile, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
+        actor.authorize(LedgerPolicy::book, ()).await?;
+        let vereniging = actor.vereniging_id;
+        if let Some(entry) = entry {
+            JournalEntry::query()
+                .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.eq(entry))
+                .first_or_fail()
+                .await?;
+        }
+        let pdf = match file.content_type() {
+            Some("application/pdf") => true,
+            Some("image/jpeg" | "image/png" | "image/webp") => false,
+            _ => return Err(DocumentError::Kind.into()),
+        };
+        let bytes = file.bytes().await?.to_vec();
+        let kept = task::spawn_blocking(move || {
+            if pdf {
+                preview::pdf(bytes)
+            } else {
+                preview::photo(&bytes)
+            }
+        })
+        .await?
+        .map_err(DocumentError::from)?;
+        // The id comes first, because it is bound into every ciphertext.
+        let id = db::query!("SELECT nextval('documents_id_seq')")
+            .scalar::<DocumentId>()
+            .await?
+            .or_abort(500)?;
+        let name = encryption::encrypt(vereniging, &record(id, "name"), file.client_name().as_bytes()).await?;
+        let document = create!(Self {
+            id,
+            vereniging_id: vereniging,
+            uploaded_by: actor.id,
+            name,
+            pages: i16::try_from(kept.pages.len())?,
+            journal_entry_id: entry,
+        })
+        .await?;
+        if let Some(original) = kept.original {
+            document.put("original", &original).await?;
+        }
+        for (index, page) in kept.pages.iter().enumerate() {
+            document.put(&(index + 1).to_string(), page).await?;
+        }
+        AuditRecord::write(Some(actor.id), AuditAction::DocumentUploaded, id.into(), None).await?;
+        if entry.is_some() {
+            AuditRecord::write(Some(actor.id), AuditAction::DocumentLinked, id.into(), None).await?;
+        }
+
+        Ok(document)
+    }
+
+    /// Finds a document of the vereniging of `user`, who reads the books.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `user` may not read the books, and a `404` for a document of another
+    /// vereniging.
+    pub async fn of(user: &User, id: DocumentId) -> laravel::Result<Self> {
+        user.authorize(LedgerPolicy::view, ()).await?;
+        Self::query()
+            .filter(Self::vereniging_id.eq(user.vereniging_id) & Self::id.eq(id))
+            .first_or_fail()
+            .await
+    }
+
+    /// Lists the documents of a posted entry, the first uploaded first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn of_entry(entry: &JournalEntry) -> laravel::Result<Vec<Self>> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(entry.vereniging_id) & Self::journal_entry_id.eq(entry.id))
+            .order_by(Self::id)
+            .get()
+            .await
+    }
+
+    /// Counts the documents of `vereniging` without an entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn unlinked(vereniging: VerenigingId) -> laravel::Result<u64> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.is_null())
+            .count()
+            .await
+    }
+
+    /// Links a document without an entry to a posted entry of the same vereniging; it stays linked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` may not book, a `404` for a document or entry of another
+    /// vereniging, and [`DocumentError::Linked`] for a document that has an entry.
+    pub async fn link(actor: &User, id: DocumentId, entry: JournalEntryId) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::book, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mut document = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        if document.journal_entry_id.is_some() {
+            return Err(DocumentError::Linked.into());
+        }
+        JournalEntry::query()
+            .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.eq(entry))
+            .first_or_fail()
+            .await?;
+        update!(document {
+            journal_entry_id: Some(entry)
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::DocumentLinked, id.into(), None).await
+    }
+
+    /// Decrypts the file name the uploader gave.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the name does not decrypt for this document.
+    pub async fn decrypt_name(&self) -> laravel::Result<String> {
+        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id, "name"), &self.name).await?;
+
+        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+    }
+
+    /// Decrypts preview page `number`, a JPEG, counted from 1.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a page the document does not have, the error of the file storage, and
+    /// a [`KeyError`].
+    pub async fn page(&self, number: i16) -> laravel::Result<Vec<u8>> {
+        (1..=self.pages).contains(&number).then_some(()).or_abort(404)?;
+
+        self.get(&number.to_string()).await
+    }
+
+    /// Decrypts the file as it is kept, with its media type: the PDF as it came, or the photo as
+    /// OpenCash encoded it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the file storage and a [`KeyError`].
+    pub async fn original(&self) -> laravel::Result<(Vec<u8>, &'static str)> {
+        // A photo keeps no original apart from its one page.
+        let bytes = match self.get("original").await {
+            Err(error) if error.is::<NotFound>() => self.get("1").await?,
+            kept => kept?,
+        };
+        let media_type = if preview::is_pdf(&bytes) {
+            "application/pdf"
+        } else {
+            "image/jpeg"
+        };
+
+        Ok((bytes, media_type))
+    }
+
+    async fn put(&self, file: &str, plaintext: &[u8]) -> laravel::Result<()> {
+        let sealed = encryption::encrypt(self.vereniging_id, &record(self.id, file), plaintext).await?;
+
+        storage::put(&self.path(file), sealed).await
+    }
+
+    async fn get(&self, file: &str) -> laravel::Result<Vec<u8>> {
+        let limit = (MAX_KILOBYTES + 1) * 1024;
+        let sealed = storage::get_with_limit(&self.path(file), limit).await?;
+
+        encryption::decrypt(self.vereniging_id, &record(self.id, file), &sealed).await
+    }
+
+    fn path(&self, file: &str) -> String {
+        format!("documents/{}/{}/{file}", self.vereniging_id, self.id)
+    }
+}
+
+fn record(id: DocumentId, part: &str) -> String {
+    format!("documents/{id}/{part}")
+}
