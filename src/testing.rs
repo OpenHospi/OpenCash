@@ -19,6 +19,9 @@ pub fn configure() -> ApplicationBuilder {
             ("BCRYPT_ROUNDS", "4"),
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
+            // A test runs in one transaction, so four connections are plenty; at 16 test threads
+            // (scripts/dev/with-scratch-services.sh) a run stays under max_connections = 100.
+            ("DB_MAX_CONNECTIONS", "4"),
             ("FEATURE_STORE", "memory"),
             ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),
