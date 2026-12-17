@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Document, DocumentId, JournalEntry,
-    JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId, User, VerenigingId,
+    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, Document, DocumentId,
+    JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId, User, VerenigingId,
 };
 use crate::rules::BtwTariefKind;
 
@@ -236,7 +236,8 @@ impl BankLine {
 
     /// Books a waiting line of `actor`'s vereniging as one entry on its date: the bank's ledger
     /// account against `form.account`, and links the line and `form.document` to it. With a btw
-    /// tariff the line books as Geld uit or Geld in, which splits off the btw.
+    /// tariff the line books as Geld uit or Geld in, which splits off the btw; money in on a cost
+    /// (a credit note) or out on an income (a refund) lowers that btw.
     ///
     /// # Errors
     ///
@@ -268,7 +269,8 @@ impl BankLine {
         let amount = Cents::new(line.cents).map_err(PostingError::from)?.magnitude().get();
         let booking = if form.btw.is_some() || form.btw_cents.is_some() {
             // NOTE: Wet OB 1968 art. 15 (voorbelasting) and art. 9 (the tariffs): Geld uit and Geld
-            // in split the amount incl. btw by tariff, so a bank line takes the same split.
+            // in split the amount incl. btw by tariff, so a bank line takes the same split. Art. 34f
+            // and 29 make a credit note or a refund lower the btw, so either result account goes.
             Booking {
                 kind: if line.cents > 0 {
                     BookingKind::In
@@ -337,7 +339,7 @@ impl BankLine {
                 files: None,
             }
         };
-        let posted = JournalEntry::post(actor, source, booking.entry(vereniging).await?).await?;
+        let posted = JournalEntry::post(actor, source, booking.entry(vereniging, Categories::Either).await?).await?;
         update!(line {
             journal_entry_id: Some(posted.id)
         })
