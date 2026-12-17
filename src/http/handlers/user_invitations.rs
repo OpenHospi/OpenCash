@@ -18,7 +18,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     match Invitation::resend(&actor, user).await {
         Ok(_) => Ok(redirect!(users::index)),
-        Err(error) if matches!(error.downcast_ref(), Some(InvitationError::Enrolled)) => invalid!(role => "enrolled"),
+        Err(error) if matches!(error.downcast_ref(), Some(InvitationError::Accepted)) => invalid!(role => "accepted"),
         Err(error) if error.downcast_ref::<TooManyAttempts>().is_some() => invalid!(role => "tooManyInvitations"),
         Err(error) => Err(error),
     }

@@ -40,3 +40,27 @@ never as silently wrong data.
 The tests use 4 connections per pool and at most 16 test threads
 (`src/testing.rs`, `scripts/dev/with-scratch-services.sh`). Most tests use
 the memory cache, so their cache pool never opens.
+
+## Who owns the schema
+
+The app connects as `opencash`, which reads and writes rows and owns
+nothing. `opencash_owner` owns the database, its tables, sequences and
+functions, and runs every migration (`database/roles.sql`, #363). Only the
+deploy step that migrates gets the owner's URL:
+
+```sh
+DB_MIGRATIONS_URL='postgres://opencash_owner:…@db/opencash?sslmode=verify-full' \
+  ./opencash migrate --database migrations --force
+```
+
+The server that serves the app, its queue workers and its scheduler never
+get `DB_MIGRATIONS_URL`; without it they have no `migrations` connection.
+`migrate` without `--database migrations` runs as `opencash` and fails on the
+first `CREATE`.
+
+A new server, as a superuser, once: run `database/roles.sql`, then
+`CREATE DATABASE opencash OWNER opencash_owner`. A server set up before #363,
+once: run the `CREATE ROLE opencash_owner …` and `GRANT opencash TO
+opencash_owner` lines of `database/roles.sql`, then
+`ALTER DATABASE opencash OWNER TO opencash_owner`, and rebuild the schema with
+`migrate:fresh --database migrations` (no release has shipped yet).

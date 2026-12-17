@@ -14,7 +14,7 @@ use laravel::db::{self, Transaction};
 const RULES: &str = "
 CREATE UNIQUE INDEX roles_one_per_user ON roles (vereniging_id, user_id) WHERE ended_at IS NULL;
 
-CREATE FUNCTION roles_ended_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION roles_ended_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION 'role % has ended and never changes', OLD.id
         USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'roles_ended_kept';
@@ -22,7 +22,7 @@ END $$;
 CREATE TRIGGER ended_kept BEFORE UPDATE ON roles
     FOR EACH ROW WHEN (OLD.ended_at IS NOT NULL) EXECUTE FUNCTION roles_ended_kept();
 
-CREATE FUNCTION roles_penningmeester_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION roles_penningmeester_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     scope text := current_setting('opencash.vereniging_id', true);
     kept boolean;

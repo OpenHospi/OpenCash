@@ -5,7 +5,8 @@ use laravel::db::{self, Transaction};
 
 // Each e-mail with an invitation link is a row; only the user's latest row opens enrolment, so
 // sending again voids the earlier link. `sent_by` is empty for the OpenCash team at the console.
-// The role the invitation offers becomes the user's when the first passkey accepts it.
+// The role the invitation offers becomes the user's when a passkey accepts it: the first one, or
+// a fresh sign-in with the one the user has; `accepted_at` makes the link single use.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("invitations", |table| {
@@ -18,6 +19,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("sent_by").nullable();
             table.text("kind").nullable();
             table.date("appointed_on").nullable();
+            table.timestamp_tz("accepted_at").nullable();
             table
                 .foreign(["vereniging_id", "user_id"])
                 .references("users", ["vereniging_id", "id"]);

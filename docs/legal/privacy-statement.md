@@ -70,7 +70,7 @@ We do not sell your data and do not use it for advertising. These companies proc
 
 | Company | For what | Where |
 |---|---|---|
-| Hetzner Online GmbH, with Hetzner Finland Oy | servers, database, keys and backups | Germany and Finland |
+| Hetzner Online GmbH, with Hetzner Finland Oy | servers, database, keys and backups | Germany |
 | Google Cloud EMEA Limited (Google Workspace) | OpenCash's e-mail | Google chooses the location, also outside the European Economic Area (EEA) |
 | Functional Software, Inc. (Sentry) | error reports and measurements, without personal data (see above) | storage in Frankfurt, Germany; Sentry is a US company |
 

@@ -10,7 +10,7 @@ use laravel::db::{self, Transaction};
 const RULES: &str = "
 -- Locking the boekjaar queues the posts of one boekjaar, so each takes the next number, and
 -- holds off its closing until they commit.
-CREATE FUNCTION journal_entry_number() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION journal_entry_number() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     boekjaar boekjaren;
 BEGIN
@@ -33,7 +33,7 @@ END $$;
 CREATE TRIGGER number BEFORE INSERT ON journal_entries
     FOR EACH ROW EXECUTE FUNCTION journal_entry_number();
 
-CREATE FUNCTION journal_line_kostenplaats() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION journal_line_kostenplaats() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF NEW.kostenplaats_id IS NULL AND EXISTS (SELECT FROM accounts
         WHERE vereniging_id = NEW.vereniging_id AND id = NEW.account_id AND rgs_code LIKE 'W%') THEN
@@ -53,7 +53,7 @@ CREATE TRIGGER kostenplaats BEFORE INSERT ON journal_lines
 -- 'Beginbalans (overname eindsaldo vorig jaar)', so each line of the opening entry carries it
 -- where RGS has one, and a reserve's verloop (BW 2:378 lid 1) starts from its own beginsaldo.
 -- The corrected lines of the opening entry carry it too; its reversal copies the original's lines.
-CREATE FUNCTION journal_line_opening() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION journal_line_opening() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     account accounts;
     opening boolean;
@@ -87,7 +87,7 @@ CREATE TRIGGER opening BEFORE INSERT ON journal_lines
 -- NOTE: RGS 3.9 (referentiegrootboekschema.nl): a level-5 mutatie code under a
 -- balans code names the kind of movement, which the verloop of BW 2:368 lid 1 and 2:378 lid 1 needs.
 -- A reversal keeps the RGS version of the line it reverses, even after the account moved on.
-CREATE FUNCTION journal_line_rgs_mutatie() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION journal_line_rgs_mutatie() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     account accounts;
     reversed text;
@@ -120,7 +120,7 @@ CREATE TRIGGER rgs_mutatie BEFORE INSERT ON journal_lines
 
 -- NOTE: PostgreSQL 18 documentation, CREATE TRIGGER: a deferred constraint trigger fires at
 -- commit, after the scope reset the vereniging, so the check reads as the row's own vereniging.
-CREATE FUNCTION journal_entry_balanced() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION journal_entry_balanced() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     entry bigint;
     scope text := current_setting('opencash.vereniging_id', true);
@@ -178,7 +178,7 @@ BEGIN ATOMIC
                    AND (account.rgs_code LIKE 'B%' OR e.booked_on >= b.starts_on)) <> 0);
 END;
 
-CREATE FUNCTION journal_posted() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION journal_posted() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION '% are posted and never change; post a correction', TG_TABLE_NAME
         USING ERRCODE = 'integrity_constraint_violation';
@@ -188,7 +188,7 @@ CREATE TRIGGER posted BEFORE DELETE OR TRUNCATE ON journal_entries
 
 -- A replacement of the data key re-encrypts the description and reason of a posted entry under
 -- the new key. Only the rekey user may (database/roles.sql), and every other column stays as posted.
-CREATE FUNCTION journal_entry_reencrypted() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION journal_entry_reencrypted() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     kept journal_entries := NEW;
 BEGIN

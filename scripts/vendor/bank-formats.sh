@@ -81,6 +81,11 @@ esac
 corpus_require curl shasum awk
 fetched="$(corpus_fetched)"
 cache_fetch "$name" "$sha"
+# The same bytes keep the date they were first fetched on, so a re-run with
+# nothing new leaves PROVENANCE.md as it is.
+if grep -qF "\`$sha\`" "docs/specs/$name/PROVENANCE.md" 2>/dev/null; then
+  fetched="$(corpus_provenance_value "docs/specs/$name/PROVENANCE.md" Fetched)"
+fi
 files="$(cache_file_list "$name")"
 
 mkdir -p "docs/specs/$name"

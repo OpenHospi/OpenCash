@@ -145,15 +145,15 @@ npm ci                       # the frontend dependencies, from package-lock.json
 cargo run -- key:generate    # writes your local environment file from .env.example, with a fresh APP_KEY
 scripts/dev/postgres-tls.sh  # a development CA and certificate in storage/certs/postgres
 # add the line it prints to postgresql.conf (`psql -U postgres -c 'SHOW config_file'`), restart PostgreSQL
-psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash CREATEDB"   # once per PostgreSQL server
+psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash_owner CREATEDB"   # once per PostgreSQL server
 bao server -dev &            # in-memory OpenBao; put its address and root token in OPENBAO_ADDR and OPENBAO_TOKEN
 bao secrets enable transit   # with BAO_ADDR and BAO_TOKEN set to the same
-cargo run -- migrate         # creates the database DATABASE_URL names, and its tables
+cargo run -- migrate --database migrations   # as opencash_owner: the database DATABASE_URL names, and its tables
 npm run dev                  # the server, a queue worker and Vite together
 ```
 
 Then open <http://127.0.0.1:8000>. With the Laravel CLI installed,
-`laravel migrate` and `laravel dev` do the same.
+`laravel migrate --database migrations` and `laravel dev` do the same.
 
 Run the checks CI runs before you open a pull request:
 

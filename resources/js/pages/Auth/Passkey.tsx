@@ -8,8 +8,19 @@ import { PasskeyCard } from '@/components/passkey-card';
 import { useMessages } from '@/lang';
 import { getPasskey, type RequestOptions } from '@/passkey';
 
-/** Asks for a passkey: of one vereniging behind its own link, or of any after the e-mail page. */
-export default function Passkey({ vereniging, options }: { vereniging: string | null; options: RequestOptions }) {
+/**
+ * Asks for a passkey: of one vereniging behind its own link, of any after the e-mail page, or of the
+ * invited account to accept an invitation, which posts to the invitation link as `action`.
+ */
+export default function Passkey({
+    vereniging,
+    options,
+    action = '/sign-in/passkey',
+}: {
+    vereniging: string | null;
+    options: RequestOptions;
+    action?: string;
+}) {
     const t = useMessages();
 
     return (
@@ -19,7 +30,7 @@ export default function Passkey({ vereniging, options }: { vereniging: string | 
                 description={vereniging ? t.passkey.vereniging(vereniging) : undefined}
                 button={t.passkey.retry}
                 cancelled={t.passkey.cancelled}
-                action="/sign-in/passkey"
+                action={action}
                 ceremony={(signal) => getPasskey(options, { signal })}
                 automatic
             />

@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, screenshot } from './session';
+import { authenticator, invite, queuedInvitation, screenshot } from './session';
 
 test('the penningmeester sees users and roles and cannot leave the vereniging without one', async ({
     page,
@@ -77,4 +77,54 @@ test('the penningmeester invites the kascommissie with the date of the ALV and s
     await page.getByRole('menuitem', { name: 'Uitnodiging opnieuw sturen' }).click();
     await sent;
     await expect(row.getByText('Uitgenodigd').filter({ visible: true })).toBeVisible();
+});
+
+test('a member with a passkey accepts a role by signing in afresh through the invitation', async ({
+    page,
+    browser,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    const { slug, link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await page.goto('/settings/users');
+
+    const inviteNoor = async (role: string) => {
+        await page.getByRole('button', { name: 'Uitnodigen' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
+        await dialog.getByLabel('Naam').fill('Noor Lid');
+        await dialog.getByLabel('E-mailadres').fill('noor@example.test');
+        await dialog.getByRole('combobox', { name: 'Rol' }).click();
+        await page.getByRole('option', { name: role }).click();
+        await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+        await expect(dialog).toBeHidden();
+        return queuedInvitation(slug);
+    };
+
+    // Noor signs up as a member without a role, in a browser of her own.
+    const noorsLink = await inviteNoor('Declaratie-indiener');
+    const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
+    await authenticator(noor, { transport: 'internal' });
+    await noor.goto(noorsLink);
+    await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await noor.getByRole('button', { name: 'Downloaden' }).click();
+    await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
+
+    // Invited into the bestuur, she signs in with the passkey she has, and holds the role.
+    const roleLink = await inviteNoor('Bestuur');
+    await noor.goto(roleLink);
+    await expect(noor).toHaveURL(/\/home$/);
+    await page.reload();
+    const row = page.getByRole('row', { name: /Noor Lid/ });
+    await expect(row.getByText('Bestuur').filter({ visible: true })).toBeVisible();
+    await expect(row.getByText('Uitgenodigd')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    // The used link opens nothing again.
+    const again = await noor.goto(roleLink);
+    expect(again?.status()).toBe(410);
 });

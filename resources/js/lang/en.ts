@@ -4,9 +4,53 @@
 import type { Messages } from './nl';
 
 const en: Messages = {
-    welcome: {
-        tagline: 'Free bookkeeping for associations.',
+    landing: {
+        home: 'OpenCash, to the home page',
+        signIn: 'Sign in',
+        signUp: 'Sign up your association',
+        soon: 'Coming soon',
         motto: 'By students, for students.',
+        lead: 'Free bookkeeping for associations with committees.',
+        features: {
+            title: 'What OpenCash does',
+            items: {
+                boekhouding: ['Double-entry bookkeeping', 'Entries in one general ledger, with the receipt attached.'],
+                kostenplaatsen: ['Cost centres', 'A cost centre per committee, with a budget per financial year.'],
+                rapporten: ['Reports', 'General ledger, trial balance, income and expenditure, and per cost centre.'],
+                btw: [
+                    'Btw overview',
+                    'The figures for your btw return. You file the return with the Belastingdienst yourself.',
+                ],
+            },
+        },
+        audience: {
+            title: 'For associations',
+            lead: 'Mainly study and student associations, in the Netherlands.',
+            yes: 'Yes',
+            no: 'No',
+            fits: ['Study associations', 'Student associations', 'Other associations, also without KvK registration'],
+            excluded: ['Stichtingen (foundations)', 'BVs and other legal forms', 'Freelancers and sole traders'],
+        },
+        privacy: {
+            title: 'Privacy and security',
+            items: {
+                encryption: ['A key of its own', 'Every association has its own key for its data.'],
+                hosting: ['In the EU', 'OpenCash runs at Hetzner, in the EU.'],
+                access: ['No one looks in', 'The OpenCash team has no access to your bookkeeping.'],
+                signIn: ['No passwords', 'You sign in with your e-mail address and a passkey.'],
+            },
+            issuer: "Sign-in through your association's own sign-in system",
+        },
+        free: {
+            title: 'Free, forever',
+            body: 'No subscription and no paid version. OpenCash runs on donations through Open Collective.',
+            donate: 'Donate',
+        },
+        openSource: {
+            title: 'Open source',
+            body: 'The code is public, under the MIT licence.',
+            github: 'View the code on GitHub',
+        },
     },
     language: {
         other: 'nl',
@@ -73,7 +117,7 @@ const en: Messages = {
         inviteKind: 'Choose board, kascommissie, treasurer-elect or no role.',
         emailTaken: 'This e-mail address belongs to someone in the vereniging already.',
         bestuurslid: 'A board member cannot be in the kascommissie.',
-        enrolled: 'They have a passkey already and sign in themselves.',
+        accepted: 'They accepted the invitation already.',
         tooManyInvitations: 'You sent many invitations. Try again later.',
         ingangsdatum: 'Choose a start date.',
         btwStatus: 'Choose liable for btw, KOR or not liable for btw.',

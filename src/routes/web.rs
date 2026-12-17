@@ -16,10 +16,10 @@ use crate::http::handlers::{
 use crate::http::middleware::throttle_sign_in;
 
 pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
     route.put("/language", language::update);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/", welcome::show);
         route.get("/sign-in", sign_in::show);
         route.post("/sign-in", sign_in::store).middleware(throttle_sign_in);
         route.get("/sign-in/passkey", passkey_sign_in::show);
@@ -27,11 +27,17 @@ pub fn routes(route: &mut Router) {
             .post("/sign-in/passkey", passkey_sign_in::store)
             .middleware(throttle_sign_in);
         route.get("/v/{slug}", vereniging_sign_in::show);
-        route
-            .get("/v/{slug}/invitations/{user}", invitations::show)
-            .middleware(ValidateSignature);
         route.post("/passkeys", passkeys::store).middleware(throttle_sign_in);
     });
+
+    // An account with a passkey may be signed in when it opens its invitation.
+    route
+        .get("/v/{slug}/invitations/{user}", invitations::show)
+        .middleware(ValidateSignature);
+    route
+        .post("/v/{slug}/invitations/{user}", invitations::update)
+        .middleware(ValidateSignature)
+        .middleware(throttle_sign_in);
 
     route.middleware(Authenticate).group(|route| {
         route.get("/home", home::show);

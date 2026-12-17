@@ -8,7 +8,7 @@ use laravel::db::{self, Transaction};
 // schedule and the exit flow remove one (docs/ARCHITECTURE.md 4.10 and 4.11). A document without
 // an entry may be linked once.
 const RULES: &str = "
-CREATE FUNCTION documents_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION documents_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
         AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages)
@@ -29,7 +29,7 @@ BEGIN
 END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON documents
     FOR EACH ROW EXECUTE FUNCTION documents_kept();
-CREATE FUNCTION documents_not_truncated() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION documents_not_truncated() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION 'documents are kept' USING ERRCODE = 'integrity_constraint_violation';
 END $$;

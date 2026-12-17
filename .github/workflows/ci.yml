@@ -154,6 +154,22 @@ jobs:
           bash scripts/gh/fields.sh --self-test
           bash scripts/gh/rel.sh --self-test
           bash scripts/gh/repo-settings.sh --self-test
+      # Every camt.053 fixture validates against the ISO 20022 XSD of its
+      # version; only the two XSDs are fetched, cached under their sha256.
+      - name: The camt.053 XSD cache key
+        id: camt-xsd
+        if: ${{ !cancelled() }}
+        run: echo "key=camt-xsd-$(bash scripts/checks/camt-fixtures.sh --key | tr -d ' ')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() }}
+        with:
+          path: .vendor-cache/camt-xsd
+          key: ${{ steps.camt-xsd.outputs.key }}
+      - name: camt.053 fixtures against their XSD
+        if: ${{ !cancelled() }}
+        run: |
+          command -v xmllint >/dev/null || sudo apt-get install -y --no-install-recommends libxml2-utils
+          bash scripts/checks/camt-fixtures.sh --fetch
       # REUSE 3.3 (reuse.software): every file states its copyright and
       # licence, so the README's REUSE badge stays true. The official image,
       # pinned by digest.
@@ -196,6 +212,14 @@ jobs:
       - name: cargo-deny
         if: ${{ !cancelled() }}
         run: cargo deny --locked check
+      # The fuzz crate is a workspace of its own (crates/opencash-bank/fuzz),
+      # linted and checked against the same deny.toml.
+      - name: clippy (fuzz crate)
+        if: ${{ !cancelled() }}
+        run: cargo clippy --manifest-path crates/opencash-bank/fuzz/Cargo.toml --all-targets --locked -- -D warnings
+      - name: cargo-deny (fuzz crate)
+        if: ${{ !cancelled() }}
+        run: cargo deny --manifest-path crates/opencash-bank/fuzz/Cargo.toml --locked check
 
   # ---- 3. Rust tests -------------------------------------------------------
   rust-test:
@@ -273,9 +297,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/postgres-tls
-      # The action's database belongs to postgres; `migrate` creates this one
-      # for opencash, which then owns its schema.
-      - name: Use a database the application owns
+      # The action's database belongs to postgres; `migrate --database
+      # migrations` creates this one for opencash_owner, which then owns its schema.
+      - name: Use a database the migration owner owns
         run: echo "DATABASE_URL=${DATABASE_URL/\/opencash\?//opencash_e2e?}" >>"$GITHUB_ENV"
       # The server unwraps each vereniging's data key through OpenBao Transit.
       - uses: ./.github/actions/openbao
