@@ -896,6 +896,7 @@ const en: Messages = {
         korWhy: 'Small business scheme: registered, but no btw return.',
         ingangsdatum: 'Start date',
         history: 'Btw status by start date',
+        fromStart: 'From the start',
         none: 'Not liable for btw',
         change: 'Record status',
         switches: 'Accounts',

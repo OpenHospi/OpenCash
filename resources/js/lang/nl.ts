@@ -876,6 +876,7 @@ const nl = {
         korWhy: 'Kleineondernemersregeling: geregistreerd, maar geen btw-aangifte.',
         ingangsdatum: 'Ingangsdatum',
         history: 'Btw-status per ingangsdatum',
+        fromStart: 'Vanaf het begin',
         none: 'Niet btw-plichtig',
         change: 'Status vastleggen',
         switches: 'Rekeningen',
