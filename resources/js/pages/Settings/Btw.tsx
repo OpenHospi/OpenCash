@@ -119,10 +119,12 @@ export default function Btw() {
                                     {(Object.keys(t.btw.statuses) as Status[]).map((key) => (
                                         <Field key={key} orientation="horizontal">
                                             <RadioGroupItem value={key} id={`btw-${key}`} />
-                                            <FieldLabel htmlFor={`btw-${key}`} className="flex-none font-normal">
-                                                {t.btw.statuses[key]}
-                                            </FieldLabel>
-                                            {key === 'kor' && <Hint text={t.btw.korWhy} />}
+                                            <div className="flex items-center gap-1">
+                                                <FieldLabel htmlFor={`btw-${key}`} className="font-normal">
+                                                    {t.btw.statuses[key]}
+                                                </FieldLabel>
+                                                {key === 'kor' && <Hint text={t.btw.korWhy} />}
+                                            </div>
                                         </Field>
                                     ))}
                                 </RadioGroup>
@@ -147,10 +149,12 @@ export default function Btw() {
                                 disabled={!canEdit}
                                 onCheckedChange={(on) => saveSwitch(key, on)}
                             />
-                            <FieldLabel htmlFor={`switch-${key}`} className="flex-none font-normal">
-                                {t.btw[key]}
-                            </FieldLabel>
-                            {key === 'vpbPlichtig' && <Hint text={t.btw.vpbWhy} />}
+                            <div className="flex items-center gap-1">
+                                <FieldLabel htmlFor={`switch-${key}`} className="font-normal">
+                                    {t.btw[key]}
+                                </FieldLabel>
+                                {key === 'vpbPlichtig' && <Hint text={t.btw.vpbWhy} />}
+                            </div>
                         </Field>
                     ))}
                 </FieldGroup>
