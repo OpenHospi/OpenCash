@@ -9,6 +9,7 @@ import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { RowActions, rowActionsCell, type RowAction, type RowDialog } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
+import { useVerenigingSections } from '@/lib/settings-sections';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
     AlertDialog,
@@ -56,6 +57,7 @@ const users = '/settings/users';
 // actions the signed-in user may take.
 export default function Users({ people, me, can, errors }: Props) {
     const t = useMessages();
+    const sections = useVerenigingSections();
     const format = useFormat();
     const options = { preserveScroll: true };
 
@@ -95,15 +97,7 @@ export default function Users({ people, me, can, errors }: Props) {
     };
 
     return (
-        <SettingsLayout
-            title={t.settings.vereniging.title}
-            sections={[
-                { href: users, label: t.settings.vereniging.sections.gebruikers },
-                { href: '/settings/kostenplaatsen', label: t.settings.vereniging.sections.kostenplaatsen },
-                { href: '/settings/btw', label: t.settings.vereniging.sections.btw },
-            ]}
-            current={users}
-        >
+        <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={users}>
             {errors.role && (
                 <Alert variant="destructive">
                     <CircleAlertIcon />

@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 
 import { DatePicker } from '@/components/DatePicker';
 import { SettingsLayout } from '@/components/settings-layout';
+import { useVerenigingSections } from '@/lib/settings-sections';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -42,7 +43,7 @@ export default function Btw({ statuses, switches, canEdit, errors }: Props) {
     const format = useFormat();
     const form = useRef<HTMLFormElement>(null);
     const [status, setStatus] = useState<Status>(statuses[0]?.status ?? 'btw_plichtig');
-    const sections = t.settings.vereniging.sections;
+    const sections = useVerenigingSections();
 
     const saveSwitch = (key: keyof Switches, on: boolean) => {
         const next = { ...switches, [key]: on };
@@ -54,15 +55,7 @@ export default function Btw({ statuses, switches, canEdit, errors }: Props) {
     };
 
     return (
-        <SettingsLayout
-            title={t.settings.vereniging.title}
-            sections={[
-                { href: '/settings/users', label: sections.gebruikers },
-                { href: '/settings/kostenplaatsen', label: sections.kostenplaatsen },
-                { href: btw, label: sections.btw },
-            ]}
-            current={btw}
-        >
+        <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={btw}>
             <section aria-labelledby="btw-status" className="flex flex-col gap-4">
                 <h3 id="btw-status" className="font-medium">
                     {t.btw.status}
