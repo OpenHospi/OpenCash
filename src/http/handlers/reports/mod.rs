@@ -26,7 +26,7 @@ pub struct ReportQuery {
 }
 
 /// The boekjaren of a vereniging, the newest first, and the one a report shows.
-struct Boekjaren {
+pub(crate) struct Boekjaren {
     all: Vec<Boekjaar>,
     shown: usize,
 }
@@ -38,7 +38,7 @@ impl Boekjaren {
     /// # Errors
     ///
     /// Returns a `404` for a boekjaar of another vereniging or a vereniging without boekjaren.
-    async fn of(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
+    pub(crate) async fn of(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
         let all = Boekjaar::query()
             .filter(Boekjaar::vereniging_id.eq(vereniging))
             .order_by(Boekjaar::starts_on.desc())
@@ -57,7 +57,7 @@ impl Boekjaren {
         Ok(Self { all, shown })
     }
 
-    fn shown(&self) -> &Boekjaar {
+    pub(crate) fn shown(&self) -> &Boekjaar {
         &self.all[self.shown]
     }
 
@@ -71,7 +71,7 @@ impl Boekjaren {
 }
 
 /// Names every kostenplaats of the vereniging as a line shows it: "210 Borrel".
-async fn kostenplaats_names(vereniging: VerenigingId) -> laravel::Result<HashMap<KostenplaatsId, String>> {
+pub(crate) async fn kostenplaats_names(vereniging: VerenigingId) -> laravel::Result<HashMap<KostenplaatsId, String>> {
     let places = Kostenplaats::query()
         .filter(Kostenplaats::vereniging_id.eq(vereniging))
         .get()

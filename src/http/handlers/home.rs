@@ -1,16 +1,115 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use std::collections::HashMap;
+
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::models::{Concept, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging};
+use crate::http::handlers::reports::{Boekjaren, kostenplaats_names};
+use crate::models::report;
+use crate::models::{
+    Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging,
+};
 
-/// Shows the home page of the signed-in user, in the frame of the app.
+/// How many of the last entries the overview lists.
+const LATEST: i64 = 5;
+
+/// Shows the overview of the signed-in user. Whoever reads the books gets the figures of the
+/// boekjaar that holds today, the commissies, the last entries and, when they book, their work
+/// waiting; a member without a role gets none of the books.
 #[laravel::auth::page(home)]
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    Ok(inertia::render("Home", props! { shell => shell(&user).await? }))
+    let ledger = if user.can(LedgerPolicy::view, ()).await? {
+        Some(ledger(&user).await?)
+    } else {
+        None
+    };
+
+    Ok(inertia::render("Home", props! { shell => shell(&user).await?, ledger }))
+}
+
+/// The figures, the commissies, the last entries and the work waiting, all computed here.
+async fn ledger(user: &User) -> laravel::Result<Value> {
+    let vereniging = user.vereniging_id;
+    let boekjaren = Boekjaren::of(vereniging, None).await?;
+    let boekjaar = boekjaren.shown();
+    let result = report::result(boekjaar).await?;
+    let can_book = user.can(LedgerPolicy::book, ()).await?;
+    let mut todo = Vec::new();
+    if can_book {
+        let concepten = Concept::count_of(user).await?;
+        if concepten > 0 {
+            todo.push(json!({ "href": "/boekingen/concepten", "kind": "concepten", "count": concepten }));
+        }
+    }
+
+    let saldi: HashMap<_, _> = report::kostenplaats_saldi(boekjaar)
+        .await?
+        .into_iter()
+        .map(|saldo| (saldo.kostenplaats_id, saldo))
+        .collect();
+    let places = Kostenplaats::query()
+        .filter(Kostenplaats::vereniging_id.eq(vereniging) & Kostenplaats::is_commissie.eq(true))
+        .order_by(Kostenplaats::number)
+        .get()
+        .await?;
+    let mut commissies = Vec::with_capacity(places.len());
+    for place in places {
+        let saldo = saldi.get(&place.id);
+        if !place.active && saldo.is_none() {
+            continue;
+        }
+        commissies.push(json!({
+            "id": place.id,
+            "number": format!("{:03}", place.number),
+            "name": place.decrypt_name().await?,
+            "href": format!("/rapporten/kostenplaatsen/{}?boekjaar={}", place.id, boekjaar.id),
+            "baten": saldo.map_or(0, |saldo| saldo.baten),
+            "lasten": saldo.map_or(0, |saldo| saldo.lasten),
+            "saldo": saldo.map_or(0, |saldo| saldo.saldo),
+        }));
+    }
+
+    let latest = report::latest_entries(boekjaar, LATEST).await?;
+    let ids: Vec<JournalEntryId> = latest.iter().map(|entry| entry.journal_entry_id).collect();
+    let found = JournalEntry::query()
+        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.is_in(&ids))
+        .get()
+        .await?;
+    let mut descriptions = HashMap::with_capacity(found.len());
+    for entry in &found {
+        descriptions.insert(entry.id, entry.decrypt_description().await?);
+    }
+    let names = kostenplaats_names(vereniging).await?;
+    let entries = latest
+        .iter()
+        .map(|entry| {
+            Ok(json!({
+                "id": entry.journal_entry_id,
+                "number": boekjaar.entry_number(entry.number),
+                "date": entry.booked_on,
+                "description": descriptions.get(&entry.journal_entry_id).or_abort(500)?,
+                "kostenplaats": entry.kostenplaats_id.and_then(|id| names.get(&id)),
+                "cents": entry.cents,
+            }))
+        })
+        .collect::<laravel::Result<Vec<_>>>()?;
+
+    Ok(json!({
+        "boekjaar": boekjaar.label(),
+        "canBook": can_book,
+        "figures": {
+            "money": report::money(boekjaar).await?,
+            "result": result.saldo,
+            "lasten": result.lasten,
+        },
+        "todo": todo,
+        "commissies": commissies,
+        "entries": entries,
+    }))
 }
 
 /// Describes the frame of the app for `user`: the vereniging, the user and the pages they may open.

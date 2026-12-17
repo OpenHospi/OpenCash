@@ -20,6 +20,7 @@ mod language;
 mod log;
 mod mail;
 mod mailables;
+mod overview;
 mod passkeys;
 mod reports;
 mod rgs_mutatie;
