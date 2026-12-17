@@ -65,6 +65,8 @@ pub struct Passkey {
     /// The SHA-256 of the credential id.
     pub credential: Vec<u8>,
     pub passkey: Vec<u8>,
+    /// The name the user gave the passkey.
+    pub name: Vec<u8>,
     #[default]
     pub created_at: Timestamp,
     pub used_at: Option<Timestamp>,
@@ -111,6 +113,7 @@ impl Passkey {
         user: &User,
         answer: &RegisterPublicKeyCredential,
         state: &PasskeyRegistration,
+        name: &str,
     ) -> laravel::Result<Vec<String>> {
         let credential = webauthn
             .finish_passkey_registration(answer, state)
@@ -118,7 +121,7 @@ impl Passkey {
         // The lock makes a second enrolment through the same link wait, and then refuses it.
         lock(user).await?;
         Self::refuse_a_second(user).await?;
-        Self::store(user, &credential).await?;
+        Self::store(user, &credential, name).await?;
 
         let random = SystemRandom::new();
         let mut codes = Vec::with_capacity(RECOVERY_CODES);
@@ -150,12 +153,41 @@ impl Passkey {
             .await?;
         let mut passkeys = Vec::with_capacity(rows.len());
         for row in rows {
-            let opened = encryption::decrypt(user.vereniging_id, &record(row.id), &row.passkey).await?;
+            let opened = encryption::decrypt(user.vereniging_id, &record(row.id, "passkey"), &row.passkey).await?;
             let credential = serde_json::from_slice(&opened)?;
             passkeys.push((row, credential));
         }
 
         Ok(passkeys)
+    }
+
+    /// Decrypts the name the user gave the passkey.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](crate::encryption::KeyError) when the name does not decrypt for this
+    /// passkey.
+    pub async fn label(&self) -> laravel::Result<String> {
+        let opened = encryption::decrypt(self.vereniging_id, &record(self.id, "name"), &self.name).await?;
+
+        String::from_utf8(opened).map_err(|_| crate::encryption::KeyError::Undecryptable.into())
+    }
+
+    /// Gives a passkey of a signed-in user another name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a passkey that is not the user's, and the database's error.
+    pub async fn rename(user: &User, id: i64, name: &str) -> laravel::Result<()> {
+        let mut row = Self::query()
+            .filter(Self::vereniging_id.eq(user.vereniging_id))
+            .filter(Self::user_id.eq(user.id))
+            .filter(Self::id.eq(id))
+            .first_or_fail()
+            .await?;
+        let name = encryption::encrypt(user.vereniging_id, &record(row.id, "name"), name.as_bytes()).await?;
+
+        update!(row { name }).await.map(drop)
     }
 
     /// Starts adding another passkey for a signed-in user. The options list the user's passkeys, so
@@ -185,13 +217,14 @@ impl Passkey {
         user: &User,
         answer: &RegisterPublicKeyCredential,
         state: &PasskeyRegistration,
+        name: &str,
     ) -> laravel::Result<i64> {
         let credential = webauthn
             .finish_passkey_registration(answer, state)
             .map_err(|_| PasskeyError::Refused)?;
         lock(user).await?;
 
-        let id = Self::store(user, &credential).await.map_err(|error| {
+        let id = Self::store(user, &credential, name).await.map_err(|error| {
             if db::is_unique_violation(&error) {
                 PasskeyError::Refused.into()
             } else {
@@ -351,7 +384,7 @@ impl Passkey {
                     .first()
                     .await?
                     .ok_or(PasskeyError::Refused)?;
-                let opened = encryption::decrypt(vereniging, &record(row.id), &row.passkey).await?;
+                let opened = encryption::decrypt(vereniging, &record(row.id, "passkey"), &row.passkey).await?;
                 let credential: Credential = serde_json::from_slice(&opened)?;
                 let result = webauthn
                     .finish_discoverable_authentication_v2(answer, state, &credential)
@@ -379,7 +412,7 @@ impl Passkey {
             .first()
             .await?
             .ok_or(PasskeyError::Refused)?;
-        let opened = encryption::decrypt(vereniging, &record(row.id), &row.passkey).await?;
+        let opened = encryption::decrypt(vereniging, &record(row.id, "passkey"), &row.passkey).await?;
         let mut credential: Credential = serde_json::from_slice(&opened)?;
         let stored = WebauthnCredential::from(credential.clone()).counter;
         if (result.counter() != 0 || stored != 0) && result.counter() <= stored {
@@ -387,7 +420,12 @@ impl Passkey {
         }
         let used_at = Some(laravel::now().timestamp());
         if credential.update_credential(result) == Some(true) {
-            let passkey = encryption::encrypt(vereniging, &record(row.id), &serde_json::to_vec(&credential)?).await?;
+            let passkey = encryption::encrypt(
+                vereniging,
+                &record(row.id, "passkey"),
+                &serde_json::to_vec(&credential)?,
+            )
+            .await?;
             update!(row { passkey, used_at }).await?;
         } else {
             update!(row { used_at }).await?;
@@ -396,16 +434,24 @@ impl Passkey {
         Ok(())
     }
 
-    /// Stores a verified credential of a user, encrypted, and records it in the audit log.
-    async fn store(user: &User, credential: &Credential) -> laravel::Result<i64> {
+    /// Stores a verified credential of a user with its name, both encrypted, and records it in the
+    /// audit log.
+    async fn store(user: &User, credential: &Credential, name: &str) -> laravel::Result<i64> {
         let id = db::query!("SELECT nextval('passkeys_id_seq')")
             .scalar::<i64>()
             .await?
             .or_abort(500)?;
-        let passkey = encryption::encrypt(user.vereniging_id, &record(id), &serde_json::to_vec(credential)?).await?;
+        let passkey = encryption::encrypt(
+            user.vereniging_id,
+            &record(id, "passkey"),
+            &serde_json::to_vec(credential)?,
+        )
+        .await?;
+        let name = encryption::encrypt(user.vereniging_id, &record(id, "name"), name.as_bytes()).await?;
         let hash = credential_hash(credential.cred_id());
         db::query!(
-            "INSERT INTO passkeys (id, user_id, credential, passkey) VALUES ({id}, {user.id}, {hash}, {passkey})"
+            "INSERT INTO passkeys (id, user_id, credential, passkey, name)
+             VALUES ({id}, {user.id}, {hash}, {passkey}, {name})"
         )
         .insert()
         .await?;
@@ -584,6 +630,7 @@ fn credential_hash(credential_id: &[u8]) -> Vec<u8> {
     digest(&SHA256, credential_id).as_ref().to_vec()
 }
 
-fn record(id: i64) -> String {
-    format!("passkeys/{id}/passkey")
+/// Names a column of a passkey row as the associated data of its ciphertext.
+fn record(id: i64, column: &str) -> String {
+    format!("passkeys/{id}/{column}")
 }

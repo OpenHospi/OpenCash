@@ -1,32 +1,26 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use std::collections::HashMap;
-
 use app::encryption;
 use app::models::{
-    Account, AccountChange, AccountId, AuditAction, AuditRecord, Boekjaar, Grant, JournalEntry, JournalEntryId,
-    JournalLine, Kostenplaats, Length, NewEntry, NewLine, PostingError, Role, RoleKind, User, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Boekjaar, Grant, JournalEntry, JournalEntryId, JournalLine,
+    Kostenplaats, Length, NewEntry, NewLine, PostingError, Role, RoleKind, User, VerenigingId,
 };
 use laravel::db;
 use laravel::model::create;
 use laravel::task;
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
-use laravel::validation::Sometimes;
 use opencash_money::{Amount, Side, Signed};
-use proptest::prelude::*;
-use proptest::strategy::ValueTree;
-use proptest::test_runner::TestRunner;
 
 use super::database::{check_now, with_own_database};
 use super::verenigingen::{assert_forbidden, member, vereniging};
 
 /// A day in the first boekjaar, which runs from 2026-09-01 to 2027-08-31.
-const ON: Date = date(2026, 10, 1);
-const SOURCE: &str = "journal-test";
+pub(crate) const ON: Date = date(2026, 10, 1);
+pub(crate) const SOURCE: &str = "journal-test";
 
-fn line(account: AccountId, side: Side, cents: i64) -> NewLine {
+pub(crate) fn line(account: AccountId, side: Side, cents: i64) -> NewLine {
     NewLine {
         account,
         booking: Signed::new(side, Amount::new(cents).expect("a positive amount")),
@@ -37,7 +31,7 @@ fn line(account: AccountId, side: Side, cents: i64) -> NewLine {
     }
 }
 
-async fn account(number: &str) -> laravel::Result<AccountId> {
+pub(crate) async fn account(number: &str) -> laravel::Result<AccountId> {
     Ok(Account::query()
         .filter(Account::number.eq(number))
         .first_or_fail()
@@ -46,7 +40,7 @@ async fn account(number: &str) -> laravel::Result<AccountId> {
 }
 
 /// Pays `cents` of zaalhuur (4000, a result account) from the kas (1000).
-async fn zaalhuur(on: Date, cents: i64) -> laravel::Result<NewEntry> {
+pub(crate) async fn zaalhuur(on: Date, cents: i64) -> laravel::Result<NewEntry> {
     let lines = vec![
         line(account("4000").await?, Side::Debit, cents),
         line(account("1000").await?, Side::Credit, cents),
@@ -719,231 +713,4 @@ async fn posting_and_reversing_write_an_audit_record_with_their_source(app: Appl
         .assert_successful();
 
     Ok(())
-}
-
-/// Random entries: lines on four accounts, and whether to add the line that balances them.
-fn random_lines() -> impl Strategy<Value = (Vec<(usize, i64)>, usize, bool)> {
-    let cents = prop_oneof![-1_000_000_000_i64..=-1, 1..=1_000_000_000_i64];
-
-    (
-        prop::collection::vec((0..4_usize, cents), 1..6),
-        0..4_usize,
-        any::<bool>(),
-    )
-}
-
-/// Turns random lines into lines of `accounts`, with the balancing line when `balance` asks.
-fn new_lines(accounts: &[AccountId; 4], (lines, last, balance): &(Vec<(usize, i64)>, usize, bool)) -> Vec<NewLine> {
-    let mut lines = lines.clone();
-    let total: i64 = lines.iter().map(|(_, cents)| cents).sum();
-    if *balance && total != 0 {
-        lines.push((*last, -total));
-    }
-    lines
-        .into_iter()
-        .map(|(at, cents)| {
-            let side = if cents > 0 { Side::Debit } else { Side::Credit };
-            line(accounts[at], side, cents.abs())
-        })
-        .collect()
-}
-
-proptest! {
-    #[test]
-    fn an_entry_is_accepted_exactly_when_it_balances(lines in random_lines()) {
-        let accounts = ["1", "2", "3", "4"].map(|id| id.parse().expect("an id"));
-        let lines = new_lines(&accounts, &lines);
-        let total: i64 = lines.iter().map(|l| l.booking.cents().get()).sum();
-
-        prop_assert_eq!(NewEntry::new(ON, "x".to_owned(), lines).is_ok(), total == 0);
-    }
-}
-
-/// Posts random entries and reads the trial balance back from the database.
-#[laravel::test]
-async fn the_trial_balance_always_sums_to_zero(app: Application) -> laravel::Result<()> {
-    let (a, pen) = vereniging(&app, "A").await?;
-    let mut runner = TestRunner::default();
-
-    a.scope(async || {
-        let accounts = [
-            account("1000").await?,
-            account("1100").await?,
-            account("4000").await?,
-            account("4010").await?,
-        ];
-        let mut expected = HashMap::<AccountId, i64>::new();
-        for _ in 0..32 {
-            let sample = random_lines().new_tree(&mut runner).expect("a sample").current();
-            let lines = new_lines(&accounts, &sample);
-            let Ok(entry) = NewEntry::new(ON, "Willekeurig".to_owned(), lines.clone()) else {
-                assert!(!sample.2, "a balanced entry is accepted");
-                continue;
-            };
-            JournalEntry::post(&pen, SOURCE, entry).await?;
-            for l in &lines {
-                *expected.entry(l.account).or_default() += l.booking.cents().get();
-            }
-        }
-        check_now().await?;
-
-        let trial = db::query!("SELECT account_id, sum(amount)::bigint FROM journal_lines GROUP BY account_id")
-            .select_as::<(AccountId, i64)>()
-            .await?;
-        let trial: HashMap<_, _> = trial.into_iter().filter(|(_, total)| *total != 0).collect();
-        expected.retain(|_, total| *total != 0);
-        assert_eq!(trial, expected);
-        assert_eq!(trial.values().sum::<i64>(), 0);
-
-        Ok(())
-    })
-    .await
-}
-
-/// Changes the account numbered `number` as the penningmeester.
-async fn change_account(pen: &User, number: &str, change: AccountChange) -> laravel::Result<()> {
-    let mut account = Account::query()
-        .filter(Account::number.eq(number))
-        .first_or_fail()
-        .await?;
-    Account::change(pen, &mut account, change).await
-}
-
-fn disable() -> AccountChange {
-    AccountChange {
-        enabled: Sometimes::Present(false),
-        ..AccountChange::default()
-    }
-}
-
-fn move_to(rgs_code: &str) -> AccountChange {
-    AccountChange {
-        rgs_code: Sometimes::Present(rgs_code.to_owned()),
-        ..AccountChange::default()
-    }
-}
-
-fn refused_with(result: laravel::Result<()>, message: &str) {
-    let error = result.unwrap_err().to_string();
-    assert!(error.contains(message), "{error}");
-}
-
-// NOTE: BW 2:10 lid 1 and AWR art. 52 lid 1: postings stay readable on their account.
-#[laravel::test]
-async fn an_account_with_postings_is_never_deleted(app: Application) -> laravel::Result<()> {
-    let (a, pen) = vereniging(&app, "A").await?;
-    a.scope(async || JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await)
-        .await?;
-
-    let deleted = a
-        .scope(async || Account::query().filter(Account::number.eq("4000")).delete().await)
-        .await
-        .map(drop);
-    refused_with(deleted, "has postings and is never deleted");
-    let kept = a
-        .scope(async || Account::query().filter(Account::number.eq("4000")).exists().await)
-        .await?;
-    assert!(kept);
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn an_account_with_postings_keeps_its_side(app: Application) -> laravel::Result<()> {
-    let (a, pen) = vereniging(&app, "A").await?;
-    a.scope(async || {
-        // Without postings the penningmeester moves an account freely.
-        change_account(&pen, "4010", move_to("BLimKasKas")).await?;
-        change_account(&pen, "4010", move_to("WBedKanDru")).await?;
-        JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
-    })
-    .await?;
-
-    for (number, rgs_code, side) in [("4000", "BLimKasKas", "W"), ("1000", "WBedKanDru", "B")] {
-        let moved = a
-            .scope(async || change_account(&pen, number, move_to(rgs_code)).await)
-            .await;
-        refused_with(moved, &format!("has postings and stays on the {side} side"));
-    }
-    a.scope(async || change_account(&pen, "4000", move_to("WBedKanDru")).await)
-        .await
-}
-
-// NOTE: no specification governs this: our own design. A merge is a transfer entry, so the
-// postings stay on the account they were made on.
-#[laravel::test]
-async fn an_account_is_disabled_only_without_a_balance_in_an_open_boekjaar(app: Application) -> laravel::Result<()> {
-    let (a, pen) = vereniging(&app, "A").await?;
-    a.scope(async || JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await)
-        .await?;
-    let disabled = a.scope(async || change_account(&pen, "4000", disable()).await).await;
-    refused_with(disabled, "has a balance in an open boekjaar");
-
-    a.scope(async || {
-        // Merging 4000 into 4010: one entry moves the balance, then 4000 is disabled.
-        let merge = NewEntry::new(
-            ON,
-            "Samenvoegen 4000 in 4010".to_owned(),
-            vec![
-                line(account("4010").await?, Side::Debit, 1_000),
-                line(account("4000").await?, Side::Credit, 1_000),
-            ],
-        )?;
-        JournalEntry::post(&pen, SOURCE, merge).await?;
-        change_account(&pen, "4000", disable()).await?;
-        assert_eq!(lines_of_account("4000").await?, 2, "the postings stay on 4000");
-
-        let first = Boekjaar::query().first_or_fail().await?.id;
-        Boekjaar::open_next(&pen, Length::TwelveMonths).await?;
-        Boekjaar::close(&pen, first).await
-    })
-    .await?;
-
-    // A balans account carries its balance into the next boekjaar; a result account does not.
-    let disabled = a.scope(async || change_account(&pen, "1000", disable()).await).await;
-    refused_with(disabled, "has a balance in an open boekjaar");
-    a.scope(async || change_account(&pen, "4010", disable()).await).await
-}
-
-async fn lines_of_account(number: &str) -> laravel::Result<u64> {
-    let account = account(number).await?;
-    JournalLine::query()
-        .filter(JournalLine::account_id.eq(account))
-        .count()
-        .await
-}
-
-// NOTE: BW 2:374 lid 1, second sentence: a voorziening may spread the costs of groot onderhoud
-// over the boekjaren before it; 0600 and 4710 are off by default and one change turns them on.
-#[laravel::test]
-async fn the_voorziening_groot_onderhoud_can_be_enabled(app: Application) -> laravel::Result<()> {
-    let (a, pen) = vereniging(&app, "A").await?;
-
-    a.scope(async || {
-        let enable = || AccountChange {
-            enabled: Sometimes::Present(true),
-            ..AccountChange::default()
-        };
-        for number in ["0600", "4710"] {
-            let account = Account::query()
-                .filter(Account::number.eq(number))
-                .first_or_fail()
-                .await?;
-            assert!(!account.enabled, "{number} starts off");
-            change_account(&pen, number, enable()).await?;
-        }
-        let dotatie = NewEntry::new(
-            ON,
-            "Dotatie groot onderhoud".to_owned(),
-            vec![
-                line(account("4710").await?, Side::Debit, 50_000),
-                line(account("0600").await?, Side::Credit, 50_000),
-            ],
-        )?;
-        JournalEntry::post(&pen, SOURCE, dotatie).await?;
-        assert_eq!(lines_of_account("0600").await?, 1);
-
-        Ok(())
-    })
-    .await
 }

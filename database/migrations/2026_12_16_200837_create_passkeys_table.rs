@@ -16,6 +16,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("user_id");
             table.binary("credential").unique();
             table.binary("passkey");
+            table.binary("name");
             table.timestamp_tz("created_at").use_current();
             table.timestamp_tz("used_at").nullable();
             table
@@ -26,6 +27,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "passkeys_passkey_check",
                 db::raw!("length(passkey) >= 29 AND get_byte(passkey, 0) = 1"),
+            );
+            table.check(
+                "passkeys_name_check",
+                db::raw!("length(name) >= 29 AND get_byte(name, 0) = 1"),
             );
         })
         .await?;

@@ -9,6 +9,7 @@ import { FormDialog } from '@/components/form-dialog';
 import { NumberedSelect } from '@/components/numbered-select';
 import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
+import { useVerenigingSections } from '@/lib/settings-sections';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -88,19 +89,14 @@ export default function Kostenplaatsen({
     const t = useMessages();
     const k = t.kostenplaatsen;
     const { errors } = usePage().props;
+    const sections = useVerenigingSections(canViewUsers);
     const [shown, setShown] = useState<Shown>('all');
     const shownItems = (Object.keys(k.shown) as Shown[]).map((value) => ({ value, label: k.shown[value] }));
 
     return (
         <SettingsLayout
             title={t.settings.vereniging.title}
-            sections={[
-                ...(canViewUsers
-                    ? [{ href: '/settings/users', label: t.settings.vereniging.sections.gebruikers }]
-                    : []),
-                { href: SETTINGS, label: t.settings.vereniging.sections.kostenplaatsen },
-                ...(canViewUsers ? [{ href: '/settings/btw', label: t.settings.vereniging.sections.btw }] : []),
-            ]}
+            sections={sections}
             current={SETTINGS}
             action={canBook && <AddKostenplaats groups={groups} next={next} />}
         >

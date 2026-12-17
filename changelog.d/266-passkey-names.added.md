@@ -1,0 +1,1 @@
+- Every passkey has a name. Adding one proposes a name from your device ("iPhone", "Mac", "Windows") that you can change, and "Naam wijzigen" in the ⋯ menu renames it.
