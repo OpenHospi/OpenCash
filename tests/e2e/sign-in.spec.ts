@@ -241,7 +241,13 @@ test('a user adds a second passkey and removes the first after signing in afresh
         };
     });
     await page.getByRole('button', { name: 'Passkey toevoegen' }).click();
+    const naming = page.getByRole('dialog');
+    await expect(naming.getByLabel('Naam')).not.toHaveValue('');
+    await expectNoAxeViolations(page);
+    await naming.getByLabel('Naam').fill('Telefoon');
+    await naming.getByRole('button', { name: 'Verder' }).click();
     await expect(passkeys).toHaveCount(2);
+    await expect(passkeys.nth(1)).toContainText('Telefoon');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '6-passkeys-toegevoegd');
 
@@ -249,6 +255,12 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await page.getByRole('button', { name: 'Andere sessies beëindigen' }).click();
     await expect(page.getByRole('button', { name: 'Andere sessies beëindigen' })).toBeHidden();
     await expect(passkeys).toHaveCount(2);
+
+    await passkeys.nth(1).getByRole('button').click();
+    await page.getByRole('menuitem', { name: 'Naam wijzigen' }).click();
+    await page.getByRole('dialog').getByLabel('Naam').fill('Mijn telefoon');
+    await page.getByRole('dialog').getByRole('button', { name: 'Opslaan' }).click();
+    await expect(passkeys.nth(1)).toContainText('Mijn telefoon');
 
     await passkeys.first().getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Verwijderen' }).click();

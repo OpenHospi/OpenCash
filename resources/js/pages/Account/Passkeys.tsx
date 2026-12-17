@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, usePage } from '@inertiajs/react';
-import { CloudIcon, InfoIcon, KeyRoundIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { router, useForm, usePage } from '@inertiajs/react';
+import { CloudIcon, InfoIcon, KeyRoundIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
+import { FormDialog } from '@/components/form-dialog';
 import { RowActions, type RowDialog } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -20,6 +21,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -27,6 +30,7 @@ import { createPasskey, getPasskey, type PasskeyAnswer, passkeysSupported } from
 
 interface Passkey {
     id: number;
+    name: string;
     created: string;
     used: string | null;
     backedUp: boolean;
@@ -36,13 +40,15 @@ interface Props {
     passkeys: Passkey[];
     confirm: { publicKey: PublicKeyCredentialRequestOptionsJSON } | null;
     add: { publicKey: PublicKeyCredentialCreationOptionsJSON };
+    /** The name proposed from the platform the browser reports. */
+    proposedName: string;
 }
 
 /**
  * The user's own passkeys. Adding or removing one asks for a fresh sign-in with a passkey the user
  * holds first (ASVS 5.0 7.5.1); the server checks both answers in one request.
  */
-export default function Passkeys({ passkeys, confirm, add }: Props) {
+export default function Passkeys({ passkeys, confirm, add, proposedName }: Props) {
     const t = useMessages();
     const m = t.myAccount;
     const { date } = useFormat();
@@ -57,8 +63,8 @@ export default function Passkeys({ passkeys, confirm, add }: Props) {
         ? t.passkey.unsupported
         : cancelled
           ? m.cancelled
-          : errors.credential
-            ? validationMessage(t, errors.credential)
+          : errors.credential || errors.name
+            ? validationMessage(t, errors.credential ?? errors.name)
             : null;
 
     /** Runs the ceremonies, then sends their answers; a cancelled prompt changes nothing. */
@@ -82,9 +88,9 @@ export default function Passkeys({ passkeys, confirm, add }: Props) {
         return ceremony(await getPasskey(confirm));
     };
 
-    const addPasskey = () =>
+    const addPasskey = (name: string) =>
         change(
-            confirmed(async (confirmation) => ({ confirmation, credential: await createPasskey(add) })),
+            confirmed(async (confirmation) => ({ confirmation, credential: await createPasskey(add), name })),
             (payload) => router.post(href, payload, { preserveScroll: true, onFinish: () => setBusy(false) }),
         );
 
@@ -99,12 +105,7 @@ export default function Passkeys({ passkeys, confirm, add }: Props) {
             title={t.settings.myAccount.title}
             sections={[{ href, label: t.settings.myAccount.sections.passkeys }]}
             current={href}
-            action={
-                <Button onClick={addPasskey} disabled={busy || !supported}>
-                    <PlusIcon data-icon="inline-start" />
-                    {m.addPasskey}
-                </Button>
-            }
+            action={<AddDialog proposedName={proposedName} disabled={busy || !supported} onAdd={addPasskey} />}
         >
             <div aria-live="polite">
                 {message && (
@@ -133,7 +134,7 @@ export default function Passkeys({ passkeys, confirm, add }: Props) {
                         <ItemMedia variant="icon">{passkey.backedUp ? <CloudIcon /> : <KeyRoundIcon />}</ItemMedia>
                         <ItemContent>
                             <ItemTitle>
-                                {m.passkeyName}
+                                {passkey.name}
                                 <Tooltip>
                                     <TooltipTrigger
                                         render={<Badge variant="outline" className="font-normal" tabIndex={0} />}
@@ -151,8 +152,15 @@ export default function Passkeys({ passkeys, confirm, add }: Props) {
                         </ItemContent>
                         <ItemActions>
                             <RowActions
-                                name={`${m.passkeyName} ${date(passkey.created)}`}
+                                name={passkey.name}
                                 actions={[
+                                    {
+                                        label: m.renamePasskey,
+                                        icon: PencilIcon,
+                                        dialog: (dialog) => (
+                                            <RenameDialog {...dialog} id={passkey.id} initial={passkey.name} />
+                                        ),
+                                    },
                                     {
                                         label: t.common.remove,
                                         icon: Trash2Icon,
@@ -169,6 +177,91 @@ export default function Passkeys({ passkeys, confirm, add }: Props) {
                 ))}
             </ItemGroup>
         </SettingsLayout>
+    );
+}
+
+/** Asks the name of a new passkey, proposed from the device, before the ceremonies start. */
+function AddDialog({
+    proposedName,
+    disabled,
+    onAdd,
+}: {
+    proposedName: string;
+    disabled: boolean;
+    onAdd: (name: string) => void;
+}) {
+    const t = useMessages();
+    const m = t.myAccount;
+    const [open, setOpen] = useState(false);
+    const [name, setName] = useState(proposedName);
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (next) {
+                    setName(proposedName);
+                }
+            }}
+            trigger={
+                <Button disabled={disabled}>
+                    <PlusIcon data-icon="inline-start" />
+                    {m.addPasskey}
+                </Button>
+            }
+            title={m.addPasskey}
+            submit={m.next}
+            onSubmit={() => {
+                setOpen(false);
+                onAdd(name.trim());
+            }}
+        >
+            <Field>
+                <FieldLabel htmlFor="new-passkey-name">{t.common.name}</FieldLabel>
+                <Input
+                    id="new-passkey-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    maxLength={100}
+                    required
+                />
+            </Field>
+        </FormDialog>
+    );
+}
+
+/** Gives a passkey another name; a name is a label, so it asks no fresh sign-in. */
+function RenameDialog({ id, initial, ...dialog }: RowDialog & { id: number; initial: string }) {
+    const t = useMessages();
+    const form = useForm({ name: initial });
+    const field = `passkey-${id}-name`;
+
+    return (
+        <FormDialog
+            {...dialog}
+            title={t.myAccount.renamePasskey}
+            submit={t.common.save}
+            onSubmit={() =>
+                form.put(`/account/passkeys/${id}`, {
+                    preserveScroll: true,
+                    onSuccess: () => dialog.onOpenChange(false),
+                })
+            }
+        >
+            <Field data-invalid={form.errors.name ? true : undefined}>
+                <FieldLabel htmlFor={field}>{t.common.name}</FieldLabel>
+                <Input
+                    id={field}
+                    value={form.data.name}
+                    onChange={(event) => form.setData('name', event.target.value)}
+                    maxLength={100}
+                    required
+                    aria-invalid={form.errors.name ? true : undefined}
+                />
+                <FieldError>{form.errors.name && validationMessage(t, form.errors.name)}</FieldError>
+            </Field>
+        </FormDialog>
     );
 }
 
