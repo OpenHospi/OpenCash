@@ -7,6 +7,8 @@ import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
 import { screenshot, signInAsPenningmeester } from './session';
 
+test.use({ viewport: { width: 1440, height: 900 } });
+
 /** A synthetic Dutch IBAN with the non-existent bank code TEST and valid check digits. */
 function iban(number: number) {
     const bban = `TEST${String(number).padStart(10, '0')}`;
