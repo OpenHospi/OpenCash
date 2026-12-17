@@ -53,5 +53,19 @@
         "valid": "Valid for :minutes minutes.",
         "ignore": "Did not ask for it? Someone knows your e-mail address and a recovery code. Contact the board right away.",
         "why": "You get this e-mail because someone with your e-mail address and one of your recovery codes wants to recover your account."
+    },
+    "passkey_reset_proposed": {
+        "subject": "Proposal to reset the passkeys of :name",
+        "title": "Reset proposed",
+        "body": "A board member proposes to revoke every passkey of :name at :vereniging. Once a second board member confirms, every session of :name ends and a new invitation follows.",
+        "unexpected": "Not expected? Contact the board right away.",
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+    },
+    "passkey_reset": {
+        "subject": "The passkeys of :name were reset",
+        "title": "Passkeys reset",
+        "body": "Every passkey of :name at :vereniging was revoked and every session ended. :name gets a new invitation to create a passkey; the role stays.",
+        "unexpected": "Not expected? Contact the board right away.",
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
     }
 }

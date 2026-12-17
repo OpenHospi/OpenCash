@@ -12,7 +12,7 @@ use crate::http::handlers::{
     bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights, btw_statuses, budget_warning,
     buffer_floor, concepts, corrections, current_session, document_details, document_files, document_pages, documents,
     entry_documents, fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language,
-    other_sessions, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
+    other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
     roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
     vereniging_sign_in,
 };
@@ -122,6 +122,8 @@ pub fn routes(route: &mut Router) {
             penningmeester_proposals::store,
         );
         route.post("/settings/users/{user}/penningmeester", penningmeesters::store);
+        route.post("/settings/users/{user}/passkey-reset", passkey_resets::store);
+        route.put("/settings/users/{user}/passkey-reset", passkey_resets::update);
         route.get("/rapporten/grootboek", reports::grootboek::index);
         route.get("/rapporten/grootboek/{account}", reports::grootboek::show);
         route.get("/rapporten/saldibalans", reports::saldibalans::show);
