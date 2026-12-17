@@ -12,6 +12,7 @@ use laravel::db::{self, DatabaseError, DatabaseManager};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
+use laravel::validation::invalid;
 
 use super::database::with_own_database;
 
@@ -784,4 +785,49 @@ async fn a_second_bestuurslid_confirms_a_new_penningmeester(app: Application) ->
         Ok(())
     })
     .await
+}
+
+/// Writes a kostenplaats in the request's vereniging, then refuses the input.
+async fn write_then_refuse() -> laravel::Result<&'static str> {
+    let vereniging = db::query!("SELECT current_vereniging()")
+        .scalar::<VerenigingId>()
+        .await?
+        .or_abort(500)?;
+    Kostenplaats::add(vereniging, 990, "Half").await?;
+    invalid!(name => "required");
+}
+
+fn with_refusing_route() -> Application {
+    app::testing::configure()
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.post("/test/write-then-refuse", write_then_refuse);
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = with_refusing_route)]
+async fn a_validation_redirect_rolls_the_request_back(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let now = laravel::now().timestamp();
+    let signed_in = app::http::middleware::SignedIn {
+        vereniging: a,
+        at: now,
+        seen: now,
+    };
+
+    app.post("/test/write-then-refuse")
+        .acting_as(&pen)
+        .with_session(serde_json::json!({ "signed_in": signed_in }))
+        .from("/home")
+        .await
+        .assert_redirect_back_with_errors(&["name"]);
+
+    let kept = a
+        .scope(async || Kostenplaats::query().filter(Kostenplaats::number.eq(990)).count().await)
+        .await?;
+    assert_eq!(kept, 0);
+
+    Ok(())
 }

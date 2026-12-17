@@ -22,6 +22,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.small_integer("account_number_length").default(4);
             // The penningmeester turns the layer of subkostenplaatsen on; off, the selects hide it.
             table.boolean("subkostenplaatsen").default(false);
+            // NOTE: Wet Vpb 1969 art. 2 lid 8: a vereniging owes vpb only for an onderneming it
+            // runs, apart from the btw.
+            table.boolean("vpb_plichtig").default(false);
+            table.boolean("voorraad").default(false);
+            table.boolean("boekverkoop").default(false);
             // Accounts refer to the pair, so their numbers keep the vereniging's length.
             table.unique(["id", "account_number_length"]);
             table.check(
