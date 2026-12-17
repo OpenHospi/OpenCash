@@ -37,7 +37,7 @@ if [[ ${1:-} == --write ]]; then
   find "$tmp/tree" -type f -perm -u+x -exec chmod 755 {} +
   find "$tmp/tree" -type f ! -perm -u+x -exec chmod 644 {} +
   (cd "$tmp/tree" && find . -type f | LC_ALL=C sort) >"$tmp/list"
-  if tar --version | grep -q GNU; then
+  if [[ $(tar --version) == *GNU* ]]; then
     owner=(--owner=0 --group=0 --numeric-owner)
   else
     owner=(--uid 0 --gid 0 --uname root --gname root)
