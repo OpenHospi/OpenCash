@@ -26,8 +26,8 @@ mod vereniging;
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, ShowWhen};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
-    BankAccount, BankAccountId, BankError, BankLine, BankLineId, BankStatement, Imported, LineDetails, Processing,
-    Proposal, Registration,
+    BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Imported,
+    LineDetails, Processing, Proposal, Registration,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
 pub use boekjaar::{

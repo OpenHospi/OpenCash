@@ -15,12 +15,15 @@ use serde_json::json;
 use super::{KeyError, Keys, StoredKeys, Wrapped, data, keys, new_data_key, transit};
 use crate::config::database::REKEY_CONNECTION;
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, BankAccount, BankLine, Document, LineDetails, User, VerenigingId};
+use crate::models::{
+    AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Document, LineDetails, User, VerenigingId,
+};
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
 /// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
 /// values they index (`users.email`, `bank_accounts.iban`, the line key and counterparty IBAN in
-/// `bank_lines.details`, the IBAN of a declaratie), and the files of each document in storage move too.
+/// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
+/// bank statement file in storage move too.
 pub const ENCRYPTED: [(&str, &str); 23] = [
     ("users", "name"),
     ("users", "email"),
@@ -151,6 +154,7 @@ impl ReplaceDataKey {
         changed += reindex_bank_lines(vereniging, &keys, attempt).await?;
         changed += reindex_declaraties(vereniging, &keys, attempt).await?;
         changed += reencrypt_documents(vereniging, attempt).await?;
+        changed += reencrypt_bank_files(vereniging, attempt).await?;
 
         // NOTE: the old key goes only after a clean pass, at least SETTLE after the swap this run
         // saw, and only if no later swap replaced it, so a stale run never drops a key in use.
@@ -480,6 +484,42 @@ async fn reencrypt_documents(vereniging: VerenigingId, attempt: &Attempt) -> lar
                 }
 
                 Ok((documents.last().map(|document| document.id), count))
+            })
+            .await?;
+        changed += count;
+        match last {
+            Some(id) => after = id.into(),
+            None => return Ok(changed),
+        }
+    }
+}
+
+/// Moves every kept bank statement file to the current key, a batch at a time, and returns how many
+/// moved.
+async fn reencrypt_bank_files(vereniging: VerenigingId, attempt: &Attempt) -> laravel::Result<u64> {
+    let mut after = 0_i64;
+    let mut changed = 0;
+    loop {
+        let (last, count) = vereniging
+            .scope(async || {
+                let files = BankFile::query()
+                    .filter(BankFile::vereniging_id.eq(vereniging))
+                    .filter(col("id").gt(after))
+                    .order_by(BankFile::id)
+                    .limit(BATCH)
+                    .get()
+                    .await?;
+                let mut count = 0;
+                for file in &files {
+                    if file.reencrypt().await? {
+                        count += 1;
+                    }
+                }
+                if count > 0 {
+                    audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+                }
+
+                Ok((files.last().map(|file| file.id), count))
             })
             .await?;
         changed += count;

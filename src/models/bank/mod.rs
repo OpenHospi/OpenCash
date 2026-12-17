@@ -20,9 +20,11 @@ use crate::models::{
     VerenigingId, today,
 };
 
+mod file;
 mod import;
 mod line;
 
+pub use file::{BankFile, BankFileId};
 pub use import::{BankStatement, Imported};
 pub use line::{BankLine, BankLineId, LineDetails, Processing, Proposal};
 
