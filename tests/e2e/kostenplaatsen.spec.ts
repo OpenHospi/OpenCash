@@ -11,7 +11,8 @@ test('the penningmeester names a group and adds, changes and removes kostenplaat
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Instellingen' }).click();
-    await page.getByRole('link', { name: 'Kostenplaatsen' }).click();
+    // The sidebar has a Kostenplaatsen report too; this is the settings section.
+    await page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link', { name: 'Kostenplaatsen' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Kostenplaatsen' })).toBeVisible();
 
     await page.getByLabel('Naam groep 200 – 299').fill('Activiteiten');
