@@ -8,8 +8,9 @@
 #
 #   <type>[(<scope>)][!]: <description>
 #
-# The types are the Conventional Commits set the commitlint convention uses:
-# feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert. The
+# The types are the Conventional Commits set the commitlint convention uses
+# (feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert)
+# plus release, which AGENTS.md lists and docs/release.md uses. The
 # scope is lower case (letters, digits, and `-`, `_`, `.`, `/`, `:`), the
 # description starts with a non-space and ends without a period, and the whole
 # title stays within 100 characters.
@@ -28,7 +29,7 @@
 # Spec: https://www.conventionalcommits.org/en/v1.0.0/
 set -euo pipefail
 
-readonly TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+readonly TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|release'
 readonly MAX=100
 
 usage() {
@@ -70,6 +71,8 @@ self_test() {
   expect 0 "build(deps): bump vite from 8.3.6 to 8.3.7"
   expect 0 "ci(deps): bump the actions-minor-patch group with 3 updates"
   expect 0 "revert: feat: add the sample register"
+  expect 0 "release: v1.2.3"
+  expect 1 "releases: v1.2.3"
   expect 1 "Add the sample register"
   expect 1 "feature: add the sample register"
   expect 1 "feat:add the sample register"
