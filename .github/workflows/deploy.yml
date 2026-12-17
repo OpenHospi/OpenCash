@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+# Deploy: puts a published release on the Hetzner server (deploy/hetzner/README.md).
+#
+# The deploy key can run one command on the server, /usr/local/sbin/opencash-deploy,
+# which fetches the aarch64 release, checks its sha256 and its build provenance
+# with gh (the job's token reaches it on stdin and expires with the job),
+# migrates, swaps the release and restarts the units. The action then fetches
+# https://opencash.nl/api/version from the runner and requires the deployed
+# version there. Run it by hand with an earlier version to go back to it.
+# No specification governs this: our own design, on the inputs of
+# Vernum-Projecten/hetzner-deploy-action v1.1.0 (docs/specs/hetzner-deploy-action/).
+name: Deploy
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to deploy, such as v0.1.0; an earlier one goes back to it.
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://opencash.nl
+    permissions:
+      contents: read # read the release
+      attestations: read # the server reads the release's attestation with this job's token
+    steps:
+      - name: The version names a published release
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$TAG is not a release tag such as v0.1.0"
+            exit 1
+          fi
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != false ]]; then
+            echo "::error::$TAG is not a published release"
+            exit 1
+          fi
+          echo "version=${TAG#v}" >>"$GITHUB_OUTPUT"
+      - name: Deploy and require the version at https://opencash.nl/api/version
+        uses: Vernum-Projecten/hetzner-deploy-action@aae53d2aa7d2b1e99734798ab716a57cff07c3e5 # v1.1.0
+        with:
+          host: opencash.nl
+          user: deploy
+          ssh-key: ${{ secrets.HETZNER_SSH_KEY }}
+          known-hosts: ${{ secrets.HETZNER_KNOWN_HOSTS }}
+          remote-command: deploy ${{ steps.version.outputs.version }}
+          registry-user: x-access-token
+          registry-token: ${{ github.token }}
+          verify-url: https://opencash.nl/api/version
+          verify-contains: '{"version":"${{ steps.version.outputs.version }}"}'
+          verify-timeout: "180"
