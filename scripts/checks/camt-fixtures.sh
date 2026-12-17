@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
-# Validates every camt.053 test fixture against the ISO 20022 schema of its
-# version, from the cache scripts/vendor/bank-formats.sh fills. A fixture is
-# synthetic and built to the published formats; this proves the schema takes
-# it, so a test of a refusal never rests on a fixture the schema refuses.
+# Validates every camt.053 test fixture against the ISO 20022 schema of the
+# version its namespace names, from the cache scripts/vendor/bank-formats.sh
+# fills. A fixture is synthetic and built to the published formats; this
+# proves the schema takes it, so a test of a refusal never rests on a fixture
+# the schema refuses.
 # No specification governs this: our own design.
 #
 #   scripts/checks/camt-fixtures.sh
@@ -29,10 +30,13 @@ for version in 02 08; do
 done
 
 failures=0
-for version in 02 08; do
-  [[ -d "$fixtures/v$version" ]] || continue
-  for fixture in "$fixtures/v$version"/*.xml; do
-    xmllint --noout --nonet --schema "$schemas/camt.053.001.$version.xsd" "$fixture" 2>&1 || failures=$((failures + 1))
-  done
-done
+while IFS= read -r -d '' fixture; do
+  version="$(grep -oE 'camt\.053\.001\.0[28]' "$fixture" | head -n 1)"
+  if [[ -z "$version" ]]; then
+    echo "camt-fixtures: $fixture names no camt.053.001.02 or .001.08 namespace" >&2
+    failures=$((failures + 1))
+    continue
+  fi
+  xmllint --noout --nonet --schema "$schemas/$version.xsd" "$fixture" 2>&1 || failures=$((failures + 1))
+done < <(find "$fixtures" -name '*.xml' -print0 | sort -z)
 exit $((failures > 0))
