@@ -11,7 +11,7 @@ gets is in `root/`, under its path on the server (`root/etc/...` is
 `/etc/...`). `scripts/checks/cloud-init.sh --write` packs `root/` into
 `files.tar.gz` inside `cloud-init.yaml`, and the first boot checks its sha256,
 unpacks it over `/` and runs `opencash-first-boot`. The file stays well under
-the 32 KiB of user data Hetzner takes; the check holds it within 24 KiB. Backups go to a copy on
+the 32 KiB of user data Hetzner takes; the check holds it within 28 KiB. Backups go to a copy on
 the server and to the bucket `opencash-backups` in Object Storage in
 Nuremberg (NBG1).
 
@@ -397,21 +397,54 @@ password and outside `pg_hba.conf`. Once, as `admin`:
   host, first reset the policy: Hetzner Console, Object Storage, the
   bucket's menu, "Reset visibility/policy", Private. Wait 15 minutes, restore,
   then run step 10.4 on the new host.
-- **The database:** as root, with `<time>` the backup to restore:
+- **The database:** as root, with `<time>` the backup to restore. The dump
+  goes into a new, empty database, which then takes the live one's name; the
+  live one stays as `opencash_replaced` until the app works again:
 
   ```sh
   set -a; . /etc/opencash/backup/backup.env; set +a
   mkdir -p /root/restore && cd /root/restore
   aws s3 cp --recursive "s3://opencash-backups/opencash/<time>/" .
   sha256sum -c SHA256SUMS
-  systemctl stop opencash-web opencash-queue opencash-schedule.timer
+  systemctl stop opencash-web opencash-queue opencash-schedule.timer opencash-schedule backup.timer
+  runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+  CREATE DATABASE opencash_restored OWNER opencash_owner;
+  REVOKE ALL ON DATABASE opencash_restored FROM PUBLIC;
+  GRANT CONNECT ON DATABASE opencash_restored TO opencash, opencash_admin, opencash_rekey;
+  SQL
   gpg --batch --pinentry-mode loopback --passphrase-file /etc/opencash/backup/passphrase \
-    --decrypt opencash.dump.gpg | runuser -u postgres -- pg_restore --clean --if-exists -d opencash
-  systemctl start opencash-web opencash-queue opencash-schedule.timer
+    --decrypt opencash.dump.gpg |
+    runuser -u postgres -- pg_restore --exit-on-error --single-transaction -d opencash_restored
+  runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+  SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'opencash';
+  ALTER DATABASE opencash RENAME TO opencash_replaced;
+  ALTER DATABASE opencash_restored RENAME TO opencash;
+  SQL
+  cd /opt/opencash/current
+  systemd-run --quiet --wait --pipe --collect --uid=opencash --gid=opencash \
+    -p EnvironmentFile=/etc/opencash/app.env -p EnvironmentFile=/etc/opencash/migrate.env \
+    -p WorkingDirectory="$PWD" "$PWD/opencash" migrate --force --database migrations
+  systemctl start opencash-web opencash-queue opencash-schedule.timer backup.timer
   ```
 
+  A failed `pg_restore` leaves no half-restored database behind and the live
+  one untouched: remove `opencash_restored` and start the services again. The
+  migrate step brings a backup taken before the running version's
+  migrations up to that version, as `opencash-deploy` does. A restore with
+  `pg_restore --clean` into the live database would keep every table a
+  later migration made, so the next migration would fail. When the app
+  works, remove the old database with
+  `runuser -u postgres -- dropdb opencash_replaced`.
+
   When the server itself survived, take the files from
-  `/var/backups/opencash/<time>/` instead of the bucket.
+  `/var/backups/opencash/<time>/` instead of the bucket. This procedure was
+  drilled on 2026-12-17 in an Ubuntu 26.04 container with PostgreSQL 18, on
+  a synthetic database whose live copy had a migration and a table more than
+  the backup, while a client held a lock: the restored database matched the
+  backup in its migrations, rows, grants, row-level security, policies,
+  triggers and functions, and kept the `CONNECT` grants; a truncated dump
+  failed and left the live database as it was. The bucket download and the
+  `systemctl` and `systemd-run` lines did not run in the container.
 - **OpenBao:** the restore runbook of `docs/operations/openbao.md`, with
   `openbao.snap.gpg` of the same `<time>`, decrypted as above, and an offline copy of the
   unseal key.
@@ -422,7 +455,7 @@ password and outside `pg_hba.conf`. Once, as `admin`:
 ## Not tested
 
 `scripts/checks/cloud-init.sh` checks that the file parses, stays within
-24 KiB, that its archive holds `root/` byte for byte under the sha256 its
+28 KiB, that its archive holds `root/` byte for byte under the sha256 its
 `runcmd` checks, and that every script passes shellcheck;
 `scripts/checks/openbao-watch.sh` runs the watch on synthetic audit lines,
 a rotation and a new key included. CI also runs `cloud-init schema` on the
