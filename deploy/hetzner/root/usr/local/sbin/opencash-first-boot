@@ -127,6 +127,9 @@ AWS_SECRET_ACCESS_KEY=
 BAO_TOKEN=
 ENV
 printf 'ALERT_TO=ops@opencash.nl\n' >/etc/opencash/alert.env
+# The 35 days opencash-backup-check gives the first monthly restore test start now.
+install -d -m 700 /var/lib/opencash-restore-test
+touch /var/lib/opencash-restore-test/passed
 
 # nginx: port 80 until opencash-enable-https has a certificate.
 install -d -m 755 /var/www/acme /etc/nginx/opencash-https
@@ -146,5 +149,5 @@ ufw --force enable
 # Enabled during boot, a timer would wait for the next boot to start; --now starts it now.
 systemctl enable opencash-web.service opencash-queue.service
 systemctl enable --now opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer \
-  openbao-watch.timer openbao-snapshot.path
+  openbao-watch.timer openbao-snapshot.path restore-test.timer
 systemctl restart ssh
