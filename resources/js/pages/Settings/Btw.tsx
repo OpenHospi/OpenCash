@@ -6,6 +6,7 @@ import { InfoIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { DatePicker } from '@/components/DatePicker';
+import { FormDialog } from '@/components/form-dialog';
 import { SettingsLayout } from '@/components/settings-layout';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { Button } from '@/components/ui/button';
@@ -26,11 +27,19 @@ interface Switches {
     boekverkoop: boolean;
 }
 
+/** A btw tijdvak, with the date the penningmeester marked it as aangegeven. */
+interface Tijdvak {
+    from: string;
+    to: string;
+    aangifte: { id: number; on: string } | null;
+}
+
 type Props = {
     statuses: { ingangsdatum: string; status: Status }[];
+    tijdvakken: Tijdvak[];
     switches: Switches;
     canEdit: boolean;
-    errors: Partial<Record<'ingangsdatum' | 'status', string>>;
+    errors: Partial<Record<'ingangsdatum' | 'status' | 'tijdvak' | 'aangegeven_on', string>>;
 };
 
 const btw = '/settings/btw';
@@ -38,7 +47,7 @@ const switchFields = { vpbPlichtig: 'vpb_plichtig', voorraad: 'voorraad', boekve
 
 // The settings section Btw en vpb: the btw status per ingangsdatum, and the switches that show the
 // vpb, voorraad and boekverkoop accounts. Only the penningmeester changes them.
-export default function Btw({ statuses, switches, canEdit, errors }: Props) {
+export default function Btw({ statuses, tijdvakken, switches, canEdit, errors }: Props) {
     const t = useMessages();
     const format = useFormat();
     const form = useRef<HTMLFormElement>(null);
@@ -130,6 +139,12 @@ export default function Btw({ statuses, switches, canEdit, errors }: Props) {
                     </form>
                 )}
             </section>
+            {tijdvakken.length > 0 && (
+                <>
+                    <Separator />
+                    <Aangiften tijdvakken={tijdvakken} canEdit={canEdit} errors={errors} />
+                </>
+            )}
             <Separator />
             <FieldSet>
                 <FieldLegend>{t.btw.switches}</FieldLegend>
@@ -165,5 +180,122 @@ function Hint({ text }: { text: string }) {
             </TooltipTrigger>
             <TooltipContent className="max-w-64">{text}</TooltipContent>
         </Tooltip>
+    );
+}
+
+/** The btw tijdvakken, the latest first, each marked as aangegeven or not; only the penningmeester marks them. */
+function Aangiften({
+    tijdvakken,
+    canEdit,
+    errors,
+}: {
+    tijdvakken: Tijdvak[];
+    canEdit: boolean;
+    errors: Props['errors'];
+}) {
+    const t = useMessages();
+    const { date } = useFormat();
+
+    return (
+        <section aria-labelledby="btw-aangiften" className="flex flex-col gap-4">
+            <div className="flex items-center gap-1">
+                <h3 id="btw-aangiften" className="font-medium">
+                    {t.btw.aangiften}
+                </h3>
+                <Hint text={t.btw.aangiftenWhy} />
+            </div>
+            {errors.tijdvak && <p className="text-sm text-destructive">{validationMessage(t, errors.tijdvak)}</p>}
+            <div className="overflow-x-auto rounded-lg border">
+                <Table>
+                    <TableCaption className="sr-only">{t.btw.aangiften}</TableCaption>
+                    <TableHeader className="bg-muted">
+                        <TableRow>
+                            <TableHead scope="col">{t.btw.tijdvak}</TableHead>
+                            <TableHead scope="col" className="hidden sm:table-cell">
+                                {t.btw.aangegevenOn}
+                            </TableHead>
+                            {canEdit && (
+                                <TableHead scope="col">
+                                    <span className="sr-only">{t.common.actions}</span>
+                                </TableHead>
+                            )}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {tijdvakken.map((tijdvak) => {
+                            const label = `${date(tijdvak.from)} – ${date(tijdvak.to)}`;
+                            const on = tijdvak.aangifte ? date(tijdvak.aangifte.on) : t.btw.notAangegeven;
+                            return (
+                                <TableRow key={tijdvak.from}>
+                                    <TableHead scope="row" className="font-normal whitespace-normal tabular-nums">
+                                        {label}
+                                        <span className="block text-xs text-muted-foreground sm:hidden">{on}</span>
+                                    </TableHead>
+                                    <TableCell className="hidden tabular-nums sm:table-cell">{on}</TableCell>
+                                    {canEdit && (
+                                        <TableCell className="text-right">
+                                            {tijdvak.aangifte ? (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    aria-label={t.btw.unmarkFor(label)}
+                                                    onClick={() =>
+                                                        tijdvak.aangifte &&
+                                                        router.delete(`${btw}/aangiften/${tijdvak.aangifte.id}`, {
+                                                            preserveScroll: true,
+                                                        })
+                                                    }
+                                                >
+                                                    {t.btw.unmark}
+                                                </Button>
+                                            ) : (
+                                                <MarkDialog tijdvak={tijdvak} label={label} errors={errors} />
+                                            )}
+                                        </TableCell>
+                                    )}
+                                </TableRow>
+                            );
+                        })}
+                    </TableBody>
+                </Table>
+            </div>
+        </section>
+    );
+}
+
+/** Asks the date of the aangifte and marks the tijdvak as aangegeven. */
+function MarkDialog({ tijdvak, label, errors }: { tijdvak: Tijdvak; label: string; errors: Props['errors'] }) {
+    const t = useMessages();
+    const fields = useRef<HTMLDivElement>(null);
+    const [open, setOpen] = useState(false);
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={setOpen}
+            trigger={
+                <Button variant="outline" size="sm" aria-label={t.btw.markFor(label)}>
+                    {t.btw.markShort}
+                </Button>
+            }
+            title={t.btw.markFor(label)}
+            submit={t.btw.mark}
+            onSubmit={() => {
+                const on = fields.current?.querySelector<HTMLInputElement>('input[name="aangegeven_on"]')?.value;
+                router.post(
+                    `${btw}/aangiften`,
+                    { tijdvak: tijdvak.from, aangegeven_on: on ?? '' },
+                    { preserveScroll: true, onSuccess: () => setOpen(false) },
+                );
+            }}
+        >
+            <div ref={fields}>
+                <DatePicker
+                    name="aangegeven_on"
+                    label={t.btw.aangegevenOn}
+                    error={errors.aangegeven_on && validationMessage(t, errors.aangegeven_on)}
+                />
+            </div>
+        </FormDialog>
     );
 }

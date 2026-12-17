@@ -11,6 +11,7 @@ use laravel::time::civil::Date;
 use opencash_money::{Balance, Cents, Overflow, Side, Signed};
 
 use crate::encryption;
+use crate::models::btw_aangifte::is_aangegeven;
 use crate::models::{
     AccountId, AuditAction, AuditRecord, BoekjaarId, KostenplaatsId, LedgerPolicy, SubkostenplaatsId, User, UserId,
     VerenigingId,
@@ -45,6 +46,9 @@ pub enum PostingError {
     #[error("the boekjaar holds its opening entry already")]
     #[status(422)]
     OpeningExists,
+    #[error("the btw tijdvak that holds {0} is aangegeven, so no line takes a btw-code there")]
+    #[status(422)]
+    AangegevenTijdvak(Date),
 }
 
 /// A line of an entry still to be posted.
@@ -380,7 +384,13 @@ impl JournalEntry {
                 })
             })
             .collect::<Vec<_>>();
-        JournalLine::insert(lines).await?;
+        JournalLine::insert(lines).await.map_err(|error| {
+            if is_aangegeven(&error) {
+                PostingError::AangegevenTijdvak(booked_on).into()
+            } else {
+                error
+            }
+        })?;
         AuditRecord::write(Some(actor.id), action, id.into(), Some(source)).await?;
 
         Ok(posted)

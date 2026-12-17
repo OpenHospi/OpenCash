@@ -5,8 +5,10 @@ use laravel::auth::Authorizable;
 use laravel::model::{model, row, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
+use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 
+use crate::models::btw_aangifte::is_aangegeven;
 use crate::models::{Account, AuditAction, AuditRecord, BoekjaarPolicy, ShowWhen, User, Vereniging, VerenigingId};
 
 super::id! {
@@ -41,15 +43,20 @@ impl BtwStatus {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` is not the penningmeester, and the database's error.
+    /// Returns a `403` when `actor` is not the penningmeester, a validation error on `ingangsdatum`
+    /// inside a tijdvak marked as aangegeven, which the database refuses, and the database's error.
     pub async fn set(actor: &User, ingangsdatum: Date, status: BtwPlicht) -> laravel::Result<()> {
         actor.authorize(BoekjaarPolicy::manage, ()).await?;
-        Self::upsert(
+        let set = Self::upsert(
             row!([Self { ingangsdatum, status }]),
             (Self::vereniging_id, Self::ingangsdatum),
             (Self::status,),
         )
-        .await?;
+        .await;
+        match set {
+            Err(error) if is_aangegeven(&error) => invalid!(ingangsdatum => "btwTijdvakAangegeven"),
+            set => set?,
+        };
 
         AuditRecord::write(
             Some(actor.id),
