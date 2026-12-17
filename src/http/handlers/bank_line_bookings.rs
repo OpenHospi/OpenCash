@@ -7,8 +7,7 @@ use laravel::auth::Authenticated;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use crate::http::handlers::te_verwerken;
-use crate::models::{BankError, BankLine, BankLineId, Processing, User};
+use crate::models::{BankError, BankLine, BankLineId, DocumentError, Processing, User};
 
 /// Books the line as the penningmeester confirmed or changed the proposal.
 pub async fn store(
@@ -17,9 +16,12 @@ pub async fn store(
     Valid(form): Valid<Processing>,
 ) -> laravel::Result<Redirect> {
     match BankLine::process(&user, "POST /te-verwerken/{line}/boeking", line, form).await {
-        Ok(_) => Ok(redirect!(te_verwerken::index)),
+        Ok(_) => Ok(Redirect::back()),
         Err(error) if matches!(error.downcast_ref::<BankError>(), Some(BankError::Processed)) => {
             invalid!(account => "bankLineProcessed")
+        }
+        Err(error) if matches!(error.downcast_ref::<DocumentError>(), Some(DocumentError::Linked)) => {
+            invalid!(document => "documentLinked")
         }
         Err(error) => Err(error),
     }

@@ -35,7 +35,7 @@ pub use boekjaar::{
 };
 pub use booking::{Booking, BookingKind, BookingLine, Draft, DraftLine};
 pub use concept::{Concept, ConceptId};
-pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES};
+pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, Typed};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,

@@ -15,10 +15,11 @@ use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::http::handlers::home;
+use crate::http::handlers::language::Locale;
+use crate::http::handlers::{home, journal_entries, te_verwerken};
 use crate::models::{
-    BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, User,
+    BankLine, BankLineId, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId, JournalLine,
+    Kostenplaats, KostenplaatsId, LedgerPolicy, Typed, User,
 };
 
 /// Whether the archive shows linked documents, documents without an entry, or both.
@@ -41,6 +42,8 @@ pub struct ArchiveQuery {
     /// The total of the entry, in cents.
     bedrag: Option<i64>,
     zoek: Option<String>,
+    /// A text in the counterparty: the one the uploader typed, or the bank line's.
+    tegenpartij: Option<String>,
 }
 
 // NOTE: laravel-rust 0.4 validation.md, "Files": `mimes` checks the contents, never the name.
@@ -55,6 +58,12 @@ pub struct Upload {
         max_kilobytes(10240).message("documentSize")
     )]
     pub files: Vec<UploadedFile>,
+    /// The amount in cents the uploader typed, for each file.
+    #[validate(min_value(1).message("amount"))]
+    pub cents: Option<i64>,
+    pub date: Option<Date>,
+    #[validate(max_length(200).message("counterpartyLength"))]
+    pub counterparty: Option<String>,
 }
 
 /// What the archive shows of an entry.
@@ -64,14 +73,18 @@ struct Linked {
     description: String,
     cents: i64,
     kostenplaatsen: Vec<KostenplaatsId>,
+    /// The counterparty of the bank line booked in the entry.
+    counterparty: Option<String>,
 }
 
 /// Lists the documents without an entry and the archive, filtered.
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<ArchiveQuery>,
+    request: Request,
 ) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
+    let english = matches!(Locale::of(&request), Locale::En);
     let vereniging = user.vereniging_id;
     let boekjaren = Boekjaren::of(vereniging, query.boekjaar).await?;
     let boekjaar = boekjaren.shown();
@@ -89,6 +102,20 @@ pub async fn index(
         .filter(|search| !search.is_empty())
         .map(str::to_lowercase);
 
+    let counterparty_search = query
+        .tegenpartij
+        .as_deref()
+        .map(str::trim)
+        .filter(|search| !search.is_empty())
+        .map(str::to_lowercase);
+    // The bank lines a document may be linked through, for the penningmeester who books them.
+    let can_link = user.can(LedgerPolicy::configure, ()).await?;
+    let waiting = if can_link {
+        BankLine::waiting(vereniging).await?
+    } else {
+        Vec::new()
+    };
+
     let mut inbox = Vec::new();
     let mut archive = Vec::new();
     for document in &documents {
@@ -96,8 +123,21 @@ pub async fn index(
         let uploaded_on = document.uploaded_at.in_tz("Europe/Amsterdam")?.date();
         let date = entry.map_or(uploaded_on, |entry| entry.entry.booked_on);
         let name = document.decrypt_name().await?;
+        let typed = document.decrypt_counterparty().await?;
+        let counterparty = typed
+            .clone()
+            .or_else(|| entry.and_then(|entry| entry.counterparty.clone()));
         if entry.is_none() {
-            inbox.push(json!({ "id": document.id, "name": name, "date": uploaded_on, "pages": document.pages }));
+            inbox.push(json!({
+                "id": document.id,
+                "name": name,
+                "date": uploaded_on,
+                "pages": document.pages,
+                "cents": document.cents,
+                "datedOn": document.dated_on,
+                "counterparty": typed,
+                "proposal": proposed(document, uploaded_on, &waiting)?,
+            }));
         }
         let shown = (boekjaar.starts_on..=boekjaar.ends_on).contains(&date)
             && query
@@ -111,6 +151,11 @@ pub async fn index(
             && query
                 .bedrag
                 .is_none_or(|cents| entry.is_some_and(|entry| entry.cents == cents))
+            && counterparty_search.as_deref().is_none_or(|search| {
+                counterparty
+                    .as_deref()
+                    .is_some_and(|name| name.to_lowercase().contains(search))
+            })
             && search.as_deref().is_none_or(|search| {
                 name.to_lowercase().contains(search)
                     || entry.is_some_and(|entry| {
@@ -123,6 +168,7 @@ pub async fn index(
                 "name": name,
                 "date": date,
                 "cents": entry.map(|entry| entry.cents),
+                "counterparty": counterparty,
                 "kostenplaats": entry
                     .and_then(|entry| entry.kostenplaatsen.first())
                     .and_then(|id| names.get(id)),
@@ -150,9 +196,22 @@ pub async fn index(
                 "tot": query.tot,
                 "bedrag": query.bedrag,
                 "zoek": query.zoek,
+                "tegenpartij": query.tegenpartij,
             }),
             inbox,
             archive,
+            // What the penningmeester links a document through: the waiting bank lines and what
+            // each may book against; null for everyone else.
+            bank => if can_link {
+                json!({
+                    "lines": te_verwerken::lines(vereniging, &waiting, &HashMap::new()).await?,
+                    "ledgerAccounts": te_verwerken::ledger_accounts(vereniging, english).await?,
+                    "kostenplaatsen": journal_entries::kostenplaatsen(vereniging).await?,
+                    "subkostenplaatsen": journal_entries::subkostenplaatsen(vereniging).await?,
+                })
+            } else {
+                Value::Null
+            },
         },
     ))
 }
@@ -162,8 +221,22 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(upload): Valid<Upload>,
 ) -> laravel::Result<Redirect> {
+    let typed = upload.cents.is_some()
+        || upload.date.is_some()
+        || upload
+            .counterparty
+            .as_deref()
+            .is_some_and(|name| !name.trim().is_empty());
     for file in &upload.files {
-        kept(Document::upload(&user, file, None).await)?;
+        let document = kept(Document::upload(&user, file, None).await)?;
+        if typed {
+            let details = Typed {
+                cents: upload.cents,
+                date: upload.date,
+                counterparty: upload.counterparty.clone(),
+            };
+            Document::describe(&user, document.id, details).await?;
+        }
     }
 
     Ok(Redirect::back())
@@ -221,8 +294,19 @@ async fn linked(
                 description,
                 cents: 0,
                 kostenplaatsen: Vec::new(),
+                counterparty: None,
             },
         );
+    }
+    let booked: Vec<Option<JournalEntryId>> = ids.iter().copied().map(Some).collect();
+    for line in BankLine::query()
+        .filter(BankLine::vereniging_id.eq(vereniging) & BankLine::journal_entry_id.is_in(&booked))
+        .get()
+        .await?
+    {
+        if let Some(linked) = line.journal_entry_id.and_then(|id| found.get_mut(&id)) {
+            linked.counterparty = line.decrypt_details().await?.counterparty;
+        }
     }
     for line in lines {
         let linked = found.get_mut(&line.journal_entry_id).or_abort(500)?;
@@ -237,6 +321,26 @@ async fn linked(
     }
 
     Ok(found)
+}
+
+/// Proposes the waiting bank line for a document still to link: the one whose amount is the typed
+/// amount, nearest to the typed date or else the upload day, the oldest first on a tie.
+// NOTE: docs/ARCHITECTURE.md 4.10: OpenCash proposes a bank line "op bedrag en datum"; the nearest
+// date wins, as no source sets how near it must be.
+fn proposed(document: &Document, uploaded_on: Date, waiting: &[BankLine]) -> laravel::Result<Option<BankLineId>> {
+    let Some(cents) = document.cents else {
+        return Ok(None);
+    };
+    let near = document.dated_on.unwrap_or(uploaded_on);
+    let mut best: Option<(i32, BankLineId)> = None;
+    for line in waiting.iter().filter(|line| line.cents.checked_abs() == Some(cents)) {
+        let days = near.since(line.booked_on).ok().or_abort(500)?.get_days().abs();
+        if best.is_none_or(|(nearest, _)| days < nearest) {
+            best = Some((days, line.id));
+        }
+    }
+
+    Ok(best.map(|(_, id)| id))
 }
 
 /// The kostenplaatsen for the filter, by number.

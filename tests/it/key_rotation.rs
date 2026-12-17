@@ -574,6 +574,8 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
             "bank_lines.line_key:SELECT",
             "bank_lines.line_key:UPDATE",
             "bank_lines.vereniging_id:SELECT",
+            "documents.counterparty:SELECT",
+            "documents.counterparty:UPDATE",
             "documents.id:SELECT",
             "documents.name:SELECT",
             "documents.name:UPDATE",

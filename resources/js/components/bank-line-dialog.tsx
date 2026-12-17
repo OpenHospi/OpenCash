@@ -1,0 +1,193 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { useForm } from '@inertiajs/react';
+import { TriangleAlertIcon } from 'lucide-react';
+import { useState } from 'react';
+
+import { type Account, AccountSearch } from '@/components/AccountSearch';
+import { FormDialog } from '@/components/form-dialog';
+import { type Numbered, NumberedSelect } from '@/components/numbered-select';
+import type { RowDialog } from '@/components/row-actions';
+import { SubkostenplaatsSelect, type Subkostenplaatsen } from '@/components/subkostenplaats-select';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { useFormat, useMessages, validationMessage } from '@/lang';
+
+/** A bank line that waits in Te verwerken, as the server describes it. */
+export interface BankLine {
+    id: number;
+    account: string | null;
+    date: string;
+    counterparty: string | null;
+    iban: string | null;
+    description: string;
+    code: string | null;
+    cents: number;
+    /** The booking of the last line from the same counterparty. */
+    proposal: { account: number; kostenplaats: number | null; subkostenplaats: number | null } | null;
+}
+
+/** An account a bank line may book against; `parked` marks Nog te verwerken. */
+export type LedgerAccount = Account & { parked: boolean };
+
+/** What a bank line may book against. */
+export interface BankChoices {
+    ledgerAccounts: LedgerAccount[];
+    kostenplaatsen: Numbered[];
+    subkostenplaatsen: Subkostenplaatsen;
+}
+
+type Props = RowDialog &
+    BankChoices & {
+        title: string;
+        submit: string;
+        /** The line the form starts with. */
+        line: BankLine;
+        /** The lines the penningmeester may pick instead, such as for a document still to link. */
+        lines?: BankLine[];
+        /** The document still to link that the entry gets. */
+        document?: number;
+    };
+
+/** Names a bank line the way a statement shows it: who, the date and the amount. */
+export function useBankLineLabel() {
+    const t = useMessages();
+    const format = useFormat();
+    return (line: BankLine) =>
+        `${line.counterparty ?? line.iban ?? t.teVerwerken.unknownCounterparty} · ${format.date(line.date)} · ${format.money(line.cents)}`;
+}
+
+/**
+ * Books a bank line against the bank: the proposal filled in, which the penningmeester confirms or
+ * changes (docs/ARCHITECTURE.md 6). With `lines` the penningmeester may pick another line.
+ */
+export function BankLineDialog({ title, submit, line: start, lines, document, ...rest }: Props) {
+    const t = useMessages();
+    const label = useBankLineLabel();
+    const [line, setLine] = useState(start);
+    const items = (lines ?? []).map((item) => ({ value: String(item.id), number: '', name: label(item) }));
+
+    return (
+        <Form key={line.id} title={title} submit={submit} line={line} document={document} {...rest}>
+            {lines && lines.length > 1 && (
+                <NumberedSelect
+                    id={`bank-line-${document ?? line.id}`}
+                    name="line"
+                    label={t.teVerwerken.line}
+                    items={items}
+                    defaultValue={String(line.id)}
+                    onValue={(value) => setLine(lines.find((item) => String(item.id) === value) ?? start)}
+                />
+            )}
+        </Form>
+    );
+}
+
+type FormProps = Omit<Props, 'lines'> & { children: React.ReactNode };
+
+function Form({
+    title,
+    submit,
+    line,
+    document,
+    ledgerAccounts,
+    kostenplaatsen,
+    subkostenplaatsen,
+    children,
+    ...dialog
+}: FormProps) {
+    const t = useMessages();
+    const v = t.teVerwerken;
+    const format = useFormat();
+    const proposal = line.proposal;
+    const form = useForm({
+        account: proposal ? String(proposal.account) : '',
+        kostenplaats: proposal?.kostenplaats ? String(proposal.kostenplaats) : '',
+        subkostenplaats: proposal?.subkostenplaats ? String(proposal.subkostenplaats) : '',
+        description: [line.counterparty, line.description].filter(Boolean).join(' ').slice(0, 500),
+    });
+    const chosen = ledgerAccounts.find((account) => String(account.value) === form.data.account);
+    const errors: Partial<Record<string, string>> = form.errors;
+    const error = (field: string) => {
+        const key = errors[field] ?? errors[`lines.0.${field}`];
+        return key && validationMessage(t, key);
+    };
+    const result = chosen?.kind === 'baten' || chosen?.kind === 'lasten';
+
+    return (
+        <FormDialog
+            {...dialog}
+            title={title}
+            line={`${format.date(line.date)} · ${format.money(line.cents)}`}
+            submit={submit}
+            onSubmit={() => {
+                form.transform((data) => ({
+                    ...data,
+                    kostenplaats: data.kostenplaats || null,
+                    subkostenplaats: data.subkostenplaats || null,
+                    document: document ?? null,
+                }));
+                form.post(`/te-verwerken/${line.id}/boeking`, {
+                    preserveScroll: true,
+                    onSuccess: () => dialog.onOpenChange(false),
+                });
+            }}
+        >
+            {children}
+            <AccountSearch
+                name="account"
+                label={v.account}
+                accounts={ledgerAccounts}
+                defaultNumber={ledgerAccounts.find((account) => account.value === proposal?.account)?.number}
+                error={error('account') || error('date') || error('document') || undefined}
+                onAccount={(account) => form.setData('account', account ? String(account.value) : '')}
+            />
+            {chosen?.parked && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertDescription>{v.parkedWarning}</AlertDescription>
+                </Alert>
+            )}
+            {result && (
+                <>
+                    <NumberedSelect
+                        id={`kostenplaats-${line.id}`}
+                        name="kostenplaats"
+                        label={t.common.kostenplaats}
+                        items={kostenplaatsen}
+                        defaultValue={form.data.kostenplaats}
+                        optional
+                        onValue={(value) =>
+                            form.setData((data) => ({ ...data, kostenplaats: value, subkostenplaats: '' }))
+                        }
+                    />
+                    {error('kostenplaats') && <FieldError>{error('kostenplaats')}</FieldError>}
+                    {subkostenplaatsen && form.data.kostenplaats && (
+                        <SubkostenplaatsSelect
+                            key={form.data.kostenplaats}
+                            id={`subkostenplaats-${line.id}`}
+                            name="subkostenplaats"
+                            kostenplaats={form.data.kostenplaats}
+                            subkostenplaatsen={subkostenplaatsen}
+                            defaultValue={form.data.subkostenplaats}
+                            onValue={(value) => form.setData('subkostenplaats', value)}
+                        />
+                    )}
+                </>
+            )}
+            <Field data-invalid={error('description') ? true : undefined}>
+                <FieldLabel htmlFor={`description-${line.id}`}>{t.common.description}</FieldLabel>
+                <Input
+                    id={`description-${line.id}`}
+                    value={form.data.description}
+                    maxLength={500}
+                    required
+                    onChange={(event) => form.setData('description', event.currentTarget.value)}
+                />
+                <FieldError>{error('description')}</FieldError>
+            </Field>
+        </FormDialog>
+    );
+}

@@ -5,12 +5,12 @@ import { useForm } from '@inertiajs/react';
 import { CircleCheckIcon, NotebookPenIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
 import { useState } from 'react';
 
-import { type Account, AccountSearch } from '@/components/AccountSearch';
+import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
 import { FormDialog } from '@/components/form-dialog';
-import { type Numbered, NumberedSelect } from '@/components/numbered-select';
+import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
-import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
-import { SubkostenplaatsSelect, type Subkostenplaatsen } from '@/components/subkostenplaats-select';
+import { RowActions, rowActionsCell } from '@/components/row-actions';
+import type { Subkostenplaatsen } from '@/components/subkostenplaats-select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,30 +29,10 @@ interface BankAccount {
     figures: { statement: string; bank: number; ledger: number; difference: number; gap: boolean } | null;
 }
 
-interface Proposal {
-    account: number;
-    kostenplaats: number | null;
-    subkostenplaats: number | null;
-}
-
-interface Line {
-    id: number;
-    account: string;
-    date: string;
-    counterparty: string | null;
-    iban: string | null;
-    description: string;
-    code: string | null;
-    cents: number;
-    proposal: Proposal | null;
-}
-
-type LedgerAccount = Account & { parked: boolean };
-
 interface Props {
     canBook: boolean;
     accounts: BankAccount[];
-    lines: Line[];
+    lines: BankLine[];
     parked: number;
     ledgerAccounts: LedgerAccount[];
     kostenplaatsen: Numbered[];
@@ -226,7 +206,13 @@ export default function TeVerwerken({ canBook, accounts, lines, parked, ...choic
                                                             label: v.book,
                                                             icon: NotebookPenIcon,
                                                             dialog: (dialog) => (
-                                                                <Book line={line} who={who} {...choices} {...dialog} />
+                                                                <BankLineDialog
+                                                                    title={v.bookTitle(who)}
+                                                                    submit={v.book}
+                                                                    line={line}
+                                                                    {...choices}
+                                                                    {...dialog}
+                                                                />
                                                             ),
                                                         },
                                                     ]}
@@ -280,107 +266,6 @@ function Upload() {
                     onChange={(event) => form.setData('file', event.currentTarget.files?.[0] ?? null)}
                 />
                 <FieldError>{form.errors.file && validationMessage(t, form.errors.file)}</FieldError>
-            </Field>
-        </FormDialog>
-    );
-}
-
-type BookProps = RowDialog & {
-    line: Line;
-    who: string;
-    ledgerAccounts: LedgerAccount[];
-    kostenplaatsen: Numbered[];
-    subkostenplaatsen: Subkostenplaatsen;
-};
-
-/** Books a line: the proposal filled in, which the penningmeester confirms or changes. */
-function Book({ line, who, ledgerAccounts, kostenplaatsen, subkostenplaatsen, ...dialog }: BookProps) {
-    const t = useMessages();
-    const v = t.teVerwerken;
-    const format = useFormat();
-    const proposal = line.proposal;
-    const form = useForm({
-        account: proposal ? String(proposal.account) : '',
-        kostenplaats: proposal?.kostenplaats ? String(proposal.kostenplaats) : '',
-        subkostenplaats: proposal?.subkostenplaats ? String(proposal.subkostenplaats) : '',
-        description: [line.counterparty, line.description].filter(Boolean).join(' ').slice(0, 500),
-    });
-    const chosen = ledgerAccounts.find((account) => String(account.value) === form.data.account);
-    const error = (field: string) => {
-        const key = form.errors[field as keyof typeof form.errors] ?? form.errors[`lines.0.${field}` as never];
-        return key && validationMessage(t, key);
-    };
-    const result = chosen?.kind === 'baten' || chosen?.kind === 'lasten';
-
-    return (
-        <FormDialog
-            {...dialog}
-            title={v.bookTitle(who)}
-            line={`${format.date(line.date)} · ${format.money(line.cents)}`}
-            submit={v.book}
-            onSubmit={() => {
-                form.transform((data) => ({
-                    ...data,
-                    kostenplaats: data.kostenplaats || null,
-                    subkostenplaats: data.subkostenplaats || null,
-                }));
-                form.post(`${TE_VERWERKEN}/${line.id}/boeking`, {
-                    preserveScroll: true,
-                    onSuccess: () => dialog.onOpenChange(false),
-                });
-            }}
-        >
-            <AccountSearch
-                name="account"
-                label={v.account}
-                accounts={ledgerAccounts}
-                defaultNumber={ledgerAccounts.find((account) => account.value === proposal?.account)?.number}
-                error={error('account') || error('date') || undefined}
-                onAccount={(account) => form.setData('account', account ? String(account.value) : '')}
-            />
-            {chosen?.parked && (
-                <Alert>
-                    <TriangleAlertIcon />
-                    <AlertDescription>{v.parkedWarning}</AlertDescription>
-                </Alert>
-            )}
-            {result && (
-                <>
-                    <NumberedSelect
-                        id={`kostenplaats-${line.id}`}
-                        name="kostenplaats"
-                        label={t.common.kostenplaats}
-                        items={kostenplaatsen}
-                        defaultValue={form.data.kostenplaats}
-                        optional
-                        onValue={(value) =>
-                            form.setData((data) => ({ ...data, kostenplaats: value, subkostenplaats: '' }))
-                        }
-                    />
-                    {error('kostenplaats') && <FieldError>{error('kostenplaats')}</FieldError>}
-                    {subkostenplaatsen && form.data.kostenplaats && (
-                        <SubkostenplaatsSelect
-                            key={form.data.kostenplaats}
-                            id={`subkostenplaats-${line.id}`}
-                            name="subkostenplaats"
-                            kostenplaats={form.data.kostenplaats}
-                            subkostenplaatsen={subkostenplaatsen}
-                            defaultValue={form.data.subkostenplaats}
-                            onValue={(value) => form.setData('subkostenplaats', value)}
-                        />
-                    )}
-                </>
-            )}
-            <Field data-invalid={error('description') ? true : undefined}>
-                <FieldLabel htmlFor={`description-${line.id}`}>{t.common.description}</FieldLabel>
-                <Input
-                    id={`description-${line.id}`}
-                    value={form.data.description}
-                    maxLength={500}
-                    required
-                    onChange={(event) => form.setData('description', event.currentTarget.value)}
-                />
-                <FieldError>{error('description')}</FieldError>
             </Field>
         </FormDialog>
     );

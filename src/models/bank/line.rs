@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, JournalEntry, JournalEntryId,
-    KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId, User, VerenigingId,
+    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Document, DocumentId, JournalEntry,
+    JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId, User, VerenigingId,
 };
 
 super::super::id! {
@@ -72,6 +72,8 @@ pub struct Processing {
     pub subkostenplaats: Option<SubkostenplaatsId>,
     #[validate(required.message("required"), max_length(500).message("descriptionLength"))]
     pub description: String,
+    /// A document still to link, which the entry gets.
+    pub document: Option<DocumentId>,
 }
 
 /// The booking OpenCash proposes for a bank line: the way the last line from the same
@@ -223,13 +225,13 @@ impl BankLine {
     }
 
     /// Books a waiting line of `actor`'s vereniging as one entry on its date: the bank's ledger
-    /// account against `form.account`, and links the line to it.
+    /// account against `form.account`, and links the line and `form.document` to it.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` for a line of another
-    /// vereniging, [`BankError::Processed`] for a line that has its entry, and the validation
-    /// errors of the booking form on `lines.0.*` and `date`.
+    /// vereniging, [`BankError::Processed`] for a line that has its entry, the validation errors of
+    /// the booking form on `lines.0.*` and `date`, and the errors of [`Document::link`].
     // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): an imported line is booked only when the
     // penningmeester processes it, as a balanced memoriaal of the booking forms.
     pub async fn process(
@@ -298,6 +300,9 @@ impl BankLine {
             journal_entry_id: Some(posted.id)
         })
         .await?;
+        if let Some(document) = form.document {
+            Document::link(actor, document, posted.id).await?;
+        }
         AuditRecord::write(Some(actor.id), AuditAction::BankLineProcessed, id.into(), Some(source)).await?;
 
         Ok(posted)
