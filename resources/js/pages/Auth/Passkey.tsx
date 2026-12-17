@@ -14,10 +14,12 @@ import { getPasskey, type RequestOptions } from '@/passkey';
  */
 export default function Passkey({
     vereniging,
+    recovery = null,
     options,
     action = '/sign-in/passkey',
 }: {
     vereniging: string | null;
+    recovery?: string | null;
     options: RequestOptions;
     action?: string;
 }) {
@@ -34,9 +36,16 @@ export default function Passkey({
                 ceremony={(signal) => getPasskey(options, { signal })}
                 automatic
             />
-            <Link href="/sign-in" className="self-center text-sm underline underline-offset-4">
-                {t.passkey.other}
-            </Link>
+            <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+                <Link href="/sign-in" className="underline underline-offset-4">
+                    {t.passkey.other}
+                </Link>
+                {recovery && (
+                    <Link href={recovery} className="underline underline-offset-4">
+                        {t.passkey.lost}
+                    </Link>
+                )}
+            </div>
         </AuthFrame>
     );
 }

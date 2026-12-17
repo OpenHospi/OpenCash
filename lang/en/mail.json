@@ -38,5 +38,20 @@
         "body": "A passkey was removed from the account of :name at :vereniging.",
         "unexpected": "Not expected? Contact the board right away.",
         "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+    },
+    "passkey_recovered": {
+        "subject": "New passkey through recovery for the account of :name",
+        "title": "Account recovered",
+        "body": "A recovery code and an e-mailed code were used to create a new passkey for the account of :name at :vereniging.",
+        "unexpected": "Not expected? Contact the board right away.",
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+    },
+    "recovery_code": {
+        "subject": "Your recovery code for OpenCash",
+        "title": "Your recovery code for OpenCash",
+        "body": "Enter this code with your own recovery code to create a new passkey.",
+        "valid": "Valid for :minutes minutes.",
+        "ignore": "Did not ask for it? Someone knows your e-mail address and a recovery code. Contact the board right away.",
+        "why": "You get this e-mail because someone with your e-mail address and one of your recovery codes wants to recover your account."
     }
 }
