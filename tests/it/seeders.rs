@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use app::models::{Invitation, RoleKind, User, Vereniging, VerenigingId};
+use app::models::{RoleKind, SendInvitation, User, Vereniging, VerenigingId};
 use app::seeders;
 use laravel::db;
 use laravel::queue;
@@ -49,7 +49,7 @@ async fn the_default_seeder_invites_a_user_of_every_role_and_a_member_without(ap
             ("penningmeester@example.test".to_owned(), Some(RoleKind::Penningmeester)),
         ]
     );
-    assert_eq!(queue.pushed::<Invitation>().len(), 5);
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 5);
 
     Ok(())
 }

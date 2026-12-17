@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use app::models::{AuditAction, AuditRecord, Grant, Role, UserId, VerenigingId};
+use app::models::{AuditAction, AuditRecord, Grant, Invitation, Role, UserId, VerenigingId};
 use laravel::db;
 use laravel::task;
 use laravel::testing::prelude::*;
@@ -24,6 +24,7 @@ async fn every_role_change_writes_a_record(app: Application) -> laravel::Result<
 
     a.scope(async || {
         let first = pen.role().await?.expect("a role").id;
+        let invitation: i64 = Invitation::query().first_or_fail().await?.id.into();
         let (one, two) = (member("one").await?, member("two").await?);
         let role_one = Role::grant(&pen, one.id, Grant::Bestuur).await?.id;
         let role_two = Role::grant(&pen, two.id, Grant::Bestuur).await?.id;
@@ -40,6 +41,7 @@ async fn every_role_change_writes_a_record(app: Application) -> laravel::Result<
             records().await?,
             [
                 (None, AuditAction::RoleGranted, first),
+                (None, AuditAction::InvitationSent, invitation),
                 (by(&pen), AuditAction::RoleGranted, role_one),
                 (by(&pen), AuditAction::RoleGranted, role_two),
                 (by(&pen), AuditAction::BookingAllowed, role_one),
@@ -75,7 +77,11 @@ async fn a_change_and_its_record_commit_or_roll_back_together(app: Application) 
 
     a.scope(async || {
         assert!(one.role().await?.is_none());
-        assert_eq!(records().await?.len(), 1, "only the first penningmeester's record");
+        assert_eq!(
+            records().await?.len(),
+            2,
+            "only the records of the first penningmeester's role and invitation"
+        );
 
         Ok(())
     })
@@ -106,7 +112,7 @@ async fn the_database_refuses_to_change_or_remove_a_record(app: Application) -> 
         .await?;
     assert_eq!(
         forged,
-        [(1, true), (2, true)],
+        [(1, true), (2, true), (3, true)],
         "the trigger numbers and hashes every insert"
     );
 
@@ -198,7 +204,7 @@ async fn the_check_reports_the_first_broken_link(app: Application) -> laravel::R
     app.command_args(["audit:verify", &id])
         .await
         .assert_successful()
-        .assert_error_output_contains("holds 4 intact records");
+        .assert_error_output_contains("holds 5 intact records");
 
     for (id, sql, broken) in cases {
         tamper(id, sql).await?;

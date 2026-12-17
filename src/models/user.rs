@@ -5,19 +5,14 @@ use laravel::auth::{Authenticatable, UserProvider};
 use laravel::container::singleton;
 use laravel::db;
 use laravel::hash::PasswordHash;
-use laravel::mail::{self, Address, Mailable};
+use laravel::mail::Address;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
-use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
-use laravel::url;
-
-use serde_json::Value;
 
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{invitations, vereniging_sign_in};
-use crate::models::{PasskeyError, Role, Vereniging, VerenigingId};
+use crate::models::{PasskeyError, Role, VerenigingId};
 
 super::id! {
     /// Identifies a user.
@@ -191,88 +186,5 @@ impl User {
 impl From<&Person> for Address {
     fn from(person: &Person) -> Self {
         Address::new(&person.email).with_name(&person.name)
-    }
-}
-
-/// How long an invitation link works.
-// NOTE: ASVS 5.0 6.4.1: an activation link expires after a short period or its first use; the
-// first passkey uses it up.
-const INVITATION_LIFETIME: i64 = 24;
-
-/// The invitation e-mail: the link that enrols a passkey and the vereniging's own sign-in link.
-#[derive(Debug, Mailable)]
-#[mail(subject = "{subject}", view = "mail.invitation")]
-pub struct InvitationMail {
-    subject: String,
-    t: Value,
-    why: String,
-    locale: Locale,
-    name: String,
-    vereniging: String,
-    hours: i64,
-    enrol: String,
-    sign_in: String,
-}
-
-impl InvitationMail {
-    /// Writes the invitation of `name` to `vereniging` in `locale`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, name: &str, vereniging: &str, enrol: String, sign_in: String) -> laravel::Result<Self> {
-        let (t, subject) = crate::mail::strings(locale, "invitation")?;
-        let why = crate::mail::why(&t, "invitation")?.replace(":vereniging", vereniging);
-        Ok(Self {
-            subject: subject.replace(":vereniging", vereniging),
-            t,
-            why,
-            locale,
-            name: name.to_owned(),
-            vereniging: vereniging.to_owned(),
-            hours: INVITATION_LIFETIME,
-            enrol,
-            sign_in,
-        })
-    }
-
-    /// Returns the link that enrols the passkey.
-    pub fn enrol(&self) -> &str {
-        &self.enrol
-    }
-}
-
-/// The e-mail that invites a user to enrol a passkey, with the vereniging's own sign-in link.
-///
-/// It waits on the queue with ids only; the address is decrypted when it runs.
-#[derive(Debug, Queueable)]
-pub struct Invitation {
-    pub vereniging: VerenigingId,
-    pub user: UserId,
-}
-
-// NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
-// retry reads again and sends once more, and writes nothing.
-#[job(name = "user.invitation", tries = 3, backoff = [10.seconds(), 1.minutes()])]
-impl Invitation {
-    async fn handle(self) -> laravel::Result<()> {
-        let vereniging = self.vereniging;
-        let (person, message) = vereniging
-            .scope(async || {
-                let vereniging = Vereniging::find_or_fail(vereniging).await?;
-                let person = User::find_or_fail(self.user).await?.person().await?;
-                let enrol = url::temporary_signed_route(
-                    invitations::show,
-                    INVITATION_LIFETIME.hours(),
-                    (&vereniging.slug, self.user),
-                )?;
-                let sign_in = url::route(vereniging_sign_in::show, &vereniging.slug)?;
-                let message = InvitationMail::new(Locale::default(), &person.name, &vereniging.name, enrol, sign_in)?;
-
-                Ok((person, message))
-            })
-            .await?;
-
-        mail::to(&person).send(message).await.map(drop)
     }
 }

@@ -10,6 +10,7 @@ mod booking;
 mod concept;
 mod document;
 mod fiscal_status;
+mod invitation;
 mod journal_entry;
 mod kostenplaats;
 mod passkey;
@@ -29,14 +30,15 @@ pub use booking::{Booking, BookingKind, BookingLine, Draft, DraftLine};
 pub use concept::{Concept, ConceptId};
 pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
+pub use invitation::{Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, SendInvitation};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{Passkey, PasskeyError, backed_up};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
-pub use user::{Invitation, InvitationMail, Person, User, UserId, Users};
-pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId};
+pub use user::{Person, User, UserId, Users};
+pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
 
 /// Defines the id of a model, so one id never passes for another.
 macro_rules! id {

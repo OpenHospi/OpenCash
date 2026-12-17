@@ -10,7 +10,8 @@ use crate::http::handlers::{
     account_passkeys, beginbalans, booking_rights, btw_statuses, concepts, corrections, document_files, document_pages,
     documents, entry_documents, fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen,
     language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
-    reports, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer, users, vereniging_sign_in, welcome,
+    reports, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer, user_invitations, users,
+    vereniging_sign_in, welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -67,6 +68,8 @@ pub fn routes(route: &mut Router) {
         route.delete("/sessions", sessions::destroy);
         route.delete("/sessions/others", other_sessions::destroy);
         route.get("/settings/users", users::index);
+        route.post("/settings/users", users::store);
+        route.post("/settings/users/{user}/invitation", user_invitations::store);
         route.put("/settings/users/{user}/role", roles::update);
         route.delete("/settings/users/{user}/role", roles::destroy);
         route.put("/settings/users/{user}/booking-right", booking_rights::update);

@@ -17,7 +17,7 @@ const ALV: Date = date(2026, 10, 1);
 const USERS: &str = "/settings/users";
 
 /// Sends `request` as `user`, signed in to `vereniging` just now.
-async fn as_user(request: TestRequest, vereniging: VerenigingId, user: &User) -> TestResponse {
+pub(crate) async fn as_user(request: TestRequest, vereniging: VerenigingId, user: &User) -> TestResponse {
     let now = laravel::now().timestamp();
     let signed_in = SignedIn {
         vereniging,
@@ -37,17 +37,17 @@ fn role_of(user: UserId) -> String {
 }
 
 /// A vereniging with its penningmeester and one holder of each other role, and a member without.
-struct Cast {
-    id: VerenigingId,
-    pen: User,
-    bestuurslid: User,
-    kascommissie: User,
-    aspirant: User,
-    lid: User,
+pub(crate) struct Cast {
+    pub(crate) id: VerenigingId,
+    pub(crate) pen: User,
+    pub(crate) bestuurslid: User,
+    pub(crate) kascommissie: User,
+    pub(crate) aspirant: User,
+    pub(crate) lid: User,
 }
 
 impl Cast {
-    async fn new(app: &Application, name: &str) -> laravel::Result<Self> {
+    pub(crate) async fn new(app: &Application, name: &str) -> laravel::Result<Self> {
         let (id, pen) = vereniging(app, name).await?;
         id.scope(async || {
             let holder = async |name: &str, grant: Option<Grant>| -> laravel::Result<User> {
@@ -70,7 +70,7 @@ impl Cast {
         .await
     }
 
-    async fn kind(&self, user: &User) -> laravel::Result<Option<RoleKind>> {
+    pub(crate) async fn kind(&self, user: &User) -> laravel::Result<Option<RoleKind>> {
         self.id
             .scope(async || Ok(user.role().await?.map(|role| role.kind)))
             .await

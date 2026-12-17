@@ -52,6 +52,17 @@ pub enum Grant {
     AspirantPenningmeester,
 }
 
+impl Grant {
+    /// Returns the kind of role the grant gives.
+    pub fn kind(self) -> RoleKind {
+        match self {
+            Self::Bestuur => RoleKind::Bestuur,
+            Self::Kascommissie { .. } => RoleKind::Kascommissie,
+            Self::AspirantPenningmeester => RoleKind::AspirantPenningmeester,
+        }
+    }
+}
+
 /// Why a role cannot change.
 #[derive(Debug, thiserror::Error, Status)]
 pub enum RoleError {
@@ -173,16 +184,15 @@ impl Role {
     }
 
     async fn create_for(actor: &User, user: UserId, grant: Grant, replaces: Option<i64>) -> laravel::Result<Self> {
-        let (kind, appointed_on) = match grant {
-            Grant::Bestuur => (RoleKind::Bestuur, None),
-            Grant::Kascommissie { appointed_on } => (RoleKind::Kascommissie, Some(appointed_on)),
-            Grant::AspirantPenningmeester => (RoleKind::AspirantPenningmeester, None),
+        let appointed_on = match grant {
+            Grant::Kascommissie { appointed_on } => Some(appointed_on),
+            Grant::Bestuur | Grant::AspirantPenningmeester => None,
         };
 
         create!(Role {
             vereniging_id: actor.vereniging_id,
             user_id: user,
-            kind,
+            kind: grant.kind(),
             appointed_on,
             replaces,
         })

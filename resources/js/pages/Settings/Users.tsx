@@ -1,8 +1,16 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, usePage } from '@inertiajs/react';
-import { CircleAlertIcon, UserCheckIcon, UserCogIcon, UserStarIcon, UserXIcon } from 'lucide-react';
+import { router, useForm, usePage } from '@inertiajs/react';
+import {
+    CircleAlertIcon,
+    MailIcon,
+    UserCheckIcon,
+    UserCogIcon,
+    UserPlusIcon,
+    UserStarIcon,
+    UserXIcon,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { DatePicker } from '@/components/DatePicker';
@@ -23,7 +31,9 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -40,14 +50,27 @@ interface Person {
     mayBook: boolean;
     appointedOn: string | null;
     proposedBy: number | null;
+    /** Without a passkey yet, so the invitation is still open. */
+    invited: boolean;
 }
 
 type Props = {
     people: Person[];
+    /** The roles the signed-in user may invite into; `declaratieIndiener` is no role. */
+    invites: Role[];
     me: number;
     can: { change: boolean; propose: boolean; book: boolean };
     errors: Partial<Record<'role' | 'kind' | 'appointed_on', string>>;
 };
+
+/** The role each key of the UI sends; a declaratie-indiener has none. */
+const kinds = {
+    penningmeester: undefined,
+    bestuur: 'bestuur',
+    aspirant: 'aspirant_penningmeester',
+    kascommissie: 'kascommissie',
+    declaratieIndiener: undefined,
+} as const satisfies Record<Role, string | undefined>;
 
 /** The roles a penningmeester may change a role into; a penningmeester takes two bestuursleden. */
 const changes = { bestuur: 'bestuur', kascommissie: 'kascommissie', aspirant: 'aspirant_penningmeester' } as const;
@@ -56,7 +79,7 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users({ people, me, can, errors }: Props) {
+export default function Users({ people, invites, me, can, errors }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
     const format = useFormat();
@@ -79,6 +102,13 @@ export default function Users({ people, me, can, errors }: Props) {
                 });
             }
         }
+        if (person.invited && person.id !== me && invites.includes(person.role)) {
+            list.push({
+                label: t.leden.resend,
+                icon: MailIcon,
+                onSelect: () => router.post(`${users}/${person.id}/invitation`, {}, options),
+            });
+        }
         if (can.change && person.role !== 'declaratieIndiener') {
             list.push(
                 {
@@ -98,7 +128,12 @@ export default function Users({ people, me, can, errors }: Props) {
     };
 
     return (
-        <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={users}>
+        <SettingsLayout
+            title={t.settings.vereniging.title}
+            sections={sections}
+            current={users}
+            action={invites.length > 0 && <Invite invites={invites} />}
+        >
             {errors.role && (
                 <Alert variant="destructive">
                     <CircleAlertIcon />
@@ -135,6 +170,7 @@ export default function Users({ people, me, can, errors }: Props) {
                                         {person.proposedBy !== null && (
                                             <Badge variant="outline">{t.leden.proposed}</Badge>
                                         )}
+                                        {person.invited && <Badge variant="outline">{t.leden.invited}</Badge>}
                                     </div>
                                     {person.appointedOn && (
                                         <div className="text-muted-foreground">{format.date(person.appointedOn)}</div>
@@ -181,6 +217,100 @@ export default function Users({ people, me, can, errors }: Props) {
                 </Table>
             </div>
         </SettingsLayout>
+    );
+}
+
+function Invite({ invites }: { invites: Role[] }) {
+    const t = useMessages();
+    const [open, setOpen] = useState(false);
+    const fields = useRef<HTMLDivElement>(null);
+    const form = useForm({ name: '', email: '', role: invites[0] });
+    const items = invites.map((value) => ({ value, label: t.leden.roles[value] }));
+    const error = (field: 'name' | 'email' | 'kind' | 'appointed_on') => {
+        const key = (form.errors as Partial<Record<string, string>>)[field];
+        return key && validationMessage(t, key);
+    };
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(opening) => {
+                if (opening) {
+                    form.reset();
+                    form.clearErrors();
+                }
+                setOpen(opening);
+            }}
+            trigger={
+                <Button>
+                    <UserPlusIcon data-icon="inline-start" />
+                    {t.leden.invite}
+                </Button>
+            }
+            title={t.leden.inviteTitle}
+            submit={t.leden.invite}
+            onSubmit={() => {
+                const date = fields.current?.querySelector<HTMLInputElement>('input[name="appointed_on"]')?.value;
+                form.transform(({ name, email, role }) => ({
+                    name,
+                    email,
+                    ...(kinds[role] && { kind: kinds[role] }),
+                    ...(role === 'kascommissie' && { appointed_on: date ?? '' }),
+                }));
+                form.post(users, { preserveScroll: true, onSuccess: () => setOpen(false) });
+            }}
+        >
+            <div ref={fields} className="contents">
+                <Field data-invalid={form.errors.name ? true : undefined}>
+                    <FieldLabel htmlFor="invite-name">{t.common.name}</FieldLabel>
+                    <Input
+                        id="invite-name"
+                        value={form.data.name}
+                        onChange={(event) => form.setData('name', event.target.value)}
+                        maxLength={100}
+                        required
+                        aria-invalid={form.errors.name ? true : undefined}
+                    />
+                    <FieldError>{error('name')}</FieldError>
+                </Field>
+                <Field data-invalid={form.errors.email ? true : undefined}>
+                    <FieldLabel htmlFor="invite-email">{t.common.email}</FieldLabel>
+                    <Input
+                        id="invite-email"
+                        type="email"
+                        value={form.data.email}
+                        onChange={(event) => form.setData('email', event.target.value)}
+                        maxLength={254}
+                        required
+                        aria-invalid={form.errors.email ? true : undefined}
+                    />
+                    <FieldError>{error('email')}</FieldError>
+                </Field>
+                <Field data-invalid={error('kind') ? true : undefined}>
+                    <FieldLabel htmlFor="invite-role">{t.leden.role}</FieldLabel>
+                    <Select
+                        items={items}
+                        value={form.data.role}
+                        onValueChange={(value) => value && form.setData('role', value as Role)}
+                    >
+                        <SelectTrigger id="invite-role">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {items.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <FieldError>{error('kind')}</FieldError>
+                </Field>
+                {form.data.role === 'kascommissie' && (
+                    <DatePicker name="appointed_on" label={t.leden.appointedOn} error={error('appointed_on')} />
+                )}
+            </div>
+        </FormDialog>
     );
 }
 
