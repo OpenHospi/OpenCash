@@ -108,7 +108,7 @@ const nl = {
                 },
                 rapporten: {
                     title: 'Rapporten',
-                    body: 'Grootboek, saldibalans, staat van baten en lasten en kostenplaatsen, per boekjaar.',
+                    body: 'Grootboek, saldibalans, balans, staat van baten en lasten en kostenplaatsen, per boekjaar, en het btw-overzicht per tijdvak.',
                     points: [
                         'Begroting naast realisatie, met Over budget',
                         'Exporteren naar Excel, CSV en PDF',
@@ -146,7 +146,6 @@ const nl = {
             planned: {
                 title: 'Wat er nog komt',
                 items: [
-                    'Btw-overzicht voor je aangifte',
                     'Declaraties van leden',
                     'Inloggen via het inlogsysteem van je vereniging',
                     'Koppeling met Congressus',

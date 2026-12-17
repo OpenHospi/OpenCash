@@ -107,7 +107,7 @@ const en: Messages = {
                 },
                 rapporten: {
                     title: 'Reports',
-                    body: 'General ledger, trial balance, income and expenditure, and cost centres, per financial year.',
+                    body: 'General ledger, trial balance, balance sheet, income and expenditure and cost centres per financial year, and the VAT overview per return period.',
                     points: [
                         'Budget against actual, with Over budget',
                         'Export to Excel, CSV and PDF',
@@ -145,7 +145,6 @@ const en: Messages = {
             planned: {
                 title: 'What is still to come',
                 items: [
-                    'Btw overview for your return',
                     'Expense claims from members',
                     "Sign-in through your association's own sign-in system",
                     'Link with Congressus',
