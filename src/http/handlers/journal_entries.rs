@@ -86,6 +86,8 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
         props! {
             shell => home::shell(&user).await?,
             canBook => user.can(LedgerPolicy::book, ()).await?,
+            // The beginbalans belongs to the first boekjaar only; later ones carry the saldi over.
+            beginbalans => current.follows.is_none(),
             boekjaren => boekjaren
                 .all
                 .iter()

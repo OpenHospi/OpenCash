@@ -5,6 +5,7 @@ mod account_postings;
 mod accounts;
 mod api;
 mod audit;
+mod beginbalans;
 mod begroting;
 mod boekjaren;
 mod bookings;

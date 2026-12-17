@@ -4,6 +4,7 @@
 
 mod account;
 mod audit_record;
+pub mod beginbalans;
 mod begroting;
 mod boekjaar;
 mod booking;
