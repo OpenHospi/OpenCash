@@ -9,6 +9,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::{SUBKOSTENPLAATSEN, Variant, numbered, shell};
+use crate::models::BudgetWarning;
 
 /// A kostenplaats: id, number, name, whether it is a commissie and whether it is active.
 type Place = (u32, &'static str, &'static str, bool, bool);
@@ -338,7 +339,7 @@ fn budget(baten: i64, lasten: i64) -> Value {
 }
 
 /// One row of the budget report: the budgets of the versions shown, the realisatie and the
-/// difference of the realised saldo with the last budget shown; `over` when it falls short.
+/// difference of the realised saldo with the last budget shown; the warning on its lasten at 80%.
 fn budget_row(versions: &[&str], figures: Figures, baten: i64, lasten: i64) -> Value {
     let pick = |version: &str| {
         if version == "herbegroting" {
@@ -356,7 +357,8 @@ fn budget_row(versions: &[&str], figures: Figures, baten: i64, lasten: i64) -> V
         .collect();
     let (b, l) = pick(versions.last().copied().unwrap_or("begroting"));
     let verschil = (baten - lasten) - (b - l);
-    json!({ "budgets": budgets, "baten": baten, "lasten": lasten, "saldo": baten - lasten, "verschil": verschil, "over": verschil < 0 })
+    let warning = BudgetWarning::of(l, lasten, 80);
+    json!({ "budgets": budgets, "baten": baten, "lasten": lasten, "saldo": baten - lasten, "verschil": verschil, "warning": warning })
 }
 
 /// The budget report of the boekjaar: per kostenplaats the begrote and realised baten and lasten and
@@ -394,6 +396,8 @@ pub fn report(variant: &Variant, version: &str) -> Value {
         .collect();
     let onvoorzien = (0, ONVOORZIEN.0, 0, ONVOORZIEN.1);
     sum = (sum.0, sum.1 + onvoorzien.1, sum.2, sum.3 + onvoorzien.3);
+    let mut total = budget_row(versions, sum, baten, lasten);
+    total["warning"] = Value::Null;
     let names = |key: &str| {
         if key == "herbegroting" {
             "Herbegroting (H-ALV)"
@@ -405,7 +409,7 @@ pub fn report(variant: &Variant, version: &str) -> Value {
         "version": if versions.len() > 1 { "vergelijken" } else { versions[0] },
         "versions": VERSIONS.map(|(key, ..)| json!({ "key": key, "name": names(key) })),
         "shown": versions.iter().map(|&key| json!({ "key": key, "name": names(key) })).collect::<Vec<_>>(),
-        "total": budget_row(versions, sum, baten, lasten),
+        "total": total,
         "rows": rows,
         "onvoorzien": budget_row(versions, onvoorzien, 0, 0),
         "reserveringen": [
