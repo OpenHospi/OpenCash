@@ -4,7 +4,7 @@
 #
 # One Hetzner Arm64 server with Ubuntu 26.04 LTS that runs OpenCash, its queue
 # worker and scheduler, PostgreSQL 18 and OpenBao (deploy/hetzner/README.md).
-# It holds no secret: the passwords, APP_KEY, the backup password and the
+# It holds no secret: the passwords, APP_KEY, the backup passphrase and the
 # OpenBao unseal key are made on the server at first boot, and the owner fills
 # the rest there. Fill in the two public keys below before use.
 
@@ -46,8 +46,9 @@ packages:
   - curl
   - nginx
   - openssl
+  - awscli
+  - gnupg
   - postgresql-18
-  - restic
   - ufw
   - unattended-upgrades
 
@@ -162,6 +163,8 @@ write_files:
       }
   - path: /etc/systemd/system/openbao.service.d/opencash.conf
     content: |
+      [Unit]
+      OnFailure=alert@%n.service
       [Service]
       ProtectSystem=strict
       ReadWritePaths=/var/lib/openbao /var/log/openbao
@@ -238,6 +241,7 @@ write_files:
     content: |
       [Unit]
       ConditionPathExists=/opt/opencash/current/opencash
+      OnFailure=alert@%n.service
       After=network-online.target postgresql.service openbao.service
       Wants=network-online.target
       [Service]
@@ -326,6 +330,7 @@ write_files:
       [Unit]
       Description=Back up the OpenCash database and the OpenBao storage
       After=postgresql.service openbao.service
+      OnFailure=alert@%n.service
       [Service]
       Type=oneshot
       EnvironmentFile=/etc/opencash/backup/backup.env
@@ -340,6 +345,29 @@ write_files:
       Persistent=true
       [Install]
       WantedBy=timers.target
+
+  - path: /etc/systemd/system/alert@.service
+    content: |
+      [Unit]
+      Description=Mail the team that %i failed
+      [Service]
+      Type=oneshot
+      EnvironmentFile=/etc/opencash/alert.env
+      ExecStart=/usr/local/sbin/opencash-alert %i
+
+  - path: /usr/local/sbin/opencash-alert
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Mails ALERT_TO through the Google Workspace relay that a unit failed:
+      # the unit and the time only, never a log line, which could hold data.
+      set -euo pipefail
+      unit="${1:?usage: opencash-alert <unit>}"
+      [[ -n ${ALERT_TO:-} ]] || { echo "opencash-alert: ALERT_TO is empty in /etc/opencash/alert.env" >&2; exit 1; }
+      printf 'From: OpenCash server <meldingen@opencash.nl>\r\nTo: %s\r\nSubject: [OpenCash] %s failed\r\n\r\n%s failed at %s.\r\nRead it on the server: journalctl -u %s\r\n' \
+        "$ALERT_TO" "$unit" "$unit" "$(date -u '+%Y-%m-%d %H:%M UTC')" "$unit" |
+        curl -4 -sS --ssl-reqd --max-time 60 --url smtp://smtp-relay.gmail.com:587/opencash.nl \
+          --mail-from meldingen@opencash.nl --mail-rcpt "$ALERT_TO" --upload-file -
 
   - path: /usr/local/sbin/opencash-local-tls
     permissions: "0755"
@@ -492,20 +520,21 @@ write_files:
       systemctl daemon-reload
       systemctl enable --now openbao
 
-      # The backups: restic's password is made here and never leaves the server
-      # except as the owner's offline copies.
+      # The backups: the passphrase is made here and leaves the server only as
+      # the owner's offline copies.
       install -d -m 700 /etc/opencash/backup /var/backups/opencash
-      if [[ ! -s /etc/opencash/backup/restic-password ]]; then
-        openssl rand -base64 48 >/etc/opencash/backup/restic-password
+      if [[ ! -s /etc/opencash/backup/passphrase ]]; then
+        openssl rand -base64 48 >/etc/opencash/backup/passphrase
       fi
       cat >/etc/opencash/backup/backup.env <<ENV
-      RESTIC_PASSWORD_FILE=/etc/opencash/backup/restic-password
-      BACKUP_S3_REPOSITORY=
-      AWS_DEFAULT_REGION=hel1
+      BACKUP_BUCKET=opencash-backups
+      AWS_ENDPOINT_URL=https://nbg1.your-objectstorage.com
+      AWS_DEFAULT_REGION=nbg1
       AWS_ACCESS_KEY_ID=
       AWS_SECRET_ACCESS_KEY=
       BAO_TOKEN=
       ENV
+      printf 'ALERT_TO=\n' >/etc/opencash/alert.env
 
       # nginx: port 80 until opencash-enable-https has a certificate.
       install -d -m 755 /var/www/acme /etc/nginx/opencash-https
@@ -555,31 +584,46 @@ write_files:
     content: |
       #!/bin/bash
       # Backs up the database (pg_dump) and the OpenBao storage (a raft
-      # snapshot, which holds no unseal key) into two restic repositories: one
-      # on this server for a fast restore, kept 7 days, and the only off-host
-      # copy in Object Storage in Helsinki, kept 35 days (docs/ARCHITECTURE.md
-      # 4.13). restic encrypts with AES-256 and authenticates with Poly1305-AES.
+      # snapshot, which holds no unseal key), each encrypted with AES-256 in
+      # OCB mode under the passphrase, to Object Storage in Nuremberg, the only
+      # copy off the server, whose lifecycle rule removes it after 35 days, and
+      # to this disk for 7 days. It never deletes from the bucket. It fails,
+      # and so alerts, when the disk is fuller than 80%.
       set -euo pipefail
       umask 077
-      [[ -n ${BACKUP_S3_REPOSITORY:-} && -n ${BAO_TOKEN:-} ]] ||
+      [[ -n ${BACKUP_BUCKET:-} && -n ${BAO_TOKEN:-} ]] ||
         { echo "opencash-backup: fill /etc/opencash/backup/backup.env and run it as backup.service" >&2; exit 1; }
       export BAO_ADDR=https://127.0.0.1:8200
       export BAO_CACERT=/usr/local/share/ca-certificates/opencash-local-ca.crt
-      stage=/var/backups/opencash/stage
-      rm -rf "$stage"
-      install -d -m 700 "$stage"
-      trap 'rm -rf "$stage"' EXIT
-      # The local socket as postgres: no network, so no TLS to need.
-      runuser -u postgres -- pg_dump --format=custom opencash >"$stage/opencash.dump"
-      bao operator raft snapshot save "$stage/openbao.snap" >/dev/null
-      (cd "$stage" && sha256sum opencash.dump openbao.snap >SHA256SUMS)
-      store() {
-        restic -r "$1" cat config >/dev/null 2>&1 || restic -r "$1" init
-        restic -r "$1" backup --quiet --host opencash --tag nightly "$stage"
-        restic -r "$1" forget --quiet --host opencash --keep-within "$2" --prune
+      # Content-MD5 alone lets the bucket check the bytes of each upload.
+      export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
+      root=/var/backups/opencash
+      stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
+      work="$root/.incoming"
+      rm -r -f "$work"
+      install -d -m 700 "$work" "$work/gnupg"
+      trap 'rm -r -f "$work"' EXIT
+      encrypt() {
+        gpg --batch --quiet --no-options --homedir "$work/gnupg" --pinentry-mode loopback \
+          --passphrase-file /etc/opencash/backup/passphrase --symmetric \
+          --cipher-algo AES256 --force-ocb --compress-algo none --output "$1"
       }
-      store /var/backups/opencash/restic 7d
-      store "$BACKUP_S3_REPOSITORY" 35d
+      # The local socket as postgres: no network, so no TLS to need.
+      runuser -u postgres -- pg_dump --format=custom opencash | encrypt "$work/opencash.dump.gpg"
+      bao operator raft snapshot save "$work/openbao.snap"
+      encrypt "$work/openbao.snap.gpg" <"$work/openbao.snap"
+      rm -f "$work/openbao.snap"
+      rm -r -f "$work/gnupg"
+      (cd "$work" && sha256sum opencash.dump.gpg openbao.snap.gpg >SHA256SUMS)
+      for file in opencash.dump.gpg openbao.snap.gpg SHA256SUMS; do
+        aws s3api put-object --bucket "$BACKUP_BUCKET" --key "opencash/$stamp/$file" \
+          --body "$work/$file" --content-md5 "$(openssl md5 -binary "$work/$file" | base64)" >/dev/null
+      done
+      mv -T "$work" "$root/$stamp"
+      find "$root" -mindepth 1 -maxdepth 1 -type d -name '20*' -mmin +$((7 * 24 * 60 - 60)) -exec rm -r -f {} +
+      used="$(df --output=pcent "$root" | tail -n 1 | tr -dc 0-9)"
+      ((used <= 80)) || { echo "opencash-backup: the disk is $used% full" >&2; exit 1; }
+      echo "opencash-backup: $stamp stored; the disk is $used% full"
 
   - path: /usr/local/sbin/opencash-deploy
     permissions: "0755"

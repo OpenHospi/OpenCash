@@ -26,7 +26,7 @@ No specification governs this file: our own design.
 | OpenBao (tests and CI) | 2.7.3 (2026-11-19, the newest release on 2026-12-15), `openbao_2.7.3_linux_amd64.tar.gz` sha256 `131df9a21cf3dd2dff47107110b369c9974cbdaa482bcbc723b81b3403c68ecd` | `.github/actions/openbao/action.yml` |
 | OpenBao (production server) | 2.7.3, `openbao_2.7.3_linux_arm64.deb` sha256 `5b9f980245e083a6eaf88e7fce1e7d77a75bb1befd2b824e550fe6edd3e28d27` (the release's `checksums.txt`; its Sigstore bundle verified for `https://github.com/openbao/openbao/.github/workflows/release.yml@refs/heads/release/2.7.x` on 2026-12-17) | `deploy/hetzner/cloud-init.yaml` |
 | GitHub CLI (production server) | 2.102.0, `gh_2.102.0_linux_arm64.deb` sha256 `5006962696f01e1624b3fcf1f9d8e1a11547f24bf067dd2a0371b7b421945237` (the release's checksums and its build attestation, verified 2026-12-17; it checks a release's attestation before a deploy) | `deploy/hetzner/cloud-init.yaml` |
-| Production server image | Ubuntu 26.04 LTS on Arm64, whose archive brings PostgreSQL 18, nginx 1.28, OpenSSL 3.5 (X25519MLKEM768) and restic 0.18 with security updates | `deploy/hetzner/cloud-init.yaml`, `deploy/hetzner/README.md` |
+| Production server image | Ubuntu 26.04 LTS on Arm64, whose archive brings PostgreSQL 18, nginx 1.28, OpenSSL 3.5 (X25519MLKEM768) and GnuPG 2.4 with security updates, and the AWS CLI 2.31 from universe | `deploy/hetzner/cloud-init.yaml`, `deploy/hetzner/README.md` |
 | Vernum-Projecten/hetzner-deploy-action | v1.1.0, commit `aae53d2aa7d2b1e99734798ab716a57cff07c3e5` (Apache 2.0) | `.github/workflows/deploy.yml` |
 
 ## Specifications

@@ -7,7 +7,8 @@ One Arm64 server in Falkenstein (FSN1) runs everything until the pilot ends
 (owner, 2026-12-17): the app, its queue worker and scheduler, PostgreSQL 18
 and OpenBao. `cloud-init.yaml` builds it from a fresh Ubuntu 26.04 LTS image;
 `.github/workflows/deploy.yml` puts a release on it. Backups go to a copy on
-the server and to Object Storage in Helsinki (HEL1).
+the server and to the bucket `opencash-backups` in Object Storage in
+Nuremberg (NBG1).
 
 ## What runs where
 
@@ -20,6 +21,7 @@ the server and to Object Storage in Helsinki (HEL1).
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
 | OpenBao 2.7.3 | the release's `.deb`, user `openbao`, raft storage, static seal (`docs/operations/openbao.md`) | 127.0.0.1:8200 |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
+| `alert@.service` | mails `ALERT_TO` when `backup`, `openbao` or an `opencash-*` unit fails | none |
 | `localhost-tls.timer` | renews the localhost certificates of PostgreSQL and OpenBao | none |
 
 The app speaks plain HTTP only to nginx on the same host; the framework has no
@@ -30,7 +32,7 @@ that exists only on this server and sits in the system trust store.
 
 Ubuntu 26.04 is required: its OpenSSL 3.5 gives nginx and PostgreSQL the
 X25519MLKEM768 group, and its own archive carries PostgreSQL 18.7, nginx
-1.28 and restic 0.18 with security updates, so no third-party apt
+1.28, GnuPG 2.4 and the AWS CLI 2.31 (universe), so no third-party apt
 repository is needed. On 24.04 (OpenSSL 3.0) neither nginx nor PostgreSQL
 could offer the hybrid group, so `opencash-first-boot` stops there.
 
@@ -47,19 +49,30 @@ glibc keeps old symbol versions, so it runs on 26.04's newer glibc.
 
 ## Backups
 
-`opencash-backup` writes a `pg_dump` of the database and a raft snapshot of
-OpenBao (no unseal key: the snapshot holds the keys encrypted under it), then
-stores both with restic in two repositories:
+Every night `opencash-backup` writes a `pg_dump` of the database and a raft
+snapshot of OpenBao. The snapshot holds no unseal key: it holds the keys
+encrypted under it. GnuPG encrypts each file with AES-256 in OCB mode, an
+authenticated mode, under a passphrase made at first boot. The files go to:
 
-- `/var/backups/opencash/restic` on the server's own disk, for a fast
-  restore, kept 7 days;
-- an S3 bucket in Object Storage in Helsinki (HEL1), kept 35 days, the only
-  copy off the server.
+- the bucket `opencash-backups` (private, no Object Lock) under
+  `opencash/<time>/`, the only copy off the server. The bucket's lifecycle
+  rule (`backup-lifecycle.json`) removes each object after 35 days, as the
+  verwerkersovereenkomst promises. The script never deletes from the bucket.
+- `/var/backups/opencash/<time>/` on the server's own disk, for a fast
+  restore, kept 7 days.
 
-restic encrypts with AES-256 and authenticates with Poly1305-AES under a
-password made at first boot. Hetzner's Backups and snapshots of the whole server
-stay off, because such an image holds the database, the OpenBao storage and
-the unseal key together.
+The script fails when a step fails or when the disk is fuller than 80% after
+the run, and a failed `backup.service` mails `ALERT_TO`.
+
+Hetzner's Backups and snapshots of the whole server stay off, because such
+an image holds the database, the OpenBao storage and the unseal key together.
+
+Known limit until OpenBao and the backups move off this server (#367):
+Hetzner's S3 credentials cannot be limited to writing, so the key on this
+server can also delete or overwrite the backups in the bucket. Someone with
+root on the server can therefore remove the off-host copy. Object Lock is
+left off because a stolen key could then lock large uploads for a long time
+at the owner's cost; it comes with the separate backup server of #367.
 
 ## Deploying and going back
 
@@ -130,9 +143,9 @@ binary runs against the newer schema.
 5. Sign in as `admin` and wait for the first boot:
    `cloud-init status --wait`, then read `/var/log/cloud-init-output.log`.
 6. Make two offline copies of `/etc/openbao/unseal/unseal-1.key` and of
-   `/etc/opencash/backup/restic-password`, in two places
-   (`docs/operations/openbao.md`, "The unseal key"). Without the restic
-   password no backup can be read.
+   `/etc/opencash/backup/passphrase`, in two places
+   (`docs/operations/openbao.md`, "The unseal key"). Without the passphrase
+   no backup can be read.
 
 ### OpenBao
 
@@ -169,33 +182,75 @@ binary runs against the newer schema.
    | `SENTRY_DSN`, `OTEL_*` | Sentry project `opencash-server`, as `.env.example` describes |
    | `FILESYSTEM_DISK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT` | the Object Storage bucket for documents |
 
-   Add the server's IPv4 address to the SMTP relay allowlist of the Google
-   Workspace (`docs/ARCHITECTURE.md`, mail). `APP_KEY`, `DATABASE_URL` and
+   First boot already wrote the mail settings for the Google Workspace SMTP
+   relay, which knows the server by its address, so there is no SMTP user or
+   password:
+
+   | Variable | Value |
+   |---|---|
+   | `MAIL_MAILER` | `smtp` |
+   | `MAIL_HOST` | `smtp-relay.gmail.com` |
+   | `MAIL_PORT` | `587`; the transport requires STARTTLS (RFC 3207) and refuses a relay without it |
+   | `MAIL_FROM_ADDRESS` | `meldingen@opencash.nl`; the relay takes only addresses in `opencash.nl`, and the transport says `EHLO opencash.nl`, the domain of this address |
+   | `MAIL_REPLY_TO_ADDRESS` | `support@opencash.nl` |
+
+   The relay's allow-list (Workspace Admin, Gmail, Routing, SMTP relay
+   service) must hold the server's IPv4 address and its IPv6 /64, with
+   "Require TLS encryption" on. The app connects over IPv4 only (`src/mail.rs`),
+   so the IPv4 entry is the one in use. `APP_KEY`, `DATABASE_URL` and
    `DB_REKEY_URL` were made at first boot; leave them.
-10. Create a bucket in Object Storage in Helsinki (HEL1) and S3 credentials
-    for it, and fill `/etc/opencash/backup/backup.env` (mode 600, root):
+10. The backups and the alerts:
+    1. In the Hetzner Console, Security, S3 credentials, generate credentials
+       named `opencash-backup`.
+    2. On the server, put them in `/etc/opencash/backup/backup.env` (mode
+       600, root), with the backup token of step 7:
 
-    | Variable | Value |
-    |---|---|
-    | `BACKUP_S3_REPOSITORY` | `s3:https://hel1.your-objectstorage.com/<bucket>/opencash` |
-    | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | the bucket's credentials |
-    | `BAO_TOKEN` | the backup token of step 7 |
+       | Variable | Value |
+       |---|---|
+       | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | the credentials of step 10.1 |
+       | `BAO_TOKEN` | the backup token of step 7 |
+       | `BACKUP_BUCKET`, `AWS_ENDPOINT_URL`, `AWS_DEFAULT_REGION` | already `opencash-backups`, `https://nbg1.your-objectstorage.com` and `nbg1` |
 
-    Run `sudo systemctl start backup.service` once and read
-    `journalctl -u backup.service`.
+    3. Apply the 35-day lifecycle rule to the bucket once, from the server
+       (the file is in this directory; copy it to `/root/` first):
+
+       ```sh
+       sudo bash -c 'set -a; . /etc/opencash/backup/backup.env; set +a
+         aws s3api put-bucket-lifecycle-configuration --bucket opencash-backups \
+           --lifecycle-configuration file:///root/backup-lifecycle.json
+         aws s3api get-bucket-lifecycle-configuration --bucket opencash-backups'
+       ```
+
+    4. Put the address that gets the alerts in `ALERT_TO` of
+       `/etc/opencash/alert.env`.
+    5. Run `sudo systemctl start backup.service` once, read
+       `journalctl -u backup.service`, and check that
+       `opencash/<time>/` holds three objects in the Console.
+11. Send one test mail through the relay from the server, over IPv4 with
+    STARTTLS and `EHLO opencash.nl` (curl takes the EHLO name from the URL
+    path), to an inbox you read:
+
+    ```sh
+    printf 'From: meldingen@opencash.nl\r\nTo: <you>\r\nSubject: OpenCash relay test\r\n\r\nTest.\r\n' >/tmp/relay-test.txt
+    curl -4 --ssl-reqd --url smtp://smtp-relay.gmail.com:587/opencash.nl \
+      --mail-from meldingen@opencash.nl --mail-rcpt <you> --upload-file /tmp/relay-test.txt
+    ```
+
+    In the received mail, "Show original" must read `SPF: PASS`,
+    `DKIM: PASS` and `DMARC: PASS`.
 
 ### GitHub
 
-11. Create the environment `production` (Settings, Environments) with you as
+12. Create the environment `production` (Settings, Environments) with you as
     required reviewer and deployment branches and tags limited to `main` and
     the tags `v*`.
-12. Add two environment secrets to `production`:
+13. Add two environment secrets to `production`:
     - `HETZNER_SSH_KEY`: the private half, `opencash-deploy`; then delete
       your local copy.
     - `HETZNER_KNOWN_HOSTS`: `ssh-keyscan -t ed25519 opencash.nl`, after you
       compared its fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
       on the server.
-13. Run the Deploy workflow by hand with the newest release. The units start
+14. Run the Deploy workflow by hand with the newest release. The units start
     with the first deploy.
 
 ## Secrets and where they live
@@ -207,29 +262,32 @@ binary runs against the newer schema.
 | OpenBao unseal key | first boot | `/etc/openbao/unseal/unseal-1.key` (600, `openbao`), two offline copies |
 | OpenBao recovery key and root token | step 7 | offline; the root token is revoked |
 | OpenBao app and backup tokens | step 7 | `app.env`, `backup.env` |
-| restic password | first boot | `/etc/opencash/backup/restic-password` (600, root), two offline copies |
-| Object Storage credentials | step 10 | `backup.env`, `app.env` |
+| Backup passphrase | first boot | `/etc/opencash/backup/passphrase` (600, root), two offline copies |
+| S3 credentials `opencash-backup` | step 10 | `backup.env` |
+| Object Storage credentials for documents | step 9 | `app.env` |
 | Sentry DSN | step 9 | `app.env` |
-| Deploy key, known hosts | steps 1 and 12 | GitHub environment `production` |
+| Deploy key, known hosts | steps 1 and 13 | GitHub environment `production` |
 | localhost CA key | first boot | `/etc/opencash/local-ca/ca.key` (600, root) |
 
 ## Restore
 
-- **The database:** as root:
+- **The database:** as root, with `<time>` the backup to restore:
 
   ```sh
   set -a; . /etc/opencash/backup/backup.env; set +a
-  restic -r "$BACKUP_S3_REPOSITORY" restore latest --target /root/restore
-  cd /root/restore/var/backups/opencash/stage && sha256sum -c SHA256SUMS
+  mkdir -p /root/restore && cd /root/restore
+  aws s3 cp --recursive "s3://opencash-backups/opencash/<time>/" .
+  sha256sum -c SHA256SUMS
   systemctl stop opencash-web opencash-queue opencash-schedule.timer
-  runuser -u postgres -- pg_restore --clean --if-exists -d opencash <opencash.dump
+  gpg --batch --pinentry-mode loopback --passphrase-file /etc/opencash/backup/passphrase \
+    --decrypt opencash.dump.gpg | runuser -u postgres -- pg_restore --clean --if-exists -d opencash
   systemctl start opencash-web opencash-queue opencash-schedule.timer
   ```
 
-  Use `/var/backups/opencash/restic` as the repository when the server
-  itself survived.
+  When the server itself survived, take the files from
+  `/var/backups/opencash/<time>/` instead of the bucket.
 - **OpenBao:** the restore runbook of `docs/operations/openbao.md`, with
-  `openbao.snap` from the same restic snapshot and an offline copy of the
+  `openbao.snap.gpg` of the same `<time>`, decrypted as above, and an offline copy of the
   unseal key.
 - **The whole server:** steps 3 to 7 with the old deploy key, then the two
   restores above, the old `app.env` values (`APP_KEY` from your notes, new
@@ -243,7 +301,8 @@ and that every script passes shellcheck; `cloud-init schema` (cloud-init
 `ufw` replaced by stubs, these ran on 2026-12-17:
 
 - `opencash-first-boot` from start to end, with the real OpenBao and gh
-  packages; `sshd -t` and `visudo -c` on the written files;
+  packages; `sshd -t`, `visudo -c` and `systemd-analyze verify` on the
+  written files;
 - PostgreSQL: a client offering X25519MLKEM768 got it, the certificate
   verified for `localhost`, TLS 1.2 refused, the app's `DATABASE_URL` signed
   in over TLS;
@@ -257,11 +316,13 @@ and that every script passes shellcheck; `cloud-init schema` (cloud-init
   and units: a deploy, a newer deploy, a failed start that went back, a
   deploy of an earlier version, and refusals of a wrong token, a sha256
   mismatch, a missing release, an injected command and a missing token;
-- `opencash-backup` twice, with a second local directory standing in for
-  the bucket, and the database restore above.
+- `opencash-backup` with a stub in place of `aws` that checked each
+  Content-MD5: three objects per run, AES-256 OCB packets, the dump
+  decrypted and read by `pg_restore`, the run failing on a disk threshold;
+  `opencash-alert` building its mail for a stub `curl`.
 
 Not run anywhere: a real cloud-init boot on Hetzner, systemd starting the
 units and timers and their sandboxing, `ufw`, certbot against Let's
 Encrypt, `gh attestation verify` against a real OpenCash release, a deploy
-through the action, a restic upload to Hetzner Object Storage, and an
-OpenBao restore from that backup.
+through the action, an upload to Hetzner Object Storage, the lifecycle rule
+on the bucket, a real alert mail, and an OpenBao restore from a backup.
