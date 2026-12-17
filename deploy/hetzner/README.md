@@ -314,7 +314,10 @@ binary runs against the newer schema.
     minutes; when it fails, it opens the issue "opencash.nl is down" with
     the label `deploy` unless it is open already, and it closes that
     issue once `/up` answers again. GitHub mails the issue to whoever
-    watches the repository.
+    watches the repository. GitHub turns off a scheduled workflow after 60
+    days without repository activity, so the workflow enables itself again
+    every Monday; GitHub does not define that activity, so when the
+    Actions tab ever shows Uptime as disabled, enable it there.
 
 ## Secrets and where they live
 

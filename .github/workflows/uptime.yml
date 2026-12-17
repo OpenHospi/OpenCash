@@ -8,11 +8,18 @@
 # UPTIME_CHECK is `on` (deploy/hetzner/README.md, step 15).
 # No specification governs this: our own design. GitHub may start a scheduled
 # run some minutes late (GitHub Docs, "Events that trigger workflows", schedule).
+#
+# "In a public repository, scheduled workflows are automatically disabled when
+# no repository activity has occurred in 60 days" (GitHub Docs, "Disabling and
+# enabling a workflow"). Every Monday the keep-alive job enables this workflow
+# again through the REST API ("Enable a workflow"), the call GitHub's own
+# Enable button makes, so a quiet repository does not stop the check.
 name: Uptime
 
 on:
   schedule:
     - cron: "*/15 * * * *"
+    - cron: "7 4 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -22,6 +29,20 @@ concurrency:
 permissions: {}
 
 jobs:
+  keep-alive:
+    name: keep-alive
+    if: vars.UPTIME_CHECK == 'on' && github.event.schedule == '7 4 * * 1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # enable this workflow again
+    steps:
+      - name: Enable the Uptime workflow again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh api --method PUT "repos/$GH_REPO/actions/workflows/uptime.yml/enable"
+
   check:
     name: check
     if: vars.UPTIME_CHECK == 'on'

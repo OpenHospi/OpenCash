@@ -181,12 +181,16 @@ tokens"; API `POST /auth/token/renew-self`). Both are made with
 - `opencash-backup` runs `bao token renew` before the snapshot, every night;
   a refused renewal fails `backup.service`, which mails `ALERT_TO`.
 
-A policy written before the renewal path was added lets no token renew:
-write it again (`bao policy write …`) before the token's period ends.
+A token reads its policy by name at each request, so a policy written
+again (`bao policy write opencash-app opencash-app.hcl`) applies to the
+running token without a new token or a restart.
 
-A token made before the rewrap path was added cannot rotate: write the
-policy again (`bao policy write opencash-app opencash-app.hcl`); the token
-picks it up without a restart.
+Every token is made with an explicit `-policy` and `-no-default-policy`. A
+token made without a policy list inherits every policy of the token that
+creates it ("The generated token will inherit all policies and permissions
+of the currently authenticated token unless you explicitly define a subset
+list policies to assign to the token", OpenBao docs, `token create`), so a
+token made by the root token without one is a second root token.
 
 What the drill showed about this policy:
 
