@@ -16,8 +16,9 @@ use opentelemetry_sdk::resource::TelemetryResourceDetector;
 use opentelemetry_sdk::trace::{Sampler, SdkTracerProvider, SpanData, SpanExporter};
 
 /// Attributes that hold a filled-in path or a cache key, which can quote a slug, an e-mail address
-/// or a client's IP address.
-const LEFT_OUT: [&str; 3] = ["url.path", "path", "cache.key"];
+/// or a client's IP address, and the source file path, which names the build machine's home
+/// folder; `code.module.name` and `code.line.number` still place the code.
+const LEFT_OUT: [&str; 4] = ["url.path", "path", "cache.key", "code.file.path"];
 
 /// What takes the place of the path of a request that matched no route.
 const UNROUTED: &str = "(no route)";
