@@ -556,9 +556,9 @@ write_files:
       #!/bin/bash
       # Backs up the database (pg_dump) and the OpenBao storage (a raft
       # snapshot, which holds no unseal key) into two restic repositories: one
-      # on this server and one in Object Storage in Helsinki. restic encrypts
-      # with AES-256 and authenticates with Poly1305-AES. Each repository keeps
-      # 35 days (docs/ARCHITECTURE.md 4.13).
+      # on this server for a fast restore, kept 7 days, and the only off-host
+      # copy in Object Storage in Helsinki, kept 35 days (docs/ARCHITECTURE.md
+      # 4.13). restic encrypts with AES-256 and authenticates with Poly1305-AES.
       set -euo pipefail
       umask 077
       [[ -n ${BACKUP_S3_REPOSITORY:-} && -n ${BAO_TOKEN:-} ]] ||
@@ -573,11 +573,13 @@ write_files:
       runuser -u postgres -- pg_dump --format=custom opencash >"$stage/opencash.dump"
       bao operator raft snapshot save "$stage/openbao.snap" >/dev/null
       (cd "$stage" && sha256sum opencash.dump openbao.snap >SHA256SUMS)
-      for repository in /var/backups/opencash/restic "$BACKUP_S3_REPOSITORY"; do
-        restic -r "$repository" cat config >/dev/null 2>&1 || restic -r "$repository" init
-        restic -r "$repository" backup --quiet --host opencash --tag nightly "$stage"
-        restic -r "$repository" forget --quiet --host opencash --keep-within 35d --prune
-      done
+      store() {
+        restic -r "$1" cat config >/dev/null 2>&1 || restic -r "$1" init
+        restic -r "$1" backup --quiet --host opencash --tag nightly "$stage"
+        restic -r "$1" forget --quiet --host opencash --keep-within "$2" --prune
+      }
+      store /var/backups/opencash/restic 7d
+      store "$BACKUP_S3_REPOSITORY" 35d
 
   - path: /usr/local/sbin/opencash-deploy
     permissions: "0755"

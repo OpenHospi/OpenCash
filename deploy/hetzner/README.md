@@ -49,10 +49,15 @@ glibc keeps old symbol versions, so it runs on 26.04's newer glibc.
 
 `opencash-backup` writes a `pg_dump` of the database and a raft snapshot of
 OpenBao (no unseal key: the snapshot holds the keys encrypted under it), then
-stores both with restic in two repositories, `/var/backups/opencash/restic`
-on the server and an S3 bucket in HEL1. restic encrypts with AES-256 and
-authenticates with Poly1305-AES under a password made at first boot. Each
-repository keeps 35 days. Hetzner's Backups and snapshots of the whole server
+stores both with restic in two repositories:
+
+- `/var/backups/opencash/restic` on the server's own disk, for a fast
+  restore, kept 7 days;
+- an S3 bucket in Object Storage in Helsinki (HEL1), kept 35 days, the only
+  copy off the server.
+
+restic encrypts with AES-256 and authenticates with Poly1305-AES under a
+password made at first boot. Hetzner's Backups and snapshots of the whole server
 stay off, because such an image holds the database, the OpenBao storage and
 the unseal key together.
 
@@ -252,8 +257,8 @@ and that every script passes shellcheck; `cloud-init schema` (cloud-init
   and units: a deploy, a newer deploy, a failed start that went back, a
   deploy of an earlier version, and refusals of a wrong token, a sha256
   mismatch, a missing release, an injected command and a missing token;
-- `opencash-backup` twice into two local restic repositories, and the
-  database restore above.
+- `opencash-backup` twice, with a second local directory standing in for
+  the bucket, and the database restore above.
 
 Not run anywhere: a real cloud-init boot on Hetzner, systemd starting the
 units and timers and their sandboxing, `ufw`, certbot against Let's
