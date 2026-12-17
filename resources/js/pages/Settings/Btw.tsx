@@ -42,7 +42,7 @@ export default function Btw({ statuses, switches, canEdit, errors }: Props) {
     const t = useMessages();
     const format = useFormat();
     const form = useRef<HTMLFormElement>(null);
-    const [status, setStatus] = useState<Status>(statuses[0]?.status ?? 'btw_plichtig');
+    const [status, setStatus] = useState<Status>(statuses[0]?.status ?? 'niet_btw_plichtig');
     const sections = useVerenigingSections();
 
     const saveSwitch = (key: keyof Switches, on: boolean) => {
@@ -72,7 +72,7 @@ export default function Btw({ statuses, switches, canEdit, errors }: Props) {
                         <TableBody>
                             {statuses.length === 0 ? (
                                 <TableRow>
-                                    <TableCell className="text-muted-foreground">-</TableCell>
+                                    <TableCell>{t.btw.fromStart}</TableCell>
                                     <TableCell>{t.btw.none}</TableCell>
                                 </TableRow>
                             ) : (

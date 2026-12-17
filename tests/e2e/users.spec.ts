@@ -21,7 +21,8 @@ test('the penningmeester sees users and roles and cannot leave the vereniging wi
 
     await expect(page.getByRole('heading', { level: 2, name: 'Gebruikers en rollen' })).toBeVisible();
     const row = page.getByRole('row', { name: /Sam Proef/ });
-    await expect(row.getByText('Penningmeester')).toBeVisible();
+    // The role is in the row twice: under the name for a phone, in its own column otherwise.
+    await expect(row.getByText('Penningmeester').filter({ visible: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'gebruikers-en-rollen');
 
@@ -31,7 +32,7 @@ test('the penningmeester sees users and roles and cannot leave the vereniging wi
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Rol intrekken' }).click();
     await expect(page.getByText('De vereniging houdt altijd minstens één penningmeester.')).toBeVisible();
-    await expect(row.getByText('Penningmeester')).toBeVisible();
+    await expect(row.getByText('Penningmeester').filter({ visible: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'gebruikers-en-rollen-laatste-penningmeester');
 });
