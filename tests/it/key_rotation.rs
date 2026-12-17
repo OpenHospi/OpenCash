@@ -608,8 +608,11 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
 #[laravel::test]
 async fn a_replacement_fails_closed_on_a_value_no_key_opens(app: Application) -> laravel::Result<()> {
     let (a, pen, _disk) = with_data(&app).await?;
+    // 255 - b never equals b, so the byte always changes. A fixed byte left the value whole when it
+    // already held that byte, and the job went on to the posted entries, which only the rekey
+    // connection reaches, on a database `refresh_database` never migrates.
     a.scope(async || {
-        db::query!("UPDATE users SET name = overlay(name PLACING '\\x00'::bytea FROM 20) WHERE id = {pen.id}")
+        db::query!("UPDATE users SET name = set_byte(name, 19, 255 - get_byte(name, 19)) WHERE id = {pen.id}")
             .update()
             .await
     })
