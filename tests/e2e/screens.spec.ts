@@ -142,7 +142,7 @@ test('the passkey step follows the code step of the signup', async ({ page }) =>
 test('only the penningmeester gets the review actions of a waiting declaratie', async ({ page }) => {
     await page.goto('/_fixtures/declaraties/19');
     await expect(page.getByRole('button', { name: 'Goedkeuren' })).toBeVisible();
-    await expect(page.getByText('NL02 •••• •••• ••67 89')).toBeVisible();
+    await expect(page.getByText('NL13 •••• •••• ••67 89')).toBeVisible();
     await page.goto('/_fixtures/declaraties/19?role=declaratieIndiener');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Declaratie 19');
     await expect(page.getByRole('button', { name: 'Goedkeuren' })).toHaveCount(0);
