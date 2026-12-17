@@ -275,6 +275,7 @@ async fn a_vereniging_without_a_standard_kostenplaats_is_refused_at_commit(app: 
         &app,
         "a_vereniging_without_a_standard_kostenplaats_is_refused_at_commit",
         1,
+        &[],
         async |_| {
             let refused = c
                 .scope(async || {
@@ -536,7 +537,7 @@ pub(crate) async fn borrowed_database(app: &Application) -> laravel::Result<(Str
 /// The other tests run in one open transaction; this one commits on a real pool of one.
 #[laravel::test]
 async fn a_pooled_connection_forgets_the_vereniging(app: Application) -> laravel::Result<()> {
-    with_own_database(&app, "a_pooled_connection_forgets_the_vereniging", 1, async |_| {
+    with_own_database(&app, "a_pooled_connection_forgets_the_vereniging", 1, &[], async |_| {
         let backend = async || db::query!("SELECT pg_backend_pid()").scalar::<i32>().await;
         let names = async || User::query().pluck(User::vereniging_id).await;
         let first = backend().await?;

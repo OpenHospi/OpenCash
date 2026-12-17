@@ -18,6 +18,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("email");
             table.binary("email_index");
             table.timestamp_tz("sessions_ended_at").nullable();
+            table.binary("locale").nullable();
             table.unique(["vereniging_id", "id"]);
             table.unique(["vereniging_id", "email_index"]);
             table.check(
@@ -29,6 +30,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("length(email) >= 29 AND get_byte(email, 0) = 1"),
             );
             table.check("users_email_index_check", db::raw!("length(email_index) = 32"));
+            table.check(
+                "users_locale_check",
+                db::raw!("locale IS NULL OR (length(locale) >= 29 AND get_byte(locale, 0) = 1)"),
+            );
         })
         .await?;
     tx.query(

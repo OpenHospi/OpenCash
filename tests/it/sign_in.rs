@@ -949,3 +949,31 @@ fn a_cookie_session_driver_stops_the_server() {
         ])
         .create();
 }
+
+// NOTE: RFC 6177 section 3: a subscriber picks any address of a /64, so a guest counts per /64 and
+// per whole IPv4 address.
+#[laravel::test(app = tight_limits)]
+async fn guests_are_limited_per_ipv6_64_and_per_ipv4_address(app: Application) -> laravel::Result<()> {
+    let from = async |address: &str| {
+        app.post("/sign-in/passkey")
+            .with_ip(address.parse::<std::net::IpAddr>().expect("an address"))
+            .json(json!({}))
+            .await
+    };
+    for address in ["2001:db8:0:1::1", "2001:db8:0:1::2", "2001:db8:0:1:ffff::3"] {
+        assert_ne!(from(address).await.status(), 429, "{address}");
+    }
+    assert_throttled(&from("2001:db8:0:1::4").await);
+    assert_ne!(from("2001:db8:0:2::1").await.status(), 429);
+    assert_ne!(from("203.0.113.9").await.status(), 429);
+    assert_ne!(from("203.0.113.10").await.status(), 429);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn webauthn_rs_core_lines_stay_out_of_the_log(app: Application) -> laravel::Result<()> {
+    assert!(app.config().logging.level.as_str().ends_with(",webauthn_rs_core=off"));
+
+    Ok(())
+}
