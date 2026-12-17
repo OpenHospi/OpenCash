@@ -35,6 +35,21 @@ describe('parseCents', () => {
     );
 });
 
+describe('parseCents signed', () => {
+    test.each([
+        ['-12,50', -1250],
+        ['−1.250,00', -125000],
+        ['€ -0,29', -29],
+        ['12,50', 1250],
+    ])('reads Dutch %s as %i cents', (text, cents) => {
+        expect(parseCents(text, 'nl', true)).toBe(cents);
+    });
+
+    test.each(['-', '--12', '12-', '-12.50'])('refuses Dutch %j', (text) => {
+        expect(parseCents(text, 'nl', true)).toBeNull();
+    });
+});
+
 describe('btwIn', () => {
     test.each([
         [12100, 21, 2100],

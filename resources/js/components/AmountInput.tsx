@@ -24,6 +24,8 @@ interface Props {
     /** The ids of the elements that name the field, such as its column header and its line. */
     labelledBy?: string;
     required?: boolean;
+    /** Takes a minus sign, for a saldo on the other side than usual. */
+    signed?: boolean;
 }
 
 /**
@@ -41,6 +43,7 @@ export function AmountInput({
     labelClassName,
     labelledBy,
     required = true,
+    signed = false,
 }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
@@ -51,7 +54,7 @@ export function AmountInput({
             : new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(defaultCents / 100),
     );
     const [left, setLeft] = useState(false);
-    const cents = parseCents(text, locale);
+    const cents = parseCents(text, locale, signed);
     const message = left && text !== '' && cents === null ? t.amount.invalid : error;
 
     return (
@@ -71,7 +74,7 @@ export function AmountInput({
                     value={text}
                     onChange={(event) => {
                         setText(event.target.value);
-                        onCents?.(parseCents(event.target.value, locale));
+                        onCents?.(parseCents(event.target.value, locale, signed));
                     }}
                     onBlur={() => {
                         setLeft(true);
