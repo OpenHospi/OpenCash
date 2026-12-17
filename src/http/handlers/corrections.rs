@@ -77,7 +77,7 @@ pub async fn create(
     };
     let correction = json!({ "id": entry.id, "number": boekjaar.entry_number(entry.number), "form": draft });
 
-    journal_entries::form(&user, &request, Value::Null, correction).await
+    journal_entries::form(&user, &request, Value::Null, correction, Value::Null).await
 }
 
 /// Posts the reversal of the entry and the corrected entry in one transaction.
@@ -104,6 +104,8 @@ pub async fn store(
         lines: correction.lines,
         concept: None,
         reason: None,
+        document: None,
+        files: None,
     };
     let entry = booking.entry(user.vereniging_id).await?;
     let (_, corrected) =

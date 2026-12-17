@@ -13,6 +13,7 @@ mod btw_tarieven;
 mod concepts;
 mod corrections;
 mod database;
+mod documents;
 mod encryption;
 mod fiscal_status;
 mod fixtures;

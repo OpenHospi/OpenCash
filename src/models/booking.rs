@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
@@ -10,7 +11,7 @@ use opencash_money::{Amount, Balance, Side, Signed};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, BtwStatus, ConceptId, Kostenplaats,
+    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, BtwStatus, ConceptId, DocumentId, Kostenplaats,
     KostenplaatsId, NewEntry, NewLine, PostingError, Subkostenplaats, SubkostenplaatsId, Vereniging, VerenigingId,
 };
 use crate::rules::{BtwForm, BtwTarief, BtwTariefKind};
@@ -33,7 +34,6 @@ pub enum BookingKind {
 // the frontend's `validation` messages, translated in the user's language.
 /// A filled-in booking form, before it becomes an entry.
 #[laravel::input]
-#[derive(Serialize)]
 #[validate(authenticated)]
 pub struct Booking {
     #[validate(required.message("required"), invalid = "required")]
@@ -57,6 +57,14 @@ pub struct Booking {
     /// Why a typed btw amount differs from the tariff by more than a cent; kept with the entry.
     #[validate(max_length(500).message("descriptionLength"))]
     pub reason: Option<String>,
+    /// A document still to link, which the entry gets.
+    pub document: Option<DocumentId>,
+    /// A receipt or invoice uploaded with the form, which the entry gets.
+    #[validate(
+        mimes("pdf", "jpg", "png", "webp").message("documentKind"),
+        max_kilobytes(10240).message("documentSize")
+    )]
+    pub files: Option<UploadedFile>,
 }
 
 /// A line of the form: a category with its amount, or a memoriaal line of debit or credit.

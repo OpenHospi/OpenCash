@@ -70,6 +70,10 @@ pub enum AuditAction {
     /// A journal entry was posted that corrects another, after the reversal of the original; the
     /// subject is the new entry.
     JournalEntryCorrected,
+    /// A document was uploaded; the subject is the document.
+    DocumentUploaded,
+    /// A document was linked to a posted entry; the subject is the document.
+    DocumentLinked,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.
