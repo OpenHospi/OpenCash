@@ -33,8 +33,12 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
 - **A daily snapshot** (`bao operator raft snapshot save`) goes to the
   encrypted backups: a short-lived copy on the server's own disk in
   Falkenstein (FSN1) for a fast restore, and the only off-host copy in a
-  Hetzner Object Storage bucket in Helsinki (HEL1). Until a second bucket
-  is added, a lost server leaves only the Helsinki copy.
+  Hetzner Object Storage bucket in Nuremberg (NBG1). The local copy is kept
+  7 days, the bucket copy 35 days through the bucket's lifecycle rule. Until
+  a second bucket is added, a lost server leaves only the Nuremberg copy.
+  The bucket has no Object Lock, so the server's bucket key can also delete
+  backups; #367 moves the backups to a pull from a separate server with
+  Object Lock.
   A snapshot holds the Transit keys encrypted under the seal key, so a
   snapshot without the unseal key opens nothing.
 - **No whole-server backup.** Hetzner's Backups and snapshots stay off for

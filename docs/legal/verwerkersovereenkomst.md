@@ -197,7 +197,7 @@ Dit schema is jullie opdracht aan ons.
 - **Inloggen.** OpenCash heeft geen wachtwoorden. Jullie loggen in met een passkey of via het inlogsysteem van de vereniging. Wie de hele boekhouding ziet, gebruikt altijd een passkey of een beveiligingssleutel.
 - **Verbindingen.** Het verkeer tussen jullie en OpenCash is versleuteld met TLS 1.3. Ook de verbinding tussen onze servers en de database is versleuteld.
 - **Vastleggen.** Een logboek houdt bij wie wat wijzigde. Achteraf iets in dat logboek veranderen valt op.
-- **Back-ups.** Ze zijn versleuteld en staan op twee plekken, in Duitsland en in Finland. Elke maand testen wij of terugzetten lukt.
+- **Back-ups.** Ze zijn versleuteld en staan op twee plekken in Duitsland: op de server in Falkenstein en in een aparte opslag in Neurenberg. Elke maand testen wij of terugzetten lukt.
 - **Foutmeldingen en e-mail.** Daarin staan geen bedragen of boekingen van jullie.
 
 **Wat jullie moeten weten:**

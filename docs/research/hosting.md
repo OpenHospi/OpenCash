@@ -15,7 +15,7 @@ source URL. "Unverified" means the official pages did not settle it.
   service outside the EU receives tenant data.
 - `.claude/memory/backups-two-hetzner-locations.md`: encrypted backups, a
   short-lived copy on the server's disk in Falkenstein and the only off-host
-  copy in Helsinki Object Storage (owner, 2026-12-17); backups age out within
+  copy in Nuremberg Object Storage (owner, 2026-12-17); backups age out within
   35 days; a monthly restore test.
 - `.claude/memory/openbao-single-server.md`: one OpenBao instance with its
   static unseal key on its server only; on the app's server until the pilot
