@@ -11,6 +11,23 @@ export interface RequestOptions {
     publicKey: PublicKeyCredentialRequestOptionsJSON & { extensions?: { uvm?: boolean } };
 }
 
+/**
+ * The enrolment options the server sends; webauthn-rs 0.6 also asks for `uvm` and for the CTAP 2.1
+ * `credProtect` extension, whose fields it writes at the top of `extensions`.
+ */
+export interface CreationOptions {
+    publicKey: PublicKeyCredentialCreationOptionsJSON & {
+        extensions?: {
+            uvm?: boolean;
+            credentialProtectionPolicy?:
+                | 'userVerificationOptional'
+                | 'userVerificationOptionalWithCredentialIDList'
+                | 'userVerificationRequired';
+            enforceCredentialProtectionPolicy?: boolean;
+        };
+    };
+}
+
 /** Tells whether the browser reads WebAuthn options from JSON (WebAuthn Level 3, 5.1.8 and 5.1.9). */
 export function passkeysSupported(): boolean {
     return (
@@ -21,9 +38,7 @@ export function passkeysSupported(): boolean {
 }
 
 /** Asks the authenticator for a new passkey and returns its answer as JSON for the server. */
-export async function createPasskey(options: {
-    publicKey: PublicKeyCredentialCreationOptionsJSON;
-}): Promise<PasskeyAnswer> {
+export async function createPasskey(options: CreationOptions): Promise<PasskeyAnswer> {
     const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey);
     const credential = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential;
     // JSON.stringify calls the credential's toJSON(), so the answer posts as plain JSON.

@@ -7,7 +7,8 @@ import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { useMessages } from '@/lang';
 
 interface Props {
-    error: { status: number };
+    /** The framework sends the message too; the page shows its own text per status. */
+    error: { status: number; message: string };
 }
 
 export default function Error({ error }: Props) {
