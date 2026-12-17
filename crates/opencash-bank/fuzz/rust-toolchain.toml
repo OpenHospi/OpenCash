@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+# cargo-fuzz needs a nightly compiler for the sanitizer flags; the date is
+# pinned in docs/VERSIONS.md.
+[toolchain]
+channel = "nightly-2026-12-14"
