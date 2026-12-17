@@ -38,6 +38,8 @@ const en: Messages = {
         kostenplaats: 'Choose an active cost centre, on income or expenses only.',
         subkostenplaats: 'Choose an active sub cost centre of this cost centre.',
         reason: 'Give a reason for the correction.',
+        btw: 'Btw applies only to an association that files btw, with a tariff valid on this date.',
+        btwAccount: 'Turn on the btw account in the chart of accounts.',
         unbalanced: 'Debit and credit are not equal.',
         language: 'Choose Nederlands or English.',
         email: 'Enter your e-mail address, such as name@example.org.',

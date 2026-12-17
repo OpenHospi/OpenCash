@@ -3,9 +3,15 @@
 
 //! Rules as code: tables generated from the vendored sources, each with its source and validity.
 
+use std::num::NonZeroI64;
+
+use laravel::prelude::Enum;
 use laravel::time::civil::Date;
+use opencash_money::{Amount, Cents, Overflow};
+use serde::{Deserialize, Serialize};
 
 pub mod btw_rubrieken;
+pub mod btw_tarieven;
 
 /// One version of the aangifte omzetbelasting, as one ODB package lays it out.
 #[derive(Debug)]
@@ -49,5 +55,52 @@ impl BtwForm {
     /// Returns every rubriek of the form, in the order of the form.
     pub fn rubrieken(&self) -> impl Iterator<Item = &'static BtwRubriek> {
         self.sections.iter().flat_map(|section| section.rubrieken)
+    }
+}
+
+/// The two btw tariffs a booking line names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+pub enum BtwTariefKind {
+    /// The general tariff, Wet OB 1968 art. 9 lid 1.
+    Hoog,
+    /// The reduced tariff of tabel I, Wet OB 1968 art. 9 lid 2 onder a.
+    Laag,
+}
+
+/// A btw tariff in percent, with the days it applies to.
+#[derive(Debug)]
+pub struct BtwTarief {
+    pub kind: BtwTariefKind,
+    pub percent: i64,
+    pub valid_from: Date,
+    /// The last day, or `None` while the vendored law still holds it.
+    pub valid_until: Option<Date>,
+    /// The article and the vendored file it comes from.
+    pub source: &'static str,
+}
+
+impl BtwTarief {
+    /// Returns the tariff of `kind` that applies on `day`.
+    pub fn on(kind: BtwTariefKind, day: Date) -> Option<&'static Self> {
+        btw_tarieven::TARIEVEN.iter().find(|tarief| {
+            tarief.kind == kind && tarief.valid_from <= day && tarief.valid_until.is_none_or(|until| day < until)
+        })
+    }
+
+    /// Returns the btw inside an amount that includes it: `incl × percent / (100 + percent)`,
+    /// rounded to whole cents with a half cent up.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Overflow`] for an amount too large to multiply by the tariff.
+    // NOTE: Uitvoeringsbesluit OB 1968 art. 5a: the tax is rounded arithmetically to cents, a third
+    // decimal of 5 or more up; an amount is never negative here, so half away from zero is half up.
+    pub fn btw_in(&self, incl: Amount) -> Result<Amount, Overflow> {
+        let product = incl.get().checked_mul(self.percent).ok_or(Overflow)?;
+        let divisor = NonZeroI64::new(100 + self.percent).ok_or(Overflow)?;
+        let btw = Cents::new(product)?.div_round_half_away_from_zero(divisor)?;
+
+        Ok(btw.magnitude())
     }
 }

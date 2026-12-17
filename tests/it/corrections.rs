@@ -116,6 +116,7 @@ async fn corrigeren_posts_the_reversal_and_the_corrected_entry_with_the_reason(
                 assert!(!stored.contains("Verkeerde"), "the reason is encrypted");
             }
             let actions: Vec<_> = AuditRecord::query()
+                .order_by(AuditRecord::id.asc())
                 .get()
                 .await?
                 .into_iter()

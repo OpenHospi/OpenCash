@@ -38,6 +38,8 @@ const nl = {
         kostenplaats: 'Kies een actieve kostenplaats, alleen bij baten of lasten.',
         subkostenplaats: 'Kies een actieve subkostenplaats van deze kostenplaats.',
         reason: 'Geef een reden voor de correctie.',
+        btw: 'Btw kan alleen bij een btw-plichtige vereniging, met een tarief dat op deze datum geldt.',
+        btwAccount: 'Zet de rekening voor btw aan in het rekeningschema.',
         unbalanced: 'Debet en credit zijn niet gelijk.',
         language: 'Kies Nederlands of English.',
         email: 'Vul je e-mailadres in, zoals naam@voorbeeld.nl.',
