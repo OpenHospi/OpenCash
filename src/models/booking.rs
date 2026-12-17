@@ -10,8 +10,8 @@ use opencash_money::{Amount, Balance, Side, Signed};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, Kostenplaats, KostenplaatsId, NewEntry,
-    NewLine, PostingError, Subkostenplaats, SubkostenplaatsId, Vereniging, VerenigingId,
+    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, ConceptId, Kostenplaats, KostenplaatsId,
+    NewEntry, NewLine, PostingError, Subkostenplaats, SubkostenplaatsId, Vereniging, VerenigingId,
 };
 
 /// The four ways the booking form starts an entry (docs/ARCHITECTURE.md 4.12).
@@ -51,6 +51,8 @@ pub struct Booking {
     #[validate(max_items(100).message("tooManyLines"))]
     #[serde(default)]
     pub lines: Vec<BookingLine>,
+    /// The author's concept this booking posts; it goes when the entry is posted.
+    pub concept: Option<ConceptId>,
 }
 
 /// A line of the form: a category with its amount, or a memoriaal line of debit or credit.
@@ -59,6 +61,40 @@ pub struct Booking {
 pub struct BookingLine {
     #[validate(required.message("required"))]
     pub account: AccountId,
+    pub kostenplaats: Option<KostenplaatsId>,
+    pub subkostenplaats: Option<SubkostenplaatsId>,
+    #[validate(min_value(1).message("amount"))]
+    pub cents: Option<i64>,
+    #[validate(min_value(0).message("amount"))]
+    pub debit: Option<i64>,
+    #[validate(min_value(0).message("amount"))]
+    pub credit: Option<i64>,
+}
+
+/// A booking form as its author saves it for later: any field may still be empty.
+#[laravel::input]
+#[derive(Serialize)]
+#[validate(authenticated)]
+pub struct Draft {
+    #[validate(required.message("required"), invalid = "required")]
+    pub kind: BookingKind,
+    pub date: Option<Date>,
+    #[validate(max_length(500).message("descriptionLength"))]
+    pub description: Option<String>,
+    pub from: Option<AccountId>,
+    pub to: Option<AccountId>,
+    #[validate(min_value(1).message("amount"))]
+    pub cents: Option<i64>,
+    #[validate(max_items(100).message("tooManyLines"))]
+    #[serde(default)]
+    pub lines: Vec<DraftLine>,
+}
+
+/// A line of a saved form.
+#[laravel::input]
+#[derive(Serialize)]
+pub struct DraftLine {
+    pub account: Option<AccountId>,
     pub kostenplaats: Option<KostenplaatsId>,
     pub subkostenplaats: Option<SubkostenplaatsId>,
     #[validate(min_value(1).message("amount"))]

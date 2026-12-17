@@ -7,9 +7,9 @@ use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passkeys, booking_rights, btw_statuses, fiscal_status, home, invitations, journal_entries, kostenplaatsen,
-    language, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, roles, sessions,
-    sign_in, subkostenplaatsen, subkostenplaatsen_layer, users, vereniging_sign_in, welcome,
+    account_passkeys, booking_rights, btw_statuses, concepts, fiscal_status, home, invitations, journal_entries,
+    kostenplaatsen, language, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
+    roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer, users, vereniging_sign_in, welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -36,6 +36,10 @@ pub fn routes(route: &mut Router) {
         route.get("/boekingen", journal_entries::index);
         route.get("/boekingen/nieuw", journal_entries::create);
         route.post("/boekingen", journal_entries::store);
+        route.get("/boekingen/concepten", concepts::index);
+        route.post("/boekingen/concepten", concepts::store);
+        route.put("/boekingen/concepten/{concept}", concepts::update);
+        route.delete("/boekingen/concepten/{concept}", concepts::destroy);
         route.get("/recovery-codes", recovery_codes::show);
         route.get("/account/passkeys", account_passkeys::index);
         route
