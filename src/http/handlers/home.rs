@@ -23,6 +23,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     let person = user.person().await?;
     let mut items = vec![json!({ "href": "/home", "page": "overzicht" })];
     if user.can(LedgerPolicy::view, ()).await? {
+        items.push(json!({ "href": "/boekingen", "page": "boekingen" }));
         items.push(json!({ "page": "rapporten", "children": [
             { "href": "/rapporten/grootboek", "page": "grootboek" },
             { "href": "/rapporten/saldibalans", "page": "saldibalans" },

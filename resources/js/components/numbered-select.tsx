@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 import {
     Combobox,
@@ -32,7 +33,11 @@ interface Props {
     labelClassName?: string;
     labelledBy?: string;
     onValue?: (value: string) => void;
+    /** An item at the end of the list that runs `onSelect` instead of being chosen, such as "Nieuwe subkostenplaats…". */
+    action?: { label: string; onSelect: () => void };
 }
+
+const ACTION = '';
 
 /**
  * Finds a kostenplaats or subkostenplaats by number or name as the user types, laid out like an
@@ -49,10 +54,13 @@ export function NumberedSelect({
     labelClassName,
     labelledBy,
     onValue,
+    action,
 }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
     const text = (item: Numbered) => (item.number ? `${item.number} ${item.name}` : item.name);
+    const [value, setValue] = useState(items.find((item) => item.value === defaultValue) ?? null);
+    const listed = action ? [...items, { value: ACTION, number: '', name: action.label }] : items;
     const numberWidth = { width: `${Math.max(...items.map((item) => item.number.length), 0)}ch` };
 
     return (
@@ -61,17 +69,25 @@ export function NumberedSelect({
                 {label}
             </FieldLabel>
             <Combobox
-                items={items}
+                items={listed}
                 name={name}
                 locale={locale}
                 required={!optional}
                 modal
-                defaultValue={items.find((item) => item.value === defaultValue) ?? null}
-                onValueChange={(item: Numbered | null) => onValue?.(item?.value ?? '')}
+                value={value}
+                onValueChange={(item: Numbered | null) => {
+                    if (action && item?.value === ACTION) {
+                        action.onSelect();
+                        return;
+                    }
+                    setValue(item);
+                    onValue?.(item?.value ?? '');
+                }}
                 itemToStringLabel={text}
                 itemToStringValue={(item: Numbered) => item.value}
                 isItemEqualToValue={(item: Numbered, value: Numbered) => item.value === value.value}
                 filter={(item: Numbered, query) => {
+                    if (item.value === ACTION) return true;
                     const search = query.trim().toLocaleLowerCase(locale);
                     return item.number.startsWith(search) || text(item).toLocaleLowerCase(locale).includes(search);
                 }}

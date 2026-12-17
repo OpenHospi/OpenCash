@@ -39,34 +39,6 @@ impl AccountSaldo {
     }
 }
 
-impl AccountKind {
-    /// Returns the kind of an account with `rgs_code`, from the side of that code and the side of
-    /// its rubriek.
-    // NOTE: RGS 3.9, the D/C column of the workbook: a W code credit by nature is baten, the other
-    // W codes lasten. A B code takes the side of its rubriek (level 2), so a contra account such as
-    // cumulatieve afschrijvingen stays a bezitting; BEiv is the eigen vermogen.
-    pub fn of(rgs_code: &str, debit_credit: Option<&str>, rubriek_debit_credit: Option<&str>) -> Self {
-        if rgs_code.starts_with('W') {
-            if debit_credit == Some("C") {
-                Self::Baten
-            } else {
-                Self::Lasten
-            }
-        } else if rgs_code.starts_with("BEiv") {
-            Self::EigenVermogen
-        } else if rubriek_debit_credit == Some("D") {
-            Self::Bezitting
-        } else {
-            Self::Schuld
-        }
-    }
-
-    /// Tells whether a debit saldo is on the kind's own side: a bezitting or lasten.
-    pub fn debit_side(self) -> bool {
-        matches!(self, Self::Bezitting | Self::Lasten)
-    }
-}
-
 /// What decides an account's kind: its RGS code, that code's side and the side of its rubriek.
 #[derive(Debug, db::FromRow)]
 pub struct Nature {

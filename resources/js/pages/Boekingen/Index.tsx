@@ -1,0 +1,177 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { Link, router } from '@inertiajs/react';
+import { NotebookPenIcon, PlusIcon } from 'lucide-react';
+
+import { Page } from '@/components/page';
+import { Button } from '@/components/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Field, FieldLabel } from '@/components/ui/field';
+import {
+    Pagination,
+    PaginationContent,
+    PaginationItem,
+    PaginationLink,
+    PaginationNext,
+    PaginationPrevious,
+} from '@/components/ui/pagination';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useFormat, useMessages } from '@/lang';
+
+interface Entry {
+    id: number;
+    /** The number in its boekjaar, as "2026-0042". */
+    number: string;
+    date: string;
+    description: string;
+    /** The first kostenplaats of its lines, as "210 Borrel". */
+    kostenplaats: string | null;
+    /** The total of the debit lines, in cents. */
+    cents: number;
+}
+
+interface Props {
+    canBook: boolean;
+    boekjaren: { id: number; label: string }[];
+    boekjaar: number;
+    entries: Entry[];
+    page: { current: number; last: number; total: number };
+}
+
+const BOEKINGEN = '/boekingen';
+
+/** The entries of a boekjaar, the newest first, after shadcn/ui's data table. */
+export default function Index({ canBook, boekjaren, boekjaar, entries, page }: Props) {
+    const t = useMessages();
+    const format = useFormat();
+    const year = boekjaren.find((item) => item.id === boekjaar)?.label ?? '';
+    const href = (number: number) => `${BOEKINGEN}?boekjaar=${boekjaar}&page=${number}`;
+    const items = boekjaren.map((item) => ({ value: String(item.id), label: item.label }));
+    const newEntry = (
+        <Button nativeButton={false} render={<Link href={`${BOEKINGEN}/nieuw`} />}>
+            <PlusIcon data-icon="inline-start" />
+            {t.boekingen.new}
+        </Button>
+    );
+
+    return (
+        <Page
+            title={t.navigation.boekingen}
+            action={canBook && newEntry}
+            filters={
+                <Field orientation="horizontal" className="w-auto">
+                    <FieldLabel htmlFor="boekjaar" className="flex-none">
+                        {t.common.boekjaar}
+                    </FieldLabel>
+                    <Select
+                        items={items}
+                        value={String(boekjaar)}
+                        onValueChange={(value: string | null) => value && router.get(BOEKINGEN, { boekjaar: value })}
+                    >
+                        <SelectTrigger id="boekjaar" className="w-36">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {items.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </Field>
+            }
+        >
+            {entries.length === 0 ? (
+                <Empty className="border border-dashed">
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                            <NotebookPenIcon />
+                        </EmptyMedia>
+                        <EmptyTitle>{t.boekingen.emptyTitle}</EmptyTitle>
+                        <EmptyDescription>{t.boekingen.emptyLine}</EmptyDescription>
+                    </EmptyHeader>
+                    {canBook && <EmptyContent>{newEntry}</EmptyContent>}
+                </Empty>
+            ) : (
+                <div className="flex flex-col gap-4">
+                    <div className="overflow-hidden rounded-lg border">
+                        <Table>
+                            <TableCaption className="sr-only">{t.boekingen.caption(year)}</TableCaption>
+                            <TableHeader className="bg-muted">
+                                <TableRow>
+                                    <TableHead scope="col" className="hidden sm:table-cell">
+                                        {t.boekingen.number}
+                                    </TableHead>
+                                    <TableHead scope="col" className="hidden sm:table-cell">
+                                        {t.common.date}
+                                    </TableHead>
+                                    <TableHead scope="col">{t.common.description}</TableHead>
+                                    <TableHead scope="col" className="hidden md:table-cell">
+                                        {t.common.kostenplaats}
+                                    </TableHead>
+                                    <TableHead scope="col" className="text-right">
+                                        {t.common.amount}
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {entries.map((entry) => (
+                                    <TableRow key={entry.id}>
+                                        <TableCell className="hidden font-medium tabular-nums sm:table-cell">
+                                            {entry.number}
+                                        </TableCell>
+                                        <TableCell className="hidden tabular-nums sm:table-cell">
+                                            {format.date(entry.date)}
+                                        </TableCell>
+                                        <TableCell className="whitespace-normal sm:max-w-64">
+                                            <div className="text-muted-foreground tabular-nums sm:hidden">
+                                                <span className="font-medium text-foreground">{entry.number}</span> ·{' '}
+                                                {format.date(entry.date)}
+                                            </div>
+                                            {entry.description}
+                                        </TableCell>
+                                        <TableCell className="hidden md:table-cell">
+                                            {entry.kostenplaats ?? ''}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {format.money(entry.cents)}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                    <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+                        <p className="text-sm text-muted-foreground">{t.boekingen.count(page.total)}</p>
+                        {page.last > 1 && (
+                            <Pagination className="mx-0 w-auto">
+                                <PaginationContent>
+                                    {page.current > 1 && (
+                                        <PaginationItem>
+                                            <PaginationPrevious href={href(page.current - 1)} />
+                                        </PaginationItem>
+                                    )}
+                                    {Array.from({ length: page.last }, (_, i) => i + 1).map((number) => (
+                                        <PaginationItem key={number}>
+                                            <PaginationLink href={href(number)} isActive={number === page.current}>
+                                                {number}
+                                            </PaginationLink>
+                                        </PaginationItem>
+                                    ))}
+                                    {page.current < page.last && (
+                                        <PaginationItem>
+                                            <PaginationNext href={href(page.current + 1)} />
+                                        </PaginationItem>
+                                    )}
+                                </PaginationContent>
+                            </Pagination>
+                        )}
+                    </div>
+                </div>
+            )}
+        </Page>
+    );
+}
