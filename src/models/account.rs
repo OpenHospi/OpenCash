@@ -5,6 +5,7 @@ use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::model::{Fill, create, model, row, update};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use laravel::validation::Sometimes;
 use serde::{Deserialize, Serialize};
 
@@ -143,6 +144,21 @@ impl Account {
         update!(account { ..change }).await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into(), None).await
+    }
+
+    /// Lists the enabled accounts of the current vereniging whose status shows them on `on`: the
+    /// accounts the pickers and the chart offer.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn shown(on: Date) -> laravel::Result<Vec<Self>> {
+        Self::query()
+            .filter(Self::enabled.eq(true))
+            .filter(db::raw!("account_shown(show_when, {on})"))
+            .order_by(Self::number)
+            .get()
+            .await
     }
 
     /// Tells whether the first digit puts the account on the side of its RGS code: 0 to 3 on the
