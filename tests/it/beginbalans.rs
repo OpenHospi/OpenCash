@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use super::database::check_now;
 use super::journal::{SOURCE, account, line};
-use super::verenigingen::{member, vereniging};
+use super::verenigingen::{give_role, member, vereniging};
 
 fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -45,7 +45,7 @@ async fn saldi() -> laravel::Result<Value> {
 
 async fn with_role(pen: &User, name: &str, grant: Grant) -> laravel::Result<User> {
     let holder = member(name).await?;
-    Role::grant(pen, holder.id, grant).await?;
+    give_role(pen, holder.id, grant).await?;
 
     Ok(holder)
 }

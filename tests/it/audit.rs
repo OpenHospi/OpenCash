@@ -7,7 +7,7 @@ use laravel::task;
 use laravel::testing::prelude::*;
 
 use super::database::with_own_database;
-use super::verenigingen::{member, vereniging};
+use super::verenigingen::{give_role, member, vereniging};
 
 async fn records() -> laravel::Result<Vec<(Option<UserId>, AuditAction, i64)>> {
     let records = AuditRecord::query().order_by(AuditRecord::id.asc()).get().await?;
@@ -24,10 +24,9 @@ async fn every_role_change_writes_a_record(app: Application) -> laravel::Result<
 
     a.scope(async || {
         let first = pen.role().await?.expect("a role").id;
-        let invitation: i64 = Invitation::query().first_or_fail().await?.id.into();
         let (one, two) = (member("one").await?, member("two").await?);
-        let role_one = Role::grant(&pen, one.id, Grant::Bestuur).await?.id;
-        let role_two = Role::grant(&pen, two.id, Grant::Bestuur).await?.id;
+        let role_one = give_role(&pen, one.id, Grant::Bestuur).await?.id;
+        let role_two = give_role(&pen, two.id, Grant::Bestuur).await?.id;
         Role::set_may_book(&pen, one.id, true).await?;
         Role::set_may_book(&pen, one.id, false).await?;
         Role::propose_penningmeester(&two, one.id).await?;
@@ -35,14 +34,23 @@ async fn every_role_change_writes_a_record(app: Application) -> laravel::Result<
         let penningmeester = one.role().await?.expect("a role").id;
         let aspirant = Role::change(&pen, two.id, Grant::AspirantPenningmeester).await?.id;
         Role::revoke(&pen, two.id).await?;
+        let invitation = async |user: UserId| -> laravel::Result<i64> {
+            let sent = Invitation::query()
+                .filter(Invitation::user_id.eq(user))
+                .first_or_fail()
+                .await?;
+            Ok(sent.id.into())
+        };
 
         let by = |actor: &app::models::User| Some(actor.id);
         assert_eq!(
             records().await?,
             [
+                (None, AuditAction::InvitationSent, invitation(pen.id).await?),
                 (None, AuditAction::RoleGranted, first),
-                (None, AuditAction::InvitationSent, invitation),
+                (by(&pen), AuditAction::InvitationSent, invitation(one.id).await?),
                 (by(&pen), AuditAction::RoleGranted, role_one),
+                (by(&pen), AuditAction::InvitationSent, invitation(two.id).await?),
                 (by(&pen), AuditAction::RoleGranted, role_two),
                 (by(&pen), AuditAction::BookingAllowed, role_one),
                 (by(&pen), AuditAction::BookingWithdrawn, role_one),
@@ -65,7 +73,7 @@ async fn a_change_and_its_record_commit_or_roll_back_together(app: Application) 
 
     let rolled_back = a
         .scope(async || {
-            Role::grant(&pen, one.id, Grant::Bestuur).await?;
+            give_role(&pen, one.id, Grant::Bestuur).await?;
             Err::<(), _>(laravel::abort(500))
         })
         .await;
@@ -192,7 +200,7 @@ async fn the_check_reports_the_first_broken_link(app: Application) -> laravel::R
         let (id, pen) = vereniging(&app, name).await?;
         id.scope(async || {
             for name in ["one", "two", "three"] {
-                Role::grant(&pen, member(name).await?.id, Grant::Bestuur).await?;
+                give_role(&pen, member(name).await?.id, Grant::Bestuur).await?;
             }
 
             Ok(())
@@ -204,7 +212,7 @@ async fn the_check_reports_the_first_broken_link(app: Application) -> laravel::R
     app.command_args(["audit:verify", &id])
         .await
         .assert_successful()
-        .assert_error_output_contains("holds 5 intact records");
+        .assert_error_output_contains("holds 8 intact records");
 
     for (id, sql, broken) in cases {
         tamper(id, sql).await?;

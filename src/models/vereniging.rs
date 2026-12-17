@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use super::{Account, AuditAction, AuditRecord, Boekjaar, Length, Person, Role, RoleKind, User};
+use super::{Account, Boekjaar, Invitation, Length, Offer, Person, User};
 use crate::encryption::{self, KeyError};
 
 super::id! {
@@ -66,9 +66,9 @@ impl Vereniging {
     }
 
     /// Founds vereniging `id`, which must be the current one: its data key, the account of its first
-    /// penningmeester, its first boekjaar, the default chart of accounts and its kostenplaats
-    /// Algemeen. `source` names the command or seeder in the audit record. Returns the
-    /// penningmeester.
+    /// penningmeester with the invitation that makes them penningmeester, its first boekjaar, the
+    /// default chart of accounts and its kostenplaats Algemeen. `source` names the command or
+    /// seeder in the audit record. Returns the penningmeester.
     ///
     /// # Errors
     ///
@@ -93,16 +93,10 @@ impl Vereniging {
         .await?;
         encryption::create_data_key(id).await?;
         let user = User::register(id, &penningmeester.name, &penningmeester.email).await?;
-        let role = create!(Role {
-            user_id: user.id,
-            kind: RoleKind::Penningmeester,
-            may_book: true
-        })
-        .await?;
         Boekjaar::open_first(boekjaar_start, length).await?;
         Account::create_default().await?;
         Kostenplaats::add_standard(id).await?;
-        AuditRecord::write(None, AuditAction::RoleGranted, role.id, Some(source)).await?;
+        Invitation::from_console(&user, Offer::Penningmeester, source).await?;
 
         Ok(user)
     }

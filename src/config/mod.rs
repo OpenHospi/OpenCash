@@ -5,6 +5,7 @@
 mod cache;
 mod cors;
 mod database;
+pub mod invitations;
 mod logging;
 pub mod proxies;
 pub mod services;

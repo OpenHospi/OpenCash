@@ -5,7 +5,7 @@ use std::io::Cursor;
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, Document, Grant, JournalEntry, NewEntry, NewLine, Role, User, VerenigingId,
+    Account, AuditAction, AuditRecord, Document, Grant, JournalEntry, NewEntry, NewLine, User, VerenigingId,
 };
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use laravel::db;
@@ -18,7 +18,7 @@ use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
 use super::database::check_now;
-use super::verenigingen::{member, vereniging};
+use super::verenigingen::{give_role, member, vereniging};
 
 fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -89,7 +89,7 @@ fn holds(haystack: &[u8], plaintext: &[u8]) -> bool {
 
 async fn with_role(pen: &User, name: &str, grant: Grant) -> laravel::Result<User> {
     let holder = member(name).await?;
-    Role::grant(pen, holder.id, grant).await?;
+    give_role(pen, holder.id, grant).await?;
     Ok(holder)
 }
 

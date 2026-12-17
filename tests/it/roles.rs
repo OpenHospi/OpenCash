@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 use app::http::middleware::SignedIn;
-use app::models::{AuditAction, AuditRecord, Grant, LedgerPolicy, Role, RoleKind, User, UserId, VerenigingId};
+use app::models::{
+    AuditAction, AuditRecord, Grant, InvitationError, LedgerPolicy, Role, RoleKind, User, UserId, VerenigingId,
+};
 use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::model::update;
@@ -11,7 +13,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::civil::{Date, date};
 use serde_json::json;
 
-use crate::verenigingen::{member, vereniging};
+use crate::verenigingen::{accepted, give_role, member, vereniging};
 
 const ALV: Date = date(2026, 10, 1);
 const USERS: &str = "/settings/users";
@@ -53,7 +55,7 @@ impl Cast {
             let holder = async |name: &str, grant: Option<Grant>| -> laravel::Result<User> {
                 let user = member(name).await?;
                 if let Some(grant) = grant {
-                    Role::grant(&pen, user.id, grant).await?;
+                    give_role(&pen, user.id, grant).await?;
                 }
                 Ok(user)
             };
@@ -304,13 +306,18 @@ async fn an_ended_role_never_changes(app: Application) -> laravel::Result<()> {
 
     // The user may hold a role again, one at a time.
     cast.id
-        .scope(async || Role::grant(&cast.pen, cast.aspirant.id, Grant::Bestuur).await)
+        .scope(async || give_role(&cast.pen, cast.aspirant.id, Grant::Bestuur).await)
         .await?;
     let twice = cast
         .id
-        .scope(async || Role::grant(&cast.pen, cast.aspirant.id, Grant::Bestuur).await)
+        .scope(async || give_role(&cast.pen, cast.aspirant.id, Grant::Bestuur).await)
         .await;
-    assert!(db::is_unique_violation(&twice.unwrap_err()));
+    assert!(matches!(
+        twice.unwrap_err().downcast_ref(),
+        Some(InvitationError::Taken)
+    ));
+    let accepted_twice = cast.id.scope(async || accepted(cast.aspirant.id).await).await;
+    assert!(db::is_unique_violation(&accepted_twice.unwrap_err()));
 
     Ok(())
 }
@@ -344,9 +351,14 @@ async fn a_change_keeps_one_role_per_user(app: Application) -> laravel::Result<(
         .await?;
     let second = cast
         .id
-        .scope(async || Role::grant(&cast.pen, cast.bestuurslid.id, Grant::Bestuur).await)
+        .scope(async || give_role(&cast.pen, cast.bestuurslid.id, Grant::Bestuur).await)
         .await;
-    assert!(db::is_unique_violation(&second.unwrap_err()));
+    assert!(matches!(
+        second.unwrap_err().downcast_ref(),
+        Some(InvitationError::Taken)
+    ));
+    let accepted_again = cast.id.scope(async || accepted(cast.bestuurslid.id).await).await;
+    assert!(db::is_unique_violation(&accepted_again.unwrap_err()));
 
     Ok(())
 }

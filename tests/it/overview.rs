@@ -6,8 +6,7 @@
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, Boekjaar, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Length, NewEntry, NewLine, Role, User,
-    VerenigingId,
+    Account, Boekjaar, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Length, NewEntry, NewLine, User, VerenigingId,
 };
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -15,7 +14,7 @@ use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
-use super::verenigingen::{member, vereniging};
+use super::verenigingen::{give_role, member, vereniging};
 
 async fn line(number: &str, side: Side, cents: i64, kostenplaats: Option<KostenplaatsId>) -> laravel::Result<NewLine> {
     Ok(NewLine {
@@ -108,7 +107,7 @@ async fn kascommissie(pen: &User, vereniging: VerenigingId) -> laravel::Result<U
     vereniging
         .scope(async || {
             let user = member("kascommissie").await?;
-            Role::grant(
+            give_role(
                 pen,
                 user.id,
                 Grant::Kascommissie {
@@ -220,7 +219,7 @@ async fn the_read_roles_read_without_actions_and_a_member_without_a_role_reads_n
                 ("aspirant", Grant::AspirantPenningmeester),
             ] {
                 let user = member(name).await?;
-                Role::grant(&pen, user.id, grant).await?;
+                give_role(&pen, user.id, grant).await?;
                 readers.push(user);
             }
             Ok((readers, member("lid").await?))

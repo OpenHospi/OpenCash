@@ -5,7 +5,7 @@ use laravel::console::{Console, command};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
-use crate::models::{Invitation, Length, Person, Vereniging};
+use crate::models::{Length, Person, Vereniging};
 
 /// Create a vereniging with the account of its first penningmeester, its first boekjaar and its
 /// kostenplaats Algemeen, and invite the penningmeester by e-mail.
@@ -42,7 +42,7 @@ async fn create_vereniging(
             name: penningmeester,
             email,
         };
-        let user = Vereniging::found(
+        Vereniging::found(
             id,
             name,
             slug,
@@ -51,9 +51,8 @@ async fn create_vereniging(
             length,
             "vereniging:create",
         )
-        .await?;
-
-        Invitation::first(&user, "vereniging:create").await.map(drop)
+        .await
+        .map(drop)
     })
     .await?;
     console.success(format!("Vereniging `{id}` created."));

@@ -13,7 +13,7 @@ use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
 use super::database::check_now;
-use super::verenigingen::{member, vereniging};
+use super::verenigingen::{give_role, member, vereniging};
 
 /// The session of a user signed in to `vereniging` just now.
 fn session(vereniging: VerenigingId) -> Value {
@@ -71,7 +71,7 @@ fn booking(kind: &str, extra: Value) -> Value {
 
 async fn with_role(pen: &User, name: &str, grant: Grant) -> laravel::Result<User> {
     let holder = member(name).await?;
-    Role::grant(pen, holder.id, grant).await?;
+    give_role(pen, holder.id, grant).await?;
 
     Ok(holder)
 }

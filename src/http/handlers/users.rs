@@ -8,14 +8,15 @@ use std::collections::HashMap;
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::rate_limit::TooManyAttempts;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::http::handlers::home;
 use crate::models::{
-    Grant, Invitation, InvitationError, InvitationPolicy, LedgerPolicy, Passkey, Person, Role, RoleKind, RolePolicy,
-    User, UserId,
+    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, Passkey, Person, Role, RoleKind,
+    RolePolicy, User, UserId,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -33,6 +34,8 @@ struct Row {
     proposed_by: Option<UserId>,
     /// Whether the user has no passkey yet, so the invitation is still open.
     invited: bool,
+    /// Whether the signed-in user may send the open invitation again.
+    resend: bool,
 }
 
 /// The role keys of the UI with the role each stands for; no role only submits declaraties.
@@ -72,19 +75,49 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .into_iter()
         .map(|passkey| passkey.user_id)
         .collect();
+    // Later invitations overwrite earlier ones, so each user keeps the latest.
+    let offers: HashMap<UserId, Invitation> = Invitation::query()
+        .filter(Invitation::vereniging_id.eq(user.vereniging_id))
+        .order_by(Invitation::id.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|invitation| (invitation.user_id, invitation))
+        .collect();
     let mut people = Vec::with_capacity(users.len());
     for member in &users {
         let person = member.person().await?;
         let role = roles.remove(&member.id);
+        let invited = !enrolled.contains(&member.id);
+        // Until the first passkey accepts it, an invitation's role shows as the user's.
+        let offer = offers.get(&member.id).filter(|_| invited && role.is_none());
+        let kind = role
+            .as_ref()
+            .map(|role| role.kind)
+            .or(offer.and_then(|offer| offer.kind));
+        let resend = invited
+            && user
+                .can(
+                    InvitationPolicy::create,
+                    &Invitee {
+                        kind,
+                        user: Some(member.id),
+                    },
+                )
+                .await?;
         people.push(Row {
             id: member.id,
             name: person.name,
             email: person.email,
-            role: key(role.as_ref().map(|role| role.kind)),
+            role: key(kind),
             may_book: role.as_ref().is_some_and(|role| role.may_book),
-            appointed_on: role.as_ref().and_then(|role| role.appointed_on),
+            appointed_on: role
+                .as_ref()
+                .and_then(|role| role.appointed_on)
+                .or(offer.and_then(|offer| offer.appointed_on)),
             proposed_by: role.and_then(|role| role.proposed_by),
-            invited: !enrolled.contains(&member.id),
+            invited,
+            resend,
         });
     }
     people.sort_by_cached_key(|row| {
@@ -95,7 +128,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     });
     let mut invites = Vec::new();
     for (key, kind) in KINDS {
-        if user.can(InvitationPolicy::create, &kind).await? {
+        if user
+            .can(InvitationPolicy::create, &Invitee { kind, user: None })
+            .await?
+        {
             invites.push(key);
         }
     }
@@ -109,7 +145,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             me => user.id,
             can => serde_json::json!({
                 "change": user.can(RolePolicy::change, ()).await?,
-                "propose": user.can(RolePolicy::grant, ()).await?,
+                "propose": user.can(RolePolicy::appoint, ()).await?,
                 "book": user.can(LedgerPolicy::book, ()).await?,
             }),
         },
@@ -154,6 +190,8 @@ pub async fn store(
         Err(error) => match error.downcast_ref::<InvitationError>() {
             Some(InvitationError::Bestuurslid) => invalid!(email => "bestuurslid"),
             Some(InvitationError::Taken) => invalid!(email => "emailTaken"),
+            Some(InvitationError::Enrolled) => invalid!(email => "enrolled"),
+            _ if error.downcast_ref::<TooManyAttempts>().is_some() => invalid!(email => "tooManyInvitations"),
             _ => Err(error),
         },
     }
