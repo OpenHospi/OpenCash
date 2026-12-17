@@ -14,6 +14,7 @@ pub mod budget_warning;
 pub mod buffer_floor;
 pub mod concepts;
 pub mod corrections;
+pub mod csp_reports;
 pub mod current_session;
 pub mod document_details;
 pub mod document_files;
