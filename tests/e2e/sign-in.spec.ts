@@ -10,26 +10,17 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 
 /**
- * Creates a vereniging with the console command and returns its slug and the invitation link the
- * e-mail carries (the log mailer writes it to the command's output).
+ * Creates a vereniging with the console command, run by the binary global-setup.ts built, and
+ * returns its slug and the invitation link the e-mail carries (the log mailer writes it to the
+ * command's output).
  */
 function invite(testInfo: TestInfo) {
+    const binary = process.env.OPENCASH_BIN;
+    if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
     const slug = `proef-${testInfo.project.name}-${Date.now()}`;
     const run = spawnSync(
-        'cargo',
-        [
-            'run',
-            '--locked',
-            '--quiet',
-            '--',
-            'vereniging:create',
-            'Studievereniging Proef',
-            'Sam Proef',
-            'sam@example.test',
-            '2026-09-01',
-            '--slug',
-            slug,
-        ],
+        binary,
+        ['vereniging:create', 'Studievereniging Proef', 'Sam Proef', 'sam@example.test', '2026-09-01', '--slug', slug],
         {
             encoding: 'utf8',
             env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr', QUEUE_CONNECTION: 'sync' },
