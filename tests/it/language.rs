@@ -40,3 +40,24 @@ async fn an_unknown_language_is_refused_with_a_translation_key(app: Application)
             .equals("locale", "nl");
     }
 }
+
+#[laravel::test]
+async fn a_signed_in_user_keeps_the_chosen_language_for_e_mail(app: Application) -> laravel::Result<()> {
+    let (vereniging, link) = crate::sign_in::invited(&app, "Synthetica", "synthetica").await?;
+    let (session, _) = crate::sign_in::enrolled(&app, &link).await;
+
+    app.put("/language")
+        .with_cookies_from(&session)
+        .from("/home")
+        .form([("locale", "en")])
+        .await
+        .assert_redirect_back_without_errors();
+
+    let user = vereniging
+        .scope(async || app::models::User::query().first_or_fail().await)
+        .await?;
+    let locale = vereniging.scope(async || user.language().await).await?;
+    assert!(matches!(locale, app::http::handlers::language::Locale::En));
+
+    Ok(())
+}

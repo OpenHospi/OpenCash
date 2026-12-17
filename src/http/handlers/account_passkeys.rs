@@ -3,8 +3,10 @@
 
 use laravel::auth::Authenticated;
 use laravel::container::Inject;
-use laravel::inertia::{self, Page, props};
+use laravel::http::RequestId;
+use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
+use laravel::time::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use webauthn_rs::prelude::{
@@ -17,11 +19,27 @@ use crate::models::{Passkey, PasskeyError, User, backed_up};
 
 const CEREMONY: &str = "account_passkeys";
 
-/// The challenges of the passkeys page: one to sign in afresh, one to create a passkey.
+/// How long the challenges of the page stay valid.
+// NOTE: WebAuthn Level 3, 13.4.3: the relying party sets a challenge's lifetime; 10 minutes is the
+// upper end of the recommended timeout range of 5.4.
+const CHALLENGE_LIFETIME: SignedDuration = SignedDuration::from_mins(10);
+
+/// The challenges of the passkeys page: one to sign in afresh, when the user holds a passkey, and
+/// one to create a passkey.
 #[derive(Serialize, Deserialize)]
 struct Ceremony {
-    confirm: PasskeyAuthentication,
+    confirm: Option<PasskeyAuthentication>,
     add: PasskeyRegistration,
+    issued: Timestamp,
+}
+
+impl Ceremony {
+    /// Takes the page's challenges from the session when they are still valid: each is used once.
+    fn pull(session: &Session) -> Option<Self> {
+        let ceremony = session.pull::<Self>(CEREMONY)?;
+
+        (laravel::now().timestamp().duration_since(ceremony.issued) < CHALLENGE_LIFETIME).then_some(ceremony)
+    }
 }
 
 /// A new passkey, with the fresh sign-in that allows it.
@@ -44,13 +62,19 @@ pub async fn index(
     session: Session,
 ) -> laravel::Result<Page> {
     let (rows, held): (Vec<_>, Vec<_>) = Passkey::of(&user).await?.into_iter().unzip();
-    let (confirm, confirm_state) = Passkey::start_confirming(&webauthn, &held)?;
+    let (confirm, confirm_state) = if held.is_empty() {
+        (None, None)
+    } else {
+        let (options, state) = Passkey::start_confirming(&webauthn, &held)?;
+        (Some(options), Some(state))
+    };
     let (add, add_state) = Passkey::start_adding(&webauthn, &user, &held).await?;
     session.put(
         CEREMONY,
         Ceremony {
             confirm: confirm_state,
             add: add_state,
+            issued: laravel::now().timestamp(),
         },
     );
     let passkeys: Vec<_> = rows
@@ -85,19 +109,31 @@ pub async fn store(
     webauthn: Inject<Webauthn>,
     Authenticated(user): Authenticated<User>,
     session: Session,
+    inertia: Inertia,
+    request_id: RequestId,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let ceremony = session.pull::<Ceremony>(CEREMONY);
-    let (Some(body), Some(ceremony)) = (answer::<Addition>(&request), ceremony) else {
-        laravel::validation::invalid!(credential => "passkey");
+    let (
+        Some(body),
+        Some(Ceremony {
+            confirm: Some(confirm),
+            add,
+            ..
+        }),
+    ) = (answer::<Addition>(&request), Ceremony::pull(&session))
+    else {
+        return refused(&user, &request_id);
     };
-    let added = async {
-        Passkey::confirm(&webauthn, &user, &body.confirmation, &ceremony.confirm).await?;
-        Passkey::add(&webauthn, &user, &body.credential, &ceremony.add).await
-    };
+    if let Err(error) = Passkey::confirm(&webauthn, &user, &body.confirmation, &confirm).await {
+        return refusal(error, &user, &request_id);
+    }
+    session.regenerate()?;
 
-    match added.await {
-        Ok(_) => Ok(redirect!(index)),
+    match Passkey::add(&webauthn, &user, &body.credential, &add).await {
+        Ok(_) => {
+            inertia.flash("changed", true);
+            Ok(redirect!(index))
+        }
         Err(error) if error.status() == 422 => laravel::validation::invalid!(credential => "passkey"),
         Err(error) => Err(error),
     }
@@ -111,23 +147,56 @@ pub async fn destroy(
     Authenticated(user): Authenticated<User>,
     Params(passkey): Params<i64>,
     session: Session,
+    inertia: Inertia,
+    request_id: RequestId,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let ceremony = session.pull::<Ceremony>(CEREMONY);
-    let (Some(body), Some(ceremony)) = (answer::<Removal>(&request), ceremony) else {
-        laravel::validation::invalid!(credential => "passkey");
+    let (
+        Some(body),
+        Some(Ceremony {
+            confirm: Some(confirm), ..
+        }),
+    ) = (answer::<Removal>(&request), Ceremony::pull(&session))
+    else {
+        return refused(&user, &request_id);
     };
-    let removed = async {
-        Passkey::confirm(&webauthn, &user, &body.confirmation, &ceremony.confirm).await?;
-        Passkey::remove(&user, passkey).await
-    };
+    if let Err(error) = Passkey::confirm(&webauthn, &user, &body.confirmation, &confirm).await {
+        return refusal(error, &user, &request_id);
+    }
+    session.regenerate()?;
 
-    match removed.await {
-        Ok(()) => Ok(redirect!(index)),
+    match Passkey::remove(&user, passkey).await {
+        Ok(()) => {
+            inertia.flash("changed", true);
+            Ok(redirect!(index))
+        }
         Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::Last)) => {
             laravel::validation::invalid!(credential => "lastPasskey")
         }
         Err(error) if error.status() == 422 => laravel::validation::invalid!(credential => "passkey"),
         Err(error) => Err(error),
     }
+}
+
+/// Logs a refused fresh sign-in with ids only and answers it as a wrong passkey.
+// NOTE: ASVS 5.0 16.3.1: a failed authentication is logged; the audit log would roll back with the
+// refused request, so the record goes to the application log.
+fn refused(user: &User, request_id: &RequestId) -> laravel::Result<Redirect> {
+    tracing::info!(
+        user = %user.id,
+        vereniging = %user.vereniging_id,
+        request = %request_id,
+        "a fresh passkey sign-in was refused"
+    );
+    laravel::validation::invalid!(credential => "passkey");
+}
+
+/// Answers a failed fresh sign-in: a refusal is logged and shown as a wrong passkey, any other error
+/// goes up.
+fn refusal(error: laravel::Error, user: &User, request_id: &RequestId) -> laravel::Result<Redirect> {
+    if error.status() == 422 {
+        return refused(user, request_id);
+    }
+
+    Err(error)
 }

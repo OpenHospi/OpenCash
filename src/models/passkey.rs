@@ -229,15 +229,40 @@ impl Passkey {
     }
 
     /// Queues the notice of a change, in the transaction that makes it.
+    /// Queues one notice of `change` for the user and for each current penningmeester; when the user
+    /// is the penningmeester, for each current bestuurslid as well.
+    // NOTE: ASVS 5.0 6.3.7; the bestuur is told so that a takeover of the only penningmeester reaches
+    // a second person (decision on #288).
     async fn notify(user: &User, change: PasskeyChange) -> laravel::Result<()> {
-        PasskeyNotice {
-            vereniging: user.vereniging_id,
-            user: user.id,
-            change,
+        let holders = || Role::current().filter(Role::vereniging_id.eq(user.vereniging_id));
+        let penningmeester = holders()
+            .filter(Role::user_id.eq(user.id))
+            .filter(Role::kind.eq(RoleKind::Penningmeester))
+            .exists()
+            .await?;
+        let kinds = if penningmeester {
+            vec![RoleKind::Penningmeester, RoleKind::Bestuur]
+        } else {
+            vec![RoleKind::Penningmeester]
+        };
+        let others = holders()
+            .filter(Role::kind.is_in(kinds))
+            .filter(Role::user_id.ne(user.id))
+            .get()
+            .await?;
+        let recipients = std::iter::once(user.id).chain(others.iter().map(|role| role.user_id));
+        for recipient in recipients {
+            PasskeyNotice {
+                vereniging: user.vereniging_id,
+                user: user.id,
+                recipient,
+                change,
+            }
+            .dispatch()
+            .await?;
         }
-        .dispatch()
-        .await
-        .map(drop)
+
+        Ok(())
     }
 
     /// Starts a fresh sign-in of a signed-in user with one of the passkeys the user holds, as a
@@ -413,8 +438,8 @@ impl PasskeyChange {
     }
 }
 
-/// The e-mail that tells a user and the penningmeester that a passkey of the user was added or
-/// removed.
+/// The e-mail that tells a user, the penningmeester and, for a change to the penningmeester's own
+/// passkeys, the bestuur that a passkey of the user was added or removed.
 #[derive(Debug, Mailable)]
 #[mail(subject = "{subject}", view = "mail.passkey-changed")]
 pub struct PasskeyChangedMail {
@@ -449,15 +474,16 @@ impl PasskeyChangedMail {
     }
 }
 
-/// The job that sends [`PasskeyChangedMail`] to the user and the penningmeester.
+/// The job that sends [`PasskeyChangedMail`] to one recipient, in the recipient's language.
 ///
-/// It waits on the queue with ids only; the addresses are decrypted when it runs.
-// NOTE: ASVS 5.0 6.3.7: users are notified after a change to their authentication details; ARCHITECTURE
-// 4.4 adds the penningmeester.
+/// It waits on the queue with ids only; the address is decrypted when it runs, and a retry sends
+/// only this recipient's mail again.
 #[derive(Debug, Queueable)]
 pub struct PasskeyNotice {
     pub vereniging: VerenigingId,
+    /// The user whose passkeys changed.
     pub user: UserId,
+    pub recipient: UserId,
     pub change: PasskeyChange,
 }
 
@@ -467,40 +493,28 @@ pub struct PasskeyNotice {
 impl PasskeyNotice {
     async fn handle(self) -> laravel::Result<()> {
         let vereniging = self.vereniging;
-        let (people, notice) = vereniging
+        let (person, notice) = vereniging
             .scope(async || {
-                let user = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.eq(self.user))
-                    .first_or_fail()
-                    .await?;
-                let penningmeester = Role::query()
-                    .filter(Role::vereniging_id.eq(vereniging))
-                    .filter(Role::kind.eq(RoleKind::Penningmeester))
-                    .filter(Role::user_id.ne(user.id))
-                    .select_column(Role::user_id);
-                let others = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.is_in(penningmeester))
-                    .get()
-                    .await?;
-                let person = user.person().await?;
+                let user = |id: UserId| {
+                    User::query()
+                        .filter(User::vereniging_id.eq(vereniging))
+                        .filter(User::id.eq(id))
+                        .first_or_fail()
+                };
+                let changed = user(self.user).await?.person().await?;
+                let recipient = user(self.recipient).await?;
                 let notice = PasskeyChangedMail::new(
-                    Locale::default(),
+                    recipient.language().await?,
                     self.change,
-                    &person.name,
+                    &changed.name,
                     &Vereniging::find_or_fail(vereniging).await?.name,
                 )?;
-                let mut people = vec![person];
-                for other in &others {
-                    people.push(other.person().await?);
-                }
 
-                Ok((people, notice))
+                Ok((recipient.person().await?, notice))
             })
             .await?;
 
-        mail::to(&people).send(notice).await.map(drop)
+        mail::to(&person).send(notice).await.map(drop)
     }
 }
 
