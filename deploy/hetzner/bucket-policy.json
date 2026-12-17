@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "OnlyFromTheServer",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": ["arn:aws:s3:::opencash-backups", "arn:aws:s3:::opencash-backups/*"],
+      "Condition": {
+        "NotIpAddress": {
+          "aws:SourceIp": ["SERVER_IPV4_32", "SERVER_IPV6_64"]
+        }
+      }
+    }
+  ]
+}
