@@ -171,8 +171,9 @@ here: change its \`BWB ...\` row in docs/VERSIONS.md and re-run the script.
   here), read on 2026-12-14: "Er bestaat geen auteursrecht op wetten,
   besluiten en verordeningen, door de openbare macht uitgevaardigd, noch op
   rechterlijke uitspraken en administratieve beslissingen." Every file here
-  is such a wet, AMvB or ministeriële regeling. The repository states no
-  further terms for its XML wrapping; overheid.nl
+  is such a wet, AMvB, ministeriële regeling or beleidsbesluit of a
+  minister. The repository states no further terms for its XML wrapping;
+  overheid.nl
   (<https://www.overheid.nl/informatie-hergebruiken>) offers the data for
   reuse through its open webservices. Only the publication in the
   Staatsblad or Staatscourant is authentic; these consolidations are KOOP's.

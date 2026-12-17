@@ -20,8 +20,9 @@
 # its row of docs/VERSIONS.md records. These sites put a fresh nonce or
 # Cloudflare token in every response and shuffle attributes in their
 # markup, so the pin of an HTML page hashes its text: scripts, styles,
-# comments and tags removed, whitespace collapsed (text_of). A PDF or XML
-# file is pinned on its bytes. The cache holds every file as served.
+# comments and tags removed, a <time> reduced to its datetime, whitespace
+# collapsed (text_of). A PDF or XML file is pinned on its bytes. The cache
+# holds every file as served.
 #
 # Usage:
 #   scripts/vendor/cached-pages.sh          fetch every tree and stamp
@@ -61,19 +62,19 @@ row_of() {
 # One line per file: `tree path sha256 url`.
 file_list() {
   cat << 'FILES'
-fido-ctap fido-client-to-authenticator-protocol-v2.2-ps-20250714.html e2e9f30a0459fa4c020bfe13193955d10000721c3276d175f7d54dafc2532c07 https://fidoalliance.org/specs/fido-v2.2-ps-20250714/fido-client-to-authenticator-protocol-v2.2-ps-20250714.html
+fido-ctap fido-client-to-authenticator-protocol-v2.2-ps-20250714.html a2b6fa12ca870097aad2e396200ec507825fed67b7e3ed6ea70537ab9a14bb79 https://fidoalliance.org/specs/fido-v2.2-ps-20250714/fido-client-to-authenticator-protocol-v2.2-ps-20250714.html
 privacy-guidance ap/stcrt-2019-64418.xml fad0fa73d3ecf05624e835aa873838b53a6435f0bac63f3f4083999271eea482 https://zoek.officielebekendmakingen.nl/stcrt-2019-64418.xml
 privacy-guidance ap/stcrt-2019-64418.pdf 7003538e9c53589ca1a1443edc2de98e4d31c70effa5212a6dfbcdc515928c4b https://zoek.officielebekendmakingen.nl/stcrt-2019-64418.pdf
 privacy-guidance article29/wp248rev.01.pdf 4de1ee2df6bbe9517847b45ba8b0657e7de4c1bd796f107d940df255ca6ded67 https://ec.europa.eu/newsroom/article29/redirection/document/47711
 privacy-guidance edpb/EDPB_guidelines_202007_controllerprocessor_final_en.pdf f47d0428ebfab4e4767495bd87e11cbd370439105f35baf710fe9fb31a043e22 https://www.edpb.europa.eu/system/files/2023-10/EDPB_guidelines_202007_controllerprocessor_final_en.pdf
-congressus-kennisbank 1163422.html 32cf955869582cfe70c46ac18324af0127e70fa2599f8fed92b3f78b36496ab6 https://support.congressus.nl/nl/articles/1163422-authenticatie-in-twee-stappen-instellen
-congressus-kennisbank 2579968.html 7cf38a1b1f28fe353f143ef01093c216188bd4e234b8dff08c1631827412ab5f https://support.congressus.nl/nl/articles/2579968-oauth2-app-toevoegen
-congressus-kennisbank 2637210.html c64c7d93b4e0ee0e96741cb9f944811c7f58a01177c49cbf2b02606dcc42e8ca https://support.congressus.nl/nl/articles/2637210-welke-scopes-zijn-er-beschikbaar
-congressus-kennisbank 2743284.html ab1261cf66d5be55f9aa6fdc6f754ad42d5723f4e0da5824da5cb7baba5d32a2 https://support.congressus.nl/nl/articles/2743284-hoe-verloopt-inloggen-met-congressus
-congressus-kennisbank 2781242.html 1bd75a08c8c7858154189c6971aedf9f45b946cd38f0b33fedd93e541b011e10 https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api
-congressus-kennisbank 4449174.html 06577629736de1dba290c1a45a5bf7c89aa67060a70ad2dfb7d528e49883705f https://support.congressus.nl/nl/articles/4449174-sepa-machtiging-toevoegen-en-of-iban-met-incasso-machtiging-wijzigen
-congressus-kennisbank 9665410.html ea958ecd325f637c1cc35cc38c076d455ebe68447c4d108f97a337bdaf599bce https://support.congressus.nl/nl/articles/9665410-betalingen-ontvangen-en-verwerken
-congressus-kennisbank 18356268.html 8cd2621b3c6b345a0295620c1bf8dedc32bbfa0f998010bbcd1e462d9fd9cfc2 https://support.congressus.nl/nl/articles/18356268-inloggen-met-congressus-via-openid-connect
+congressus-kennisbank 1163422.html 18ab1abda559744af45b8dcb276bf80f9bbd0644e2b38e87463d3cdf9304ba15 https://support.congressus.nl/nl/articles/1163422-authenticatie-in-twee-stappen-instellen
+congressus-kennisbank 2579968.html 2ebf84cde611f4082ab41b2d603460b8da33de89b3b8cb33493e5487a5609776 https://support.congressus.nl/nl/articles/2579968-oauth2-app-toevoegen
+congressus-kennisbank 2637210.html 99d51913d457668ef7abb3dd9275bd1999b3796e89995d9083eca0ff75f4f3b1 https://support.congressus.nl/nl/articles/2637210-welke-scopes-zijn-er-beschikbaar
+congressus-kennisbank 2743284.html 68915ef3d04005680c0c0af4ebe5d3c4f33b0377702691a42f34ca0ec000258d https://support.congressus.nl/nl/articles/2743284-hoe-verloopt-inloggen-met-congressus
+congressus-kennisbank 2781242.html 3e95eb44ab0a75dd579f960a643dc61ddbfeae9f5f5c5f0585397b85b4ed651d https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api
+congressus-kennisbank 4449174.html 9bbd0c29e63aa6c7349188b8c96bdc875d9eb2f839d53342cd82c41b96940621 https://support.congressus.nl/nl/articles/4449174-sepa-machtiging-toevoegen-en-of-iban-met-incasso-machtiging-wijzigen
+congressus-kennisbank 9665410.html 7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8 https://support.congressus.nl/nl/articles/9665410-betalingen-ontvangen-en-verwerken
+congressus-kennisbank 18356268.html 89d39ef841cb8fb87ac992243b0ed75c35f92ef6f64ae417bfee662e40ebe9d8 https://support.congressus.nl/nl/articles/18356268-inloggen-met-congressus-via-openid-connect
 processor-terms hetzner/DPA_en.pdf c296623216f708fbd59a3adbcb2064618d9acc6953fa52750ae09a65f1999b13 https://www.hetzner.com/AV/DPA_en.pdf
 processor-terms hetzner/TOM_en.pdf 909c29526f544131bf6c3bb4a9dbba084ab091adfb4783c420fba5b483e50d0b https://www.hetzner.com/AV/TOM_en.pdf
 processor-terms hetzner/subcontractors.pdf c9b57ad50cd2bbb1d9023247b3462c0a43aed0c2d02d50090aa1b38f18a2f81c https://www.hetzner.com/AV/subcontractors.pdf
@@ -81,7 +82,7 @@ processor-terms hetzner/data-protection-at-hetzner.html 0369ce664a52a36e301ffe6c
 processor-terms hetzner/cloud-servers-faq.html 69aa4026cf312d4734c8e3dabd77f720874df6125a5bd376dda057bf73b354c5 https://docs.hetzner.com/cloud/servers/faq/
 processor-terms sentry/dpa.html 4d6ad1c7a39bf128c01ae1d5d412dcd1bf5df9f63cc7080e3c626668c7e633fe https://sentry.io/legal/dpa/
 processor-terms sentry/subprocessors.html 43c0b56165f495588ec1f83eb58452a262f495233fed55274cd4b85d2e6f2284 https://sentry.io/legal/subprocessors/
-processor-terms sentry/data-storage-location.html cc3c3ce8d6abee97ced5b9165e3d786677d417fc1ca5373ecfd6e2149d1d905f https://docs.sentry.io/organization/data-storage-location/
+processor-terms sentry/data-storage-location.html a1748d91c57a6aca2dc67143ef2be1ee0588c0d10cf4196ada61785982e9deb5 https://docs.sentry.io/organization/data-storage-location/
 processor-terms google/data-processing-addendum.html d6cbcf351b1792d1d5c9a70c4c27a6738d1315fe3dac13cef24be4f0a8c5d0c7 https://cloud.google.com/terms/data-processing-addendum/
 processor-terms google/choose-a-geographic-location-for-your-data.html 2011b815b89403ef1f1a06eb2fbbe1e662cae8560249931459039ad039b5867e https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data
 processor-terms google/route-outgoing-smtp-relay-messages-through-google.html 9c48ae9e42ae796ec358d725b3e808dc470d3d83aaf942d25e8a2773cd72b2b6 https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google
@@ -91,9 +92,11 @@ FILES
 }
 
 # The text of the HTML page $1, the part of it that stays the same between
-# two fetches.
+# two fetches. A <time> element becomes its datetime attribute, because its
+# text can be relative ("Meer dan 3 weken geleden bijgewerkt") and changes
+# with the day of the fetch.
 text_of() {
-  perl -0777 -pe 's/<(script|style|noscript)\b.*?<\/\1\s*>//gis; s/<!--.*?-->//gs; s/<[^>]*>/ /gs; s/\s+/ /g' "$1"
+  perl -0777 -pe 's/<(script|style|noscript)\b.*?<\/\1\s*>//gis; s/<!--.*?-->//gs; s/<time\b[^>]*?\bdatetime="([^"]*)"[^>]*>.*?<\/time\s*>/ $1 /gis; s/<[^>]*>/ /gs; s/\s+/ /g' "$1"
 }
 
 # The pin of file $1: the sha256 of its text for an HTML page, of its bytes
@@ -275,9 +278,10 @@ PROV
 ## Files
 
 The pin of an HTML page is the sha256 of its text (scripts, styles,
-comments and tags removed, whitespace collapsed), because the page carries
-a fresh nonce on every fetch; the pin of a PDF or XML file is the sha256
-of its bytes.
+comments and tags removed, a <time> reduced to its datetime, whitespace
+collapsed), because the page carries a fresh nonce on every fetch and may
+date itself relative to the day of the fetch; the pin of a PDF or XML file
+is the sha256 of its bytes.
 
 PROV
       cat "$tmp/$tree.md"
