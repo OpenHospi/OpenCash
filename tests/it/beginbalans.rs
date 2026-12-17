@@ -173,7 +173,10 @@ async fn the_form_offers_every_enabled_balans_account_at_zero(app: Application) 
         .satisfies("saldi", |saldi: Vec<Value>| {
             !saldi.is_empty()
                 && saldi.iter().all(|saldo| {
-                    saldo["cents"] == 0 && saldo["number"].as_str().is_some_and(|n| n < "4000" || n >= "9")
+                    saldo["cents"] == 0
+                        && saldo["number"]
+                            .as_str()
+                            .is_some_and(|n| n.starts_with(['0', '1', '2', '3']))
                 })
                 && !saldi.iter().any(|saldo| saldo["number"] == "4000")
         });
