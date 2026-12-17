@@ -19,6 +19,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.id();
             table.text("name");
             table.text("slug").unique();
+            // NOTE: docs/ARCHITECTURE.md 4.3: a new vereniging starts pending; what reaches third
+            // parties waits for the OpenCash team.
+            table.text("status").default("pending");
             table.small_integer("account_number_length").default(4);
             // The penningmeester turns the layer of subkostenplaatsen on; off, the selects hide it.
             table.boolean("subkostenplaatsen").default(false);
@@ -32,6 +35,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "verenigingen_slug_check",
                 db::raw!("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) <= 63"),
+            );
+            table.check(
+                "verenigingen_status_check",
+                db::raw!("status IN ('pending', 'active', 'rejected', 'suspended')"),
             );
             table.check(
                 "verenigingen_account_number_length_check",

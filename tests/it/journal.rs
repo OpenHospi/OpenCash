@@ -695,6 +695,12 @@ async fn posting_and_reversing_write_an_audit_record_with_their_source(app: Appl
                 Some("vereniging:create".to_owned())
             ),
             (
+                None,
+                AuditAction::InvitationSent,
+                records[1].2,
+                Some("vereniging:create".to_owned())
+            ),
+            (
                 Some(pen.id),
                 AuditAction::JournalEntryPosted,
                 posted.into(),

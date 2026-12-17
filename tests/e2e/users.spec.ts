@@ -36,3 +36,45 @@ test('the penningmeester sees users and roles and cannot leave the vereniging wi
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'gebruikers-en-rollen-laatste-penningmeester');
 });
+
+test('the penningmeester invites the kascommissie with the date of the ALV and sends it again', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    const { link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await page.goto('/settings/users');
+
+    await page.getByRole('button', { name: 'Uitnodigen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
+    await dialog.getByLabel('Naam').fill('Kim Kascommissie');
+    await dialog.getByLabel('E-mailadres').fill('kim@example.test');
+    await dialog.getByRole('combobox', { name: 'Rol' }).click();
+    await page.getByRole('option', { name: 'Kascommissie' }).click();
+    await expect(dialog.getByText('Benoemd door de ALV op')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'iemand-uitnodigen');
+    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+    await expect(dialog.getByText('Vul de datum van de ALV in, alleen bij de kascommissie.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Benoemd door de ALV op' }).click();
+    await page.locator('[data-today]').getByRole('button').click();
+    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+    await expect(dialog).toBeHidden();
+
+    const row = page.getByRole('row', { name: /Kim Kascommissie/ });
+    await expect(row.getByText('Uitgenodigd').filter({ visible: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'gebruikers-en-rollen-uitgenodigd');
+    await row.getByRole('button', { name: 'Acties voor Kim Kascommissie' }).click();
+    const sent = page.waitForResponse(
+        (response) => response.url().endsWith('/settings/users') && response.request().method() === 'GET',
+    );
+    await page.getByRole('menuitem', { name: 'Uitnodiging opnieuw sturen' }).click();
+    await sent;
+    await expect(row.getByText('Uitgenodigd').filter({ visible: true })).toBeVisible();
+});

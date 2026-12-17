@@ -70,6 +70,8 @@ pub enum AuditAction {
     /// A journal entry was posted that corrects another, after the reversal of the original; the
     /// subject is the new entry.
     JournalEntryCorrected,
+    /// An invitation e-mail was sent; the subject is the invitation.
+    InvitationSent,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.

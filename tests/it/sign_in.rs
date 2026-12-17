@@ -6,7 +6,7 @@
 
 use std::cell::RefCell;
 
-use app::models::{AuditAction, AuditRecord, Invitation, InvitationMail, Passkey, User, VerenigingId};
+use app::models::{AuditAction, AuditRecord, InvitationMail, Passkey, SendInvitation, User, VerenigingId};
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
@@ -60,7 +60,7 @@ fn cbor_text(text: &str) -> Vec<u8> {
     [cbor(3, text.len()), text.as_bytes().to_vec()].concat()
 }
 
-fn app_url() -> String {
+pub(crate) fn app_url() -> String {
     laravel::config().app.url.trim_end_matches('/').to_owned()
 }
 
@@ -189,7 +189,7 @@ pub(crate) async fn invited(app: &Application, name: &str, slug: &str) -> larave
     ])
     .await
     .assert_successful();
-    let pushed = queue.pushed::<Invitation>();
+    let pushed = queue.pushed::<SendInvitation>();
     assert_eq!(pushed.len(), 1);
     let job = pushed[0].job();
     let vereniging = job.vereniging;
@@ -200,7 +200,7 @@ pub(crate) async fn invited(app: &Application, name: &str, slug: &str) -> larave
     );
 
     let mail = mail::fake();
-    app.job(Invitation { ..*job }).await.assert_succeeded();
+    app.job(SendInvitation { ..*job }).await.assert_succeeded();
     let link = RefCell::new(String::new());
     mail.assert_sent_where::<InvitationMail>(|sent| {
         let text = sent.text().unwrap_or_default();
