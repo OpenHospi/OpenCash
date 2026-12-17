@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, Link, router, useForm } from '@inertiajs/react';
-import { FileTextIcon, NotebookPenIcon, SearchIcon, UploadIcon } from 'lucide-react';
+import { Form, type InertiaFormProps, Link, router, useForm } from '@inertiajs/react';
+import { FileTextIcon, LinkIcon, NotebookPenIcon, PencilIcon, SearchIcon, UploadIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
+import { type BankChoices, type BankLine, BankLineDialog, useBankLineLabel } from '@/components/bank-line-dialog';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
-import { RowActions } from '@/components/row-actions';
+import { RowActions, type RowDialog } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -28,6 +29,12 @@ interface Unlinked {
     /** The day it was uploaded. */
     date: string;
     pages: number;
+    /** What the uploader typed: the amount in cents, the date and the counterparty. */
+    cents: number | null;
+    datedOn: string | null;
+    counterparty: string | null;
+    /** The waiting bank line OpenCash proposes, by id. */
+    proposal: number | null;
 }
 
 /** A document in the archive, with the entry it belongs to. */
@@ -38,6 +45,7 @@ interface Archived {
     date: string;
     /** The total of its entry, in cents. */
     cents: number | null;
+    counterparty: string | null;
     kostenplaats: string | null;
     entry: { id: number; number: string } | null;
 }
@@ -49,6 +57,7 @@ interface Filters {
     tot: string | null;
     bedrag: number | null;
     zoek: string | null;
+    tegenpartij: string | null;
 }
 
 interface Props {
@@ -59,16 +68,20 @@ interface Props {
     filters: Filters;
     inbox: Unlinked[];
     archive: Archived[];
+    /** The waiting bank lines and what they book against, for the penningmeester only. */
+    bank: (BankChoices & { lines: BankLine[] }) | null;
 }
 
 const DOCUMENTEN = '/documenten';
 const ALL = 'alle';
 
 /** The documents still to link and the archive of every document (docs/ARCHITECTURE.md 4.10). */
-export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, filters, inbox, archive }: Props) {
+export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, filters, inbox, archive, bank }: Props) {
     const t = useMessages();
     const d = t.documenten;
     const { date, money } = useFormat();
+    const label = useBankLineLabel();
+    const proposed = (document: Unlinked) => bank?.lines.find((line) => line.id === document.proposal);
     const filtered = Object.values(filters).some((value) => value !== null);
     const years = boekjaren.map((item) => ({ value: String(item.id), label: item.label }));
     const statuses = [
@@ -114,18 +127,56 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                     </ItemMedia>
                                     <ItemContent className="min-w-48">
                                         <ItemTitle className="break-all">{document.name}</ItemTitle>
-                                        <ItemDescription>{d.uploaded(date(document.date))}</ItemDescription>
+                                        <ItemDescription>
+                                            {[
+                                                document.counterparty,
+                                                document.datedOn && date(document.datedOn),
+                                                document.cents !== null && money(document.cents),
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ') || d.uploaded(date(document.date))}
+                                        </ItemDescription>
+                                        {proposed(document) && (
+                                            <ItemDescription>
+                                                {d.suggestion}: {label(proposed(document) as BankLine)}
+                                            </ItemDescription>
+                                        )}
                                     </ItemContent>
                                     <ItemActions>
                                         <RowActions
                                             name={document.name}
                                             actions={[
+                                                ...(bank && bank.lines.length > 0
+                                                    ? [
+                                                          {
+                                                              label: d.linkLine,
+                                                              icon: LinkIcon,
+                                                              dialog: (dialog: RowDialog) => (
+                                                                  <BankLineDialog
+                                                                      title={d.linkTitle(document.name)}
+                                                                      submit={d.link}
+                                                                      line={proposed(document) ?? bank.lines[0]}
+                                                                      document={document.id}
+                                                                      {...bank}
+                                                                      {...dialog}
+                                                                  />
+                                                              ),
+                                                          },
+                                                      ]
+                                                    : []),
                                                 ...(canBook
                                                     ? [
                                                           {
                                                               label: t.newBooking.fromDocument,
                                                               icon: NotebookPenIcon,
                                                               href: `/boekingen/nieuw?document=${document.id}`,
+                                                          },
+                                                          {
+                                                              label: d.describe,
+                                                              icon: PencilIcon,
+                                                              dialog: (dialog: RowDialog) => (
+                                                                  <Describe document={document} {...dialog} />
+                                                              ),
                                                           },
                                                       ]
                                                     : []),
@@ -221,6 +272,10 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                             <Input id="tot" name="tot" type="date" defaultValue={filters.tot ?? ''} />
                         </Field>
                         <Field>
+                            <FieldLabel htmlFor="tegenpartij">{d.counterparty}</FieldLabel>
+                            <Input id="tegenpartij" name="tegenpartij" defaultValue={filters.tegenpartij ?? ''} />
+                        </Field>
+                        <Field>
                             <FieldLabel htmlFor="zoek">{t.common.search}</FieldLabel>
                             <InputGroup>
                                 <InputGroupAddon>
@@ -267,6 +322,11 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                                 >
                                                     {document.name}
                                                 </a>
+                                                {document.counterparty && (
+                                                    <div className="truncate text-muted-foreground">
+                                                        {document.counterparty}
+                                                    </div>
+                                                )}
                                             </TableCell>
                                             <TableCell className="tabular-nums">{date(document.date)}</TableCell>
                                             <TableCell className="hidden lg:table-cell">
@@ -304,7 +364,12 @@ function Upload() {
     const t = useMessages();
     const d = t.documenten;
     const [open, setOpen] = useState(false);
-    const form = useForm<{ files: File[] }>({ files: [] });
+    const form = useForm<{ files: File[]; cents: number | null; date: string; counterparty: string }>({
+        files: [],
+        cents: null,
+        date: '',
+        counterparty: '',
+    });
     const error = Object.entries(form.errors).find(([field]) => field.startsWith('files'))?.[1];
 
     return (
@@ -322,7 +387,14 @@ function Upload() {
             }
             title={d.upload}
             submit={d.upload}
-            onSubmit={() => form.post(DOCUMENTEN, { onSuccess: () => setOpen(false) })}
+            onSubmit={() => {
+                form.transform((data) => ({
+                    ...data,
+                    date: data.date || null,
+                    counterparty: data.counterparty || null,
+                }));
+                form.post(DOCUMENTEN, { onSuccess: () => setOpen(false) });
+            }}
         >
             <Field data-invalid={error ? true : undefined}>
                 <FieldLabel htmlFor="upload">{d.files}</FieldLabel>
@@ -337,6 +409,87 @@ function Upload() {
                 />
                 <FieldError>{error && validationMessage(t, error)}</FieldError>
             </Field>
+            <TypedFields form={form} />
+        </FormDialog>
+    );
+}
+
+interface TypedData {
+    cents: number | null;
+    date: string;
+    counterparty: string;
+}
+
+/** The amount, date and counterparty the uploader types, so OpenCash can propose a bank line. */
+function TypedFields<T extends TypedData>({ form }: { form: InertiaFormProps<T> }) {
+    const t = useMessages();
+    const d = t.documenten;
+    const errors: Partial<Record<string, string>> = form.errors;
+    const error = (field: keyof TypedData) => errors[field] && validationMessage(t, errors[field]);
+    const set = <K extends keyof TypedData>(field: K, value: TypedData[K]) =>
+        form.setData((data) => ({ ...data, [field]: value }));
+
+    return (
+        <>
+            <AmountInput
+                label={d.amount}
+                required={false}
+                error={error('cents')}
+                defaultCents={form.data.cents ?? undefined}
+                onCents={(cents) => set('cents', cents)}
+            />
+            <Field data-invalid={error('date') ? true : undefined}>
+                <FieldLabel htmlFor="typed-date">{d.date}</FieldLabel>
+                <Input
+                    id="typed-date"
+                    type="date"
+                    value={form.data.date}
+                    onChange={(event) => set('date', event.currentTarget.value)}
+                />
+                <FieldError>{error('date')}</FieldError>
+            </Field>
+            <Field data-invalid={error('counterparty') ? true : undefined}>
+                <FieldLabel htmlFor="typed-counterparty">{d.counterparty}</FieldLabel>
+                <Input
+                    id="typed-counterparty"
+                    value={form.data.counterparty}
+                    maxLength={200}
+                    onChange={(event) => set('counterparty', event.currentTarget.value)}
+                />
+                <FieldError>{error('counterparty')}</FieldError>
+            </Field>
+        </>
+    );
+}
+
+/** Changes what the uploader typed of a document still to link. */
+function Describe({ document, ...dialog }: RowDialog & { document: Unlinked }) {
+    const d = useMessages().documenten;
+    const form = useForm<TypedData>({
+        cents: document.cents,
+        date: document.datedOn ?? '',
+        counterparty: document.counterparty ?? '',
+    });
+
+    return (
+        <FormDialog
+            {...dialog}
+            title={d.typed}
+            line={d.typedLine}
+            submit={d.describe}
+            onSubmit={() => {
+                form.transform((data) => ({
+                    ...data,
+                    date: data.date || null,
+                    counterparty: data.counterparty || null,
+                }));
+                form.put(`${DOCUMENTEN}/${document.id}/gegevens`, {
+                    preserveScroll: true,
+                    onSuccess: () => dialog.onOpenChange(false),
+                });
+            }}
+        >
+            <TypedFields form={form} />
         </FormDialog>
     );
 }

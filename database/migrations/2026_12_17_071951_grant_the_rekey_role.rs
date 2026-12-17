@@ -10,7 +10,7 @@ use laravel::db::Transaction;
 const GRANTS: &str = "
 GRANT SELECT (id, vereniging_id, description, reason), UPDATE (description, reason)
     ON journal_entries TO opencash_rekey;
-GRANT SELECT (id, vereniging_id, name), UPDATE (name) ON documents TO opencash_rekey;
+GRANT SELECT (id, vereniging_id, name, counterparty), UPDATE (name, counterparty) ON documents TO opencash_rekey;
 GRANT SELECT, INSERT (actor_id, action, subject_id, source) ON audit_records TO opencash_rekey;
 GRANT USAGE ON SEQUENCE audit_records_id_seq TO opencash_rekey;
 ";

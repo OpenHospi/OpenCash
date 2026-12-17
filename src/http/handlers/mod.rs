@@ -14,6 +14,7 @@ pub mod budget_warning;
 pub mod concepts;
 pub mod corrections;
 pub mod current_session;
+pub mod document_details;
 pub mod document_files;
 pub mod document_pages;
 pub mod documents;

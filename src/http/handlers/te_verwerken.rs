@@ -69,9 +69,35 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         }));
         names.insert(bank.id, label);
     }
+    Ok(inertia::render(
+        "TeVerwerken/Index",
+        props! {
+            shell => home::shell(&user).await?,
+            canBook => user.can(LedgerPolicy::configure, ()).await?,
+            accounts,
+            lines => lines(vereniging, &waiting, &names).await?,
+            parked => parked(vereniging).await?,
+            ledgerAccounts => ledger_accounts(vereniging, english).await?,
+            kostenplaatsen => journal_entries::kostenplaatsen(vereniging).await?,
+            subkostenplaatsen => journal_entries::subkostenplaatsen(vereniging).await?,
+        },
+    ))
+}
+
+/// Describes each waiting line for the screen: its bank account, date, counterparty, texts, amount
+/// and proposed booking.
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when the details do not decrypt.
+pub async fn lines(
+    vereniging: VerenigingId,
+    waiting: &[BankLine],
+    names: &HashMap<BankAccountId, String>,
+) -> laravel::Result<Vec<Value>> {
     let proposals = BankLine::proposals(vereniging).await?;
     let mut lines = Vec::with_capacity(waiting.len());
-    for line in &waiting {
+    for line in waiting {
         let details = line.decrypt_details().await?;
         let proposal = line.counterparty_index.as_ref().and_then(|index| proposals.get(index));
         lines.push(json!({
@@ -86,30 +112,29 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             "proposal": proposal,
         }));
     }
-    let mut choices = Vec::new();
-    for account in Account::bookable(vereniging, today()?).await? {
-        choices.push(json!({
-            "value": account.id,
-            "number": account.number,
-            "name": if english { account.name_en } else { account.name },
-            "kind": account.kind,
-            "parked": account.rgs_code == NOG_TE_VERWERKEN,
-        }));
-    }
 
-    Ok(inertia::render(
-        "TeVerwerken/Index",
-        props! {
-            shell => home::shell(&user).await?,
-            canBook => user.can(LedgerPolicy::configure, ()).await?,
-            accounts,
-            lines,
-            parked => parked(vereniging).await?,
-            ledgerAccounts => choices,
-            kostenplaatsen => journal_entries::kostenplaatsen(vereniging).await?,
-            subkostenplaatsen => journal_entries::subkostenplaatsen(vereniging).await?,
-        },
-    ))
+    Ok(lines)
+}
+
+/// Lists the accounts a bank line may book against, by number, marking Nog te verwerken.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn ledger_accounts(vereniging: VerenigingId, english: bool) -> laravel::Result<Vec<Value>> {
+    Ok(Account::bookable(vereniging, today()?)
+        .await?
+        .into_iter()
+        .map(|account| {
+            json!({
+                "value": account.id,
+                "number": account.number,
+                "name": if english { account.name_en } else { account.name },
+                "kind": account.kind,
+                "parked": account.rgs_code == NOG_TE_VERWERKEN,
+            })
+        })
+        .collect())
 }
 
 /// Returns the balance on Nog te verwerken, debit positive, which shows as a warning while it is not

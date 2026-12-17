@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { invoice } from './pdf';
 import { screenshot, signInAsPenningmeester } from './session';
 
 /** A synthetic Dutch IBAN with the non-existent bank code TEST and valid check digits. */
@@ -80,4 +81,54 @@ test('the penningmeester registers the bank account, uploads a statement and boo
     await book.getByRole('button', { name: 'Boeken' }).click();
     await expect(page.getByText('Synthetisch Lid')).toHaveCount(0);
     await expect(page.getByText('1 open regel')).toBeVisible();
+});
+
+test('a typed receipt gets its bank line proposed and is linked with one booking', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+    const account = iban(1);
+
+    await page.goto('/settings/bankrekeningen');
+    await page.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    const register = page.getByRole('dialog');
+    await register.getByRole('combobox', { name: 'Grootboekrekening' }).fill('1100');
+    await page.getByRole('option', { name: /1100/ }).click();
+    await register.getByLabel('IBAN').fill(account);
+    await register.getByRole('checkbox', { name: /op naam van de vereniging/ }).click();
+    await register.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    await expect(register).toBeHidden();
+
+    await page.goto('/te-verwerken');
+    await page.getByRole('button', { name: 'Afschrift uploaden' }).click();
+    await page
+        .getByLabel('Bestand')
+        .setInputFiles({ name: 'afschrift.xml', mimeType: 'application/xml', buffer: Buffer.from(statement(account)) });
+    await page.getByRole('dialog').getByRole('button', { name: 'Afschrift uploaden' }).click();
+    await expect(page.getByText('Synthetische Drukkerij')).toBeVisible();
+
+    await page.goto('/documenten');
+    await page.getByRole('button', { name: 'Uploaden' }).click();
+    const upload = page.getByRole('dialog');
+    await upload
+        .getByLabel('Bestanden')
+        .setInputFiles({ name: 'factuur-drukwerk.pdf', mimeType: 'application/pdf', buffer: invoice() });
+    await upload.getByRole('textbox', { name: 'Bedrag' }).fill('40,50');
+    await upload.getByLabel('Datum').fill('2026-10-01');
+    await upload.getByLabel('Tegenpartij').fill('Synthetische Drukkerij');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'document-uploaden-met-gegevens');
+    await upload.getByRole('button', { name: 'Uploaden' }).click();
+    await expect(page.getByText(/Voorstel: Synthetische Drukkerij/)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'nog-te-koppelen-voorstel');
+
+    await page.getByRole('button', { name: /factuur-drukwerk\.pdf/ }).click();
+    await page.getByRole('menuitem', { name: 'Koppelen aan bankregel' }).click();
+    const link = page.getByRole('dialog');
+    await link.getByRole('combobox', { name: 'Tegenrekening' }).fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'document-koppelen');
+    await link.getByRole('button', { name: 'Koppelen' }).click();
+    await expect(page.getByText('Alles is gekoppeld.')).toBeVisible();
 });
