@@ -1,0 +1,1 @@
+- You can report an accessibility barrier by e-mail to support@opencash.nl, without a GitHub account; the accessibility statement on /juridisch/toegankelijkheid now describes the application as it runs and how it is tested.
