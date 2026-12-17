@@ -1,0 +1,1 @@
+- A correction keeps the btw rubriek of the lines it corrects, so the btw overview of the tijdvak shows the corrected btw instead of losing it with the reversal.

@@ -128,7 +128,7 @@ impl Vereniging {
 
 /// Every table that holds rows of a vereniging, each before the tables it refers to, so one
 /// statement per table deletes the vereniging whole.
-pub const TENANT_TABLES: [&str; 27] = [
+pub const TENANT_TABLES: [&str; 28] = [
     "bank_files",
     "bank_lines",
     "bank_statements",
@@ -142,6 +142,7 @@ pub const TENANT_TABLES: [&str; 27] = [
     "aangifteschema",
     "recovery_codes",
     "known_devices",
+    "passkey_resets",
     "passkeys",
     "journal_lines",
     "journal_entries",

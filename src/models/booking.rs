@@ -95,6 +95,8 @@ pub struct BookingLine {
     /// The btw the invoice states, when it is typed over the tariff's amount.
     #[validate(min_value(0).message("btwAmount"))]
     pub btw_cents: Option<i64>,
+    /// The rubriek of the aangifte a memoriaal line counts in, as the line it corrects did.
+    pub rubriek: Option<String>,
 }
 
 /// A booking form as its author saves it for later: any field may still be empty.
@@ -134,6 +136,7 @@ pub struct DraftLine {
     pub btw: Option<BtwTariefKind>,
     #[validate(min_value(0).message("btwAmount"))]
     pub btw_cents: Option<i64>,
+    pub rubriek: Option<String>,
 }
 
 /// The accounts, kostenplaatsen and subkostenplaatsen a line may name.
@@ -296,7 +299,7 @@ impl Booking {
         Ok(vec![line(to, Side::Debit), line(from, Side::Credit)])
     }
 
-    /// Takes each line on the side it names; the entry checks the balance.
+    /// Takes each line on the side it names, with its rubriek; the entry checks the balance.
     fn memoriaal_lines(&self, choices: &Choices) -> laravel::Result<Vec<NewLine>> {
         if self.lines.len() < 2 {
             invalid!(lines => "twoLines");
@@ -313,7 +316,11 @@ impl Booking {
                 if !choices.accounts.contains_key(&line.account) {
                     invalid!(format!("lines.{index}.account") => "account");
                 }
-                choices.line(index, line, booking)
+                let mut booked = choices.line(index, line, booking)?;
+                if let Some(rubriek) = &line.rubriek {
+                    booked.btw_code = Some(choices.rubriek(index, rubriek, self.date)?.to_owned());
+                }
+                Ok(booked)
             })
             .collect()
     }
@@ -397,6 +404,18 @@ impl Choices {
         };
 
         Ok((rubriek.code, account.id))
+    }
+
+    /// Checks the rubriek a memoriaal line names: one of the aangifte form of `date` that a line
+    /// counts in, while the vereniging is btw-plichtig.
+    // NOTE: GSP OB aangifte & Suppletie 2025_3 (src/rules/btw_rubrieken.rs): rubriek 5a is the sum
+    // of the btw of 1a to 4b, so no line carries it, as the btw_codes table holds.
+    fn rubriek(&self, index: usize, rubriek: &str, date: Date) -> laravel::Result<&'static str> {
+        let found = BtwForm::on(date).and_then(|form| form.rubrieken().find(|known| known.code == rubriek));
+        match found {
+            Some(known) if self.btw_plichtig && known.code != "5a" => Ok(known.code),
+            _ => invalid!(format!("lines.{index}.rubriek") => "btw"),
+        }
     }
 
     /// Finds the enabled kas or bank account the form names under `field`.
