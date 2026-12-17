@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The platform admin dashboard: metadata of the verenigingen only, never their bookkeeping
+//! (`docs/ARCHITECTURE.md` 4.1). Its routes run on the admin database user's own connection.
+
+pub mod deletions;
+pub mod google;
+pub mod sign_in;
+pub mod suspensions;
+pub mod verenigingen;

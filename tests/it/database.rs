@@ -7,13 +7,34 @@ use laravel::testing::prelude::*;
 
 use super::verenigingen::{borrowed_database, two_verenigingen};
 
-/// Runs the deferred constraints now, because a test's transaction never commits.
+/// Runs the deferred constraints now, because a test's transaction never commits, and defers them
+/// again for what the test does next.
 ///
 /// The balance trigger of a journal entry, the standard kostenplaats of a vereniging and the
 /// `accounts (vereniging_id, number_length)` foreign key are `INITIALLY DEFERRED` (PostgreSQL 18
 /// documentation, SET CONSTRAINTS), so a test that asserts one of them calls this first.
+// NOTE: PostgreSQL 18 documentation, SET CONSTRAINTS: the mode holds "within the current
+// transaction", so a balance trigger left immediate would refuse the next posting's entry before
+// its lines are in. Only the constraints that start deferred go back; `ALL DEFERRED` would also
+// defer the penningmeester trigger, which starts immediate.
 pub(crate) async fn check_now() -> laravel::Result<()> {
-    db::query!("SET CONSTRAINTS ALL IMMEDIATE").statement().await.map(drop)
+    db::query!("SET CONSTRAINTS ALL IMMEDIATE").statement().await?;
+    db::query!(
+        "DO $$
+         DECLARE deferred text;
+         BEGIN
+             SELECT string_agg(DISTINCT format('%I.%I', n.nspname, c.conname), ', ') INTO deferred
+               FROM pg_constraint c
+               JOIN pg_namespace n ON n.oid = c.connamespace
+              WHERE c.condeferred;
+             IF deferred IS NOT NULL THEN
+                 EXECUTE 'SET CONSTRAINTS ' || deferred || ' DEFERRED';
+             END IF;
+         END $$"
+    )
+    .statement()
+    .await
+    .map(drop)
 }
 
 /// Runs `test` with an application on a pool of `connections` that commit, in a database of the test's own that
@@ -237,6 +258,8 @@ async fn only_where_migrations_run_does_a_connection_hold_the_owner(app: Applica
         ("APP_ENV", "production"),
         ("DATABASE_URL", url),
         ("DB_REKEY_URL", url),
+        ("DB_ADMIN_URL", url),
+        ("ADMIN_HOST", "admin.example.test"),
         ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
         ("OPENBAO_TOKEN", "t"),
     ];
@@ -269,6 +292,8 @@ async fn the_app_refuses_to_connect_as_the_owner(app: Application) -> laravel::R
             ("APP_ENV", "production"),
             ("DATABASE_URL", owner.as_str()),
             ("DB_REKEY_URL", owner.as_str()),
+            ("DB_ADMIN_URL", owner.as_str()),
+            ("ADMIN_HOST", "admin.example.test"),
             ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
             ("OPENBAO_TOKEN", "t"),
         ])

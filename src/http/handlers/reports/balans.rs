@@ -28,6 +28,12 @@ pub async fn show(
 ) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
+    if let Some(format) = query.formaat {
+        return Ok(table(&boekjaren, Locale::of(&request))
+            .await?
+            .download(format)?
+            .into_response());
+    }
     let saldi = report::saldi(boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?.saldo;
     let carrier = report::result_account(user.vereniging_id).await?;
@@ -74,40 +80,6 @@ pub async fn show(
     let floor = Vereniging::buffer_floor(user.vereniging_id)
         .await?
         .map(|floor| json!({ "cents": floor, "reserve": reserve, "below": reserve < floor }));
-    if let Some(format) = query.formaat {
-        let mut table =
-            Table::new(locale, "balans", boekjaren.shown().label())?.columns(&["account", "amount", "previous"])?;
-        let previous_cell = |cents: Option<i64>| cents.map_or(Cell::Empty, Cell::Cents);
-        for (key, side) in [("activa", &activa), ("passiva", &passiva)] {
-            table
-                .rows
-                .push(vec![Cell::Text(table.text(key)?), Cell::Empty, Cell::Empty]);
-            for group in side.iter() {
-                table
-                    .rows
-                    .push(vec![Cell::Text(group.heading.clone()), Cell::Empty, Cell::Empty]);
-                for line in &group.lines {
-                    let name = if line.number.is_empty() {
-                        line.name.clone()
-                    } else {
-                        format!("{} {}", line.number, line.name)
-                    };
-                    table.rows.push(vec![
-                        Cell::Text(name),
-                        Cell::Cents(line.cents),
-                        previous_cell(line.previous),
-                    ]);
-                }
-            }
-            let label = format!("{} {}", table.text("total")?, table.text(key)?.to_lowercase());
-            let (cents, previous) = total(side);
-            table
-                .rows
-                .push(vec![Cell::Text(label), Cell::Cents(cents), previous_cell(previous)]);
-        }
-        table.signers = bestuurders(user.vereniging_id).await?;
-        return Ok(table.download(format)?.into_response());
-    }
     let ((activa_total, activa_previous), (passiva_total, passiva_previous)) = (total(&activa), total(&passiva));
     let totals = json!({
         "activa": activa_total,
@@ -177,4 +149,82 @@ fn add_result(
     }
 
     Ok(())
+}
+
+/// Writes the balans of the boekjaar `boekjaren` shows, beside the prior one, with a line per
+/// bestuurder to sign, as a table to export.
+///
+/// # Errors
+///
+/// Returns the database's error, a key error when a name does not decrypt, and a `500` when the
+/// strings lack a key.
+pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Result<Table> {
+    let saldi = report::saldi(boekjaren.shown()).await?;
+    let result = report::result(boekjaren.shown()).await?.saldo;
+    let carrier = report::result_account(boekjaren.shown().vereniging_id).await?;
+    // NOTE: #88: a first boekjaar compares with its beginbalans, the balans the vereniging ended
+    // the boekjaar before OpenCash with.
+    let (_, previous, previous_result) = match prior_boekjaar(boekjaren) {
+        Some(boekjaar) => (
+            Some(Prior::Boekjaar(boekjaar)),
+            Some(report::saldi(boekjaar).await?),
+            report::result(boekjaar).await?.saldo,
+        ),
+        None => {
+            let beginbalans = report::beginbalans(boekjaren.shown()).await?;
+            let prior = (!beginbalans.is_empty()).then_some(Prior::Beginbalans);
+            (prior, prior.is_some().then_some(beginbalans), 0)
+        }
+    };
+    let activa = groups(
+        &saldi,
+        previous.as_deref(),
+        &report::BALANS_CATEGORIES,
+        locale,
+        &[AccountKind::Bezitting],
+    );
+    let mut passiva = groups(
+        &saldi,
+        previous.as_deref(),
+        &report::BALANS_CATEGORIES,
+        locale,
+        &[AccountKind::EigenVermogen, AccountKind::Schuld],
+    );
+    if result != 0 || previous_result != 0 {
+        let previous_result = previous.is_some().then_some(previous_result);
+        add_result(&mut passiva, carrier, result, previous_result, locale)?;
+    }
+    let mut table =
+        Table::new(locale, "balans", boekjaren.shown().label())?.columns(&["account", "amount", "previous"])?;
+    let previous_cell = |cents: Option<i64>| cents.map_or(Cell::Empty, Cell::Cents);
+    for (key, side) in [("activa", &activa), ("passiva", &passiva)] {
+        table
+            .rows
+            .push(vec![Cell::Text(table.text(key)?), Cell::Empty, Cell::Empty]);
+        for group in side.iter() {
+            table
+                .rows
+                .push(vec![Cell::Text(group.heading.clone()), Cell::Empty, Cell::Empty]);
+            for line in &group.lines {
+                let name = if line.number.is_empty() {
+                    line.name.clone()
+                } else {
+                    format!("{} {}", line.number, line.name)
+                };
+                table.rows.push(vec![
+                    Cell::Text(name),
+                    Cell::Cents(line.cents),
+                    previous_cell(line.previous),
+                ]);
+            }
+        }
+        let label = format!("{} {}", table.text("total")?, table.text(key)?.to_lowercase());
+        let (cents, previous) = total(side);
+        table
+            .rows
+            .push(vec![Cell::Text(label), Cell::Cents(cents), previous_cell(previous)]);
+    }
+    table.signers = bestuurders(boekjaren.shown().vereniging_id).await?;
+
+    Ok(table)
 }

@@ -14,8 +14,8 @@ use super::export::{Cell, Table, money};
 use super::{ReportQuery, account_name};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
-use crate::models::Boekjaren;
 use crate::models::report;
+use crate::models::{AccountId, Boekjaar, Boekjaren};
 use crate::models::{LedgerPolicy, User};
 
 /// Shows the saldibalans of the boekjaar. The result of earlier boekjaren that no
@@ -28,39 +28,17 @@ pub async fn show(
 ) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
+    let locale = Locale::of(&request);
+    if let Some(format) = query.formaat {
+        return Ok(table(boekjaren.shown(), locale)
+            .await?
+            .download(format)?
+            .into_response());
+    }
     let saldi = report::saldi(boekjaren.shown()).await?;
     let earlier = report::earlier_result(boekjaren.shown()).await?;
     let carrier = report::result_account(user.vereniging_id).await?;
-    // Credit positive, as a result reads: a profit not yet appropriated is positive.
-    let unappropriated =
-        |saldo: &report::AccountSaldo| (earlier != 0 && Some(saldo.account_id) == carrier).then_some(-earlier);
     let totals = report::saldibalans_totals(boekjaren.shown()).await?;
-    let locale = Locale::of(&request);
-    if let Some(format) = query.formaat {
-        let mut table = Table::new(locale, "saldibalans", boekjaren.shown().label())?
-            .columns(&["account", "kind", "debit", "credit"])?;
-        for saldo in &saldi {
-            let mut name = format!("{} {}", saldo.number, account_name(locale, &saldo.name, &saldo.name_en));
-            if let Some(cents) = unappropriated(saldo) {
-                name = format!("{name} ({} {})", table.text("unappropriated")?, money(cents, locale));
-            }
-            let row = vec![
-                Cell::Text(name),
-                Cell::Text(table.kind(saldo.kind())?),
-                Cell::Cents(saldo.cents.max(0)),
-                Cell::Cents((-saldo.cents).max(0)),
-            ];
-            table.rows.push(row);
-        }
-        let total = vec![
-            Cell::Text(table.text("total")?),
-            Cell::Empty,
-            Cell::Cents(totals.debit),
-            Cell::Cents(totals.credit),
-        ];
-        table.rows.push(total);
-        return Ok(table.download(format)?.into_response());
-    }
     let rows: Vec<_> = saldi
         .iter()
         .map(|saldo| {
@@ -71,7 +49,7 @@ pub async fn show(
                 "kind": saldo.kind(),
                 "debit": saldo.cents.max(0),
                 "credit": (-saldo.cents).max(0),
-                "unappropriated": unappropriated(saldo),
+                "unappropriated": unappropriated(saldo, earlier, carrier),
             })
         })
         .collect();
@@ -86,4 +64,46 @@ pub async fn show(
         },
     )
     .into_response())
+}
+
+/// Writes the saldibalans of `boekjaar` as a table to export.
+///
+/// # Errors
+///
+/// Returns the database's error and a `500` when the strings lack a key.
+pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Table> {
+    let saldi = report::saldi(boekjaar).await?;
+    let earlier = report::earlier_result(boekjaar).await?;
+    let carrier = report::result_account(boekjaar.vereniging_id).await?;
+    let totals = report::saldibalans_totals(boekjaar).await?;
+    let mut table =
+        Table::new(locale, "saldibalans", boekjaar.label())?.columns(&["account", "kind", "debit", "credit"])?;
+    for saldo in &saldi {
+        let mut name = format!("{} {}", saldo.number, account_name(locale, &saldo.name, &saldo.name_en));
+        if let Some(cents) = unappropriated(saldo, earlier, carrier) {
+            name = format!("{name} ({} {})", table.text("unappropriated")?, money(cents, locale));
+        }
+        let row = vec![
+            Cell::Text(name),
+            Cell::Text(table.kind(saldo.kind())?),
+            Cell::Cents(saldo.cents.max(0)),
+            Cell::Cents((-saldo.cents).max(0)),
+        ];
+        table.rows.push(row);
+    }
+    let total = vec![
+        Cell::Text(table.text("total")?),
+        Cell::Empty,
+        Cell::Cents(totals.debit),
+        Cell::Cents(totals.credit),
+    ];
+    table.rows.push(total);
+
+    Ok(table)
+}
+
+/// The result of earlier boekjaren that no resultaatbestemming has booked yet, credit positive, on
+/// the account of the result of the boekjaar.
+fn unappropriated(saldo: &report::AccountSaldo, earlier: i64, carrier: Option<AccountId>) -> Option<i64> {
+    (earlier != 0 && Some(saldo.account_id) == carrier).then_some(-earlier)
 }

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 mod account;
+mod admin;
 mod audit_record;
 mod bank;
 pub mod beginbalans;
@@ -23,6 +24,7 @@ mod user;
 mod vereniging;
 
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, ShowWhen};
+pub use admin::{Admin, AdminAction, AdminAuditRecord, AdminRole, AdminVereniging};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Imported,
@@ -33,7 +35,7 @@ pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
     Length, ReopenedMail, ReopenedNotice, Reopening, ReopeningId, today,
 };
-pub use booking::{Booking, BookingKind, BookingLine, Draft, DraftLine};
+pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use concept::{Concept, ConceptId};
 pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, Typed};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};

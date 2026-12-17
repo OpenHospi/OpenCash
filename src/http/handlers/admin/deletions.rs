@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::inertia::Inertia;
+use laravel::prelude::*;
+
+use crate::http::handlers::admin::verenigingen;
+use crate::models::{Admin, AdminAction, AdminAuditRecord, AdminVereniging};
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct StartDeletion {
+    /// The admin checked that no order to preserve the vereniging's data runs.
+    #[validate(accepted.message("preservationOrder"))]
+    no_preservation_order: bool,
+}
+
+/// Records that the stichting's bestuur started the deletion of a vereniging, after its person
+/// checked that no preservation order runs. The deletion itself runs from that record (#104).
+// NOTE: docs/ARCHITECTURE.md 4.11 and 4.14: a person starts every deletion, and never while a
+// preservation order runs.
+pub async fn store(
+    session: Session,
+    vereniging: AdminVereniging,
+    inertia: Inertia,
+    Valid(_): Valid<StartDeletion>,
+) -> laravel::Result<Redirect> {
+    let admin = Admin::of(&session)?;
+    laravel::abort_if(!admin.role.decides(), 403)?;
+    AdminAuditRecord::record(&admin, AdminAction::DeletionStarted, Some(vereniging.id)).await?;
+    inertia.flash("changed", true);
+
+    Ok(redirect!(verenigingen::show, vereniging.id))
+}

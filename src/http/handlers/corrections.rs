@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::journal_entries;
 use crate::models::{
-    Boekjaar, Booking, BookingKind, BookingLine, Draft, DraftLine, JournalEntry, JournalEntryId, JournalLine,
-    LedgerPolicy, PostingError, User,
+    Boekjaar, Booking, BookingKind, BookingLine, Categories, Draft, DraftLine, JournalEntry, JournalEntryId,
+    JournalLine, LedgerPolicy, PostingError, User,
 };
 
 /// The corrected entry as a memoriaal, with the reason for the correction.
@@ -107,7 +107,7 @@ pub async fn store(
         document: None,
         files: None,
     };
-    let entry = booking.entry(user.vereniging_id).await?;
+    let entry = booking.entry(user.vereniging_id, Categories::OfKind).await?;
     let (_, corrected) =
         JournalEntry::correct(&user, "POST /boekingen/correctie", id, entry, &correction.reason).await?;
 

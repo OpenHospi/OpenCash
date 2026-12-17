@@ -35,6 +35,21 @@ pub const REKEY_CONNECTION: &str = "rekey";
 /// The database user of [`REKEY_CONNECTION`] (`database/roles.sql`).
 const REKEY_USER: &str = "opencash_rekey";
 
+/// The connection of the admin dashboard, as the database user `opencash_admin`, which reads the
+/// metadata views and writes the admin audit log and nothing else.
+pub const ADMIN_CONNECTION: &str = "admin";
+
+/// The database user of [`ADMIN_CONNECTION`] (`database/roles.sql`).
+const ADMIN_USER: &str = "opencash_admin";
+
+// NOTE: OWASP ASVS 5.0 13.2.2: a misplaced DB_ADMIN_URL that names another user would give
+// the dashboard that user's rights, so the admin pool refuses any user but its own.
+const REFUSE_ANOTHER_USER: &str = "DO $$ BEGIN
+    IF current_user <> 'opencash_admin' THEN
+        RAISE EXCEPTION 'the admin connection connects as opencash_admin, not %', current_user;
+    END IF;
+END $$";
+
 /// The connection `migrate --database migrations` runs on, as the database user that owns the
 /// schema; the app's own user reads and writes rows only.
 pub const MIGRATIONS_CONNECTION: &str = "migrations";
@@ -79,6 +94,19 @@ fn database(env: &Env) -> Database {
     rekey.sticky = false;
     rekey.max_connections = 1;
     database.add_connection(REKEY_CONNECTION, rekey);
+    // `DB_ADMIN_URL` names the admin user's own credentials, as `DB_REKEY_URL` does for its user.
+    let mut admin = database.connections[&database.default].clone();
+    admin.source = match (env.get::<String>("DB_ADMIN_URL"), &admin.source) {
+        (Some(url), _) => Source::Url(url),
+        (None, Source::Url(url)) if trusted => Source::Url(as_user(url, ADMIN_USER)),
+        _ => panic!("the database connection `{ADMIN_CONNECTION}` needs DB_ADMIN_URL outside APP_ENV=local or testing"),
+    };
+    admin.write = None;
+    admin.read = None;
+    admin.sticky = false;
+    admin.max_connections = 2;
+    let admin = admin.initialize(REFUSE_ANOTHER_USER);
+    database.add_connection(ADMIN_CONNECTION, admin);
     // `DB_MIGRATIONS_URL` names the owner's credentials, set only where migrations run, so a
     // server that lacks it holds no right to change the schema.
     let default = &database.connections[&database.default];

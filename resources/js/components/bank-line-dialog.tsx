@@ -132,8 +132,8 @@ function Form({
         version: 0,
     });
     const tarieven = line.tarieven;
-    // Geld uit splits a cost, Geld in an income, as the booking form does.
-    const taxable = tarieven !== null && chosen?.kind === (line.cents < 0 ? 'lasten' : 'baten');
+    // Money in on a cost is a credit note and money out on an income a refund; both lower the btw.
+    const taxable = tarieven !== null && result;
     const btwItems = (['geen', 'hoog', 'laag'] as const)
         .filter((code) => code === 'geen' || tarieven?.[code] != null)
         .map((code) => ({ value: code, label: n.btwCodes[code] }));

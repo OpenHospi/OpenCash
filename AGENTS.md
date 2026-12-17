@@ -134,7 +134,7 @@ Another bookkeeping package is prior art, never the oracle.
 - In a worktree, without the main checkout's environment file, run the
   tests and the browser journeys against fresh services of their own:
   `scripts/dev/with-scratch-services.sh <scratch dir> -- cargo test` (or
-  `-- npm run test:e2e`). It starts a TLS PostgreSQL and a dev OpenBao on
+  `-- npm run test:e2e`, or `-- laravel make:migration <name>`). It starts a TLS PostgreSQL and a dev OpenBao on
   free ports, exports `DATABASE_URL`, `OPENBAO_ADDR` and `OPENBAO_TOKEN`,
   and stops both by PID when the command ends.
 

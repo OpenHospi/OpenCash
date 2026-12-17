@@ -1,0 +1,1 @@
+- The penningmeester and the bestuur download everything of a boekjaar as one ZIP under Instellingen, Export en opzeggen: the ledger and the other tables as CSV, the reports as PDF, the documents under their docRef with an `index.csv`, a `LEESMIJ` in Dutch and English and a `MANIFEST.sha256`. Every export is in the audit log.
