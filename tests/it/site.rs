@@ -182,7 +182,10 @@ async fn security_txt_follows_rfc_9116(app: Application) {
 
     assert_eq!(
         field("Contact"),
-        ["https://github.com/OpenHospi/OpenCash/security/advisories/new"]
+        [
+            "mailto:security@opencash.nl",
+            "https://github.com/OpenHospi/OpenCash/security/advisories/new"
+        ]
     );
     assert_eq!(field("Preferred-Languages"), ["nl, en"]);
     assert_eq!(field("Canonical"), ["http://localhost/.well-known/security.txt"]);

@@ -219,14 +219,13 @@ pub async fn robots() -> Response {
 }
 
 /// Tells a security researcher where to report a vulnerability.
-// NOTE: RFC 9116 sections 2.5 and 3: Contact and Expires are required, the file is text/plain in
-// UTF-8 under /.well-known/. Contact is the private reporting form SECURITY.md names. Expires is
-// set less than a year ahead (2.5.5), counted from the request, because the file is built from the
-// release that serves it.
+// NOTE: RFC 9116 2.5 and 3: text/plain under /.well-known/, the Contacts in order of preference
+// (2.5.3), Expires less than a year ahead (2.5.5), counted from the request that builds the file.
 pub async fn security_txt() -> Response {
     let expires = laravel::now().plus(364.days()).timestamp();
     format!(
-        "Contact: https://github.com/OpenHospi/OpenCash/security/advisories/new\n\
+        "Contact: mailto:security@opencash.nl\n\
+         Contact: https://github.com/OpenHospi/OpenCash/security/advisories/new\n\
          Expires: {}\n\
          Preferred-Languages: nl, en\n\
          Canonical: {}\n\
