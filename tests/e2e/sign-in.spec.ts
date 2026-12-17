@@ -98,7 +98,7 @@ test('an invited penningmeester enrols a passkey, keeps the codes and signs in a
 
     await next.click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
-    await expect(page.getByText('Welkom, Sam Proef.')).toBeVisible();
+    await expect(page.getByText('Nog geen boekingen')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '3-ingelogd');
 

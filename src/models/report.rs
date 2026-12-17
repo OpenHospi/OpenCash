@@ -336,3 +336,57 @@ pub async fn result(boekjaar: &Boekjaar) -> laravel::Result<Resultaat> {
     .next()
     .or_abort(500)
 }
+
+/// Sums the saldi of the kas and bank accounts at the end of `boekjaar`, debit positive.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn money(boekjaar: &Boekjaar) -> laravel::Result<i64> {
+    let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
+    db::query!(
+        "SELECT coalesce(sum(l.amount), 0)::bigint
+           FROM journal_lines l
+           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           JOIN boekjaren y ON y.vereniging_id = e.vereniging_id AND y.id = e.boekjaar_id
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+          WHERE l.vereniging_id = {vereniging} AND (y.id = {id} OR y.starts_on < {starts_on})
+            AND (a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%')"
+    )
+    .scalar::<i64>()
+    .await
+    .map(Option::unwrap_or_default)
+}
+
+/// An entry as a list shows it: its debit total and the kostenplaats of its first line that has one.
+#[derive(Debug, db::FromRow)]
+pub struct EntrySummary {
+    pub journal_entry_id: JournalEntryId,
+    pub number: i64,
+    pub booked_on: Date,
+    pub kostenplaats_id: Option<KostenplaatsId>,
+    pub cents: i64,
+}
+
+/// Lists the last `count` entries of `boekjaar`, the highest number first.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn latest_entries(boekjaar: &Boekjaar, count: i64) -> laravel::Result<Vec<EntrySummary>> {
+    let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
+    db::query!(
+        "SELECT e.id AS journal_entry_id, e.number, e.booked_on,
+                (array_agg(l.kostenplaats_id ORDER BY l.id) FILTER (WHERE l.kostenplaats_id IS NOT NULL))[1]
+                    AS kostenplaats_id,
+                coalesce(sum(l.amount) FILTER (WHERE l.amount > 0), 0)::bigint AS cents
+           FROM journal_entries e
+           JOIN journal_lines l ON l.vereniging_id = e.vereniging_id AND l.journal_entry_id = e.id
+          WHERE e.vereniging_id = {vereniging} AND e.boekjaar_id = {id}
+          GROUP BY e.id
+          ORDER BY e.number DESC
+          LIMIT {count}"
+    )
+    .select_as::<EntrySummary>()
+    .await
+}

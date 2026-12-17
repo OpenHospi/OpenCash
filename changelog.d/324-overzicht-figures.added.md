@@ -1,0 +1,1 @@
+- Overzicht shows the saldo of bank and kas, the result and the lasten of the boekjaar, a block per commissie, the last entries and your own concepten, all computed by the server; a member without a role sees none of the books.

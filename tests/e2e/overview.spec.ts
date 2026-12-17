@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { expect, test } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+import { authenticator, screenshot, seedCast, signInAsPenningmeester } from './session';
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test('the overview shows the figures, the commissies and the last entries the server computed', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+    await expect(page.getByText('Nog geen boekingen')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'overzicht-leeg');
+
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link', { name: 'Kostenplaatsen' }).click();
+    await page.getByRole('button', { name: 'Acties voor Algemeen' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Commissie' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('rowheader', { name: 'Algemeen Commissie' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page
+        .getByRole('combobox', { name: /Categorie/ })
+        .first()
+        .fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    await page
+        .getByRole('textbox', { name: /Bedrag/ })
+        .first()
+        .fill('34,95');
+    await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+    await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Overzicht' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Saldo bank en kas openen' })).toBeVisible();
+    await expect(page.getByText('-€ 34,95').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Commissies' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Taart bestuurswissel' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'overzicht');
+
+    await page.getByRole('link', { name: 'Algemeen openen' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: '100 Algemeen' })).toBeVisible();
+});
+
+test('each role reads the overview it may, and only whoever books gets an action', async ({ browser }, testInfo) => {
+    test.setTimeout(180_000);
+    const { invitations } = seedCast();
+    for (const { role, link } of invitations) {
+        const context = await browser.newContext({
+            colorScheme: testInfo.project.name === 'dark' ? 'dark' : 'light',
+            viewport: { width: 1440, height: 900 },
+        });
+        const page = await context.newPage();
+        await authenticator(page, { transport: 'internal' });
+        await page.goto(link);
+        await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+        const downloading = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Downloaden' }).click();
+        await downloading;
+        await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+        await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+
+        if (role === 'lid') {
+            await expect(page.getByText(/^Welkom, /)).toBeVisible();
+            await expect(page.getByText('Nog geen boekingen')).toHaveCount(0);
+        } else {
+            await expect(page.getByText('Nog geen boekingen')).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Nieuwe boeking' })).toHaveCount(
+                role === 'penningmeester' ? 1 : 0,
+            );
+        }
+        await expectNoAxeViolations(page);
+        await screenshot(page, testInfo, `overzicht-${role}`);
+        await context.close();
+    }
+});

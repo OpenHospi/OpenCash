@@ -1,26 +1,249 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
+import { ChevronRightIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
 
 import type { Shell } from '@/components/app-sidebar';
 import { Page } from '@/components/page';
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useMessages } from '@/lang';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/item';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useFormat, useMessages } from '@/lang';
+import type { Messages } from '@/lang/nl';
 
-// The home page after sign-in; what it shows of the books is #126.
-export default function Home() {
+interface Ledger {
+    boekjaar: string;
+    canBook: boolean;
+    figures: { money: number; result: number; lasten: number };
+    todo: { href: string; kind: keyof Messages['home']['todoKinds']; count: number }[];
+    commissies: {
+        id: number;
+        number: string;
+        name: string;
+        href: string;
+        baten: number;
+        lasten: number;
+        saldo: number;
+    }[];
+    entries: {
+        id: number;
+        number: string;
+        date: string;
+        description: string;
+        kostenplaats: string | null;
+        cents: number;
+    }[];
+}
+
+/** The overview the server prepared: the books for whoever reads them, none for a member without a role. */
+export default function Home({ ledger }: { ledger: Ledger | null }) {
     const t = useMessages();
     const { shell } = usePage<{ shell: Shell }>().props;
 
     return (
-        <Page title={t.navigation.overzicht}>
-            <Card>
-                <CardHeader>
-                    <CardTitle>{t.home.welcome(shell.user.name)}</CardTitle>
-                    <CardDescription>{t.home.signedIn}</CardDescription>
-                </CardHeader>
-            </Card>
+        <Page title={t.navigation.overzicht} action={ledger && <Badge variant="outline">{ledger.boekjaar}</Badge>}>
+            {ledger ? (
+                <Books ledger={ledger} />
+            ) : (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t.home.welcome(shell.user.name)}</CardTitle>
+                    </CardHeader>
+                </Card>
+            )}
         </Page>
+    );
+}
+
+/** One key figure with a link to the report that makes it up. */
+function Figure({ label, value, href }: { label: string; value: string; href: string }) {
+    const t = useMessages();
+    return (
+        <Card className="@container/card">
+            <CardHeader>
+                <CardDescription>{label}</CardDescription>
+                <CardAction>
+                    <Link
+                        href={href}
+                        aria-label={t.home.openFigure(label)}
+                        className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                    >
+                        <ChevronRightIcon />
+                    </Link>
+                </CardAction>
+                <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{value}</CardTitle>
+            </CardHeader>
+        </Card>
+    );
+}
+
+function Books({ ledger }: { ledger: Ledger }) {
+    const t = useMessages();
+    const { date, money } = useFormat();
+    const { figures, todo, commissies, entries } = ledger;
+
+    if (entries.length === 0) {
+        return (
+            <Empty className="border border-dashed">
+                <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                        <NotebookPenIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>{t.overview.emptyTitle}</EmptyTitle>
+                    {ledger.canBook && <EmptyDescription>{t.overview.emptyLine}</EmptyDescription>}
+                </EmptyHeader>
+                {ledger.canBook && (
+                    <EmptyContent>
+                        <Button nativeButton={false} render={<Link href="/boekingen/nieuw" />}>
+                            <PlusIcon data-icon="inline-start" />
+                            {t.boekingen.new}
+                        </Button>
+                    </EmptyContent>
+                )}
+            </Empty>
+        );
+    }
+
+    return (
+        <>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <Figure label={t.home.money} value={money(figures.money)} href="/rapporten/grootboek" />
+                <Figure
+                    label={t.home.result}
+                    value={money(figures.result)}
+                    href="/rapporten/staat-van-baten-en-lasten"
+                />
+                <Figure label={t.figures.lasten} value={money(figures.lasten)} href="/rapporten/kostenplaatsen" />
+            </div>
+            {commissies.length > 0 && (
+                <section aria-labelledby="commissies" className="flex flex-col gap-3">
+                    <h2 id="commissies" className="font-medium">
+                        {t.home.commissies}
+                    </h2>
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        {commissies.map((commissie) => (
+                            <Card key={commissie.id} className="@container/card">
+                                <CardHeader>
+                                    <CardDescription>
+                                        <span className="tabular-nums">{commissie.number}</span> {commissie.name}
+                                    </CardDescription>
+                                    <CardTitle className="text-2xl font-semibold tabular-nums">
+                                        {money(commissie.saldo)}
+                                    </CardTitle>
+                                    <CardAction>
+                                        <Link
+                                            href={commissie.href}
+                                            aria-label={t.home.openKostenplaats(commissie.name)}
+                                            className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                                        >
+                                            <ChevronRightIcon />
+                                        </Link>
+                                    </CardAction>
+                                </CardHeader>
+                                <CardFooter>
+                                    <dl className="grid w-full grid-cols-2 gap-2 text-sm">
+                                        <div>
+                                            <dt className="text-muted-foreground">{t.figures.baten}</dt>
+                                            <dd className="tabular-nums">{money(commissie.baten)}</dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-muted-foreground">{t.figures.lasten}</dt>
+                                            <dd className="tabular-nums">{money(commissie.lasten)}</dd>
+                                        </div>
+                                    </dl>
+                                </CardFooter>
+                            </Card>
+                        ))}
+                    </div>
+                </section>
+            )}
+            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                {todo.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>
+                                <h2>{t.home.todo}</h2>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <ItemGroup className="gap-2">
+                                {todo.map((item) => (
+                                    <Item
+                                        key={item.kind}
+                                        variant="outline"
+                                        size="sm"
+                                        render={<Link href={item.href} />}
+                                    >
+                                        <ItemContent>
+                                            <ItemTitle>{t.home.todoKinds[item.kind](item.count)}</ItemTitle>
+                                        </ItemContent>
+                                        <ItemActions>
+                                            <ChevronRightIcon className="size-4" />
+                                        </ItemActions>
+                                    </Item>
+                                ))}
+                            </ItemGroup>
+                        </CardContent>
+                    </Card>
+                )}
+                <Card className={todo.length === 0 ? 'xl:col-span-2' : undefined}>
+                    <CardHeader>
+                        <CardTitle id="laatste-boekingen">
+                            <h2>{t.home.lastEntries}</h2>
+                        </CardTitle>
+                        <CardAction>
+                            <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/boekingen" />}>
+                                {t.home.allEntries}
+                            </Button>
+                        </CardAction>
+                    </CardHeader>
+                    <CardContent>
+                        <Table aria-labelledby="laatste-boekingen">
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead scope="col">{t.common.date}</TableHead>
+                                    <TableHead scope="col">{t.common.description}</TableHead>
+                                    <TableHead scope="col" className="hidden md:table-cell">
+                                        {t.common.kostenplaats}
+                                    </TableHead>
+                                    <TableHead scope="col" className="text-right">
+                                        {t.common.amount}
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {entries.map((entry) => (
+                                    <TableRow key={entry.id}>
+                                        <TableCell className="tabular-nums">{date(entry.date)}</TableCell>
+                                        <TableCell className="whitespace-normal">
+                                            <Link
+                                                href={`/boekingen/${entry.id}`}
+                                                className="underline-offset-4 hover:underline"
+                                            >
+                                                {entry.description}
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell className="hidden md:table-cell">{entry.kostenplaats}</TableCell>
+                                        <TableCell className="text-right tabular-nums">{money(entry.cents)}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </div>
+        </>
     );
 }
