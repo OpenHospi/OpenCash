@@ -25,6 +25,7 @@ const en: Messages = {
             contact: 'Contact',
             privacy: 'Privacy statement',
             processing: 'Processing agreement',
+            export: 'Export and switching',
             accessibility: 'Accessibility',
             vulnerability: 'Report a vulnerability',
             manual: 'Manual',
