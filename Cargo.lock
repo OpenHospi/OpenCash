@@ -3506,6 +3506,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "opencash-bank"
+version = "0.1.0"
+dependencies = [
+ "jiff 1.1.1",
+ "opencash-money",
+ "proptest",
+ "quick-xml",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "opencash-money"
 version = "0.1.0"
 dependencies = [
@@ -4035,6 +4047,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.42.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
