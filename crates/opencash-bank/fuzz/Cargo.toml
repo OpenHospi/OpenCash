@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+# The fuzz targets of opencash-bank: a workspace of its own with its own
+# lockfile, built on the nightly toolchain of rust-toolchain.toml.
+
+[package]
+name = "opencash-bank-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+opencash-bank = { path = ".." }
+
+[[bin]]
+name = "camt053"
+path = "fuzz_targets/camt053.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
