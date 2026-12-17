@@ -25,7 +25,7 @@ test('the penningmeester picks an end date and confirms the bewaarplicht', async
 
     await page.getByRole('button', { name: 'Einddatum' }).click();
     await page.locator(`[data-day="${lastOfThisMonth()}"] button`).click();
-    await page.getByLabel('De vereniging bewaart haar administratie zelf, 7 jaar lang').check();
+    await page.getByRole('checkbox', { name: 'De vereniging bewaart haar administratie zelf, 7 jaar lang' }).click();
     await page.getByRole('button', { name: 'Opzeggen' }).click();
     await expect(page.getByText(/^Laatste dag: /)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Einddatum verzetten' })).toBeVisible();
