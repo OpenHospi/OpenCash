@@ -10,6 +10,7 @@ mod begroting;
 mod boekjaar;
 mod booking;
 mod concept;
+mod declaratie;
 mod document;
 mod fiscal_status;
 mod invitation;
@@ -35,6 +36,11 @@ pub use boekjaar::{
 };
 pub use booking::{Booking, BookingKind, BookingLine, Draft, DraftLine};
 pub use concept::{Concept, ConceptId};
+pub use declaratie::{
+    Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
+    DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,
+    TE_BETALEN_DECLARATIES,
+};
 pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, Typed};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{

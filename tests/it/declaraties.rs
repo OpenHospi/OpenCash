@@ -1,0 +1,648 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use std::io::Cursor;
+
+use app::models::{
+    Account, AuditAction, AuditRecord, BankLine, Declaratie, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
+    DeclaratieStatus, Document, JournalEntry, JournalLine, User, VerenigingId,
+};
+use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
+use laravel::db;
+use laravel::http::client::Attachment;
+use laravel::mail;
+use laravel::queue;
+use laravel::storage;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use super::bank_import::{Line, by_iban, camt, iban, register, upload};
+use super::database::check_now;
+use super::documents::session;
+use super::roles::Cast;
+use super::verenigingen::vereniging;
+
+const DECLARATIES: &str = "/declaraties";
+
+/// A small synthetic photo of a receipt.
+fn photo() -> Vec<u8> {
+    let image = RgbImage::from_fn(60, 90, |x, _| {
+        if x % 2 == 0 {
+            Rgb([250, 250, 245])
+        } else {
+            Rgb([20, 20, 20])
+        }
+    });
+    let mut png = Vec::new();
+    DynamicImage::ImageRgb8(image)
+        .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
+        .expect("a PNG encodes");
+    png
+}
+
+/// Hands in a declaratie of `cents` with the synthetic IBAN `number` as `user`.
+async fn submit(app: &Application, a: VerenigingId, user: &User, cents: i64, number: u64) -> TestResponse {
+    let (cents, iban) = (cents.to_string(), iban(number));
+    app.post(DECLARATIES)
+        .acting_as(user)
+        .with_session(session(a))
+        .form([
+            ("date", "2026-10-05"),
+            ("cents", cents.as_str()),
+            ("description", "Boodschappen borrel"),
+            ("iban", iban.as_str()),
+            ("holder", "Synthetisch Lid"),
+        ])
+        .attach("receipt", Attachment::from_data(photo(), "bon.png"))
+        .await
+}
+
+/// The page prop `name`, or null.
+fn prop(response: &TestResponse, name: &str) -> Value {
+    response.assert_inertia().prop(name).cloned().unwrap_or(Value::Null)
+}
+
+async fn get(app: &Application, a: VerenigingId, user: &User, path: &str) -> TestResponse {
+    app.get(path).acting_as(user).with_session(session(a)).await
+}
+
+async fn post(app: &Application, a: VerenigingId, user: &User, path: &str, body: Value) -> TestResponse {
+    app.post(path)
+        .acting_as(user)
+        .with_session(session(a))
+        .from(path)
+        .json(body)
+        .await
+}
+
+async fn last(a: VerenigingId) -> laravel::Result<Declaratie> {
+    a.scope(async || {
+        Declaratie::query()
+            .order_by(Declaratie::id.desc())
+            .first_or_fail()
+            .await
+    })
+    .await
+}
+
+async fn account(a: VerenigingId, number: &str) -> laravel::Result<i64> {
+    a.scope(async || {
+        Ok(Account::query()
+            .filter(Account::number.eq(number))
+            .first_or_fail()
+            .await?
+            .id
+            .into())
+    })
+    .await
+}
+
+fn approval(cost: i64) -> Value {
+    json!({ "account": cost, "kind": "aankoop" })
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-16): every member hands in a declaratie; nothing
+// is booked; the IBAN and description are stored encrypted; the member gets an e-mail.
+#[laravel::test]
+async fn a_member_without_a_role_submits_and_nothing_is_booked(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+
+    let response = submit(&app, a, &cast.lid, 3495, 7).await;
+    let declaratie = last(a).await?;
+    response.assert_redirect_to(format!("{DECLARATIES}/{}", declaratie.id));
+    assert_eq!(
+        (
+            declaratie.status,
+            declaratie.cents,
+            declaratie.submitted_by,
+            declaratie.new_iban
+        ),
+        (DeclaratieStatus::Ingediend, 3495, cast.lid.id, true)
+    );
+    let sealed = declaratie.iban.clone().expect("an IBAN");
+    let plain = iban(7);
+    assert!(
+        !sealed.windows(plain.len()).any(|part| part == plain.as_bytes()),
+        "the IBAN is encrypted"
+    );
+    assert_eq!(declaratie.payee().await?.expect("a payee").iban, plain);
+    a.scope(async || {
+        assert_eq!(
+            JournalEntry::query().count().await?,
+            0,
+            "nothing is booked on submission"
+        );
+        assert_eq!(Document::unlinked(a).await?, 0, "the receipt waits outside Documenten");
+        let actions: Vec<AuditAction> = AuditRecord::query()
+            .filter(AuditRecord::subject_id.eq(i64::from(declaratie.id)))
+            .get()
+            .await?
+            .into_iter()
+            .map(|record| record.action)
+            .collect();
+        assert!(actions.contains(&AuditAction::DeclaratieSubmitted));
+        Ok(())
+    })
+    .await?;
+
+    let pushed = queue.pushed::<DeclaratieNotice>();
+    assert_eq!(pushed.len(), 1);
+    let job = pushed[0].job();
+    assert_eq!((job.vereniging, job.declaratie), (a, declaratie.id));
+    let payload = format!("{job:?}");
+    for plaintext in ["Boodschappen", plain.as_str(), "3495", "34,95"] {
+        assert!(!payload.contains(plaintext), "{plaintext} in {payload}");
+    }
+    let mail = mail::fake();
+    app.job(DeclaratieNotice { ..*job }).await.assert_succeeded();
+    mail.assert_sent_times::<DeclaratieMail>(1);
+    // NOTE: docs/ARCHITECTURE.md 4.4: the e-mail holds no amount.
+    mail.assert_sent_where::<DeclaratieMail>(|notice| {
+        notice.has_to("lid@example.test")
+            && notice
+                .text()
+                .is_some_and(|text| text.contains("Boodschappen borrel") && !text.contains("34,95"))
+    });
+
+    // The same IBAN again is not new; another one is.
+    submit(&app, a, &cast.lid, 1200, 7).await.assert_redirect();
+    assert!(!last(a).await?.new_iban);
+    submit(&app, a, &cast.lid, 1200, 8).await.assert_redirect();
+    assert!(last(a).await?.new_iban);
+    Ok(())
+}
+
+// NOTE: ISO 13616 and ISO 7064 MOD 97-10: an IBAN with wrong check digits is refused.
+#[laravel::test]
+async fn an_iban_that_fails_its_check_and_a_missing_receipt_are_refused(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let (a, pen) = vereniging(&app, "A").await?;
+    let mut wrong = iban(7);
+    wrong.replace_range(2..4, if &wrong[2..4] == "11" { "12" } else { "11" });
+
+    app.post(DECLARATIES)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .from(DECLARATIES)
+        .form([
+            ("date", "2026-10-05"),
+            ("cents", "500"),
+            ("description", "Plakband"),
+            ("iban", wrong.as_str()),
+            ("holder", "Pen"),
+        ])
+        .attach("receipt", Attachment::from_data(photo(), "bon.png"))
+        .await
+        .assert_invalid_messages(&[("iban", "iban")]);
+    app.post(DECLARATIES)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .from(DECLARATIES)
+        .form([
+            ("date", "2026-10-05"),
+            ("cents", "500"),
+            ("description", "Plakband"),
+            ("iban", iban(7).as_str()),
+            ("holder", "Pen"),
+        ])
+        .await
+        .assert_invalid(&["receipt"]);
+    app.post(DECLARATIES)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .from(DECLARATIES)
+        .form([
+            ("date", "2026-10-05"),
+            ("cents", "500"),
+            ("description", "Plakband"),
+            ("reuse", "1"),
+        ])
+        .attach("receipt", Attachment::from_data(photo(), "bon.png"))
+        .await
+        .assert_invalid_messages(&[("iban", "required")]);
+    assert_eq!(a.scope(async || Declaratie::query().count().await).await?, 0);
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5: the IBAN is reused only when the submitter chooses.
+#[laravel::test]
+async fn the_last_iban_is_reused_only_on_request(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 1000, 9).await.assert_redirect();
+
+    let page = get(&app, a, &cast.lid, DECLARATIES).await;
+    page.assert_ok();
+    let previous = prop(&page, "previous");
+    let end = &iban(9)[14..];
+    assert_eq!(previous["iban"]["end"], end);
+    assert!(
+        !previous.to_string().contains(&iban(9)),
+        "the page never holds the whole IBAN"
+    );
+
+    app.post(DECLARATIES)
+        .acting_as(&cast.lid)
+        .with_session(session(a))
+        .form([
+            ("date", "2026-10-06"),
+            ("cents", "800"),
+            ("description", "Taxi"),
+            ("reuse", "1"),
+        ])
+        .attach("receipt", Attachment::from_data(photo(), "bon.png"))
+        .await
+        .assert_redirect();
+    let reused = last(a).await?;
+    let payee = reused.payee().await?.expect("a payee");
+    assert_eq!(
+        (payee.iban, payee.holder, reused.new_iban),
+        (iban(9), "Synthetisch Lid".to_owned(), false)
+    );
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.4 and 4.5, BW 2:48 lid 2: a member reaches only the own
+// declaraties; the penningmeester, the aspirant-penningmeester and the kascommissie read them
+// all, and only the penningmeester decides.
+#[laravel::test]
+async fn each_role_reaches_only_what_it_may(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+    let declaratie = last(a).await?;
+    let page = format!("{DECLARATIES}/{}", declaratie.id);
+    let receipt = format!("{page}/bon/1");
+    let cost = account(a, "4010").await?;
+
+    // The submitter sees the own declaratie with the IBAN masked and its receipt.
+    let own = get(&app, a, &cast.lid, &page).await;
+    own.assert_ok();
+    assert!(!prop(&own, "declaratie").to_string().contains(&iban(7)));
+    assert!(prop(&own, "review").is_null());
+    get(&app, a, &cast.lid, &receipt)
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/jpeg");
+
+    for reader in [&cast.pen, &cast.aspirant, &cast.kascommissie] {
+        let shown = get(&app, a, reader, &page).await;
+        shown.assert_ok();
+        assert!(prop(&shown, "declaratie").to_string().contains(&iban(7)[..4]));
+        get(&app, a, reader, &receipt).await.assert_ok();
+        get(&app, a, reader, "/declaraties/beoordelen").await.assert_ok();
+    }
+    // Another member and the bestuur, who holds no IBAN right, do not.
+    let other = a.scope(async || super::verenigingen::member("ander").await).await?;
+    for outsider in [&other, &cast.bestuurslid] {
+        get(&app, a, outsider, &page).await.assert_forbidden();
+        get(&app, a, outsider, &receipt).await.assert_forbidden();
+        get(&app, a, outsider, "/declaraties/beoordelen")
+            .await
+            .assert_forbidden();
+    }
+    get(&app, a, &cast.lid, "/declaraties/beoordelen")
+        .await
+        .assert_forbidden();
+
+    // Only the penningmeester approves or rejects.
+    for reader in [&cast.lid, &cast.aspirant, &cast.kascommissie, &cast.bestuurslid] {
+        post(&app, a, reader, &format!("{page}/goedkeuring"), approval(cost))
+            .await
+            .assert_forbidden();
+        post(
+            &app,
+            a,
+            reader,
+            &format!("{page}/afwijzing"),
+            json!({ "reason": "Nee" }),
+        )
+        .await
+        .assert_forbidden();
+    }
+    assert_eq!(last(a).await?.status, DeclaratieStatus::Ingediend);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_declaratie_of_another_vereniging_is_not_found(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    submit(&app, cast.id, &cast.lid, 3495, 7).await.assert_redirect();
+    let declaratie = last(cast.id).await?;
+    let page = format!("{DECLARATIES}/{}", declaratie.id);
+    let cost = account(b, "4010").await?;
+
+    get(&app, b, &pen_b, &page).await.assert_not_found();
+    get(&app, b, &pen_b, &format!("{page}/bon/1")).await.assert_not_found();
+    post(&app, b, &pen_b, &format!("{page}/goedkeuring"), approval(cost))
+        .await
+        .assert_not_found();
+    let queue = get(&app, b, &pen_b, "/declaraties/beoordelen").await;
+    queue.assert_ok();
+    assert_eq!(prop(&queue, "queue"), json!([]));
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5 "Boeken van een declaratie": the cost on its kostenplaats against
+// Te betalen declaraties, on the date of the expense; Wet OB 1968 art. 35a: without an invoice the
+// btw stays in the cost.
+#[laravel::test]
+async fn approval_books_the_cost_against_te_betalen_declaraties_with_the_receipt(
+    app: Application,
+) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+    let declaratie = last(a).await?;
+    let page = format!("{DECLARATIES}/{}", declaratie.id);
+    let (cost, payable) = (account(a, "4010").await?, account(a, "1410").await?);
+
+    let review = get(&app, a, &cast.pen, &page).await;
+    assert_eq!(prop(&review, "review")["simplified"], true);
+    // A tariff without the invoice ticked books the whole amount as cost.
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{page}/goedkeuring"),
+        json!({ "account": cost, "kind": "eigen_kosten", "btw": "hoog", "btw_cents": 606 }),
+    )
+    .await
+    .assert_redirect();
+    check_now().await?;
+
+    let approved = last(a).await?;
+    assert_eq!(
+        (approved.status, approved.kind, approved.decided_by),
+        (
+            DeclaratieStatus::Goedgekeurd,
+            Some(DeclaratieKind::EigenKosten),
+            Some(cast.pen.id)
+        )
+    );
+    let entry = approved.journal_entry_id.expect("an entry");
+    a.scope(async || {
+        let entry = JournalEntry::find_or_fail(entry).await?;
+        assert_eq!(entry.booked_on.to_string(), "2026-10-05");
+        let lines: Vec<(i64, i64, Option<String>)> = JournalLine::query()
+            .filter(JournalLine::journal_entry_id.eq(entry.id))
+            .order_by(JournalLine::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|line| (i64::from(line.account_id), line.amount, line.btw_code))
+            .collect();
+        assert_eq!(lines, [(cost, 3495, None), (payable, -3495, None)]);
+        let receipt = Document::find_or_fail(declaratie.document_id.expect("a receipt")).await?;
+        assert_eq!(receipt.journal_entry_id, Some(entry.id), "the entry gets the receipt");
+        Ok(())
+    })
+    .await?;
+
+    // A decided declaratie is decided once.
+    post(&app, a, &cast.pen, &format!("{page}/goedkeuring"), approval(cost))
+        .await
+        .assert_invalid_messages(&[("account", "declaratieDecided")]);
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{page}/afwijzing"),
+        json!({ "reason": "Te laat" }),
+    )
+    .await
+    .assert_invalid_messages(&[("reason", "declaratieDecided")]);
+    let shown = get(&app, a, &cast.lid, &page).await;
+    assert_eq!(
+        prop(&shown, "declaratie")["lines"],
+        json!([]),
+        "the member sees no booking lines"
+    );
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5: a declaratie of the penningmeester is approved by a second person.
+#[laravel::test]
+async fn nobody_decides_on_their_own_declaratie(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let (a, pen) = vereniging(&app, "A").await?;
+    submit(&app, a, &pen, 2500, 7).await.assert_redirect();
+    let declaratie = last(a).await?;
+    let page = format!("{DECLARATIES}/{}", declaratie.id);
+    let cost = account(a, "4010").await?;
+
+    assert!(prop(&get(&app, a, &pen, &page).await, "review").is_null());
+    post(&app, a, &pen, &format!("{page}/goedkeuring"), approval(cost))
+        .await
+        .assert_forbidden();
+    post(
+        &app,
+        a,
+        &pen,
+        &format!("{page}/afwijzing"),
+        json!({ "reason": "Eigen" }),
+    )
+    .await
+    .assert_forbidden();
+
+    // The database refuses it too.
+    let refused = a
+        .scope(async || {
+            db::query!(
+                "UPDATE declaraties SET status = 'afgewezen', decided_by = submitted_by, decided_at = now(),
+                        reason = description WHERE id = {declaratie.id}"
+            )
+            .update()
+            .await
+        })
+        .await;
+    assert!(refused.is_err(), "the check refuses a decision by the submitter");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_rejection_needs_a_reason_and_books_nothing(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 4500, 7).await.assert_redirect();
+    let page = format!("{DECLARATIES}/{}", last(a).await?.id);
+
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{page}/afwijzing"),
+        json!({ "reason": "  " }),
+    )
+    .await
+    .assert_invalid_messages(&[("reason", "required")]);
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{page}/afwijzing"),
+        json!({ "reason": "Geen bon" }),
+    )
+    .await
+    .assert_redirect();
+    let rejected = last(a).await?;
+    assert_eq!(rejected.status, DeclaratieStatus::Afgewezen);
+    assert_eq!(rejected.decrypt_reason().await?.as_deref(), Some("Geen bon"));
+    assert_eq!(a.scope(async || JournalEntry::query().count().await).await?, 0);
+
+    let own = get(&app, a, &cast.lid, DECLARATIES).await;
+    assert_eq!(prop(&own, "declaraties")[0]["reason"], "Geen bon");
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5: the repayment's bank line books Te betalen declaraties against
+// the bank and closes the declaratie.
+#[laravel::test]
+async fn the_repayment_bank_line_is_proposed_and_closes_the_declaratie(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+    let declaratie = last(a).await?;
+    let (cost, payable) = (account(a, "4010").await?, account(a, "1410").await?);
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{DECLARATIES}/{}/goedkeuring", declaratie.id),
+        approval(cost),
+    )
+    .await
+    .assert_redirect();
+
+    register(&app, a, &cast.pen, 1).await.assert_redirect();
+    upload(
+        &app,
+        a,
+        &cast.pen,
+        camt(
+            &by_iban(&iban(1)),
+            100_000,
+            "2026-10-05",
+            "2026-10-07",
+            &[
+                Line(-3495, "REF-0001", "Synthetisch Lid", 7, "Declaratie"),
+                Line(-1000, "REF-0002", "Synthetisch Lid", 7, "Iets anders"),
+            ],
+            "EUR",
+        ),
+    )
+    .await
+    .assert_redirect();
+    let waiting = get(&app, a, &cast.pen, "/te-verwerken").await;
+    let lines = prop(&waiting, "lines");
+    assert_eq!(lines[0]["proposal"]["declaratie"], json!(declaratie.id));
+    assert_eq!(lines[0]["proposal"]["account"], json!(payable));
+    assert!(
+        lines[1]["proposal"].get("declaratie").is_none(),
+        "another amount repays nothing"
+    );
+
+    let line = a
+        .scope(async || {
+            BankLine::query()
+                .filter(BankLine::cents.eq(-1000))
+                .first_or_fail()
+                .await
+        })
+        .await?;
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("/te-verwerken/{}/boeking", line.id),
+        json!({ "account": payable, "description": "Declaratie", "declaratie": declaratie.id }),
+    )
+    .await
+    .assert_invalid_messages(&[("declaratie", "declaratieAmount")]);
+
+    let line = a
+        .scope(async || {
+            BankLine::query()
+                .filter(BankLine::cents.eq(-3495))
+                .first_or_fail()
+                .await
+        })
+        .await?;
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("/te-verwerken/{}/boeking", line.id),
+        json!({ "account": payable, "description": "Declaratie", "declaratie": declaratie.id }),
+    )
+    .await
+    .assert_redirect();
+    check_now().await?;
+    let paid = last(a).await?;
+    assert_eq!(paid.status, DeclaratieStatus::Uitbetaald);
+    assert!(paid.paid_entry_id.is_some());
+    let shown = get(&app, a, &cast.lid, &format!("{DECLARATIES}/{}", declaratie.id)).await;
+    assert_eq!(prop(&shown, "declaratie")["history"][2]["status"], "uitbetaald");
+    Ok(())
+}
+
+fn tight_limit() -> Application {
+    app::testing::configure()
+        .with_envs([("DECLARATIE_LIMIT_PER_USER", "2")])
+        .create()
+}
+
+// NOTE: ASVS 5.0 2.4.1: anti-automation on submissions, per user.
+#[laravel::test(app = tight_limit)]
+async fn submissions_are_limited_per_user(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+
+    submit(&app, a, &cast.lid, 100, 7).await.assert_redirect();
+    submit(&app, a, &cast.lid, 100, 7).await.assert_redirect();
+    submit(&app, a, &cast.lid, 100, 7).await.assert_status(429);
+    submit(&app, a, &cast.pen, 100, 7).await.assert_redirect();
+    assert_eq!(a.scope(async || Declaratie::query().count().await).await?, 3);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_overview_and_menu_show_declaraties_to_each_role(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+
+    let home = get(&app, a, &cast.lid, "/home").await;
+    assert_eq!(prop(&home, "declaraties"), json!({ "open": 1, "href": "/declaraties" }));
+    let pen = get(&app, a, &cast.pen, "/home").await;
+    let todo = prop(&pen, "ledger")["todo"].to_string();
+    assert!(todo.contains("/declaraties/beoordelen"), "{todo}");
+    let menu = prop(&pen, "shell")["navigation"].to_string();
+    assert!(menu.contains("beoordelen"), "{menu}");
+    let menu = prop(&home, "shell")["navigation"].to_string();
+    assert!(menu.contains("/declaraties") && !menu.contains("beoordelen"), "{menu}");
+    Ok(())
+}

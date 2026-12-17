@@ -26,7 +26,13 @@ export interface BankLine {
     code: string | null;
     cents: number;
     /** The booking of the last line from the same counterparty. */
-    proposal: { account: number; kostenplaats: number | null; subkostenplaats: number | null } | null;
+    proposal: {
+        account: number;
+        kostenplaats: number | null;
+        subkostenplaats: number | null;
+        /** The approved declaratie the line repays, which booking it closes. */
+        declaratie?: number;
+    } | null;
 }
 
 /** An account a bank line may book against; `parked` marks Nog te verwerken. */
@@ -128,6 +134,10 @@ function Form({
                     kostenplaats: data.kostenplaats || null,
                     subkostenplaats: data.subkostenplaats || null,
                     document: document ?? null,
+                    declaratie:
+                        proposal?.declaratie !== undefined && String(proposal.account) === data.account
+                            ? proposal.declaratie
+                            : null,
                 }));
                 form.post(`/te-verwerken/${line.id}/boeking`, {
                     preserveScroll: true,
@@ -141,7 +151,7 @@ function Form({
                 label={v.account}
                 accounts={ledgerAccounts}
                 defaultNumber={ledgerAccounts.find((account) => account.value === proposal?.account)?.number}
-                error={error('account') || error('date') || error('document') || undefined}
+                error={error('account') || error('date') || error('document') || error('declaratie') || undefined}
                 onAccount={(account) => form.setData('account', account ? String(account.value) : '')}
             />
             {chosen?.parked && (

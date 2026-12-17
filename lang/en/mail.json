@@ -38,5 +38,12 @@
         "body": "A passkey was removed from the account of :name at :vereniging.",
         "unexpected": "Not expected? Contact the board right away.",
         "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+    },
+    "declaratie_submitted": {
+        "subject": "Your expense claim was submitted",
+        "title": "Expense claim submitted",
+        "body": "Your expense claim at :vereniging was submitted. The treasurer will review it.",
+        "unexpected": "Not submitted by you? Contact the treasurer straight away.",
+        "why": "You get this e-mail because an expense claim was submitted in your name at :vereniging."
     }
 }

@@ -75,16 +75,19 @@ interface Kascommissie {
 
 /**
  * The overview the server prepared: the books for whoever reads them, the kascommissie's own
- * read-only view, none for a member without a role.
+ * read-only view; a member without a role gets the own open declaraties.
  */
 export default function Home({
     boekjaren,
     ledger,
     kascommissie,
+    declaraties,
 }: {
     boekjaren: Boekjaren | null;
     ledger: Ledger | null;
     kascommissie: Kascommissie | null;
+    /** A member without a role: how many own declaraties are open. */
+    declaraties: { open: number; href: string } | null;
 }) {
     const t = useMessages();
     const { shell } = usePage<{ shell: Shell }>().props;
@@ -99,11 +102,29 @@ export default function Home({
             ) : boekjaren && kascommissie ? (
                 <Audit view={kascommissie} boekjaren={boekjaren} />
             ) : (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t.home.welcome(shell.user.name)}</CardTitle>
-                    </CardHeader>
-                </Card>
+                <div className="grid gap-4 md:grid-cols-2">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t.home.welcome(shell.user.name)}</CardTitle>
+                        </CardHeader>
+                    </Card>
+                    {declaraties && (
+                        <Card>
+                            <CardHeader>
+                                <CardDescription>{t.overview.myDeclaraties}</CardDescription>
+                                <CardTitle className="text-2xl font-semibold tabular-nums">
+                                    {t.overview.open(declaraties.open)}
+                                </CardTitle>
+                                <CardAction>
+                                    <Button size="sm" nativeButton={false} render={<Link href={declaraties.href} />}>
+                                        <PlusIcon data-icon="inline-start" />
+                                        {t.home.newDeclaratie}
+                                    </Button>
+                                </CardAction>
+                            </CardHeader>
+                        </Card>
+                    )}
+                </div>
             )}
         </Page>
     );

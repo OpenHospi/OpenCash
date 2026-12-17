@@ -94,6 +94,14 @@ pub enum AuditAction {
     BankStatementImported,
     /// A bank line was booked from Te verwerken; the subject is the line.
     BankLineProcessed,
+    /// A member submitted a declaratie; the subject is the declaratie.
+    DeclaratieSubmitted,
+    /// The penningmeester approved and booked a declaratie; the subject is the declaratie.
+    DeclaratieApproved,
+    /// The penningmeester rejected a declaratie; the subject is the declaratie.
+    DeclaratieRejected,
+    /// A bank line repaid an approved declaratie; the subject is the declaratie.
+    DeclaratiePaid,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.

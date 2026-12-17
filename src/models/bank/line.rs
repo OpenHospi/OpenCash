@@ -14,8 +14,9 @@ use serde::{Deserialize, Serialize};
 use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Document, DocumentId, JournalEntry,
-    JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId, User, VerenigingId,
+    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Declaratie, DeclaratieId, Document,
+    DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId, User,
+    VerenigingId,
 };
 
 super::super::id! {
@@ -74,6 +75,8 @@ pub struct Processing {
     pub description: String,
     /// A document still to link, which the entry gets.
     pub document: Option<DocumentId>,
+    /// The approved declaratie the line repays, which it closes.
+    pub declaratie: Option<DeclaratieId>,
 }
 
 /// The booking OpenCash proposes for a bank line: the way the last line from the same
@@ -225,13 +228,15 @@ impl BankLine {
     }
 
     /// Books a waiting line of `actor`'s vereniging as one entry on its date: the bank's ledger
-    /// account against `form.account`, and links the line and `form.document` to it.
+    /// account against `form.account`, links the line and `form.document` to it, and closes the
+    /// declaratie `form.declaratie` it repays.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` for a line of another
     /// vereniging, [`BankError::Processed`] for a line that has its entry, the validation errors of
-    /// the booking form on `lines.0.*` and `date`, and the errors of [`Document::link`].
+    /// the booking form on `lines.0.*` and `date`, and the errors of [`Document::link`] and of
+    /// closing the declaratie.
     // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): an imported line is booked only when the
     // penningmeester processes it, as a balanced memoriaal of the booking forms.
     pub async fn process(
@@ -261,6 +266,7 @@ impl BankLine {
         } else {
             (None, Some(amount))
         };
+        let account = form.account;
         let booking = Booking {
             kind: BookingKind::Memoriaal,
             date: line.booked_on,
@@ -302,6 +308,9 @@ impl BankLine {
         .await?;
         if let Some(document) = form.document {
             Document::link(actor, document, posted.id).await?;
+        }
+        if let Some(declaratie) = form.declaratie {
+            Declaratie::pay(actor, declaratie, line.cents, account, posted.id).await?;
         }
         AuditRecord::write(Some(actor.id), AuditAction::BankLineProcessed, id.into(), Some(source)).await?;
 

@@ -88,11 +88,13 @@ pub async fn index(
     let vereniging = user.vereniging_id;
     let boekjaren = Boekjaren::of(vereniging, query.boekjaar).await?;
     let boekjaar = boekjaren.shown();
-    let documents = Document::query()
+    let mut documents = Document::query()
         .filter(Document::vereniging_id.eq(vereniging))
         .order_by(Document::id.desc())
         .get()
         .await?;
+    let receipts = Document::receipts_waiting(vereniging).await?;
+    documents.retain(|document| !receipts.contains(&document.id));
     let linked = linked(&user, &boekjaren, &documents).await?;
     let names = Kostenplaats::labels(vereniging).await?;
     let search = query
