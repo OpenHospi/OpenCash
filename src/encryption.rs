@@ -281,6 +281,29 @@ async fn unwrap(vereniging: VerenigingId, wrapped: &str) -> Result<DataKey, KeyE
     })
 }
 
+/// Renews the app's OpenBao token, a periodic token that expires once a whole period passes
+/// without a renewal.
+///
+/// # Errors
+///
+/// Returns [`KeyError::Refused`] when OpenBao refuses the renewal, and [`KeyError::Unreachable`]
+/// when it cannot be reached.
+// NOTE: OpenBao 2.7 Token auth API, POST /auth/token/renew-self: each renewal resets a periodic
+// token's TTL to its period.
+pub async fn renew_token(bao: &OpenBao) -> laravel::Result<()> {
+    let response = client::post(format!("{}/v1/auth/token/renew-self", bao.address))
+        .token(&bao.token)
+        .timeout(5.seconds())
+        .await
+        .map_err(KeyError::from)?;
+
+    if response.successful() {
+        Ok(())
+    } else {
+        Err(KeyError::Refused(response.status().as_u16()).into())
+    }
+}
+
 // NOTE: OpenBao 2.7 Transit API: POST /transit/keys/:name, /transit/keys/:name/rotate,
 // /transit/datakey/wrapped/:name, /transit/decrypt/:name and /transit/rewrap/:name. The reply is
 // never logged: a decrypt reply holds the data key.
