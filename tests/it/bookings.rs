@@ -477,9 +477,10 @@ async fn the_form_offers_only_enabled_accounts_and_active_kostenplaatsen(app: Ap
             };
             numbers.is_sorted()
                 && !numbers.contains(&"4420")
+                && !numbers.contains(&"1600")
                 && kind("1100") == Some(json!("bezitting"))
                 && kind("0500") == Some(json!("eigenVermogen"))
-                && kind("1600") == Some(json!("schuld"))
+                && kind("1400") == Some(json!("schuld"))
                 && kind("8000") == Some(json!("baten"))
                 && kind("4010") == Some(json!("lasten"))
         });

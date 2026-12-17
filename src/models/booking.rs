@@ -99,7 +99,7 @@ impl Booking {
         if !open {
             invalid!(date => "boekjaarClosed");
         }
-        let choices = Choices::of(vereniging).await?;
+        let choices = Choices::of(vereniging, self.date).await?;
         let lines = match self.kind {
             BookingKind::Uit | BookingKind::In => self.money_lines(&choices)?,
             BookingKind::Overboeking => self.transfer_lines(&choices)?,
@@ -200,8 +200,8 @@ fn amount() -> laravel::Error {
 }
 
 impl Choices {
-    async fn of(vereniging: VerenigingId) -> laravel::Result<Self> {
-        let accounts = Account::bookable(vereniging)
+    async fn of(vereniging: VerenigingId, on: Date) -> laravel::Result<Self> {
+        let accounts = Account::bookable(vereniging, on)
             .await?
             .into_iter()
             .map(|account| (account.id, account))

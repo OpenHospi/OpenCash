@@ -6,6 +6,7 @@ mod account;
 mod audit_record;
 mod boekjaar;
 mod booking;
+mod fiscal_status;
 mod journal_entry;
 mod passkey;
 mod role;
@@ -20,6 +21,7 @@ pub use boekjaar::{
     ReopenedMail, ReopenedNotice,
 };
 pub use booking::{Booking, BookingKind, BookingLine};
+pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use passkey::{Passkey, PasskeyChange, PasskeyChangedMail, PasskeyError, PasskeyNotice, backed_up};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};

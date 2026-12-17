@@ -5,6 +5,7 @@ use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::model::{Fill, create, model, row, update};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use laravel::validation::Sometimes;
 use serde::{Deserialize, Serialize};
 
@@ -169,7 +170,8 @@ impl Account {
         AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into(), None).await
     }
 
-    /// Lists the enabled accounts of `vereniging` by number, with their kind.
+    /// Lists the enabled accounts of `vereniging` that its status shows on `on`, by number, with
+    /// their kind.
     ///
     /// # Errors
     ///
@@ -177,7 +179,7 @@ impl Account {
     // NOTE: RGS 3.9, the D/C column of the workbook: a W code that is credit by nature is baten,
     // the other W codes lasten; a B code that is debit by nature is a bezitting, BEiv is the eigen
     // vermogen and the rest are schulden. BLimKas and BLimBan are the kas and bank accounts.
-    pub async fn bookable(vereniging: VerenigingId) -> laravel::Result<Vec<Bookable>> {
+    pub async fn bookable(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
         db::query!(
             "SELECT a.id, a.number, a.name, a.name_en, a.kostenplaats_id,
                     CASE WHEN a.rgs_code LIKE 'W%' THEN
@@ -188,11 +190,26 @@ impl Account {
                     a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money
                FROM accounts a
                JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
-              WHERE a.vereniging_id = {vereniging} AND a.enabled
+              WHERE a.vereniging_id = {vereniging} AND a.enabled AND account_shown(a.show_when, {on})
               ORDER BY a.number"
         )
         .select_as::<Bookable>()
         .await
+    }
+
+    /// Lists the enabled accounts of the current vereniging whose status shows them on `on`: the
+    /// accounts the pickers and the chart offer.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn shown(on: Date) -> laravel::Result<Vec<Self>> {
+        Self::query()
+            .filter(Self::enabled.eq(true))
+            .filter(db::raw!("account_shown(show_when, {on})"))
+            .order_by(Self::number)
+            .get()
+            .await
     }
 
     /// Tells whether the first digit puts the account on the side of its RGS code: 0 to 3 on the

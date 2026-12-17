@@ -107,7 +107,8 @@ pub async fn create(Authenticated(user): Authenticated<User>, request: Request) 
     let names = kostenplaats_names(vereniging).await?;
     let mut accounts = Vec::new();
     let mut money = Vec::new();
-    for account in Account::bookable(vereniging).await? {
+    let today = today()?;
+    for account in Account::bookable(vereniging, today).await? {
         let name = if english { account.name_en } else { account.name };
         if account.money {
             money.push(json!({ "value": account.id, "number": account.number, "name": name }));
@@ -129,7 +130,7 @@ pub async fn create(Authenticated(user): Authenticated<User>, request: Request) 
             moneyAccounts => money,
             kostenplaatsen => kostenplaatsen(vereniging).await?,
             subkostenplaatsen => subkostenplaatsen(vereniging).await?,
-            today => today()?,
+            today,
         },
     ))
 }

@@ -9,6 +9,7 @@ mod bookings;
 mod btw_rubrieken;
 mod database;
 mod encryption;
+mod fiscal_status;
 mod fixtures;
 mod journal;
 mod language;
