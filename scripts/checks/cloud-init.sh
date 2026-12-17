@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
-# Checks deploy/hetzner/cloud-init.yaml: it parses, it stays within 24 KiB, well
+# Checks deploy/hetzner/cloud-init.yaml: it parses, it stays within 28 KiB, 4 KiB
 # under the 32 KiB that Hetzner accepts as user data (Hetzner Cloud API,
-# "Create a Server" and "Rebuild a Server from an Image", user_data), the
+# "Create a Server" and "Rebuild a Server from an Image", user_data); every
+# script is already in the packed archive, so the next one needs the room. The
 # files.tar.gz it writes holds deploy/hetzner/root/ byte for byte with the
 # sha256 its runcmd checks, and every script in it passes shellcheck at
 # severity=style. `cloud-init schema` checks it where cloud-init is installed;
@@ -19,7 +20,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 file="$root/deploy/hetzner/cloud-init.yaml"
 tree="$root/deploy/hetzner/root"
-limit=$((24 * 1024))
+limit=$((28 * 1024))
 failures=0
 fail() {
   printf 'cloud-init: %s\n' "$*" >&2
