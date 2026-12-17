@@ -151,6 +151,7 @@ const en: Messages = {
         correctedBy: 'Corrected by',
     },
     rekening: {
+        corrected: 'Corrected',
         begin: 'Opening balance',
         end: 'Closing balance',
         in: 'In',
@@ -748,6 +749,8 @@ const en: Messages = {
         by: (name: string) => `by ${name}`,
     },
     rapporten: {
+        earlierResult: 'Result of earlier financial years',
+        empty: 'No entries in this financial year.',
         balans: 'Balance sheet',
         resultaat: 'Income and expenditure',
         activa: 'Assets',

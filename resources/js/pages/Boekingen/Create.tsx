@@ -128,11 +128,8 @@ export default function Create(props: Props) {
     return (
         <Page title={n.title} crumbs={[{ label: t.navigation.boekingen, href: BOEKINGEN }]}>
             <Tabs value={kind} onValueChange={(value: Kind) => setKind(value)} className="gap-6">
-                <div className="flex items-center gap-1 sm:self-start">
-                    <TabsList
-                        aria-label={n.kindLabel}
-                        className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto sm:flex sm:w-fit"
-                    >
+                <div className="flex min-w-0 items-center gap-1 sm:self-start">
+                    <TabsList aria-label={n.kindLabel} className="max-w-full justify-start overflow-x-auto">
                         {kinds.map((option) => (
                             <TabsTrigger key={option} value={option}>
                                 {n.kinds[option]}

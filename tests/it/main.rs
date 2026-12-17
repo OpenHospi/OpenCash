@@ -21,6 +21,7 @@ mod log;
 mod mail;
 mod mailables;
 mod passkeys;
+mod reports;
 mod rgs_mutatie;
 mod roles;
 mod seeders;

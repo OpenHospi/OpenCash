@@ -39,8 +39,36 @@ pub enum AccountKind {
     Lasten,
 }
 
+impl AccountKind {
+    /// Returns the kind of an account with `rgs_code`, from the side of that code and the side of
+    /// its rubriek.
+    // NOTE: RGS 3.9, the D/C column of the workbook: a W code credit by nature is baten, the other
+    // W codes lasten. A B code takes the side of its rubriek (level 2), so a contra account such as
+    // cumulatieve afschrijvingen stays a bezitting; BEiv is the eigen vermogen.
+    pub fn of(rgs_code: &str, debit_credit: Option<&str>, rubriek_debit_credit: Option<&str>) -> Self {
+        if rgs_code.starts_with('W') {
+            if debit_credit == Some("C") {
+                Self::Baten
+            } else {
+                Self::Lasten
+            }
+        } else if rgs_code.starts_with("BEiv") {
+            Self::EigenVermogen
+        } else if rubriek_debit_credit == Some("D") {
+            Self::Bezitting
+        } else {
+            Self::Schuld
+        }
+    }
+
+    /// Tells whether a debit saldo is on the kind's own side: a bezitting or lasten.
+    pub fn debit_side(self) -> bool {
+        matches!(self, Self::Bezitting | Self::Lasten)
+    }
+}
+
 /// An enabled account as the booking forms offer it.
-#[derive(Debug, db::FromRow)]
+#[derive(Debug)]
 pub struct Bookable {
     pub id: AccountId,
     pub number: String,
@@ -51,6 +79,19 @@ pub struct Bookable {
     /// A kas or bank account, which Geld in and Geld uit book against.
     pub money: bool,
     pub kostenplaats_id: Option<KostenplaatsId>,
+}
+
+#[derive(db::FromRow)]
+struct BookableRow {
+    id: AccountId,
+    number: String,
+    name: String,
+    name_en: String,
+    kostenplaats_id: Option<KostenplaatsId>,
+    rgs_code: String,
+    debit_credit: Option<String>,
+    rubriek_debit_credit: Option<String>,
+    money: bool,
 }
 
 /// A grootboekrekening: the number the penningmeester types, and the RGS code the reports use.
@@ -172,30 +213,43 @@ impl Account {
     }
 
     /// Lists the enabled accounts of `vereniging` that its status shows on `on` or that hold a
-    /// balance in an open boekjaar, by number, with their kind.
+    /// balance in an open boekjaar, by number, with their kind ([`AccountKind::of`]).
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    // NOTE: RGS 3.9, the D/C column of the workbook: a W code that is credit by nature is baten,
-    // the other W codes lasten; a B code that is debit by nature is a bezitting, BEiv is the eigen
-    // vermogen and the rest are schulden. BLimKas and BLimBan are the kas and bank accounts.
+    // NOTE: RGS 3.9: BLimKas and BLimBan are the kas and bank accounts.
     pub async fn bookable(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
-        db::query!(
-            "SELECT a.id, a.number, a.name, a.name_en, a.rgs_code, a.kostenplaats_id,
-                    CASE WHEN a.rgs_code LIKE 'W%' THEN
-                             CASE WHEN r.debit_credit = 'C' THEN 'baten' ELSE 'lasten' END
-                         WHEN r.debit_credit = 'D' THEN 'bezitting'
-                         WHEN a.rgs_code LIKE 'BEiv%' THEN 'eigenVermogen'
-                         ELSE 'schuld' END AS kind,
+        let rows = db::query!(
+            "SELECT a.id, a.number, a.name, a.name_en, a.kostenplaats_id, a.rgs_code, r.debit_credit,
+                    rubriek.debit_credit AS rubriek_debit_credit,
                     a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money
                FROM accounts a
                JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
+               JOIN rgs_codes rubriek ON rubriek.version = a.rgs_version AND rubriek.code = left(a.rgs_code, 4)
               WHERE a.vereniging_id = {vereniging} AND a.enabled AND account_shown(a, {on})
               ORDER BY a.number"
         )
-        .select_as::<Bookable>()
-        .await
+        .select_as::<BookableRow>()
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| Bookable {
+                kind: AccountKind::of(
+                    &row.rgs_code,
+                    row.debit_credit.as_deref(),
+                    row.rubriek_debit_credit.as_deref(),
+                ),
+                rgs_code: row.rgs_code,
+                id: row.id,
+                number: row.number,
+                name: row.name,
+                name_en: row.name_en,
+                money: row.money,
+                kostenplaats_id: row.kostenplaats_id,
+            })
+            .collect())
     }
 
     /// Lists the enabled accounts of the current vereniging whose status shows them on `on`, or
