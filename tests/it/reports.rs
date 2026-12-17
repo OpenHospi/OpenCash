@@ -9,8 +9,9 @@ use std::collections::BTreeMap;
 
 use app::models::report;
 use app::models::{
-    Account, AccountId, Boekjaar, BoekjaarId, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Kostenplaatsgroep,
-    Length, NewEntry, NewLine, Subkostenplaats, SubkostenplaatsId, User, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BtwPlicht, BtwStatus, Grant, JournalEntry,
+    Kostenplaats, KostenplaatsId, Kostenplaatsgroep, Length, NewEntry, NewLine, Subkostenplaats, SubkostenplaatsId,
+    User, VerenigingId,
 };
 use laravel::db;
 use laravel::testing::TestResponse;
@@ -480,6 +481,7 @@ fn pages(books: &Books, bank: AccountId) -> Vec<String> {
         format!("/rapporten/grootboek?boekjaar={year}"),
         format!("/rapporten/grootboek/{bank}?boekjaar={year}"),
         format!("/rapporten/saldibalans?boekjaar={year}"),
+        format!("/rapporten/balans?boekjaar={year}"),
         format!("/rapporten/staat-van-baten-en-lasten?boekjaar={year}"),
         format!("/rapporten/kostenplaatsen?boekjaar={year}"),
         format!("/rapporten/kostenplaatsen/{}?boekjaar={year}", books.borrel),
@@ -831,7 +833,10 @@ async fn every_rgs_category_of_the_staat_has_a_heading(app: Application) -> lara
         })
         .await?;
     assert!(!codes.is_empty());
-    let missing: Vec<&String> = codes.iter().filter(|code| report::category(code).is_none()).collect();
+    let missing: Vec<&String> = codes
+        .iter()
+        .filter(|code| report::category(&report::CATEGORIES, code).is_none())
+        .collect();
     assert!(missing.is_empty(), "no heading for {missing:?}");
     let accounts = a
         .scope(async || {
@@ -840,12 +845,427 @@ async fn every_rgs_category_of_the_staat_has_a_heading(app: Application) -> lara
                 .await
         })
         .await?;
-    assert!(accounts.iter().all(|code| report::category(code).is_some()));
+    assert!(
+        accounts
+            .iter()
+            .all(|code| report::category(&report::CATEGORIES, code).is_some())
+    );
     assert_eq!(
         report::CATEGORIES.len(),
         codes.len(),
         "a heading for a code RGS does not have"
     );
+
+    Ok(())
+}
+
+/// The groups of a balans side as (heading, [(number, cents)]).
+fn grouped(groups: &Value) -> Vec<(String, Vec<(String, i64)>)> {
+    groups
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|group| {
+            (
+                group["heading"].as_str().unwrap_or_default().to_owned(),
+                pairs(&group["lines"], "cents"),
+            )
+        })
+        .collect()
+}
+
+fn group(heading: &str, lines: &[(&str, i64)]) -> (String, Vec<(String, i64)>) {
+    (heading.to_owned(), owned(lines))
+}
+
+// NOTE: BW 2:364: the balans splits the activa and the passiva by kind; BW 2:373 lid 1 onder g: the
+// result not yet appropriated shows in the eigen vermogen. The boekjaren start on 1 September.
+#[laravel::test]
+async fn the_balans_balances_and_its_result_is_the_change_in_equity(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+
+    let first = get(&app, &format!("/rapporten/balans?boekjaar={}", books.first), a, &pen).await;
+    first.assert_inertia().component("Rapporten/Balans");
+    assert_eq!(
+        grouped(&prop(&first, "activa")),
+        [
+            group("Materiële vaste activa", &[("0100", 60_000), ("0110", -6_000)]),
+            group("Liquide middelen", &[("1100", 75_000)]),
+        ]
+    );
+    // 0590 has no saldo in the first boekjaar, so the result is a line of its own.
+    let passiva = prop(&first, "passiva");
+    assert_eq!(
+        grouped(&passiva),
+        [group("Eigen vermogen", &[("0500", 100_000), ("", 29_000)])]
+    );
+    assert_eq!(passiva[0]["lines"][1]["name"], "Resultaat boekjaar");
+    assert_eq!(prop(&first, "totals"), json!({ "activa": 129_000, "passiva": 129_000 }));
+
+    let second = get(&app, &format!("/rapporten/balans?boekjaar={}", books.second), a, &pen).await;
+    assert_eq!(
+        grouped(&prop(&second, "passiva")),
+        [group("Eigen vermogen", &[("0500", 100_000), ("0590", 49_000)])]
+    );
+    assert_eq!(
+        prop(&second, "totals"),
+        json!({ "activa": 149_000, "passiva": 149_000 })
+    );
+    // The equity grew by the result of the second boekjaar, 200,00 contributie.
+    let staat = get(
+        &app,
+        &format!("/rapporten/staat-van-baten-en-lasten?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(prop(&staat, "totals")["result"], 149_000 - 129_000);
+    assert_eq!(prop(&staat, "bestemming"), json!([]));
+
+    let csv = get(
+        &app,
+        &format!("/rapporten/balans?boekjaar={}&formaat=csv", books.first),
+        a,
+        &pen,
+    )
+    .await;
+    csv.assert_ok().assert_download("Balans 2026-2027.csv");
+    assert_eq!(
+        csv.text(),
+        "Rekening,Bedrag\n\
+         Activa,\n\
+         Materiële vaste activa,\n\
+         0100 Inventaris,600.00\n\
+         0110 Afschrijving inventaris,-60.00\n\
+         Liquide middelen,\n\
+         1100 Bank,750.00\n\
+         Totaal activa,1290.00\n\
+         Passiva,\n\
+         Eigen vermogen,\n\
+         0500 Algemene reserve,1000.00\n\
+         Resultaat boekjaar,290.00\n\
+         Totaal passiva,1290.00\n"
+    );
+    for format in ["xlsx", "pdf"] {
+        get(
+            &app,
+            &format!("/rapporten/balans?boekjaar={}&formaat={format}", books.first),
+            a,
+            &pen,
+        )
+        .await
+        .assert_ok()
+        .assert_download(&format!("Balans 2026-2027.{format}"));
+    }
+
+    Ok(())
+}
+
+// NOTE: RGS 3.9: 1100 Bank (BLimBanRba) reports on its omslagcode BSchSakRba while overdrawn, a
+// schuld under the kortlopende schulden (BW 2:363 lid 2: no netting against the activa).
+#[laravel::test]
+async fn an_overdrawn_bank_account_shows_as_a_schuld(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    a.scope(async || {
+        post(
+            &pen,
+            date(2027, 10, 1),
+            "Drukwerk almanak",
+            vec![
+                line("4300", Side::Debit, 100_000, None, None).await?,
+                line("1100", Side::Credit, 100_000, None, None).await?,
+            ],
+        )
+        .await
+    })
+    .await?;
+
+    let balans = get(&app, &format!("/rapporten/balans?boekjaar={}", books.second), a, &pen).await;
+    assert_eq!(
+        grouped(&prop(&balans, "activa")),
+        [group("Materiële vaste activa", &[("0100", 60_000), ("0110", -6_000)])]
+    );
+    assert_eq!(
+        grouped(&prop(&balans, "passiva")),
+        [
+            group("Eigen vermogen", &[("0500", 100_000), ("0590", -51_000)]),
+            group("Kortlopende schulden", &[("1100", 5_000)]),
+        ]
+    );
+    assert_eq!(prop(&balans, "totals"), json!({ "activa": 54_000, "passiva": 54_000 }));
+    // The saldibalans keeps the account's own kind.
+    let saldibalans = get(
+        &app,
+        &format!("/rapporten/saldibalans?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    let bank = prop(&saldibalans, "rows")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|row| row["number"] == "1100")
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!((&bank["kind"], &bank["credit"]), (&json!("bezitting"), &json!(5_000)));
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.8: an addition to a bestemmingsreserve is resultaatbestemming under
+// the result, never a cost; the balans then shows only the rest of the result.
+#[laravel::test]
+async fn a_bestemmingsreserve_shows_as_resultaatbestemming_under_the_result(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    a.scope(async || {
+        post(
+            &pen,
+            date(2027, 8, 31),
+            "Resultaatbestemming",
+            vec![
+                line("0590", Side::Debit, 20_000, None, None).await?,
+                line("0510", Side::Credit, 20_000, None, None).await?,
+            ],
+        )
+        .await
+    })
+    .await?;
+
+    let staat = get(
+        &app,
+        &format!("/rapporten/staat-van-baten-en-lasten?boekjaar={}", books.first),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(
+        prop(&staat, "totals"),
+        json!({ "baten": 50_000, "lasten": 21_000, "result": 29_000 })
+    );
+    assert_eq!(pairs(&prop(&staat, "bestemming"), "cents"), owned(&[("0510", 20_000)]));
+    let lasten: Vec<String> = prop(&staat, "lasten")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|group| pairs(&group["lines"], "cents"))
+        .map(|(number, _)| number)
+        .collect();
+    assert_eq!(lasten, ["4010", "4300"]);
+
+    let balans = get(&app, &format!("/rapporten/balans?boekjaar={}", books.first), a, &pen).await;
+    assert_eq!(
+        grouped(&prop(&balans, "passiva")),
+        [group(
+            "Eigen vermogen",
+            &[("0500", 100_000), ("0510", 20_000), ("0590", 9_000)]
+        )]
+    );
+    assert_eq!(
+        prop(&balans, "totals"),
+        json!({ "activa": 129_000, "passiva": 129_000 })
+    );
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.8 (owner, 2026-12-15): a floor of the buffer on the algemene reserve
+// warns and never blocks; only the penningmeester sets it, and the audit log records it.
+#[laravel::test]
+async fn the_balans_warns_when_the_algemene_reserve_falls_below_its_floor(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let bestuurslid = a
+        .scope(async || {
+            let user = member("bestuurslid").await?;
+            give_role(&pen, user.id, Grant::Bestuur).await?;
+            Ok(user)
+        })
+        .await?;
+    let now = laravel::now().timestamp();
+    let set = |user: &User, cents: Value| {
+        app.put("/settings/begroting/buffer")
+            .acting_as(user)
+            .with_session(json!({ "signed_in": SignedIn { vereniging: a, at: now, seen: now } }))
+            .json(json!({ "cents": cents }))
+    };
+    let path = format!("/rapporten/balans?boekjaar={}", books.first);
+    assert_eq!(prop(&get(&app, &path, a, &pen).await, "floor"), Value::Null);
+
+    set(&bestuurslid, json!(150_000)).await.assert_forbidden();
+    set(&pen, json!(-1))
+        .await
+        .assert_invalid_messages(&[("cents", "bufferFloor")]);
+    set(&pen, json!(150_000)).await.assert_redirect();
+    assert_eq!(
+        prop(&get(&app, &path, a, &pen).await, "floor"),
+        json!({ "cents": 150_000, "reserve": 100_000, "below": true })
+    );
+    set(&pen, json!(100_000)).await.assert_redirect();
+    assert_eq!(prop(&get(&app, &path, a, &bestuurslid).await, "floor")["below"], false);
+    set(&pen, Value::Null).await.assert_redirect();
+    assert_eq!(prop(&get(&app, &path, a, &pen).await, "floor"), Value::Null);
+    let audited = a
+        .scope(async || {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::BufferFloorSet))
+                .count()
+                .await
+        })
+        .await?;
+    assert_eq!(audited, 3);
+
+    Ok(())
+}
+
+/// A line with a btw-code.
+async fn btw_line(number: &str, side: Side, cents: i64, code: &str) -> laravel::Result<NewLine> {
+    let mut line = line(number, side, cents, None, None).await?;
+    line.btw_code = Some(code.to_owned());
+    Ok(line)
+}
+
+// NOTE: GSP OB aangifte & Suppletie 2025_3: 5a sums the btw of 1a to 4b and the total is 5a minus
+// 5b; a tijdvak of a boekjaar from 1 September is a boekjaarkwartaal (Uitvoeringsregeling AWR 1994
+// art. 25 lid 2), here September to November.
+#[laravel::test]
+async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    get(&app, "/rapporten/btw", a, &pen).await.assert_not_found();
+    let home = get(&app, "/home", a, &pen).await;
+    assert!(!prop(&home, "shell").to_string().contains("/rapporten/btw"));
+
+    let kas = a
+        .scope(async || {
+            BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            let (d, c) = (Side::Debit, Side::Credit);
+            post(
+                &pen,
+                date(2026, 10, 3),
+                "Advertentie almanak",
+                vec![
+                    line("1100", d, 12_100, None, None).await?,
+                    btw_line("8000", c, 10_000, "1a").await?,
+                    btw_line("1600", c, 2_100, "1a").await?,
+                ],
+            )
+            .await?;
+            post(
+                &pen,
+                date(2026, 10, 4),
+                "Drukwerk",
+                vec![
+                    btw_line("4300", d, 1_000, "5b").await?,
+                    btw_line("1610", d, 210, "5b").await?,
+                    line("1100", c, 1_210, None, None).await?,
+                ],
+            )
+            .await?;
+            // A sale in the next tijdvak stays out of this one.
+            post(
+                &pen,
+                date(2026, 12, 1),
+                "Advertentie december",
+                vec![
+                    line("1100", d, 1_210, None, None).await?,
+                    btw_line("8000", c, 1_000, "1a").await?,
+                    btw_line("1600", c, 210, "1a").await?,
+                ],
+            )
+            .await?;
+            let kas = member("kas").await?;
+            give_role(
+                &pen,
+                kas.id,
+                Grant::Kascommissie {
+                    appointed_on: date(2026, 10, 1),
+                },
+            )
+            .await?;
+            Ok(kas)
+        })
+        .await?;
+
+    let page = get(&app, "/rapporten/btw?tijdvak=2026-09-01", a, &kas).await;
+    page.assert_inertia().component("Rapporten/Btw");
+    assert_eq!(
+        prop(&page, "tijdvak"),
+        json!({ "from": "2026-09-01", "to": "2026-11-30" })
+    );
+    let rows: BTreeMap<String, Value> = prop(&page, "sections")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|section| section["rows"].as_array().cloned().unwrap_or_default())
+        .map(|row| (row["rubriek"].as_str().unwrap_or_default().to_owned(), row))
+        .collect();
+    assert_eq!(
+        (&rows["1a"]["base"], &rows["1a"]["btw"]),
+        (&json!(10_000), &json!(2_100))
+    );
+    assert_eq!((&rows["1e"]["base"], &rows["1e"]["btw"]), (&json!(0), &Value::Null));
+    assert_eq!((&rows["5a"]["base"], &rows["5a"]["btw"]), (&Value::Null, &json!(2_100)));
+    assert_eq!((&rows["5b"]["base"], &rows["5b"]["btw"]), (&Value::Null, &json!(210)));
+    assert_eq!(rows["1b"]["href"], Value::Null);
+    assert_eq!(rows["1a"]["href"], "/rapporten/btw?tijdvak=2026-09-01&rubriek=1a");
+    assert_eq!(prop(&page, "total"), json!(1_890));
+    assert_eq!(prop(&page, "drill"), Value::Null);
+
+    let drill = get(&app, "/rapporten/btw?tijdvak=2026-09-01&rubriek=1a", a, &pen).await;
+    let lines = prop(&drill, "drill.lines");
+    assert_eq!(
+        (pairs(&lines, "base"), pairs(&lines, "btw")),
+        (
+            owned(&[("2026-0007", 10_000), ("2026-0007", 0)]),
+            owned(&[("2026-0007", 0), ("2026-0007", 2_100)])
+        )
+    );
+    let next = get(&app, "/rapporten/btw?tijdvak=2026-12-01", a, &pen).await;
+    assert_eq!(prop(&next, "total"), json!(210));
+    let csv = get(&app, "/rapporten/btw?tijdvak=2026-09-01&formaat=csv", a, &pen).await;
+    csv.assert_ok()
+        .assert_download("Btw-overzicht 2026-09-01 – 2026-11-30.csv");
+    assert!(
+        csv.text().ends_with("Te betalen of terug te vragen,,18.90\n"),
+        "{}",
+        csv.text()
+    );
+    let home = get(&app, "/home", a, &pen).await;
+    assert!(prop(&home, "shell").to_string().contains("/rapporten/btw"));
+
+    // Another vereniging never sees A's figures, and a member without a role reads nothing.
+    let (b, other) = vereniging(&app, "B").await?;
+    get(&app, "/rapporten/btw", b, &other).await.assert_not_found();
+    let lid = a.scope(async || member("lid").await).await?;
+    get(&app, "/rapporten/btw", a, &lid).await.assert_forbidden();
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.12: a btw-code comes from the table of codes, never free text.
+#[laravel::test]
+async fn the_database_refuses_a_btw_code_it_does_not_know(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let refused = a
+        .scope(async || {
+            post(
+                &pen,
+                date(2026, 10, 5),
+                "Onbekende code",
+                vec![
+                    line("1100", Side::Debit, 100, None, None).await?,
+                    btw_line("8000", Side::Credit, 100, "9z").await?,
+                ],
+            )
+            .await
+        })
+        .await;
+    let error = refused.expect_err("a code outside btw_codes");
+    assert!(error.to_string().contains("journal_lines_btw_code_foreign"), "{error}");
 
     Ok(())
 }

@@ -11,6 +11,7 @@ pub mod begrotingen;
 pub mod booking_rights;
 pub mod btw_statuses;
 pub mod budget_warning;
+pub mod buffer_floor;
 pub mod concepts;
 pub mod corrections;
 pub mod current_session;

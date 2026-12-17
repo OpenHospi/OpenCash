@@ -11,9 +11,9 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
-    BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BudgetWarning, BudgetWarnings, Concept, Declaratie,
-    DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind,
-    RolePolicy, User, Vereniging, today,
+    BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
+    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
+    RoleKind, RolePolicy, User, Vereniging, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -297,12 +297,17 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     }
     items.push(declaraties);
     if user.can(LedgerPolicy::view, ()).await? {
-        items.push(json!({ "page": "rapporten", "children": [
-            { "href": "/rapporten/grootboek", "page": "grootboek" },
-            { "href": "/rapporten/saldibalans", "page": "saldibalans" },
-            { "href": "/rapporten/staat-van-baten-en-lasten", "page": "resultaat" },
-            { "href": "/rapporten/kostenplaatsen", "page": "kostenplaatsRapport" },
-        ] }));
+        let mut rapporten = vec![
+            json!({ "href": "/rapporten/grootboek", "page": "grootboek" }),
+            json!({ "href": "/rapporten/saldibalans", "page": "saldibalans" }),
+            json!({ "href": "/rapporten/balans", "page": "balans" }),
+            json!({ "href": "/rapporten/staat-van-baten-en-lasten", "page": "resultaat" }),
+            json!({ "href": "/rapporten/kostenplaatsen", "page": "kostenplaatsRapport" }),
+        ];
+        if BtwStatus::plichtig_since(user.vereniging_id).await?.is_some() {
+            rapporten.push(json!({ "href": "/rapporten/btw", "page": "btw" }));
+        }
+        items.push(json!({ "page": "rapporten", "children": rapporten }));
     }
     let mut navigation = vec![json!({ "items": items })];
     let settings = if user.can(RolePolicy::view, ()).await? {

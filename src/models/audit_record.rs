@@ -72,6 +72,9 @@ pub enum AuditAction {
     /// The penningmeester set the share of the begrote lasten at which OpenCash warns; the subject
     /// is the vereniging.
     BudgetWarningSet,
+    /// The penningmeester set or cleared the floor of the algemene reserve; the subject is the
+    /// vereniging.
+    BufferFloorSet,
     /// A journal entry was posted; the subject is the entry.
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.
