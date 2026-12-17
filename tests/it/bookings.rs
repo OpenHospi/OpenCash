@@ -1,0 +1,565 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use app::http::middleware::SignedIn;
+use app::models::{
+    Account, AccountId, AuditAction, AuditRecord, Grant, JournalEntry, JournalLine, Kostenplaats, KostenplaatsId, Role,
+    Subkostenplaats, User, Vereniging, VerenigingId,
+};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+use laravel::time::civil::date;
+use serde_json::{Value, json};
+
+use super::database::check_now;
+use super::verenigingen::{member, vereniging};
+
+/// The session of a user signed in to `vereniging` just now.
+fn session(vereniging: VerenigingId) -> Value {
+    let now = laravel::now().timestamp();
+    json!({ "signed_in": SignedIn { vereniging, at: now, seen: now } })
+}
+
+/// The id of an account by its number, as the form sends it: text.
+async fn account(number: &str) -> laravel::Result<String> {
+    Ok(Account::query()
+        .filter(Account::number.eq(number))
+        .first_or_fail()
+        .await?
+        .id
+        .to_string())
+}
+
+async fn id_of(number: &str) -> laravel::Result<AccountId> {
+    Ok(Account::query()
+        .filter(Account::number.eq(number))
+        .first_or_fail()
+        .await?
+        .id)
+}
+
+/// The lines of the only entry, as (account, signed cents, kostenplaats, subkostenplaats).
+async fn posted() -> laravel::Result<Vec<(AccountId, i64, Option<KostenplaatsId>, Option<i64>)>> {
+    check_now().await?;
+    let entry = JournalEntry::query().first_or_fail().await?;
+    assert_eq!(entry.decrypt_description().await?, "Borrel");
+    Ok(JournalLine::query()
+        .filter(JournalLine::journal_entry_id.eq(entry.id))
+        .order_by(JournalLine::id)
+        .get()
+        .await?
+        .into_iter()
+        .map(|line| {
+            (
+                line.account_id,
+                line.amount,
+                line.kostenplaats_id,
+                line.subkostenplaats_id.map(i64::from),
+            )
+        })
+        .collect())
+}
+
+fn booking(kind: &str, extra: Value) -> Value {
+    let mut body = json!({ "kind": kind, "date": "2026-10-05", "description": "Borrel" });
+    if let (Value::Object(body), Value::Object(extra)) = (&mut body, extra) {
+        body.extend(extra);
+    }
+    body
+}
+
+async fn with_role(pen: &User, name: &str, grant: Grant) -> laravel::Result<User> {
+    let holder = member(name).await?;
+    Role::grant(pen, holder.id, grant).await?;
+
+    Ok(holder)
+}
+
+// NOTE: owner decision 2026-12-16 on #124 (docs/ARCHITECTURE.md 4.12): Geld uit books each
+// category on its cost account and adds the kas or bank line that balances them.
+#[laravel::test]
+async fn geld_uit_adds_the_bank_line_that_balances_the_categories(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, food, decor, algemeen, borrel) = a
+        .scope(async || {
+            let borrel = Kostenplaats::add(a, 210, "Borrel").await?.id;
+            let algemeen = Kostenplaats::query()
+                .filter(Kostenplaats::standard.eq(true))
+                .first_or_fail()
+                .await?
+                .id;
+            Ok((
+                account("1100").await?,
+                account("4010").await?,
+                account("4040").await?,
+                algemeen,
+                borrel,
+            ))
+        })
+        .await?;
+
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(booking(
+            "uit",
+            json!({ "from": bank, "lines": [
+                { "account": food, "kostenplaats": borrel.to_string(), "cents": "2245" },
+                { "account": decor, "cents": "1250" },
+            ] }),
+        ))
+        .await
+        .assert_redirect_to("/boekingen");
+
+    a.scope(async || {
+        assert_eq!(
+            posted().await?,
+            [
+                (id_of("4010").await?, 2245, Some(borrel), None),
+                (id_of("4040").await?, 1250, Some(algemeen), None),
+                (id_of("1100").await?, -3495, None, None),
+            ]
+        );
+        let actions: Vec<_> = AuditRecord::query()
+            .get()
+            .await?
+            .into_iter()
+            .map(|record| (record.action, record.source))
+            .collect();
+        assert!(actions.contains(&(AuditAction::JournalEntryPosted, Some("POST /boekingen".to_owned()))));
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn geld_in_overboeking_and_memoriaal_post_balanced_entries(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, kas, savings, contributie, prepaid, drukwerk) = a
+        .scope(async || {
+            Ok((
+                account("1100").await?,
+                account("1000").await?,
+                account("1110").await?,
+                account("8000").await?,
+                account("1240").await?,
+                account("4300").await?,
+            ))
+        })
+        .await?;
+    let post = async |body: Value| {
+        app.post("/boekingen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(body)
+            .await
+            .assert_redirect_to("/boekingen");
+    };
+
+    post(booking(
+        "in",
+        json!({ "from": kas, "lines": [{ "account": contributie, "cents": "5000" }] }),
+    ))
+    .await;
+    post(booking(
+        "overboeking",
+        json!({ "from": bank, "to": savings, "cents": "10000" }),
+    ))
+    .await;
+    post(booking(
+        "memoriaal",
+        json!({ "lines": [
+            { "account": prepaid, "debit": "60000", "credit": null },
+            { "account": drukwerk, "debit": null, "credit": "60000" },
+        ] }),
+    ))
+    .await;
+
+    a.scope(async || {
+        check_now().await?;
+        let entries = JournalEntry::query().order_by(JournalEntry::number).get().await?;
+        assert_eq!(entries.iter().map(|entry| entry.number).collect::<Vec<_>>(), [1, 2, 3]);
+        let mut amounts = Vec::new();
+        for entry in &entries {
+            let lines = JournalLine::query()
+                .filter(JournalLine::journal_entry_id.eq(entry.id))
+                .order_by(JournalLine::id)
+                .get()
+                .await?;
+            amounts.push(lines.iter().map(|line| line.amount).collect::<Vec<_>>());
+        }
+        assert_eq!(amounts, [vec![-5000, 5000], vec![10000, -10000], vec![60000, -60000]]);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn an_unbalanced_memoriaal_is_refused_and_nothing_is_stored(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (prepaid, drukwerk) = a
+        .scope(async || Ok((account("1240").await?, account("4300").await?)))
+        .await?;
+
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(booking(
+            "memoriaal",
+            json!({ "lines": [
+                { "account": prepaid, "debit": "25400" },
+                { "account": drukwerk, "credit": "24500" },
+            ] }),
+        ))
+        .await
+        .assert_invalid(&["lines"]);
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(booking(
+            "memoriaal",
+            json!({ "lines": [
+                { "account": prepaid, "debit": "100", "credit": "100" },
+                { "account": drukwerk, "credit": "100" },
+            ] }),
+        ))
+        .await
+        .assert_invalid(&["lines.0.debit"]);
+
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 0);
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn the_form_refuses_what_the_pickers_do_not_offer(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, _) = vereniging(&app, "B").await?;
+    let foreign = b.scope(async || account("4010").await).await?;
+    let (bank, kas, food, contributie, prepaid, disabled, inactive, borrel, gala) = a
+        .scope(async || {
+            let mut old = Kostenplaats::add(a, 220, "Oud").await?;
+            update!(old { active: false }).await?;
+            let borrel = Kostenplaats::add(a, 210, "Borrel").await?.id;
+            let bar = Kostenplaats::add(a, 230, "Bar").await?.id;
+            let gala = Subkostenplaats::add(&pen, bar, "Gala").await?.id;
+            Ok((
+                account("1100").await?,
+                account("1000").await?,
+                account("4010").await?,
+                account("8000").await?,
+                account("1240").await?,
+                account("4420").await?,
+                old.id.to_string(),
+                borrel.to_string(),
+                gala.to_string(),
+            ))
+        })
+        .await?;
+    let refused = async |body: Value, field: &str| {
+        app.post("/boekingen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(body)
+            .await
+            .assert_invalid(&[field]);
+    };
+    let uit = |line: Value| booking("uit", json!({ "from": bank, "lines": [line] }));
+
+    // Only the enabled lasten accounts are categories of Geld uit, only baten of Geld in.
+    refused(uit(json!({ "account": disabled, "cents": "100" })), "lines.0.account").await;
+    refused(
+        uit(json!({ "account": contributie, "cents": "100" })),
+        "lines.0.account",
+    )
+    .await;
+    refused(uit(json!({ "account": foreign, "cents": "100" })), "lines.0.account").await;
+    refused(
+        booking(
+            "in",
+            json!({ "from": kas, "lines": [{ "account": food, "cents": "100" }] }),
+        ),
+        "lines.0.account",
+    )
+    .await;
+    refused(uit(json!({ "account": food })), "lines.0.cents").await;
+    refused(uit(json!({ "account": food, "cents": "0" })), "lines.0.cents").await;
+    // Only an enabled kas or bank account pays or receives.
+    refused(
+        booking(
+            "uit",
+            json!({ "from": prepaid, "lines": [{ "account": food, "cents": "100" }] }),
+        ),
+        "from",
+    )
+    .await;
+    refused(
+        booking("overboeking", json!({ "from": bank, "to": bank, "cents": "100" })),
+        "to",
+    )
+    .await;
+    // Only an active kostenplaats, on a result line; a subkostenplaats only under its own one
+    // and only while the layer is on.
+    refused(
+        uit(json!({ "account": food, "kostenplaats": inactive, "cents": "100" })),
+        "lines.0.kostenplaats",
+    )
+    .await;
+    refused(
+        booking(
+            "memoriaal",
+            json!({ "lines": [
+                { "account": prepaid, "kostenplaats": borrel, "debit": "100" },
+                { "account": food, "credit": "100" },
+            ] }),
+        ),
+        "lines.0.kostenplaats",
+    )
+    .await;
+    refused(
+        uit(json!({ "account": food, "kostenplaats": borrel, "subkostenplaats": gala, "cents": "100" })),
+        "lines.0.subkostenplaats",
+    )
+    .await;
+    a.scope(async || Vereniging::set_subkostenplaatsen(&pen, true).await)
+        .await?;
+    refused(
+        uit(json!({ "account": food, "kostenplaats": borrel, "subkostenplaats": gala, "cents": "100" })),
+        "lines.0.subkostenplaats",
+    )
+    .await;
+    // A date outside an open boekjaar.
+    let mut closed = uit(json!({ "account": food, "cents": "100" }));
+    closed["date"] = json!("2026-08-31");
+    refused(closed, "date").await;
+
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 0);
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_subkostenplaats_of_the_line_s_kostenplaats_is_booked(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, food, bar, gala) = a
+        .scope(async || {
+            Vereniging::set_subkostenplaatsen(&pen, true).await?;
+            let bar = Kostenplaats::add(a, 230, "Bar").await?.id;
+            let gala = Subkostenplaats::add(&pen, bar, "Gala").await?.id;
+            Ok((account("1100").await?, account("4010").await?, bar, gala))
+        })
+        .await?;
+
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(booking(
+            "uit",
+            json!({ "from": bank, "lines": [
+                { "account": food, "kostenplaats": bar.to_string(), "subkostenplaats": gala.to_string(), "cents": "995" },
+            ] }),
+        ))
+        .await
+        .assert_redirect_to("/boekingen");
+
+    a.scope(async || {
+        let lines = posted().await?;
+        assert_eq!(lines[0], (id_of("4010").await?, 995, Some(bar), Some(gala.into())));
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: owner decision 2026-12-16 on #124: the aspirant-penningmeester and the kascommissie never
+// book, a bestuurslid only when the bestuur grants it.
+#[laravel::test]
+async fn only_a_role_that_may_book_sees_and_posts_the_form(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (kas, aspirant, bestuur, booker, nobody, body) = a
+        .scope(async || {
+            let kas = with_role(
+                &pen,
+                "kas",
+                Grant::Kascommissie {
+                    appointed_on: date(2026, 10, 1),
+                },
+            )
+            .await?;
+            let aspirant = with_role(&pen, "aspirant", Grant::AspirantPenningmeester).await?;
+            let bestuur = with_role(&pen, "bestuur", Grant::Bestuur).await?;
+            let booker = with_role(&pen, "booker", Grant::Bestuur).await?;
+            Role::set_may_book(&pen, booker.id, true).await?;
+            let body = booking(
+                "uit",
+                json!({ "from": account("1100").await?, "lines": [{ "account": account("4010").await?, "cents": "100" }] }),
+            );
+            Ok((kas, aspirant, bestuur, booker, member("nobody").await?, body))
+        })
+        .await?;
+
+    for user in [&kas, &aspirant, &bestuur, &nobody] {
+        app.get("/boekingen/nieuw")
+            .acting_as(user)
+            .with_session(session(a))
+            .await
+            .assert_forbidden();
+        app.post("/boekingen")
+            .acting_as(user)
+            .with_session(session(a))
+            .json(body.clone())
+            .await
+            .assert_forbidden();
+    }
+    for user in [&pen, &booker] {
+        app.get("/boekingen/nieuw")
+            .acting_as(user)
+            .with_session(session(a))
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .component("Boekingen/Create");
+        app.post("/boekingen")
+            .acting_as(user)
+            .with_session(session(a))
+            .json(body.clone())
+            .await
+            .assert_redirect_to("/boekingen");
+    }
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 2);
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn the_form_offers_only_enabled_accounts_and_active_kostenplaatsen(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || {
+        let mut old = Kostenplaats::add(a, 220, "Oud").await?;
+        update!(old { active: false }).await?;
+        let borrel = Kostenplaats::add(a, 210, "Borrel").await?;
+        let mut gone = Subkostenplaats::add(&pen, borrel.id, "Weg").await?;
+        Subkostenplaats::add(&pen, borrel.id, "Borrel november").await?;
+        gone.set_active(&pen, false).await
+    })
+    .await?;
+
+    app.get("/boekingen/nieuw")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Boekingen/Create")
+        .equals("subkostenplaatsen", Value::Null)
+        .has_count("kostenplaatsen", 2)
+        .equals("kostenplaatsen.0.number", "100")
+        .equals("kostenplaatsen.1.name", "Borrel")
+        .equals("moneyAccounts.0.number", "1000")
+        .equals("moneyAccounts.1.number", "1100")
+        .satisfies("accounts", |accounts: Vec<Value>| {
+            let numbers: Vec<&str> = accounts
+                .iter()
+                .filter_map(|account| account["number"].as_str())
+                .collect();
+            let kind = |number: &str| {
+                accounts
+                    .iter()
+                    .find(|account| account["number"] == number)
+                    .map(|account| account["kind"].clone())
+            };
+            numbers.is_sorted()
+                && !numbers.contains(&"4420")
+                && !numbers.contains(&"1600")
+                && kind("1100") == Some(json!("bezitting"))
+                && kind("0500") == Some(json!("eigenVermogen"))
+                && kind("1400") == Some(json!("schuld"))
+                && kind("8000") == Some(json!("baten"))
+                && kind("4010") == Some(json!("lasten"))
+        });
+
+    a.scope(async || Vereniging::set_subkostenplaatsen(&pen, true).await)
+        .await?;
+    app.get("/boekingen/nieuw")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .satisfies("subkostenplaatsen", |subs: serde_json::Map<String, Value>| {
+            let listed: Vec<&Value> = subs
+                .values()
+                .flat_map(|list| list.as_array().into_iter().flatten())
+                .collect();
+            listed.len() == 1 && listed[0]["number"] == "210.02" && listed[0]["name"] == "Borrel november"
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_shows_the_entries_of_the_own_vereniging_to_every_ledger_role(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let (kas, nobody, body) = a
+        .scope(async || {
+            let kas = with_role(
+                &pen,
+                "kas",
+                Grant::Kascommissie {
+                    appointed_on: date(2026, 10, 1),
+                },
+            )
+            .await?;
+            let body = booking(
+                "uit",
+                json!({ "from": account("1100").await?, "lines": [{ "account": account("4010").await?, "cents": "3495" }] }),
+            );
+            Ok((kas, member("nobody").await?, body))
+        })
+        .await?;
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(body)
+        .await
+        .assert_redirect_to("/boekingen");
+
+    for user in [&pen, &kas] {
+        app.get("/boekingen")
+            .acting_as(user)
+            .with_session(session(a))
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .component("Boekingen/Index")
+            .has_count("entries", 1)
+            .equals("entries.0.number", "2026-0001")
+            .equals("entries.0.description", "Borrel")
+            .equals("entries.0.kostenplaats", "100 Algemeen")
+            .equals("entries.0.cents", 3495)
+            .equals("canBook", user.id == pen.id);
+    }
+    app.get("/boekingen")
+        .acting_as(&nobody)
+        .with_session(session(a))
+        .await
+        .assert_forbidden();
+    app.get("/boekingen")
+        .acting_as(&pen_b)
+        .with_session(session(b))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("entries", 0);
+
+    Ok(())
+}

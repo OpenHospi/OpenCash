@@ -1,0 +1,272 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use std::collections::{HashMap, HashSet};
+
+use laravel::prelude::*;
+use laravel::time::civil::Date;
+use laravel::validation::invalid;
+use opencash_money::{Amount, Balance, Side, Signed};
+use serde::{Deserialize, Serialize};
+
+use crate::models::{
+    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, Kostenplaats, KostenplaatsId, NewEntry,
+    NewLine, PostingError, Subkostenplaats, SubkostenplaatsId, Vereniging, VerenigingId,
+};
+
+/// The four ways the booking form starts an entry (docs/ARCHITECTURE.md 4.12).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+pub enum BookingKind {
+    /// Money paid from a kas or bank account, split over cost categories.
+    Uit,
+    /// Money received on a kas or bank account, split over income categories.
+    In,
+    /// Money moved between two own kas or bank accounts.
+    Overboeking,
+    /// Debit and credit lines on any accounts.
+    Memoriaal,
+}
+
+// NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message is a key of
+// the frontend's `validation` messages, translated in the user's language.
+/// A filled-in booking form, before it becomes an entry.
+#[laravel::input]
+#[derive(Serialize)]
+#[validate(authenticated)]
+pub struct Booking {
+    #[validate(required.message("required"), invalid = "required")]
+    pub kind: BookingKind,
+    #[validate(required.message("required"), invalid = "date")]
+    pub date: Date,
+    #[validate(required.message("required"), max_length(500).message("descriptionLength"))]
+    pub description: String,
+    /// The kas or bank account money leaves (Geld uit, Overboeking) or reaches (Geld in).
+    pub from: Option<AccountId>,
+    /// The kas or bank account an Overboeking reaches.
+    pub to: Option<AccountId>,
+    /// The amount of an Overboeking.
+    #[validate(min_value(1).message("amount"))]
+    pub cents: Option<i64>,
+    #[validate(max_items(100).message("tooManyLines"))]
+    #[serde(default)]
+    pub lines: Vec<BookingLine>,
+}
+
+/// A line of the form: a category with its amount, or a memoriaal line of debit or credit.
+#[laravel::input]
+#[derive(Serialize)]
+pub struct BookingLine {
+    #[validate(required.message("required"))]
+    pub account: AccountId,
+    pub kostenplaats: Option<KostenplaatsId>,
+    pub subkostenplaats: Option<SubkostenplaatsId>,
+    #[validate(min_value(1).message("amount"))]
+    pub cents: Option<i64>,
+    #[validate(min_value(0).message("amount"))]
+    pub debit: Option<i64>,
+    #[validate(min_value(0).message("amount"))]
+    pub credit: Option<i64>,
+}
+
+/// The accounts, kostenplaatsen and subkostenplaatsen a line may name.
+struct Choices {
+    accounts: HashMap<AccountId, Bookable>,
+    kostenplaatsen: HashSet<KostenplaatsId>,
+    /// The active subkostenplaatsen with their kostenplaats; empty while the layer is off.
+    subkostenplaatsen: HashMap<SubkostenplaatsId, KostenplaatsId>,
+}
+
+impl Booking {
+    /// Turns the form into a balanced entry of `vereniging`. Geld uit and Geld in get the kas or
+    /// bank line that balances their categories.
+    ///
+    /// # Errors
+    ///
+    /// Returns a validation error on the field that names a disabled or unknown account, an
+    /// inactive kostenplaats or subkostenplaats, a date outside an open boekjaar, a memoriaal that
+    /// does not balance, or amounts too large to add up.
+    pub async fn entry(self, vereniging: VerenigingId) -> laravel::Result<NewEntry> {
+        let open = Boekjaar::query()
+            .filter(
+                Boekjaar::vereniging_id.eq(vereniging)
+                    & Boekjaar::starts_on.le(self.date)
+                    & Boekjaar::ends_on.ge(self.date)
+                    & Boekjaar::state.eq(BoekjaarState::Open),
+            )
+            .exists()
+            .await?;
+        if !open {
+            invalid!(date => "boekjaarClosed");
+        }
+        let choices = Choices::of(vereniging, self.date).await?;
+        let lines = match self.kind {
+            BookingKind::Uit | BookingKind::In => self.money_lines(&choices)?,
+            BookingKind::Overboeking => self.transfer_lines(&choices)?,
+            BookingKind::Memoriaal => self.memoriaal_lines(&choices)?,
+        };
+
+        NewEntry::new(self.date, self.description, lines).or_else(|error| match error {
+            PostingError::Unbalanced(_) => invalid!(lines => "unbalanced"),
+            PostingError::Overflow(_) => invalid!(lines => "amount"),
+            other => Err(other.into()),
+        })
+    }
+
+    /// Books each category on its side and the total against the kas or bank account.
+    fn money_lines(&self, choices: &Choices) -> laravel::Result<Vec<NewLine>> {
+        let (side, kind) = if self.kind == BookingKind::Uit {
+            (Side::Debit, AccountKind::Lasten)
+        } else {
+            (Side::Credit, AccountKind::Baten)
+        };
+        let money = choices.money(self.from, "from")?;
+        if self.lines.is_empty() {
+            invalid!(lines => "required");
+        }
+        let mut lines = Vec::with_capacity(self.lines.len() + 1);
+        let mut balance = Balance::ZERO;
+        for (index, line) in self.lines.iter().enumerate() {
+            if choices.accounts.get(&line.account).map(|account| account.kind) != Some(kind) {
+                invalid!(format!("lines.{index}.account") => "category");
+            }
+            let Some(amount) = line.cents.and_then(|cents| Amount::new(cents).ok()) else {
+                invalid!(format!("lines.{index}.cents") => "required");
+            };
+            let booking = Signed::new(side, amount);
+            balance = balance.checked_post(booking).map_err(PostingError::from)?;
+            lines.push(choices.line(index, line, booking)?);
+        }
+        let Some(other) = balance.side().map(Side::opposite) else {
+            invalid!(lines => "required");
+        };
+        lines.push(NewLine {
+            account: money,
+            booking: Signed::new(other, balance.amount()),
+            kostenplaats: None,
+            subkostenplaats: None,
+            btw_code: None,
+            rgs_mutatie: None,
+        });
+
+        Ok(lines)
+    }
+
+    /// Books the amount out of one kas or bank account and into another.
+    fn transfer_lines(&self, choices: &Choices) -> laravel::Result<Vec<NewLine>> {
+        let from = choices.money(self.from, "from")?;
+        let to = choices.money(self.to, "to")?;
+        if from == to {
+            invalid!(to => "sameAccount");
+        }
+        let Some(amount) = self.cents.and_then(|cents| Amount::new(cents).ok()) else {
+            invalid!(cents => "required");
+        };
+        let line = |account, side| NewLine {
+            account,
+            booking: Signed::new(side, amount),
+            kostenplaats: None,
+            subkostenplaats: None,
+            btw_code: None,
+            rgs_mutatie: None,
+        };
+
+        Ok(vec![line(to, Side::Debit), line(from, Side::Credit)])
+    }
+
+    /// Takes each line on the side it names; the entry checks the balance.
+    fn memoriaal_lines(&self, choices: &Choices) -> laravel::Result<Vec<NewLine>> {
+        if self.lines.len() < 2 {
+            invalid!(lines => "twoLines");
+        }
+        self.lines
+            .iter()
+            .enumerate()
+            .map(|(index, line)| {
+                let booking = match (line.debit.unwrap_or(0), line.credit.unwrap_or(0)) {
+                    (debit, 0) if debit > 0 => Signed::new(Side::Debit, Amount::new(debit).map_err(|_| amount())?),
+                    (0, credit) if credit > 0 => Signed::new(Side::Credit, Amount::new(credit).map_err(|_| amount())?),
+                    _ => invalid!(format!("lines.{index}.debit") => "debitOrCredit"),
+                };
+                if !choices.accounts.contains_key(&line.account) {
+                    invalid!(format!("lines.{index}.account") => "account");
+                }
+                choices.line(index, line, booking)
+            })
+            .collect()
+    }
+}
+
+fn amount() -> laravel::Error {
+    PostingError::NoAmount.into()
+}
+
+impl Choices {
+    async fn of(vereniging: VerenigingId, on: Date) -> laravel::Result<Self> {
+        let accounts = Account::bookable(vereniging, on)
+            .await?
+            .into_iter()
+            .map(|account| (account.id, account))
+            .collect();
+        let kostenplaatsen = Kostenplaats::query()
+            .filter(Kostenplaats::vereniging_id.eq(vereniging) & Kostenplaats::active.eq(true))
+            .get()
+            .await?
+            .into_iter()
+            .map(|place| place.id)
+            .collect();
+        let subkostenplaatsen = if Vereniging::subkostenplaatsen(vereniging).await? {
+            Subkostenplaats::query()
+                .filter(Subkostenplaats::vereniging_id.eq(vereniging) & Subkostenplaats::active.eq(true))
+                .get()
+                .await?
+                .into_iter()
+                .map(|sub| (sub.id, sub.kostenplaats_id))
+                .collect()
+        } else {
+            HashMap::new()
+        };
+
+        Ok(Self {
+            accounts,
+            kostenplaatsen,
+            subkostenplaatsen,
+        })
+    }
+
+    /// Finds the enabled kas or bank account the form names under `field`.
+    fn money(&self, account: Option<AccountId>, field: &str) -> laravel::Result<AccountId> {
+        match account.and_then(|id| self.accounts.get(&id)) {
+            Some(account) if account.money => Ok(account.id),
+            _ => invalid!(field.to_owned() => "moneyAccount"),
+        }
+    }
+
+    /// Checks the kostenplaats and subkostenplaats of a line: only on a result account, only
+    /// active ones, and a subkostenplaats only under its own kostenplaats.
+    fn line(&self, index: usize, line: &BookingLine, booking: Signed) -> laravel::Result<NewLine> {
+        let result = self
+            .accounts
+            .get(&line.account)
+            .is_some_and(|account| matches!(account.kind, AccountKind::Baten | AccountKind::Lasten));
+        if let Some(kostenplaats) = line.kostenplaats
+            && (!result || !self.kostenplaatsen.contains(&kostenplaats))
+        {
+            invalid!(format!("lines.{index}.kostenplaats") => "kostenplaats");
+        }
+        if let Some(sub) = line.subkostenplaats
+            && (line.kostenplaats.is_none() || self.subkostenplaatsen.get(&sub) != line.kostenplaats.as_ref())
+        {
+            invalid!(format!("lines.{index}.subkostenplaats") => "subkostenplaats");
+        }
+
+        Ok(NewLine {
+            account: line.account,
+            booking,
+            kostenplaats: line.kostenplaats,
+            subkostenplaats: line.subkostenplaats,
+            btw_code: None,
+            rgs_mutatie: None,
+        })
+    }
+}
