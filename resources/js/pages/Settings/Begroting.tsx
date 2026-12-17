@@ -350,7 +350,7 @@ function Threshold({ percent, canConfigure }: { percent: number; canConfigure: b
                     <FieldLabel htmlFor={id}>{b.warningPercent}</FieldLabel>
                     {hint}
                 </div>
-                <InputGroup className="w-28">
+                <InputGroup className="max-w-28">
                     <InputGroupInput
                         id={id}
                         inputMode="numeric"

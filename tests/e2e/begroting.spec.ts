@@ -25,7 +25,7 @@ test('the penningmeester enters, adopts and revises the begroting and reads it a
     await lasten.fill('100');
     await page.getByLabel('Begrote lasten Onvoorzien').fill('25');
     const saved = page.waitForResponse((response) => response.url().includes('/settings/begroting'));
-    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await page.getByRole('button', { name: 'Opslaan' }).first().click();
     await saved;
     // The saldo is the server's.
     await expect(page.getByRole('row', { name: /100 Algemeen/ })).toContainText('-€ 100,00');
