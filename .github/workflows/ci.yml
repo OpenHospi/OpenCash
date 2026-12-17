@@ -92,6 +92,9 @@ jobs:
       - name: The Hetzner cloud-init file
         if: ${{ !cancelled() }}
         run: scripts/checks/cloud-init.sh
+      - name: The backup bucket's policy
+        if: ${{ !cancelled() }}
+        run: scripts/checks/bucket-policy.sh
       - name: Licence headers
         if: ${{ !cancelled() }}
         run: |

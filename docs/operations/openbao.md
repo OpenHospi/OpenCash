@@ -219,27 +219,32 @@ The key stays in the snapshots until the last one expires, within 35 days.
 Use this when the key server is lost or its storage is damaged. Until it is
 back, the app answers 503 on every page that reads encrypted fields.
 
-1. **Get the inputs.** The newest snapshot from the backups (check its
+1. **Open the bucket to the host that restores.** The backup bucket
+   answers only the server's own addresses (`deploy/hetzner/README.md`,
+   step 10.4). On any other host, reset the bucket's policy first (Hetzner
+   Console, "Reset visibility/policy", Private), wait 15 minutes, and apply
+   the policy again for the new server's addresses once the restore is done.
+2. **Get the inputs.** The newest snapshot from the backups (check its
    sha256 against the backup's record) and one offline copy of the unseal
    key. The recovery key is needed only to make a new root token.
-2. **Build the server.** The same OpenBao version on the server that will
+3. **Build the server.** The same OpenBao version on the server that will
    run it (for now the app's server, rebuilt if it was lost), the
    configuration above, the `openbao` user, and the unseal key at its path,
    mode 600, owned by `openbao`.
-3. **Start it and initialise it.** `bao operator init -recovery-shares=1
+4. **Start it and initialise it.** `bao operator init -recovery-shares=1
    -recovery-threshold=1`. This fresh cluster exists only to receive the
    snapshot; its root token is used once in the next step.
-4. **Restore.** `bao operator raft snapshot restore -force <snapshot>`. The
+5. **Restore.** `bao operator raft snapshot restore -force <snapshot>`. The
    storage, the Transit keys, the policies and the tokens of the snapshot
    come back, so the app's own token works again. `-force` is needed because
    the snapshot comes from another cluster.
-5. **Check.** `bao status` shows `Sealed false`; `bao list transit/keys`
+6. **Check.** `bao status` shows `Sealed false`; `bao list transit/keys`
    lists the verenigingen; `bao audit list` shows `file/`. Restart the
    server once and check that it unseals itself.
-6. **Point the app at it.** Set `OPENBAO_ADDR` if the address changed and
+7. **Point the app at it.** Set `OPENBAO_ADDR` if the address changed and
    restart the app. Sign in as a test member and open a page with encrypted
    fields.
-7. **Record it.** Write the date, the snapshot used and the time it took on
+8. **Record it.** Write the date, the snapshot used and the time it took on
    the tracker issue of the incident.
 
 A request made after the snapshot was taken is lost: a vereniging created
