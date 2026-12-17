@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'vite-plus/test';
 
-import { parseCents } from './money';
+import { btwIn, parseCents } from './money';
 
 describe('parseCents', () => {
     test.each([
@@ -33,4 +33,17 @@ describe('parseCents', () => {
             expect(parseCents(text, 'nl')).toBeNull();
         },
     );
+});
+
+describe('btwIn', () => {
+    test.each([
+        [12100, 21, 2100],
+        [1000, 9, 83],
+        [10900, 9, 900],
+        [1000, 21, 174],
+        [100, 21, 17],
+        [0, 21, 0],
+    ])('finds the btw in %i cents at %i%% as %i cents', (incl, percent, btw) => {
+        expect(btwIn(incl, percent)).toBe(btw);
+    });
 });

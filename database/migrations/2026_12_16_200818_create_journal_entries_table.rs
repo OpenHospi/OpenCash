@@ -161,7 +161,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp_tz("posted_at").use_current();
             table.foreign_id("reverses").nullable();
             // A correction is the reversal and the corrected entry, posted together with one
-            // reason; the corrected entry names the original it corrects.
+            // reason; the corrected entry names the original it corrects. Any entry may keep the
+            // reason a warning was overridden.
             table.foreign_id("corrects").nullable();
             table.binary("reason").nullable();
             table.integer("line_count");

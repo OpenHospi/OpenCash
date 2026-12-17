@@ -66,6 +66,8 @@ pub struct NewEntry {
     description: String,
     lines: Vec<NewLine>,
     line_count: i32,
+    /// Why the entry was booked as it is, where OpenCash warned.
+    reason: Option<String>,
 }
 
 impl NewEntry {
@@ -95,7 +97,18 @@ impl NewEntry {
             description,
             lines,
             line_count,
+            reason: None,
         })
+    }
+
+    /// Keeps the reason the booker gave for overriding a warning, such as a btw amount that
+    /// differs from its tariff.
+    #[must_use]
+    pub fn because(self, reason: String) -> Self {
+        Self {
+            reason: Some(reason),
+            ..self
+        }
     }
 }
 
@@ -121,8 +134,8 @@ pub struct JournalEntry {
     pub reverses: Option<JournalEntryId>,
     /// The entry whose reversal this one follows with the corrected lines.
     pub corrects: Option<JournalEntryId>,
-    /// Why the original was corrected, on the reversal and the corrected entry; encrypted as
-    /// record `journal_entries/<id>/reason`.
+    /// Why the original was corrected, on the reversal and the corrected entry, or why a warning
+    /// was overridden; encrypted as record `journal_entries/<id>/reason`.
     pub reason: Option<Vec<u8>>,
     pub line_count: i32,
 }
@@ -296,7 +309,7 @@ impl JournalEntry {
         let record = format!("journal_entries/{id}/description");
         let booked_on = entry.booked_on;
         let (reverses, corrects, reason, action) = match link {
-            Link::None => (None, None, None, AuditAction::JournalEntryPosted),
+            Link::None => (None, None, entry.reason.as_deref(), AuditAction::JournalEntryPosted),
             Link::Reverses(original, reason) => (Some(original), None, reason, AuditAction::JournalEntryReversed),
             Link::Corrects(original, reason) => {
                 (None, Some(original), Some(reason), AuditAction::JournalEntryCorrected)

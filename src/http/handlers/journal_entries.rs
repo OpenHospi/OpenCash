@@ -18,6 +18,7 @@ use crate::models::{
     JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User,
     Vereniging, VerenigingId, today,
 };
+use crate::rules::{BtwTarief, BtwTariefKind};
 
 const PER_PAGE: u64 = 25;
 
@@ -271,6 +272,7 @@ pub async fn form(user: &User, request: &Request, concept: Value, correction: Va
     let mut accounts = Vec::new();
     let mut money = Vec::new();
     let today = today()?;
+    let percent = |kind| BtwTarief::on(kind, today).map(|tarief| tarief.percent);
     for account in Account::bookable(vereniging, today).await? {
         let name = if english { account.name_en } else { account.name };
         if account.money {
@@ -294,6 +296,7 @@ pub async fn form(user: &User, request: &Request, concept: Value, correction: Va
             kostenplaatsen => kostenplaatsen(vereniging).await?,
             subkostenplaatsen => subkostenplaatsen(vereniging).await?,
             btw => BtwStatus::plichtig_on(vereniging, today).await?,
+            tarieven => json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }),
             today,
             concept,
             correction,

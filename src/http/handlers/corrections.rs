@@ -61,6 +61,7 @@ pub async fn create(
                 debit: (cents.get() > 0).then_some(cents.get()),
                 credit: (cents.get() < 0).then(|| cents.magnitude().get()),
                 btw: None,
+                btw_cents: None,
             })
         })
         .collect::<laravel::Result<Vec<_>>>()?;
@@ -72,6 +73,7 @@ pub async fn create(
         to: None,
         cents: None,
         lines,
+        reason: None,
     };
     let correction = json!({ "id": entry.id, "number": boekjaar.entry_number(entry.number), "form": draft });
 
@@ -101,6 +103,7 @@ pub async fn store(
         cents: None,
         lines: correction.lines,
         concept: None,
+        reason: None,
     };
     let entry = booking.entry(user.vereniging_id).await?;
     let (_, corrected) =

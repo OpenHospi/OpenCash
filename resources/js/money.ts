@@ -23,3 +23,15 @@ export function parseCents(text: string, locale: string): number | null {
     const cents = Number(grouped.join('') + fraction.padEnd(2, '0'));
     return Number.isSafeInteger(cents) ? cents : null;
 }
+
+/**
+ * Returns the btw inside an amount that includes it, `incl × percent / (100 + percent)` in whole
+ * cents with a half cent up, as the form proposes it before the penningmeester types the invoice's
+ * amount. The server computes the amount it books itself.
+ */
+// NOTE: Uitvoeringsbesluit OB 1968 art. 5a: the tax is rounded arithmetically to cents, the same
+// rule as BtwTarief::btw_in on the server.
+export function btwIn(incl: number, percent: number): number {
+    const divisor = 100 + percent;
+    return Math.floor((2 * incl * percent + divisor) / (2 * divisor));
+}
