@@ -2,16 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::console::{Console, command};
-use laravel::db;
-use laravel::model::create;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
-use crate::encryption;
-use crate::models::{
-    Account, AuditAction, AuditRecord, Boekjaar, Invitation, Kostenplaats, Length, Role, RoleKind, User, Vereniging,
-    VerenigingId,
-};
+use crate::models::{Invitation, Length, Person, Vereniging};
 
 /// Create a vereniging with the account of its first penningmeester, its first boekjaar and its
 /// kostenplaats Algemeen, and invite the penningmeester by e-mail.
@@ -36,33 +30,19 @@ async fn create_vereniging(
     slug: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<()> {
-    // The id comes first, because the new row must already belong to the current vereniging.
-    let id = db::query!("SELECT nextval('verenigingen_id_seq')")
-        .scalar::<VerenigingId>()
-        .await?
-        .or_abort(500)?;
-
+    let id = Vereniging::next_id().await?;
     let slug = slug.unwrap_or_else(|| name.ascii().slug());
+    let length = first_ends_on.map_or(Length::TwelveMonths, |ends_on| Length::Until {
+        ends_on,
+        statuten_on: boekjaar_start,
+    });
 
     id.scope(async || {
-        create!(Vereniging { id, name, slug }).await?;
-        encryption::create_data_key(id).await?;
-        let user = User::register(id, &penningmeester, &email).await?;
-        let role = create!(Role {
-            user_id: user.id,
-            kind: RoleKind::Penningmeester,
-            may_book: true
-        })
-        .await?;
-        let length = first_ends_on.map_or(Length::TwelveMonths, |ends_on| Length::Until {
-            ends_on,
-            statuten_on: boekjaar_start,
-        });
-        Boekjaar::open_first(boekjaar_start, length).await?;
-        Account::create_default().await?;
-        Kostenplaats::add_standard(id).await?;
-
-        AuditRecord::write(None, AuditAction::RoleGranted, role.id, Some("vereniging:create")).await?;
+        let penningmeester = Person {
+            name: penningmeester,
+            email,
+        };
+        let user = Vereniging::found(id, name, slug, &penningmeester, boekjaar_start, length, "vereniging:create").await?;
 
         Invitation {
             vereniging: id,

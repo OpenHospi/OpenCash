@@ -4,7 +4,9 @@
 use laravel::db;
 use laravel::model::{create, model};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 
+use super::{Account, AuditAction, AuditRecord, Boekjaar, Length, Person, Role, RoleKind, User};
 use crate::encryption::{self, KeyError};
 
 super::id! {
@@ -27,6 +29,52 @@ pub struct Vereniging {
 }
 
 impl Vereniging {
+    /// Takes the id of a new vereniging, which comes first because its rows are written inside it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn next_id() -> laravel::Result<VerenigingId> {
+        db::query!("SELECT nextval('verenigingen_id_seq')")
+            .scalar::<VerenigingId>()
+            .await?
+            .or_abort(500)
+    }
+
+    /// Founds vereniging `id`, which must be the current one: its data key, the account of its first
+    /// penningmeester, its first boekjaar, the default chart of accounts and its kostenplaats
+    /// Algemeen. `source` names the command or seeder in the audit record. Returns the
+    /// penningmeester.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a key error when the data key cannot be made.
+    pub async fn found(
+        id: VerenigingId,
+        name: String,
+        slug: String,
+        penningmeester: &Person,
+        boekjaar_start: Date,
+        length: Length,
+        source: &str,
+    ) -> laravel::Result<User> {
+        create!(Self { id, name, slug }).await?;
+        encryption::create_data_key(id).await?;
+        let user = User::register(id, &penningmeester.name, &penningmeester.email).await?;
+        let role = create!(Role {
+            user_id: user.id,
+            kind: RoleKind::Penningmeester,
+            may_book: true
+        })
+        .await?;
+        Boekjaar::open_first(boekjaar_start, length).await?;
+        Account::create_default().await?;
+        Kostenplaats::add_standard(id).await?;
+        AuditRecord::write(None, AuditAction::RoleGranted, role.id, Some(source)).await?;
+
+        Ok(user)
+    }
+
     /// Finds the vereniging of a sign-in link, before anyone is signed in.
     ///
     /// # Errors

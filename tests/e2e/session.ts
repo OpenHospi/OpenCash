@@ -30,6 +30,37 @@ export function invite(testInfo: TestInfo) {
     return { slug, link: new URL(link ?? '').pathname + new URL(link ?? '').search };
 }
 
+/**
+ * Seeds a new vereniging with a user of every role and a member without one (`db:seed`, the
+ * default seeder), and returns its slug and each user's invitation link, by the role in the
+ * address `<role>@example.test` the e-mail goes to.
+ */
+export function seedCast() {
+    const binary = process.env.OPENCASH_BIN;
+    if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
+    // Playwright sets FORCE_COLOR, which colours the log's fields; NO_COLOR keeps them plain to parse.
+    const run = spawnSync(binary, ['db:seed'], {
+        encoding: 'utf8',
+        env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr', QUEUE_CONNECTION: 'sync', NO_COLOR: '1' },
+    });
+    expect(run.status, run.stderr).toBe(0);
+    const invitations = run.stderr.split('\n').flatMap((line) => {
+        const role = /to="[^"<]*<([\w-]+)@example\.test>"/.exec(line)?.[1];
+        const link = /https?:\/\/[^\s"\\]+\/invitations\/[^\s"\\]+/.exec(line)?.[0];
+        return role && link ? [{ role, link: new URL(link).pathname + new URL(link).search }] : [];
+    });
+    expect(invitations.map((invitation) => invitation.role)).toEqual([
+        'penningmeester',
+        'bestuur',
+        'kascommissie',
+        'aspirant',
+        'lid',
+    ]);
+    const slug = /\/v\/([^/]+)\//.exec(invitations[0].link)?.[1] ?? '';
+
+    return { slug, invitations };
+}
+
 /** Adds Chrome's virtual authenticator (DevTools WebAuthn domain) to the page. */
 export async function authenticator(
     page: Page,

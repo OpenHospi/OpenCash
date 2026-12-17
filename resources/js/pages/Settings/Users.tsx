@@ -54,9 +54,8 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users() {
+export default function Users({ people, me, can, errors }: Props) {
     const t = useMessages();
-    const { people, me, can, errors } = usePage<Props>().props;
     const format = useFormat();
     const options = { preserveScroll: true };
 

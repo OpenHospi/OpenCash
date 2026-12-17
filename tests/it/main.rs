@@ -15,6 +15,7 @@ mod mail;
 mod mailables;
 mod passkeys;
 mod roles;
+mod seeders;
 mod sentry;
 mod sign_in;
 mod subkostenplaatsen;

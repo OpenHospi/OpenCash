@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages, validationMessage } from '@/lang';
-import { createPasskey, getPasskey, type PasskeyAnswer, passkeysSupported } from '@/passkey';
+import { type CreationOptions, createPasskey, getPasskey, type PasskeyAnswer, passkeysSupported } from '@/passkey';
 
 interface Passkey {
     id: number;
@@ -35,7 +35,7 @@ interface Passkey {
 interface Props {
     passkeys: Passkey[];
     confirm: { publicKey: PublicKeyCredentialRequestOptionsJSON };
-    add: { publicKey: PublicKeyCredentialCreationOptionsJSON };
+    add: CreationOptions;
 }
 
 /**
