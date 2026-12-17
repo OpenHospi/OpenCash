@@ -12,8 +12,17 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
 
 ## The setup
 
-- **One small server**, apart from the app servers, with raft storage on its
-  own disk. Only the owner has root on it for now (owner, 2026-12-15).
+- **One instance with raft storage.** Until the pilot ends it runs on the
+  app's one server, a CAX21 in Helsinki that also holds the app and
+  PostgreSQL (owner, 2026-12-17; `docs/ARCHITECTURE.md` 2). At the end of
+  the pilot it moves to its own small server (#367). Only the owner has root
+  for now (owner, 2026-12-15).
+- **Its own system user.** OpenBao runs as `openbao`, a system user with no
+  login shell. Its storage (`/var/lib/openbao`), the unseal key
+  (`/etc/openbao/unseal`) and its TLS key are owned by `openbao`, mode 700 for
+  the directories and 600 for the files, so the app's user cannot read them.
+- **Localhost only.** The listener binds `127.0.0.1`; the firewall has no
+  rule for 8200 or 8201. The app reaches it at `https://127.0.0.1:8200`.
 - **Static seal.** The server unseals itself after a restart with a 32-byte
   AES-256-GCM key in a file on that server only
   (<https://openbao.org/docs/configuration/seal/static/>). The key never goes
@@ -22,9 +31,13 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
   different places. The places are recorded by the owner outside this
   repository; a public repository never names where a key lies.
 - **A daily snapshot** (`bao operator raft snapshot save`) goes to the
-  encrypted backups in the two Hetzner locations. A snapshot holds the
-  Transit keys encrypted under the seal key, so a snapshot without the unseal
-  key opens nothing.
+  encrypted backups in Hetzner Object Storage, in Helsinki and in Germany.
+  A snapshot holds the Transit keys encrypted under the seal key, so a
+  snapshot without the unseal key opens nothing.
+- **No whole-server backup.** Hetzner's Backups and snapshots stay off for
+  this server: while it holds the database, the OpenBao storage and the
+  unseal key, one such image would hold all three. The database goes to the
+  backups as its own encrypted dump; OpenBao only as the raft snapshot.
 - **An audit device** logs every request; OpenBao HMACs the tokens and the
   values in each entry. OpenBao 2.7 refuses to enable an audit device
   through the API ("cannot enable audit device via API"), so it is declared
@@ -39,7 +52,7 @@ storage "raft" {
 }
 
 listener "tcp" {
-  address       = "0.0.0.0:8200"
+  address       = "127.0.0.1:8200"
   tls_cert_file = "/etc/openbao/tls/server.crt"
   tls_key_file  = "/etc/openbao/tls/server.key"
 }
@@ -55,8 +68,8 @@ audit "file" "file" {
   }
 }
 
-api_addr     = "https://<key server>:8200"
-cluster_addr = "https://<key server>:8201"
+api_addr     = "https://127.0.0.1:8200"
+cluster_addr = "https://127.0.0.1:8201"
 ```
 
 Make the key with `openssl rand -out /etc/openbao/unseal/unseal-1.key 32`,
@@ -202,9 +215,10 @@ back, the app answers 503 on every page that reads encrypted fields.
 1. **Get the inputs.** The newest snapshot from the backups (check its
    sha256 against the backup's record) and one offline copy of the unseal
    key. The recovery key is needed only to make a new root token.
-2. **Build the server.** A new Hetzner server with the same OpenBao version,
-   the configuration above, and the unseal key at its path, mode 600, owned
-   by `openbao`.
+2. **Build the server.** The same OpenBao version on the server that will
+   run it (for now the app's server, rebuilt if it was lost), the
+   configuration above, the `openbao` user, and the unseal key at its path,
+   mode 600, owned by `openbao`.
 3. **Start it and initialise it.** `bao operator init -recovery-shares=1
    -recovery-threshold=1`. This fresh cluster exists only to receive the
    snapshot; its root token is used once in the next step.

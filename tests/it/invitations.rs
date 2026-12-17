@@ -16,7 +16,8 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::roles::{Cast, as_user};
-use crate::sign_in::{app_url, enrolled};
+use crate::sign_in::{app_url, enrolled, invited};
+use crate::verenigingen::{accepted, vereniging};
 
 const USERS: &str = "/settings/users";
 
@@ -86,6 +87,12 @@ async fn the_penningmeester_and_a_bestuurslid_invite_into_every_role_below_the_p
                 .await
                 .assert_redirect_to(USERS);
             let user = user_by_email(cast.id, &email).await?.expect("the invited user");
+            let before = cast.id.scope(async || user.role().await).await?;
+            assert!(before.is_none(), "the role waits for the first passkey");
+
+            let link = link(&app, &queue, &email).await;
+            assert!(link.contains("invitation="));
+            enrolled(&app, &link).await.0.assert_authenticated();
             let role = cast.id.scope(async || user.role().await).await?;
             assert_eq!(role.as_ref().map(|role| role.kind), *expected, "{who} {kind:?}");
             if *expected == Some(RoleKind::Kascommissie) {
@@ -94,7 +101,6 @@ async fn the_penningmeester_and_a_bestuurslid_invite_into_every_role_below_the_p
                     Some(laravel::time::civil::date(2026, 10, 1))
                 );
             }
-            assert!(link(&app, &queue, &email).await.contains("invitation="));
         }
     }
 
@@ -216,9 +222,7 @@ async fn a_kascommissie_invitation_needs_the_alv_date_and_refuses_a_bestuurslid(
 }
 
 #[laravel::test]
-async fn an_address_with_a_role_is_taken_and_a_member_without_one_gets_the_role(
-    app: Application,
-) -> laravel::Result<()> {
+async fn an_address_with_a_role_is_taken_and_an_open_invitation_is_replaced(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
     let queue = queue::fake();
 
@@ -230,27 +234,25 @@ async fn an_address_with_a_role_is_taken_and_a_member_without_one_gets_the_role(
     )
     .await
     .assert_redirect_back_with_errors(&["email"]);
-    as_user(
-        app.post(USERS).form(invitation("LID@example.test", None)),
-        cast.id,
-        &cast.pen,
-    )
-    .await
-    .assert_redirect_back_with_errors(&["email"]);
-    as_user(
-        app.post(USERS).form(invitation("LID@example.test", Some("bestuur"))),
-        cast.id,
-        &cast.bestuurslid,
-    )
-    .await
-    .assert_redirect_to(USERS);
+    for kind in [None, Some("bestuur")] {
+        as_user(
+            app.post(USERS).form(invitation("LID@example.test", kind)),
+            cast.id,
+            &cast.bestuurslid,
+        )
+        .await
+        .assert_redirect_to(USERS);
+    }
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 2);
 
-    assert_eq!(cast.kind(&cast.lid).await?, Some(RoleKind::Bestuur));
+    let first = link(&app, &queue, "lid@example.test").await;
     assert_eq!(
-        queue.pushed::<SendInvitation>().len(),
-        1,
-        "the member has no passkey yet"
+        cast.kind(&cast.lid).await?,
+        None,
+        "the role waits for the first passkey"
     );
+    enrolled(&app, &first).await.0.assert_authenticated();
+    assert_eq!(cast.kind(&cast.lid).await?, Some(RoleKind::Bestuur));
 
     Ok(())
 }
@@ -259,43 +261,41 @@ async fn an_address_with_a_role_is_taken_and_a_member_without_one_gets_the_role(
 // bestuurslid, and other e-mail waits for the OpenCash team.
 #[laravel::test]
 async fn a_pending_vereniging_invites_one_second_bestuurslid_and_nobody_else(app: Application) -> laravel::Result<()> {
-    let cast = Cast::new(&app, "A").await?;
-    set_status(cast.id, VerenigingStatus::Pending).await?;
+    let (id, pen) = vereniging(&app, "A").await?;
+    set_status(id, VerenigingStatus::Pending).await?;
     let queue = queue::fake();
 
     for kind in [None, Some("kascommissie"), Some("aspirant_penningmeester")] {
-        as_user(
-            app.post(USERS).form(invitation("noor@example.test", kind)),
-            cast.id,
-            &cast.pen,
-        )
-        .await
-        .assert_forbidden();
+        as_user(app.post(USERS).form(invitation("noor@example.test", kind)), id, &pen)
+            .await
+            .assert_forbidden();
     }
     as_user(
         app.post(USERS).form(invitation("noor@example.test", Some("bestuur"))),
-        cast.id,
-        &cast.pen,
+        id,
+        &pen,
     )
     .await
     .assert_redirect_to(USERS);
     as_user(
         app.post(USERS).form(invitation("tweede@example.test", Some("bestuur"))),
-        cast.id,
-        &cast.pen,
+        id,
+        &pen,
     )
     .await
     .assert_forbidden();
-    let noor = user_by_email(cast.id, "noor@example.test").await?.expect("noor");
-    as_user(app.post(format!("{USERS}/{}/invitation", noor.id)), cast.id, &cast.pen)
+    // The same person may get the invitation again (owner, 2026-12-17, on #225).
+    let noor = user_by_email(id, "noor@example.test").await?.expect("noor");
+    as_user(app.post(format!("{USERS}/{}/invitation", noor.id)), id, &pen)
         .await
-        .assert_forbidden();
-    assert_eq!(queue.pushed::<SendInvitation>().len(), 1);
+        .assert_redirect_to(USERS);
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 2);
 
-    as_user(app.get(USERS), cast.id, &cast.pen)
+    as_user(app.get(USERS), id, &pen)
         .await
         .assert_inertia()
-        .equals("invites", json!([]));
+        .equals("invites", json!([]))
+        .equals("people.1.resend", true);
 
     Ok(())
 }
@@ -453,6 +453,67 @@ async fn the_page_offers_the_roles_each_user_may_invite_into(app: Application) -
         .await
         .assert_inertia()
         .equals("invites", json!([]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_first_penningmeester_becomes_one_with_the_first_passkey(app: Application) -> laravel::Result<()> {
+    let (id, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let pen = id.scope(async || User::query().first_or_fail().await).await?;
+    assert!(id.scope(async || pen.role().await).await?.is_none());
+
+    enrolled(&app, &link).await.0.assert_authenticated();
+    let role = id.scope(async || pen.role().await).await?.expect("a role");
+    assert_eq!((role.kind, role.may_book), (RoleKind::Penningmeester, true));
+
+    Ok(())
+}
+
+fn tight_limits() -> Application {
+    app::testing::configure()
+        .with_envs([
+            ("INVITATION_LIMIT_PER_USER", "3"),
+            ("INVITATION_LIMIT_PER_VERENIGING", "4"),
+        ])
+        .create()
+}
+
+// NOTE: ASVS 5.0 2.4.1: anti-automation on sending e-mail, per user and per vereniging.
+#[laravel::test(app = tight_limits)]
+async fn invitations_are_limited_per_user_and_per_vereniging(app: Application) -> laravel::Result<()> {
+    let (id, pen) = vereniging(&app, "A").await?;
+    let queue = queue::fake();
+    let send = async |actor: &User, email: &str| {
+        as_user(app.post(USERS).form(invitation(email, Some("bestuur"))), id, actor).await
+    };
+
+    for email in ["b@example.test", "x1@example.test", "x2@example.test"] {
+        send(&pen, email).await.assert_redirect_to(USERS);
+    }
+    // Past the limit a new address, an invited one and a role holder's get the same refusal.
+    for email in ["x3@example.test", "x1@example.test", "pen@example.test"] {
+        send(&pen, email)
+            .await
+            .assert_redirect_back()
+            .assert_invalid_messages(&[("email", "tooManyInvitations")]);
+    }
+    let x1 = user_by_email(id, "x1@example.test").await?.expect("x1");
+    as_user(app.post(format!("{USERS}/{}/invitation", x1.id)), id, &pen)
+        .await
+        .assert_redirect_back()
+        .assert_invalid_messages(&[("role", "tooManyInvitations")]);
+
+    // Another bestuurslid has a count of their own, under the vereniging's.
+    let b = user_by_email(id, "b@example.test").await?.expect("b");
+    id.scope(async || accepted(b.id).await).await?;
+    send(&b, "y1@example.test").await.assert_redirect_to(USERS);
+    send(&b, "y2@example.test")
+        .await
+        .assert_redirect_back()
+        .assert_invalid_messages(&[("email", "tooManyInvitations")]);
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 4);
+    assert!(user_by_email(id, "x3@example.test").await?.is_none());
 
     Ok(())
 }

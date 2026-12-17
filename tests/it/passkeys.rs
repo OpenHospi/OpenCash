@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use crate::database::with_own_database;
 use crate::log::capture;
 use crate::sign_in::{Authenticator, UP, UV, enrolled, invited, signed_in};
-use crate::verenigingen::member;
+use crate::verenigingen::{give_role, member};
 
 /// Opens the passkeys page of a session and returns it with its two challenges.
 async fn page(app: &Application, session: &TestResponse) -> (TestResponse, Value, Value) {
@@ -264,7 +264,7 @@ async fn bestuur_and_a_former_penningmeester(vereniging: VerenigingId) -> larave
             let b2 = member("b2").await?;
             let x = member("x").await?;
             for user in [&b1, &b2, &x] {
-                Role::grant(&pen, user.id, app::models::Grant::Bestuur).await?;
+                give_role(&pen, user.id, app::models::Grant::Bestuur).await?;
             }
             Role::propose_penningmeester(&b1, x.id).await?;
             Role::confirm_penningmeester(&b2, x.id).await?;
@@ -282,11 +282,12 @@ async fn the_notice_goes_to_current_role_holders_only_one_mail_each_in_their_lan
     app: Application,
 ) -> laravel::Result<()> {
     let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    // The first passkey makes the invited penningmeester one, who then invites the bestuur.
+    let (session, mut first) = enrolled(&app, &link).await;
     let (b1, b2, x) = bestuur_and_a_former_penningmeester(vereniging).await?;
     vereniging
         .scope(async || b1.clone().choose_language(Locale::En).await)
         .await?;
-    let (session, mut first) = enrolled(&app, &link).await;
     let (_, confirm, add) = page(&app, &session).await;
     first.counter = 2;
     let queue = queue::fake();

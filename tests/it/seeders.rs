@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use app::models::{RoleKind, SendInvitation, User, Vereniging, VerenigingId};
+use app::models::{Invitation, RoleKind, SendInvitation, User, Vereniging, VerenigingId};
 use app::seeders;
 use laravel::db;
 use laravel::queue;
@@ -24,8 +24,13 @@ async fn the_default_seeder_invites_a_user_of_every_role_and_a_member_without(ap
         .scope(async || {
             let mut cast = Vec::new();
             for user in User::query().get().await? {
-                let role = user.role().await?.map(|role| role.kind);
-                cast.push((user.person().await?.email, role));
+                assert!(user.role().await?.is_none(), "a role waits for the first passkey");
+                let offered = Invitation::query()
+                    .filter(Invitation::user_id.eq(user.id))
+                    .first_or_fail()
+                    .await?
+                    .kind;
+                cast.push((user.person().await?.email, offered));
             }
             Ok(cast)
         })
@@ -49,7 +54,7 @@ async fn the_default_seeder_invites_a_user_of_every_role_and_a_member_without(ap
             ("penningmeester@example.test".to_owned(), Some(RoleKind::Penningmeester)),
         ]
     );
-    assert_eq!(queue.pushed::<SendInvitation>().len(), 5);
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 6);
 
     Ok(())
 }
