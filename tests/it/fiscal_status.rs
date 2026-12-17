@@ -3,12 +3,13 @@
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, BtwPlicht, BtwStatus, FiscalSwitches, Grant, Role, User, Vereniging,
-    VerenigingId,
+    Account, AuditAction, AuditRecord, BtwPlicht, BtwStatus, FiscalSwitches, Grant, JournalEntry, NewEntry, NewLine,
+    Role, User, Vereniging, VerenigingId,
 };
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::civil::{Date, date};
+use opencash_money::{Amount, Side, Signed};
 use serde_json::json;
 
 use crate::verenigingen::{assert_forbidden, member, vereniging};
@@ -102,6 +103,54 @@ async fn the_btw_status_shows_the_btw_accounts_from_its_ingangsdatum(app: Applic
         assert!(has_none(&shown(date(2028, 1, 1)).await?, &BTW_ACCOUNTS));
         assert_eq!(BtwStatus::query().count().await?, 3);
         assert_eq!(audited(AuditAction::BtwStatusChanged).await?, 4);
+
+        Ok(())
+    })
+    .await
+}
+
+/// Moves `cents` from the bank (1100) to the btw to claim (1600) on `on`, or back for a negative
+/// amount.
+async fn claim(pen: &User, on: Date, cents: i64) -> laravel::Result<()> {
+    let id = async |number: &str| -> laravel::Result<_> {
+        Ok(Account::query()
+            .filter(Account::number.eq(number))
+            .first_or_fail()
+            .await?
+            .id)
+    };
+    let (to, from) = if cents > 0 { ("1600", "1100") } else { ("1100", "1600") };
+    let amount = Amount::new(cents.abs()).expect("a positive amount");
+    let line = |account, side| NewLine {
+        account,
+        booking: Signed::new(side, amount),
+        kostenplaats: None,
+        subkostenplaats: None,
+        btw_code: None,
+        rgs_mutatie: None,
+    };
+    let lines = vec![line(id(to).await?, Side::Debit), line(id(from).await?, Side::Credit)];
+    JournalEntry::post(pen, "fiscal-status-test", NewEntry::new(on, "Btw".to_owned(), lines)?).await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_btw_account_with_a_balance_stays_after_btw_plicht_ends(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let after = date(2027, 7, 1);
+
+    a.scope(async || {
+        BtwStatus::set(&pen, date(2027, 1, 1), BtwPlicht::BtwPlichtig).await?;
+        claim(&pen, date(2027, 3, 31), 2_100).await?;
+        BtwStatus::set(&pen, after, BtwPlicht::Kor).await?;
+
+        let on = shown(after).await?;
+        assert!(has(&on, &["1600"]) && has_none(&on, &["1610", "4650"]), "{on:?}");
+
+        // The settled aangifte leaves no balance, so the account hides.
+        claim(&pen, after, -2_100).await?;
+        assert!(has_none(&shown(after).await?, &BTW_ACCOUNTS));
 
         Ok(())
     })
