@@ -3808,8 +3808,10 @@ dependencies = [
  "tokio-rustls",
  "tracing",
  "tracing-subscriber",
+ "url",
  "webauthn-rs",
  "webauthn-rs-proto",
+ "zip",
 ]
 
 [[package]]

@@ -7,7 +7,9 @@
 use app::http::middleware::SignedIn;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use sentry::SentryFutureExt;
 use serde_json::json;
+use std::sync::Arc;
 
 use super::verenigingen::vereniging;
 use crate::log::capture;
@@ -164,4 +166,57 @@ async fn a_report_that_is_not_json_is_refused(app: Application) {
         .body("not json")
         .await
         .assert_status(400);
+}
+
+// NOTE: the Sentry summary keeps the directive and the blocked origin only; the page address,
+// the blocked path and query, the sample and the body stay out (issue #467).
+#[laravel::test(app = enforced)]
+async fn a_violation_reaches_sentry_with_only_its_directive_and_origin(app: Application) {
+    let transport = sentry::test::TestTransport::new();
+    let options = sentry::ClientOptions::new()
+        .dsn("https://public@sentry.example.test/1")
+        .transport(transport.clone());
+    let hub = Arc::new(sentry::Hub::new(Some(Arc::new(options.into())), Arc::default()));
+    let body = json!({ "csp-report": {
+        "document-uri": "https://opencash.example.test/boekingen?zoek=Sam%20Proef",
+        "effective-directive": "script-src-elem",
+        "blocked-uri": "https://bo:proef@cdn.example.test/track.js?member=42",
+        "script-sample": "bedrag=123456",
+    }});
+    async {
+        report(&app, "application/csp-report", &body.to_string()).await;
+    }
+    .bind_hub(hub)
+    .await;
+
+    let events = transport.fetch_and_clear_events();
+    assert_eq!(events.len(), 1);
+    let event = &events[0];
+    assert_eq!(event.message.as_deref(), Some("Content-Security-Policy violation"));
+    let tags: Vec<_> = event
+        .tags
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    assert_eq!(
+        tags,
+        [
+            ("csp.blocked", "https://cdn.example.test"),
+            ("csp.directive", "script-src-elem")
+        ]
+    );
+    assert!(event.request.is_none() && event.user.is_none() && event.extra.is_empty());
+    let sent = serde_json::to_string(event).expect("an event serialises");
+    for kept_out in [
+        "boekingen",
+        "zoek",
+        "Sam",
+        "bo:proef",
+        "track.js",
+        "member",
+        "bedrag",
+        "123456",
+    ] {
+        assert!(!sent.contains(kept_out), "the event holds {kept_out}: {sent}");
+    }
 }

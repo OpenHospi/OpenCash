@@ -122,5 +122,11 @@ export const screens: Screen[] = [
     { slug: 'bestuur-neemt-over', path: '/_fixtures/overnemen' },
     { slug: 'admin', path: '/_fixtures/admin' },
     { slug: 'admin-bezwaren', path: '/_fixtures/admin?state=bezwaren' },
+    { slug: 'beheer-inloggen', path: '/admin/sign-in' },
+    { slug: 'beheer-verenigingen', path: '/_fixtures/beheer' },
+    { slug: 'beheer-wachtrij-leeg', path: '/_fixtures/beheer?state=empty' },
+    { slug: 'beheer-vereniging-bestuur', path: '/_fixtures/beheer/vereniging' },
+    { slug: 'beheer-vereniging-support', path: '/_fixtures/beheer/vereniging?role=support' },
+    { slug: 'beheer-vereniging-verwijderen', path: '/_fixtures/beheer/vereniging?state=deleting' },
     { slug: 'onderdelen', path: '/_fixtures/components' },
 ];

@@ -11,7 +11,7 @@ gets is in `root/`, under its path on the server (`root/etc/...` is
 `/etc/...`). `scripts/checks/cloud-init.sh --write` packs `root/` into
 `files.tar.gz` inside `cloud-init.yaml`, and the first boot checks its sha256,
 unpacks it over `/` and runs `opencash-first-boot`. The file stays well under
-the 32 KiB of user data Hetzner takes; the check holds it within 24 KiB. Backups go to a copy on
+the 32 KiB of user data Hetzner takes; the check holds it within 28 KiB. Backups go to a copy on
 the server and to the bucket `opencash-backups` in Object Storage in
 Nuremberg (NBG1).
 
@@ -219,6 +219,7 @@ binary runs against the newer schema.
    | Variable | Value |
    |---|---|
    | `OPENBAO_TOKEN` | the app token of step 7 |
+   | `ADMIN_GOOGLE_CLIENT_ID`, `ADMIN_GOOGLE_CLIENT_SECRET` | the OAuth client `OpenCash Admin (production)` of the Google Cloud project `opencash-admin`, with the redirect URI `https://admin.opencash.nl/auth/google/callback` (#418); empty, admin sign-in is off |
    | `SENTRY_DSN`, `OTEL_*` | Sentry project `opencash-server`, as `.env.example` describes |
    | `FILESYSTEM_DISK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT` | the Object Storage bucket for documents |
 
@@ -247,7 +248,10 @@ binary runs against the newer schema.
    service) must hold the server's IPv4 address and its IPv6 /64, with
    "Require TLS encryption" on. The app connects over IPv4 only (`src/mail.rs`),
    so the IPv4 entry is the one in use. `APP_KEY`, `DATABASE_URL` and
-   `DB_REKEY_URL` were made at first boot, and `DB_MIGRATIONS_URL` in
+   `DB_REKEY_URL` were made at first boot, with `DB_ADMIN_URL` for the admin
+   dashboard's own database user and the dashboard's settings `ADMIN_HOST`
+   (`admin.opencash.nl`), `ADMIN_GOOGLE_HD` (`openhospi.nl`, the Workspace's
+   primary domain), `ADMIN_GROUP_SUPPORT` and `ADMIN_GROUP_BESTUUR`, and `DB_MIGRATIONS_URL` in
    `/etc/opencash/migrate.env`; leave them.
 10. The backups and the alerts:
     1. In the Hetzner Console, Security, S3 credentials, generate credentials
@@ -351,7 +355,8 @@ binary runs against the newer schema.
 
 | Secret | Made by | Where |
 |---|---|---|
-| PostgreSQL passwords of `opencash` and `opencash_rekey` | first boot | `/etc/opencash/app.env` |
+| PostgreSQL passwords of `opencash`, `opencash_rekey` and `opencash_admin` | first boot | `/etc/opencash/app.env` |
+| Google OAuth client secret of the admin sign-in | step 9 | `app.env` |
 | PostgreSQL password of `opencash_owner`, which owns the database | first boot | `/etc/opencash/migrate.env` (600, root) |
 | `APP_KEY` | first boot | `/etc/opencash/app.env` |
 | OpenBao unseal key | first boot | `/etc/openbao/unseal/unseal-1.key` (600, `openbao`), two offline copies |
@@ -373,27 +378,73 @@ archive from `cloud-init.yaml`, compare it the same way, install the changed
 files, and reload what reads them (`systemctl daemon-reload`, nginx,
 OpenBao); `opencash-first-boot` never runs twice.
 
+### The admin dashboard on a server from before it (#366)
+
+A server whose first boot predates the dashboard has `opencash_admin` without a
+password and outside `pg_hba.conf`. Once, as `admin`:
+
+1. Give the user a password: `p="$(openssl rand -hex 32)"`, then
+   `sudo -u postgres psql -c "ALTER ROLE opencash_admin PASSWORD '$p'"`.
+2. Install the new `pg_hba.conf` from `root/` and `sudo systemctl reload postgresql`.
+3. Add to `/etc/opencash/app.env`: `DB_ADMIN_URL` (as `DB_REKEY_URL`, with the
+   user `opencash_admin` and `$p`), `ADMIN_HOST=admin.opencash.nl`,
+   `ADMIN_GOOGLE_HD=openhospi.nl`, the two group addresses and the OAuth client
+   of step 9. The app refuses to start without `DB_ADMIN_URL` and `ADMIN_HOST`.
+
 ## Restore
 
 - **The bucket answers only the old server** (step 10.4). On a new
   host, first reset the policy: Hetzner Console, Object Storage, the
   bucket's menu, "Reset visibility/policy", Private. Wait 15 minutes, restore,
   then run step 10.4 on the new host.
-- **The database:** as root, with `<time>` the backup to restore:
+- **The database:** as root, with `<time>` the backup to restore. The dump
+  goes into a new, empty database, which then takes the live one's name; the
+  live one stays as `opencash_replaced` until the app works again:
 
   ```sh
   set -a; . /etc/opencash/backup/backup.env; set +a
   mkdir -p /root/restore && cd /root/restore
   aws s3 cp --recursive "s3://opencash-backups/opencash/<time>/" .
   sha256sum -c SHA256SUMS
-  systemctl stop opencash-web opencash-queue opencash-schedule.timer
+  systemctl stop opencash-web opencash-queue opencash-schedule.timer opencash-schedule backup.timer
+  runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+  CREATE DATABASE opencash_restored OWNER opencash_owner;
+  REVOKE ALL ON DATABASE opencash_restored FROM PUBLIC;
+  GRANT CONNECT ON DATABASE opencash_restored TO opencash, opencash_admin, opencash_rekey;
+  SQL
   gpg --batch --pinentry-mode loopback --passphrase-file /etc/opencash/backup/passphrase \
-    --decrypt opencash.dump.gpg | runuser -u postgres -- pg_restore --clean --if-exists -d opencash
-  systemctl start opencash-web opencash-queue opencash-schedule.timer
+    --decrypt opencash.dump.gpg |
+    runuser -u postgres -- pg_restore --exit-on-error --single-transaction -d opencash_restored
+  runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+  SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'opencash';
+  ALTER DATABASE opencash RENAME TO opencash_replaced;
+  ALTER DATABASE opencash_restored RENAME TO opencash;
+  SQL
+  cd /opt/opencash/current
+  systemd-run --quiet --wait --pipe --collect --uid=opencash --gid=opencash \
+    -p EnvironmentFile=/etc/opencash/app.env -p EnvironmentFile=/etc/opencash/migrate.env \
+    -p WorkingDirectory="$PWD" "$PWD/opencash" migrate --force --database migrations
+  systemctl start opencash-web opencash-queue opencash-schedule.timer backup.timer
   ```
 
+  A failed `pg_restore` leaves no half-restored database behind and the live
+  one untouched: remove `opencash_restored` and start the services again. The
+  migrate step brings a backup taken before the running version's
+  migrations up to that version, as `opencash-deploy` does. A restore with
+  `pg_restore --clean` into the live database would keep every table a
+  later migration made, so the next migration would fail. When the app
+  works, remove the old database with
+  `runuser -u postgres -- dropdb opencash_replaced`.
+
   When the server itself survived, take the files from
-  `/var/backups/opencash/<time>/` instead of the bucket.
+  `/var/backups/opencash/<time>/` instead of the bucket. This procedure was
+  drilled on 2026-12-17 in an Ubuntu 26.04 container with PostgreSQL 18, on
+  a synthetic database whose live copy had a migration and a table more than
+  the backup, while a client held a lock: the restored database matched the
+  backup in its migrations, rows, grants, row-level security, policies,
+  triggers and functions, and kept the `CONNECT` grants; a truncated dump
+  failed and left the live database as it was. The bucket download and the
+  `systemctl` and `systemd-run` lines did not run in the container.
 - **OpenBao:** the restore runbook of `docs/operations/openbao.md`, with
   `openbao.snap.gpg` of the same `<time>`, decrypted as above, and an offline copy of the
   unseal key.
@@ -404,7 +455,7 @@ OpenBao); `opencash-first-boot` never runs twice.
 ## Not tested
 
 `scripts/checks/cloud-init.sh` checks that the file parses, stays within
-24 KiB, that its archive holds `root/` byte for byte under the sha256 its
+28 KiB, that its archive holds `root/` byte for byte under the sha256 its
 `runcmd` checks, and that every script passes shellcheck;
 `scripts/checks/openbao-watch.sh` runs the watch on synthetic audit lines,
 a rotation and a new key included. CI also runs `cloud-init schema` on the

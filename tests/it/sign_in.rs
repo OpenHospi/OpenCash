@@ -1023,6 +1023,11 @@ fn a_cookie_session_driver_stops_the_server() {
                 "DB_REKEY_URL",
                 "postgres://opencash_rekey@db.example.test/opencash?sslrootcert=system",
             ),
+            (
+                "DB_ADMIN_URL",
+                "postgres://opencash_admin@db.example.test/opencash?sslrootcert=system",
+            ),
+            ("ADMIN_HOST", "admin.example.test"),
             ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
         ])
         .create();
