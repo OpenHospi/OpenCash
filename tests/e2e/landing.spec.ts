@@ -1,0 +1,68 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { expect, test } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+import { screenshot, signInAsPenningmeester } from './session';
+
+test('a guest reads the landing page and goes to the sign-in', async ({ page }, testInfo) => {
+    const hosts = new Set<string>();
+    page.on('request', (request) => hosts.add(new URL(request.url()).host));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+
+    await expect(page).toHaveTitle('OpenCash: gratis boekhouding voor verenigingen');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Voor studenten, door studenten.');
+    for (const name of [
+        'Wat OpenCash doet',
+        'Voor verenigingen',
+        'Privacy en veiligheid',
+        'Gratis, voor altijd',
+        'Open source',
+    ]) {
+        await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    }
+    // Signup is not built yet: it shows, marked as coming, and links nowhere.
+    await expect(page.getByText('Vereniging aanmelden')).toBeVisible();
+    await expect(page.getByRole('link', { name: /aanmelden/i })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Bekijk de code op GitHub' })).toHaveAttribute(
+        'href',
+        'https://github.com/OpenHospi/OpenCash',
+    );
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'landing');
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Naar de inhoud' })).toBeFocused();
+
+    // Reflow at 320 px: the page itself never scrolls sideways.
+    await page.setViewportSize({ width: 320, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoAxeViolations(page);
+
+    expect([...hosts]).toEqual([new URL(page.url()).host]);
+
+    await page.getByRole('main').getByRole('link', { name: 'Inloggen' }).click();
+    await expect(page).toHaveURL('/sign-in');
+});
+
+test('the landing page reads in English after the switch', async ({ page }, testInfo) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'English' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('By students, for students.');
+    await expect(page.getByRole('heading', { level: 2, name: 'Privacy and security' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'landing-en');
+    // The server writes the title; Inertia's client takes a new server head only on a visit to another URL.
+    await page.reload();
+    await expect(page).toHaveTitle('OpenCash: free bookkeeping for associations');
+});
+
+test('a signed-in user goes from the landing page to Overzicht', async ({ page }, testInfo) => {
+    await signInAsPenningmeester(page, testInfo);
+    await page.goto('/');
+    await expect(page).toHaveURL('/home');
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+});
