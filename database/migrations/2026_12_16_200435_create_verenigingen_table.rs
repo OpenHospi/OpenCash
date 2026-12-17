@@ -20,6 +20,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.text("name");
             table.text("slug").unique();
             table.small_integer("account_number_length").default(4);
+            // The penningmeester turns the layer of subkostenplaatsen on; off, the selects hide it.
+            table.boolean("subkostenplaatsen").default(false);
             // Accounts refer to the pair, so their numbers keep the vereniging's length.
             table.unique(["id", "account_number_length"]);
             table.check(

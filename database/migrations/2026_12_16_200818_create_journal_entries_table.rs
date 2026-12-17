@@ -144,6 +144,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("journal_entry_id");
             table.foreign_id("account_id");
             table.foreign_id("kostenplaats_id").nullable();
+            table.foreign_id("subkostenplaats_id").nullable();
             table.big_integer("amount");
             table.text("btw_code").nullable();
             table
@@ -155,12 +156,20 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table
                 .foreign(["vereniging_id", "kostenplaats_id"])
                 .references("kostenplaatsen", ["vereniging_id", "id"]);
+            // The subkostenplaats belongs to the line's own kostenplaats.
+            table
+                .foreign(["vereniging_id", "kostenplaats_id", "subkostenplaats_id"])
+                .references("subkostenplaatsen", ["vereniging_id", "kostenplaats_id", "id"]);
             table.index(["vereniging_id", "journal_entry_id"]);
             table.check(
                 "journal_lines_amount_check",
                 db::raw!("amount <> 0 AND amount > -9223372036854775808"),
             );
             table.check("journal_lines_btw_code_check", db::raw!("btw_code <> ''"));
+            table.check(
+                "journal_lines_subkostenplaats_check",
+                db::raw!("subkostenplaats_id IS NULL OR kostenplaats_id IS NOT NULL"),
+            );
         })
         .await?;
     // The schema builder has no trigger or row-level security.
