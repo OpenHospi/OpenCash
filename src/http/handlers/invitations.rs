@@ -1,15 +1,22 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use laravel::auth::Auth;
 use laravel::container::Inject;
+use laravel::http::RequestId;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
-use webauthn_rs::prelude::{PasskeyRegistration, Webauthn};
+use webauthn_rs::prelude::{DiscoverableAuthentication, PasskeyRegistration, PublicKeyCredential, Webauthn};
 
+use crate::http::handlers::home;
+use crate::http::handlers::passkey_sign_in::answer;
+use crate::http::middleware::SignedIn;
 use crate::models::{Invitation, InvitationId, Passkey, User, UserId, Vereniging, VerenigingId};
 
 pub(crate) const ENROLMENT: &str = "enrolment";
+const ACCEPTANCE: &str = "invitation_acceptance";
 
 /// An enrolment that waits for the authenticator.
 #[derive(Serialize, Deserialize)]
@@ -26,22 +33,53 @@ pub struct Link {
     invitation: InvitationId,
 }
 
-/// Opens the invitation link: it confirms the address and asks for the first passkey.
+/// A sign-in that accepts an invitation and waits for the authenticator.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Acceptance {
+    pub vereniging: VerenigingId,
+    pub user: UserId,
+    pub invitation: InvitationId,
+    pub state: DiscoverableAuthentication,
+}
+
+/// Opens the invitation link. A user without a passkey enrols the first one; a user with one
+/// signs in with it afresh. Either accepts the invitation.
 ///
-/// The route checks the signature and its expiry; a link that a later invitation voided, or of a
-/// user who already has a passkey, gets a `410`.
+/// The route checks the signature and its expiry; a link that a later invitation voided or that a
+/// passkey accepted gets a `410`.
 pub async fn show(
     Params((slug, user)): Params<(String, UserId)>,
     Query(link): Query<Link>,
     webauthn: Inject<Webauthn>,
     session: Session,
+    request: Request,
 ) -> laravel::Result<Page> {
     let vereniging = Vereniging::by_slug(&slug).await?;
-    let options = vereniging
+    let page = vereniging
         .id
         .scope(async || {
             let invitation = Invitation::open(user, link.invitation).await?;
             let user = User::find_or_fail(user).await?;
+            if Passkey::query().filter(Passkey::user_id.eq(user.id)).exists().await? {
+                let (options, state) = Passkey::start_sign_in(&webauthn)?;
+                session.put(
+                    ACCEPTANCE,
+                    Acceptance {
+                        vereniging: vereniging.id,
+                        user: user.id,
+                        invitation: invitation.id,
+                        state,
+                    },
+                );
+                return Ok(inertia::render(
+                    "Auth/Passkey",
+                    props! {
+                        vereniging => &vereniging.name,
+                        options => options,
+                        action => request.full_url(),
+                    },
+                ));
+            }
             let (options, state) = Passkey::start_enrolment(&webauthn, &user).await?;
             session.put(
                 ENROLMENT,
@@ -53,15 +91,56 @@ pub async fn show(
                 },
             );
 
-            Ok(options)
+            Ok(inertia::render(
+                "Auth/Enrol",
+                props! {
+                    vereniging => &vereniging.name,
+                    options => options,
+                },
+            ))
         })
         .await?;
 
-    Ok(inertia::render(
-        "Auth/Enrol",
-        props! {
-            vereniging => vereniging.name,
-            options => options,
-        },
-    ))
+    Ok(page)
+}
+
+/// Accepts the invitation with a fresh sign-in of the invited user's own passkey, which gives the
+/// role it offers, and signs the user in.
+///
+/// The body is the authenticator's answer as `PublicKeyCredential.toJSON()` gives it. A passkey of
+/// another account gets the refusal of a wrong passkey.
+// NOTE: ASVS 5.0 6.4.1 and the decision on #354: the link is used once and never signs anyone in
+// by itself; only the invited account's passkey accepts it.
+pub async fn update(
+    webauthn: Inject<Webauthn>,
+    auth: Auth<User>,
+    session: Session,
+    request_id: RequestId,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    let acceptance = session.pull::<Acceptance>(ACCEPTANCE);
+    let (Some(answer), Some(acceptance)) = (answer::<PublicKeyCredential>(&request), acceptance) else {
+        invalid!(credential => "passkey");
+    };
+    let vereniging = acceptance.vereniging;
+    let signed_in = Passkey::sign_in(&webauthn, &answer, acceptance.state, Some(vereniging)).await;
+    let user = match signed_in {
+        Ok(user) if user.id == acceptance.user => user,
+        Ok(_) => return refused(request_id, vereniging),
+        Err(error) if error.status() == 422 => return refused(request_id, vereniging),
+        Err(error) => return Err(error),
+    };
+    vereniging
+        .scope(async || Invitation::open(user.id, acceptance.invitation).await?.accept().await)
+        .await?;
+    auth.login(&user).await?;
+    SignedIn::start(&session, user.vereniging_id);
+
+    Ok(redirect!(home::show))
+}
+
+fn refused(request_id: RequestId, vereniging: VerenigingId) -> laravel::Result<Redirect> {
+    // NOTE: ASVS 5.0 16.3.1: a failed sign-in is logged, with ids only.
+    tracing::info!(request = %request_id, vereniging = %vereniging, "an invitation sign-in was refused");
+    invalid!(credential => "passkey");
 }

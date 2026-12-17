@@ -309,7 +309,8 @@ pub(super) fn entry(
     if !batches.is_empty() && batch_totals.is_some_and(|sum| sum != amount.cents()) {
         return Err(el.error(ErrorKind::BatchMismatch));
     }
-    let base = match (&account_servicer_reference, &entry_reference) {
+    let stable_entry_reference = entry_reference.as_ref().filter(|_| !numbers_entries_per_file(account));
+    let base = match (&account_servicer_reference, stable_entry_reference) {
         (Some(reference), _) => Base::AccountServicer(reference.clone()),
         (None, Some(reference)) => Base::Entry(reference.clone()),
         (None, None) => Base::Derived(
@@ -627,5 +628,18 @@ fn code_or_proprietary(el: El<'_>) -> Result<String, ReadError> {
         external_code(chosen)
     } else {
         text(chosen, 35)
+    }
+}
+
+/// Returns whether the account is at de Volksbank (ASN Bank, SNS, RegioBank), whose `NtryRef` is a
+/// sort number that may start again in every file, so it never keys a line (owner, #21).
+fn numbers_entries_per_file(account: &AccountNumber) -> bool {
+    // NOTE: ASN Bank and SNS camt.053 descriptions, item 2.77: "Uniek volgnummer t.b.v.
+    // sortering"; the bank code is characters 5 to 8 of a Dutch IBAN.
+    match account {
+        AccountNumber::Iban(iban) => {
+            iban.as_str().starts_with("NL") && matches!(iban.as_str().get(4..8), Some("ASNB" | "SNSB" | "RBRB"))
+        }
+        AccountNumber::Other { .. } => false,
     }
 }

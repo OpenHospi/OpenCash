@@ -13,11 +13,13 @@ source URL. "Unverified" means the official pages did not settle it.
 
 - `.claude/memory/hosting-hetzner-eu.md`: Hetzner (EU) is the decided host; no
   service outside the EU receives tenant data.
-- `.claude/memory/backups-two-hetzner-locations.md`: encrypted backups in two
-  locations (Germany and Helsinki today); backups age out within 35 days; a
-  monthly restore test.
-- `.claude/memory/openbao-single-server.md`: one small OpenBao server apart
-  from the app hosts, static unseal key on that server only.
+- `.claude/memory/backups-two-hetzner-locations.md`: encrypted backups, a
+  short-lived copy on the server's disk in Falkenstein and the only off-host
+  copy in Nuremberg Object Storage (owner, 2026-12-17); backups age out within
+  35 days; a monthly restore test.
+- `.claude/memory/openbao-single-server.md`: one OpenBao instance with its
+  static unseal key on its server only; on the app's server until the pilot
+  ends, then on its own (owner, 2026-12-17).
 - `.claude/memory/post-quantum-required.md`: TLS 1.3 with X25519MLKEM768.
   `docs/ARCHITECTURE.md` (4.1): terminate TLS ourselves, never on a load
   balancer without PQ; "still to be verified for the Hetzner LB".

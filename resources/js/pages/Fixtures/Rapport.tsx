@@ -5,7 +5,7 @@ import { Link, router } from '@inertiajs/react';
 import { XIcon } from 'lucide-react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
-import { type BudgetData, BudgetReport, VersionSelect } from '@/components/budget-report';
+import { type BudgetData, BudgetReport, type BudgetVersion, VersionSelect } from '@/components/budget-report';
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
@@ -70,7 +70,7 @@ type Report =
       }
     | {
           report: 'kostenplaatsen';
-          data: BudgetData;
+          data: BudgetData & { version: string; versions: BudgetVersion[]; shown: BudgetVersion[] };
       }
     | {
           report: 'btw';
@@ -127,9 +127,9 @@ export default function Rapport(props: Props) {
                         <BoekjaarSelect boekjaren={props.boekjaren} />
                         {props.report === 'kostenplaatsen' && (
                             <VersionSelect
-                                version={
-                                    props.data.version === 'begroting-herbegroting' ? 'vergelijken' : props.data.version
-                                }
+                                versions={props.data.versions}
+                                value={props.data.version}
+                                onChange={(versie) => router.reload({ data: { versie }, only: ['data'] })}
                             />
                         )}
                     </>
@@ -319,7 +319,7 @@ function ReportBody(props: Props) {
                 </div>
             );
         case 'kostenplaatsen':
-            return <BudgetReport data={props.data} year={year} />;
+            return <BudgetReport data={props.data} versions={props.data.shown} year={year} />;
         case 'btw':
             return <Btw {...props.data} />;
     }

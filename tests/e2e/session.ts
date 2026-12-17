@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { expect, type Page, type TestInfo } from '@playwright/test';
@@ -28,6 +29,30 @@ export function invite(testInfo: TestInfo) {
     const link = /https?:\/\/[^\s"\\]+\/invitations\/[^\s"\\]+/.exec(run.stderr)?.[0];
     expect(link).toBeTruthy();
     return { slug, link: new URL(link ?? '').pathname + new URL(link ?? '').search };
+}
+
+/** The log mailer's output of every queue run, which the workers of both projects share. */
+const mailLog = path.join(tmpdir(), `opencash-e2e-mail-${process.env.E2E_PORT ?? 8123}.log`);
+
+/**
+ * Runs the queued jobs, as a worker would, and returns the newest invitation link of the vereniging
+ * `slug`. A run may take the jobs of another journey, so every run's output goes to one shared file.
+ */
+export function queuedInvitation(slug: string) {
+    const binary = process.env.OPENCASH_BIN;
+    if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
+    const run = spawnSync(binary, ['queue:work', '--stop-when-empty'], {
+        encoding: 'utf8',
+        env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr' },
+    });
+    expect(run.status, run.stderr).toBe(0);
+    appendFileSync(mailLog, run.stderr);
+    const links = readFileSync(mailLog, 'utf8').match(
+        new RegExp(`https?://[^\\s"\\\\]+/v/${slug}/invitations/[^\\s"\\\\]+`, 'g'),
+    );
+    expect(links, `an invitation of ${slug}`).toBeTruthy();
+    const link = new URL(links?.at(-1) ?? '');
+    return link.pathname + link.search;
 }
 
 /**

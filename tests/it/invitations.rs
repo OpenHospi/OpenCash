@@ -12,11 +12,12 @@ use app::models::{
 use laravel::mail;
 use laravel::model::update;
 use laravel::queue;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::roles::{Cast, as_user};
-use crate::sign_in::{app_url, enrolled, invited};
+use crate::sign_in::{Authenticator, UP, UV, app_url, enrolled, invited};
 use crate::verenigingen::{accepted, vereniging};
 
 const USERS: &str = "/settings/users";
@@ -399,14 +400,31 @@ async fn who_may_resend_follows_who_may_invite(app: Application) -> laravel::Res
     )
     .await
     .assert_forbidden();
+    // An accepted invitation has nothing left to send; an open one goes again.
     as_user(
         app.post(format!("{USERS}/{}/invitation", cast.kascommissie.id)),
         cast.id,
         &cast.bestuurslid,
     )
     .await
+    .assert_redirect_back_with_errors(&["role"]);
+    as_user(
+        app.post(USERS)
+            .form(invitation("kim@example.test", Some("kascommissie"))),
+        cast.id,
+        &cast.pen,
+    )
+    .await
     .assert_redirect_to(USERS);
-    assert_eq!(queue.pushed::<SendInvitation>().len(), 1);
+    let kim = user_by_email(cast.id, "kim@example.test").await?.expect("kim");
+    as_user(
+        app.post(format!("{USERS}/{}/invitation", kim.id)),
+        cast.id,
+        &cast.bestuurslid,
+    )
+    .await
+    .assert_redirect_to(USERS);
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 2);
 
     Ok(())
 }
@@ -447,7 +465,7 @@ async fn the_page_offers_the_roles_each_user_may_invite_into(app: Application) -
             .await
             .assert_inertia()
             .equals("invites", all.clone())
-            .equals("people.0.invited", true);
+            .equals("people.0.invited", false);
     }
     as_user(app.get(USERS), cast.id, &cast.aspirant)
         .await
@@ -514,6 +532,122 @@ async fn invitations_are_limited_per_user_and_per_vereniging(app: Application) -
         .assert_invalid_messages(&[("email", "tooManyInvitations")]);
     assert_eq!(queue.pushed::<SendInvitation>().len(), 4);
     assert!(user_by_email(id, "x3@example.test").await?.is_none());
+
+    Ok(())
+}
+
+/// Opens an invitation link of an account with a passkey and answers its sign-in with `passkey`.
+async fn accepted_with(app: &Application, link: &str, passkey: &mut Authenticator) -> TestResponse {
+    let page = app.get(link).await;
+    let props = page.assert_inertia().component("Auth/Passkey").page().props.clone();
+    let action = props["action"]
+        .as_str()
+        .expect("an action")
+        .trim_start_matches(&app_url())
+        .to_owned();
+    assert_eq!(action, link, "the answer goes back to the signed link");
+    passkey.counter += 1;
+
+    app.post(&action)
+        .with_cookies_from(&page)
+        .json(passkey.get(&props["options"], UP | UV))
+        .await
+}
+
+/// A vereniging with a member without a role who signed up with a passkey, and that passkey.
+async fn signed_up_member(app: &Application, cast: &Cast, email: &str) -> laravel::Result<(User, Authenticator)> {
+    let queue = queue::fake();
+    as_user(app.post(USERS).form(invitation(email, None)), cast.id, &cast.pen)
+        .await
+        .assert_redirect_to(USERS);
+    let (response, passkey) = enrolled(app, &link(app, &queue, email).await).await;
+    response.assert_authenticated();
+    let member = user_by_email(cast.id, email).await?.expect("the member");
+    assert!(cast.id.scope(async || member.role().await).await?.is_none());
+
+    Ok((member, passkey))
+}
+
+// NOTE: the decision on #354: an account with a passkey accepts a role through the signed link
+// with a fresh sign-in of that passkey.
+#[laravel::test]
+async fn a_member_with_a_passkey_accepts_a_role_by_signing_in_afresh(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let (noor, mut passkey) = signed_up_member(&app, &cast, "noor@example.test").await?;
+    let queue = queue::fake();
+    as_user(
+        app.post(USERS).form(invitation("noor@example.test", Some("bestuur"))),
+        cast.id,
+        &cast.bestuurslid,
+    )
+    .await
+    .assert_redirect_to(USERS);
+    let link = link(&app, &queue, "noor@example.test").await;
+
+    accepted_with(&app, &link, &mut passkey)
+        .await
+        .assert_redirect_to("/home")
+        .assert_authenticated_as(&noor);
+    let role = cast.id.scope(async || noor.role().await).await?.expect("a role");
+    assert_eq!(role.kind, RoleKind::Bestuur);
+    cast.id
+        .scope(async || {
+            let record = AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::RoleGranted))
+                .filter(AuditRecord::subject_id.eq(role.id))
+                .first_or_fail()
+                .await?;
+            assert_eq!(record.actor_id, Some(cast.bestuurslid.id));
+
+            Ok(())
+        })
+        .await?;
+
+    // The link is used: it opens nothing again, and a second answer finds no sign-in to finish.
+    app.get(&link).await.assert_status(410);
+    app.post(&link).json(json!({})).await.assert_status(422).assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_account_an_expired_or_a_voided_link_accepts_nothing(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let (noor, mut noors) = signed_up_member(&app, &cast, "noor@example.test").await?;
+    let (_, mut stranger) = signed_up_member(&app, &cast, "sam@example.test").await?;
+    let queue = queue::fake();
+    let invite = async || {
+        as_user(
+            app.post(USERS).form(invitation("noor@example.test", Some("bestuur"))),
+            cast.id,
+            &cast.pen,
+        )
+        .await
+        .assert_redirect_to(USERS);
+    };
+    invite().await;
+    let first = link(&app, &queue, "noor@example.test").await;
+
+    // Another account's passkey gets the refusal of a wrong passkey, and nobody is signed in.
+    accepted_with(&app, &first, &mut stranger)
+        .await
+        .assert_status(422)
+        .assert_guest();
+    // An expired link is refused by its signature.
+    app.travel(25.hours());
+    app.get(&first).await.assert_forbidden();
+    app.travel_back();
+    // A later invitation voids the link.
+    invite().await;
+    let second = link(&app, &queue, "noor@example.test").await;
+    app.get(&first).await.assert_status(410);
+    let altered = second.replace("signature=", "signature=0");
+    app.post(&altered).json(json!({})).await.assert_forbidden();
+
+    assert!(cast.id.scope(async || noor.role().await).await?.is_none());
+    accepted_with(&app, &second, &mut noors)
+        .await
+        .assert_authenticated_as(&noor);
 
     Ok(())
 }

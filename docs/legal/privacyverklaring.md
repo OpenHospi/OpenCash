@@ -69,7 +69,7 @@ Wij verkopen je gegevens niet en gebruiken ze niet voor reclame. Deze bedrijven 
 
 | Bedrijf | Waarvoor | Waar |
 |---|---|---|
-| Hetzner Online GmbH, met Hetzner Finland Oy | servers, database, sleutels en back-ups | Duitsland en Finland |
+| Hetzner Online GmbH, met Hetzner Finland Oy | servers, database, sleutels en back-ups | Duitsland |
 | Google Cloud EMEA Limited (Google Workspace) | e-mail van OpenCash | Google kiest de plek, ook buiten de Europese Economische Ruimte (EER) |
 | Functional Software, Inc. (Sentry) | foutmeldingen en metingen, zonder persoonsgegevens (zie hierboven) | opslag in Frankfurt, Duitsland; Sentry is een Amerikaans bedrijf |
 
