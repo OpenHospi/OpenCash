@@ -74,6 +74,7 @@ pub struct Bookable {
     pub number: String,
     pub name: String,
     pub name_en: String,
+    pub rgs_code: String,
     pub kind: AccountKind,
     /// A kas or bank account, which Geld in and Geld uit book against.
     pub money: bool,
@@ -240,6 +241,7 @@ impl Account {
                     row.debit_credit.as_deref(),
                     row.rubriek_debit_credit.as_deref(),
                 ),
+                rgs_code: row.rgs_code,
                 id: row.id,
                 number: row.number,
                 name: row.name,

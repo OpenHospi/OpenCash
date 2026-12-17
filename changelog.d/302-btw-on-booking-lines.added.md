@@ -1,0 +1,1 @@
+- A btw-plichtige vereniging picks 21%, 9% or no btw on each line of Geld uit and Geld in; the amount includes the btw, and OpenCash books the btw, rounded to cents, on Te vorderen btw or Te betalen btw with its rubriek.

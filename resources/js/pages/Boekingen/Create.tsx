@@ -33,6 +33,7 @@ interface DraftLine {
     kostenplaats: number | null;
     subkostenplaats: number | null;
     cents: number | null;
+    btw?: 'hoog' | 'laag' | null;
     debit: number | null;
     credit: number | null;
 }
@@ -57,6 +58,8 @@ interface Props {
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen;
     today: string;
+    /** Whether the vereniging is btw-plichtig today, which shows the btw of each line. */
+    btw: boolean;
     /** The own concept the form goes on with. */
     concept: { id: number; form: Draft } | null;
     /** The entry being corrected, with its lines as a memoriaal. */
@@ -292,7 +295,10 @@ interface MoneyRow {
     kostenplaats: string;
     subkostenplaats?: string;
     cents: number | null;
+    btw: BtwCode;
 }
+
+type BtwCode = keyof Messages['newBooking']['btwCodes'];
 
 /** The number of the account an id names, for the account picker. */
 const numberOf = (accounts: Account[], id: number | null) =>
@@ -304,6 +310,7 @@ function Money({
     moneyAccounts,
     kostenplaatsen,
     subkostenplaatsen,
+    btw,
     today,
     start,
     errors,
@@ -314,6 +321,9 @@ function Money({
     const { money } = useFormat();
     const error = useError(errors);
     const id = useId();
+    const initialBtw: BtwCode = btw ? 'hoog' : 'geen';
+    const btwItems = (Object.keys(n.btwCodes) as BtwCode[]).map((code) => ({ value: code, label: n.btwCodes[code] }));
+    const amountLabel = btw ? n.amountIncl : t.common.amount;
     const categories = accounts.filter((account) => account.kind === (kind === 'in' ? 'baten' : 'lasten'));
     const first = kostenplaatsen[0]?.value ?? '';
     const [rows, setRows] = useState<MoneyRow[]>(() =>
@@ -324,8 +334,9 @@ function Money({
                   kostenplaats: field(line.kostenplaats) ?? first,
                   subkostenplaats: field(line.subkostenplaats),
                   cents: line.cents,
+                  btw: line.btw ?? 'geen',
               }))
-            : [{ key: 0, account: '', kostenplaats: first, cents: null }],
+            : [{ key: 0, account: '', kostenplaats: first, cents: null, btw: initialBtw }],
     );
     const next = useRef(rows.length);
     // NOTE: no specification governs this: our own design. The total only guides the form in whole
@@ -337,15 +348,25 @@ function Money({
         const key = next.current++;
         setRows((current) => [
             ...current,
-            { key, account: '', kostenplaats: current.at(-1)?.kostenplaats ?? first, cents: null },
+            {
+                key,
+                account: '',
+                kostenplaats: current.at(-1)?.kostenplaats ?? first,
+                cents: null,
+                btw: current.at(-1)?.btw ?? initialBtw,
+            },
         ]);
         requestAnimationFrame(() =>
             window.document.getElementById(`${id}-line-${key}`)?.querySelector('input')?.focus(),
         );
     };
     const columns = subkostenplaatsen
-        ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_9rem_2rem]'
-        : '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_9rem_2rem]';
+        ? btw
+            ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_6rem_9rem_2rem]'
+            : '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_9rem_2rem]'
+        : btw
+          ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_6rem_9rem_2rem]'
+          : '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_9rem_2rem]';
     const items = moneyAccounts.map((account) => ({ value: String(account.value), label: account.name }));
 
     return (
@@ -375,7 +396,8 @@ function Money({
                         { key: 'category', label: n.category },
                         { key: 'kostenplaats', label: t.common.kostenplaats },
                         ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
-                        { key: 'amount', label: t.common.amount, end: true },
+                        ...(btw ? [{ key: 'btw', label: n.btw }] : []),
+                        { key: 'amount', label: amountLabel, end: true },
                     ]}
                 />
                 {rows.map((row, index) => {
@@ -427,10 +449,32 @@ function Money({
                                     onNew={() => onNewSubkostenplaats(row.kostenplaats)}
                                 />
                             )}
+                            {btw && (
+                                <>
+                                    <SimpleSelect
+                                        id={`${id}-btw-${row.key}`}
+                                        label={n.btw}
+                                        labelClassName="@3xl:sr-only"
+                                        labelledBy={named('btw')}
+                                        items={btwItems}
+                                        defaultValue={row.btw}
+                                        error={error(path('btw'))}
+                                        onValue={(code) => {
+                                            const chosen = btwItems.find((item) => item.value === code);
+                                            if (chosen) update(row.key, { btw: chosen.value });
+                                        }}
+                                    />
+                                    <input
+                                        type="hidden"
+                                        name={`lines[${index}][btw]`}
+                                        value={row.btw === 'geen' ? '' : row.btw}
+                                    />
+                                </>
+                            )}
                             <AmountInput
                                 name={`lines[${index}][cents]`}
                                 defaultCents={row.cents ?? undefined}
-                                label={t.common.amount}
+                                label={amountLabel}
                                 labelClassName="@3xl:sr-only"
                                 labelledBy={named('amount')}
                                 error={

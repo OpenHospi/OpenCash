@@ -3,8 +3,8 @@
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, Boekjaar, Grant, JournalEntry, JournalLine, Kostenplaats,
-    KostenplaatsId, Length, NewEntry, NewLine, Role, Subkostenplaats, User, Vereniging, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Boekjaar, BtwPlicht, BtwStatus, Grant, JournalEntry, JournalLine,
+    Kostenplaats, KostenplaatsId, Length, NewEntry, NewLine, Role, Subkostenplaats, User, Vereniging, VerenigingId,
 };
 use laravel::model::update;
 use laravel::testing::prelude::*;
@@ -685,4 +685,162 @@ async fn search_results_come_a_page_at_a_time(app: Application) -> laravel::Resu
         .equals("entries.0.number", "2026-0001");
 
     Ok(())
+}
+
+/// The lines of the entry with `number`, as (account number, signed cents, btw code).
+async fn lines_of(number: i64) -> laravel::Result<Vec<(String, i64, Option<String>)>> {
+    check_now().await?;
+    let entry = JournalEntry::query()
+        .filter(JournalEntry::number.eq(number))
+        .first_or_fail()
+        .await?;
+    let mut lines = Vec::new();
+    for line in JournalLine::query()
+        .filter(JournalLine::journal_entry_id.eq(entry.id))
+        .order_by(JournalLine::id)
+        .get()
+        .await?
+    {
+        let account = Account::query()
+            .filter(Account::id.eq(line.account_id))
+            .first_or_fail()
+            .await?;
+        lines.push((account.number, line.amount, line.btw_code));
+    }
+
+    Ok(lines)
+}
+
+fn of(number: &str, cents: i64, code: Option<&str>) -> (String, i64, Option<String>) {
+    (number.to_owned(), cents, code.map(str::to_owned))
+}
+
+// NOTE: Wet OB 1968 art. 9 and 15, Uitvoeringsbesluit OB 1968 art. 5a: a line's amount includes the
+// btw of its tariff; OpenCash books the btw, rounded to cents, on Te vorderen btw (rubriek 5b) for
+// Geld uit and on Te betalen btw (1a, 1b) for Geld in.
+#[laravel::test]
+async fn a_btw_plichtige_vereniging_books_the_btw_of_each_line(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, kas, food, decor, contributie) = a
+        .scope(async || {
+            BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            Ok((
+                account("1100").await?,
+                account("1000").await?,
+                account("4010").await?,
+                account("4040").await?,
+                account("8000").await?,
+            ))
+        })
+        .await?;
+    app.get("/boekingen/nieuw")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("btw", true);
+
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(booking(
+            "uit",
+            json!({ "from": bank, "lines": [
+                { "account": food, "cents": "12100", "btw": "hoog" },
+                { "account": decor, "cents": "1000", "btw": "laag" },
+                { "account": decor, "cents": "500" },
+            ] }),
+        ))
+        .await
+        .assert_redirect_to("/boekingen");
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(booking(
+            "in",
+            json!({ "from": kas, "lines": [
+                { "account": contributie, "cents": "10900", "btw": "laag" },
+                { "account": contributie, "cents": "1000", "btw": "hoog" },
+            ] }),
+        ))
+        .await
+        .assert_redirect_to("/boekingen");
+
+    a.scope(async || {
+        assert_eq!(
+            lines_of(1).await?,
+            [
+                of("4010", 10_000, Some("5b")),
+                of("1610", 2_100, Some("5b")),
+                of("4040", 917, Some("5b")),
+                of("1610", 83, Some("5b")),
+                of("4040", 500, None),
+                of("1100", -13_600, None),
+            ]
+        );
+        assert_eq!(
+            lines_of(2).await?,
+            [
+                of("8000", -10_000, Some("1b")),
+                of("1600", -900, Some("1b")),
+                of("8000", -826, Some("1a")),
+                of("1600", -174, Some("1a")),
+                of("1000", 11_900, None),
+            ]
+        );
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn only_a_btw_plichtige_vereniging_books_btw_and_only_from_its_ingangsdatum(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, food) = a
+        .scope(async || Ok((account("1100").await?, account("4010").await?)))
+        .await?;
+    let with_btw = |date: &str| {
+        let mut body = booking(
+            "uit",
+            json!({ "from": bank, "lines": [{ "account": food, "cents": "12100", "btw": "hoog" }] }),
+        );
+        body["date"] = json!(date);
+        body
+    };
+    let refused = async |body: Value| {
+        app.post("/boekingen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(body)
+            .await
+            .assert_invalid(&["lines.0.btw"]);
+    };
+
+    refused(with_btw("2026-10-05")).await;
+    app.get("/boekingen/nieuw")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("btw", false);
+    a.scope(async || BtwStatus::set(&pen, date(2026, 10, 1), BtwPlicht::Kor).await)
+        .await?;
+    refused(with_btw("2026-10-05")).await;
+    a.scope(async || BtwStatus::set(&pen, date(2026, 10, 1), BtwPlicht::BtwPlichtig).await)
+        .await?;
+    refused(with_btw("2026-09-30")).await;
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(with_btw("2026-10-01"))
+        .await
+        .assert_redirect_to("/boekingen");
+
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 1);
+        Ok(())
+    })
+    .await
 }

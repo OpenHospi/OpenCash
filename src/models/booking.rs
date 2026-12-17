@@ -10,9 +10,10 @@ use opencash_money::{Amount, Balance, Side, Signed};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, ConceptId, Kostenplaats, KostenplaatsId,
-    NewEntry, NewLine, PostingError, Subkostenplaats, SubkostenplaatsId, Vereniging, VerenigingId,
+    Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, BtwStatus, ConceptId, Kostenplaats,
+    KostenplaatsId, NewEntry, NewLine, PostingError, Subkostenplaats, SubkostenplaatsId, Vereniging, VerenigingId,
 };
+use crate::rules::{BtwForm, BtwTarief, BtwTariefKind};
 
 /// The four ways the booking form starts an entry (docs/ARCHITECTURE.md 4.12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -69,6 +70,8 @@ pub struct BookingLine {
     pub debit: Option<i64>,
     #[validate(min_value(0).message("amount"))]
     pub credit: Option<i64>,
+    /// The tariff the amount includes, on a line of Geld in or Geld uit.
+    pub btw: Option<BtwTariefKind>,
 }
 
 /// A booking form as its author saves it for later: any field may still be empty.
@@ -103,6 +106,7 @@ pub struct DraftLine {
     pub debit: Option<i64>,
     #[validate(min_value(0).message("amount"))]
     pub credit: Option<i64>,
+    pub btw: Option<BtwTariefKind>,
 }
 
 /// The accounts, kostenplaatsen and subkostenplaatsen a line may name.
@@ -111,6 +115,8 @@ struct Choices {
     kostenplaatsen: HashSet<KostenplaatsId>,
     /// The active subkostenplaatsen with their kostenplaats; empty while the layer is off.
     subkostenplaatsen: HashMap<SubkostenplaatsId, KostenplaatsId>,
+    /// Whether the vereniging is btw-plichtig on the booking's date.
+    btw_plichtig: bool,
 }
 
 impl Booking {
@@ -169,9 +175,37 @@ impl Booking {
             let Some(amount) = line.cents.and_then(|cents| Amount::new(cents).ok()) else {
                 invalid!(format!("lines.{index}.cents") => "required");
             };
-            let booking = Signed::new(side, amount);
+            let Some(tarief) = line.btw else {
+                let booking = Signed::new(side, amount);
+                balance = balance.checked_post(booking).map_err(PostingError::from)?;
+                lines.push(choices.line(index, line, booking)?);
+                continue;
+            };
+            let (rubriek, btw_account) = choices.btw(index, self.kind, tarief, self.date)?;
+            let btw = BtwTarief::on(tarief, self.date)
+                .or_abort(500)?
+                .btw_in(amount)
+                .map_err(PostingError::from)?;
+            let net = Amount::try_from(amount.cents().checked_sub(btw.cents()).map_err(PostingError::from)?)
+                .ok()
+                .or_abort(500)?;
+            let booking = Signed::new(side, net);
             balance = balance.checked_post(booking).map_err(PostingError::from)?;
-            lines.push(choices.line(index, line, booking)?);
+            let mut category = choices.line(index, line, booking)?;
+            category.btw_code = Some(rubriek.to_owned());
+            lines.push(category);
+            if btw.get() > 0 {
+                let booking = Signed::new(side, btw);
+                balance = balance.checked_post(booking).map_err(PostingError::from)?;
+                lines.push(NewLine {
+                    account: btw_account,
+                    booking,
+                    kostenplaats: None,
+                    subkostenplaats: None,
+                    btw_code: Some(rubriek.to_owned()),
+                    rgs_mutatie: None,
+                });
+            }
         }
         let Some(other) = balance.side().map(Side::opposite) else {
             invalid!(lines => "required");
@@ -267,7 +301,46 @@ impl Choices {
             accounts,
             kostenplaatsen,
             subkostenplaatsen,
+            btw_plichtig: BtwStatus::plichtig_on(vereniging, on).await?,
         })
+    }
+
+    /// Finds the rubriek of a line with btw and the account its btw goes to: Te vorderen btw
+    /// (rubriek 5b) for Geld uit, Te betalen btw (1a or 1b by tariff) for Geld in.
+    // NOTE: Wet OB 1968 art. 15 (voorbelasting, rubriek 5b) and art. 9 (the tariffs of rubrieken 1a
+    // and 1b); the rubrieken come from the ODB form of the booking's date.
+    fn btw(
+        &self,
+        index: usize,
+        kind: BookingKind,
+        tarief: BtwTariefKind,
+        date: Date,
+    ) -> laravel::Result<(&'static str, AccountId)> {
+        let field = format!("lines.{index}.btw");
+        if !self.btw_plichtig || BtwTarief::on(tarief, date).is_none() {
+            invalid!(field.clone() => "btw");
+        }
+        let (code, rgs) = match (kind, tarief) {
+            (BookingKind::Uit, _) => ("5b", "BSchBepBoo"),
+            (_, BtwTariefKind::Hoog) => ("1a", "BSchBepBtw"),
+            (_, BtwTariefKind::Laag) => ("1b", "BSchBepBtw"),
+        };
+        let Some(rubriek) = BtwForm::on(date).and_then(|form| form.rubrieken().find(|rubriek| rubriek.code == code))
+        else {
+            invalid!(field.clone() => "btw");
+        };
+        // The accounts come by number, so the first one on the RGS code takes the btw.
+        let mut accounts: Vec<&Bookable> = self
+            .accounts
+            .values()
+            .filter(|account| account.rgs_code == rgs)
+            .collect();
+        accounts.sort_by(|a, b| a.number.cmp(&b.number));
+        let Some(account) = accounts.first() else {
+            invalid!(field.clone() => "btwAccount");
+        };
+
+        Ok((rubriek.code, account.id))
     }
 
     /// Finds the enabled kas or bank account the form names under `field`.
