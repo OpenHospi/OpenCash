@@ -8,6 +8,7 @@ mod audit;
 mod boekjaren;
 mod bookings;
 mod btw_rubrieken;
+mod btw_tarieven;
 mod concepts;
 mod corrections;
 mod database;

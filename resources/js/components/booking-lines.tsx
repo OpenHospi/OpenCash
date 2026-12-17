@@ -26,7 +26,8 @@ export function SimpleSelect({
     label: string;
     items: { value: string; label: string }[];
     defaultValue?: string;
-    name: string;
+    /** The form field it submits; without it the caller submits the value itself. */
+    name?: string;
     onValue?: (value: string) => void;
     labelClassName?: string;
     labelledBy?: string;

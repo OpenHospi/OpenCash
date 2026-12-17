@@ -60,6 +60,7 @@ pub async fn create(
                 cents: None,
                 debit: (cents.get() > 0).then_some(cents.get()),
                 credit: (cents.get() < 0).then(|| cents.magnitude().get()),
+                btw: None,
             })
         })
         .collect::<laravel::Result<Vec<_>>>()?;

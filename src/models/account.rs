@@ -46,6 +46,7 @@ pub struct Bookable {
     pub number: String,
     pub name: String,
     pub name_en: String,
+    pub rgs_code: String,
     pub kind: AccountKind,
     /// A kas or bank account, which Geld in and Geld uit book against.
     pub money: bool,
@@ -181,7 +182,7 @@ impl Account {
     // vermogen and the rest are schulden. BLimKas and BLimBan are the kas and bank accounts.
     pub async fn bookable(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
         db::query!(
-            "SELECT a.id, a.number, a.name, a.name_en, a.kostenplaats_id,
+            "SELECT a.id, a.number, a.name, a.name_en, a.rgs_code, a.kostenplaats_id,
                     CASE WHEN a.rgs_code LIKE 'W%' THEN
                              CASE WHEN r.debit_credit = 'C' THEN 'baten' ELSE 'lasten' END
                          WHEN r.debit_credit = 'D' THEN 'bezitting'

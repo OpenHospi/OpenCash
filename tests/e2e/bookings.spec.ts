@@ -151,3 +151,37 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await expect(page.getByRole('link', { name: '2026-0003' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Corrigeren' })).toHaveCount(0);
 });
+
+test('a btw-plichtige vereniging books Geld uit with the btw on its own line', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Btw en vpb' }).click();
+    await page.getByRole('button', { name: 'Ingangsdatum' }).click();
+    await page.getByRole('grid').getByRole('button').first().click();
+    await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
+    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await expect(page.getByRole('cell', { name: 'Btw-plichtig' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page
+        .getByRole('combobox', { name: /Categorie/ })
+        .first()
+        .fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    await page
+        .getByRole('textbox', { name: /Bedrag incl. btw/ })
+        .first()
+        .fill('121');
+    await page.getByLabel('Omschrijving').fill('Taart');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'nieuwe-boeking-btw');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+
+    await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first().click();
+    await expect(page.getByRole('rowheader', { name: /1610/ })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '€ 21,00' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '€ 100,00' })).toBeVisible();
+});

@@ -13,8 +13,9 @@ use serde_json::{Value, json};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Account, AccountId, Boekjaar, BoekjaarId, Booking, Concept, ConceptId, JournalEntry, JournalEntryId, JournalLine,
-    Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId,
+    Account, AccountId, Boekjaar, BoekjaarId, Booking, BtwStatus, Concept, ConceptId, JournalEntry, JournalEntryId,
+    JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
+    VerenigingId,
 };
 
 const PER_PAGE: u64 = 25;
@@ -257,6 +258,7 @@ pub async fn form(user: &User, request: &Request, concept: Value, correction: Va
             moneyAccounts => money,
             kostenplaatsen => kostenplaatsen(vereniging).await?,
             subkostenplaatsen => subkostenplaatsen(vereniging).await?,
+            btw => BtwStatus::plichtig_on(vereniging, today).await?,
             today,
             concept,
             correction,
