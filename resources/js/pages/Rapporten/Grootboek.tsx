@@ -5,7 +5,6 @@ import { AccountLink, type AccountKind } from '@/components/account-link';
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
-import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 
@@ -37,38 +36,36 @@ export default function Grootboek({ boekjaren, groups }: Props) {
         >
             {groups.length === 0 && <p className="text-muted-foreground">{t.rapporten.empty}</p>}
             {groups.map((group) => (
-                <Card key={group.kind}>
-                    <CardContent>
-                        <Table>
-                            <TableCaption className="sr-only">
-                                {t.rapporten.caption(t.kinds[group.kind], year)}
-                            </TableCaption>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{t.kinds[group.kind]}</TableHead>
-                                    <TableHead className="text-right">{t.rekening.end}</TableHead>
+                <div key={group.kind} className="overflow-hidden rounded-lg border">
+                    <Table>
+                        <TableCaption className="sr-only">
+                            {t.rapporten.caption(t.kinds[group.kind], year)}
+                        </TableCaption>
+                        <TableHeader className="bg-muted">
+                            <TableRow>
+                                <TableHead>{t.kinds[group.kind]}</TableHead>
+                                <TableHead className="text-right">{t.rekening.end}</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {group.lines.map((line) => (
+                                <TableRow key={line.id}>
+                                    <TableHead
+                                        scope="row"
+                                        className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                    >
+                                        <AccountLink
+                                            number={line.number}
+                                            name={line.name}
+                                            href={`/rapporten/grootboek/${line.id}?boekjaar=${boekjaren.shown}`}
+                                        />
+                                    </TableHead>
+                                    <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
                                 </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {group.lines.map((line) => (
-                                    <TableRow key={line.id}>
-                                        <TableHead
-                                            scope="row"
-                                            className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
-                                        >
-                                            <AccountLink
-                                                number={line.number}
-                                                name={line.name}
-                                                href={`/rapporten/grootboek/${line.id}?boekjaar=${boekjaren.shown}`}
-                                            />
-                                        </TableHead>
-                                        <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
             ))}
         </Page>
     );

@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::beginbalans::{self, Beginbalans};
-use crate::models::{BoekjaarState, JournalEntry, LedgerPolicy, User};
+use crate::models::{BoekjaarState, Document, JournalEntry, LedgerPolicy, User};
 
 /// Shows the beginbalans: the form while the first boekjaar has none, its saldi once posted.
 pub async fn show(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
@@ -21,6 +21,14 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
     let boekjaar = beginbalans::first_boekjaar(user.vereniging_id).await?;
     let entry = beginbalans::opening_entry(&boekjaar).await?;
     let english = matches!(Locale::of(&request), Locale::En);
+    let mut documents = Vec::new();
+    if let Some(entry) = &entry {
+        for document in Document::of_entry(entry).await? {
+            documents
+                .push(json!({ "id": document.id, "name": document.decrypt_name().await?, "pages": document.pages }));
+        }
+    }
+    let can_add_document = entry.is_some() && user.can(LedgerPolicy::configure, ()).await?;
     let can_enter =
         entry.is_none() && boekjaar.state == BoekjaarState::Open && user.can(LedgerPolicy::configure, ()).await?;
     let saldi: Vec<Value> = if entry.is_none() && !can_enter {
@@ -49,6 +57,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
             boekjaar => json!({ "id": boekjaar.id, "label": boekjaar.label(), "date": boekjaar.starts_on }),
             entry => entry.map(|entry: JournalEntry| json!({ "id": entry.id, "number": boekjaar.entry_number(entry.number) })),
             canEnter => can_enter,
+            canAddDocument => can_add_document,
+            documents,
             saldi,
         },
     ))

@@ -41,7 +41,11 @@ test('the overview shows the figures, the commissies and the last entries the se
 
     await page.getByRole('link', { name: 'Overzicht' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Saldo bank en kas openen' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Boekjaar' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Saldo bank en kas openen' })).toHaveAttribute(
+        'href',
+        /\/rapporten\/grootboek\?boekjaar=\d+$/,
+    );
     await expect(page.getByRole('link', { name: 'Te ontvangen openen' })).toBeVisible();
     await expect(page.getByText('-€ 34,95').first()).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Commissies' })).toBeVisible();

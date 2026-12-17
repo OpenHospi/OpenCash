@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, Link } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, ScaleIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, FileTextIcon, ScaleIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { type AccountKind, AccountLink, KindBadge } from '@/components/account-link';
+import { AddDocument } from '@/components/add-document';
 import { AmountInput } from '@/components/AmountInput';
+import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import {
     Table,
@@ -40,6 +43,10 @@ interface Props {
     entry: { id: number; number: string } | null;
     /** The penningmeester may enter the beginbalans: none is posted and the boekjaar is open. */
     canEnter: boolean;
+    /** The penningmeester may add the source document, such as the signed balans of the year before. */
+    canAddDocument: boolean;
+    /** The documents of the opening entry. */
+    documents: DocumentFile[];
     saldi: Saldo[];
 }
 
@@ -59,7 +66,7 @@ function totals(saldi: Saldo[], cents: (saldo: Saldo) => number) {
 }
 
 /** Takes one start saldo per balans account of the first boekjaar, posted as one opening entry. */
-export default function Show({ boekjaar, entry, canEnter, saldi }: Props) {
+export default function Show({ boekjaar, entry, canEnter, canAddDocument, documents, saldi }: Props) {
     const t = useMessages();
     const b = t.beginbalans;
     const { money, date } = useFormat();
@@ -207,6 +214,28 @@ export default function Show({ boekjaar, entry, canEnter, saldi }: Props) {
                         );
                     }}
                 </Form>
+            )}
+            {entry && (
+                <Card className="max-w-4xl">
+                    <CardHeader className="flex flex-row items-center justify-between gap-2">
+                        <CardTitle>{t.boeking.document}</CardTitle>
+                        {canAddDocument && <AddDocument entry={entry.id} />}
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-6">
+                        {documents.length === 0 ? (
+                            <Empty>
+                                <EmptyHeader>
+                                    <EmptyMedia variant="icon">
+                                        <FileTextIcon />
+                                    </EmptyMedia>
+                                    <EmptyTitle>{t.boekingen.noDocument}</EmptyTitle>
+                                </EmptyHeader>
+                            </Empty>
+                        ) : (
+                            documents.map((document) => <DocumentPreview key={document.id} document={document} />)
+                        )}
+                    </CardContent>
+                </Card>
             )}
         </Page>
     );

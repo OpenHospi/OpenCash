@@ -121,8 +121,12 @@ async fn kascommissie(pen: &User, vereniging: VerenigingId) -> laravel::Result<U
 }
 
 async fn home(app: &Application, vereniging: VerenigingId, user: &User) -> TestResponse {
+    home_at(app, vereniging, user, "/home").await
+}
+
+async fn home_at(app: &Application, vereniging: VerenigingId, user: &User, uri: &str) -> TestResponse {
     let now = laravel::now().timestamp();
-    app.get("/home")
+    app.get(uri)
         .acting_as(user)
         .with_session(json!({ "signed_in": SignedIn { vereniging, at: now, seen: now } }))
         .await
@@ -143,8 +147,12 @@ async fn the_overview_shows_the_hand_computed_figures_of_the_boekjaar(app: Appli
     let borrel = books(&pen, a).await?;
     let year = a.scope(async || Boekjaar::query().first_or_fail().await).await?.id;
 
-    let shown = ledger(&home(&app, a, &pen).await);
-    assert_eq!(shown["boekjaar"], json!("2026-2027"));
+    let response = home(&app, a, &pen).await;
+    let shown = ledger(&response);
+    assert_eq!(
+        response.assert_inertia().prop("boekjaren"),
+        Some(&json!({ "list": [{ "id": year, "label": "2026-2027" }], "shown": year }))
+    );
     assert_eq!(shown["canBook"], json!(true));
     // Bank 100000 + 50000 - 12000 and kas 5000; contributie 55000 less lasten 12000.
     assert_eq!(
@@ -234,7 +242,9 @@ async fn the_read_roles_read_without_actions_and_a_member_without_a_role_reads_n
         assert_eq!(shown["figures"], own["figures"]);
         assert_eq!(shown["entries"], own["entries"]);
     }
-    assert_eq!(ledger(&home(&app, a, &lid).await), Value::Null);
+    let nothing = home(&app, a, &lid).await;
+    assert_eq!(ledger(&nothing), Value::Null);
+    assert_eq!(nothing.assert_inertia().prop("boekjaren"), Some(&Value::Null));
 
     Ok(())
 }
@@ -309,7 +319,10 @@ async fn the_kascommissie_reads_the_saldibalans_beside_the_boekjaar_before_and_t
         "no figures, no Te doen, no action"
     );
     let view = page.prop("kascommissie").cloned().unwrap_or(Value::Null);
-    assert_eq!(view["boekjaar"], json!("2027-2028"));
+    assert_eq!(
+        page.prop("boekjaren").map(|boekjaren| &boekjaren["shown"]),
+        Some(&json!(second))
+    );
     assert_eq!(view["previous"], json!("2026-2027"));
     let bank = view["rows"]
         .as_array()
@@ -388,6 +401,56 @@ async fn only_the_kascommissie_gets_its_view(app: Application) -> laravel::Resul
         .unwrap_or(Value::Null);
     assert_eq!(view["rows"], json!([]), "nothing of vereniging A");
     assert_eq!(view["contributie"]["cents"], json!(0));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_overview_follows_the_chosen_boekjaar_of_its_own_vereniging(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    let (first, second) = a
+        .scope(async || {
+            let first = Boekjaar::query().first_or_fail().await?.id;
+            Ok((first, Boekjaar::open_next(&pen, Length::TwelveMonths).await?.id))
+        })
+        .await?;
+    let (d, c) = (Side::Debit, Side::Credit);
+    post(
+        &pen,
+        a,
+        date(2027, 9, 10),
+        vec![("1100", d, 20_000), ("8000", c, 20_000)],
+    )
+    .await?;
+    app.travel_to(date(2027, 10, 15).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+
+    let today = home(&app, a, &pen).await;
+    assert_eq!(
+        today
+            .assert_inertia()
+            .prop("boekjaren")
+            .map(|boekjaren| &boekjaren["shown"]),
+        Some(&json!(second))
+    );
+    assert_eq!(ledger(&today)["figures"]["result"], json!(20_000));
+
+    let chosen = home_at(&app, a, &pen, &format!("/home?boekjaar={first}")).await;
+    assert_eq!(
+        chosen
+            .assert_inertia()
+            .prop("boekjaren")
+            .map(|boekjaren| &boekjaren["shown"]),
+        Some(&json!(first))
+    );
+    let shown = ledger(&chosen);
+    assert_eq!(shown["figures"]["result"], json!(43_000));
+    assert_eq!(shown["entries"].as_array().map(Vec::len), Some(4));
+
+    let (b, other) = vereniging(&app, "B").await?;
+    home_at(&app, b, &other, &format!("/home?boekjaar={first}"))
+        .await
+        .assert_not_found();
 
     Ok(())
 }
