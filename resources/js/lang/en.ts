@@ -68,7 +68,7 @@ const en: Messages = {
         inviteKind: 'Choose board, kascommissie, treasurer-elect or no role.',
         emailTaken: 'This e-mail address belongs to someone in the vereniging already.',
         bestuurslid: 'A board member cannot be in the kascommissie.',
-        enrolled: 'They have a passkey already and sign in themselves.',
+        accepted: 'They accepted the invitation already.',
         tooManyInvitations: 'You sent many invitations. Try again later.',
         ingangsdatum: 'Choose a start date.',
         btwStatus: 'Choose liable for btw, KOR or not liable for btw.',

@@ -15,8 +15,8 @@ use serde::Serialize;
 
 use crate::http::handlers::home;
 use crate::models::{
-    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, Passkey, Person, Role, RoleKind,
-    RolePolicy, User, UserId,
+    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, Person, Role, RoleKind, RolePolicy,
+    User, UserId,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -32,7 +32,7 @@ struct Row {
     appointed_on: Option<Date>,
     /// Who proposed the user as penningmeester, waiting for a second bestuurslid.
     proposed_by: Option<UserId>,
-    /// Whether the user has no passkey yet, so the invitation is still open.
+    /// Whether the user's latest invitation waits for a passkey to accept it.
     invited: bool,
     /// Whether the signed-in user may send the open invitation again.
     resend: bool,
@@ -68,13 +68,6 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .filter(User::vereniging_id.eq(user.vereniging_id))
         .get()
         .await?;
-    let enrolled: Vec<UserId> = Passkey::query()
-        .filter(Passkey::vereniging_id.eq(user.vereniging_id))
-        .get()
-        .await?
-        .into_iter()
-        .map(|passkey| passkey.user_id)
-        .collect();
     // Later invitations overwrite earlier ones, so each user keeps the latest.
     let offers: HashMap<UserId, Invitation> = Invitation::query()
         .filter(Invitation::vereniging_id.eq(user.vereniging_id))
@@ -88,9 +81,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     for member in &users {
         let person = member.person().await?;
         let role = roles.remove(&member.id);
-        let invited = !enrolled.contains(&member.id);
-        // Until the first passkey accepts it, an invitation's role shows as the user's.
-        let offer = offers.get(&member.id).filter(|_| invited && role.is_none());
+        let open = offers.get(&member.id).filter(|offer| offer.accepted_at.is_none());
+        let invited = open.is_some();
+        // Until a passkey accepts it, an invitation's role shows as the user's.
+        let offer = open.filter(|_| role.is_none());
         let kind = role
             .as_ref()
             .map(|role| role.kind)
@@ -190,7 +184,6 @@ pub async fn store(
         Err(error) => match error.downcast_ref::<InvitationError>() {
             Some(InvitationError::Bestuurslid) => invalid!(email => "bestuurslid"),
             Some(InvitationError::Taken) => invalid!(email => "emailTaken"),
-            Some(InvitationError::Enrolled) => invalid!(email => "enrolled"),
             _ if error.downcast_ref::<TooManyAttempts>().is_some() => invalid!(email => "tooManyInvitations"),
             _ => Err(error),
         },
