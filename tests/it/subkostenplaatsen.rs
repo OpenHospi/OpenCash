@@ -412,13 +412,13 @@ async fn the_settings_list_the_subkostenplaatsen_per_role(app: Application) -> l
         })
         .await?;
 
-    app.get("/instellingen/kostenplaatsen")
+    app.get("/settings/kostenplaatsen")
         .acting_as(&pen)
         .with_session(session(a))
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Instellingen/Kostenplaatsen")
+        .component("Settings/Kostenplaatsen")
         .has_count("kostenplaatsen", 2)
         .equals("kostenplaatsen.1.name", "Borrel")
         .equals("subkostenplaatsen.on", true)
@@ -428,7 +428,7 @@ async fn the_settings_list_the_subkostenplaatsen_per_role(app: Application) -> l
         .equals("subkostenplaatsen.list.0.used", false)
         .equals("canBook", true)
         .equals("canConfigure", true);
-    app.get("/instellingen/kostenplaatsen")
+    app.get("/settings/kostenplaatsen")
         .acting_as(&kas)
         .with_session(session(a))
         .await
@@ -436,7 +436,7 @@ async fn the_settings_list_the_subkostenplaatsen_per_role(app: Application) -> l
         .assert_inertia()
         .equals("canBook", false)
         .equals("canConfigure", false);
-    app.get("/instellingen/kostenplaatsen")
+    app.get("/settings/kostenplaatsen")
         .acting_as(&nobody)
         .with_session(session(a))
         .await
@@ -463,13 +463,13 @@ async fn the_forms_add_change_and_remove_a_subkostenplaats(app: Application) -> 
         .await?;
     let borrel_field = borrel.to_string();
 
-    app.put("/instellingen/subkostenplaatsen")
+    app.put("/settings/subkostenplaatsen")
         .acting_as(&bestuurslid)
         .with_session(session(a))
         .json(json!({ "on": true }))
         .await
         .assert_forbidden();
-    app.put("/instellingen/subkostenplaatsen")
+    app.put("/settings/subkostenplaatsen")
         .acting_as(&pen)
         .with_session(session(a))
         .json(json!({ "on": true }))

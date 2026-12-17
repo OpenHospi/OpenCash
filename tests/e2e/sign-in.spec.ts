@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, screenshot } from './invite';
+import { authenticator, invite, screenshot } from './session';
 
 /**
  * Records the mediation of every passkey request the page makes, and `<mediation> refused` when one

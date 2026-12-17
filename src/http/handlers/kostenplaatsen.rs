@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The kostenplaatsen of the vereniging with their subkostenplaatsen, under Instellingen.
+//! The settings section Kostenplaatsen, with the subkostenplaatsen.
 
 use std::collections::HashSet;
 
@@ -11,8 +11,8 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::shell;
-use crate::models::{Kostenplaats, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging};
+use crate::http::handlers::home;
+use crate::models::{Kostenplaats, LedgerPolicy, RolePolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging};
 
 /// Lists the kostenplaatsen and, while the layer is on, their subkostenplaatsen.
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -70,9 +70,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     list.sort_by_key(|(place, number, _)| (*place, *number));
 
     Ok(inertia::render(
-        "Instellingen/Kostenplaatsen",
+        "Settings/Kostenplaatsen",
         props! {
-            shell => shell::of(&user).await?,
+            shell => home::shell(&user).await?,
+            canViewUsers => user.can(RolePolicy::view, ()).await?,
             kostenplaatsen,
             subkostenplaatsen => json!({
                 "on": Vereniging::subkostenplaatsen(vereniging).await?,

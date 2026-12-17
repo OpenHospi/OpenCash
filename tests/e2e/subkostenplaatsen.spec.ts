@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { screenshot, signInAsPenningmeester } from './invite';
+import { screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester turns subkostenplaatsen on and adds, renames and deactivates one', async ({
     page,
@@ -13,6 +13,7 @@ test('the penningmeester turns subkostenplaatsen on and adds, renames and deacti
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Kostenplaatsen' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Kostenplaatsen' })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: /Algemeen/ })).toBeVisible();
     await expectNoAxeViolations(page);

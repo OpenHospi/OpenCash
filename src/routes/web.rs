@@ -7,8 +7,9 @@ use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    home, invitations, kostenplaatsen, language, passkey_sign_in, passkeys, recovery_codes, sessions, sign_in,
-    subkostenplaatsen, subkostenplaatsen_layer, vereniging_sign_in, welcome,
+    booking_rights, home, invitations, kostenplaatsen, language, passkey_sign_in, passkeys, penningmeester_proposals,
+    penningmeesters, recovery_codes, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer, users,
+    vereniging_sign_in, welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -35,8 +36,17 @@ pub fn routes(route: &mut Router) {
         route.get("/recovery-codes", recovery_codes::show);
         route.delete("/sign-in", sign_in::destroy);
         route.delete("/sessions", sessions::destroy);
-        route.get("/instellingen/kostenplaatsen", kostenplaatsen::index);
-        route.put("/instellingen/subkostenplaatsen", subkostenplaatsen_layer::update);
+        route.get("/settings/users", users::index);
+        route.put("/settings/users/{user}/role", roles::update);
+        route.delete("/settings/users/{user}/role", roles::destroy);
+        route.put("/settings/users/{user}/booking-right", booking_rights::update);
+        route.post(
+            "/settings/users/{user}/penningmeester-proposal",
+            penningmeester_proposals::store,
+        );
+        route.post("/settings/users/{user}/penningmeester", penningmeesters::store);
+        route.get("/settings/kostenplaatsen", kostenplaatsen::index);
+        route.put("/settings/subkostenplaatsen", subkostenplaatsen_layer::update);
         route.post("/subkostenplaatsen", subkostenplaatsen::store);
         route.patch("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::update);
         route.delete("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::destroy);

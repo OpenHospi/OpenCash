@@ -65,7 +65,6 @@ pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>
             boekjaren => BOEKJAREN,
             search => list.zoek,
             "hideCorrected" => list.verberg == 1,
-            concepts => if empty { 0 } else { 2 },
             entries,
             page => json!({ "current": 1, "last": if empty { 1 } else { 3 }, "total": if empty { 0 } else { 25 } }),
         },
@@ -246,7 +245,6 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
             btw => query.btw != "nee",
             today => "2026-10-05",
             lines => lines_money,
-            "openBoekjaar" => json!({ "from": "2026-09-01", "to": "2027-08-31" }),
             memoriaal => json!({ "date": date, "description": description, "lines": lines }),
             correction,
             concept,
@@ -421,7 +419,6 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
         props! {
             shell => shell(&variant),
             account,
-            boekjaar => "2026-2027",
             begin => json!({ "date": "2026-09-01", "saldo": begin }),
             end => json!({ "date": "2026-10-03", "saldo": saldo }),
             lines,

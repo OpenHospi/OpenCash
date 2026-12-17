@@ -3,8 +3,10 @@
 
 use laravel::auth::{Authorizable, policy};
 use laravel::db::Builder;
+use laravel::errors::Status;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -33,8 +35,12 @@ pub struct Role {
     pub appointed_on: Option<Date>,
     #[default]
     pub may_book: bool,
-    /// The bestuurslid who proposed this bestuurslid as penningmeester.
+    /// The bestuurslid who proposed this bestuurslid or aspirant-penningmeester as penningmeester.
     pub proposed_by: Option<UserId>,
+    /// When the role was revoked or changed; an ended role is kept and never changes.
+    pub ended_at: Option<Timestamp>,
+    /// The role of the same user this one changed.
+    pub replaces: Option<i64>,
 }
 
 /// A role one person can give another. A penningmeester takes two: see
@@ -46,7 +52,20 @@ pub enum Grant {
     AspirantPenningmeester,
 }
 
+/// Why a role cannot change.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum RoleError {
+    #[error("the vereniging keeps at least one penningmeester")]
+    #[status(422)]
+    LastPenningmeester,
+}
+
 impl Role {
+    /// The roles in force, without the revoked and changed ones.
+    pub fn current() -> Builder<Self> {
+        Self::query().filter(Role::ended_at.is_null())
+    }
+
     /// Gives a user a role.
     ///
     /// # Errors
@@ -55,22 +74,41 @@ impl Role {
     /// already has a role in the vereniging.
     pub async fn grant(actor: &User, user: UserId, grant: Grant) -> laravel::Result<Self> {
         actor.authorize(RolePolicy::grant, ()).await?;
-        let (kind, appointed_on) = match grant {
-            Grant::Bestuur => (RoleKind::Bestuur, None),
-            Grant::Kascommissie { appointed_on } => (RoleKind::Kascommissie, Some(appointed_on)),
-            Grant::AspirantPenningmeester => (RoleKind::AspirantPenningmeester, None),
-        };
-
-        let role = create!(Role {
-            vereniging_id: actor.vereniging_id,
-            user_id: user,
-            kind,
-            appointed_on,
-        })
-        .await?;
+        let role = Self::create_for(actor, user, grant, None).await?;
         AuditRecord::write(Some(actor.id), AuditAction::RoleGranted, role.id, None).await?;
 
         Ok(role)
+    }
+
+    /// Changes the role of a user into another one, which a penningmeester never is: that takes
+    /// [`Role::propose_penningmeester`] and a second bestuurslid. The old role stays as a
+    /// tombstone that the new one replaces.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` when the user has no role,
+    /// and [`RoleError::LastPenningmeester`] when it would leave the vereniging without one.
+    pub async fn change(actor: &User, user: UserId, grant: Grant) -> laravel::Result<Self> {
+        actor.authorize(RolePolicy::change, ()).await?;
+        let old = Self::end(actor, user).await?;
+        let role = Self::create_for(actor, user, grant, Some(old.id)).await?;
+        AuditRecord::write(Some(actor.id), AuditAction::RoleChanged, role.id, None).await?;
+
+        Ok(role)
+    }
+
+    /// Revokes the role of a user, who stays a member without one. The role stays as a
+    /// tombstone.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` when the user has no role,
+    /// and [`RoleError::LastPenningmeester`] when it would leave the vereniging without one.
+    pub async fn revoke(actor: &User, user: UserId) -> laravel::Result<()> {
+        actor.authorize(RolePolicy::change, ()).await?;
+        let role = Self::end(actor, user).await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::RoleRevoked, role.id, None).await
     }
 
     /// Decides whether a bestuurslid may book.
@@ -80,7 +118,7 @@ impl Role {
     /// Returns a `403` when `actor` may not book, and a `404` when the user is no bestuurslid.
     pub async fn set_may_book(actor: &User, user: UserId, may_book: bool) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::book, ()).await?;
-        let mut role = Self::bestuurslid(actor, user, Self::query()).await?;
+        let mut role = Self::locked(actor, user, Self::current().filter(Role::kind.eq(RoleKind::Bestuur))).await?;
         update!(role { may_book }).await?;
         let action = if may_book {
             AuditAction::BookingAllowed
@@ -91,56 +129,125 @@ impl Role {
         AuditRecord::write(Some(actor.id), action, role.id, None).await
     }
 
-    /// Proposes a bestuurslid as penningmeester, which another bestuurslid then confirms.
+    /// Proposes a bestuurslid or an aspirant-penningmeester as penningmeester, which another
+    /// bestuurslid then confirms.
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` is not in the bestuur, and a `404` when the user is not.
+    /// Returns a `403` when `actor` is not in the bestuur, and a `404` when the user is neither.
     pub async fn propose_penningmeester(actor: &User, user: UserId) -> laravel::Result<()> {
         actor.authorize(RolePolicy::grant, ()).await?;
-        let mut role = Self::bestuurslid(actor, user, Self::query()).await?;
+        let mut role = Self::locked(actor, user, Self::candidates()).await?;
         update!(role { proposed_by: actor.id }).await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::PenningmeesterProposed, role.id, None).await
     }
 
-    /// Makes a proposed bestuurslid penningmeester, who may then book.
+    /// Makes a proposed bestuurslid or aspirant-penningmeester penningmeester, who may then book.
+    /// The old role stays as a tombstone that the new one replaces.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not in the bestuur, and a `404` when nobody else in the
     /// bestuur proposed the user.
+    // NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-16): the bestuur appoints the penningmeester
+    // and a second bestuurslid confirms.
     pub async fn confirm_penningmeester(actor: &User, user: UserId) -> laravel::Result<()> {
         actor.authorize(RolePolicy::grant, ()).await?;
-        let proposed = Self::query().filter(Role::proposed_by.ne(actor.id));
-        let mut role = Self::bestuurslid(actor, user, proposed).await?;
-        update!(role {
+        let proposed = Self::candidates().filter(Role::proposed_by.ne(actor.id));
+        let mut old = Self::locked(actor, user, proposed).await?;
+        update!(old {
+            ended_at: laravel::now().timestamp()
+        })
+        .await?;
+        let role = create!(Role {
+            vereniging_id: actor.vereniging_id,
+            user_id: user,
             kind: RoleKind::Penningmeester,
             may_book: true,
-            proposed_by: None::<UserId>,
+            replaces: old.id,
         })
         .await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::PenningmeesterConfirmed, role.id, None).await
     }
 
-    /// Locks the bestuur role of `user` that `query` finds, or returns a `404`.
-    async fn bestuurslid(actor: &User, user: UserId, query: Builder<Self>) -> laravel::Result<Self> {
+    async fn create_for(actor: &User, user: UserId, grant: Grant, replaces: Option<i64>) -> laravel::Result<Self> {
+        let (kind, appointed_on) = match grant {
+            Grant::Bestuur => (RoleKind::Bestuur, None),
+            Grant::Kascommissie { appointed_on } => (RoleKind::Kascommissie, Some(appointed_on)),
+            Grant::AspirantPenningmeester => (RoleKind::AspirantPenningmeester, None),
+        };
+
+        create!(Role {
+            vereniging_id: actor.vereniging_id,
+            user_id: user,
+            kind,
+            appointed_on,
+            replaces,
+        })
+        .await
+    }
+
+    /// Ends the current role of `user`, unless it is the vereniging's last penningmeester.
+    async fn end(actor: &User, user: UserId) -> laravel::Result<Self> {
+        let mut role = Self::locked(actor, user, Self::current()).await?;
+        if role.kind == RoleKind::Penningmeester {
+            // Locking every penningmeester serialises two who would each end the other.
+            let others = Self::current()
+                .filter(Role::vereniging_id.eq(actor.vereniging_id))
+                .filter(Role::kind.eq(RoleKind::Penningmeester))
+                .lock_for_update()
+                .get()
+                .await?;
+            if others.len() < 2 {
+                return Err(RoleError::LastPenningmeester.into());
+            }
+        }
+        update!(role {
+            ended_at: laravel::now().timestamp()
+        })
+        .await?;
+
+        Ok(role)
+    }
+
+    /// The current roles that may be proposed as penningmeester.
+    fn candidates() -> Builder<Self> {
+        Self::current().filter(Role::kind.is_in([RoleKind::Bestuur, RoleKind::AspirantPenningmeester]))
+    }
+
+    /// Locks the role of `user` that `query` finds, or returns a `404`.
+    async fn locked(actor: &User, user: UserId, query: Builder<Self>) -> laravel::Result<Self> {
         query
-            .filter(
-                Role::vereniging_id.eq(actor.vereniging_id) & Role::user_id.eq(user) & Role::kind.eq(RoleKind::Bestuur),
-            )
+            .filter(Role::vereniging_id.eq(actor.vereniging_id) & Role::user_id.eq(user))
             .lock_for_update()
             .first_or_fail()
             .await
     }
 }
 
-/// Who may give roles.
+/// Who may see, give and change roles.
 pub struct RolePolicy;
 
 #[policy]
 impl RolePolicy {
+    /// Allows the penningmeester, the bestuur and the aspirant-penningmeester, who see the
+    /// vereniging's settings.
+    pub async fn view(user: &User) -> laravel::Result<bool> {
+        let role = user.role().await?;
+
+        Ok(role.is_some_and(|role| role.kind != RoleKind::Kascommissie))
+    }
+
+    /// Allows only the penningmeester to revoke or change a role (owner, 2026-12-16).
+    pub async fn change(user: &User) -> laravel::Result<bool> {
+        Ok(user
+            .role()
+            .await?
+            .is_some_and(|role| role.kind == RoleKind::Penningmeester))
+    }
+
     /// Allows the bestuur, which holds every right that [`Grant`] can give.
     pub async fn grant(user: &User) -> laravel::Result<bool> {
         let role = user.role().await?;

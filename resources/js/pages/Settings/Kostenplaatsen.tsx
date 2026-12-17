@@ -52,16 +52,24 @@ interface Props {
     canBook: boolean;
     /** Only the penningmeester turns the layer on or off. */
     canConfigure: boolean;
+    /** The kascommissie reads the books but not Gebruikers en rollen. */
+    canViewUsers: boolean;
 }
 
 type Shown = keyof Messages['kostenplaatsen']['shown'];
 
-const SETTINGS = '/instellingen/kostenplaatsen';
+const SETTINGS = '/settings/kostenplaatsen';
 
 const visible = (shown: Shown, active: boolean) => shown === 'all' || (shown === 'active') === active;
 
 /** The kostenplaatsen of the vereniging and their subkostenplaatsen (docs/ARCHITECTURE.md 4.5). */
-export default function Kostenplaatsen({ kostenplaatsen, subkostenplaatsen, canBook, canConfigure }: Props) {
+export default function Kostenplaatsen({
+    kostenplaatsen,
+    subkostenplaatsen,
+    canBook,
+    canConfigure,
+    canViewUsers,
+}: Props) {
     const t = useMessages();
     const k = t.kostenplaatsen;
     const [shown, setShown] = useState<Shown>('all');
@@ -70,7 +78,12 @@ export default function Kostenplaatsen({ kostenplaatsen, subkostenplaatsen, canB
     return (
         <SettingsLayout
             title={t.settings.vereniging.title}
-            sections={[{ href: SETTINGS, label: t.settings.vereniging.sections.kostenplaatsen }]}
+            sections={[
+                ...(canViewUsers
+                    ? [{ href: '/settings/users', label: t.settings.vereniging.sections.gebruikers }]
+                    : []),
+                { href: SETTINGS, label: t.settings.vereniging.sections.kostenplaatsen },
+            ]}
             current={SETTINGS}
         >
             <div className="flex flex-col gap-8">
@@ -183,7 +196,7 @@ function Subkostenplaatsen({
                 <Switch
                     checked={on}
                     onCheckedChange={(checked) =>
-                        router.put('/instellingen/subkostenplaatsen', { on: checked }, { preserveScroll: true })
+                        router.put('/settings/subkostenplaatsen', { on: checked }, { preserveScroll: true })
                     }
                     disabled={!canConfigure}
                     aria-labelledby="subkostenplaatsen"

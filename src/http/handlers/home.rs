@@ -1,16 +1,49 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
+use serde_json::{Value, json};
 
-use crate::http::handlers::shell;
-use crate::models::User;
+use crate::models::{LedgerPolicy, RoleKind, RolePolicy, User, Vereniging};
 
 /// Shows the home page of the signed-in user, in the frame of the app.
 #[laravel::auth::page(home)]
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    let shell = shell::of(&user).await?;
+    Ok(inertia::render("Home", props! { shell => shell(&user).await? }))
+}
 
-    Ok(inertia::render("Home", props! { shell }))
+/// Describes the frame of the app for `user`: the vereniging, the user and the pages they may open.
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when the person fields do not decrypt.
+pub async fn shell(user: &User) -> laravel::Result<Value> {
+    let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
+    let person = user.person().await?;
+    let mut navigation = vec![json!({ "items": [{ "href": "/home", "page": "overzicht" }] })];
+    let settings = if user.can(RolePolicy::view, ()).await? {
+        Some("/settings/users")
+    } else if user.can(LedgerPolicy::view, ()).await? {
+        Some("/settings/kostenplaatsen")
+    } else {
+        None
+    };
+    if let Some(href) = settings {
+        navigation.push(json!({ "end": true, "items": [{ "href": href, "page": "instellingen" }] }));
+    }
+    let read_only = match user.role().await?.map(|role| role.kind) {
+        Some(RoleKind::Kascommissie) => Some("kascommissie"),
+        Some(RoleKind::AspirantPenningmeester) => Some("aspirant"),
+        _ => None,
+    };
+
+    Ok(json!({
+        "vereniging": vereniging.name,
+        "user": { "name": person.name, "email": person.email },
+        "account": null,
+        "banner": null,
+        "readOnly": read_only,
+        "navigation": navigation,
+    }))
 }

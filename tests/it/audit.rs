@@ -31,6 +31,9 @@ async fn every_role_change_writes_a_record(app: Application) -> laravel::Result<
         Role::set_may_book(&pen, one.id, false).await?;
         Role::propose_penningmeester(&two, one.id).await?;
         Role::confirm_penningmeester(&pen, one.id).await?;
+        let penningmeester = one.role().await?.expect("a role").id;
+        let aspirant = Role::change(&pen, two.id, Grant::AspirantPenningmeester).await?.id;
+        Role::revoke(&pen, two.id).await?;
 
         let by = |actor: &app::models::User| Some(actor.id);
         assert_eq!(
@@ -42,7 +45,9 @@ async fn every_role_change_writes_a_record(app: Application) -> laravel::Result<
                 (by(&pen), AuditAction::BookingAllowed, role_one),
                 (by(&pen), AuditAction::BookingWithdrawn, role_one),
                 (by(&two), AuditAction::PenningmeesterProposed, role_one),
-                (by(&pen), AuditAction::PenningmeesterConfirmed, role_one),
+                (by(&pen), AuditAction::PenningmeesterConfirmed, penningmeester),
+                (by(&pen), AuditAction::RoleChanged, aspirant),
+                (by(&pen), AuditAction::RoleRevoked, aspirant),
             ]
         );
 

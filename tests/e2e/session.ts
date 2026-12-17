@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -13,8 +12,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
  * e-mail carries (the log mailer writes it to the command's output).
  */
 export function invite(testInfo: TestInfo) {
-    // Journeys run in parallel, so the time alone does not keep two slugs apart.
-    const slug = `proef-${testInfo.project.name}-${Date.now()}-${randomBytes(3).toString('hex')}`;
+    const slug = `proef-${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`;
     const run = spawnSync(
         'cargo',
         [
