@@ -35,24 +35,26 @@ export function invite(testInfo: TestInfo) {
 const mailLog = path.join(tmpdir(), `opencash-e2e-mail-${process.env.E2E_PORT ?? 8123}.log`);
 
 /**
- * Runs the queued jobs, as a worker would, and returns the newest invitation link of the vereniging
- * `slug`. A run may take the jobs of another journey, so every run's output goes to one shared file.
+ * Runs the queued jobs, as a worker would, until an invitation link of the vereniging `slug` shows
+ * in the shared mail log after `since` (`mailLogEnd()` before the invitation was sent). A run may
+ * take the jobs of another journey, so every run's output goes to one shared file.
  */
-export function queuedInvitation(slug: string) {
+export async function queuedInvitation(slug: string, since: number) {
     const binary = process.env.OPENCASH_BIN;
     if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
-    const run = spawnSync(binary, ['queue:work', '--stop-when-empty'], {
-        encoding: 'utf8',
-        env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr' },
-    });
-    expect(run.status, run.stderr).toBe(0);
-    appendFileSync(mailLog, run.stderr);
-    const links = readFileSync(mailLog, 'utf8').match(
-        new RegExp(`https?://[^\\s"\\\\]+/v/${slug}/invitations/[^\\s"\\\\]+`, 'g'),
-    );
-    expect(links, `an invitation of ${slug}`).toBeTruthy();
-    const link = new URL(links?.at(-1) ?? '');
-    return link.pathname + link.search;
+    const pattern = new RegExp(`https?://[^\\s"\\\\]+/v/${slug}/invitations/[^\\s"\\\\]+`, 'g');
+    for (let attempt = 0; attempt < 20; attempt++) {
+        const run = spawnSync(binary, ['queue:work', '--stop-when-empty'], {
+            encoding: 'utf8',
+            env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr', NO_COLOR: '1' },
+        });
+        expect(run.status, run.stderr).toBe(0);
+        appendFileSync(mailLog, run.stderr);
+        const link = readFileSync(mailLog, 'utf8').slice(since).match(pattern)?.at(-1);
+        if (link) return new URL(link).pathname + new URL(link).search;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error(`no invitation of ${slug} was e-mailed`);
 }
 
 /**
