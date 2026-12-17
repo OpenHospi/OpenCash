@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
+import { EmailAddress } from '@/components/email-address';
 import { RowActions, rowActionsCell, type RowAction, type RowDialog } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { useVerenigingSections } from '@/lib/settings-sections';
@@ -142,9 +143,11 @@ export default function Users({ people, me, can, errors }: Props) {
                             );
                             return (
                                 <TableRow key={person.id}>
-                                    <TableCell className="whitespace-normal wrap-anywhere">
+                                    <TableCell className="whitespace-normal wrap-break-word">
                                         <div className="font-medium">{person.name}</div>
-                                        <div className="text-muted-foreground">{person.email}</div>
+                                        <div className="text-muted-foreground">
+                                            <EmailAddress address={person.email} />
+                                        </div>
                                         <div className="mt-1 sm:hidden">{role}</div>
                                     </TableCell>
                                     <TableCell className="hidden sm:table-cell">{role}</TableCell>
