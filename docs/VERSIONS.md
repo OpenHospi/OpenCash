@@ -130,6 +130,7 @@ vendored bytes again, and `scripts/checks/versions.sh` runs every `--check`.
 | RFC 5321 | Simple Mail Transfer Protocol, sha256 `7d560eddff1b213c17d4e1e5f95005728b2f05bc2b3947f0fcc91717c6707634` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 5869 | HMAC-based Extract-and-Expand Key Derivation Function (HKDF), sha256 `7a40eb3835b35fc947eb12a2ed614db079d43b26e50dbc537c31fba16397089c` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 6177 | IPv6 Address Assignment to End Sites, sha256 `6964b32276721dfa8b52ac6091e21dd38ce3601856be5fb4a0fa4d5f0305f4ca` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
+| RFC 6265 | HTTP State Management Mechanism, sha256 `dc4177094813e85a44a7897b892b76bc09160b3a03aea44f0f511f3a98f91933` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 6749 | The OAuth 2.0 Authorization Framework, sha256 `f204fc8661d6c92d2ec6e0b54808f961a9ad26e792f57f312d9528335519bd71` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 6750 | The OAuth 2.0 Authorization Framework: Bearer Token Usage, sha256 `9dc385cf4ecdd85024e5a95e447ede9230e11700bf35251906b25b37557d604b` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 7009 | OAuth 2.0 Token Revocation, sha256 `b2f346d5a87ba9d7f09047901257a65f7ac0b26352095969c25821afab447829` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
