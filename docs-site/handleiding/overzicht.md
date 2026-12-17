@@ -12,7 +12,7 @@ Je ziet vier cijfers. Klik op een cijfer om de boekingen erachter te openen.
 - **Saldo bank en kas:** wat er op alle bank- en kasrekeningen staat.
 - **Resultaat boekjaar:** baten min lasten tot nu toe.
 - **Te ontvangen:** wat de vereniging nog krijgt.
-- **Lasten:** alle kosten van het boekjaar.
+- **Lasten:** alle kosten van het boekjaar. Heeft het boekjaar een [begroting](./begroting.md), dan staat hier **Lasten t.o.v. begroting**: de geboekte lasten tegenover de begrote lasten van de laatste versie.
 
 Daaronder staan de **Commissies**: elke kostenplaats met het vinkje Commissie, met haar baten, lasten en saldo. Onder **Te doen** staat wat op je wacht, zoals concepten en documenten die je nog moet koppelen. **Laatste boekingen** toont de nieuwste boekingen.
 

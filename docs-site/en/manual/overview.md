@@ -12,7 +12,7 @@ You see four figures. Click a figure to open the entries behind it.
 - **Bank and cash balance:** what all bank and cash accounts hold.
 - **Result for the year:** income minus expenses so far.
 - **To receive:** what the association is still owed.
-- **Expenses:** all costs of the year.
+- **Expenses:** all costs of the year. When the year has a [budget](./budget.md), this shows **Costs against budget**: the booked expenses against the budgeted expenses of the latest version.
 
 Below them are the **Commissies**: every cost centre marked Commissie, with its income, expenses and balance. **To do** lists what waits for you, such as drafts and documents to link. **Latest entries** shows the newest entries.
 
