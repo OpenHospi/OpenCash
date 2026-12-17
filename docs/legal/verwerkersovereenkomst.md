@@ -192,7 +192,7 @@ Dit schema is jullie opdracht aan ons.
 
 **Wat wij doen:**
 
-- **Versleutelen.** Elke vereniging heeft een eigen sleutel (AES-256-GCM). Daarmee versleutelen wij omschrijvingen, namen, rekeningnummers, andere gegevens over personen, documenten en de wachtwoorden van koppelingen. De sleutels staan op een aparte server.
+- **Versleutelen.** Elke vereniging heeft een eigen sleutel (AES-256-GCM). Daarmee versleutelen wij omschrijvingen, namen, rekeningnummers, andere gegevens over personen, documenten en de wachtwoorden van koppelingen. De sleutels staan in een aparte sleuteldienst, die alleen de software van OpenCash mag gebruiken.
 - **Scheiden.** De database laat een vereniging alleen haar eigen gegevens zien. Het beheerscherm van OpenCash heeft geen toegang tot boekhoudingen, documenten of sleutels.
 - **Inloggen.** OpenCash heeft geen wachtwoorden. Jullie loggen in met een passkey of via het inlogsysteem van de vereniging. Wie de hele boekhouding ziet, gebruikt altijd een passkey of een beveiligingssleutel.
 - **Verbindingen.** Het verkeer tussen jullie en OpenCash is versleuteld met TLS 1.3. Ook de verbinding tussen onze servers en de database is versleuteld.
