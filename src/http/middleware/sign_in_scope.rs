@@ -5,6 +5,7 @@ use laravel::auth::Auth;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 use laravel::time::{SignedDuration, Timestamp};
+use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{User, VerenigingId};
@@ -46,7 +47,8 @@ impl SignedIn {
 /// Runs a signed-in request inside the vereniging its session names, under row-level security, and
 /// ends a session that sat idle too long, lasted too long or that its user ended.
 ///
-/// A response with an error status rolls the request's writes back.
+/// A response with an error status, or one the error handler rendered from a failed validation (a
+/// redirect back with the errors), rolls the request's writes back.
 #[middleware]
 pub async fn scope_to_vereniging(
     auth: Auth<User>,
@@ -76,7 +78,12 @@ pub async fn scope_to_vereniging(
             }
 
             let response = next.run(request).await;
-            if response.status().is_client_error() || response.status().is_server_error() {
+            // NOTE: laravel-rust 0.4 validation.md, "Displaying errors and old input": invalid input on a
+            // web route is a 302 back, so its status alone would commit a write made before `invalid!`.
+            let refused = response.status().is_client_error()
+                || response.status().is_server_error()
+                || response.error().is_some_and(|error| error.is::<InvalidInput>());
+            if refused {
                 failed = Some(response);
                 return Err(laravel::abort(500));
             }
