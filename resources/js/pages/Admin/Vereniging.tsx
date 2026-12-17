@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, usePage } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { CheckIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { type AdminPerson, AdminFrame } from '@/components/admin-frame';
+import { FormDialog } from '@/components/form-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -19,6 +20,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { AdminVereniging } from './Verenigingen';
 
@@ -65,7 +67,9 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
             {deletionStartedAt && <p>{a.deletionStarted(date(deletionStartedAt))}</p>}
             {admin.role === 'bestuur' && (
                 <div className="flex flex-wrap gap-2">
-                    {vereniging.status !== 'suspended' && (
+                    {vereniging.status === 'suspended' ? (
+                        <LiftSuspension name={vereniging.name} href={`${href}/suspension`} />
+                    ) : (
                         <Confirm
                             label={a.suspend}
                             title={a.suspendTitle(vereniging.name)}
@@ -161,5 +165,44 @@ function StartDeletion({ name, href, error }: { name: string; href: string; erro
                 </AlertDialogContent>
             </AlertDialog>
         </>
+    );
+}
+
+/** Lifts a suspension with the reason the admin log keeps; the server restores the earlier status. */
+function LiftSuspension({ name, href }: { name: string; href: string }) {
+    const t = useMessages();
+    const a = t.admin;
+    const [open, setOpen] = useState(false);
+    const form = useForm({ reason: '' });
+    const error = form.errors.reason && validationMessage(t, form.errors.reason);
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(opening) => {
+                if (opening) {
+                    form.reset();
+                    form.clearErrors();
+                }
+                setOpen(opening);
+            }}
+            trigger={<Button variant="outline">{a.lift}</Button>}
+            title={a.liftTitle(name)}
+            submit={a.lift}
+            onSubmit={() => form.delete(href, { onSuccess: () => setOpen(false) })}
+        >
+            <Field data-invalid={error ? true : undefined}>
+                <FieldLabel htmlFor="lift-reason">{a.reason}</FieldLabel>
+                <Textarea
+                    id="lift-reason"
+                    value={form.data.reason}
+                    onChange={(event) => form.setData('reason', event.target.value)}
+                    maxLength={500}
+                    required
+                    aria-invalid={error ? true : undefined}
+                />
+                <FieldError>{error}</FieldError>
+            </Field>
+        </FormDialog>
     );
 }
