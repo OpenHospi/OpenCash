@@ -58,6 +58,7 @@ async fn spend(pen: &User, kostenplaats: KostenplaatsId) -> laravel::Result<Jour
             kostenplaats: Some(kostenplaats),
             subkostenplaats: None,
             btw_code: None,
+            rgs_mutatie: None,
         },
         NewLine {
             account: account("1000").await?,
@@ -65,6 +66,7 @@ async fn spend(pen: &User, kostenplaats: KostenplaatsId) -> laravel::Result<Jour
             kostenplaats: None,
             subkostenplaats: None,
             btw_code: None,
+            rgs_mutatie: None,
         },
     ];
     JournalEntry::post(

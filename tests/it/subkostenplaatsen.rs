@@ -40,6 +40,7 @@ fn line(
         kostenplaats,
         subkostenplaats: subkostenplaats.map(|sub| sub.id),
         btw_code: None,
+        rgs_mutatie: None,
     }
 }
 

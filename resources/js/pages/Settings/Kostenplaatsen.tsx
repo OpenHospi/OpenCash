@@ -99,6 +99,7 @@ export default function Kostenplaatsen({
                     ? [{ href: '/settings/users', label: t.settings.vereniging.sections.gebruikers }]
                     : []),
                 { href: SETTINGS, label: t.settings.vereniging.sections.kostenplaatsen },
+                ...(canViewUsers ? [{ href: '/settings/btw', label: t.settings.vereniging.sections.btw }] : []),
             ]}
             current={SETTINGS}
             action={canBook && <AddKostenplaats groups={groups} next={next} />}

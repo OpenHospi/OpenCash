@@ -1,0 +1,67 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The settings section Btw en vpb: the btw status with its ingangsdatum, and the switches that
+//! show the vpb, voorraad and boekverkoop accounts.
+
+use laravel::auth::{Authenticated, Authorizable};
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use serde_json::json;
+
+use crate::http::handlers::home;
+use crate::models::{BoekjaarPolicy, BtwStatus, FiscalSwitches, RolePolicy, User, Vereniging};
+
+#[laravel::input]
+#[validate(authorize(BoekjaarPolicy::manage))]
+pub struct Switches {
+    vpb_plichtig: bool,
+    voorraad: bool,
+    boekverkoop: bool,
+}
+
+/// Shows the btw status, newest first, and the switches.
+pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    user.authorize(RolePolicy::view, ()).await?;
+    let statuses = BtwStatus::query()
+        .filter(BtwStatus::vereniging_id.eq(user.vereniging_id))
+        .order_by(BtwStatus::ingangsdatum.desc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|row| json!({ "ingangsdatum": row.ingangsdatum, "status": row.status }))
+        .collect::<Vec<_>>();
+    let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
+
+    Ok(inertia::render(
+        "Settings/Btw",
+        props! {
+            shell => home::shell(&user).await?,
+            statuses,
+            switches => json!({
+                "vpbPlichtig": vereniging.vpb_plichtig,
+                "voorraad": vereniging.voorraad,
+                "boekverkoop": vereniging.boekverkoop,
+            }),
+            canEdit => user.can(BoekjaarPolicy::manage, ()).await?,
+        },
+    ))
+}
+
+/// Sets the vpb, voorraad and boekverkoop switches.
+pub async fn update(
+    Authenticated(actor): Authenticated<User>,
+    Valid(input): Valid<Switches>,
+) -> laravel::Result<Redirect> {
+    Vereniging::set_switches(
+        &actor,
+        FiscalSwitches {
+            vpb_plichtig: input.vpb_plichtig,
+            voorraad: input.voorraad,
+            boekverkoop: input.boekverkoop,
+        },
+    )
+    .await?;
+
+    Ok(redirect!(show))
+}

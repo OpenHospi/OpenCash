@@ -33,6 +33,7 @@ fn line(account: AccountId, side: Side, cents: i64) -> NewLine {
         kostenplaats: None,
         subkostenplaats: None,
         btw_code: None,
+        rgs_mutatie: None,
     }
 }
 
