@@ -13,7 +13,8 @@ test('the penningmeester turns subkostenplaatsen on and adds, renames and deacti
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Instellingen' }).click();
-    await page.getByRole('link', { name: 'Kostenplaatsen' }).click();
+    // The sidebar has a Kostenplaatsen report too; this is the settings section.
+    await page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link', { name: 'Kostenplaatsen' }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Kostenplaatsen' })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: /Algemeen/ })).toBeVisible();
     await expectNoAxeViolations(page);
