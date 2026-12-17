@@ -107,7 +107,12 @@ for (const digits of [4, 6]) {
         await expect(page.getByRole('option', { name: /Kas Almanakcommissie/ })).toContainText('Almanakcommissie');
         await page.getByRole('combobox', { name: 'Rekening' }).fill('');
         await expect(page.getByRole('option').first()).toBeVisible();
-        expect(await page.getByRole('option').count()).toBe(74);
+        // The server's own list decides the count, so a change to the default chart moves it along.
+        const accounts = await page
+            .locator('script[data-page="app"]')
+            .evaluate((script) => (JSON.parse(script.textContent ?? '{}').props.accounts as unknown[]).length);
+        expect(accounts).toBeGreaterThan(0);
+        expect(await page.getByRole('option').count()).toBe(accounts);
         const starts = await page
             .getByRole('option')
             .evaluateAll((options) =>

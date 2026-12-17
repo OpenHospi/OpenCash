@@ -74,7 +74,7 @@ async fn books(pen: &User, vereniging: VerenigingId) -> laravel::Result<Books> {
         .scope(async || {
             let first = Boekjaar::query().first_or_fail().await?.id;
             let second = Boekjaar::open_next(pen, Length::TwelveMonths).await?.id;
-            let borrel = Kostenplaats::add(vereniging, 210, "Borrel").await?.id;
+            let borrel = Kostenplaats::seed(vereniging, 210, "Borrel").await?.id;
             let november = Subkostenplaats::add(pen, borrel, "Borrel november").await?.id;
             let mut december = Subkostenplaats::add(pen, borrel, "Borrel december").await?;
             december.set_active(pen, false).await?;

@@ -6,6 +6,7 @@ import { HashIcon, LockIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-rea
 import { useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
+import { NumberedSelect } from '@/components/numbered-select';
 import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { useVerenigingSections } from '@/lib/settings-sections';
@@ -31,6 +32,15 @@ interface Kostenplaats {
     fixed: boolean;
     active: boolean;
     commissie: boolean;
+    /** Booking lines use it, so it cannot be removed. */
+    used: boolean;
+}
+
+/** A range of a hundred numbers: `from` is its first number, `next` the number a new kostenplaats in it gets. */
+interface Group {
+    from: string;
+    name: string | null;
+    next: string | null;
 }
 
 interface Subkostenplaats {
@@ -48,10 +58,13 @@ interface Subkostenplaats {
 
 interface Props {
     kostenplaatsen: Kostenplaats[];
+    groups: Group[];
+    /** The number a new kostenplaats gets outside a group: the next ten after the highest. */
+    next: string | null;
     subkostenplaatsen: { on: boolean; list: Subkostenplaats[] };
-    /** Whoever may book manages the subkostenplaatsen. */
+    /** Whoever may book manages the kostenplaatsen and subkostenplaatsen. */
     canBook: boolean;
-    /** Only the penningmeester turns the layer on or off. */
+    /** Only the penningmeester names the groups and turns the layer on or off. */
     canConfigure: boolean;
     /** The kascommissie reads the books but not Gebruikers en rollen. */
     canViewUsers: boolean;
@@ -66,6 +79,8 @@ const visible = (shown: Shown, active: boolean) => shown === 'all' || (shown ===
 /** The kostenplaatsen of the vereniging and their subkostenplaatsen (docs/ARCHITECTURE.md 4.5). */
 export default function Kostenplaatsen({
     kostenplaatsen,
+    groups,
+    next,
     subkostenplaatsen,
     canBook,
     canConfigure,
@@ -73,13 +88,26 @@ export default function Kostenplaatsen({
 }: Props) {
     const t = useMessages();
     const k = t.kostenplaatsen;
+    const { errors } = usePage().props;
     const sections = useVerenigingSections(canViewUsers);
     const [shown, setShown] = useState<Shown>('all');
     const shownItems = (Object.keys(k.shown) as Shown[]).map((value) => ({ value, label: k.shown[value] }));
 
     return (
-        <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
+        <SettingsLayout
+            title={t.settings.vereniging.title}
+            sections={sections}
+            current={SETTINGS}
+            action={canBook && <AddKostenplaats groups={groups} next={next} />}
+        >
             <div className="flex flex-col gap-8">
+                {(errors.kostenplaats || errors.active) && (
+                    <Alert variant="destructive">
+                        <AlertDescription>
+                            {validationMessage(t, errors.kostenplaats ?? errors.active ?? '')}
+                        </AlertDescription>
+                    </Alert>
+                )}
                 <Field orientation="horizontal" className="w-auto">
                     <FieldLabel htmlFor="kostenplaatsen-shown" className="flex-none">
                         {k.show}
@@ -110,6 +138,11 @@ export default function Kostenplaatsen({
                                     {k.number}
                                 </TableHead>
                                 <TableHead scope="col">{t.common.name}</TableHead>
+                                {canBook && (
+                                    <TableHead scope="col" className="w-12">
+                                        <span className="sr-only">{t.common.actions}</span>
+                                    </TableHead>
+                                )}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -146,11 +179,17 @@ export default function Kostenplaatsen({
                                                 )}
                                             </span>
                                         </TableHead>
+                                        {canBook && (
+                                            <TableCell className={rowActionsCell}>
+                                                <KostenplaatsActions kostenplaats={kostenplaats} />
+                                            </TableCell>
+                                        )}
                                     </TableRow>
                                 ))}
                         </TableBody>
                     </Table>
                 </div>
+                <Groups groups={groups} canConfigure={canConfigure} />
                 <Subkostenplaatsen
                     {...subkostenplaatsen}
                     shown={shown}
@@ -261,6 +300,67 @@ function Subkostenplaatsen({
     );
 }
 
+/** The ⋯ menu of a kostenplaats: rename, renumber, commissie, switch on or off, and remove while unused. */
+function KostenplaatsActions({ kostenplaats }: { kostenplaats: Kostenplaats }) {
+    const t = useMessages();
+    const k = t.kostenplaatsen;
+    const path = `/kostenplaatsen/${kostenplaats.id}`;
+
+    return (
+        <RowActions
+            name={kostenplaats.name}
+            actions={[
+                {
+                    label: t.common.rename,
+                    icon: PencilIcon,
+                    dialog: (dialog) => (
+                        <ChangeDialog
+                            {...dialog}
+                            path={path}
+                            field="name"
+                            initial={kostenplaats.name}
+                            title={k.renameTitle}
+                        />
+                    ),
+                },
+                {
+                    label: k.renumber,
+                    icon: HashIcon,
+                    dialog: (dialog) => (
+                        <ChangeDialog
+                            {...dialog}
+                            path={path}
+                            field="number"
+                            initial={kostenplaats.number}
+                            digits={3}
+                            title={k.renumberOf(kostenplaats.name)}
+                        />
+                    ),
+                },
+                {
+                    label: k.commissie,
+                    checked: kostenplaats.commissie,
+                    onCheckedChange: (commissie) => router.patch(path, { commissie }, { preserveScroll: true }),
+                },
+                {
+                    label: k.active,
+                    checked: kostenplaats.active,
+                    disabled: kostenplaats.fixed,
+                    onCheckedChange: (active) => router.patch(path, { active }, { preserveScroll: true }),
+                },
+                {
+                    label: t.common.remove,
+                    icon: Trash2Icon,
+                    destructive: true,
+                    disabled: kostenplaats.fixed || kostenplaats.used,
+                    hint: kostenplaats.used ? k.inUse : undefined,
+                    onSelect: () => router.delete(path, { preserveScroll: true }),
+                },
+            ]}
+        />
+    );
+}
+
 /** The ⋯ menu of a subkostenplaats: rename, renumber, switch on or off, and remove while unused. */
 function SubkostenplaatsActions({ sub }: { sub: Subkostenplaats }) {
     const t = useMessages();
@@ -293,6 +393,7 @@ function SubkostenplaatsActions({ sub }: { sub: Subkostenplaats }) {
                             path={path}
                             field="number"
                             initial={sub.number}
+                            digits={2}
                             prefix={`${sub.kostenplaats}.`}
                             title={k.renumberOf(sub.name)}
                         />
@@ -316,15 +417,23 @@ function SubkostenplaatsActions({ sub }: { sub: Subkostenplaats }) {
     );
 }
 
-/** Changes the name or the two-digit number of a subkostenplaats in a dialog. */
+/** Changes the name or the number of a kostenplaats or subkostenplaats in a dialog. */
 function ChangeDialog({
     path,
     field,
     initial,
+    digits = 2,
     prefix,
     title,
     ...dialog
-}: RowDialog & { path: string; field: 'name' | 'number'; initial: string; prefix?: string; title: string }) {
+}: RowDialog & {
+    path: string;
+    field: 'name' | 'number';
+    initial: string;
+    digits?: number;
+    prefix?: string;
+    title: string;
+}) {
     const t = useMessages();
     const form = useForm({ [field]: initial });
     const id = `${path.replaceAll('/', '-')}-${field}`;
@@ -350,14 +459,14 @@ function ChangeDialog({
                     />
                 ) : (
                     <InputGroup className="w-28">
-                        <InputGroupAddon className="pr-0 tabular-nums">{prefix}</InputGroupAddon>
+                        {prefix && <InputGroupAddon className="pr-0 tabular-nums">{prefix}</InputGroupAddon>}
                         <InputGroupInput
                             id={id}
                             value={form.data[field]}
                             onChange={(event) => form.setData(field, event.target.value)}
                             inputMode="numeric"
-                            maxLength={2}
-                            pattern="[0-9]{1,2}"
+                            maxLength={digits}
+                            pattern={`[0-9]{1,${digits}}`}
                             required
                             aria-invalid={error ? true : undefined}
                             className="tabular-nums"
@@ -374,7 +483,7 @@ function ChangeDialog({
 function AddSubkostenplaats({ kostenplaatsen }: { kostenplaatsen: Kostenplaats[] }) {
     const t = useMessages();
     const [open, setOpen] = useState(false);
-    const items = kostenplaatsen.map(({ id, number, name }) => ({ value: String(id), label: `${number} ${name}` }));
+    const items = kostenplaatsen.map(({ id, number, name }) => ({ value: String(id), number, name }));
     const form = useForm({ kostenplaats_id: items[0]?.value ?? '', name: '' });
 
     return (
@@ -399,28 +508,17 @@ function AddSubkostenplaats({ kostenplaatsen }: { kostenplaatsen: Kostenplaats[]
                 })
             }
         >
-            <Field data-invalid={form.errors.kostenplaats_id ? true : undefined}>
-                <FieldLabel htmlFor="subkostenplaats-kostenplaats">{t.common.kostenplaats}</FieldLabel>
-                <Select
-                    items={items}
-                    value={form.data.kostenplaats_id}
-                    onValueChange={(value: string | null) => value && form.setData('kostenplaats_id', value)}
-                >
-                    <SelectTrigger id="subkostenplaats-kostenplaats" className="w-full">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {items.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                <FieldError>
-                    {form.errors.kostenplaats_id && validationMessage(t, form.errors.kostenplaats_id)}
-                </FieldError>
-            </Field>
+            <NumberedSelect
+                id="subkostenplaats-kostenplaats"
+                name="kostenplaats_id"
+                label={t.common.kostenplaats}
+                items={items}
+                defaultValue={form.data.kostenplaats_id}
+                onValue={(value) => form.setData('kostenplaats_id', value)}
+            />
+            {form.errors.kostenplaats_id && (
+                <FieldError>{validationMessage(t, form.errors.kostenplaats_id)}</FieldError>
+            )}
             <Field data-invalid={form.errors.name ? true : undefined}>
                 <FieldLabel htmlFor="new-subkostenplaats">{t.common.name}</FieldLabel>
                 <Input
@@ -434,5 +532,178 @@ function AddSubkostenplaats({ kostenplaatsen }: { kostenplaatsen: Kostenplaats[]
                 <FieldError>{form.errors.name && validationMessage(t, form.errors.name)}</FieldError>
             </Field>
         </FormDialog>
+    );
+}
+
+/** Adds a kostenplaats with the next free number of the chosen group, which the user may change. */
+function AddKostenplaats({ groups, next }: { groups: Group[]; next: string | null }) {
+    const t = useMessages();
+    const k = t.kostenplaatsen;
+    const [open, setOpen] = useState(false);
+    const named = groups.filter((group) => group.name !== null && group.next !== null);
+    const items = named.map((group) => ({ value: group.from, label: `${group.from} ${group.name}` }));
+    const [group, setGroup] = useState('');
+    const form = useForm({ name: '', number: '' });
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(opening) => {
+                // The groups and the numbers they propose change after each save, so each opening
+                // starts from the current ones.
+                if (opening) {
+                    const first = named[0];
+                    setGroup(first?.from ?? '');
+                    form.setData({ name: '', number: first?.next ?? next ?? '' });
+                    form.clearErrors();
+                }
+                setOpen(opening);
+            }}
+            trigger={
+                <Button>
+                    <PlusIcon data-icon="inline-start" />
+                    {k.add}
+                </Button>
+            }
+            title={k.add}
+            submit={t.common.save}
+            onSubmit={() =>
+                form.post('/kostenplaatsen', {
+                    preserveScroll: true,
+                    onSuccess: () => setOpen(false),
+                })
+            }
+        >
+            <Field data-invalid={form.errors.name ? true : undefined}>
+                <FieldLabel htmlFor="new-kostenplaats">{t.common.name}</FieldLabel>
+                <Input
+                    id="new-kostenplaats"
+                    value={form.data.name}
+                    onChange={(event) => form.setData('name', event.target.value)}
+                    maxLength={100}
+                    required
+                    aria-invalid={form.errors.name ? true : undefined}
+                />
+                <FieldError>{form.errors.name && validationMessage(t, form.errors.name)}</FieldError>
+            </Field>
+            {items.length > 0 && (
+                <Field>
+                    <FieldLabel htmlFor="new-kostenplaats-group">{k.group}</FieldLabel>
+                    <Select
+                        items={items}
+                        value={group}
+                        onValueChange={(value: string | null) => {
+                            if (value === null) return;
+                            setGroup(value);
+                            form.setData('number', named.find((item) => item.from === value)?.next ?? '');
+                        }}
+                    >
+                        <SelectTrigger id="new-kostenplaats-group" className="w-full">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {items.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </Field>
+            )}
+            <Field data-invalid={form.errors.number ? true : undefined}>
+                <FieldLabel htmlFor="new-kostenplaats-number">{k.number}</FieldLabel>
+                <Input
+                    id="new-kostenplaats-number"
+                    value={form.data.number}
+                    onChange={(event) => form.setData('number', event.target.value)}
+                    inputMode="numeric"
+                    maxLength={3}
+                    pattern="[0-9]{3}"
+                    required
+                    aria-invalid={form.errors.number ? true : undefined}
+                    className="w-20 tabular-nums"
+                />
+                <FieldError>{form.errors.number && validationMessage(t, form.errors.number)}</FieldError>
+            </Field>
+        </FormDialog>
+    );
+}
+
+/** Names the groups of kostenplaatsen, one per range of a hundred numbers; a blank name has no group. */
+function Groups({ groups, canConfigure }: { groups: Group[]; canConfigure: boolean }) {
+    const t = useMessages();
+    const b = t.begroting;
+    const form = useForm({ names: Object.fromEntries(groups.map((group) => [group.from, group.name ?? ''])) });
+    const range = (from: string) => `${from} – ${from.slice(0, 1)}99`;
+    const shown = canConfigure ? groups : groups.filter((group) => group.name !== null);
+
+    if (shown.length === 0) return null;
+
+    return (
+        <section aria-labelledby="groepen" className="flex max-w-xl flex-col gap-3">
+            <h3 id="groepen" className="font-medium">
+                {b.groups}
+            </h3>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.put('/settings/kostenplaatsgroepen', { preserveScroll: true });
+                }}
+                className="flex flex-col gap-3"
+            >
+                <div className="overflow-x-auto rounded-lg border">
+                    <Table>
+                        <TableCaption className="sr-only">{b.groups}</TableCaption>
+                        <TableHeader className="bg-muted">
+                            <TableRow>
+                                <TableHead scope="col" className="w-32">
+                                    {b.range}
+                                </TableHead>
+                                <TableHead scope="col">{t.common.name}</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {shown.map((group) => {
+                                const error = form.errors[`names.${group.from}` as keyof typeof form.errors];
+                                return (
+                                    <TableRow key={group.from}>
+                                        <TableHead scope="row" className="font-normal tabular-nums">
+                                            {range(group.from)}
+                                        </TableHead>
+                                        <TableCell>
+                                            {canConfigure ? (
+                                                <>
+                                                    <Input
+                                                        value={form.data.names[group.from] ?? ''}
+                                                        onChange={(event) =>
+                                                            form.setData('names', {
+                                                                ...form.data.names,
+                                                                [group.from]: event.target.value,
+                                                            })
+                                                        }
+                                                        maxLength={100}
+                                                        aria-label={b.groupFor(range(group.from))}
+                                                        aria-invalid={error ? true : undefined}
+                                                    />
+                                                    {error && <FieldError>{validationMessage(t, error)}</FieldError>}
+                                                </>
+                                            ) : (
+                                                group.name
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                </div>
+                {canConfigure && (
+                    <Button type="submit" variant="outline" className="self-start" disabled={form.processing}>
+                        {t.common.save}
+                    </Button>
+                )}
+            </form>
+        </section>
     );
 }

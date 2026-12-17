@@ -8,9 +8,9 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_passkeys, booking_rights, btw_statuses, concepts, corrections, fiscal_status, home, invitations,
-    journal_entries, kostenplaatsen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
-    penningmeesters, recovery_codes, reports, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer,
-    users, vereniging_sign_in, welcome,
+    journal_entries, kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys,
+    penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in, subkostenplaatsen,
+    subkostenplaatsen_layer, users, vereniging_sign_in, welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -78,6 +78,10 @@ pub fn routes(route: &mut Router) {
             reports::kostenplaatsen::show,
         );
         route.get("/settings/kostenplaatsen", kostenplaatsen::index);
+        route.put("/settings/kostenplaatsgroepen", kostenplaatsgroepen::update);
+        route.post("/kostenplaatsen", kostenplaatsen::store);
+        route.patch("/kostenplaatsen/{kostenplaats}", kostenplaatsen::update);
+        route.delete("/kostenplaatsen/{kostenplaats}", kostenplaatsen::destroy);
         route.put("/settings/subkostenplaatsen", subkostenplaatsen_layer::update);
         route.post("/subkostenplaatsen", subkostenplaatsen::store);
         route.patch("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::update);

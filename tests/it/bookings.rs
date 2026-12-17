@@ -83,7 +83,7 @@ async fn geld_uit_adds_the_bank_line_that_balances_the_categories(app: Applicati
     let (a, pen) = vereniging(&app, "A").await?;
     let (bank, food, decor, algemeen, borrel) = a
         .scope(async || {
-            let borrel = Kostenplaats::add(a, 210, "Borrel").await?.id;
+            let borrel = Kostenplaats::seed(a, 210, "Borrel").await?.id;
             let algemeen = Kostenplaats::query()
                 .filter(Kostenplaats::standard.eq(true))
                 .first_or_fail()
@@ -243,10 +243,10 @@ async fn the_form_refuses_what_the_pickers_do_not_offer(app: Application) -> lar
     let foreign = b.scope(async || account("4010").await).await?;
     let (bank, kas, food, contributie, prepaid, disabled, inactive, borrel, gala) = a
         .scope(async || {
-            let mut old = Kostenplaats::add(a, 220, "Oud").await?;
+            let mut old = Kostenplaats::seed(a, 220, "Oud").await?;
             update!(old { active: false }).await?;
-            let borrel = Kostenplaats::add(a, 210, "Borrel").await?.id;
-            let bar = Kostenplaats::add(a, 230, "Bar").await?.id;
+            let borrel = Kostenplaats::seed(a, 210, "Borrel").await?.id;
+            let bar = Kostenplaats::seed(a, 230, "Bar").await?.id;
             let gala = Subkostenplaats::add(&pen, bar, "Gala").await?.id;
             Ok((
                 account("1100").await?,
@@ -351,7 +351,7 @@ async fn a_subkostenplaats_of_the_line_s_kostenplaats_is_booked(app: Application
     let (bank, food, bar, gala) = a
         .scope(async || {
             Vereniging::set_subkostenplaatsen(&pen, true).await?;
-            let bar = Kostenplaats::add(a, 230, "Bar").await?.id;
+            let bar = Kostenplaats::seed(a, 230, "Bar").await?.id;
             let gala = Subkostenplaats::add(&pen, bar, "Gala").await?.id;
             Ok((account("1100").await?, account("4010").await?, bar, gala))
         })
@@ -443,9 +443,9 @@ async fn only_a_role_that_may_book_sees_and_posts_the_form(app: Application) -> 
 async fn the_form_offers_only_enabled_accounts_and_active_kostenplaatsen(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     a.scope(async || {
-        let mut old = Kostenplaats::add(a, 220, "Oud").await?;
+        let mut old = Kostenplaats::seed(a, 220, "Oud").await?;
         update!(old { active: false }).await?;
-        let borrel = Kostenplaats::add(a, 210, "Borrel").await?;
+        let borrel = Kostenplaats::seed(a, 210, "Borrel").await?;
         let mut gone = Subkostenplaats::add(&pen, borrel.id, "Weg").await?;
         Subkostenplaats::add(&pen, borrel.id, "Borrel november").await?;
         gone.set_active(&pen, false).await

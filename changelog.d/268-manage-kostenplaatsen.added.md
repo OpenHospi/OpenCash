@@ -1,0 +1,1 @@
+- The penningmeester, and a bestuurslid who may book, adds, renames, renumbers, deactivates and removes kostenplaatsen on Instellingen, Kostenplaatsen, and marks one as a commissie; a new one gets the next free ten in its group, and the penningmeester names the groups per range of a hundred.

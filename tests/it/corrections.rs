@@ -78,7 +78,7 @@ async fn corrigeren_posts_the_reversal_and_the_corrected_entry_with_the_reason(
     let (a, pen) = vereniging(&app, "A").await?;
     let (original, bank, print) = drukwerk(&app, a, &pen).await?;
     let almanak = a
-        .scope(async || Ok(Kostenplaats::add(a, 340, "Almanakcommissie").await?.id))
+        .scope(async || Ok(Kostenplaats::seed(a, 340, "Almanakcommissie").await?.id))
         .await?;
 
     app.post(format!("/boekingen/{original}/correctie"))
