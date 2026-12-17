@@ -32,7 +32,7 @@ path = [
   "database/rgs/rgs-3.9.csv",
   "src/rules/btw_rubrieken.rs",
   "resources/js/lib/btw-rubrieken.ts",
-  "lang/*/mail.json",
+  "lang/*/*.json",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
