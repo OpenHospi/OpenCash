@@ -1,115 +1,63 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link } from '@inertiajs/react';
-import { Fragment } from 'react';
+import { router } from '@inertiajs/react';
 
-import { ExportMenu } from '@/components/export-menu';
+import { type BudgetData, BudgetReport, type BudgetVersion, VersionSelect } from '@/components/budget-report';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { ExportMenu } from '@/components/export-menu';
 import { Page } from '@/components/page';
-import { Badge } from '@/components/ui/badge';
-import {
-    Table,
-    TableBody,
-    TableCaption,
-    TableCell,
-    TableFooter,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import { useFormat, useMessages } from '@/lang';
-
-interface Figures {
-    baten: number;
-    lasten: number;
-    saldo: number;
-}
+import { useMessages } from '@/lang';
 
 interface Props {
     boekjaren: Boekjaren;
-    kostenplaatsen: (Figures & {
-        /** The heading of its range of a hundred, as "200 Commissies", when the vereniging names ranges. */
-        group: string | null;
-        id: number;
-        number: string;
-        name: string;
-        active: boolean;
-    })[];
-    total: Figures;
+    /** Every version of the begroting of the boekjaar; `adoptedOn` is null while it is voorlopig. */
+    versions: (BudgetVersion & { adoptedOn: string | null })[];
+    /** The version picked, `vergelijken` for all side by side, or null without a begroting. */
+    version: string | null;
+    /** The keys of the versions whose budgets the figures hold. */
+    shown: string[];
+    kostenplaatsen: BudgetData['rows'];
+    onvoorzien: BudgetData['onvoorzien'];
+    total: BudgetData['total'];
 }
 
-/** Baten, lasten and saldo per kostenplaats in the boekjaar, as the server computed them; each opens its page. */
-export default function Kostenplaatsen({ boekjaren, kostenplaatsen, total }: Props) {
+/** The begroting against the realisatie per kostenplaats in the boekjaar, as the server computed them. */
+export default function Kostenplaatsen({
+    boekjaren,
+    versions,
+    version,
+    shown,
+    kostenplaatsen,
+    onvoorzien,
+    total,
+}: Props) {
     const t = useMessages();
-    const { money } = useFormat();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
-    const figures = (row: Figures) => (
-        <>
-            <TableCell className="text-right tabular-nums">{money(row.baten)}</TableCell>
-            <TableCell className="text-right tabular-nums">{money(row.lasten)}</TableCell>
-            <TableCell className="text-right tabular-nums">{money(row.saldo)}</TableCell>
-        </>
-    );
+    const query = `boekjaar=${boekjaren.shown}${version ? `&versie=${version}` : ''}`;
+    const columns = shown.flatMap((key) => versions.filter((item) => item.key === key));
 
     return (
         <Page
             title={t.navigation.kostenplaatsRapport}
             crumbs={[{ label: t.navigation.rapporten }]}
-            action={<ExportMenu href={`/rapporten/kostenplaatsen?boekjaar=${boekjaren.shown}`} />}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/kostenplaatsen" />}
+            action={<ExportMenu href={`/rapporten/kostenplaatsen?${query}`} />}
+            filters={
+                <>
+                    <BoekjaarSelect boekjaren={boekjaren} href="/rapporten/kostenplaatsen" />
+                    {version && (
+                        <VersionSelect
+                            versions={versions}
+                            value={version}
+                            onChange={(versie) =>
+                                router.get('/rapporten/kostenplaatsen', { boekjaar: boekjaren.shown, versie })
+                            }
+                        />
+                    )}
+                </>
+            }
         >
-            <div className="overflow-hidden rounded-lg border">
-                <Table>
-                    <TableCaption className="sr-only">
-                        {t.rapporten.caption(t.navigation.kostenplaatsRapport, year)}
-                    </TableCaption>
-                    <TableHeader className="bg-muted">
-                        <TableRow>
-                            <TableHead>{t.common.kostenplaats}</TableHead>
-                            <TableHead className="text-right">{t.figures.baten}</TableHead>
-                            <TableHead className="text-right">{t.figures.lasten}</TableHead>
-                            <TableHead className="text-right">{t.figures.saldo}</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {kostenplaatsen.map((row, index) => (
-                            <Fragment key={row.id}>
-                                {row.group && row.group !== kostenplaatsen[index - 1]?.group && (
-                                    <TableRow className="bg-muted/50 hover:bg-muted/50">
-                                        <TableHead scope="colgroup" colSpan={4} className="font-semibold">
-                                            {row.group}
-                                        </TableHead>
-                                    </TableRow>
-                                )}
-                                <TableRow>
-                                    <TableHead scope="row" className="font-normal whitespace-normal">
-                                        <Link
-                                            href={`/rapporten/kostenplaatsen/${row.id}?boekjaar=${boekjaren.shown}`}
-                                            className="underline-offset-4 hover:underline"
-                                        >
-                                            <span className="text-muted-foreground tabular-nums">{row.number}</span>{' '}
-                                            {row.name}
-                                        </Link>
-                                        {!row.active && (
-                                            <Badge variant="outline" className="ml-2 font-normal">
-                                                {t.kostenplaatsen.inactive}
-                                            </Badge>
-                                        )}
-                                    </TableHead>
-                                    {figures(row)}
-                                </TableRow>
-                            </Fragment>
-                        ))}
-                    </TableBody>
-                    <TableFooter>
-                        <TableRow>
-                            <TableHead scope="row">{t.common.total}</TableHead>
-                            {figures(total)}
-                        </TableRow>
-                    </TableFooter>
-                </Table>
-            </div>
+            <BudgetReport data={{ rows: kostenplaatsen, onvoorzien, total }} versions={columns} year={year} />
         </Page>
     );
 }

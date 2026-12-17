@@ -29,5 +29,8 @@
         "baten": "Baten",
         "lasten": "Lasten"
     },
-    "unappropriated": "waarvan nog niet bestemd"
+    "unappropriated": "waarvan nog niet bestemd",
+    "realisatie": "Realisatie",
+    "verschil": "Verschil t.o.v. begroting",
+    "onvoorzien": "Onvoorzien"
 }

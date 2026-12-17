@@ -29,5 +29,8 @@
         "baten": "Income",
         "lasten": "Expense"
     },
-    "unappropriated": "of which not yet appropriated"
+    "unappropriated": "of which not yet appropriated",
+    "realisatie": "Actual",
+    "verschil": "Difference from budget",
+    "onvoorzien": "Contingency"
 }

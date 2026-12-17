@@ -52,6 +52,33 @@ fn the_entry_reference_is_the_key_without_a_bank_reference() {
 }
 
 #[test]
+fn a_de_volksbank_line_ignores_its_entry_reference() {
+    // NOTE: ASN Bank and SNS camt.053 descriptions, item 2.77: NtryRef is a sort
+    // number; the owner settled on the derived key for de Volksbank (#21).
+    // NL43ASNB0000000000 is a synthetic IBAN with a valid check, made for this test.
+    for iban in ["NL43ASNB0000000000", "NL95SNSB0000000000"] {
+        let xml = edit(
+            DAILY,
+            "<IBAN>NL69TEST0000000001</IBAN>",
+            &format!("<IBAN>{iban}</IBAN>"),
+        );
+        let xml = edit(&xml, "<AcctSvcrRef>0000000000000001</AcctSvcrRef>", "");
+        let xml = edit(
+            &xml,
+            r#"<Amt Ccy="EUR">125.00</Amt>"#,
+            r#"<NtryRef>1</NtryRef><Amt Ccy="EUR">125.00</Amt>"#,
+        );
+        let line = &read(&xml).statements[0].transactions[0];
+        assert_eq!(line.entry_reference.as_deref(), Some("1"));
+        assert!(
+            matches!(line.key, LineKey::Derived { ordinal: 1, .. }),
+            "{:?}",
+            line.key
+        );
+    }
+}
+
+#[test]
 fn a_line_without_any_reference_gets_a_derived_key() {
     // NOTE: the Triodos camt.053 description gives neither NtryRef nor
     // AcctSvcrRef; the BVN IG v2.0 makes both [0..1].
