@@ -14,6 +14,7 @@ test('the penningmeester opens every report under Rapporten', async ({ page }, t
     for (const [link, name] of [
         ['Grootboek', 'grootboek'],
         ['Saldibalans', 'saldibalans'],
+        ['Balans', 'balans'],
         ['Staat van baten en lasten', 'staat-van-baten-en-lasten'],
         ['Kostenplaatsen', 'kostenplaatsen'],
     ] as const) {

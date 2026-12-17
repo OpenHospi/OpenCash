@@ -106,6 +106,7 @@ pub async fn index(
             onvoorzien => shown.map_or(0, |version| version.onvoorzien),
             canConfigure => can_configure,
             warningPercent => Vereniging::budget_warning_percent(vereniging).await?,
+            bufferFloor => Vereniging::buffer_floor(vereniging).await?,
             // A version the ALV adopted never changes; a change is a herbegroting.
             editable => can_configure && shown.is_some_and(|version| version.adopted_on.is_none()),
             // NOTE: docs/ARCHITECTURE.md 4.5: a herbegroting follows once the ALV adopted the version before.
