@@ -191,6 +191,19 @@ impl JournalEntry {
         .await
     }
 
+    /// Decrypts the description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](crate::encryption::KeyError) when the description does not decrypt
+    /// for this entry.
+    pub async fn decrypt_description(&self) -> laravel::Result<String> {
+        let record = format!("journal_entries/{}/description", self.id);
+        let plaintext = encryption::decrypt(self.vereniging_id, &record, &self.description).await?;
+
+        String::from_utf8(plaintext).map_err(|_| encryption::KeyError::Undecryptable.into())
+    }
+
     async fn book(
         actor: &User,
         source: &str,

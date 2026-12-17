@@ -5,6 +5,7 @@
 mod account;
 mod audit_record;
 mod boekjaar;
+mod booking;
 mod journal_entry;
 mod passkey;
 mod role;
@@ -12,12 +13,13 @@ mod subkostenplaats;
 mod user;
 mod vereniging;
 
-pub use account::{Account, AccountChange, AccountId, NewAccount, ShowWhen};
+pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, ShowWhen};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length,
     ReopenedMail, ReopenedNotice,
 };
+pub use booking::{Booking, BookingKind, BookingLine};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use passkey::{Passkey, PasskeyChange, PasskeyChangedMail, PasskeyError, PasskeyNotice, backed_up};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};

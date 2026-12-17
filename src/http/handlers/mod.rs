@@ -7,6 +7,7 @@ pub mod booking_rights;
 pub mod fixtures;
 pub mod home;
 pub mod invitations;
+pub mod journal_entries;
 pub mod kostenplaatsen;
 pub mod language;
 pub mod passkey_sign_in;
