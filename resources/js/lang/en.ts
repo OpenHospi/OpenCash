@@ -602,6 +602,7 @@ const en: Messages = {
         account: 'My account',
     },
     boekingen: {
+        noMatch: (search: string) => `No entries with “${search}” in this financial year.`,
         new: 'New entry',
         search: 'Search by description or number',
         number: 'Number',
@@ -900,6 +901,7 @@ const en: Messages = {
         korWhy: 'Small business scheme: registered, but no btw return.',
         ingangsdatum: 'Start date',
         history: 'Btw status by start date',
+        fromStart: 'From the start',
         none: 'Not liable for btw',
         change: 'Record status',
         switches: 'Accounts',

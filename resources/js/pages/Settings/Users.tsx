@@ -104,14 +104,18 @@ export default function Users({ people, me, can, errors }: Props) {
                     <AlertDescription>{validationMessage(t, errors.role)}</AlertDescription>
                 </Alert>
             )}
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="overflow-hidden rounded-lg border">
                 <Table>
                     <TableCaption className="sr-only">{t.leden.caption}</TableCaption>
                     <TableHeader className="bg-muted">
                         <TableRow>
                             <TableHead scope="col">{t.common.name}</TableHead>
-                            <TableHead scope="col">{t.leden.role}</TableHead>
-                            <TableHead scope="col">{t.leden.mayBook}</TableHead>
+                            <TableHead scope="col" className="hidden sm:table-cell">
+                                {t.leden.role}
+                            </TableHead>
+                            <TableHead scope="col" className="whitespace-normal">
+                                {t.leden.mayBook}
+                            </TableHead>
                             <TableHead scope="col">
                                 <span className="sr-only">{t.common.actions}</span>
                             </TableHead>
@@ -120,27 +124,30 @@ export default function Users({ people, me, can, errors }: Props) {
                     <TableBody>
                         {people.map((person) => {
                             const rowActions = actions(person);
+                            // On a phone the role stacks under the name, so the row fits without scrolling.
+                            const role = (
+                                <>
+                                    <div className="flex flex-wrap items-center gap-1">
+                                        <Badge variant={person.role === 'penningmeester' ? 'default' : 'secondary'}>
+                                            {t.leden.roles[person.role]}
+                                        </Badge>
+                                        {person.proposedBy !== null && (
+                                            <Badge variant="outline">{t.leden.proposed}</Badge>
+                                        )}
+                                    </div>
+                                    {person.appointedOn && (
+                                        <div className="text-muted-foreground">{format.date(person.appointedOn)}</div>
+                                    )}
+                                </>
+                            );
                             return (
                                 <TableRow key={person.id}>
-                                    <TableCell>
+                                    <TableCell className="whitespace-normal wrap-anywhere">
                                         <div className="font-medium">{person.name}</div>
                                         <div className="text-muted-foreground">{person.email}</div>
+                                        <div className="mt-1 sm:hidden">{role}</div>
                                     </TableCell>
-                                    <TableCell>
-                                        <div className="flex flex-wrap items-center gap-1">
-                                            <Badge variant={person.role === 'penningmeester' ? 'default' : 'secondary'}>
-                                                {t.leden.roles[person.role]}
-                                            </Badge>
-                                            {person.proposedBy !== null && (
-                                                <Badge variant="outline">{t.leden.proposed}</Badge>
-                                            )}
-                                        </div>
-                                        {person.appointedOn && (
-                                            <div className="text-muted-foreground">
-                                                {format.date(person.appointedOn)}
-                                            </div>
-                                        )}
-                                    </TableCell>
+                                    <TableCell className="hidden sm:table-cell">{role}</TableCell>
                                     <TableCell>
                                         {person.role === 'penningmeester' || person.role === 'bestuur' ? (
                                             <Switch
