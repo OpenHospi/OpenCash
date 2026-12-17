@@ -168,3 +168,37 @@ async fn a_reversal_keeps_the_mutatie_codes(app: Application) -> laravel::Result
     })
     .await
 }
+
+#[laravel::test]
+async fn a_reversal_keeps_the_rgs_version_after_the_account_moves_on(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let original = JournalEntry::post(&pen, SOURCE, reserve(Side::Credit, 4_000, "BEivBerBerTad").await?).await?;
+        // A synthetic next RGS version with the same codes; the test's transaction never commits.
+        db::query!("ALTER TABLE rgs_codes NO FORCE ROW LEVEL SECURITY")
+            .statement()
+            .await?;
+        db::query!(
+            "INSERT INTO rgs_codes
+             SELECT '3.10', code, parent, level, debit_credit, omslagcode, bookable FROM rgs_codes WHERE version = '3.9'"
+        )
+        .insert()
+        .await?;
+        let lustrum = account("0510").await?;
+        db::query!("UPDATE accounts SET rgs_version = '3.10' WHERE id = {lustrum}")
+            .update()
+            .await?;
+
+        let reversal = JournalEntry::reverse(&pen, SOURCE, original.id, ON, "Correctie".to_owned()).await?;
+        let later = JournalEntry::post(&pen, SOURCE, reserve(Side::Credit, 1_000, "BEivBerBerTad").await?).await?;
+        check_now().await?;
+
+        let version = async |entry| -> laravel::Result<_> { Ok(lines_of(entry).await?.remove(0).rgs_version) };
+        assert_eq!(version(reversal.id).await?.as_deref(), Some("3.9"));
+        assert_eq!(version(later.id).await?.as_deref(), Some("3.10"));
+
+        Ok(())
+    })
+    .await
+}

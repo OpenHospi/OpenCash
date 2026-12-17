@@ -1,0 +1,178 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The ceremonies of a passkey: enrolment, sign-in and the fresh sign-in before a change.
+
+use aws_lc_rs::digest::{SHA256, digest};
+use aws_lc_rs::rand::{SecureRandom, SystemRandom};
+use laravel::db;
+use webauthn_rs::prelude::{
+    CreationChallengeResponse, DiscoverableAuthentication, Passkey as Credential, PasskeyAuthentication,
+    PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential, RequestChallengeResponse, Webauthn,
+};
+
+use super::{Passkey, PasskeyError, credential_hash, lock, owner, record, registration};
+use crate::encryption;
+use crate::models::{AuditAction, AuditRecord, User, VerenigingId};
+
+/// How many recovery codes a user gets with the first passkey.
+// NOTE: proposal on #57 (10 codes, 120 bits each); ASVS 5.0 6.5.2 lets a secret of 112 bits or
+// more be stored as a plain SHA-256.
+const RECOVERY_CODES: usize = 10;
+impl Passkey {
+    /// Starts the enrolment of a user's first passkey.
+    ///
+    /// The passkey must be discoverable, so that it names its user and vereniging at sign-in.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Used`] when the user already holds a passkey, and the database's
+    /// error.
+    pub async fn start_enrolment(
+        webauthn: &Webauthn,
+        user: &User,
+    ) -> laravel::Result<(CreationChallengeResponse, PasskeyRegistration)> {
+        Self::refuse_a_second(user).await?;
+
+        registration(webauthn, user, None).await
+    }
+
+    /// Stores a user's first passkey and returns the recovery codes, which are shown only once.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the authenticator's answer does not verify against the
+    /// challenge, the origin and user verification, [`PasskeyError::Used`] when the user already
+    /// holds a passkey, and a unique violation when the credential belongs to another account.
+    pub async fn enrol(
+        webauthn: &Webauthn,
+        user: &User,
+        answer: &RegisterPublicKeyCredential,
+        state: &PasskeyRegistration,
+        name: &str,
+    ) -> laravel::Result<Vec<String>> {
+        let credential = webauthn
+            .finish_passkey_registration(answer, state)
+            .map_err(|_| PasskeyError::Refused)?;
+        // The lock makes a second enrolment through the same link wait, and then refuses it.
+        lock(user).await?;
+        Self::refuse_a_second(user).await?;
+        Self::store(user, &credential, name).await?;
+
+        let random = SystemRandom::new();
+        let mut codes = Vec::with_capacity(RECOVERY_CODES);
+        for _ in 0..RECOVERY_CODES {
+            let mut bytes = [0_u8; 15];
+            random.fill(&mut bytes).map_err(|_| PasskeyError::Refused)?;
+            let code: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+            let hash = digest(&SHA256, code.as_bytes()).as_ref().to_vec();
+            db::query!("INSERT INTO recovery_codes (user_id, hash) VALUES ({user.id}, {hash})")
+                .insert()
+                .await?;
+            codes.push(code);
+        }
+        AuditRecord::write(Some(user.id), AuditAction::RecoveryCodesIssued, user.id.into(), None).await?;
+
+        Ok(codes)
+    }
+
+    /// Starts a fresh sign-in of a signed-in user with one of the passkeys the user holds, as a
+    /// change to the passkeys asks first (ASVS 5.0 7.5.1).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when no challenge can be made.
+    pub fn start_confirming(
+        webauthn: &Webauthn,
+        held: &[Credential],
+    ) -> Result<(RequestChallengeResponse, PasskeyAuthentication), PasskeyError> {
+        let (mut options, state) = webauthn
+            .start_passkey_authentication(held)
+            .map_err(|_| PasskeyError::Refused)?;
+        options.mediation = None;
+
+        Ok((options, state))
+    }
+
+    /// Checks the fresh sign-in of a signed-in user: a passkey of the user signed the challenge with
+    /// user verification and a counter that grew.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the answer does not verify or names no passkey of the
+    /// user, and the database's error.
+    pub async fn confirm(
+        webauthn: &Webauthn,
+        user: &User,
+        answer: &PublicKeyCredential,
+        state: &PasskeyAuthentication,
+    ) -> laravel::Result<()> {
+        let result = webauthn
+            .finish_passkey_authentication(answer, state)
+            .map_err(|_| PasskeyError::Refused)?;
+
+        Self::used(user.vereniging_id, user.id, &result).await
+    }
+
+    /// Starts a sign-in with a discoverable passkey: the authenticator names the account.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when no challenge can be made.
+    pub fn start_sign_in(
+        webauthn: &Webauthn,
+    ) -> Result<(RequestChallengeResponse, DiscoverableAuthentication), PasskeyError> {
+        let (mut options, state) = webauthn
+            .start_discoverable_authentication()
+            .map_err(|_| PasskeyError::Refused)?;
+        // The page chooses the mediation: conditional on the e-mail page, the modal prompt elsewhere.
+        options.mediation = None;
+
+        Ok((options, state))
+    }
+
+    /// Signs a user in with a passkey, in the vereniging the passkey names.
+    ///
+    /// `link` is the vereniging of the sign-in link the user came through, if any; a passkey of
+    /// another vereniging is refused there.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the answer does not verify (origin, challenge, user
+    /// verification, signature, signature counter) or names no passkey of the vereniging.
+    pub async fn sign_in(
+        webauthn: &Webauthn,
+        answer: &PublicKeyCredential,
+        state: DiscoverableAuthentication,
+        link: Option<VerenigingId>,
+    ) -> laravel::Result<User> {
+        let (handle, credential_id) = webauthn
+            .identify_discoverable_authentication(answer)
+            .map_err(|_| PasskeyError::Refused)?;
+        let (vereniging, user) = owner(handle);
+        if link.is_some_and(|link| link != vereniging) {
+            return Err(PasskeyError::Refused.into());
+        }
+
+        vereniging
+            .scope(async || {
+                let row = Self::query()
+                    .filter(Self::user_id.eq(user))
+                    .filter(Self::credential.eq(credential_hash(credential_id)))
+                    .first()
+                    .await?
+                    .ok_or(PasskeyError::Refused)?;
+                let opened = encryption::decrypt(vereniging, &record(row.id, "passkey"), &row.passkey).await?;
+                let credential: Credential = serde_json::from_slice(&opened)?;
+                let result = webauthn
+                    .finish_discoverable_authentication_v2(answer, state, &credential)
+                    .map_err(|_| PasskeyError::Refused)?;
+                Self::used(vereniging, user, &result).await?;
+                let user = User::find(user).await?.ok_or(PasskeyError::Refused)?;
+                AuditRecord::write(Some(user.id), AuditAction::SignedIn, user.id.into(), None).await?;
+
+                Ok(user)
+            })
+            .await
+    }
+}

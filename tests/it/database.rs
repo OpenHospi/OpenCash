@@ -75,3 +75,16 @@ pub(crate) async fn with_own_database(
     })
     .await
 }
+
+#[laravel::test]
+async fn the_cache_pool_has_its_own_smaller_limit(app: Application) {
+    let connections = &app.config().database.connections;
+    assert_eq!(connections["cache"].max_connections, 4);
+
+    let set = app::testing::configure()
+        .with_envs([("DB_CACHE_MAX_CONNECTIONS", "2"), ("DB_MAX_CONNECTIONS", "8")])
+        .create();
+    let connections = &set.config().database.connections;
+    assert_eq!(connections["cache"].max_connections, 2);
+    assert_eq!(connections["postgres"].max_connections, 8);
+}

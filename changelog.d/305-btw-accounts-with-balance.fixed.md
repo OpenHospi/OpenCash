@@ -1,0 +1,1 @@
+- A btw account stays in the pickers and the chart after btw-plicht ends while it holds a balance in an open boekjaar, so the last aangifte can be settled, and a reversal keeps the RGS version of the mutatie code it reverses. The btw settings no longer offer a yearly tijdvak.

@@ -1,0 +1,65 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use app::models::{Invitation, RoleKind, User, Vereniging, VerenigingId};
+use app::seeders;
+use laravel::db;
+use laravel::queue;
+use laravel::testing::prelude::*;
+
+async fn last_vereniging() -> laravel::Result<VerenigingId> {
+    Ok(db::query!("SELECT last_value FROM verenigingen_id_seq")
+        .scalar::<VerenigingId>()
+        .await?
+        .expect("a sequence has a value"))
+}
+
+#[laravel::test]
+async fn the_default_seeder_invites_a_user_of_every_role_and_a_member_without(app: Application) -> laravel::Result<()> {
+    let queue = queue::fake();
+    app.seed(seeders::database).await;
+
+    let mut cast = last_vereniging()
+        .await?
+        .scope(async || {
+            let mut cast = Vec::new();
+            for user in User::query().get().await? {
+                let role = user.role().await?.map(|role| role.kind);
+                cast.push((user.person().await?.email, role));
+            }
+            Ok(cast)
+        })
+        .await?;
+    cast.sort_by(|a, b| a.0.cmp(&b.0));
+
+    assert_eq!(
+        cast,
+        [
+            (
+                "aspirant@example.test".to_owned(),
+                Some(RoleKind::AspirantPenningmeester)
+            ),
+            ("bestuur@example.test".to_owned(), Some(RoleKind::Bestuur)),
+            ("kascommissie@example.test".to_owned(), Some(RoleKind::Kascommissie)),
+            ("lid@example.test".to_owned(), None),
+            ("penningmeester@example.test".to_owned(), Some(RoleKind::Penningmeester)),
+        ]
+    );
+    assert_eq!(queue.pushed::<Invitation>().len(), 5);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_run_of_the_seeder_founds_a_vereniging_of_its_own(app: Application) -> laravel::Result<()> {
+    let mut slugs = Vec::new();
+    for _ in 0..2 {
+        app.command_args(["db:seed"]).await.assert_successful();
+        let id = last_vereniging().await?;
+        slugs.push(id.scope(async || Vereniging::find_or_fail(id).await).await?.slug);
+    }
+
+    assert_ne!(slugs[0], slugs[1]);
+
+    Ok(())
+}
