@@ -123,19 +123,39 @@ On the server the deploy key can only start
 2. checks the build provenance with `gh attestation verify`, signed by
    `.github/workflows/release.yml` for that tag, with the job's token, which
    expires with the job;
-3. runs `opencash migrate --force --database migrations`, as
+3. refuses the release when `opencash migrate:status --database migrations`
+   lists a migration as `ran, not registered`: the database ran a migration
+   this release does not have, so it is older than the schema;
+4. runs `opencash migrate --force --database migrations`, as
    `opencash_owner` through `DB_MIGRATIONS_URL` in `/etc/opencash/migrate.env`,
    which only this step reads;
-4. points `/opt/opencash/current` at the release in one rename, restarts the
+5. points `/opt/opencash/current` at the release in one rename, restarts the
    SSR server, the web server and the queue worker, and waits for
    `/api/version`, asked with `Host: opencash.nl` as nginx forwards it;
-5. switches back to the previous release when the new one does not answer.
+6. switches back to the previous release when the new one does not answer.
 
 The workflow then fetches `https://opencash.nl/api/version` from the runner
 and fails unless it reads `{"version":"<version>"}`, and fails when
-`https://opencash.nl/` lacks the server-rendered motto (`id="motto"`). To go back, run the
-workflow with the earlier version. Migrations do not go back, so the earlier
-binary runs against the newer schema.
+`https://opencash.nl/` lacks the server-rendered motto (`id="motto"`).
+
+To go back, run the workflow with the earlier version, a published release
+whose build provenance checks out, as for any deploy. The server keeps the
+running release and the two newest others in `/opt/opencash/releases/`; for
+one of them the script still downloads and checks the release, and reuses the
+unpacked copy. Migrations only go
+forward (laravel-rust 0.4 `migrations.md`), so step 3 refuses a release older
+than a migration the database ran and the running version stays. Going back
+across a migration means restoring the last backup taken before it; bookings
+made since that backup are lost, so first export or note them:
+
+1. as root, follow [Restore](#restore), the database, with that backup's `<time>`, up to
+   and including the rename to `opencash_replaced`; leave out the last three
+   commands, because the running binary would migrate the backup forward
+   again;
+2. run Deploy with the earlier version: its own binary migrates the backup
+   to that version, and the script restarts the SSR server, the web server
+   and the queue worker;
+3. as root, `systemctl start opencash-schedule.timer backup.timer`.
 
 ## Owner steps
 
@@ -458,7 +478,12 @@ password and outside `pg_hba.conf`. Once, as `admin`:
 28 KiB, that its archive holds `root/` byte for byte under the sha256 its
 `runcmd` checks, and that every script passes shellcheck;
 `scripts/checks/openbao-watch.sh` runs the watch on synthetic audit lines,
-a rotation and a new key included. CI also runs `cloud-init schema` on the
+a rotation and a new key included; `scripts/checks/deploy.sh` runs
+`opencash-deploy` on synthetic releases with stubbed downloads, gh and units:
+a first and a newer deploy, a refused return past a migration, a return to a
+release with the same migrations, a release that does not answer and a sha256
+mismatch. `tests/it/database.rs` pins the `migrate:status` line the refusal
+reads. CI also runs `cloud-init schema` on the
 packed file, with the cloud-init of the Ubuntu 26.04 archive in a container
 pinned by digest. In an Ubuntu 26.04
 Arm64 container, with `systemctl` and

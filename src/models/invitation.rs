@@ -173,6 +173,16 @@ impl Invitation {
         Self::issue(Some(actor.id), user, (latest.kind, latest.appointed_on), None).await
     }
 
+    /// Invites a user again after a reset of the user's passkeys, without a role to offer, so the
+    /// user keeps the role in force and enrols a new passkey through the link.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn after_reset(actor: &User, user: UserId) -> laravel::Result<Self> {
+        Self::issue(Some(actor.id), user, (None, None), None).await
+    }
+
     /// Invites a user for the OpenCash team, without a policy or a limit; `source` names the
     /// command or seeder in the audit record.
     ///

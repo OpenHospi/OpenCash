@@ -137,10 +137,10 @@ impl Passkey {
         Self::notify(user, PasskeyChange::Removed).await
     }
 
-    /// Queues one notice of `change` for the user and for each current penningmeester; when the user
-    /// is the penningmeester, for each current bestuurslid as well.
+    /// Queues one notice of `change` for the user and for each current penningmeester; for a reset,
+    /// or when the user is the penningmeester, for each current bestuurslid as well.
     // NOTE: ASVS 5.0 6.3.7; the bestuur is told so that a takeover of the only penningmeester reaches
-    // a second person (decision on #288).
+    // a second person (decision on #288), and of every reset (decision on #443).
     pub(super) async fn notify(user: &User, change: PasskeyChange) -> laravel::Result<()> {
         let holders = || Role::current().filter(Role::vereniging_id.eq(user.vereniging_id));
         let penningmeester = holders()
@@ -148,7 +148,7 @@ impl Passkey {
             .filter(Role::kind.eq(RoleKind::Penningmeester))
             .exists()
             .await?;
-        let kinds = if penningmeester {
+        let kinds = if penningmeester || change.tells_the_bestuur() {
             vec![RoleKind::Penningmeester, RoleKind::Bestuur]
         } else {
             vec![RoleKind::Penningmeester]

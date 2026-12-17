@@ -3,9 +3,10 @@
 
 //! The settings section Gebruikers en rollen.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::TooManyAttempts;
@@ -15,8 +16,8 @@ use serde::Serialize;
 
 use crate::http::handlers::home;
 use crate::models::{
-    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, Person, Role, RoleKind, RolePolicy,
-    User, UserId,
+    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person, Role, RoleKind,
+    RolePolicy, User, UserId,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -36,6 +37,10 @@ struct Row {
     invited: bool,
     /// Whether the signed-in user may send the open invitation again.
     resend: bool,
+    /// Whether the user holds a passkey, which a reset revokes.
+    passkey: bool,
+    /// Who proposed to reset the passkeys of this penningmeester, waiting for a second bestuurslid.
+    reset_proposed_by: Option<UserId>,
 }
 
 /// The role keys of the UI with the role each stands for; no role only submits declaraties.
@@ -77,6 +82,20 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .into_iter()
         .map(|invitation| (invitation.user_id, invitation))
         .collect();
+    let enrolled: HashSet<UserId> =
+        db::query!("SELECT DISTINCT user_id FROM passkeys WHERE vereniging_id = {user.vereniging_id}")
+            .select_as::<UserId>()
+            .await?
+            .into_iter()
+            .collect();
+    let resets: HashMap<UserId, UserId> = PasskeyReset::query()
+        .filter(PasskeyReset::vereniging_id.eq(user.vereniging_id))
+        .filter(PasskeyReset::confirmed_at.is_null())
+        .get()
+        .await?
+        .into_iter()
+        .map(|reset| (reset.user_id, reset.proposed_by))
+        .collect();
     let mut people = Vec::with_capacity(users.len());
     for member in &users {
         let person = member.person().await?;
@@ -112,6 +131,8 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             proposed_by: role.and_then(|role| role.proposed_by),
             invited,
             resend,
+            passkey: enrolled.contains(&member.id),
+            reset_proposed_by: resets.get(&member.id).copied(),
         });
     }
     people.sort_by_cached_key(|row| {

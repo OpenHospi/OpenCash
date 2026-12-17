@@ -4,6 +4,7 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 import {
     CircleAlertIcon,
+    KeyRoundIcon,
     MailIcon,
     UserCheckIcon,
     UserCogIcon,
@@ -54,6 +55,10 @@ interface Person {
     invited: boolean;
     /** Whether the signed-in user may send the open invitation again. */
     resend: boolean;
+    /** Whether the user holds a passkey, which a reset revokes. */
+    passkey: boolean;
+    /** Who proposed to reset this penningmeester's passkeys, waiting for a second bestuurslid. */
+    resetProposedBy: number | null;
 }
 
 type Props = {
@@ -110,6 +115,32 @@ export default function Users({ people, invites, me, can, errors }: Props) {
                 icon: MailIcon,
                 onSelect: () => router.post(`${users}/${person.id}/invitation`, {}, options),
             });
+        }
+        if (person.passkey && person.id !== me) {
+            if (person.role === 'penningmeester' && can.propose) {
+                if (person.resetProposedBy === null) {
+                    list.push({
+                        label: t.leden.proposeReset,
+                        icon: KeyRoundIcon,
+                        destructive: true,
+                        dialog: (dialog) => <Reset person={person} proposal {...dialog} />,
+                    });
+                } else if (person.resetProposedBy !== me) {
+                    list.push({
+                        label: t.leden.confirmReset,
+                        icon: KeyRoundIcon,
+                        destructive: true,
+                        dialog: (dialog) => <Reset person={person} confirmation {...dialog} />,
+                    });
+                }
+            } else if (person.role !== 'penningmeester' && can.change) {
+                list.push({
+                    label: t.leden.reset,
+                    icon: KeyRoundIcon,
+                    destructive: true,
+                    dialog: (dialog) => <Reset person={person} {...dialog} />,
+                });
+            }
         }
         if (can.change && person.role !== 'declaratieIndiener') {
             list.push(
@@ -171,6 +202,9 @@ export default function Users({ people, invites, me, can, errors }: Props) {
                                         </Badge>
                                         {person.proposedBy !== null && (
                                             <Badge variant="outline">{t.leden.proposed}</Badge>
+                                        )}
+                                        {person.resetProposedBy !== null && (
+                                            <Badge variant="outline">{t.leden.resetProposed}</Badge>
                                         )}
                                         {person.invited && <Badge variant="outline">{t.leden.invited}</Badge>}
                                     </div>
@@ -398,6 +432,45 @@ function Revoke({ person, open, onOpenChange, finalFocus }: { person: Person } &
                         }
                     >
                         {t.leden.revoke}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
+function Reset({
+    person,
+    proposal = false,
+    confirmation = false,
+    open,
+    onOpenChange,
+    finalFocus,
+}: { person: Person; proposal?: boolean; confirmation?: boolean } & RowDialog) {
+    const t = useMessages();
+    const label = confirmation ? t.leden.confirmReset : proposal ? t.leden.proposeReset : t.leden.reset;
+    const finish = { preserveScroll: true, onFinish: () => onOpenChange(false) };
+
+    return (
+        <AlertDialog open={open} onOpenChange={onOpenChange}>
+            <AlertDialogContent finalFocus={finalFocus}>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{t.leden.resetTitle(person.name)}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {proposal ? t.leden.proposeResetLine : t.leden.resetLine}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                    <AlertDialogAction
+                        variant="destructive"
+                        onClick={() =>
+                            confirmation
+                                ? router.put(`${users}/${person.id}/passkey-reset`, {}, finish)
+                                : router.post(`${users}/${person.id}/passkey-reset`, {}, finish)
+                        }
+                    >
+                        {label}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

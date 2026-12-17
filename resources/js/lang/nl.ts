@@ -291,6 +291,8 @@ const nl = {
         ibanTaken: 'Dit IBAN is al toegevoegd.',
         lastPasskey: 'Je enige passkey kun je niet verwijderen. Voeg eerst een andere toe.',
         lastPenningmeester: 'De vereniging houdt altijd minstens één penningmeester.',
+        ownReset: 'Je eigen passkeys reset je niet; gebruik een herstelcode.',
+        noPasskey: 'Diegene heeft nog geen passkey; stuur de uitnodiging opnieuw.',
         appointedOn: 'Vul de datum van de ALV in, alleen bij de kascommissie.',
         kind: 'Kies bestuur, kascommissie of aspirant-penningmeester.',
         inviteKind: 'Kies bestuur, kascommissie, aspirant-penningmeester of geen rol.',
@@ -1170,6 +1172,15 @@ const nl = {
         confirm: 'Bevestigen als penningmeester',
         proposed: 'Voorgedragen als penningmeester',
         invited: 'Uitgenodigd',
+        reset: 'Passkeys resetten',
+        resetTitle: (name: string) => `Passkeys van ${name} resetten?`,
+        resetLine:
+            'Alle passkeys en herstelcodes vervallen en alle sessies eindigen. Diegene krijgt een nieuwe uitnodiging en houdt de rol.',
+        proposeReset: 'Reset van passkeys voorstellen',
+        proposeResetLine:
+            'Een tweede bestuurslid bevestigt de reset. Daarna vervallen alle passkeys en herstelcodes, eindigen alle sessies en volgt een nieuwe uitnodiging.',
+        confirmReset: 'Reset van passkeys bevestigen',
+        resetProposed: 'Reset voorgesteld',
         resend: 'Uitnodiging opnieuw sturen',
     },
     rekeningschema: {

@@ -8,8 +8,10 @@ mod ceremonies;
 mod management;
 pub mod notice;
 mod recovery;
+mod reset;
 
 pub use recovery::{Check, Recovered, Recovery, RecoveryCodeMail};
+pub use reset::{PasskeyReset, ResetError};
 
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::container::singleton;
