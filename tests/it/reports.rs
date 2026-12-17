@@ -1,0 +1,518 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The reports under Rapporten: Grootboek, Saldibalans, Staat van baten en lasten and the
+//! kostenplaatsen, checked against figures computed by hand.
+
+use app::http::middleware::SignedIn;
+use app::models::{
+    Account, AccountId, Boekjaar, BoekjaarId, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Length, NewEntry,
+    NewLine, Role, Subkostenplaats, SubkostenplaatsId, User, VerenigingId,
+};
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use laravel::time::civil::{Date, date};
+use opencash_money::{Amount, Side, Signed};
+use serde_json::{Value, json};
+
+use super::verenigingen::{member, vereniging};
+
+const SOURCE: &str = "reports-test";
+
+async fn account(number: &str) -> laravel::Result<AccountId> {
+    Ok(Account::query()
+        .filter(Account::number.eq(number))
+        .first_or_fail()
+        .await?
+        .id)
+}
+
+/// One line: `cents` on `number`, debit or credit, with an optional kostenplaats and subkostenplaats.
+async fn line(
+    number: &str,
+    side: Side,
+    cents: i64,
+    kostenplaats: Option<KostenplaatsId>,
+    subkostenplaats: Option<SubkostenplaatsId>,
+) -> laravel::Result<NewLine> {
+    Ok(NewLine {
+        account: account(number).await?,
+        booking: Signed::new(side, Amount::new(cents).expect("a positive amount")),
+        kostenplaats,
+        subkostenplaats,
+        btw_code: None,
+        rgs_mutatie: None,
+    })
+}
+
+async fn post(pen: &User, on: Date, description: &str, lines: Vec<NewLine>) -> laravel::Result<JournalEntry> {
+    JournalEntry::post(pen, SOURCE, NewEntry::new(on, description.to_owned(), lines)?).await
+}
+
+/// The books of the tests: the boekjaren, Borrel and its subkostenplaatsen.
+struct Books {
+    first: BoekjaarId,
+    second: BoekjaarId,
+    borrel: KostenplaatsId,
+    november: SubkostenplaatsId,
+    december: SubkostenplaatsId,
+}
+
+/// Posts seven entries in two boekjaren (2026-2027 and 2027-2028):
+///
+/// | entry | date | debit | credit | cents |
+/// |---|---|---|---|---|
+/// | 1 | 2026-09-05 | 1100 Bank | 0500 Algemene reserve | 100000 |
+/// | 2 | 2026-10-01 | 1100 Bank | 8000 Contributie | 50000 |
+/// | 3 | 2026-10-10 | 4010 Eten en drinken (210, 210.01) | 1100 Bank | 12000 |
+/// | 4 | 2026-10-12 | 4010 Eten en drinken (210) | 1100 Bank | 3000 |
+/// | 5 | 2026-11-01 | 0100 Inventaris | 1100 Bank | 60000 |
+/// | 6 | 2026-12-01 | 4300 Drukwerk | 0110 Afschrijving inventaris | 6000 |
+/// | 7 | 2027-09-10 | 1100 Bank | 8000 Contributie | 20000 |
+async fn books(pen: &User, vereniging: VerenigingId) -> laravel::Result<Books> {
+    vereniging
+        .scope(async || {
+            let first = Boekjaar::query().first_or_fail().await?.id;
+            let second = Boekjaar::open_next(pen, Length::TwelveMonths).await?.id;
+            let borrel = Kostenplaats::add(vereniging, 210, "Borrel").await?.id;
+            let november = Subkostenplaats::add(pen, borrel, "Borrel november").await?.id;
+            let mut december = Subkostenplaats::add(pen, borrel, "Borrel december").await?;
+            december.set_active(pen, false).await?;
+            let (d, c) = (Side::Debit, Side::Credit);
+            post(
+                pen,
+                date(2026, 9, 5),
+                "Beginvermogen",
+                vec![
+                    line("1100", d, 100_000, None, None).await?,
+                    line("0500", c, 100_000, None, None).await?,
+                ],
+            )
+            .await?;
+            post(
+                pen,
+                date(2026, 10, 1),
+                "Contributie oktober",
+                vec![
+                    line("1100", d, 50_000, None, None).await?,
+                    line("8000", c, 50_000, None, None).await?,
+                ],
+            )
+            .await?;
+            post(
+                pen,
+                date(2026, 10, 10),
+                "Borrel november",
+                vec![
+                    line("4010", d, 12_000, Some(borrel), Some(november)).await?,
+                    line("1100", c, 12_000, None, None).await?,
+                ],
+            )
+            .await?;
+            post(
+                pen,
+                date(2026, 10, 12),
+                "Bitterballen",
+                vec![
+                    line("4010", d, 3_000, Some(borrel), None).await?,
+                    line("1100", c, 3_000, None, None).await?,
+                ],
+            )
+            .await?;
+            post(
+                pen,
+                date(2026, 11, 1),
+                "Nieuwe tap",
+                vec![
+                    line("0100", d, 60_000, None, None).await?,
+                    line("1100", c, 60_000, None, None).await?,
+                ],
+            )
+            .await?;
+            post(
+                pen,
+                date(2026, 12, 1),
+                "Afschrijving tap",
+                vec![
+                    line("4300", d, 6_000, None, None).await?,
+                    line("0110", c, 6_000, None, None).await?,
+                ],
+            )
+            .await?;
+            post(
+                pen,
+                date(2027, 9, 10),
+                "Contributie september",
+                vec![
+                    line("1100", d, 20_000, None, None).await?,
+                    line("8000", c, 20_000, None, None).await?,
+                ],
+            )
+            .await?;
+
+            Ok(Books {
+                first,
+                second,
+                borrel,
+                november,
+                december: december.id,
+            })
+        })
+        .await
+}
+
+/// Sends a GET as `user`, signed in to `vereniging` just now.
+async fn get(app: &Application, path: &str, vereniging: VerenigingId, user: &User) -> TestResponse {
+    let now = laravel::now().timestamp();
+    app.get(path)
+        .acting_as(user)
+        .with_session(json!({ "signed_in": SignedIn { vereniging, at: now, seen: now } }))
+        .await
+}
+
+fn prop(response: &TestResponse, path: &str) -> Value {
+    response
+        .assert_ok()
+        .assert_inertia()
+        .prop(path)
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+/// The rows of a report as (number, a figure) pairs.
+fn pairs(rows: &Value, figure: &str) -> Vec<(String, i64)> {
+    rows.as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| {
+            (
+                row["number"].as_str().unwrap_or_default().to_owned(),
+                row[figure].as_i64().unwrap_or_default(),
+            )
+        })
+        .collect()
+}
+
+fn owned(rows: &[(&str, i64)]) -> Vec<(String, i64)> {
+    rows.iter()
+        .map(|(number, cents)| ((*number).to_owned(), *cents))
+        .collect()
+}
+
+#[laravel::test]
+async fn the_saldibalans_matches_the_hand_computed_saldi_in_each_boekjaar(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+
+    let first = get(
+        &app,
+        &format!("/rapporten/saldibalans?boekjaar={}", books.first),
+        a,
+        &pen,
+    )
+    .await;
+    first.assert_inertia().component("Rapporten/Saldibalans");
+    let rows = prop(&first, "rows");
+    assert_eq!(
+        pairs(&rows, "debit"),
+        owned(&[
+            ("0100", 60_000),
+            ("0110", 0),
+            ("0500", 0),
+            ("1100", 75_000),
+            ("4010", 15_000),
+            ("4300", 6_000),
+            ("8000", 0)
+        ])
+    );
+    assert_eq!(
+        pairs(&rows, "credit"),
+        owned(&[
+            ("0100", 0),
+            ("0110", 6_000),
+            ("0500", 100_000),
+            ("1100", 0),
+            ("4010", 0),
+            ("4300", 0),
+            ("8000", 50_000)
+        ])
+    );
+    // NOTE: RGS 3.9: 0110 (BMvaBeiCae) is credit by nature but lies in rubriek BMva, a bezitting.
+    assert_eq!(rows[1]["kind"], "bezitting");
+    assert_eq!(rows[2]["kind"], "eigenVermogen");
+    assert_eq!(rows[6]["kind"], "baten");
+    assert_eq!(prop(&first, "total"), json!({ "debit": 156_000, "credit": 156_000 }));
+    assert_eq!(prop(&first, "earlierResult"), Value::Null);
+
+    // The balance accounts carry on; the result of 2026-2027 (29000 credit) is a row of its own.
+    let second = get(
+        &app,
+        &format!("/rapporten/saldibalans?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    let rows = prop(&second, "rows");
+    assert_eq!(
+        pairs(&rows, "debit"),
+        owned(&[
+            ("0100", 60_000),
+            ("0110", 0),
+            ("0500", 0),
+            ("1100", 95_000),
+            ("8000", 0)
+        ])
+    );
+    assert_eq!(prop(&second, "earlierResult"), json!({ "debit": 0, "credit": 29_000 }));
+    assert_eq!(prop(&second, "total"), json!({ "debit": 155_000, "credit": 155_000 }));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_staat_van_baten_en_lasten_and_the_grootboek_show_each_side_positive(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+
+    let staat = get(
+        &app,
+        &format!("/rapporten/staat-van-baten-en-lasten?boekjaar={}", books.first),
+        a,
+        &pen,
+    )
+    .await;
+    staat.assert_inertia().component("Rapporten/StaatVanBatenEnLasten");
+    assert_eq!(pairs(&prop(&staat, "baten"), "cents"), owned(&[("8000", 50_000)]));
+    assert_eq!(
+        pairs(&prop(&staat, "lasten"), "cents"),
+        owned(&[("4010", 15_000), ("4300", 6_000)])
+    );
+    assert_eq!(
+        prop(&staat, "totals"),
+        json!({ "baten": 50_000, "lasten": 21_000, "result": 29_000 })
+    );
+
+    let grootboek = get(&app, &format!("/rapporten/grootboek?boekjaar={}", books.first), a, &pen).await;
+    let groups = prop(&grootboek, "groups");
+    let kinds: Vec<&str> = groups
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|group| group["kind"].as_str())
+        .collect();
+    assert_eq!(kinds, ["bezitting", "eigenVermogen", "baten", "lasten"]);
+    assert_eq!(
+        pairs(&groups[0]["lines"], "cents"),
+        owned(&[("0100", 60_000), ("0110", -6_000), ("1100", 75_000)])
+    );
+    assert_eq!(pairs(&groups[1]["lines"], "cents"), owned(&[("0500", 100_000)]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_account_page_runs_from_its_beginsaldo_to_its_eindsaldo(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let (bank, contributie) = a
+        .scope(async || Ok((account("1100").await?, account("8000").await?)))
+        .await?;
+
+    let first = get(
+        &app,
+        &format!("/rapporten/grootboek/{bank}?boekjaar={}", books.first),
+        a,
+        &pen,
+    )
+    .await;
+    first
+        .assert_inertia()
+        .component("Rapporten/Rekening")
+        .equals("account.kind", "bezitting");
+    assert_eq!(prop(&first, "begin"), json!({ "date": "2026-09-01", "saldo": 0 }));
+    let lines = prop(&first, "lines");
+    assert_eq!(
+        pairs(&lines, "saldo"),
+        owned(&[
+            ("2026-0001", 100_000),
+            ("2026-0002", 150_000),
+            ("2026-0003", 138_000),
+            ("2026-0004", 135_000),
+            ("2026-0005", 75_000),
+        ])
+    );
+    assert_eq!(lines[2]["description"], "Borrel november");
+    assert_eq!(
+        (lines[2]["debit"].as_i64(), lines[2]["credit"].as_i64()),
+        (Some(0), Some(12_000))
+    );
+    assert_eq!(prop(&first, "end"), json!({ "date": "2027-08-31", "saldo": 75_000 }));
+
+    let second = get(
+        &app,
+        &format!("/rapporten/grootboek/{bank}?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(prop(&second, "begin")["saldo"], 75_000);
+    assert_eq!(prop(&second, "end")["saldo"], 95_000);
+
+    // A result account starts every boekjaar at zero.
+    let result = get(
+        &app,
+        &format!("/rapporten/grootboek/{contributie}?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(prop(&result, "begin")["saldo"], 0);
+    assert_eq!(prop(&result, "end")["saldo"], -20_000);
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-16): the rows per subkostenplaats, inactive ones
+// and "Zonder subkostenplaats" included, add up to the kostenplaats.
+#[laravel::test]
+async fn the_kostenplaats_page_splits_its_figures_per_subkostenplaats(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let base = format!("/rapporten/kostenplaatsen/{}?boekjaar={}", books.borrel, books.first);
+
+    let page = get(&app, &base, a, &pen).await;
+    page.assert_inertia()
+        .component("Rapporten/Kostenplaats")
+        .equals("kostenplaats.number", "210")
+        .equals("filter", Value::Null);
+    assert_eq!(
+        prop(&page, "totals"),
+        json!({ "baten": 0, "lasten": 15_000, "saldo": -15_000 })
+    );
+    let split = prop(&page, "subkostenplaatsen");
+    assert_eq!(
+        split
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|row| (row["number"].clone(), row["lasten"].as_i64(), row["saldo"].as_i64()))
+            .collect::<Vec<_>>(),
+        [
+            (json!("210.01"), Some(12_000), Some(-12_000)),
+            (json!("210.02"), Some(0), Some(0)),
+            (Value::Null, Some(3_000), Some(-3_000)),
+        ]
+    );
+    assert_eq!(prop(&page, "lines").as_array().map(Vec::len), Some(2));
+
+    let november = get(&app, &format!("{base}&subkostenplaats={}", books.november), a, &pen).await;
+    assert_eq!(prop(&november, "filter"), json!({ "name": "210.01 Borrel november" }));
+    assert_eq!(
+        pairs(&prop(&november, "lines"), "cents"),
+        owned(&[("2026-0003", -12_000)])
+    );
+    let december = get(&app, &format!("{base}&subkostenplaats={}", books.december), a, &pen).await;
+    assert_eq!(prop(&december, "lines"), json!([]));
+    let without = get(&app, &format!("{base}&subkostenplaats=zonder"), a, &pen).await;
+    assert_eq!(
+        pairs(&prop(&without, "lines"), "cents"),
+        owned(&[("2026-0004", -3_000)])
+    );
+
+    let list = get(
+        &app,
+        &format!("/rapporten/kostenplaatsen?boekjaar={}", books.first),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(
+        pairs(&prop(&list, "kostenplaatsen"), "saldo"),
+        owned(&[("100", 44_000), ("210", -15_000)])
+    );
+    assert_eq!(
+        prop(&list, "total"),
+        json!({ "baten": 50_000, "lasten": 21_000, "saldo": 29_000 })
+    );
+
+    Ok(())
+}
+
+/// Every report page of vereniging `a`'s books.
+fn pages(books: &Books, bank: AccountId) -> Vec<String> {
+    let year = books.first;
+    vec![
+        format!("/rapporten/grootboek?boekjaar={year}"),
+        format!("/rapporten/grootboek/{bank}?boekjaar={year}"),
+        format!("/rapporten/saldibalans?boekjaar={year}"),
+        format!("/rapporten/staat-van-baten-en-lasten?boekjaar={year}"),
+        format!("/rapporten/kostenplaatsen?boekjaar={year}"),
+        format!("/rapporten/kostenplaatsen/{}?boekjaar={year}", books.borrel),
+    ]
+}
+
+#[laravel::test]
+async fn every_role_reads_the_reports_and_a_member_without_a_role_does_not(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let (bank, readers, lid) = a
+        .scope(async || {
+            let mut readers = Vec::new();
+            for (name, grant) in [
+                ("bestuurslid", Grant::Bestuur),
+                (
+                    "kascommissie",
+                    Grant::Kascommissie {
+                        appointed_on: date(2026, 10, 1),
+                    },
+                ),
+                ("aspirant", Grant::AspirantPenningmeester),
+            ] {
+                let user = member(name).await?;
+                Role::grant(&pen, user.id, grant).await?;
+                readers.push(user);
+            }
+            Ok((account("1100").await?, readers, member("lid").await?))
+        })
+        .await?;
+
+    for path in pages(&books, bank) {
+        for reader in std::iter::once(&pen).chain(&readers) {
+            get(&app, &path, a, reader).await.assert_ok();
+        }
+        get(&app, &path, a, &lid).await.assert_forbidden();
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_vereniging_gets_nothing_of_the_reports(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let bank = a.scope(async || account("1100").await).await?;
+    let (b, other) = vereniging(&app, "B").await?;
+
+    // Ids of A, asked for by B's penningmeester: the account, the kostenplaats and the boekjaar.
+    for path in pages(&books, bank) {
+        get(&app, &path, b, &other).await.assert_not_found();
+    }
+    for path in [
+        format!("/rapporten/grootboek/{bank}"),
+        format!("/rapporten/kostenplaatsen/{}", books.borrel),
+    ] {
+        get(&app, &path, b, &other).await.assert_not_found();
+    }
+    let own = get(&app, "/rapporten/saldibalans", b, &other).await;
+    assert_eq!(prop(&own, "rows"), json!([]));
+    assert_eq!(prop(&own, "total"), json!({ "debit": 0, "credit": 0 }));
+    let kostenplaatsen = get(&app, "/rapporten/kostenplaatsen", b, &other).await;
+    assert_eq!(
+        pairs(&prop(&kostenplaatsen, "kostenplaatsen"), "saldo"),
+        owned(&[("100", 0)])
+    );
+
+    Ok(())
+}

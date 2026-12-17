@@ -10,6 +10,7 @@ mod concept;
 mod fiscal_status;
 mod journal_entry;
 mod passkey;
+pub mod report;
 mod role;
 mod subkostenplaats;
 mod user;
