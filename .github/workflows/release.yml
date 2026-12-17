@@ -128,8 +128,8 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           cache: ""
-      - name: Build the assets
-        run: npm run build
+      - name: Build the assets and the SSR bundle
+        run: npm run build:ssr
       - name: Build the binary
         run: cargo build --release --locked --target "$TARGET"
       - name: Pack the release
@@ -140,6 +140,8 @@ jobs:
           cp "target/$TARGET/release/opencash" "stage/$name/"
           cp -R public "stage/$name/"
           cp -R resources/views "stage/$name/resources/"
+          mkdir "stage/$name/bootstrap"
+          cp -R bootstrap/ssr "stage/$name/bootstrap/"
           cp LICENSE NOTICE CHANGELOG.md "stage/$name/"
           mkdir dist
           # Fixed owner, group, order and mtime: the archive adds no metadata of

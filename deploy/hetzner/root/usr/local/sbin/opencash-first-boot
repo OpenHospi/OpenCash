@@ -66,6 +66,7 @@ LOG_CHANNEL=stderr
 LOG_LEVEL=info
 SERVER_HOST=127.0.0.1
 SERVER_PORT=8000
+INERTIA_SSR=true
 TRUSTED_PROXIES=127.0.0.1
 DATABASE_URL=$(url opencash "$app_password")
 DB_REKEY_URL=$(url opencash_rekey "$rekey_password")
@@ -147,7 +148,7 @@ ufw allow 443/tcp
 ufw --force enable
 
 # Enabled during boot, a timer would wait for the next boot to start; --now starts it now.
-systemctl enable opencash-web.service opencash-queue.service
+systemctl enable opencash-ssr.service opencash-web.service opencash-queue.service
 systemctl enable --now opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer \
   openbao-watch.timer openbao-snapshot.path restore-test.timer
 systemctl restart ssh

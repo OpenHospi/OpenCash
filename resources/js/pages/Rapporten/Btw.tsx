@@ -1,0 +1,235 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { Link, router } from '@inertiajs/react';
+
+import { ExportMenu } from '@/components/export-menu';
+import { Page } from '@/components/page';
+import { buttonVariants } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    Table,
+    TableBody,
+    TableCaption,
+    TableCell,
+    TableFooter,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { useFormat, useMessages } from '@/lang';
+import type { Messages } from '@/lang/nl';
+
+type Rubriek = keyof Messages['rapporten']['rubrieken'];
+
+interface Tijdvak {
+    from: string;
+    to: string;
+}
+
+/** One rubriek of the aangifte; null where the form has no field, `href` where lines lie behind it. */
+interface BtwRow {
+    rubriek: Rubriek;
+    base: number | null;
+    btw: number | null;
+    href: string | null;
+}
+
+interface Props {
+    tijdvak: Tijdvak;
+    tijdvakken: Tijdvak[];
+    sections: { section: `${keyof Messages['rapporten']['sections']}`; rows: BtwRow[] }[];
+    total: number;
+    drill: {
+        rubriek: Rubriek;
+        back: string;
+        lines: { id: number; date: string; number: string; account: string; base: number; btw: number }[];
+    } | null;
+}
+
+/** The omzet and the btw of one tijdvak per rubriek of the aangifte, laid out like the form; a figure opens its lines. */
+export default function Btw({ tijdvak, tijdvakken, sections, total, drill }: Props) {
+    const t = useMessages();
+    const r = t.rapporten;
+    const { money, date } = useFormat();
+    const label = (period: Tijdvak) => `${date(period.from)} – ${date(period.to)}`;
+    const shown = label(tijdvak);
+    // The form shows 0 in an empty rubriek; a field the form does not have stays blank.
+    const figure = (row: BtwRow, cents: number | null) =>
+        cents === null ? null : cents === 0 ? (
+            '0'
+        ) : row.href ? (
+            <Link
+                href={row.href}
+                aria-label={`${money(cents)}, ${r.openRubriek(row.rubriek)}`}
+                className="underline-offset-4 hover:underline"
+            >
+                {money(cents)}
+            </Link>
+        ) : (
+            money(cents)
+        );
+    const items = tijdvakken.map((period) => ({ value: period.from, label: label(period) }));
+
+    return (
+        <Page
+            title={t.navigation.btw}
+            crumbs={[{ label: t.navigation.rapporten }]}
+            line={r.reportOnly}
+            action={<ExportMenu href={`/rapporten/btw?tijdvak=${tijdvak.from}`} />}
+            filters={
+                <Field orientation="horizontal" className="w-auto">
+                    <FieldLabel htmlFor="tijdvak" className="flex-none">
+                        {r.tijdvak}
+                    </FieldLabel>
+                    <Select
+                        items={items}
+                        value={tijdvak.from}
+                        onValueChange={(value: string | null) =>
+                            value && router.get('/rapporten/btw', { tijdvak: value }, { preserveScroll: true })
+                        }
+                    >
+                        <SelectTrigger id="tijdvak" className="w-auto min-w-48">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {items.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </Field>
+            }
+        >
+            <div className="flex flex-col gap-6">
+                <Card>
+                    <CardContent>
+                        <Table stickyColumn>
+                            <TableCaption className="sr-only">{r.caption(t.navigation.btw, shown)}</TableCaption>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead scope="col" className="hidden w-12 sm:table-cell">
+                                        {r.rubriek}
+                                    </TableHead>
+                                    <TableHead scope="col">
+                                        <span className="sm:hidden">{r.rubriek}</span>
+                                        <span className="sr-only max-sm:hidden">{t.common.description}</span>
+                                    </TableHead>
+                                    <TableHead scope="col" className="text-right">
+                                        {r.base}
+                                    </TableHead>
+                                    <TableHead scope="col" className="text-right">
+                                        {r.btw}
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            {sections.map(({ section, rows }) => (
+                                <TableBody key={section}>
+                                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                        <TableHead
+                                            scope="colgroup"
+                                            colSpan={4}
+                                            className="font-medium whitespace-normal"
+                                        >
+                                            <span className="tabular-nums">{section}</span> {r.sections[section]}
+                                        </TableHead>
+                                    </TableRow>
+                                    {rows.map((row) => (
+                                        <TableRow key={row.rubriek}>
+                                            <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">
+                                                {row.rubriek}
+                                            </TableCell>
+                                            <TableHead
+                                                scope="row"
+                                                className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                            >
+                                                <span className="text-muted-foreground tabular-nums sm:hidden">
+                                                    {row.rubriek}{' '}
+                                                </span>
+                                                {r.rubrieken[row.rubriek]}
+                                            </TableHead>
+                                            <TableCell className="text-right tabular-nums">
+                                                {figure(row, row.base)}
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">
+                                                {figure(row, row.btw)}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            ))}
+                            <TableFooter>
+                                <TableRow>
+                                    <TableCell className="hidden sm:table-cell" />
+                                    <TableHead scope="row" className="whitespace-normal">
+                                        {r.totalBtw}
+                                    </TableHead>
+                                    <TableCell />
+                                    <TableCell className="text-right font-medium tabular-nums">
+                                        {total === 0 ? '0' : money(total)}
+                                    </TableCell>
+                                </TableRow>
+                            </TableFooter>
+                        </Table>
+                    </CardContent>
+                </Card>
+                {drill && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>
+                                <h2>{r.rubriekLines(drill.rubriek)}</h2>
+                            </CardTitle>
+                            <CardAction>
+                                <Link href={drill.back} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                                    {r.allRubrieken}
+                                </Link>
+                            </CardAction>
+                        </CardHeader>
+                        <CardContent>
+                            <Table stickyColumn>
+                                <TableCaption className="sr-only">{r.rubriekLines(drill.rubriek)}</TableCaption>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead scope="col">{t.common.date}</TableHead>
+                                        <TableHead scope="col">{r.entry}</TableHead>
+                                        <TableHead scope="col">{r.account}</TableHead>
+                                        <TableHead scope="col" className="text-right">
+                                            {r.base}
+                                        </TableHead>
+                                        <TableHead scope="col" className="text-right">
+                                            {r.btw}
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {drill.lines.map((line, index) => (
+                                        <TableRow key={`${line.id}-${index}`}>
+                                            <TableCell className="tabular-nums">{date(line.date)}</TableCell>
+                                            <TableHead scope="row" className="font-normal tabular-nums">
+                                                <Link
+                                                    href={`/boekingen/${line.id}`}
+                                                    className="underline-offset-4 hover:underline"
+                                                >
+                                                    {line.number}
+                                                </Link>
+                                            </TableHead>
+                                            <TableCell className="whitespace-normal">{line.account}</TableCell>
+                                            <TableCell className="text-right tabular-nums">
+                                                {money(line.base)}
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">{money(line.btw)}</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+        </Page>
+    );
+}
