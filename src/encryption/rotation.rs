@@ -19,7 +19,7 @@ use crate::models::{AuditAction, AuditRecord, Document, User, VerenigingId};
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
 /// record is `<table>/<id>/<column>`, as the models bind it. The one blind index, `users.email_index`,
 /// is rebuilt from `users.email`, and the files of each document in storage move too.
-pub const ENCRYPTED: [(&str, &str); 12] = [
+pub const ENCRYPTED: [(&str, &str); 13] = [
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
@@ -32,6 +32,7 @@ pub const ENCRYPTED: [(&str, &str); 12] = [
     ("journal_entries", "reason"),
     ("concepts", "form"),
     ("documents", "name"),
+    ("boekjaar_reopenings", "reason"),
 ];
 
 /// The rows one transaction re-encrypts.
@@ -90,9 +91,8 @@ pub struct ReplaceDataKey {
 }
 
 /// How long the finishing run waits after a pass.
-// NOTE: a request or job that unwrapped the old key before the swap may still write under it; a
-// request ends within seconds, and the one queued job that carries ciphertext
-// (`boekjaar.reopened_notice`) has given up after its last retry at one minute.
+// NOTE: a request or job that unwrapped the old key before the swap may still write under it, and
+// a request ends within seconds; no queued job carries ciphertext.
 const SETTLE: i32 = 15;
 
 // NOTE: every step can run again: the swap happens only while no key is retiring, a pass skips a
