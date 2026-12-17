@@ -92,6 +92,15 @@ jobs:
       - name: The Hetzner cloud-init file
         if: ${{ !cancelled() }}
         run: scripts/checks/cloud-init.sh
+      - name: The Hetzner cloud-init file under cloud-init's schema
+        if: ${{ !cancelled() }}
+        # Ubuntu 26.04, the server's image, pinned by digest, with the cloud-init
+        # its archive carries, the one the server boots with.
+        run: |
+          docker run --rm -v "$PWD/deploy/hetzner/cloud-init.yaml:/cloud-init.yaml:ro" \
+            mirror.gcr.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd \
+            bash -c 'set -e; apt-get update -qq >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cloud-init >/dev/null
+              cloud-init --version; cloud-init schema --config-file /cloud-init.yaml'
       - name: The OpenBao audit watch on sample lines
         if: ${{ !cancelled() }}
         run: scripts/checks/openbao-watch.sh

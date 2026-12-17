@@ -6,7 +6,8 @@
 # "Create a Server" and "Rebuild a Server from an Image", user_data), the
 # files.tar.gz it writes holds deploy/hetzner/root/ byte for byte with the
 # sha256 its runcmd checks, and every script in it passes shellcheck at
-# severity=style. `cloud-init schema` checks it where cloud-init is installed.
+# severity=style. `cloud-init schema` checks it where cloud-init is installed;
+# CI runs it in an Ubuntu 26.04 container (.github/workflows/ci.yml).
 # No specification governs the rest: our own design.
 #
 # Usage:

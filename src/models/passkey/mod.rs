@@ -7,6 +7,9 @@
 mod ceremonies;
 mod management;
 pub mod notice;
+mod recovery;
+
+pub use recovery::{Check, Recovered, Recovery, RecoveryCodeMail};
 
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::container::singleton;

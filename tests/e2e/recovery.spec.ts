@@ -1,0 +1,59 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { expect, test } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+import { authenticator, invite, mailLogEnd, queuedRecoveryCode, screenshot } from './session';
+
+test('a recovery code and the e-mailed code give a lost account a new passkey', async ({
+    page: first,
+    browser,
+}, testInfo) => {
+    // One journey at a time reads the recovery code from the shared mail log.
+    test.skip(testInfo.project.name !== 'light', 'the mail log tells the codes of two runs apart by order only');
+    test.setTimeout(180_000);
+    const { slug, link } = invite(testInfo);
+
+    // Sam enrols a passkey and keeps the recovery codes.
+    await authenticator(first, { transport: 'internal' });
+    await first.goto(link);
+    await first.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    const codes = first.getByRole('list', { name: 'Herstelcodes' }).getByRole('listitem');
+    const code = (await codes.first().innerText()).trim();
+    await first.getByRole('button', { name: 'Downloaden' }).click();
+    await expect(first.getByRole('button', { name: 'Tweede passkey toevoegen' })).toBeEnabled();
+    await expectNoAxeViolations(first);
+    await screenshot(first, testInfo, 'herstelcodes-tweede-passkey');
+    await first.context().clearCookies();
+
+    // With the phone lost, Sam starts again in a new browser.
+    const page = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(`/v/${slug}`);
+    await page.getByRole('link', { name: 'Passkey kwijt?' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Account herstellen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'account-herstellen');
+    const since = mailLogEnd();
+    await page.getByLabel('E-mailadres').fill('sam@example.test');
+    await page.getByLabel('Herstelcode').fill(code);
+    await page.getByRole('button', { name: 'Verder' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Vul de code uit je e-mail in' })).toBeVisible();
+    const emailed = await queuedRecoveryCode(since);
+    await page.getByLabel('Code uit de e-mail').fill(emailed === '000000' ? '111111' : '000000');
+    await page.getByRole('button', { name: 'Verder' }).click();
+    await expect(page.getByText('Deze code klopt niet.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'herstel-code-uit-e-mail');
+    await page.getByLabel('Code uit de e-mail').fill(emailed);
+    await page.getByRole('button', { name: 'Verder' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Maak een nieuwe passkey aan' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await expect(page).toHaveURL(/\/account\/passkeys$/);
+    await expect(page.getByRole('button', { name: 'Andere sessies beëindigen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+});

@@ -1269,3 +1269,48 @@ async fn the_database_refuses_a_btw_code_it_does_not_know(app: Application) -> l
 
     Ok(())
 }
+
+// NOTE: Data Act (Regulation (EU) 2023/2854) art. 26(b): the register on /juridisch/export names
+// the columns of every export, so each report's CSV header must stand in its row, in both languages.
+#[laravel::test]
+async fn the_export_page_names_the_columns_of_every_report(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let bank = a
+        .scope(async || {
+            BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            account("1100").await
+        })
+        .await?;
+    let mut paths = pages(&books, bank);
+    paths.push(String::from("/rapporten/btw?tijdvak=2026-09-01"));
+    for (locale, markdown) in [
+        ("nl", include_str!("../../docs/legal/exportformaten.md")),
+        ("en", include_str!("../../docs/legal/export-formats.md")),
+    ] {
+        let rows: Vec<&str> = markdown
+            .split("\n\n")
+            .find(|block| block.starts_with('|'))
+            .expect("the page opens with the table of reports")
+            .lines()
+            .skip(2)
+            .collect();
+        assert_eq!(rows.len(), paths.len(), "{locale}: one row per report");
+        for (path, row) in paths.iter().zip(rows) {
+            let now = laravel::now().timestamp();
+            let csv = app
+                .get(format!("{path}&formaat=csv"))
+                .acting_as(&pen)
+                .with_session(json!({
+                    "signed_in": SignedIn { vereniging: a, at: now, seen: now },
+                    "locale": locale,
+                }))
+                .await
+                .text();
+            let header = csv.lines().next().unwrap_or_default().replace(',', ", ");
+            assert!(row.contains(&header), "{locale} {path}: {header:?} is not in {row:?}");
+        }
+    }
+
+    Ok(())
+}
