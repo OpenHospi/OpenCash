@@ -802,7 +802,7 @@ async fn write_then_refuse() -> laravel::Result<&'static str> {
         .scalar::<VerenigingId>()
         .await?
         .or_abort(500)?;
-    Kostenplaats::add(vereniging, 990, "Half").await?;
+    Kostenplaats::seed(vereniging, 990, "Half").await?;
     invalid!(name => "required");
 }
 
