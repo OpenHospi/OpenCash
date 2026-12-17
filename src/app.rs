@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use laravel::config::app::Environment;
 use laravel::config::mail::MailerConfig;
 use laravel::config::session::Driver;
 use laravel::crypt::Cipher;
@@ -14,9 +15,10 @@ use lettre::transport::smtp::client::TlsParameters;
 use sentry::protocol::{Event, Exception, Frame, Level, Stacktrace};
 use sentry::{ClientInitGuard, ClientOptions};
 
+use crate::config::admin::AdminDashboard;
 use crate::config::proxies::TrustedProxies;
 use crate::config::services::OpenBao;
-use crate::http::middleware::{ContentSecurityPolicy, HandleInertiaRequests, scope_to_vereniging};
+use crate::http::middleware::{ContentSecurityPolicy, HandleInertiaRequests, keep_admin_apart, scope_to_vereniging};
 use crate::mail::{SmtpRelay, SmtpTransport};
 use crate::models::{Dns, SystemDns, Users};
 use crate::{routes, telemetry};
@@ -61,9 +63,39 @@ pub fn configure() -> ApplicationBuilder {
                 !matches!(config.session.driver, Driver::Cookie),
                 "SESSION_DRIVER must keep sessions on the server, never in the cookie"
             );
+            // NOTE: RFC 6265 5.3 step 6: a cookie without Domain goes back to its own host only, so
+            // the app's session never reaches the admin dashboard's host, nor the other way round.
+            assert!(
+                config.session.domain.is_none(),
+                "SESSION_DOMAIN must stay unset, so the app and the admin dashboard never share a session"
+            );
             auth.session::<Users>();
         })
         .with_routing(|routing, config| {
+            // NOTE: laravel-rust 0.4 routing.md, "Domain routing": the dashboard's own host matches
+            // its routes first; Google takes plain http redirects to `localhost` only, so a local
+            // server without ADMIN_HOST serves the dashboard under /admin (owner, 2026-12-17).
+            match config.section::<AdminDashboard>().host() {
+                Some(host) => {
+                    let host = host.to_owned();
+                    routing.web(move |route| {
+                        route.domain(&host).group(|route| {
+                            routes::admin::routes(route);
+                            routes::admin::callback(route);
+                        });
+                    });
+                }
+                None => {
+                    assert!(
+                        matches!(config.app.env, Environment::Local | Environment::Testing),
+                        "ADMIN_HOST must name the admin dashboard's host outside APP_ENV=local"
+                    );
+                    routing.web(|route| {
+                        route.prefix("/admin").group(routes::admin::routes);
+                        routes::admin::callback(route);
+                    });
+                }
+            }
             routing
                 .web(routes::web::routes)
                 .api(routes::api::routes)
@@ -104,8 +136,12 @@ pub fn configure() -> ApplicationBuilder {
                 },
             });
             middleware.web(|web| {
-                web.append(scope_to_vereniging)
+                web.append(keep_admin_apart)
+                .append(scope_to_vereniging)
                     .append(inertia::middleware(HandleInertiaRequests));
+            });
+            middleware.api(|api| {
+                api.append(keep_admin_apart);
             });
         })
         // NOTE: laravel-rust 0.4 logging.md, "Sentry": the client starts in a boot hook so it reads

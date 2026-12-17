@@ -16,6 +16,7 @@ export function useVerenigingSections(canViewUsers = true) {
         { href: '/settings/bankrekeningen', label: sections.rekeningen, staff: true },
         { href: '/settings/btw', label: sections.btw, staff: true },
         { href: '/settings/sign-in', label: sections.inloggen, staff: true },
+        { href: '/settings/export', label: sections.export, staff: true },
     ];
 
     return all.filter((section) => canViewUsers || !section.staff).map(({ href, label }) => ({ href, label }));

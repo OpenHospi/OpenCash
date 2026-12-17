@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::prelude::*;
+
+use crate::http::handlers::admin::{deletions, google, sign_in, suspensions, verenigingen};
+use crate::http::middleware::{admin, on_admin_connection};
+
+/// The pages of the admin dashboard, at the root of its own host or under `/admin` locally.
+pub fn routes(route: &mut Router) {
+    route.middleware(on_admin_connection).group(|route| {
+        route.get("/sign-in", sign_in::show);
+        route.get("/auth/google/redirect", google::redirect);
+        route.middleware(admin).group(|route| {
+            route.get("/", verenigingen::index);
+            route.get("/verenigingen/{admin_vereniging}", verenigingen::show);
+            route.post("/verenigingen/{admin_vereniging}/suspension", suspensions::store);
+            route.post("/verenigingen/{admin_vereniging}/deletion", deletions::store);
+            route.delete("/sign-in", sign_in::destroy);
+        });
+    });
+    route.fallback(async || laravel::abort(404));
+}
+
+/// The return from Google: on the dashboard's own host, or at the root of the app's host locally,
+/// where the local OAuth client is registered (`http://localhost:8000/auth/google/callback`).
+pub fn callback(route: &mut Router) {
+    route
+        .get("/auth/google/callback", google::callback)
+        .middleware(on_admin_connection);
+}

@@ -1,0 +1,109 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::model::{create, model};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use super::{VerenigingId, VerenigingStatus};
+
+/// What a person of the OpenCash team may do on the admin dashboard, from the Workspace group
+/// they are in at sign-in (`docs/ARCHITECTURE.md` 4.4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum AdminRole {
+    /// Reads the review queue and the metadata of each vereniging.
+    Support,
+    /// Reads what support reads, and takes the decisions of the stichting's bestuur: suspending a
+    /// vereniging and starting its deletion.
+    Bestuur,
+}
+
+impl AdminRole {
+    /// Tells whether this role takes the decisions of the stichting's bestuur.
+    #[must_use]
+    pub const fn decides(self) -> bool {
+        matches!(self, Self::Bestuur)
+    }
+}
+
+/// A person of the OpenCash team signed in to the admin dashboard, as the session holds them.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Admin {
+    /// The Google account's `sub`, which never changes and names the person in the audit log.
+    pub sub: String,
+    pub email: String,
+    pub role: AdminRole,
+    /// When the person signed in.
+    pub at: Timestamp,
+    /// When the session last served a request.
+    pub seen: Timestamp,
+}
+
+impl Admin {
+    /// What the dashboard shows the admin of themselves: the address and the role.
+    #[must_use]
+    pub fn shown(&self) -> serde_json::Value {
+        serde_json::json!({ "email": self.email, "role": self.role })
+    }
+}
+
+/// What an admin did. The database refuses a decision of the bestuur by another role.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum AdminAction {
+    SignedIn,
+    SignedOut,
+    /// The admin opened the metadata of a vereniging.
+    VerenigingViewed,
+    /// The bestuur suspended a vereniging; the database sets its status in the same transaction.
+    VerenigingSuspended,
+    /// The bestuur started the deletion of a vereniging, after checking that no preservation order
+    /// runs (`docs/ARCHITECTURE.md` 4.11 and 4.14).
+    DeletionStarted,
+}
+
+/// One link in the admin audit chain. The database numbers and hashes it on insert and refuses to
+/// change or remove it.
+#[model(table = "admin_audit_records")]
+pub struct AdminAuditRecord {
+    pub id: i64,
+    #[default]
+    pub at: Timestamp,
+    /// The admin's Google `sub`, an id rather than a name, so the chain holds no personal data.
+    pub actor: String,
+    pub role: AdminRole,
+    pub action: AdminAction,
+    pub vereniging_id: Option<VerenigingId>,
+}
+
+impl AdminAuditRecord {
+    /// Records that `admin` did `action`, on the admin connection.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, such as its refusal of a decision by the support role.
+    pub async fn record(admin: &Admin, action: AdminAction, vereniging: Option<VerenigingId>) -> laravel::Result<Self> {
+        create!(Self {
+            actor: &admin.sub,
+            role: admin.role,
+            action,
+            vereniging_id: vereniging
+        })
+        .await
+    }
+}
+
+/// The metadata of a vereniging the admin dashboard reads: who it is, where it stands with the
+/// OpenCash team, and usage counters. It holds no ledger data, document or key.
+#[model(table = "admin_verenigingen")]
+pub struct AdminVereniging {
+    pub id: VerenigingId,
+    pub name: String,
+    pub slug: String,
+    pub status: VerenigingStatus,
+    pub users: i64,
+    pub journal_entries: i64,
+    pub documents: i64,
+}

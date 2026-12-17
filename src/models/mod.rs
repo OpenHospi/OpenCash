@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 mod account;
+mod admin;
 mod audit_record;
 mod bank;
 pub mod beginbalans;
@@ -25,6 +26,7 @@ mod user;
 mod vereniging;
 
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, ShowWhen};
+pub use admin::{Admin, AdminAction, AdminAuditRecord, AdminRole, AdminVereniging};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Imported,

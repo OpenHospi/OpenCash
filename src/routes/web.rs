@@ -11,7 +11,7 @@ use crate::http::handlers::{
     account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey, bank_accounts,
     bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights, btw_statuses, budget_warning,
     buffer_floor, concepts, corrections, current_session, document_details, document_files, document_pages, documents,
-    entry_documents, fiscal_status, home, invitations, issuer_sign_in, journal_entries, kostenplaatsen,
+    entry_documents, exports, fiscal_status, home, invitations, issuer_sign_in, journal_entries, kostenplaatsen,
     kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
     penningmeesters, recovery_codes, reports, roles, sessions, sign_in, sign_in_domains, sign_in_settings, site,
     subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
@@ -163,6 +163,8 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/sign-in/domains", sign_in_domains::store);
         route.put("/settings/sign-in/domains/{domain}", sign_in_domains::update);
         route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
+        route.get("/settings/export", exports::index);
+        route.get("/exports/{boekjaar}", exports::show);
     });
 
     route.fallback(async || laravel::abort(404));

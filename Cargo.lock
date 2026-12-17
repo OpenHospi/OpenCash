@@ -3946,6 +3946,7 @@ dependencies = [
  "url",
  "webauthn-rs",
  "webauthn-rs-proto",
+ "zip",
 ]
 
 [[package]]
