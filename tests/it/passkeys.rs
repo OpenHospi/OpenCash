@@ -4,9 +4,6 @@
 //! A signed-in user's own passkeys: adding and removing one after a fresh sign-in, the notice and
 //! the audit record of each change.
 
-use std::io::Write;
-use std::sync::{Arc, Mutex};
-
 use app::http::handlers::language::Locale;
 use app::http::middleware::SignedIn;
 use app::models::{
@@ -20,6 +17,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::database::with_own_database;
+use crate::log::capture;
 use crate::sign_in::{Authenticator, UP, UV, enrolled, invited, signed_in};
 use crate::verenigingen::member;
 
@@ -432,47 +430,17 @@ async fn the_page_opens_for_a_user_without_a_passkey(app: Application) -> larave
     Ok(())
 }
 
-#[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().expect("the log lock").extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 // NOTE: ASVS 5.0 16.3.1: a refused sign-in is logged with ids, never personal data.
 #[laravel::test]
 async fn a_refused_fresh_sign_in_is_logged_with_ids_only(app: Application) -> laravel::Result<()> {
     let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
     let (session, _) = enrolled(&app, &link).await;
     let (_, confirm, add) = page(&app, &session).await;
-    let log = Log::default();
-    let writer = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::INFO)
-        .with_ansi(false)
-        .with_writer(move || writer.clone())
-        .finish();
-    let dispatch = tracing::Dispatch::new(subscriber);
-    let _default = tracing::dispatcher::set_default(&dispatch);
-    tracing::callsite::rebuild_interest_cache();
-
     let stranger = Authenticator::new();
     let body = json!({ "confirmation": stranger.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
-    let response = app
-        .post("/account/passkeys")
-        .with_cookies_from(&session)
-        .json(body)
-        .await;
+    let (written, response) = capture(app.post("/account/passkeys").with_cookies_from(&session).json(body)).await;
     refused(&response);
 
-    let written = String::from_utf8(log.0.lock().expect("the log lock").clone()).expect("UTF-8");
     let line = written
         .lines()
         .find(|line| line.contains("a fresh passkey sign-in was refused"))

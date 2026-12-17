@@ -18,6 +18,10 @@ END $$";
 /// its own, so a count written there outlives the request's transaction.
 pub(super) const CACHE_CONNECTION: &str = "cache";
 
+/// The cache pool's size unless `DB_CACHE_MAX_CONNECTIONS` sets one: a rate-limit count or a cache
+/// read holds a connection for one short statement, so a few serve every request.
+const CACHE_MAX_CONNECTIONS: u32 = 4;
+
 #[config::section]
 fn database(env: &Env) -> Database {
     let mut database = Database::from_env(env);
@@ -30,7 +34,8 @@ fn database(env: &Env) -> Database {
         .apply_env(env);
     // NOTE: laravel-rust 0.4 cache.md, "The database store": on the store's connection a cache write
     // joins the transaction, and a refused request rolls its transaction back, rate-limit counts too.
-    let cache = database.connections[&database.default].clone();
+    let mut cache = database.connections[&database.default].clone();
+    cache.max_connections = env.get("DB_CACHE_MAX_CONNECTIONS").unwrap_or(CACHE_MAX_CONNECTIONS);
     database.add_connection(CACHE_CONNECTION, cache);
 
     // NOTE: laravel-rust-database 0.4.0 `src/db/driver/tls.rs` accepts any server certificate for
