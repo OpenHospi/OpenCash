@@ -42,7 +42,16 @@ async fn create_vereniging(
             name: penningmeester,
             email,
         };
-        let user = Vereniging::found(id, name, slug, &penningmeester, boekjaar_start, length, "vereniging:create").await?;
+        let user = Vereniging::found(
+            id,
+            name,
+            slug,
+            &penningmeester,
+            boekjaar_start,
+            length,
+            "vereniging:create",
+        )
+        .await?;
 
         Invitation {
             vereniging: id,

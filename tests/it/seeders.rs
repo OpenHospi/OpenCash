@@ -35,7 +35,10 @@ async fn the_default_seeder_invites_a_user_of_every_role_and_a_member_without(ap
     assert_eq!(
         cast,
         [
-            ("aspirant@example.test".to_owned(), Some(RoleKind::AspirantPenningmeester)),
+            (
+                "aspirant@example.test".to_owned(),
+                Some(RoleKind::AspirantPenningmeester)
+            ),
             ("bestuur@example.test".to_owned(), Some(RoleKind::Bestuur)),
             ("kascommissie@example.test".to_owned(), Some(RoleKind::Kascommissie)),
             ("lid@example.test".to_owned(), None),
