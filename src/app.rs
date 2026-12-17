@@ -11,6 +11,7 @@ use lettre::transport::smtp::client::TlsParameters;
 use sentry::protocol::{Event, Exception, Frame, Level, Stacktrace};
 use sentry::{ClientInitGuard, ClientOptions};
 
+use crate::config::proxies::TrustedProxies;
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging};
 use crate::mail::{SmtpRelay, SmtpTransport};
 use crate::models::Users;
@@ -68,7 +69,16 @@ pub fn configure() -> ApplicationBuilder {
                 logging.tracer_provider(provider);
             }
         })
-        .with_middleware(|middleware, _| {
+        .with_middleware(|middleware, config| {
+            // NOTE: laravel-rust 0.4 middleware.md, "Trusting proxies": `*` trusts whoever calls the
+            // app, so a client that reaches it directly could pick its own address and slip the
+            // per-address sign-in limit (ASVS 5.0 2.4.1); only named proxies are trusted.
+            let proxies = &config.section::<TrustedProxies>().addresses;
+            assert!(
+                !proxies.iter().any(|proxy| proxy == "*"),
+                "TRUSTED_PROXIES must name the proxy's addresses, never *"
+            );
+            middleware.trust_proxies(proxies);
             middleware.web(|web| {
                 web.append(scope_to_vereniging)
                     .append(inertia::middleware(HandleInertiaRequests));

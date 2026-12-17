@@ -4,5 +4,6 @@
 
 mod cors;
 mod database;
+pub mod proxies;
 pub mod services;
 pub mod sign_in;
