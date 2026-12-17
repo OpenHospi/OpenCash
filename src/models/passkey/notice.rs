@@ -17,6 +17,8 @@ use crate::models::{User, UserId, Vereniging, VerenigingId};
 pub enum PasskeyChange {
     Added,
     Removed,
+    /// A recovery code and an e-mailed code gave the account a new passkey.
+    Recovered,
 }
 
 impl PasskeyChange {
@@ -24,6 +26,7 @@ impl PasskeyChange {
         match self {
             Self::Added => "passkey_added",
             Self::Removed => "passkey_removed",
+            Self::Recovered => "passkey_recovered",
         }
     }
 }

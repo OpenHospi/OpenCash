@@ -36,6 +36,7 @@ pub(crate) fn prompt(webauthn: &Webauthn, session: &Session, vereniging: Option<
         "Auth/Passkey",
         props! {
             vereniging => vereniging.map(|vereniging| &vereniging.name),
+            recovery => vereniging.map(|vereniging| format!("/v/{}/recovery", vereniging.slug)),
             options => options,
         },
     ))

@@ -32,7 +32,19 @@ export default function RecoveryCodes({ codes, vereniging }: { codes: string[]; 
                         onKept={() => setKept(true)}
                     />
                 </CardContent>
-                <CardFooter>
+                <CardFooter className="flex-col gap-3">
+                    <p className="text-center text-sm text-muted-foreground">{t.recoveryCodes.second}</p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                        disabled={!kept}
+                        focusableWhenDisabled
+                        aria-describedby={whyId}
+                        onClick={() => router.visit('/account/passkeys')}
+                    >
+                        {t.recoveryCodes.addSecond}
+                    </Button>
                     <Button
                         type="button"
                         className="w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
