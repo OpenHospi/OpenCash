@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { chooseLanguage } from './language-menu';
 
 test('the sign-in page asks for the e-mail address only', async ({ page }) => {
     await page.goto('/sign-in');
@@ -14,7 +15,7 @@ test('the sign-in page asks for the e-mail address only', async ({ page }) => {
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expectNoAxeViolations(page);
 
-    await page.getByRole('button', { name: 'English' }).click();
+    await chooseLanguage(page, 'English');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     await expect(page).toHaveTitle(/^Sign in/);
     await expectNoAxeViolations(page);

@@ -1,0 +1,38 @@
+{
+    "home": {
+        "title": "OpenCash: free bookkeeping for associations",
+        "description": "Free, open source bookkeeping for Dutch associations, mainly study and student associations. By students, for students."
+    },
+    "functies": {
+        "title": "Features",
+        "description": "What OpenCash does: booking, bank statements, cost centres and budgets, reports, roles and documents. And what is still to come."
+    },
+    "veiligheid": {
+        "title": "Security and privacy",
+        "description": "A key of its own for every association, no access for the OpenCash team, hosting in the EU and sign-in with a passkey."
+    },
+    "over": {
+        "title": "About OpenCash",
+        "description": "Free, open source bookkeeping by Stichting OpenHospi, without a subscription, forever."
+    },
+    "contact": {
+        "title": "Contact",
+        "description": "E-mail OpenCash or open an issue on GitHub."
+    },
+    "privacyverklaring": {
+        "title": "Privacy statement",
+        "description": "How Stichting OpenHospi handles the data of the people who use OpenCash."
+    },
+    "verwerkersovereenkomst": {
+        "title": "Processing agreement",
+        "description": "The agreement between an association and OpenCash about the data in the bookkeeping."
+    },
+    "toegankelijkheid": {
+        "title": "Accessibility",
+        "description": "The accessibility rules OpenCash holds itself to, and how to report a barrier."
+    },
+    "kwetsbaarheid-melden": {
+        "title": "Report a vulnerability",
+        "description": "How to report a security problem in OpenCash."
+    }
+}

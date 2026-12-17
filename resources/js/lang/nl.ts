@@ -5,15 +5,43 @@ import type { BankTransactionFamily } from '@/lib/bank-transaction-codes';
 import { rubrieken, sections } from '@/lib/btw-rubrieken';
 
 const nl = {
-    landing: {
+    site: {
         home: 'OpenCash, naar de beginpagina',
         signIn: 'Inloggen',
         signUp: 'Vereniging aanmelden',
         soon: 'Binnenkort',
         motto: 'Voor studenten, door studenten.',
         lead: 'Gratis boekhouding voor verenigingen met commissies.',
+        nav: {
+            label: 'Site',
+            features: 'Functies',
+            security: 'Veiligheid',
+            about: 'Over',
+            contact: 'Contact',
+        },
+        pages: {
+            features: 'Functies',
+            security: 'Veiligheid en privacy',
+            about: 'Over OpenCash',
+            contact: 'Contact',
+            privacy: 'Privacyverklaring',
+            processing: 'Verwerkersovereenkomst',
+            accessibility: 'Toegankelijkheid',
+            vulnerability: 'Kwetsbaarheid melden',
+            manual: 'Handleiding',
+            manualUrl: 'https://docs.opencash.nl/handleiding/aan-de-slag',
+            issue: 'Een fout melden',
+            github: 'GitHub',
+        },
+        footer: {
+            label: 'Voettekst',
+            columns: { product: 'Product', organisation: 'Organisatie', legal: 'Juridisch', help: 'Hulp' },
+            kvk: 'KvK-nummer',
+            licence: 'Code onder de MIT-licentie',
+        },
         features: {
             title: 'Wat OpenCash doet',
+            more: 'Alle functies',
             items: {
                 boekhouding: ['Dubbel boekhouden', 'Journaalposten in één grootboek, met de bon erbij.'],
                 kostenplaatsen: ['Kostenplaatsen', 'Een kostenplaats per commissie, met een begroting per boekjaar.'],
@@ -34,6 +62,7 @@ const nl = {
         },
         privacy: {
             title: 'Privacy en veiligheid',
+            more: 'Meer over veiligheid en privacy',
             items: {
                 encryption: ['Eigen sleutel', 'Elke vereniging heeft een eigen sleutel voor haar gegevens.'],
                 hosting: ['In de EU', 'OpenCash draait bij Hetzner, in de EU.'],
@@ -46,16 +75,144 @@ const nl = {
             title: 'Gratis, voor altijd',
             body: 'Geen abonnement en geen betaalde versie. OpenCash draait op donaties via Open Collective.',
             donate: 'Doneren',
+            more: 'Over OpenCash',
         },
         openSource: {
             title: 'Open source',
             body: 'De code is openbaar, onder de MIT-licentie.',
             github: 'Bekijk de code op GitHub',
         },
+        featuresPage: {
+            lead: 'Wat OpenCash nu doet, en wat er nog komt.',
+            groups: {
+                boeken: {
+                    title: 'Boeken',
+                    body: 'Geld in, geld uit, overboekingen en memoriaal, in één grootboek.',
+                    points: [
+                        'Btw per regel, met het tarief van de boekingsdatum',
+                        'Concepten bewaren en later boeken',
+                        'Corrigeren met een tegenboeking: een geboekte boeking verandert nooit',
+                    ],
+                    image: 'Een nieuwe boeking Geld uit met btw',
+                },
+                kostenplaatsen: {
+                    title: 'Kostenplaatsen en begroting',
+                    body: 'Een kostenplaats per commissie of activiteit, met een begroting per boekjaar.',
+                    points: [
+                        'Subkostenplaatsen, zoals 210.01 onder 210',
+                        'De begroting vaststellen na de ALV, en herbegroten',
+                        'Een budget waarschuwt, maar blokkeert nooit',
+                    ],
+                    image: 'De begroting invullen',
+                },
+                rapporten: {
+                    title: 'Rapporten',
+                    body: 'Grootboek, saldibalans, staat van baten en lasten en kostenplaatsen, per boekjaar.',
+                    points: [
+                        'Begroting naast realisatie, met Over budget',
+                        'Exporteren naar Excel, CSV en PDF',
+                        'Cijfers voor je eigen verslag: OpenCash dient niets in bij de Belastingdienst',
+                    ],
+                    image: 'Begroting naast realisatie per kostenplaats',
+                },
+                rollen: {
+                    title: 'Rollen en uitnodigen',
+                    body: 'Penningmeester, bestuur, aspirant-penningmeester en kascommissie, elk met een eigen rol.',
+                    points: [
+                        'Uitnodigen per e-mail, inloggen met een passkey',
+                        'Een nieuwe penningmeester met een tweede bestuurslid',
+                        'De kascommissie leest mee en wijzigt niets',
+                    ],
+                    image: 'Gebruikers en rollen met een uitnodiging',
+                },
+                documenten: {
+                    title: 'Documenten',
+                    body: 'Bonnen en facturen bij de boeking, als PDF of foto.',
+                    points: ['Eerst uploaden, later boeken', 'Te koppelen documenten en een archief'],
+                    image: 'De pagina Documenten',
+                },
+                bank: {
+                    title: 'Bank',
+                    body: 'Bankafschriften uploaden en elke regel boeken vanuit Te verwerken.',
+                    points: [
+                        'camt.053 van je bank; elke regel komt één keer binnen',
+                        'Een voorstel op basis van de vorige regel van dezelfde tegenpartij',
+                        'Saldo bank naast saldo grootboek',
+                    ],
+                    image: 'De pagina Te verwerken met twee open regels',
+                },
+            },
+            planned: {
+                title: 'Wat er nog komt',
+                items: [
+                    'Btw-overzicht voor je aangifte',
+                    'Declaraties van leden',
+                    'Inloggen via het inlogsysteem van je vereniging',
+                    'Koppeling met Congressus',
+                    'Betalingen via Mollie',
+                    'Bankafschriften in MT940 van bunq',
+                    'Vereniging aanmelden',
+                ],
+            },
+        },
+        securityPage: {
+            lead: 'De boekhouding is van je vereniging.',
+            items: {
+                encryption: [
+                    'Een eigen sleutel per vereniging',
+                    'De gegevens van elke vereniging staan versleuteld onder een eigen sleutel. Die sleutel ligt in een sleutelkluis die alleen de app gebruikt.',
+                ],
+                access: [
+                    'Niemand van OpenCash kijkt mee',
+                    'Het OpenCash-team heeft geen toegang tot je boekhouding, ook niet voor support. Bij een vraag deel je zelf je scherm.',
+                ],
+                hosting: ['Hosting in de EU', 'OpenCash draait bij Hetzner, in de EU.'],
+                signIn: [
+                    'Inloggen zonder wachtwoord',
+                    'Je logt in met een passkey op je telefoon, laptop of beveiligingssleutel, met herstelcodes als reserve.',
+                ],
+                openSource: ['Open source', 'Iedereen kan de code lezen en controleren.'],
+            },
+            read: 'Lees ook',
+        },
+        aboutPage: {
+            stichting: [
+                'Stichting OpenHospi',
+                'OpenCash is van Stichting OpenHospi. De stichting maakt en beheert OpenCash.',
+            ],
+            free: [
+                'Gratis, voor altijd',
+                'Geen abonnement, geen betaalde versie en geen extra functies tegen betaling. OpenCash draait op donaties.',
+            ],
+            donate: 'Doneren via Open Collective',
+            openSource: [
+                'Open source',
+                'De code staat op GitHub, onder de MIT-licentie. Wie bijdraagt, tekent elke commit af onder het Developer Certificate of Origin.',
+            ],
+            governance: [
+                'Hoe besluiten vallen',
+                'OpenCash heeft nu één maintainer, die de technische besluiten neemt. Wat er gebouwd wordt en waarom, staat openbaar in de issues.',
+            ],
+            governanceLink: 'Lees de governance',
+        },
+        contactPage: {
+            email: ['E-mail', 'Voor vragen over OpenCash en je vereniging.'],
+            github: ['Een fout of een idee', 'Open een issue op GitHub.'],
+            githubLink: 'Naar GitHub',
+            manual: ['Handleiding', 'Hoe je OpenCash gebruikt, stap voor stap.'],
+            security: ['Een beveiligingsprobleem', 'Meld het privé, nooit in een openbaar issue.'],
+        },
+        legal: {
+            draft: 'Concept',
+            draftNote: 'Deze tekst is nog niet vastgesteld.',
+            table: 'Tabel',
+            onlyIn: { nl: 'Deze tekst is er alleen in het Nederlands.', en: 'Deze tekst is er alleen in het Engels.' },
+        },
     },
     language: {
-        other: 'en',
-        switch: 'English',
+        name: 'Nederlands',
+        short: 'NL',
+        choose: 'Taal kiezen',
     },
     error: {
         title: (status: number) => `Fout ${status}`,
@@ -1077,7 +1234,6 @@ const nl = {
         newCodesTitle: 'Nieuwe herstelcodes maken?',
         newCodesLine: 'Je oude codes werken daarna niet meer.',
         language: 'Taal',
-        languages: { nl: 'Nederlands', en: 'English' },
         theme: 'Thema',
         themes: { system: 'Systeem', light: 'Licht', dark: 'Donker' },
         endAllLine: 'Log uit op elk apparaat, ook hier.',

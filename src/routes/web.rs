@@ -12,8 +12,8 @@ use crate::http::handlers::{
     btw_statuses, budget_warning, concepts, corrections, current_session, document_details, document_files,
     document_pages, documents, entry_documents, fiscal_status, home, invitations, journal_entries, kostenplaatsen,
     kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
-    penningmeesters, recovery_codes, reports, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer,
-    te_verwerken, user_invitations, users, vereniging_sign_in, welcome,
+    penningmeesters, recovery_codes, reports, roles, sessions, sign_in, site, subkostenplaatsen,
+    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -24,9 +24,23 @@ pub fn routes(route: &mut Router) {
         .get("/session", current_session::show)
         .without_middleware::<scope_to_vereniging>()
         .without_middleware::<inertia::Adapter<HandleInertiaRequests>>();
+    route.get("/functies", site::features);
+    route.get("/veiligheid", site::security);
+    route.get("/over", site::about);
+    route.get("/contact", site::contact);
+    route.get("/juridisch/{document}", site::legal);
+    // Plain text and XML for crawlers and researchers, outside the vereniging's scope.
+    route
+        .without_middleware::<scope_to_vereniging>()
+        .without_middleware::<inertia::Adapter<HandleInertiaRequests>>()
+        .group(|route| {
+            route.get("/sitemap.xml", site::sitemap);
+            route.get("/robots.txt", site::robots);
+            route.get("/.well-known/security.txt", site::security_txt);
+        });
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
-        route.get("/", welcome::show);
+        route.get("/", site::home);
         route.get("/sign-in", sign_in::show);
         route.post("/sign-in", sign_in::store).middleware(throttle_sign_in);
         route.get("/sign-in/passkey", passkey_sign_in::show);

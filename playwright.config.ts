@@ -17,6 +17,11 @@ process.env.SESSION_DRIVER = 'database';
 // The e-mail previews show the logo the server itself serves from public/mail/, named after the app.
 process.env.APP_NAME = 'OpenCash';
 process.env.MAIL_LOGO_URL = `http://localhost:${port}/mail/opencash-lockup.png`;
+// The footer's legal line, with synthetic details.
+process.env.OPENCASH_LEGAL_NAME = 'Stichting Voorbeeld';
+process.env.OPENCASH_KVK = '12345678';
+process.env.OPENCASH_ADDRESS = 'Voorbeeldstad';
+process.env.OPENCASH_EMAIL = 'info@example.test';
 
 export default defineConfig({
     testDir: 'tests/e2e',

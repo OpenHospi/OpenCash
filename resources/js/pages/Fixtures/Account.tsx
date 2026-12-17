@@ -24,8 +24,9 @@ import { Input } from '@/components/ui/input';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { chooseLanguage } from '@/components/LanguageSwitch';
 import { isTheme, themes, useTheme } from '@/components/theme-provider';
-import { useFormat, useMessages } from '@/lang';
+import { locales, useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
 type Section = keyof Messages['settings']['myAccount']['sections'];
@@ -185,12 +186,16 @@ function Weergave() {
         <FieldGroup>
             <Field>
                 <FieldLabel id="language-label">{m.language}</FieldLabel>
-                <RadioGroup aria-labelledby="language-label" defaultValue={locale}>
-                    {(['nl', 'en'] as const).map((code) => (
+                <RadioGroup
+                    aria-labelledby="language-label"
+                    value={locale}
+                    onValueChange={(value: string) => chooseLanguage(value)}
+                >
+                    {locales.map(({ code, name }) => (
                         <Field key={code} orientation="horizontal">
                             <RadioGroupItem id={`language-${code}`} value={code} />
-                            <FieldLabel htmlFor={`language-${code}`} className="font-normal">
-                                {m.languages[code]}
+                            <FieldLabel htmlFor={`language-${code}`} lang={code} className="font-normal">
+                                {name}
                             </FieldLabel>
                         </Field>
                     ))}

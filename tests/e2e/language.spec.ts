@@ -4,18 +4,30 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { chooseLanguage } from './language-menu';
 
-test('the landing page is Dutch by default and switches to English', async ({ page }) => {
+test('the landing page is Dutch by default and switches to English with the keyboard', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     await expect(page.getByText('Gratis boekhouding voor verenigingen met commissies.')).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await page.getByRole('button', { name: 'English' }).focus();
+    const trigger = page.getByRole('banner').getByRole('button', { name: 'Taal kiezen, NL' });
+    await trigger.focus();
     await page.keyboard.press('Enter');
+    const dutch = page.getByRole('menuitemradio', { name: 'Nederlands' });
+    await expect(dutch).toHaveAttribute('aria-checked', 'true');
+    await expect(dutch).toHaveAttribute('lang', 'nl');
+    await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('lang', 'en');
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByText('Free bookkeeping for associations with committees.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Nederlands' })).toBeFocused();
+    await expect(page).toHaveTitle('OpenCash: free bookkeeping for associations');
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Choose language, EN' })).toBeFocused();
     await expectNoAxeViolations(page);
 
     await page.reload();
@@ -28,27 +40,30 @@ test('the error page follows the language', async ({ page }) => {
     await expect(page.getByText('Deze pagina bestaat niet. Controleer het adres.')).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await page.getByRole('button', { name: 'English' }).click();
+    await chooseLanguage(page, 'English');
     await expect(page.getByRole('heading', { level: 1, name: 'Error 404' })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expectNoAxeViolations(page);
 });
 
 test('a refused language shows the server message in the page language', async ({ page }) => {
-    const submitUnknownLanguage = async (button: string) => {
-        await page.locator('input[name="locale"]').evaluate((input: HTMLInputElement) => {
-            input.value = 'de';
-        });
-        await page.getByRole('button', { name: button }).click();
-    };
-
+    // The menu offers only the languages there are, so the request is changed on its way out.
+    await page.route('**/language', (route) => route.continue({ postData: JSON.stringify({ locale: 'de' }) }));
     await page.goto('/');
-    await submitUnknownLanguage('English');
-    await expect(page.getByRole('alert')).toHaveText('Kies Nederlands of English.');
+    await page.getByRole('banner').getByRole('button', { name: 'Taal kiezen, NL' }).click();
+    await page.getByRole('menuitemradio', { name: 'English' }).click();
+    await expect(page.getByRole('banner').getByRole('alert')).toHaveText('Kies Nederlands of English.');
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+    await expectNoAxeViolations(page);
+});
 
-    await page.getByRole('button', { name: 'English' }).click();
+test('Mijn account › Weergave chooses the language from the same list', async ({ page }) => {
+    await page.goto('/_fixtures/account/weergave');
+    const group = page.getByRole('radiogroup', { name: 'Taal' });
+    await expect(group.getByRole('radio', { name: 'Nederlands' })).toBeChecked();
+    await group.getByRole('radio', { name: 'English' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await submitUnknownLanguage('Nederlands');
-    await expect(page.getByRole('alert')).toHaveText('Choose Nederlands or English.');
+    await expect(
+        page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: 'English' }),
+    ).toBeChecked();
+    await expectNoAxeViolations(page);
 });

@@ -1,27 +1,74 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
+import { LanguagesIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { isLocale, locales, useMessages, validationMessage } from '@/lang';
 
-import { useMessages, validationMessage } from '@/lang';
+/**
+ * Stores the chosen language in the session. The new page's server head is applied with a client
+ * visit, because Inertia takes a new head only on a visit to another URL (#392).
+ */
+export function chooseLanguage(locale: string) {
+    if (!isLocale(locale)) {
+        return;
+    }
+    router.put(
+        '/language',
+        { locale },
+        {
+            preserveScroll: true,
+            onSuccess: () => router.replace({ preserveScroll: true, preserveState: true }),
+        },
+    );
+}
 
-/** Offers the other language of the interface; the choice holds for the session. */
-export function LanguageSwitch() {
-    const t = useMessages();
+/** Lists every language of the interface by its own name, with a check on the current one. */
+export function LanguageRadioGroup() {
+    const { locale } = usePage().props;
 
     return (
-        <Form action="/language" method="put" options={{ preserveScroll: true }}>
-            {({ errors }) => (
-                <>
-                    <input type="hidden" name="locale" value={t.language.other} />
-                    <Button type="submit" variant="outline" lang={t.language.other}>
-                        {t.language.switch}
-                    </Button>
-                    {errors.locale && <p role="alert">{validationMessage(t, errors.locale)}</p>}
-                </>
-            )}
-        </Form>
+        <DropdownMenuRadioGroup value={locale} onValueChange={(value: string) => chooseLanguage(value)}>
+            {locales.map(({ code, name }) => (
+                <DropdownMenuRadioItem key={code} value={code} lang={code} closeOnClick>
+                    {name}
+                </DropdownMenuRadioItem>
+            ))}
+        </DropdownMenuRadioGroup>
+    );
+}
+
+/**
+ * Offers the languages of the interface behind a button with the current one's short code. A page
+ * with two switches shows a refusal at the first only, so it is announced once.
+ */
+export function LanguageSwitch({ quiet = false }: { quiet?: boolean }) {
+    const t = useMessages();
+    const error = usePage().props.errors.locale;
+
+    return (
+        <div className="flex flex-col items-end gap-1">
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    render={<Button variant="outline" aria-label={`${t.language.choose}, ${t.language.short}`} />}
+                >
+                    <LanguagesIcon aria-hidden="true" />
+                    {t.language.short}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto">
+                    <LanguageRadioGroup />
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {error && !quiet && <p role="alert">{validationMessage(t, error)}</p>}
+        </div>
     );
 }

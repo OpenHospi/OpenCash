@@ -1,0 +1,258 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { Link, usePage } from '@inertiajs/react';
+import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+import mark from '../../../assets/brand/opencash-mark.svg';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
+import { useMessages } from '@/lang';
+
+export const repository = 'https://github.com/OpenHospi/OpenCash';
+
+/** The stichting behind OpenCash as the server configures it; an empty detail is `null`. */
+export interface Publisher {
+    name: string | null;
+    kvk: string | null;
+    address: string | null;
+    email: string | null;
+}
+
+/** The open ring of assets/brand/README.md, drawn in the theme's tokens. */
+export function Ring({ className }: { className: string }) {
+    return (
+        <svg viewBox="0 0 48 48" aria-hidden="true" className={className}>
+            <path
+                d="M35.5 14.4A15 15 0 1 0 35.5 33.6"
+                fill="none"
+                stroke="var(--oc-primary)"
+                strokeWidth="8"
+                strokeLinecap="round"
+            />
+            <rect x="3" y="18" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
+            <rect x="3" y="25.5" width="23" height="4.5" rx="2.25" fill="var(--oc-accent)" />
+        </svg>
+    );
+}
+
+export function IconTile({ icon: Icon }: { icon: LucideIcon }) {
+    return (
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted text-primary">
+            <Icon className="size-5" aria-hidden="true" />
+        </span>
+    );
+}
+
+/** Marks planned work, which the site never shows as built. */
+export function Soon() {
+    const t = useMessages();
+    return <Badge variant="secondary">{t.site.soon}</Badge>;
+}
+
+export function Section({
+    id,
+    title,
+    children,
+    className,
+}: {
+    id: string;
+    title: string;
+    children: ReactNode;
+    className?: string;
+}) {
+    return (
+        <section aria-labelledby={id} className={className}>
+            <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-20 lg:py-24">
+                <h2 id={id} className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
+                    {title}
+                </h2>
+                {children}
+            </div>
+        </section>
+    );
+}
+
+/** The heading of a page below the home page, with an optional lead line. */
+export function PageTitle({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
+    return (
+        <div className="border-b bg-secondary">
+            <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-14 lg:py-20">
+                <h1 className="w-full text-4xl font-extrabold tracking-[-0.035em] text-balance hyphens-auto sm:text-5xl">
+                    {title}
+                </h1>
+                {lead && <p className="max-w-2xl text-lg text-muted-foreground sm:text-xl">{lead}</p>}
+                {children}
+            </div>
+        </div>
+    );
+}
+
+const link =
+    'rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50';
+
+function FooterColumn({ title, links }: { title: string; links: { href: string; label: string }[] }) {
+    return (
+        <div className="flex flex-col gap-3">
+            <h2 className="text-sm font-bold text-foreground">{title}</h2>
+            <ul className="flex flex-col gap-2">
+                {links.map(({ href, label }) => (
+                    <li key={href + label}>
+                        {href.startsWith('/') ? (
+                            <Link href={href} className={`inline-block py-0.5 ${link}`}>
+                                {label}
+                            </Link>
+                        ) : (
+                            <a href={href} className={`inline-block py-0.5 ${link}`}>
+                                {label}
+                            </a>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
+/** Frames every public page: the skip link, the header with the site menu, and the footer. */
+export function SiteLayout({ publisher, children }: { publisher: Publisher; children: ReactNode }) {
+    const t = useMessages();
+    const { url } = usePage();
+    const path = url.split(/[?#]/)[0];
+    const menu = [
+        { href: '/functies', label: t.site.nav.features },
+        { href: '/veiligheid', label: t.site.nav.security },
+        { href: '/over', label: t.site.nav.about },
+        { href: '/contact', label: t.site.nav.contact },
+    ];
+    const identity = [
+        publisher.name,
+        publisher.kvk && `${t.site.footer.kvk} ${publisher.kvk}`,
+        publisher.address,
+    ].filter((part): part is string => Boolean(part));
+
+    return (
+        <div className="flex min-h-svh flex-col bg-background">
+            <a
+                href="#main"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:p-2"
+            >
+                {t.layout.skip}
+            </a>
+            <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
+                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-6 py-3">
+                    <Link
+                        href="/"
+                        aria-label={t.site.home}
+                        className="flex items-center gap-2 rounded-md text-lg font-extrabold tracking-[-0.035em] outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                        <img src={mark} alt="" className="size-8" />
+                        OpenCash
+                    </Link>
+                    <nav aria-label={t.site.nav.label} className="order-last w-full md:order-none md:w-auto">
+                        <ul className="-mx-2 flex flex-wrap gap-1">
+                            {menu.map(({ href, label }) => (
+                                <li key={href}>
+                                    <Link
+                                        href={href}
+                                        aria-current={path === href ? 'page' : undefined}
+                                        className={buttonVariants({
+                                            variant: 'ghost',
+                                            className:
+                                                'aria-[current=page]:bg-muted aria-[current=page]:text-foreground',
+                                        })}
+                                    >
+                                        {label}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+                    <div className="flex items-center gap-2">
+                        <LanguageSwitch />
+                        <Link href="/sign-in" className={buttonVariants()}>
+                            {t.site.signIn}
+                        </Link>
+                    </div>
+                </div>
+            </header>
+
+            <main id="main" tabIndex={-1} className="flex-1 outline-none">
+                {children}
+            </main>
+
+            <footer className="border-t bg-secondary text-sm text-muted-foreground">
+                <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-14">
+                    <div className="grid gap-10 lg:grid-cols-[1.2fr_3fr]">
+                        <div className="flex flex-col gap-3">
+                            <p className="flex items-center gap-2 text-lg font-extrabold tracking-[-0.035em] text-foreground">
+                                <img src={mark} alt="" className="size-7" />
+                                OpenCash
+                            </p>
+                            <p>{t.site.motto}</p>
+                        </div>
+                        <nav aria-label={t.site.footer.label} className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+                            <FooterColumn
+                                title={t.site.footer.columns.product}
+                                links={[
+                                    { href: '/functies', label: t.site.pages.features },
+                                    { href: '/veiligheid', label: t.site.pages.security },
+                                    { href: '/sign-in', label: t.site.signIn },
+                                ]}
+                            />
+                            <FooterColumn
+                                title={t.site.footer.columns.organisation}
+                                links={[
+                                    { href: '/over', label: t.site.pages.about },
+                                    { href: '/contact', label: t.site.pages.contact },
+                                    { href: repository, label: t.site.pages.github },
+                                ]}
+                            />
+                            <FooterColumn
+                                title={t.site.footer.columns.legal}
+                                links={[
+                                    { href: '/juridisch/privacyverklaring', label: t.site.pages.privacy },
+                                    { href: '/juridisch/verwerkersovereenkomst', label: t.site.pages.processing },
+                                    { href: '/juridisch/toegankelijkheid', label: t.site.pages.accessibility },
+                                    { href: '/juridisch/kwetsbaarheid-melden', label: t.site.pages.vulnerability },
+                                ]}
+                            />
+                            <FooterColumn
+                                title={t.site.footer.columns.help}
+                                links={[
+                                    { href: t.site.pages.manualUrl, label: t.site.pages.manual },
+                                    { href: `${repository}/issues/new/choose`, label: t.site.pages.issue },
+                                ]}
+                            />
+                        </nav>
+                    </div>
+                    <div className="flex flex-col gap-4 border-t pt-6 md:flex-row md:items-center md:justify-between">
+                        <div className="flex flex-col gap-1">
+                            {(identity.length > 0 || publisher.email) && (
+                                <p className="flex flex-wrap gap-x-3 gap-y-1">
+                                    {identity.map((part) => (
+                                        <span key={part}>{part}</span>
+                                    ))}
+                                    {publisher.email && (
+                                        <a href={`mailto:${publisher.email}`} className={link}>
+                                            {publisher.email}
+                                        </a>
+                                    )}
+                                </p>
+                            )}
+                            <p className="flex flex-wrap gap-x-3 gap-y-1">
+                                {publisher.name && <span>© {publisher.name}</span>}
+                                <a href={`${repository}/blob/main/LICENSE`} className={link}>
+                                    {t.site.footer.licence}
+                                </a>
+                            </p>
+                        </div>
+                        <LanguageSwitch quiet />
+                    </div>
+                </div>
+            </footer>
+        </div>
+    );
+}

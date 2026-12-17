@@ -9,7 +9,7 @@ import { lazy } from 'react';
 
 import { ThemeProvider } from '@/components/theme-provider';
 
-// Loaded with the first page of the app, so the landing page does not carry the frame.
+// Loaded with the first page of the app, so the public site does not carry the frame.
 const AppLayout = lazy(() => import('./layouts/AppLayout').then((module) => ({ default: module.AppLayout })));
 
 type PageModule = { default: ResolvedComponent };
@@ -32,9 +32,9 @@ void createInertiaApp({
         }
         return (await page()).default;
     },
-    // The landing page, the error page and the sign-in pages stand outside the app.
+    // The public site, the error page and the sign-in pages stand outside the app.
     layout: (name) =>
-        name === 'Welcome' || name === 'Error' || name.startsWith('Auth/') || name.startsWith('Fixtures/Public/')
+        name.startsWith('Site/') || name === 'Error' || name.startsWith('Auth/') || name.startsWith('Fixtures/Public/')
             ? null
             : AppLayout,
     withApp: (app) => <ThemeProvider>{app}</ThemeProvider>,

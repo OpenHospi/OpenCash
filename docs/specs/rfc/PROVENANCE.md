@@ -8,9 +8,9 @@ Vendored verbatim by `scripts/vendor/rfcs.sh` from the RFC Editor
 change the pin in docs/VERSIONS.md and re-run the script.
 
 - Fetched: 2026-12-17
-- Files: 32
+- Files: 33
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `156737a3d0a7af5285a52cf1249e3cd04bab51c46af2e2ff271543140f3284b6`
+  `PROVENANCE.md` excluded): `5b38e498693d5444cf4b02894fa54af548a30c1e102a29817aa3fee0ed10b1db`
 - Licence: an RFC published from 2009-12-28 is "Copyright (c) <year> IETF
   Trust and the persons identified as the document authors. All rights
   reserved." and "subject to BCP 78 and the IETF Trust's Legal Provisions
@@ -21,7 +21,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
   is permitted to do so, a non-exclusive, royalty-free, worldwide right and
   license under all copyrights and rights of authors: i. to copy, publish,
   display and distribute IETF Contributions and IETF Documents in full and
-  without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8176, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9180, RFC 9207, RFC 9449, RFC 9580, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
+  without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8176, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9116, RFC 9180, RFC 9207, RFC 9449, RFC 9580, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
   2015-03-25, fall under TLP 5.0
   (<https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>);
   RFC 5869, RFC 6177, RFC 6749, RFC 6750 and RFC 7009, published before, under TLP 4.0, effective
@@ -65,6 +65,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
 | RFC 8725 | JSON Web Token Best Current Practices | February 2020 | BEST CURRENT PRACTICE | none | `737b7013a2495dcfd5481cf4c57c87e2455d537c4cec1140c9096a71fcef0812` |
 | RFC 9068 | JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens | October 2021 | PROPOSED STANDARD | none | `68d3ff3910c0f2340fd7b93b430e00053da845b6eebe095ebef0c8bfda5e14c5` |
 | RFC 9110 | HTTP Semantics | June 2022 | INTERNET STANDARD | none | `21c1cdce6ab0e5509b04d84a28000836c7a087cf786efe6f04877ebfff47232a` |
+| RFC 9116 | A File Format to Aid in Security Vulnerability Disclosure | April 2022 | INFORMATIONAL | none | `79d19ce7a4a35496981095a27fd992797a9fc4d6f3649c2a1e14f494607c61f9` |
 | RFC 9180 | Hybrid Public Key Encryption | February 2022 | INFORMATIONAL | none | `f45a8b7c30231b26d668b1e8168074e5ab514b174d656b67e859895117f1f8f6` |
 | RFC 9207 | OAuth 2.0 Authorization Server Issuer Identification | March 2022 | PROPOSED STANDARD | none | `c9c17b9824315aca9bda5c0b5e3627cb24aa28d54324292f3761006209b705fd` |
 | RFC 9449 | OAuth 2.0 Demonstrating Proof of Possession (DPoP) | September 2023 | PROPOSED STANDARD | none | `3842c58e1f6043389416023b9bb8d765048266024982fbbd90640e05943f4e13` |
