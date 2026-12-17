@@ -15,8 +15,8 @@ BEGIN
             IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages) THEN
         RETURN NEW;
     END IF;
-    -- A replacement of the data key re-encrypts the name; the transaction says so.
-    IF TG_OP = 'UPDATE' AND current_setting('opencash.reencrypting', true) = 'on'
+    -- A replacement of the data key re-encrypts the name, as the rekey user only.
+    IF TG_OP = 'UPDATE' AND current_user = 'opencash_rekey'
         AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.journal_entry_id)
             IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages, OLD.journal_entry_id) THEN
         RETURN NEW;

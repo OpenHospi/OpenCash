@@ -76,11 +76,28 @@ const OPENBAO: [(&str, &str); 2] = [
     ("OPENBAO_TOKEN", "t"),
 ];
 
-/// Starts the application in `environment` with `url` as DATABASE_URL; it never connects.
+/// Starts the application in `environment` with `url` as DATABASE_URL and DB_REKEY_URL; it never
+/// connects.
 fn start(environment: &str, url: &str) {
     app::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([("APP_ENV", environment), ("DATABASE_URL", url)])
+        .with_envs([("APP_ENV", environment), ("DATABASE_URL", url), ("DB_REKEY_URL", url)])
+        .with_envs(OPENBAO)
+        .create();
+}
+
+#[test]
+#[should_panic(expected = "needs DB_REKEY_URL outside APP_ENV=local or testing")]
+fn production_needs_the_rekey_users_own_url() {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            (
+                "DATABASE_URL",
+                "postgres://opencash@db.example.test/opencash?sslrootcert=system",
+            ),
+        ])
         .with_envs(OPENBAO)
         .create();
 }
