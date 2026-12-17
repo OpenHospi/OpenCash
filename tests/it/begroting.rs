@@ -305,6 +305,15 @@ async fn the_database_refuses_to_change_an_adopted_begroting(app: Application) -
         })
         .await;
     assert!(reopened.is_err(), "the adoption is never taken back");
+    // A new data key re-encrypts the name of an adopted version.
+    let renamed = a
+        .scope(async || {
+            db::query!("UPDATE begrotingen SET name = name WHERE id = {id}")
+                .statement()
+                .await
+        })
+        .await;
+    assert!(renamed.is_ok(), "{renamed:?}");
 
     Ok(())
 }

@@ -6,10 +6,12 @@ use laravel::db::{self, Transaction};
 // NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-15): a begroting is voorlopig until the ALV
 // adopts it; a change after that is a herbegroting, a new version. So the date of adoption is set
 // once, and an adopted version and its lines never change again.
+// The name stays writable, because a new data key re-encrypts it under the same plaintext.
 const RULES: &str = "
 CREATE FUNCTION begroting_adopted() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    IF OLD.adopted_on IS NOT NULL THEN
+    IF OLD.adopted_on IS NOT NULL
+        AND (TG_OP = 'DELETE' OR to_jsonb(OLD) - 'name' <> to_jsonb(NEW) - 'name') THEN
         RAISE EXCEPTION 'begroting % is adopted and never changes', OLD.id
             USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'begrotingen_adopted';
     END IF;
