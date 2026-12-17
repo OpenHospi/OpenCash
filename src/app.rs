@@ -4,6 +4,7 @@
 
 use laravel::config::mail::MailerConfig;
 use laravel::config::session::Driver;
+use laravel::crypt::Cipher;
 use laravel::foundation::ApplicationBuilder;
 use laravel::head::Head;
 use laravel::{Application, inertia};
@@ -28,6 +29,13 @@ pub fn configure() -> ApplicationBuilder {
         .with_schema(laravel::db::schema!("database/schema"))
         // The relay's variables are read only for MAIL_MAILER=smtp, so `log` runs without them.
         .with_config(|config, env| {
+            // NOTE: NIST SP 800-38D; laravel-rust 0.4 encryption.md, "Configuration": cookies and
+            // sessions default to AES-256-CBC, so OpenCash fixes AES-256-GCM and refuses another.
+            assert!(
+                env.get::<String>("APP_CIPHER").is_none() || config.app.cipher == Cipher::Aes256Gcm,
+                "APP_CIPHER must be AES-256-GCM"
+            );
+            config.app.cipher = Cipher::Aes256Gcm;
             if config.mail.default == "smtp" {
                 let relay = MailerConfig::custom("smtp").settings(SmtpRelay::from_env(env));
                 config.mail.add_mailer("smtp", relay);
