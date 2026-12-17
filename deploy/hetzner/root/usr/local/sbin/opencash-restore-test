@@ -36,9 +36,10 @@ trap cleanup EXIT
 chmod 711 "$work"
 
 # The newest backup, checked against its SHA256SUMS.
-newest="$(aws s3api list-objects-v2 --bucket "$BACKUP_BUCKET" --prefix opencash/ --delimiter / \
-  --query 'CommonPrefixes[].Prefix' --output text | tr -s '\t' '\n' | grep -E '^opencash/20[0-9T-]+Z/$' |
-  sort | tail -n 1)" || true
+# NOTE: aws s3api list-objects-v2 stops with "badly formed help string" under
+# Ubuntu 26.04's Python 3.14, so the listing goes through aws s3 ls.
+newest="$(aws s3 ls "s3://$BACKUP_BUCKET/opencash/" | awk '$1 == "PRE" {print "opencash/" $2}' |
+  grep -E '^opencash/20[0-9T-]+Z/$' | sort | tail -n 1)" || true
 [[ -n $newest ]] || fail "the bucket holds no backup"
 install -d -m 700 "$work/set" "$work/gnupg"
 aws s3 cp --quiet --recursive "s3://$BACKUP_BUCKET/$newest" "$work/set/"
