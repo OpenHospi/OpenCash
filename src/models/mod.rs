@@ -11,6 +11,7 @@ mod fiscal_status;
 mod journal_entry;
 mod kostenplaats;
 mod passkey;
+pub mod report;
 mod role;
 mod subkostenplaats;
 mod user;

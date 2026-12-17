@@ -11,11 +11,11 @@ import type { Messages } from '@/lang/nl';
 export type AccountKind = keyof Messages['kinds'];
 
 /** Links an account by its name, with its number small in front, to the account's own page. */
-export function AccountLink({ number, name }: { number: string; name: string }) {
+export function AccountLink({ number, name, href }: { number: string; name: string; href?: string }) {
     const t = useMessages();
     return (
         <Link
-            href={`/_fixtures/rekening?nummer=${number}`}
+            href={href ?? `/_fixtures/rekening?nummer=${number}`}
             className="underline-offset-4 hover:underline"
             aria-label={t.rapporten.openAccount(`${number} ${name}`)}
         >

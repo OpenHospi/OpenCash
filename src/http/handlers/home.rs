@@ -30,6 +30,12 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             boekingen["children"] = json!([{ "href": "/boekingen/concepten", "page": "concepten", "count": count }]);
         }
         items.push(boekingen);
+        items.push(json!({ "page": "rapporten", "children": [
+            { "href": "/rapporten/grootboek", "page": "grootboek" },
+            { "href": "/rapporten/saldibalans", "page": "saldibalans" },
+            { "href": "/rapporten/staat-van-baten-en-lasten", "page": "resultaat" },
+            { "href": "/rapporten/kostenplaatsen", "page": "kostenplaatsRapport" },
+        ] }));
     }
     let mut navigation = vec![json!({ "items": items })];
     let settings = if user.can(RolePolicy::view, ()).await? {

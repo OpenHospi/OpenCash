@@ -154,6 +154,7 @@ const nl = {
         correctedBy: 'Gecorrigeerd door',
     },
     rekening: {
+        corrected: 'Gecorrigeerd',
         begin: 'Beginsaldo',
         end: 'Eindsaldo',
         in: 'Bij',
@@ -750,6 +751,8 @@ const nl = {
         by: (name: string) => `door ${name}`,
     },
     rapporten: {
+        earlierResult: 'Resultaat eerdere boekjaren',
+        empty: 'Geen boekingen in dit boekjaar.',
         balans: 'Balans',
         resultaat: 'Staat van baten en lasten',
         activa: 'Activa',
