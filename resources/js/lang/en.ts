@@ -222,7 +222,7 @@ const en: Messages = {
         other: 'This page cannot be shown.',
     },
     validation: {
-        liftReason: 'Give a reason for lifting the suspension.',
+        adminReason: 'Give a reason.',
         preservationOrder: 'Confirm that no preservation order runs.',
         boekjaarClosed: 'This date is not in an open financial year.',
         date: 'Enter a valid date.',
@@ -797,6 +797,7 @@ const en: Messages = {
         deletionTitle: (name: string) => `Start the deletion of ${name}?`,
         deletionStarted: (date: string) => `Deletion started on ${date}.`,
         noPreservationOrder: 'No order to preserve data of this association runs.',
+        reasonPrivacy: 'Do not put personal data in the reason.',
         changed: 'Saved.',
     },
     koppelingenExtra: {
