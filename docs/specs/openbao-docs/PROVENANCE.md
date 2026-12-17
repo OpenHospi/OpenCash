@@ -14,9 +14,9 @@ here: change the pin in docs/VERSIONS.md and re-run the script.
   vendored beside this file ("Copyright (c) 2015 HashiCorp, Inc.",
   "Mozilla Public License, version 2.0"). The files are unmodified.
 - Layout: the upstream paths, unchanged
-- Files: 10
+- Files: 11
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `2a1c31f534eab48e719024df3057657b454524afcf649110ac654edd7315a3b4`
+  `PROVENANCE.md` excluded): `8a287909ae83f896c0d53b0744f87c47c526b773922b1d12deed7a98952a6cf9`
 
 ## What is here
 
@@ -27,6 +27,7 @@ The pages `docs/ARCHITECTURE.md` 4.1, `docs/operations/openbao.md` and
 - `website/content/docs/audit/index.mdx`
 - `website/content/docs/audit/file.mdx`
 - `website/content/docs/commands/operator/generate-root.mdx`
+- `website/content/docs/commands/token/create.mdx`
 - `website/content/docs/concepts/policies.mdx`
 - `website/content/docs/concepts/seal.mdx`
 - `website/content/docs/configuration/seal/index.mdx`
