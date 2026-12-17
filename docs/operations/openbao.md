@@ -80,9 +80,10 @@ policies exist (`bao token revoke -self`); a new one needs the recovery key
 
 ### The app's token
 
-The app calls three paths (`src/encryption.rs`): it creates a vereniging's
-key, asks for a wrapped data key and unwraps it. Its token carries this
-policy and nothing else:
+The app calls four paths (`src/encryption.rs`): it creates and rotates a
+vereniging's key, asks for a wrapped data key, unwraps it, and rewraps it
+under the newest key version. Its token carries this policy and nothing
+else:
 
 ```hcl
 path "transit/keys/vereniging-*" {
@@ -103,7 +104,17 @@ path "transit/decrypt/vereniging-*" {
     "ciphertext" = []
   }
 }
+path "transit/rewrap/vereniging-*" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "ciphertext" = []
+  }
+}
 ```
+
+A token made before the rewrap path was added cannot rotate: write the
+policy again (`bao policy write opencash-app opencash-app.hcl`); the token
+picks it up without a restart.
 
 What the drill showed about this policy:
 
@@ -122,6 +133,37 @@ What the drill showed about this policy:
 - The token cannot delete or read a key, encrypt, export, ask for a
   plaintext data key, or touch a key whose name does not start with
   `vereniging-` (each checked: 403).
+
+### Rotating a vereniging's keys
+
+Two console commands queue the work; the app keeps serving the vereniging
+while it runs (OWASP Key Management Cheat Sheet, "Cryptoperiods and
+Rotation").
+
+- `keys:rotate <vereniging>` adds a version to the Transit key and rewraps
+  the stored data key under it. The data key and every field stay as they
+  are. Older versions still decrypt, because `min_decryption_version` stays
+  at 1; the app token cannot change it. To retire the old versions, the
+  owner raises `min_decryption_version` with a short-lived token once every
+  wrapped key in `data_keys` names the newest version.
+- `keys:replace <vereniging>` asks Transit for a new data key, makes it
+  current and keeps the old one in `data_keys.retiring`. It re-encrypts every
+  encrypted column and the files of every document in the file storage, and
+  rebuilds the e-mail blind index, 100 rows per
+  transaction, with an audit record per batch and one per posted entry. A
+  finishing run, queued for fifteen minutes later, moves whatever a request
+  wrote under the old key in between. It drops the old key only after a
+  clean pass, at least fifteen minutes after the swap, and only while
+  `data_keys.retiring_since` still names the swap it saw, so a run left over
+  from an earlier replacement never drops a newer key. A request that
+  unwrapped the keys just before the swap may fail once with a 500 on a row
+  already moved; the next request reads it. A value that neither
+  key opens stops the job and leaves the old key in place; nothing becomes
+  unreadable. Run it while no `boekjaar.reopened_notice` waits on the queue
+  for the vereniging, because that job carries ciphertext.
+
+Both jobs run again safely after a failure, and both write their audit
+records with the job id as the source.
 
 ### Deleting a key at exit
 

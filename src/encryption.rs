@@ -5,7 +5,8 @@
 //!
 //! The data key is 512 bits from Transit's datakey endpoint: the first half is the AES-256-GCM
 //! key, the second the HMAC-SHA-256 key of the blind indexes. Only its wrapped form is stored.
-//! An unwrapped key lives for one request, command or job (`#[laravel::once]`).
+//! An unwrapped key lives for one request, command or job (`#[laravel::once]`). The jobs in
+//! [`rotation`] rotate the Transit key and replace the data key while the app keeps working.
 
 use std::sync::Arc;
 
@@ -17,12 +18,15 @@ use laravel::db;
 use laravel::errors::Status;
 use laravel::http::client;
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
 use crate::config::services::OpenBao;
 use crate::models::VerenigingId;
+
+pub mod rotation;
 
 /// The first byte of every ciphertext: AES-256-GCM under the data key, with a random 96-bit nonce.
 // NOTE: NIST SP 800-38D 8.3: random 96-bit nonces stay safe up to 2^32 encryptions per key, far
@@ -47,9 +51,24 @@ pub enum KeyError {
     Undecryptable,
 }
 
+/// One unwrapped data key.
 struct DataKey {
     aead: RandomizedNonceKey,
     index: hmac::Key,
+}
+
+/// The data keys of a vereniging: the current one, and the one it replaces while a replacement
+/// runs (`rotation::ReplaceDataKey`).
+struct Keys {
+    current: DataKey,
+    retiring: Option<DataKey>,
+}
+
+#[derive(db::FromRow)]
+struct StoredKeys {
+    wrapped: String,
+    retiring: Option<String>,
+    retiring_since: Option<Timestamp>,
 }
 
 #[derive(Deserialize)]
@@ -78,12 +97,7 @@ pub async fn create_data_key(vereniging: VerenigingId) -> laravel::Result<()> {
         json!({ "type": "aes256-gcm96" }),
     )
     .await?;
-    let response = transit(
-        &format!("datakey/wrapped/vereniging-{vereniging}"),
-        json!({ "bits": 512 }),
-    )
-    .await?;
-    let wrapped = data::<Wrapped>(&response)?.ciphertext;
+    let wrapped = new_data_key(vereniging).await?;
     db::query!("INSERT INTO data_keys (vereniging_id, wrapped) VALUES ({vereniging}, {wrapped})")
         .insert()
         .await
@@ -99,38 +113,18 @@ pub async fn create_data_key(vereniging: VerenigingId) -> laravel::Result<()> {
 ///
 /// Returns a [`KeyError`] when the data key cannot be unwrapped.
 pub async fn encrypt(vereniging: VerenigingId, record: &str, plaintext: &[u8]) -> laravel::Result<Vec<u8>> {
-    let key = data_key(vereniging).await?;
-    let mut sealed = plaintext.to_vec();
-    let nonce = key
-        .aead
-        .seal_in_place_append_tag(Aad::from(associated_data(vereniging, record)), &mut sealed)
-        .map_err(|_| KeyError::Seal)?;
-
-    Ok([&[AES_256_GCM_V1], nonce.as_ref().as_slice(), &sealed].concat())
+    Ok(keys(vereniging).await?.current.seal(vereniging, record, plaintext)?)
 }
 
-/// Decrypts a value that [`encrypt`] made for the same vereniging and record.
+/// Decrypts a value that [`encrypt`] made for the same vereniging and record, under the current data
+/// key or, while a replacement runs, the one it replaces.
 ///
 /// # Errors
 ///
 /// Returns [`KeyError::Undecryptable`] for a value of another vereniging or record, or a changed
 /// one, and a [`KeyError`] when the data key cannot be unwrapped.
 pub async fn decrypt(vereniging: VerenigingId, record: &str, ciphertext: &[u8]) -> laravel::Result<Vec<u8>> {
-    let key = data_key(vereniging).await?;
-    let Some((&AES_256_GCM_V1, rest)) = ciphertext.split_first() else {
-        return Err(KeyError::Undecryptable.into());
-    };
-    let (nonce, sealed) = rest.split_at_checked(NONCE_LEN).ok_or(KeyError::Undecryptable)?;
-    let nonce = Nonce::try_assume_unique_for_key(nonce).map_err(|_| KeyError::Undecryptable)?;
-    let mut opened = sealed.to_vec();
-    let length = key
-        .aead
-        .open_in_place(nonce, Aad::from(associated_data(vereniging, record)), &mut opened)
-        .map_err(|_| KeyError::Undecryptable)?
-        .len();
-    opened.truncate(length);
-
-    Ok(opened)
+    Ok(keys(vereniging).await?.open(vereniging, record, ciphertext)?)
 }
 
 /// Returns the blind index of a value of `field` (such as `users.email`): an HMAC-SHA-256 under the
@@ -140,25 +134,134 @@ pub async fn decrypt(vereniging: VerenigingId, record: &str, ciphertext: &[u8]) 
 ///
 /// Returns a [`KeyError`] when the data key cannot be unwrapped.
 pub async fn blind_index(vereniging: VerenigingId, field: &str, value: &[u8]) -> laravel::Result<Vec<u8>> {
-    let key = data_key(vereniging).await?;
-    let mut context = hmac::Context::with_key(&key.index);
-    context.update(field.as_bytes());
-    context.update(&[0]);
-    context.update(value);
+    Ok(keys(vereniging).await?.current.index(field, value))
+}
 
-    Ok(context.sign().as_ref().to_vec())
+/// Moves a value to the vereniging's current data key: returns it sealed again when only the
+/// retiring key opens it, and `None` when the current key already does.
+///
+/// # Errors
+///
+/// Returns [`KeyError::Undecryptable`] for a value neither key opens, and a [`KeyError`] when a
+/// data key cannot be unwrapped.
+pub(crate) async fn reseal(
+    vereniging: VerenigingId,
+    record: &str,
+    ciphertext: &[u8],
+) -> laravel::Result<Option<Vec<u8>>> {
+    let keys = keys(vereniging).await?;
+    if keys.current.open(vereniging, record, ciphertext).is_ok() {
+        return Ok(None);
+    }
+    let retiring = keys.retiring.as_ref().ok_or(KeyError::Undecryptable)?;
+    let plaintext = retiring.open(vereniging, record, ciphertext)?;
+
+    Ok(Some(keys.current.seal(vereniging, record, &plaintext)?))
+}
+
+/// Returns the blind index of a value under the data key a replacement retires, while one runs, so
+/// a uniqueness check also sees rows not yet reindexed.
+///
+/// # Errors
+///
+/// Returns a [`KeyError`] when a data key cannot be unwrapped.
+pub async fn retiring_blind_index(
+    vereniging: VerenigingId,
+    field: &str,
+    value: &[u8],
+) -> laravel::Result<Option<Vec<u8>>> {
+    Ok(keys(vereniging)
+        .await?
+        .retiring
+        .as_ref()
+        .map(|retiring| retiring.index(field, value)))
 }
 
 fn associated_data(vereniging: VerenigingId, record: &str) -> Vec<u8> {
     [&[AES_256_GCM_V1], format!("{vereniging}/{record}").as_bytes()].concat()
 }
 
+/// Asks Transit for a new 512-bit data key, wrapped by the vereniging's key.
+async fn new_data_key(vereniging: VerenigingId) -> Result<String, KeyError> {
+    let response = transit(
+        &format!("datakey/wrapped/vereniging-{vereniging}"),
+        json!({ "bits": 512 }),
+    )
+    .await?;
+
+    Ok(data::<Wrapped>(&response)?.ciphertext)
+}
+
+impl Keys {
+    /// Opens a value under the current key or, while a replacement runs, the retiring one.
+    fn open(&self, vereniging: VerenigingId, record: &str, ciphertext: &[u8]) -> Result<Vec<u8>, KeyError> {
+        match (self.current.open(vereniging, record, ciphertext), &self.retiring) {
+            (Err(KeyError::Undecryptable), Some(retiring)) => retiring.open(vereniging, record, ciphertext),
+            (opened, _) => opened,
+        }
+    }
+}
+
+impl DataKey {
+    fn seal(&self, vereniging: VerenigingId, record: &str, plaintext: &[u8]) -> Result<Vec<u8>, KeyError> {
+        let mut sealed = plaintext.to_vec();
+        let nonce = self
+            .aead
+            .seal_in_place_append_tag(Aad::from(associated_data(vereniging, record)), &mut sealed)
+            .map_err(|_| KeyError::Seal)?;
+
+        Ok([&[AES_256_GCM_V1], nonce.as_ref().as_slice(), &sealed].concat())
+    }
+
+    fn open(&self, vereniging: VerenigingId, record: &str, ciphertext: &[u8]) -> Result<Vec<u8>, KeyError> {
+        let Some((&AES_256_GCM_V1, rest)) = ciphertext.split_first() else {
+            return Err(KeyError::Undecryptable);
+        };
+        let (nonce, sealed) = rest.split_at_checked(NONCE_LEN).ok_or(KeyError::Undecryptable)?;
+        let nonce = Nonce::try_assume_unique_for_key(nonce).map_err(|_| KeyError::Undecryptable)?;
+        let mut opened = sealed.to_vec();
+        let length = self
+            .aead
+            .open_in_place(nonce, Aad::from(associated_data(vereniging, record)), &mut opened)
+            .map_err(|_| KeyError::Undecryptable)?
+            .len();
+        opened.truncate(length);
+
+        Ok(opened)
+    }
+
+    fn index(&self, field: &str, value: &[u8]) -> Vec<u8> {
+        let mut context = hmac::Context::with_key(&self.index);
+        context.update(field.as_bytes());
+        context.update(&[0]);
+        context.update(value);
+
+        context.sign().as_ref().to_vec()
+    }
+}
+
 #[laravel::once]
-async fn data_key(vereniging: VerenigingId) -> laravel::Result<Arc<DataKey>> {
-    let wrapped = vereniging
-        .scope(async || db::query!("SELECT wrapped FROM data_keys").scalar::<String>().await)
+async fn keys(vereniging: VerenigingId) -> laravel::Result<Arc<Keys>> {
+    let stored = vereniging
+        .scope(async || {
+            db::query!("SELECT wrapped, retiring, retiring_since FROM data_keys WHERE vereniging_id = {vereniging}")
+                .select_one_as::<StoredKeys>()
+                .await
+        })
         .await?
         .ok_or(KeyError::Missing)?;
+    let retiring = match &stored.retiring {
+        Some(wrapped) => Some(unwrap(vereniging, wrapped).await?),
+        None => None,
+    };
+
+    Ok(Arc::new(Keys {
+        current: unwrap(vereniging, &stored.wrapped).await?,
+        retiring,
+    }))
+}
+
+async fn unwrap(vereniging: VerenigingId, wrapped: &str) -> Result<DataKey, KeyError> {
     let response = transit(
         &format!("decrypt/vereniging-{vereniging}"),
         json!({ "ciphertext": wrapped }),
@@ -169,17 +272,18 @@ async fn data_key(vereniging: VerenigingId) -> laravel::Result<Arc<DataKey>> {
         .map_err(|_| KeyError::Malformed)?;
     let (aead, index) = bytes.split_at_checked(32).ok_or(KeyError::Malformed)?;
     if index.len() != 32 {
-        return Err(KeyError::Malformed.into());
+        return Err(KeyError::Malformed);
     }
 
-    Ok(Arc::new(DataKey {
+    Ok(DataKey {
         aead: RandomizedNonceKey::new(&AES_256_GCM, aead).map_err(|_| KeyError::Malformed)?,
         index: hmac::Key::new(hmac::HMAC_SHA256, index),
-    }))
+    })
 }
 
-// NOTE: OpenBao 2.7 Transit API: POST /transit/keys/:name, /transit/datakey/wrapped/:name and
-// /transit/decrypt/:name. The reply is never logged: a decrypt reply holds the data key.
+// NOTE: OpenBao 2.7 Transit API: POST /transit/keys/:name, /transit/keys/:name/rotate,
+// /transit/datakey/wrapped/:name, /transit/decrypt/:name and /transit/rewrap/:name. The reply is
+// never logged: a decrypt reply holds the data key.
 async fn transit(path: &str, body: serde_json::Value) -> Result<client::Response, KeyError> {
     let config = laravel::config();
     let bao = config.section::<OpenBao>();
