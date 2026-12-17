@@ -62,7 +62,7 @@ async fn with_two(app: &Application) -> laravel::Result<(VerenigingId, TestRespo
     let (_, confirm, add) = page(app, &session).await;
     first.counter = 2;
     let mut second = Authenticator::new();
-    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": second.create(&add, UP | UV) });
+    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": second.create(&add, UP | UV), "name": "Laptop" });
     let added = app
         .post("/account/passkeys")
         .with_cookies_from(&session)
@@ -106,7 +106,7 @@ async fn adding_a_passkey_without_a_fresh_sign_in_is_refused(app: Application) -
     // No confirmation, a stranger's passkey, one without user verification, and an answer to a used
     // challenge.
     let (_, confirm, add) = page(&app, &session).await;
-    let body = json!({ "credential": Authenticator::new().create(&add, UP | UV) });
+    let body = json!({ "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
     refused(
         &app.post("/account/passkeys")
             .with_cookies_from(&session)
@@ -116,7 +116,7 @@ async fn adding_a_passkey_without_a_fresh_sign_in_is_refused(app: Application) -
 
     let (_, confirm2, add) = page(&app, &session).await;
     let stranger = Authenticator::new();
-    let body = json!({ "confirmation": stranger.get(&confirm2, UP | UV), "credential": Authenticator::new().create(&add, UP | UV) });
+    let body = json!({ "confirmation": stranger.get(&confirm2, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
     refused(
         &app.post("/account/passkeys")
             .with_cookies_from(&session)
@@ -126,8 +126,7 @@ async fn adding_a_passkey_without_a_fresh_sign_in_is_refused(app: Application) -
 
     let (_, confirm3, add) = page(&app, &session).await;
     first.counter = 2;
-    let body =
-        json!({ "confirmation": first.get(&confirm3, UP), "credential": Authenticator::new().create(&add, UP | UV) });
+    let body = json!({ "confirmation": first.get(&confirm3, UP), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
     refused(
         &app.post("/account/passkeys")
             .with_cookies_from(&session)
@@ -136,7 +135,7 @@ async fn adding_a_passkey_without_a_fresh_sign_in_is_refused(app: Application) -
     );
 
     let (_, _, add) = page(&app, &session).await;
-    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV) });
+    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
     refused(
         &app.post("/account/passkeys")
             .with_cookies_from(&session)
@@ -293,7 +292,7 @@ async fn the_notice_goes_to_current_role_holders_only_one_mail_each_in_their_lan
     let (_, confirm, add) = page(&app, &session).await;
     first.counter = 2;
     let queue = queue::fake();
-    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV) });
+    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
     app.post("/account/passkeys")
         .with_cookies_from(&session)
         .json(body)
@@ -339,7 +338,7 @@ async fn a_fresh_sign_in_takes_a_new_session(app: Application) -> laravel::Resul
     let (session, mut first) = enrolled(&app, &link).await;
     let (_, confirm, add) = page(&app, &session).await;
     first.counter = 2;
-    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV) });
+    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
     let added = app
         .post("/account/passkeys")
         .with_cookies_from(&session)
@@ -364,7 +363,7 @@ async fn after_a_change_the_user_ends_the_other_sessions_and_stays(app: Applicat
     let laptop = signed_in(&app, "/v/synthetica", &first, UP | UV).await;
     let (_, confirm, add) = page(&app, &laptop).await;
     first.counter = 3;
-    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV) });
+    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
     let added = app
         .post("/account/passkeys")
         .with_cookies_from(&laptop)
@@ -398,7 +397,7 @@ async fn an_old_challenge_is_refused(app: Application) -> laravel::Result<()> {
     first.counter = 2;
 
     app.travel(11.minutes());
-    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV) });
+    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
     refused(
         &app.post("/account/passkeys")
             .with_cookies_from(&session)
@@ -465,7 +464,7 @@ async fn a_refused_fresh_sign_in_is_logged_with_ids_only(app: Application) -> la
     tracing::callsite::rebuild_interest_cache();
 
     let stranger = Authenticator::new();
-    let body = json!({ "confirmation": stranger.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV) });
+    let body = json!({ "confirmation": stranger.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
     let response = app
         .post("/account/passkeys")
         .with_cookies_from(&session)
@@ -516,4 +515,156 @@ async fn refused_changes_count_toward_the_limit_with_the_database_cache(app: App
         Ok(())
     })
     .await
+}
+
+/// The name the passkeys page proposes for a new passkey, for a request with these headers.
+async fn proposal(app: &Application, session: &TestResponse, headers: &[(&str, &str)]) -> Value {
+    let mut request = app.get("/account/passkeys").with_cookies_from(session);
+    for &(name, value) in headers {
+        request = request.header(name, value);
+    }
+
+    request
+        .await
+        .assert_inertia()
+        .prop("proposedName")
+        .cloned()
+        .expect("a proposal")
+}
+
+const SAFARI_IPHONE: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+
+#[laravel::test]
+async fn the_page_proposes_a_name_from_the_platform(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (session, _) = enrolled(&app, &link).await;
+
+    assert_eq!(
+        proposal(&app, &session, &[("sec-ch-ua-platform", "\"macOS\"")]).await,
+        "Mac"
+    );
+    assert_eq!(
+        proposal(&app, &session, &[("sec-ch-ua-platform", "\"Windows\"")]).await,
+        "Windows"
+    );
+    assert_eq!(
+        proposal(&app, &session, &[("user-agent", SAFARI_IPHONE)]).await,
+        "iPhone"
+    );
+    assert_eq!(proposal(&app, &session, &[]).await, "Passkey");
+
+    Ok(())
+}
+
+fn names(page: &TestResponse) -> Vec<String> {
+    page.assert_inertia()
+        .prop("passkeys")
+        .and_then(Value::as_array)
+        .expect("passkeys")
+        .iter()
+        .filter_map(|passkey| passkey["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[laravel::test]
+async fn the_first_passkey_takes_the_name_proposed_at_enrolment(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let invitation = app.get(&link).await;
+    let options = invitation
+        .assert_inertia()
+        .component("Auth/Enrol")
+        .prop("options")
+        .cloned()
+        .expect("options");
+    let session = app
+        .post("/passkeys")
+        .with_cookies_from(&invitation)
+        .header("user-agent", SAFARI_IPHONE)
+        .json(Authenticator::new().create(&options, UP | UV))
+        .await;
+
+    let (listed, _, _) = page(&app, &session).await;
+    assert_eq!(names(&listed), ["iPhone"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_passkey_keeps_the_name_the_user_chose(app: Application) -> laravel::Result<()> {
+    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (session, mut first) = enrolled(&app, &link).await;
+
+    let (_, confirm, add) = page(&app, &session).await;
+    first.counter = 2;
+    let long = "x".repeat(101);
+    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": long });
+    let refused_name = app
+        .post("/account/passkeys")
+        .with_cookies_from(&session)
+        .json(body)
+        .await;
+    refused_name.assert_status(422);
+    assert_eq!(refused_name.json()["errors"]["name"][0], "nameLength");
+    assert_eq!(count(vereniging, None).await?, 1);
+
+    let (_, confirm, add) = page(&app, &session).await;
+    first.counter = 3;
+    let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Werklaptop" });
+    let added = app
+        .post("/account/passkeys")
+        .with_cookies_from(&session)
+        .json(body)
+        .await;
+    added.assert_redirect_to("/account/passkeys");
+    let (listed, _, _) = page(&app, &added).await;
+    assert_eq!(names(&listed), ["Passkey", "Werklaptop"]);
+
+    // The name is stored encrypted.
+    let stored = vereniging
+        .scope(async || Passkey::query().pluck(Passkey::name).await)
+        .await?;
+    assert!(
+        stored
+            .iter()
+            .all(|name| !name.windows(10).any(|bytes| bytes == b"Werklaptop"))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_user_renames_only_an_own_passkey(app: Application) -> laravel::Result<()> {
+    let (a, link_a) = invited(&app, "A", "a").await?;
+    let (_, link_b) = invited(&app, "B", "b").await?;
+    let (session_a, _) = enrolled(&app, &link_a).await;
+    let (session_b, _) = enrolled(&app, &link_b).await;
+    let (listed_a, _, _) = page(&app, &session_a).await;
+    let own = ids(&listed_a)[0];
+
+    app.put(format!("/account/passkeys/{own}"))
+        .with_cookies_from(&session_a)
+        .json(json!({ "name": "Sleutelbos" }))
+        .await
+        .assert_redirect_to("/account/passkeys");
+    let (listed_a, _, _) = page(&app, &session_a).await;
+    assert_eq!(names(&listed_a), ["Sleutelbos"]);
+
+    let empty = app
+        .put(format!("/account/passkeys/{own}"))
+        .with_cookies_from(&session_a)
+        .json(json!({ "name": "" }))
+        .await;
+    empty.assert_status(422);
+    assert_eq!(empty.json()["errors"]["name"][0], "required");
+
+    app.put(format!("/account/passkeys/{own}"))
+        .with_cookies_from(&session_b)
+        .json(json!({ "name": "Overgenomen" }))
+        .await
+        .assert_not_found();
+    let (listed_a, _, _) = page(&app, &session_a).await;
+    assert_eq!(names(&listed_a), ["Sleutelbos"]);
+    assert_eq!(count(a, None).await?, 1);
+
+    Ok(())
 }

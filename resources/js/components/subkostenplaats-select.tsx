@@ -15,6 +15,8 @@ interface Props {
     defaultValue?: string | null;
     labelClassName?: string;
     labelledBy?: string;
+    /** Opens the form for a new subkostenplaats under the line's kostenplaats. */
+    onNew?: () => void;
 }
 
 /**
@@ -22,12 +24,18 @@ interface Props {
  * stays optional, and it is not there while the kostenplaats has no active ones. The caller keys it
  * by the kostenplaats, so another kostenplaats clears the choice.
  */
-export function SubkostenplaatsSelect({ kostenplaats, subkostenplaatsen, ...props }: Props) {
+export function SubkostenplaatsSelect({ kostenplaats, subkostenplaatsen, onNew, ...props }: Props) {
     const a = useMessages().subkostenplaatsen;
     const items = subkostenplaatsen[kostenplaats] ?? [];
     // An empty cell keeps the columns of a wide booking line in place.
     return items.length > 0 ? (
-        <NumberedSelect {...props} label={a.label} items={items} optional />
+        <NumberedSelect
+            {...props}
+            label={a.label}
+            items={items}
+            optional
+            action={onNew && { label: a.new, onSelect: onNew }}
+        />
     ) : (
         <div className="max-@3xl:hidden" />
     );

@@ -28,6 +28,30 @@ pub enum ShowWhen {
     Boekverkoop,
 }
 
+/// How the screens name an account: bezitting, schuld, eigen vermogen, baten or lasten.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "camelCase")]
+pub enum AccountKind {
+    Bezitting,
+    Schuld,
+    EigenVermogen,
+    Baten,
+    Lasten,
+}
+
+/// An enabled account as the booking forms offer it.
+#[derive(Debug, db::FromRow)]
+pub struct Bookable {
+    pub id: AccountId,
+    pub number: String,
+    pub name: String,
+    pub name_en: String,
+    pub kind: AccountKind,
+    /// A kas or bank account, which Geld in and Geld uit book against.
+    pub money: bool,
+    pub kostenplaats_id: Option<KostenplaatsId>,
+}
+
 /// A grootboekrekening: the number the penningmeester types, and the RGS code the reports use.
 #[model]
 pub struct Account {
@@ -144,6 +168,33 @@ impl Account {
         update!(account { ..change }).await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into(), None).await
+    }
+
+    /// Lists the enabled accounts of `vereniging` that its status shows on `on`, by number, with
+    /// their kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: RGS 3.9, the D/C column of the workbook: a W code that is credit by nature is baten,
+    // the other W codes lasten; a B code that is debit by nature is a bezitting, BEiv is the eigen
+    // vermogen and the rest are schulden. BLimKas and BLimBan are the kas and bank accounts.
+    pub async fn bookable(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
+        db::query!(
+            "SELECT a.id, a.number, a.name, a.name_en, a.kostenplaats_id,
+                    CASE WHEN a.rgs_code LIKE 'W%' THEN
+                             CASE WHEN r.debit_credit = 'C' THEN 'baten' ELSE 'lasten' END
+                         WHEN r.debit_credit = 'D' THEN 'bezitting'
+                         WHEN a.rgs_code LIKE 'BEiv%' THEN 'eigenVermogen'
+                         ELSE 'schuld' END AS kind,
+                    a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money
+               FROM accounts a
+               JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
+              WHERE a.vereniging_id = {vereniging} AND a.enabled AND account_shown(a.show_when, {on})
+              ORDER BY a.number"
+        )
+        .select_as::<Bookable>()
+        .await
     }
 
     /// Lists the enabled accounts of the current vereniging whose status shows them on `on`: the
