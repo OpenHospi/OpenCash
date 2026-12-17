@@ -5,8 +5,9 @@
 # scripts/vendor/openbao-docs.sh
 #
 # Vendors the OpenBao documentation pages the key-service design cites (the
-# audit devices, generate-root, policies, the seal concepts, the seal
-# configuration with its static and PKCS#11 seals, and the post-quantum RFC)
+# audit devices, generate-root, token create, policies, the seal concepts, the
+# seal configuration with its static and PKCS#11 seals, and the post-quantum
+# RFC)
 # into docs/specs/openbao-docs/, verbatim from the
 # repository commit the "OpenBao documentation source" row of
 # docs/VERSIONS.md pins: the commit of the release tag the OpenBao row of
@@ -38,6 +39,7 @@ paths=(
   website/content/docs/audit/index.mdx
   website/content/docs/audit/file.mdx
   website/content/docs/commands/operator/generate-root.mdx
+  website/content/docs/commands/token/create.mdx
   website/content/docs/concepts/policies.mdx
   website/content/docs/concepts/seal.mdx
   website/content/docs/configuration/seal/index.mdx

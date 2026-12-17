@@ -8,6 +8,8 @@ use serde::Serialize;
 /// leaves its part out.
 // NOTE: BW 3:15d lid 1 onder a to c lists identity, address of establishment, e-mail address and
 // the register number for an information society service; the footer shows those details.
+// Handelsregisterwet 2007 art. 27 lid 1 onder b asks a stichting for the KvK number on its
+// documents only when an onderneming belongs to it.
 #[derive(Clone, Section)]
 pub struct Publisher {
     #[env("OPENCASH_LEGAL_NAME")]
