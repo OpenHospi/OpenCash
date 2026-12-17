@@ -15,9 +15,9 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{documents, home};
 use crate::models::report;
 use crate::models::{
-    Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, Concept, ConceptId, Document, DocumentId,
-    JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats,
-    SubkostenplaatsId, User, Vereniging, VerenigingId, today,
+    Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
+    ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId,
+    LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -320,12 +320,31 @@ pub async fn form(
             subkostenplaatsen => subkostenplaatsen(vereniging).await?,
             btw => BtwStatus::plichtig_on(vereniging, today).await?,
             tarieven => json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }),
+            budgets => budgets(vereniging).await?,
             today,
             concept,
             correction,
             document,
         },
     ))
+}
+
+/// What a booking may still add to the lasten of each kostenplaats of the boekjaar that holds today
+/// before it reaches the warning threshold (`near`) and before it goes over budget (`over`), so the
+/// form can note it; a kostenplaats over budget or without begrote lasten is left out.
+async fn budgets(vereniging: VerenigingId) -> laravel::Result<Value> {
+    let boekjaren = Boekjaren::of(vereniging, None).await?;
+    let warnings = BudgetWarnings::of(boekjaren.shown()).await?;
+    let rooms: serde_json::Map<String, Value> = warnings
+        .lasten
+        .iter()
+        .filter_map(|(id, &(begroot, booked))| {
+            let (near, over) = BudgetWarning::room(begroot, booked, warnings.percent)?;
+            Some((id.to_string(), json!({ "near": near, "over": over })))
+        })
+        .collect();
+
+    Ok(Value::Object(rooms))
 }
 
 /// Posts the booking as one balanced, immutable entry.

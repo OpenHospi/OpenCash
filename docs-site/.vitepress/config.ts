@@ -1,0 +1,282 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type MarkdownIt from 'markdown-it';
+import type { Plugin } from 'vite';
+import { defineConfig, type DefaultTheme } from 'vitepress';
+
+const site = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const repo = path.dirname(site);
+const github = 'https://github.com/OpenHospi/OpenCash';
+
+/**
+ * The repository files the Technisch part publishes where they stand, with the language each is
+ * written in. Every other file of the repository stays out of the site, docs/specs/ included.
+ */
+const technical: { file: string; title: string; lang: 'nl' | 'en'; concept?: boolean }[] = [
+    { file: 'docs/ARCHITECTURE.md', title: 'Architectuur (concept v0)', lang: 'nl' },
+    { file: 'docs/rules-as-code.md', title: 'Rules as code', lang: 'en' },
+    { file: 'docs/operations/database.md', title: 'PostgreSQL', lang: 'en' },
+    { file: 'docs/operations/openbao.md', title: 'OpenBao', lang: 'en' },
+    { file: 'docs/release.md', title: 'Release checklist', lang: 'en' },
+    { file: 'SECURITY.md', title: 'Security policy', lang: 'en' },
+    { file: 'CONTRIBUTING.md', title: 'Contributing and the DCO', lang: 'en' },
+    { file: 'docs/legal/verwerkersovereenkomst.md', title: 'Verwerkersovereenkomst', lang: 'nl', concept: true },
+    { file: 'docs/legal/privacyverklaring.md', title: 'Privacyverklaring', lang: 'nl', concept: true },
+    { file: 'docs/legal/privacy-statement.md', title: 'Privacy statement', lang: 'en', concept: true },
+    { file: 'docs/legal/belangenafweging.md', title: 'Belangenafweging', lang: 'nl', concept: true },
+    { file: 'docs/legal/geheimhoudingsverklaring.md', title: 'Geheimhoudingsverklaring', lang: 'nl', concept: true },
+];
+const published = new Set(technical.map((page) => page.file));
+const english = new Set(technical.filter((page) => page.lang === 'en').map((page) => page.file));
+
+/** Turns the allowlist into glob exclusions: every path beside an allowed one is left out. */
+function exclusions(dir: string, keep: string[]): string[] {
+    return readdirSync(path.join(repo, dir), { withFileTypes: true }).flatMap((entry) => {
+        const rel = dir ? `${dir}/${entry.name}` : entry.name;
+        if (keep.some((file) => file === rel)) return [];
+        if (entry.isDirectory() && keep.some((file) => file.startsWith(`${rel}/`))) {
+            return exclusions(rel, keep);
+        }
+        return entry.isDirectory() ? [`${rel}/**`] : [rel];
+    });
+}
+
+const srcExclude = [
+    ...exclusions('', [...published, 'docs-site']),
+    'docs-site/node_modules/**',
+    'docs-site/.vitepress/**',
+    'docs-site/README.md',
+];
+
+/**
+ * Points a relative link in a published repository file at GitHub when its target is not a page
+ * of the site, so a reference to source code or an unpublished file still leads somewhere.
+ */
+function repositoryLinks(md: MarkdownIt) {
+    md.core.ruler.after('inline', 'opencash-repository-links', (state) => {
+        const source = path.relative(repo, (state.env as { path?: string }).path ?? '');
+        if (!published.has(source)) return;
+        for (const block of state.tokens) {
+            for (const token of block.children ?? []) {
+                const href = token.type === 'link_open' ? token.attrGet('href') : null;
+                if (!href || /^[a-z]+:|^#|^\//i.test(href)) continue;
+                const [target, hash] = href.split('#');
+                const file = path.posix.normalize(path.posix.join(path.posix.dirname(source), target));
+                if (published.has(file)) continue;
+                token.attrSet('href', `${github}/blob/main/${file}${hash ? `#${hash}` : ''}`);
+            }
+        }
+    });
+}
+
+/** Gives the draft mark of a legal text its own warning style, so no reader misses it. */
+function conceptMark(md: MarkdownIt) {
+    md.core.ruler.push('opencash-concept-mark', (state) => {
+        const open = state.tokens.findIndex((token) => token.type === 'blockquote_open');
+        if (open < 0) return;
+        const inline = state.tokens.slice(open).find((token) => token.type === 'inline');
+        if (inline?.content.includes('Concept, nog niet vastgesteld')) {
+            state.tokens[open].attrJoin('class', 'concept-mark');
+        }
+    });
+}
+
+/** Serves the brand's mark and favicon from assets/brand/, the one source of the brand files. */
+function brandFiles(): Plugin {
+    const files = ['favicon.svg', 'opencash-mark.svg'];
+    const read = (file: string) => readFileSync(path.join(repo, 'assets/brand', file));
+    return {
+        name: 'opencash-brand-files',
+        configureServer(server) {
+            server.middlewares.use((request, response, next) => {
+                const file = files.find((name) => request.url === `/${name}`);
+                if (!file) return next();
+                response.setHeader('Content-Type', 'image/svg+xml');
+                response.end(read(file));
+            });
+        },
+        generateBundle() {
+            for (const file of files) {
+                this.emitFile({ type: 'asset', fileName: file, source: read(file) });
+            }
+        },
+    };
+}
+
+const technischSidebar: DefaultTheme.SidebarItem[] = [
+    {
+        text: 'Technisch',
+        items: technical
+            .filter((page) => !page.concept)
+            .map((page) => ({ text: page.title, link: `/${page.file.replace(/\.md$/, '')}` })),
+    },
+    {
+        text: 'Juridisch (concept)',
+        items: technical
+            .filter((page) => page.concept)
+            .map((page) => ({ text: `${page.title} (concept)`, link: `/${page.file.replace(/\.md$/, '')}` })),
+    },
+];
+
+const handleiding: DefaultTheme.SidebarItem[] = [
+    {
+        text: 'Handleiding',
+        items: [
+            { text: 'Aan de slag', link: '/handleiding/aan-de-slag' },
+            { text: 'Overzicht', link: '/handleiding/overzicht' },
+            { text: 'Boeken', link: '/handleiding/boeken' },
+            { text: 'Beginbalans', link: '/handleiding/beginbalans' },
+            { text: 'Kostenplaatsen', link: '/handleiding/kostenplaatsen' },
+            { text: 'Begroting', link: '/handleiding/begroting' },
+            { text: 'Rapporten en export', link: '/handleiding/rapporten' },
+            { text: 'Gebruikers en rollen', link: '/handleiding/gebruikers-en-rollen' },
+            { text: 'Passkeys en herstelcodes', link: '/handleiding/passkeys' },
+        ],
+    },
+];
+
+const manual: DefaultTheme.SidebarItem[] = [
+    {
+        text: 'Manual',
+        items: [
+            { text: 'Getting started', link: '/en/manual/getting-started' },
+            { text: 'Overview', link: '/en/manual/overview' },
+            { text: 'Booking', link: '/en/manual/booking' },
+            { text: 'Opening balance', link: '/en/manual/opening-balance' },
+            { text: 'Cost centres', link: '/en/manual/cost-centres' },
+            { text: 'Budget', link: '/en/manual/budget' },
+            { text: 'Reports and export', link: '/en/manual/reports' },
+            { text: 'Users and roles', link: '/en/manual/users-and-roles' },
+            { text: 'Passkeys and recovery codes', link: '/en/manual/passkeys' },
+        ],
+    },
+];
+
+export default defineConfig({
+    title: 'OpenCash',
+    description: 'Handleiding en technische documentatie van OpenCash, gratis boekhouding voor verenigingen.',
+    // The repository root is the source, so the Technisch pages render from their own files.
+    srcDir: '..',
+    srcExclude,
+    rewrites: { 'docs-site/:rest*': ':rest*' },
+    additionalConfig: {},
+    cleanUrls: true,
+    lastUpdated: false,
+    head: [
+        ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+        // The brand tokens follow data-theme; this sets it before the first paint from the same
+        // stored choice VitePress reads for its dark class.
+        [
+            'script',
+            {},
+            "{const a=localStorage.getItem('vitepress-theme-appearance')||'auto';" +
+                "const d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';" +
+                "document.documentElement.dataset.theme=d?'dark':'light'}",
+        ],
+    ],
+    vite: {
+        // The repository root holds the application's own Vite config and environment files.
+        configFile: false,
+        envDir: site,
+        publicDir: path.join(site, 'public'),
+        plugins: [brandFiles()],
+        // A page outside docs-site/ imports Vue from here; the repository root has no Vue.
+        resolve: { alias: [{ find: /^vue($|\/.*)/, replacement: path.join(site, 'node_modules/vue$1') }] },
+    },
+    markdown: {
+        config(md) {
+            md.use(repositoryLinks);
+            md.use(conceptMark);
+        },
+    },
+    transformPageData(pageData) {
+        if (english.has(pageData.filePath)) {
+            pageData.frontmatter.lang = 'en-GB';
+        }
+    },
+    transformHtml(code, _id, { pageData }) {
+        const lang = pageData.frontmatter.lang as string | undefined;
+        return lang ? code.replace(/<html lang="[^"]*"/, `<html lang="${lang}"`) : code;
+    },
+    locales: {
+        root: {
+            label: 'Nederlands',
+            lang: 'nl-NL',
+            themeConfig: {
+                nav: [
+                    { text: 'Handleiding', link: '/handleiding/aan-de-slag', activeMatch: '^/handleiding/' },
+                    { text: 'Technisch', link: '/docs/ARCHITECTURE', activeMatch: '^/(docs|SECURITY|CONTRIBUTING)' },
+                ],
+                sidebar: {
+                    '/handleiding/': handleiding,
+                    '/docs/': technischSidebar,
+                    '/SECURITY': technischSidebar,
+                    '/CONTRIBUTING': technischSidebar,
+                },
+                outline: { label: 'Op deze pagina', level: [2, 3] },
+                docFooter: { prev: 'Vorige', next: 'Volgende' },
+                darkModeSwitchLabel: 'Weergave',
+                lightModeSwitchTitle: 'Licht',
+                darkModeSwitchTitle: 'Donker',
+                sidebarMenuLabel: 'Menu',
+                returnToTopLabel: 'Naar boven',
+                langMenuLabel: 'Taal',
+                skipToContentLabel: 'Naar de inhoud',
+                notFound: {
+                    title: 'Pagina niet gevonden',
+                    quote: 'Deze pagina bestaat niet. Controleer het adres.',
+                    linkText: 'Naar de startpagina',
+                    linkLabel: 'Naar de startpagina',
+                },
+            },
+        },
+        en: {
+            label: 'English',
+            lang: 'en-GB',
+            link: '/en/',
+            themeConfig: {
+                nav: [
+                    { text: 'Manual', link: '/en/manual/getting-started', activeMatch: '^/en/manual/' },
+                    { text: 'Technical', link: '/docs/ARCHITECTURE' },
+                ],
+                sidebar: { '/en/manual/': manual },
+                outline: { label: 'On this page', level: [2, 3] },
+            },
+        },
+    },
+    themeConfig: {
+        // The two languages have their own page names, so the language menu opens the other home page.
+        i18nRouting: false,
+        logo: { light: '/opencash-mark.svg', dark: '/opencash-mark.svg', alt: '' },
+        search: {
+            provider: 'local',
+            options: {
+                locales: {
+                    root: {
+                        translations: {
+                            button: { buttonText: 'Zoeken', buttonAriaLabel: 'Zoeken' },
+                            modal: {
+                                displayDetails: 'Details tonen',
+                                resetButtonTitle: 'Wissen',
+                                backButtonTitle: 'Sluiten',
+                                noResultsText: 'Niets gevonden voor',
+                                footer: {
+                                    selectText: 'kiezen',
+                                    navigateText: 'bladeren',
+                                    closeText: 'sluiten',
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        socialLinks: [{ icon: 'github', link: github, ariaLabel: 'OpenCash op GitHub' }],
+        footer: { message: 'OpenCash is gratis en open source onder de MIT-licentie.' },
+    },
+});

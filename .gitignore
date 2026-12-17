@@ -45,3 +45,8 @@ vite.config.ts.timestamp-*
 /.zed
 .DS_Store
 Thumbs.db
+
+# The documentation site: its dependencies, VitePress build output and cache
+/docs-site/node_modules
+/docs-site/.vitepress/dist
+/docs-site/.vitepress/cache

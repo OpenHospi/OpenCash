@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
 import type { Shell } from '@/components/app-sidebar';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { BudgetWarningMark } from '@/components/budget-report';
 import { Page } from '@/components/page';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -34,7 +35,8 @@ interface Ledger {
         receivable: number;
         lasten: number;
         /** The lasten booked against the begrote lasten of the latest version; null without a begroting. */
-        budget: { booked: number; total: number; percent: number } | null;
+        /** With how many kostenplaatsen are near or over their budget; null without a begroting. */
+        budget: { booked: number; total: number; percent: number; near: number; over: number } | null;
     };
     todo: { href: string; kind: keyof Messages['home']['todoKinds']; count: number }[];
     commissies: {
@@ -199,6 +201,19 @@ function Books({ ledger, boekjaar }: { ledger: Ledger; boekjaar: number }) {
                             aria-label={t.begroting.used(figures.budget.percent)}
                             className="col-span-full mt-1 w-full"
                         />
+                        {(['over', 'near'] as const).map(
+                            (warning) =>
+                                figures.budget &&
+                                figures.budget[warning] > 0 && (
+                                    <p
+                                        key={warning}
+                                        className="col-span-full flex items-center gap-1 text-sm text-muted-foreground"
+                                    >
+                                        <BudgetWarningMark warning={warning} text="none" />
+                                        {t.home.budgetWarnings[warning](figures.budget[warning])}
+                                    </p>
+                                ),
+                        )}
                     </Figure>
                 ) : (
                     <Figure

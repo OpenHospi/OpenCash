@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 
 # Deploy: puts a published release on the Hetzner server (deploy/hetzner/README.md).
+# release.yml starts it for every new release; the environment `production`
+# holds it until its reviewer approves.
 #
 # The deploy key can run one command on the server, /usr/local/sbin/opencash-deploy,
 # which fetches the aarch64 release, checks its sha256 and its build provenance
@@ -14,8 +16,6 @@
 name: Deploy
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       version:
@@ -44,7 +44,7 @@ jobs:
       - name: The version names a published release
         id: version
         env:
-          TAG: ${{ github.event.release.tag_name || inputs.version }}
+          TAG: ${{ inputs.version }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |

@@ -13,10 +13,13 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use opencash_money::Amount;
+use serde::Serialize;
 
 use crate::encryption::{self, KeyError};
+use crate::models::report;
 use crate::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarId, Kostenplaats, KostenplaatsId, LedgerPolicy, User, VerenigingId,
+    AuditAction, AuditRecord, Boekjaar, BoekjaarId, Kostenplaats, KostenplaatsId, LedgerPolicy, User, Vereniging,
+    VerenigingId,
 };
 
 super::id! {
@@ -51,6 +54,131 @@ pub struct BudgetLine {
     pub lasten: i64,
 }
 
+/// How far a kostenplaats has booked its begrote lasten: past the vereniging's threshold, or over
+/// budget above 100%.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BudgetWarning {
+    Near,
+    Over,
+}
+
+impl BudgetWarning {
+    /// Judges `booked` lasten against `begroot` lasten at the threshold `percent`; a kostenplaats
+    /// without begrote lasten gets no warning.
+    // NOTE: docs/ARCHITECTURE.md 4.5 and the owner's answer on #391: at the threshold it is near,
+    // above 100% over budget; the products are exact in i128, so no rounding enters.
+    pub fn of(begroot: i64, booked: i64, percent: i16) -> Option<Self> {
+        if begroot <= 0 {
+            None
+        } else if booked > begroot {
+            Some(Self::Over)
+        } else if i128::from(booked) * 100 >= i128::from(begroot) * i128::from(percent) {
+            Some(Self::Near)
+        } else {
+            None
+        }
+    }
+
+    /// The lasten a booking may still add before it reaches the threshold and before it goes over
+    /// budget, as `(near, over)`: the threshold is reached at `near` cents or more, and the
+    /// budget is passed above `over`. `None` once the kostenplaats is over budget or has no begrote
+    /// lasten; `near` is `None` once it is past the threshold.
+    pub fn room(begroot: i64, booked: i64, percent: i16) -> Option<(Option<i64>, i64)> {
+        if begroot <= 0 || booked > begroot {
+            return None;
+        }
+        // The least whole cents at or above begroot * percent / 100, rounded up.
+        let mark = (i128::from(begroot) * i128::from(percent) + 99) / 100;
+        let near = i64::try_from(mark)
+            .ok()
+            .map(|mark| mark - booked)
+            .filter(|near| *near > 0);
+        Some((near, begroot - booked))
+    }
+}
+
+/// The warnings of the kostenplaatsen of a boekjaar, and what a booking may still add to each.
+#[derive(Debug)]
+pub struct BudgetWarnings {
+    pub percent: i16,
+    /// Per kostenplaats with begrote lasten: its begrote and its booked lasten, in cents.
+    pub lasten: HashMap<KostenplaatsId, (i64, i64)>,
+}
+
+impl BudgetWarnings {
+    /// Reads the lasten of every kostenplaats against the [`Begroting::current`] version.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn of(boekjaar: &Boekjaar) -> laravel::Result<Self> {
+        let percent = Vereniging::budget_warning_percent(boekjaar.vereniging_id).await?;
+        let Some(version) = Begroting::current(boekjaar).await? else {
+            return Ok(Self {
+                percent,
+                lasten: HashMap::new(),
+            });
+        };
+        let booked: HashMap<KostenplaatsId, i64> = report::kostenplaats_saldi(boekjaar)
+            .await?
+            .into_iter()
+            .map(|saldo| (saldo.kostenplaats_id, saldo.lasten))
+            .collect();
+        let lasten = version
+            .lines()
+            .await?
+            .into_values()
+            .filter(|line| line.lasten > 0)
+            .map(|line| {
+                let booked = booked.get(&line.kostenplaats_id).copied().unwrap_or(0);
+                (line.kostenplaats_id, (line.lasten, booked))
+            })
+            .collect();
+
+        Ok(Self { percent, lasten })
+    }
+
+    /// Returns the warning of one kostenplaats.
+    pub fn of_kostenplaats(&self, id: KostenplaatsId) -> Option<BudgetWarning> {
+        let &(begroot, booked) = self.lasten.get(&id)?;
+        BudgetWarning::of(begroot, booked, self.percent)
+    }
+}
+
+impl Vereniging {
+    /// Returns the share of its begrote lasten at which OpenCash warns about a kostenplaats.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn budget_warning_percent(id: VerenigingId) -> laravel::Result<i16> {
+        db::query!("SELECT budget_warning_percent FROM verenigingen WHERE id = {id}")
+            .scalar::<i16>()
+            .await?
+            .or_abort(404)
+    }
+
+    /// Sets the share of its begrote lasten at which OpenCash warns about a kostenplaats.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and a validation error on `percent`
+    /// outside 1 to 100, which the database refuses as well.
+    pub async fn set_budget_warning_percent(actor: &User, percent: i16) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        if !(1..=100).contains(&percent) {
+            invalid!(percent => "budgetWarningPercent");
+        }
+        let id = actor.vereniging_id;
+        db::query!("UPDATE verenigingen SET budget_warning_percent = {percent} WHERE id = {id}")
+            .update()
+            .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::BudgetWarningSet, id.into(), None).await
+    }
+}
+
 impl Begroting {
     /// Lists the versions of the begroting of `boekjaar`, the begroting first.
     ///
@@ -63,6 +191,23 @@ impl Begroting {
             .order_by(Self::version)
             .get()
             .await
+    }
+
+    /// Returns the version the budget figures follow: the latest the ALV adopted, else the latest
+    /// voorlopig one; `None` without a begroting.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: the owner's answer on #391: the warnings follow the adopted version, or the latest.
+    pub async fn current(boekjaar: &Boekjaar) -> laravel::Result<Option<Self>> {
+        let mut versions = Self::versions(boekjaar).await?;
+        let adopted = versions.iter().rposition(|version| version.adopted_on.is_some());
+
+        Ok(match adopted {
+            Some(index) => Some(versions.swap_remove(index)),
+            None => versions.pop(),
+        })
     }
 
     /// Starts a new version of the begroting of a boekjaar of the actor's vereniging, as a copy of

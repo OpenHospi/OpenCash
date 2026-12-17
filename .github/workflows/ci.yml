@@ -14,7 +14,8 @@
 #      verified (.github/actions/postgres-tls), and a dev-mode OpenBao
 #      (.github/actions/openbao).
 #   4. frontend: npm ci, `npm run check` (Vite Plus), `npm run types:check`
-#      and `npm run build`; e2e: the Playwright journeys with the axe scan.
+#      and `npm run build`; docs: the docs.opencash.nl build (docs-site/);
+#      e2e: the Playwright journeys with the axe scan.
 #   5. Supply chain: dependency review on a pull request; cargo-deny in 2.
 #   6. Pull-request guards: a Conventional Commits title, a linked issue,
 #      a changelog fragment and a DCO sign-off on every commit. Each reads the pull request from the API when it
@@ -285,6 +286,36 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm audit --omit=dev --audit-level=high
 
+  # ---- 4a. The documentation site ------------------------------------------
+  # docs-site/ has its own package.json and lockfile; docs.yml publishes what
+  # this job builds. VitePress fails the build on a dead link.
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: npm ci
+        working-directory: docs-site
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck
+        working-directory: docs-site
+        run: npm run types:check
+      - name: Build the site
+        working-directory: docs-site
+        run: npm run build
+      - name: npm audit
+        working-directory: docs-site
+        run: npm audit --audit-level=high
+
   # ---- 4b. Browser journeys -------------------------------------------------
   # Playwright drives the built app in Chromium, light and dark, with the axe
   # scan (WCAG 2.2 A and AA) on every page (.claude/rules/testing.md). The
@@ -473,6 +504,7 @@ jobs:
       - rust-lint
       - rust-test
       - frontend
+      - docs
       - e2e
       - dependency-review
       - pr-title
