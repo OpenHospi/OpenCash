@@ -185,6 +185,23 @@ fn the_domain_refuses_an_entry_that_does_not_balance() {
     assert!(new("x", vec![line(one, Side::Debit, 1), line(two, Side::Credit, 1)]).is_ok());
 }
 
+// NOTE: PostgreSQL 18 documentation, SET CONSTRAINTS: check_now() leaves the deferred constraints
+// deferred, so a posting after it inserts its entry before its lines as at any other time.
+#[laravel::test]
+async fn a_posting_after_check_now_is_checked_at_its_end(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await?;
+        check_now().await?;
+        JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 2_000).await?).await?;
+        check_now().await?;
+        assert_eq!(count("journal_entries").await?, 2);
+        Ok(())
+    })
+    .await
+}
+
 #[laravel::test]
 async fn the_database_refuses_an_entry_that_does_not_balance(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
