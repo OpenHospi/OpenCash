@@ -11,8 +11,8 @@ use thiserror::Error;
 /// ISO 7064 MOD 97-10 check.
 ///
 /// The length is checked against the `IBAN2007Identifier` pattern of the
-/// ISO 20022 schemas (5 to 34 characters); the length per country waits on
-/// the SWIFT IBAN Registry (`docs/specs/iban-registry/PROVENANCE.md`).
+/// ISO 20022 schemas (5 to 34 characters), and a Dutch IBAN against its
+/// entry in the SWIFT IBAN Registry.
 /// `Debug` shows only the last four characters, so an IBAN never reaches a
 /// log whole.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -25,11 +25,13 @@ pub struct MaskedIban(String);
 /// Why a text is not an IBAN.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum IbanError {
-    /// The text is shorter than 5 or longer than 34 characters.
+    /// The text is shorter than 5 or longer than 34 characters, or a Dutch
+    /// IBAN is not 18.
     #[error("IBAN {0} has the wrong length")]
     Length(MaskedIban),
     /// The country code is not two capitals, the check digits not two
-    /// digits, or the rest not letters and digits.
+    /// digits, the rest not letters and digits, or a Dutch BBAN not four
+    /// letters and ten digits.
     #[error("IBAN {0} is not in the electronic format")]
     Format(MaskedIban),
     /// The ISO 7064 MOD 97-10 check fails.
@@ -59,6 +61,20 @@ impl Iban {
             return Err(IbanError::Format(masked()));
         }
         let iban = text.to_ascii_uppercase();
+        // NOTE: SWIFT IBAN Registry, entry NL (the TXT release of 2026-12-17,
+        // docs/specs/iban-registry/PROVENANCE.md): "IBAN length" 18, "BBAN
+        // structure" 4!a10!n, a bank code of four capitals and ten digits.
+        if let Some(bban) = iban.strip_prefix("NL").and_then(|rest| rest.get(2..)) {
+            if iban.len() != 18 {
+                return Err(IbanError::Length(masked()));
+            }
+            let structured = bban.split_at_checked(4).is_some_and(|(bank, account)| {
+                bank.bytes().all(|byte| byte.is_ascii_uppercase()) && account.bytes().all(|byte| byte.is_ascii_digit())
+            });
+            if !structured {
+                return Err(IbanError::Format(masked()));
+            }
+        }
         // NOTE: ISO 13616-1 clause 6 and ISO 7064 MOD 97-10: the check digits run
         // from 02 to 98, and the number, rotated by four, leaves 1 modulo 97.
         let check_digits = iban.get(2..4).and_then(|digits| digits.parse::<u8>().ok());
