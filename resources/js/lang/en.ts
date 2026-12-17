@@ -222,6 +222,7 @@ const en: Messages = {
         other: 'This page cannot be shown.',
     },
     validation: {
+        liftReason: 'Give a reason for lifting the suspension.',
         preservationOrder: 'Confirm that no preservation order runs.',
         boekjaarClosed: 'This date is not in an open financial year.',
         date: 'Enter a valid date.',
@@ -790,6 +791,8 @@ const en: Messages = {
         statuses: { pending: 'Pending', active: 'Active', rejected: 'Rejected', suspended: 'Suspended' },
         suspend: 'Suspend',
         suspendTitle: (name: string) => `Suspend ${name}?`,
+        lift: 'Lift suspension',
+        liftTitle: (name: string) => `Lift the suspension of ${name}?`,
         deletion: 'Start deletion',
         deletionTitle: (name: string) => `Start the deletion of ${name}?`,
         deletionStarted: (date: string) => `Deletion started on ${date}.`,
