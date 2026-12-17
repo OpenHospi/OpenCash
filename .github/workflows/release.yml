@@ -14,7 +14,7 @@
 #      aarch64 is the production server (a Hetzner CAX, Arm); x86_64 costs
 #      nothing extra on the free runners of a public repository.
 #   3. publish: writes SHA256SUMS, attests build provenance and the SBOM for
-#      the tarballs with actions/attest, creates the release with every file attached at once,
+#      the tarballs with actions/attest, creates a draft release, uploads every file, checks the draft against SHA256SUMS and only then publishes it (immutable releases),
 #      closes the milestone named after the tag and starts Deploy for the tag.
 #      The repository has release immutability on, so the published tag and
 #      assets cannot change; a bad cut is superseded by the next patch version.
@@ -194,9 +194,20 @@ jobs:
           set -euo pipefail
           prerelease=()
           [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
-          gh release create "$TAG" --verify-tag --title "$TAG" \
-            --notes-file dist/notes.md "${prerelease[@]}" \
-            dist/*.tar.gz dist/*.spdx.json dist/SHA256SUMS
+          # NOTE: GitHub Docs, "Immutable releases": a published release's tag and assets are locked,
+          # so every asset goes into a draft first, is checked there, and only then is published.
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+            --notes-file dist/notes.md "${prerelease[@]}"
+          gh release upload "$TAG" dist/*.tar.gz dist/*.spdx.json dist/SHA256SUMS
+          expected="$(cd dist && find . -maxdepth 1 -type f \( -name '*.tar.gz' -o -name '*.spdx.json' -o -name SHA256SUMS \) -printf '%f\n' | sort)"
+          actual="$(gh release view "$TAG" --json assets --jq '.assets[].name' | sort)"
+          if [[ "$expected" != "$actual" ]]; then
+            echo "::error::the draft's assets differ from dist/"; exit 1
+          fi
+          mkdir -p check
+          gh release download "$TAG" --dir check --pattern '*.tar.gz' --pattern '*.spdx.json'
+          (cd check && sha256sum --check --strict ../dist/SHA256SUMS)
+          gh release edit "$TAG" --draft=false
       - name: Close the milestone
         env:
           GH_TOKEN: ${{ github.token }}
