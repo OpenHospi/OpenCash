@@ -170,8 +170,8 @@ impl Account {
         AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into(), None).await
     }
 
-    /// Lists the enabled accounts of `vereniging` that its status shows on `on`, by number, with
-    /// their kind.
+    /// Lists the enabled accounts of `vereniging` that its status shows on `on` or that hold a
+    /// balance in an open boekjaar, by number, with their kind.
     ///
     /// # Errors
     ///
@@ -190,15 +190,15 @@ impl Account {
                     a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money
                FROM accounts a
                JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
-              WHERE a.vereniging_id = {vereniging} AND a.enabled AND account_shown(a.show_when, {on})
+              WHERE a.vereniging_id = {vereniging} AND a.enabled AND account_shown(a, {on})
               ORDER BY a.number"
         )
         .select_as::<Bookable>()
         .await
     }
 
-    /// Lists the enabled accounts of the current vereniging whose status shows them on `on`: the
-    /// accounts the pickers and the chart offer.
+    /// Lists the enabled accounts of the current vereniging whose status shows them on `on`, or
+    /// that hold a balance in an open boekjaar: the accounts the pickers and the chart offer.
     ///
     /// # Errors
     ///
@@ -206,7 +206,7 @@ impl Account {
     pub async fn shown(on: Date) -> laravel::Result<Vec<Self>> {
         Self::query()
             .filter(Self::enabled.eq(true))
-            .filter(db::raw!("account_shown(show_when, {on})"))
+            .filter(db::raw!("account_shown(accounts, {on})"))
             .order_by(Self::number)
             .get()
             .await

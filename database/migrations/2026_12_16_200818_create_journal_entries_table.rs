@@ -47,10 +47,23 @@ CREATE TRIGGER kostenplaats BEFORE INSERT ON journal_lines
 
 -- NOTE: RGS 3.9 (referentiegrootboekschema.nl): a level-5 mutatie code under a
 -- balans code names the kind of movement, which the verloop of BW 2:368 lid 1 and 2:378 lid 1 needs.
+-- A reversal keeps the RGS version of the line it reverses, even after the account moved on.
 CREATE FUNCTION journal_line_rgs_mutatie() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     account accounts;
+    reversed text;
 BEGIN
+    SELECT o.rgs_version INTO reversed
+      FROM journal_entries e
+      JOIN journal_lines o ON o.vereniging_id = e.vereniging_id AND o.journal_entry_id = e.reverses
+     WHERE e.vereniging_id = NEW.vereniging_id AND e.id = NEW.journal_entry_id
+       AND o.account_id = NEW.account_id AND o.rgs_mutatie = NEW.rgs_mutatie
+       AND o.rgs_version = coalesce(NEW.rgs_version, o.rgs_version)
+     LIMIT 1;
+    IF reversed IS NOT NULL THEN
+        NEW.rgs_version := reversed;
+        RETURN NEW;
+    END IF;
     SELECT * INTO account FROM accounts WHERE vereniging_id = NEW.vereniging_id AND id = NEW.account_id;
     NEW.rgs_version := coalesce(NEW.rgs_version, account.rgs_version);
     IF account.rgs_code NOT LIKE 'B%' OR NEW.rgs_version IS DISTINCT FROM account.rgs_version
@@ -99,6 +112,22 @@ CREATE CONSTRAINT TRIGGER balanced AFTER INSERT ON journal_entries DEFERRABLE IN
     FOR EACH ROW EXECUTE FUNCTION journal_entry_balanced();
 CREATE CONSTRAINT TRIGGER balanced AFTER INSERT ON journal_lines DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION journal_entry_balanced();
+
+-- An account holds a balance in an open boekjaar: a balans account carries its balance into the
+-- next boekjaar, a result account starts each boekjaar at zero.
+CREATE FUNCTION account_holds_balance(account accounts) RETURNS boolean
+    LANGUAGE sql STABLE PARALLEL SAFE
+BEGIN ATOMIC
+    SELECT EXISTS (
+        SELECT FROM boekjaren b
+         WHERE b.vereniging_id = account.vereniging_id AND b.state = 'open'
+           AND (SELECT coalesce(sum(l.amount), 0)
+                  FROM journal_lines l
+                  JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+                 WHERE l.vereniging_id = account.vereniging_id AND l.account_id = account.id
+                   AND e.booked_on <= b.ends_on
+                   AND (account.rgs_code LIKE 'B%' OR e.booked_on >= b.starts_on)) <> 0);
+END;
 
 CREATE FUNCTION journal_posted() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

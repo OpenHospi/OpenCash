@@ -16,6 +16,7 @@ mod fixtures;
 mod journal;
 mod kostenplaatsen;
 mod language;
+mod log;
 mod mail;
 mod mailables;
 mod passkeys;

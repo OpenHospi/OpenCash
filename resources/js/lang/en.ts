@@ -894,7 +894,7 @@ const en: Messages = {
         liableYes: 'Liable for btw',
         liableNo: 'Not liable for btw',
         period: 'Return period',
-        periods: { maand: 'Month', kwartaal: 'Quarter', jaar: 'Year' },
+        periods: { maand: 'Month', kwartaal: 'Quarter' },
         status: 'Btw status',
         statuses: { btw_plichtig: 'Liable for btw', kor: 'KOR', niet_btw_plichtig: 'Not liable for btw' },
         korWhy: 'Small business scheme: registered, but no btw return.',

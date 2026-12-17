@@ -874,7 +874,7 @@ const nl = {
         liableYes: 'Btw-plichtig',
         liableNo: 'Niet btw-plichtig',
         period: 'Aangifteperiode',
-        periods: { maand: 'Maand', kwartaal: 'Kwartaal', jaar: 'Jaar' },
+        periods: { maand: 'Maand', kwartaal: 'Kwartaal' },
         status: 'Btw-status',
         statuses: { btw_plichtig: 'Btw-plichtig', kor: 'KOR', niet_btw_plichtig: 'Niet btw-plichtig' },
         korWhy: 'Kleineondernemersregeling: geregistreerd, maar geen btw-aangifte.',
