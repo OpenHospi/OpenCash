@@ -204,6 +204,7 @@ Besloten: **Tenant (vereniging) → Kostenplaatsen**.
   - **Reserveringen in het budgetoverzicht:** toevoegingen en onttrekkingen staan als eigen blok onder de baten en lasten, uit de resultaatbestemming; de boekhouding houdt ze apart van het resultaat.
   - **Export:** elk rapport gaat naar Excel, CSV en PDF, zodat de penningmeester de cijfers in een eigen verslag zet. OpenCash schrijft geen toelichting of verslagtekst.
   - De begroting heeft versies met de datum van de ALV: voorlopig tot de ALV haar vaststelt; daarna kan een herbegroting volgen.
+    - Bouw (#127): een versie heeft een naam en de datum van de ALV. Zolang die datum ontbreekt, is ze voorlopig en wijzigt de penningmeester de bedragen; daarna weigert de database elke wijziging. Een herbegroting kan pas als de vorige versie is vastgesteld, en begint als kopie daarvan. Het rapport toont één versie of alle versies naast elkaar; het verschil is het gerealiseerde saldo min het begrote saldo van de laatst getoonde versie. Het Overzicht zet de geboekte lasten tegen de begrote lasten van de laatste versie, Onvoorzien inbegrepen.
   - Een budget blokkeert nooit. De vereniging stelt de drempels in waarop OpenCash waarschuwt.
   - De begroting heeft een regel "onvoorzien" zonder eigen rekening.
   - Elke regel op een resultaatrekening draagt een kostenplaats, standaard "Algemeen"; op een balansrekening is de kostenplaats optioneel.
