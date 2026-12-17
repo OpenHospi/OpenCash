@@ -12,9 +12,9 @@
 # new folder under <dir>. PostgreSQL takes TLS 1.3 only, with the certificate
 # of scripts/dev/postgres-tls.sh, and DATABASE_URL verifies it
 # (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR,
-# OPENBAO_TOKEN and a free E2E_PORT for the journeys' server, runs the
-# command, then stops both services by PID and removes the folder. It needs
-# initdb, pg_ctl and psql (PostgreSQL 18), bao (OpenBao, docs/VERSIONS.md),
+# OPENBAO_TOKEN, a free E2E_PORT for the journeys' server and RUST_TEST_THREADS,
+# runs the command, then stops both services by PID and removes the folder. It
+# needs initdb, pg_ctl and psql (PostgreSQL 18), bao (OpenBao, docs/VERSIONS.md),
 # openssl and node on the PATH. On macOS, Homebrew's openbao formula links
 # bao; postgresql@18 is keg-only, so add "$(brew --prefix postgresql@18)/bin"
 # to the PATH yourself.
@@ -79,6 +79,9 @@ unset BAO_ADDR BAO_TOKEN
 
 export DATABASE_URL="postgres://opencash@localhost:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"
 export OPENBAO_ADDR="http://127.0.0.1:$bao_port" OPENBAO_TOKEN="$token"
+# At most 16 tests at once, each with a pool of 4 (src/testing.rs), stay under the scratch
+# PostgreSQL's max_connections of 100 on a machine with more cores.
+export RUST_TEST_THREADS="${RUST_TEST_THREADS:-16}"
 # The port of the server the browser journeys start (playwright.config.ts).
 E2E_PORT="$(free_port)"
 export E2E_PORT
