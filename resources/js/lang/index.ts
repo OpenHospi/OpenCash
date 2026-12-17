@@ -11,6 +11,16 @@ export type Locale = 'nl' | 'en';
 
 const messages: Record<Locale, Messages> = { nl, en };
 
+/** Lists every language of the interface, each named in itself ("Nederlands", "English"). */
+export const locales = Object.entries(messages).flatMap(([code, language]) =>
+    isLocale(code) ? [{ code, name: language.language.name }] : [],
+);
+
+/** Tells whether a value names a language of the interface. */
+export function isLocale(value: string): value is Locale {
+    return value in messages;
+}
+
 /** Returns the messages in the language of the current page. */
 export function useMessages(): Messages {
     return messages[usePage().props.locale];

@@ -493,6 +493,10 @@ write_files:
       MAIL_FROM_ADDRESS=meldingen@opencash.nl
       MAIL_REPLY_TO_ADDRESS=support@opencash.nl
       MAIL_LOGO_URL=https://opencash.nl/mail/opencash-lockup.png
+      OPENCASH_LEGAL_NAME=Stichting OpenHospi
+      OPENCASH_KVK=42025113
+      OPENCASH_ADDRESS=Groningen
+      OPENCASH_EMAIL=support@opencash.nl
       FILESYSTEM_DISK=
       AWS_ACCESS_KEY_ID=
       AWS_SECRET_ACCESS_KEY=

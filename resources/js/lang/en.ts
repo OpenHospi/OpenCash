@@ -4,15 +4,43 @@
 import type { Messages } from './nl';
 
 const en: Messages = {
-    landing: {
+    site: {
         home: 'OpenCash, to the home page',
         signIn: 'Sign in',
         signUp: 'Sign up your association',
         soon: 'Coming soon',
         motto: 'By students, for students.',
         lead: 'Free bookkeeping for associations with committees.',
+        nav: {
+            label: 'Site',
+            features: 'Features',
+            security: 'Security',
+            about: 'About',
+            contact: 'Contact',
+        },
+        pages: {
+            features: 'Features',
+            security: 'Security and privacy',
+            about: 'About OpenCash',
+            contact: 'Contact',
+            privacy: 'Privacy statement',
+            processing: 'Processing agreement',
+            accessibility: 'Accessibility',
+            vulnerability: 'Report a vulnerability',
+            manual: 'Manual',
+            manualUrl: 'https://docs.opencash.nl/en/manual/getting-started',
+            issue: 'Report a bug',
+            github: 'GitHub',
+        },
+        footer: {
+            label: 'Footer',
+            columns: { product: 'Product', organisation: 'Organisation', legal: 'Legal', help: 'Help' },
+            kvk: 'KvK number',
+            licence: 'Code under the MIT licence',
+        },
         features: {
             title: 'What OpenCash does',
+            more: 'All features',
             items: {
                 boekhouding: ['Double-entry bookkeeping', 'Entries in one general ledger, with the receipt attached.'],
                 kostenplaatsen: ['Cost centres', 'A cost centre per committee, with a budget per financial year.'],
@@ -33,6 +61,7 @@ const en: Messages = {
         },
         privacy: {
             title: 'Privacy and security',
+            more: 'More on security and privacy',
             items: {
                 encryption: ['A key of its own', 'Every association has its own key for its data.'],
                 hosting: ['In the EU', 'OpenCash runs at Hetzner, in the EU.'],
@@ -45,16 +74,136 @@ const en: Messages = {
             title: 'Free, forever',
             body: 'No subscription and no paid version. OpenCash runs on donations through Open Collective.',
             donate: 'Donate',
+            more: 'About OpenCash',
         },
         openSource: {
             title: 'Open source',
             body: 'The code is public, under the MIT licence.',
             github: 'View the code on GitHub',
         },
+        featuresPage: {
+            lead: 'What OpenCash does now, and what is still to come.',
+            groups: {
+                boeken: {
+                    title: 'Booking',
+                    body: 'Money in, money out, transfers and journal entries, in one general ledger.',
+                    points: [
+                        'Btw per line, at the rate of the booking date',
+                        'Save drafts and book them later',
+                        'Correct with a reversing entry: a posted entry never changes',
+                    ],
+                    image: 'A new Money out entry with btw',
+                },
+                kostenplaatsen: {
+                    title: 'Cost centres and budget',
+                    body: 'A cost centre per committee or activity, with a budget per financial year.',
+                    points: [
+                        'Sub cost centres, such as 210.01 under 210',
+                        'Adopt the budget after the ALV, and revise it',
+                        'A budget warns, but never blocks',
+                    ],
+                    image: 'Entering the budget',
+                },
+                rapporten: {
+                    title: 'Reports',
+                    body: 'General ledger, trial balance, income and expenditure, and cost centres, per financial year.',
+                    points: [
+                        'Budget against actual, with Over budget',
+                        'Export to Excel, CSV and PDF',
+                        'Figures for your own report: OpenCash files nothing with the Belastingdienst',
+                    ],
+                    image: 'Budget against actual per cost centre',
+                },
+                rollen: {
+                    title: 'Roles and invitations',
+                    body: 'Treasurer, board, treasurer-elect and kascommissie, each with a role of its own.',
+                    points: [
+                        'Invite by e-mail, sign in with a passkey',
+                        'A new treasurer with a second board member',
+                        'The kascommissie reads along and changes nothing',
+                    ],
+                    image: 'Users and roles with an invitation',
+                },
+                documenten: {
+                    title: 'Documents',
+                    body: 'Receipts and invoices with the entry, as a PDF or a photo.',
+                    points: ['Upload first, book later', 'Documents to link and an archive'],
+                    image: 'The Documents page',
+                },
+                bank: {
+                    title: 'Bank',
+                    body: 'Upload bank statements and process their lines.',
+                    points: ['camt.053 from every bank, MT940 from bunq'],
+                    image: '',
+                },
+            },
+            planned: {
+                title: 'What is still to come',
+                items: [
+                    'Btw overview for your return',
+                    'Expense claims from members',
+                    "Sign-in through your association's own sign-in system",
+                    'Link with Congressus',
+                    'Payments through Mollie',
+                    'Sign up your association',
+                ],
+            },
+        },
+        securityPage: {
+            lead: 'The bookkeeping belongs to your association.',
+            items: {
+                encryption: [
+                    'A key of its own for every association',
+                    "Every association's data is encrypted under a key of its own. That key sits in a key vault only the app uses.",
+                ],
+                access: [
+                    'No one at OpenCash looks in',
+                    'The OpenCash team has no access to your bookkeeping, not even for support. With a question, you share your own screen.',
+                ],
+                hosting: ['Hosting in the EU', 'OpenCash runs at Hetzner, in the EU.'],
+                signIn: [
+                    'Sign in without a password',
+                    'You sign in with a passkey on your phone, laptop or security key, with recovery codes as a fallback.',
+                ],
+                openSource: ['Open source', 'Anyone can read and check the code.'],
+            },
+            read: 'Read also',
+        },
+        aboutPage: {
+            stichting: ['Stichting OpenHospi', 'OpenCash belongs to Stichting OpenHospi, which builds and runs it.'],
+            free: [
+                'Free, forever',
+                'No subscription, no paid version and no paid extra features. OpenCash runs on donations.',
+            ],
+            donate: 'Donate through Open Collective',
+            openSource: [
+                'Open source',
+                'The code is on GitHub, under the MIT licence. Contributors sign off every commit under the Developer Certificate of Origin.',
+            ],
+            governance: [
+                'How decisions are made',
+                'OpenCash has one maintainer for now, who makes the technical decisions. What gets built and why is public in the issues.',
+            ],
+            governanceLink: 'Read the governance',
+        },
+        contactPage: {
+            email: ['E-mail', 'For questions about OpenCash and your association.'],
+            github: ['A bug or an idea', 'Open an issue on GitHub.'],
+            githubLink: 'To GitHub',
+            manual: ['Manual', 'How to use OpenCash, step by step.'],
+            security: ['A security problem', 'Report it privately, never in a public issue.'],
+        },
+        legal: {
+            draft: 'Draft',
+            draftNote: 'This text has not been adopted yet.',
+            table: 'Table',
+            onlyIn: { nl: 'This text is only available in Dutch.', en: 'This text is only available in English.' },
+        },
     },
     language: {
-        other: 'nl',
-        switch: 'Nederlands',
+        name: 'English',
+        short: 'EN',
+        choose: 'Choose language',
     },
     error: {
         title: (status: number) => `Error ${status}`,

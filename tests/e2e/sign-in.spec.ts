@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { chooseLanguage } from './language-menu';
 import { authenticator, invite, screenshot } from './session';
 
 /**
@@ -172,7 +173,7 @@ test('a passkey prompt that fails offers to try again', async ({ page }, testInf
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '4-opnieuw-proberen');
 
-    await page.getByRole('button', { name: 'English' }).click();
+    await chooseLanguage(page, 'English');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in with your passkey' })).toBeVisible();
     await expect(page.getByRole('alert')).toContainText('Signing in was cancelled.');
     await expectNoAxeViolations(page);

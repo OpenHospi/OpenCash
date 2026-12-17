@@ -15,6 +15,7 @@ import {
     UserRoundCogIcon,
 } from 'lucide-react';
 
+import { LanguageRadioGroup } from '@/components/LanguageSwitch';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
     DropdownMenu,
@@ -37,7 +38,7 @@ import { useMessages } from '@/lang';
 const themeIcons = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
 
 // shadcn/ui block sidebar-07's user menu, with what OpenCash offers: the user's own settings, the
-// other language, the theme, signing out here and signing out on every device.
+// language, the theme, signing out here and signing out on every device.
 export function NavUser({ user, account }: { user: { name: string; email: string }; account: string | null }) {
     const t = useMessages();
     const { isMobile } = useSidebar();
@@ -90,13 +91,15 @@ export function NavUser({ user, account }: { user: { name: string; email: string
                                 {t.userMenu.account}
                             </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem
-                            lang={t.language.other}
-                            onClick={() => router.put('/language', { locale: t.language.other })}
-                        >
-                            <LanguagesIcon />
-                            {t.language.switch}
-                        </DropdownMenuItem>
+                        <DropdownMenuSub>
+                            <DropdownMenuSubTrigger>
+                                <LanguagesIcon />
+                                {t.myAccount.language}
+                            </DropdownMenuSubTrigger>
+                            <DropdownMenuSubContent>
+                                <LanguageRadioGroup />
+                            </DropdownMenuSubContent>
+                        </DropdownMenuSub>
                         <DropdownMenuSub>
                             <DropdownMenuSubTrigger>
                                 <SunMoonIcon />

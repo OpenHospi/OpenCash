@@ -204,3 +204,50 @@
     animation: scroll-fade-x linear both;
     animation-timeline: scroll(self inline);
 }
+
+/* A legal text rendered from its Markdown file: headings, lists, quotes and tables in the theme. */
+@layer components {
+    .legal {
+        h2 {
+            @apply mt-8 text-2xl font-extrabold tracking-tight text-balance;
+        }
+        h3 {
+            @apply mt-4 text-lg font-bold;
+        }
+        p,
+        li {
+            @apply leading-relaxed;
+        }
+        ul {
+            @apply flex list-disc flex-col gap-1.5 pl-6;
+        }
+        ol {
+            @apply flex list-decimal flex-col gap-1.5 pl-6;
+        }
+        a {
+            @apply rounded-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50;
+        }
+        blockquote {
+            @apply flex flex-col gap-2 rounded-lg border-l-4 border-primary bg-muted px-4 py-3;
+        }
+        code {
+            @apply rounded bg-muted px-1 py-0.5 text-[0.9em];
+        }
+        a code {
+            @apply bg-transparent p-0;
+        }
+        table {
+            @apply w-full border-collapse text-sm;
+        }
+        th,
+        td {
+            @apply border-b px-3 py-2 text-left align-top;
+        }
+        th {
+            @apply font-bold;
+        }
+        hr {
+            @apply my-4;
+        }
+    }
+}

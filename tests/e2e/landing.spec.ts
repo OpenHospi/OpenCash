@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { chooseLanguage } from './language-menu';
 import { screenshot, signInAsPenningmeester } from './session';
 
 test('a guest reads the landing page and goes to the sign-in', async ({ page }, testInfo) => {
@@ -50,14 +51,13 @@ test('a guest reads the landing page and goes to the sign-in', async ({ page }, 
 
 test('the landing page reads in English after the switch', async ({ page }, testInfo) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'English' }).click();
+    await chooseLanguage(page, 'English');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('By students, for students.');
     await expect(page.getByRole('heading', { level: 2, name: 'Privacy and security' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'landing-en');
-    // The server writes the title; Inertia's client takes a new server head only on a visit to another URL.
-    await page.reload();
     await expect(page).toHaveTitle('OpenCash: free bookkeeping for associations');
+    await expect(page.locator('meta[name=description]')).toHaveAttribute('content', /^Free, open source bookkeeping/);
 });
 
 test('a signed-in user goes from the landing page to Overzicht', async ({ page }, testInfo) => {

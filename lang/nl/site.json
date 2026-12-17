@@ -1,0 +1,38 @@
+{
+    "home": {
+        "title": "OpenCash: gratis boekhouding voor verenigingen",
+        "description": "Gratis en open source boekhouding voor verenigingen, vooral studie- en studentenverenigingen. Voor studenten, door studenten."
+    },
+    "functies": {
+        "title": "Functies",
+        "description": "Wat OpenCash doet: boeken, kostenplaatsen en begroting, rapporten, rollen en documenten. En wat er nog komt."
+    },
+    "veiligheid": {
+        "title": "Veiligheid en privacy",
+        "description": "Een eigen sleutel per vereniging, geen toegang voor het OpenCash-team, hosting in de EU en inloggen met een passkey."
+    },
+    "over": {
+        "title": "Over OpenCash",
+        "description": "Gratis en open source boekhouding van Stichting OpenHospi, voor altijd zonder abonnement."
+    },
+    "contact": {
+        "title": "Contact",
+        "description": "Mail OpenCash of open een issue op GitHub."
+    },
+    "privacyverklaring": {
+        "title": "Privacyverklaring",
+        "description": "Hoe Stichting OpenHospi omgaat met de gegevens van wie OpenCash gebruikt."
+    },
+    "verwerkersovereenkomst": {
+        "title": "Verwerkersovereenkomst",
+        "description": "De afspraken tussen een vereniging en OpenCash over de gegevens in de boekhouding."
+    },
+    "toegankelijkheid": {
+        "title": "Toegankelijkheid",
+        "description": "Waar OpenCash zich aan houdt voor toegankelijkheid en hoe je een drempel meldt."
+    },
+    "kwetsbaarheid-melden": {
+        "title": "Kwetsbaarheid melden",
+        "description": "Hoe je een beveiligingsprobleem in OpenCash meldt."
+    }
+}

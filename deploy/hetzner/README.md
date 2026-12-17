@@ -194,6 +194,16 @@ binary runs against the newer schema.
    | `MAIL_FROM_ADDRESS` | `meldingen@opencash.nl`; the relay takes only addresses in `opencash.nl`, and the transport says `EHLO opencash.nl`, the domain of this address |
    | `MAIL_REPLY_TO_ADDRESS` | `support@opencash.nl` |
 
+   It also wrote the stichting's details for the footer of the public site.
+   A server set up before they existed needs them added by hand:
+
+   | Variable | Value |
+   |---|---|
+   | `OPENCASH_LEGAL_NAME` | `Stichting OpenHospi` |
+   | `OPENCASH_KVK` | `42025113` |
+   | `OPENCASH_ADDRESS` | `Groningen` |
+   | `OPENCASH_EMAIL` | `support@opencash.nl` |
+
    The relay's allow-list (Workspace Admin, Gmail, Routing, SMTP relay
    service) must hold the server's IPv4 address and its IPv6 /64, with
    "Require TLS encryption" on. The app connects over IPv4 only (`src/mail.rs`),
