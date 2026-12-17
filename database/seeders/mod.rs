@@ -27,7 +27,7 @@ pub async fn database() -> laravel::Result<()> {
         )
         .await?;
 
-        let mut invited = vec![penningmeester.id];
+        Invitation::first(&penningmeester, "db:seed").await?;
         for (name, role, grant) in [
             ("Bo Bestuur", "bestuur", Some(Grant::Bestuur)),
             (
@@ -40,12 +40,7 @@ pub async fn database() -> laravel::Result<()> {
             ("Ari Aspirant", "aspirant", Some(Grant::AspirantPenningmeester)),
             ("Lou Lid", "lid", None),
         ] {
-            let Person { name, email } = person(name, role);
-            let user = User::register(id, &name, &email).await?;
-            if let Some(grant) = grant {
-                Role::grant(&penningmeester, user.id, grant).await?;
-            }
-            invited.push(user.id);
+            Invitation::send(&penningmeester, &person(name, role), grant).await?;
         }
 
         // A bestuurslid with an address long enough to wrap on a phone; nobody signs in as her.
@@ -56,10 +51,6 @@ pub async fn database() -> laravel::Result<()> {
         )
         .await?;
         Role::grant(&penningmeester, long.id, Grant::Bestuur).await?;
-
-        for user in invited {
-            Invitation { vereniging: id, user }.dispatch().await?;
-        }
 
         Ok(())
     })

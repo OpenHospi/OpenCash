@@ -33,6 +33,7 @@ pub mod sessions;
 pub mod sign_in;
 pub mod subkostenplaatsen;
 pub mod subkostenplaatsen_layer;
+pub mod user_invitations;
 pub mod users;
 pub mod vereniging_sign_in;
 pub mod welcome;

@@ -5,6 +5,7 @@ use laravel::db;
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
+use serde::{Deserialize, Serialize};
 
 use super::{Account, AuditAction, AuditRecord, Boekjaar, Length, Person, Role, RoleKind, User};
 use crate::encryption::{self, KeyError};
@@ -19,6 +20,18 @@ super::id! {
     KostenplaatsId
 }
 
+/// Where a vereniging stands with the OpenCash team, which the server enforces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum VerenigingStatus {
+    /// Waits for the review: everything inside works, and one invitation for a second
+    /// bestuurslid may leave.
+    Pending,
+    Active,
+    Rejected,
+    Suspended,
+}
+
 /// A vereniging: the tenant every other row belongs to.
 #[model(table = "verenigingen")]
 pub struct Vereniging {
@@ -26,6 +39,8 @@ pub struct Vereniging {
     pub name: String,
     /// The name in the vereniging's own sign-in link, `/v/<slug>`.
     pub slug: String,
+    #[default]
+    pub status: VerenigingStatus,
     /// Whether it owes vpb for an onderneming it runs.
     #[default]
     pub vpb_plichtig: bool,
@@ -67,7 +82,15 @@ impl Vereniging {
         length: Length,
         source: &str,
     ) -> laravel::Result<User> {
-        create!(Self { id, name, slug }).await?;
+        // NOTE: docs/ARCHITECTURE.md 4.3: the OpenCash team reviews a vereniging; only the team runs
+        // the command and the seeder that found one here, so it starts active.
+        create!(Self {
+            id,
+            name,
+            slug,
+            status: VerenigingStatus::Active
+        })
+        .await?;
         encryption::create_data_key(id).await?;
         let user = User::register(id, &penningmeester.name, &penningmeester.email).await?;
         let role = create!(Role {

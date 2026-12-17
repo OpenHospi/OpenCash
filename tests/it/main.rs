@@ -18,6 +18,7 @@ mod documents;
 mod encryption;
 mod fiscal_status;
 mod fixtures;
+mod invitations;
 mod journal;
 mod kostenplaatsen;
 mod language;

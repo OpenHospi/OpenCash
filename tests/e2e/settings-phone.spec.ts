@@ -68,6 +68,8 @@ test('every settings page fits a phone, with each row action in reach', async ({
     const actions = page.getByRole('button', { name: /^Acties voor / });
     await expect(actions).not.toHaveCount(0);
     for (const action of await actions.all()) {
+        // The list grows past one screen; a row's action must be whole once the row is scrolled to.
+        await action.scrollIntoViewIfNeeded();
         await expect(action).toBeInViewport({ ratio: 1 });
     }
 

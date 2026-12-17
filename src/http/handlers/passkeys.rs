@@ -11,7 +11,7 @@ use crate::http::handlers::invitations::{ENROLMENT, Enrolment};
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
 use crate::http::middleware::SignedIn;
-use crate::models::{Passkey, User};
+use crate::models::{Invitation, Passkey, User};
 
 /// Stores the first passkey of an invited user under the name proposed from the device, signs the
 /// user in and shows the recovery codes.
@@ -30,6 +30,7 @@ pub async fn store(
     let enrolled = enrolment
         .vereniging
         .scope(async || {
+            Invitation::open(enrolment.user, enrolment.invitation).await?;
             let user = User::find_or_fail(enrolment.user).await?;
             let codes = Passkey::enrol(&webauthn, &user, &answer, &enrolment.state, proposed_name(&request)).await?;
 

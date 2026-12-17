@@ -53,13 +53,7 @@ async fn create_vereniging(
         )
         .await?;
 
-        Invitation {
-            vereniging: id,
-            user: user.id,
-        }
-        .dispatch()
-        .await
-        .map(drop)
+        Invitation::first(&user, "vereniging:create").await.map(drop)
     })
     .await?;
     console.success(format!("Vereniging `{id}` created."));
