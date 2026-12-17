@@ -13,7 +13,7 @@ use crate::http::handlers::account_passkeys::{self, proposed_name};
 use crate::http::handlers::account_recovery;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::middleware::SignedIn;
-use crate::models::{Passkey, PasskeyError, Recovered, User, Vereniging};
+use crate::models::{DEVICE_COOKIE, KnownDevice, Notice, Passkey, PasskeyError, Recovered, User, Vereniging};
 
 pub(crate) const RECOVERED: &str = "account_recovered";
 
@@ -86,7 +86,8 @@ pub async fn store(
             auth.login(&user).await?;
             SignedIn::start(&session, user.vereniging_id);
             inertia.flash("changed", true);
-            Ok(redirect!(account_passkeys::index))
+            let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Skip).await?;
+            Ok(redirect!(account_passkeys::index).with_cookie(device))
         }
         Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
             Passkey::record_synced_refusal(vereniging.id, recovered.user).await?;

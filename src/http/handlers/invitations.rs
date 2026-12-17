@@ -13,7 +13,10 @@ use webauthn_rs::prelude::{DiscoverableAuthentication, PasskeyRegistration, Publ
 use crate::http::handlers::home;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::middleware::SignedIn;
-use crate::models::{Invitation, InvitationId, Passkey, PasskeyError, User, UserId, Vereniging, VerenigingId};
+use crate::models::{
+    DEVICE_COOKIE, Invitation, InvitationId, KnownDevice, Notice, Passkey, PasskeyError, User, UserId, Vereniging,
+    VerenigingId,
+};
 
 pub(crate) const ENROLMENT: &str = "enrolment";
 const ACCEPTANCE: &str = "invitation_acceptance";
@@ -139,8 +142,9 @@ pub async fn update(
     auth.login(&user).await?;
     SignedIn::start(&session, user.vereniging_id);
     SignedIn::hardware_key_due(&session, due);
+    let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Send).await?;
 
-    Ok(redirect!(home::show))
+    Ok(redirect!(home::show).with_cookie(device))
 }
 
 fn refused(request_id: RequestId, vereniging: VerenigingId) -> laravel::Result<Redirect> {

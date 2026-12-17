@@ -12,7 +12,7 @@ use webauthn_rs::prelude::{DiscoverableAuthentication, PublicKeyCredential, Requ
 
 use crate::http::handlers::home;
 use crate::http::middleware::SignedIn;
-use crate::models::{Passkey, PasskeyError, User, Vereniging, VerenigingId};
+use crate::models::{DEVICE_COOKIE, KnownDevice, Notice, Passkey, PasskeyError, User, Vereniging, VerenigingId};
 
 const CEREMONY: &str = "passkey_sign_in";
 
@@ -76,8 +76,9 @@ pub async fn store(
             auth.login(&user).await?;
             SignedIn::start(&session, user.vereniging_id);
             SignedIn::hardware_key_due(&session, due);
+            let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Send).await?;
 
-            Ok(Redirect::intended(home::show, ()))
+            Ok(Redirect::intended(home::show, ()).with_cookie(device))
         }
         Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
             laravel::validation::invalid!(credential => "hardwareKey");

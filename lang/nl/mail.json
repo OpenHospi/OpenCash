@@ -65,5 +65,12 @@
         "title": "Hardwaresleutel niet meer verplicht",
         "body": "De penningmeester van :vereniging maakt een hardwaresleutel niet meer verplicht. Elke passkey telt weer.",
         "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+    },
+    "unknown_device": {
+        "subject": "Nieuwe aanmelding bij :vereniging in OpenCash",
+        "title": "Aangemeld op een nieuw apparaat",
+        "body": "Op :time (Nederlandse tijd) is op je account bij :vereniging aangemeld vanaf een apparaat of browser waarmee je de afgelopen 90 dagen niet aanmeldde.",
+        "unexpected": "Was jij dit niet? Verwijder dan meteen de passkeys die je niet kent onder Mijn account, en neem contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat iemand op jouw account bij :vereniging aanmeldde."
     }
 }
