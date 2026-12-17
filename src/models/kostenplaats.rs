@@ -3,7 +3,7 @@
 
 //! Managing the kostenplaatsen and naming their groups (docs/ARCHITECTURE.md 4.5).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use laravel::auth::Authorizable;
 use laravel::db;
@@ -36,6 +36,21 @@ pub struct Kostenplaatsgroep {
 }
 
 impl Kostenplaats {
+    /// Names every kostenplaats of the vereniging as a line shows it: "210 Borrel".
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when a name does not decrypt, and the database's error.
+    pub async fn labels(vereniging: VerenigingId) -> laravel::Result<HashMap<KostenplaatsId, String>> {
+        let places = Self::query().filter(Self::vereniging_id.eq(vereniging)).get().await?;
+        let mut labels = HashMap::with_capacity(places.len());
+        for place in places {
+            labels.insert(place.id, format!("{:03} {}", place.number, place.decrypt_name().await?));
+        }
+
+        Ok(labels)
+    }
+
     /// Adds a kostenplaats to the actor's vereniging under the number the user chose.
     ///
     /// # Errors

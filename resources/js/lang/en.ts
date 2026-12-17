@@ -752,7 +752,7 @@ const en: Messages = {
         by: (name: string) => `by ${name}`,
     },
     rapporten: {
-        earlierResult: 'Result of earlier financial years',
+        unappropriated: (amount: string) => `of which ${amount} not yet appropriated`,
         empty: 'No entries in this financial year.',
         balans: 'Balance sheet',
         resultaat: 'Income and expenditure',

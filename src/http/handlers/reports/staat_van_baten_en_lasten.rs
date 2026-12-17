@@ -10,9 +10,10 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use super::export::{Cell, Table};
-use super::{Boekjaren, ReportQuery, account_name};
+use super::{ReportQuery, account_name};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
+use crate::models::Boekjaren;
 use crate::models::report;
 use crate::models::{AccountKind, LedgerPolicy, User};
 

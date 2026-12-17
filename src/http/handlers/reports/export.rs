@@ -288,7 +288,7 @@ fn euros(cents: i64) -> f64 {
 }
 
 /// Writes cents as money in the language: "€ 1.234,05" or "€1,234.05".
-fn money(cents: i64, locale: Locale) -> String {
+pub fn money(cents: i64, locale: Locale) -> String {
     let (thousands, point, space) = match locale {
         Locale::Nl => ('.', ',', " "),
         Locale::En => (',', '.', ""),

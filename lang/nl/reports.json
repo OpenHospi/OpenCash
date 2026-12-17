@@ -22,12 +22,12 @@
     "lasten": "Lasten",
     "result": "Resultaat",
     "total": "Totaal",
-    "earlierResult": "Resultaat eerdere boekjaren",
     "kinds": {
         "bezitting": "Bezitting",
         "schuld": "Schuld",
         "eigenVermogen": "Eigen vermogen",
         "baten": "Baten",
         "lasten": "Lasten"
-    }
+    },
+    "unappropriated": "waarvan nog niet bestemd"
 }
