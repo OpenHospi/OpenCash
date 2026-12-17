@@ -24,6 +24,7 @@ mod fixtures;
 mod invitations;
 mod journal;
 mod key_rotation;
+mod known_devices;
 mod kostenplaatsen;
 mod language;
 mod log;

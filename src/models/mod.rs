@@ -14,6 +14,7 @@ mod document;
 mod fiscal_status;
 mod invitation;
 mod journal_entry;
+mod known_device;
 mod kostenplaats;
 mod passkey;
 pub mod report;
@@ -41,6 +42,7 @@ pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,
 };
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
+pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{Check, Passkey, PasskeyError, Recovered, Recovery, RecoveryCodeMail, backed_up};
