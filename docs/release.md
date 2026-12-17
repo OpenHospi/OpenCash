@@ -75,7 +75,9 @@ server is Arm (a Hetzner CAX), so it runs
 because the runners of a public repository cost nothing. It writes the SPDX
 SBOM `opencash-X.Y.Z.spdx.json` and `SHA256SUMS`, attests build provenance
 and the SBOM with `actions/attest`, creates the release with the
-`CHANGELOG.md` section as its notes, and closes the milestone. Release immutability is on for the
+`CHANGELOG.md` section as its notes, closes the milestone and starts the
+Deploy workflow for the tag, which waits for its reviewer in the environment
+`production`. Release immutability is on for the
 repository, so the published tag and assets cannot change. Both binaries
 need glibc 2.39 or newer (Ubuntu 24.04, the build image on both
 architectures).
@@ -111,6 +113,6 @@ failed, close it with `gh api -X PATCH .../milestones/<number> -f
 state=closed`. The next milestone is open with a due date
 (`.claude/memory/next-milestone-always.md`).
 
-This checklist ends at a verified, published release. Deployment to Hetzner
-follows the deployment design in `docs/ARCHITECTURE.md`, by the owner or with
-the owner's go-ahead.
+This checklist ends at a verified, published release. Its Deploy run waits
+for the owner's approval (`deploy/hetzner/README.md`, "Deploying and going
+back").
