@@ -8,7 +8,7 @@ use laravel::db::{self, Transaction};
 // when no open boekjaar shows a balance on it (`account_holds_balance`); a merge is a transfer
 // entry.
 const RULES: &str = "
-CREATE FUNCTION account_postings_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION account_postings_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     posted boolean := EXISTS (SELECT FROM journal_lines WHERE vereniging_id = OLD.vereniging_id AND account_id = OLD.id);
 BEGIN

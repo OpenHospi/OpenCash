@@ -12,7 +12,7 @@ use laravel::db::{self, Transaction};
 const RULES: &str = "
 CREATE UNIQUE INDEX kostenplaatsen_standard ON kostenplaatsen (vereniging_id) WHERE standard;
 
-CREATE FUNCTION kostenplaats_standard_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION kostenplaats_standard_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION 'kostenplaats % is the standard kostenplaats and stays so', OLD.id
         USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'kostenplaatsen_standard_kept';
@@ -22,7 +22,7 @@ CREATE TRIGGER standard_kept BEFORE DELETE ON kostenplaatsen
 CREATE TRIGGER standard_fixed BEFORE UPDATE ON kostenplaatsen
     FOR EACH ROW WHEN (OLD.standard IS DISTINCT FROM NEW.standard) EXECUTE FUNCTION kostenplaats_standard_kept();
 
-CREATE FUNCTION vereniging_standard_kostenplaats() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION vereniging_standard_kostenplaats() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     scope text := current_setting('opencash.vereniging_id', true);
     found boolean;

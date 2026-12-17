@@ -32,6 +32,9 @@ pub(crate) async fn with_own_database(
     let Source::Url(url) = &app.config().database.connections["postgres"].source else {
         panic!("DATABASE_URL is a URL");
     };
+    // A test's default connection is the owner's (`src/config/database.rs`); the app's own URL
+    // names the app's user, so the pools the test app derives from it connect as that user.
+    let url = url.replacen("opencash_owner@", "opencash@", 1);
     let (address, options) = url
         .split_once('?')
         .map_or((url.as_str(), ""), |(address, query)| (address, query));
@@ -119,6 +122,31 @@ async fn the_app_user_owns_nothing_and_holds_no_ddl_right(_app: Application) -> 
     .select_one_as::<(bool, bool, bool, bool, bool)>()
     .await?;
     assert_eq!(rights, Some((false, false, false, false, false)));
+
+    let wider = db::query!(
+        "SELECT c.relname::text FROM pg_class c
+         WHERE c.relnamespace = 'public'::regnamespace
+           AND (c.relkind IN ('r', 'p', 'v', 'm', 'f')
+                    AND has_table_privilege('opencash', c.oid, 'TRUNCATE, REFERENCES, TRIGGER, MAINTAIN')
+                OR c.relkind = 'S' AND has_sequence_privilege('opencash', c.oid, 'UPDATE'))"
+    )
+    .select_as::<String>()
+    .await?;
+    assert_eq!(wider, Vec::<String>::new(), "the app's user reads and writes rows only");
+
+    // A plpgsql body resolves its tables when it runs, so its search path is pinned; a SQL body
+    // resolves them once, when the migration creates it.
+    let unpinned = db::query!(
+        "SELECT p.proname::text FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang
+         WHERE p.pronamespace = 'public'::regnamespace
+           AND (l.lanname = 'plpgsql'
+                    AND NOT coalesce('search_path=public, pg_temp' = ANY (p.proconfig), false)
+                OR l.lanname = 'sql' AND p.prosqlbody IS NULL
+                OR l.lanname NOT IN ('plpgsql', 'sql'))"
+    )
+    .select_as::<String>()
+    .await?;
+    assert_eq!(unpinned, Vec::<String>::new());
 
     Ok(())
 }
@@ -229,4 +257,28 @@ async fn only_where_migrations_run_does_a_connection_hold_the_owner(app: Applica
         .with_envs([("DB_MIGRATIONS_URL", owner)])
         .create();
     assert_eq!(url_of(&deploy, "migrations").as_deref(), Some(owner));
+}
+
+#[laravel::test]
+async fn the_app_refuses_to_connect_as_the_owner(app: Application) -> laravel::Result<()> {
+    let (_, database) = borrowed_database(&app).await?;
+    let owner = format!("postgres://opencash_owner@{database}");
+    let server = app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("DATABASE_URL", owner.as_str()),
+            ("DB_REKEY_URL", owner.as_str()),
+            ("OPENBAO_ADDR", "http://openbao.example.test:8200"),
+            ("OPENBAO_TOKEN", "t"),
+        ])
+        .create();
+
+    let refused = server
+        .scope(async || db::query!("SELECT 1").scalar::<i32>().await)
+        .await
+        .unwrap_err();
+    assert!(format!("{refused:?}").contains("may change the schema"), "{refused:?}");
+
+    Ok(())
 }
