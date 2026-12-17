@@ -7,11 +7,12 @@
 use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::mail::{self, Mailable};
+use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
 use serde_json::Value;
 use webauthn_rs::prelude::{Credential as WebauthnCredential, Passkey as Credential};
 
-use super::{Passkey, PasskeyError};
+use super::Passkey;
 use crate::http::handlers::language::Locale;
 use crate::models::{AuditAction, AuditRecord, LedgerPolicy, Role, RoleKind, User, UserId, Vereniging, VerenigingId};
 
@@ -76,40 +77,44 @@ impl Vereniging {
 }
 
 impl Passkey {
-    /// Tells whether `user`, who holds or is offered a role when `role` is true, must use a
-    /// device-bound passkey in the vereniging.
+    /// Tells whether `user` needs a passkey that cannot be backed up: the vereniging requires one,
+    /// and the user holds a role or is invited to one. Every role reads the whole ledger.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn needs_hardware_key(user: &User, role: bool) -> laravel::Result<bool> {
-        Ok(role && Vereniging::hardware_key_required(user.vereniging_id).await?)
+    // NOTE: decision on #444 (2026-12-17): the requirement covers every role that reads the whole
+    // ledger, a stronger factor for them as ASVS 5.0 6.3.3 asks at level 3.
+    pub async fn needs_hardware_key(user: &User) -> laravel::Result<bool> {
+        Ok(db::query!(
+            "SELECT v.hardware_key_required AND (
+                 EXISTS (SELECT 1 FROM roles WHERE user_id = {user.id} AND ended_at IS NULL)
+                 OR COALESCE((SELECT kind IS NOT NULL AND accepted_at IS NULL FROM invitations
+                              WHERE user_id = {user.id} ORDER BY id DESC LIMIT 1), false))
+             FROM verenigingen v WHERE v.id = {user.vereniging_id}"
+        )
+        .scalar::<bool>()
+        .await?
+        .unwrap_or(false))
     }
 
-    /// Refuses a new passkey that can be backed up while the user must use a device-bound one.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`PasskeyError::NotDeviceBound`] for such a passkey, and the database's error.
-    pub(super) async fn refuse_synced(user: &User, role: bool, credential: &Credential) -> laravel::Result<()> {
-        if !device_bound(credential) && Self::needs_hardware_key(user, role).await? {
-            return Err(PasskeyError::NotDeviceBound.into());
-        }
-
-        Ok(())
+    /// Tells whether `user` holds a passkey that cannot be backed up.
+    pub(super) async fn holds_device_bound(user: &User) -> laravel::Result<bool> {
+        Ok(Self::of(user)
+            .await?
+            .iter()
+            .any(|(_, credential)| device_bound(credential)))
     }
 
-    /// Records a refusal of a passkey that can be backed up, in a transaction of its own, so the
-    /// record stays when the refused request rolls back.
+    /// Records a refused passkey that can be backed up, in a transaction of its own when no request
+    /// holds one, so the record stays when the refused ceremony rolls back.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn record_synced_refusal(user: &User) -> laravel::Result<()> {
-        user.vereniging_id
-            .scope(async || {
-                AuditRecord::write(Some(user.id), AuditAction::SyncedPasskeyRefused, user.id.into(), None).await
-            })
+    pub async fn record_synced_refusal(vereniging: VerenigingId, user: UserId) -> laravel::Result<()> {
+        vereniging
+            .scope(async || AuditRecord::write(Some(user), AuditAction::SyncedPasskeyRefused, user.into(), None).await)
             .await
     }
 }

@@ -13,7 +13,7 @@ use crate::http::handlers::account_passkeys::{self, proposed_name};
 use crate::http::handlers::account_recovery;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::middleware::SignedIn;
-use crate::models::{Passkey, Recovered, User, Vereniging};
+use crate::models::{Passkey, PasskeyError, Recovered, User, Vereniging};
 
 pub(crate) const RECOVERED: &str = "account_recovered";
 
@@ -87,6 +87,11 @@ pub async fn store(
             SignedIn::start(&session, user.vereniging_id);
             inertia.flash("changed", true);
             Ok(redirect!(account_passkeys::index))
+        }
+        Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
+            Passkey::record_synced_refusal(vereniging.id, recovered.user).await?;
+            session.put(RECOVERED, recovered);
+            laravel::validation::invalid!(credential => "hardwareKey");
         }
         Err(error) if error.status() == 422 => {
             // The page makes a new challenge, so the user may try again while the recovery holds.

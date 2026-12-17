@@ -45,7 +45,10 @@ pub use invitation::{
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
-pub use passkey::{Check, Passkey, PasskeyError, Recovered, Recovery, RecoveryCodeMail, backed_up};
+pub use passkey::{
+    Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, Recovered, Recovery, RecoveryCodeMail, backed_up,
+    device_bound,
+};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};

@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, mailLogEnd, queuedInvitation, screenshot } from './session';
+import { authenticator, invite, mailLogEnd, queuedInvitation, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester sees users and roles and cannot leave the vereniging without one', async ({
     page,
@@ -128,4 +128,24 @@ test('a member with a passkey accepts a role by signing in afresh through the in
     // The used link opens nothing again.
     const again = await noor.goto(roleLink);
     expect(again?.status()).toBe(410);
+});
+
+test('the penningmeester requires a hardware security key for every role', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.goto('/settings/users');
+    const requirement = page.getByRole('switch', { name: 'Hardwaresleutel voor elke rol' });
+    await expect(requirement).not.toBeChecked();
+    await requirement.click();
+    await expect(requirement).toBeChecked();
+    await page.reload();
+    await expect(requirement).toBeChecked();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'hardwaresleutel-verplicht');
+
+    await page.goto('/account/passkeys');
+    await expect(page.getByText('Alleen op dit apparaat')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'passkeys-zonder-back-up');
 });

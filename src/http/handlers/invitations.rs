@@ -13,7 +13,7 @@ use webauthn_rs::prelude::{DiscoverableAuthentication, PasskeyRegistration, Publ
 use crate::http::handlers::home;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::middleware::SignedIn;
-use crate::models::{Invitation, InvitationId, Passkey, User, UserId, Vereniging, VerenigingId};
+use crate::models::{Invitation, InvitationId, Passkey, PasskeyError, User, UserId, Vereniging, VerenigingId};
 
 pub(crate) const ENROLMENT: &str = "enrolment";
 const ACCEPTANCE: &str = "invitation_acceptance";
@@ -124,9 +124,12 @@ pub async fn update(
     };
     let vereniging = acceptance.vereniging;
     let signed_in = Passkey::sign_in(&webauthn, &answer, acceptance.state, Some(vereniging)).await;
-    let user = match signed_in {
-        Ok(user) if user.id == acceptance.user => user,
+    let (user, due) = match signed_in {
+        Ok((user, due)) if user.id == acceptance.user => (user, due),
         Ok(_) => return refused(request_id, vereniging),
+        Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
+            invalid!(credential => "hardwareKey")
+        }
         Err(error) if error.status() == 422 => return refused(request_id, vereniging),
         Err(error) => return Err(error),
     };
@@ -135,6 +138,7 @@ pub async fn update(
         .await?;
     auth.login(&user).await?;
     SignedIn::start(&session, user.vereniging_id);
+    SignedIn::hardware_key_due(&session, due);
 
     Ok(redirect!(home::show))
 }

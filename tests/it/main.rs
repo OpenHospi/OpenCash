@@ -23,6 +23,7 @@ mod encryption;
 mod exports;
 mod fiscal_status;
 mod fixtures;
+mod hardware_key;
 mod invitations;
 mod journal;
 mod key_rotation;

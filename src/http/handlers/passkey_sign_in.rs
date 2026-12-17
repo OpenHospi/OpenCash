@@ -12,7 +12,7 @@ use webauthn_rs::prelude::{DiscoverableAuthentication, PublicKeyCredential, Requ
 
 use crate::http::handlers::home;
 use crate::http::middleware::SignedIn;
-use crate::models::{Passkey, User, Vereniging, VerenigingId};
+use crate::models::{Passkey, PasskeyError, User, Vereniging, VerenigingId};
 
 const CEREMONY: &str = "passkey_sign_in";
 
@@ -72,11 +72,15 @@ pub async fn store(
 
     let vereniging = ceremony.vereniging;
     match Passkey::sign_in(&webauthn, &answer, ceremony.state, vereniging).await {
-        Ok(user) => {
+        Ok((user, due)) => {
             auth.login(&user).await?;
             SignedIn::start(&session, user.vereniging_id);
+            SignedIn::hardware_key_due(&session, due);
 
             Ok(Redirect::intended(home::show, ()))
+        }
+        Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
+            laravel::validation::invalid!(credential => "hardwareKey");
         }
         Err(error) if error.status() == 422 => {
             // NOTE: ASVS 5.0 16.3.1: a failed sign-in is logged, with ids only.

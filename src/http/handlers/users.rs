@@ -16,7 +16,7 @@ use serde::Serialize;
 use crate::http::handlers::home;
 use crate::models::{
     Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, Person, Role, RoleKind, RolePolicy,
-    User, UserId,
+    User, UserId, Vereniging,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -141,7 +141,9 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "change": user.can(RolePolicy::change, ()).await?,
                 "propose": user.can(RolePolicy::appoint, ()).await?,
                 "book": user.can(LedgerPolicy::book, ()).await?,
+                "configure": user.can(LedgerPolicy::configure, ()).await?,
             }),
+            hardwareKey => Vereniging::hardware_key_required(user.vereniging_id).await?,
         },
     ))
 }

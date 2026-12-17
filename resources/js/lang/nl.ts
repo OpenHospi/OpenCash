@@ -289,6 +289,8 @@ const nl = {
         iban: 'Vul een geldig IBAN in.',
         ibanTaken: 'Dit IBAN is al toegevoegd.',
         lastPasskey: 'Je enige passkey kun je niet verwijderen. Voeg eerst een andere toe.',
+        hardwareKey:
+            'Je vereniging vraagt een hardwaresleutel of een andere passkey zonder back-up. Gebruik daar een van.',
         lastPenningmeester: 'De vereniging houdt altijd minstens één penningmeester.',
         appointedOn: 'Vul de datum van de ALV in, alleen bij de kascommissie.',
         kind: 'Kies bestuur, kascommissie of aspirant-penningmeester.',
@@ -1143,6 +1145,9 @@ const nl = {
         notices: 'Adres voor meldingen',
     },
     leden: {
+        hardwareKey: 'Hardwaresleutel voor elke rol',
+        hardwareKeyWhy:
+            'Elke rol logt dan in met een hardwaresleutel of een andere passkey zonder back-up. Het bestuur krijgt een e-mail.',
         invite: 'Uitnodigen',
         inviteTitle: 'Iemand uitnodigen',
         caption: 'Gebruikers en rollen',
@@ -1264,8 +1269,10 @@ const nl = {
         cancelled: 'Afgebroken. Er is niets veranderd.',
         backedUp: 'Met back-up',
         notBackedUp: 'Alleen op dit apparaat',
+        canBackUp: 'Back-up mogelijk',
         backupWhy:
-            'Een passkey met back-up staat ook in je wachtwoordbeheer; een sleutel zonder back-up alleen op het apparaat zelf.',
+            'Een passkey met back-up staat ook in je wachtwoordbeheer, een met back-up mogelijk kan daar komen. Een sleutel zonder staat alleen op het apparaat zelf.',
+        hardwareKeyDue: 'Je vereniging vraagt een hardwaresleutel. Voeg er een toe voordat je verdergaat.',
         codesLeft: (left: number, total: number) => `${left} van ${total} codes over`,
         newCodes: 'Nieuwe codes maken',
         newCodesTitle: 'Nieuwe herstelcodes maken?',

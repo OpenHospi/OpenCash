@@ -11,7 +11,7 @@ use crate::http::handlers::invitations::{ENROLMENT, Enrolment};
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
 use crate::http::middleware::SignedIn;
-use crate::models::{Invitation, Passkey, User};
+use crate::models::{Invitation, Passkey, PasskeyError, User};
 
 /// Stores the first passkey of an invited user under the name proposed from the device, which
 /// accepts the invitation and its role, signs the user in and shows the recovery codes.
@@ -46,6 +46,10 @@ pub async fn store(
             session.put(RECOVERY_CODES, codes);
 
             Ok(redirect!(recovery_codes::show))
+        }
+        Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
+            Passkey::record_synced_refusal(enrolment.vereniging, enrolment.user).await?;
+            laravel::validation::invalid!(credential => "hardwareKey");
         }
         Err(error) if error.status() == 422 => laravel::validation::invalid!(credential => "passkey"),
         Err(error) => Err(error),
