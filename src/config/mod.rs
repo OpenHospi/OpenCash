@@ -4,7 +4,7 @@
 
 mod cache;
 mod cors;
-mod database;
+pub mod database;
 mod logging;
 pub mod proxies;
 pub mod services;
