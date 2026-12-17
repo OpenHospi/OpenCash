@@ -1,0 +1,1 @@
+- Boekingen has a search field: it finds the entries of the selected boekjaar whose description or number holds what you type, ignoring case.
