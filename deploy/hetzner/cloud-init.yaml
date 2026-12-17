@@ -1,0 +1,720 @@
+#cloud-config
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+#
+# One Hetzner Arm64 server with Ubuntu 26.04 LTS that runs OpenCash, its queue
+# worker and scheduler, PostgreSQL 18 and OpenBao (deploy/hetzner/README.md).
+# It holds no secret: the passwords, APP_KEY, the backup passphrase and the
+# OpenBao unseal key are made on the server at first boot, and the owner fills
+# the rest there. Fill in the two public keys below before use.
+
+users:
+  - name: admin
+    gecos: Server administrator
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    ssh_authorized_keys:
+      - ssh-ed25519 REPLACE-WITH-THE-OWNER-PUBLIC-KEY owner
+  - name: deploy
+    gecos: OpenCash deploy
+    shell: /bin/bash
+    lock_passwd: true
+    # The key runs one command, the deploy script, through sudo.
+    ssh_authorized_keys:
+      - 'restrict,command="sudo -n /usr/local/sbin/opencash-deploy" ssh-ed25519 REPLACE-WITH-THE-DEPLOY-PUBLIC-KEY opencash-deploy'
+  - name: opencash
+    gecos: OpenCash app
+    system: true
+    homedir: /var/lib/opencash
+    shell: /usr/sbin/nologin
+  - name: openbao
+    gecos: OpenBao
+    system: true
+    homedir: /var/lib/openbao
+    shell: /usr/sbin/nologin
+
+disable_root: true
+ssh_pwauth: false
+
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - certbot
+  - curl
+  - nginx
+  - openssl
+  - awscli
+  - gnupg
+  - postgresql-18
+  - ufw
+  - unattended-upgrades
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-opencash.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      AuthenticationMethods publickey
+      AllowUsers admin deploy
+      AllowTcpForwarding no
+      AllowAgentForwarding no
+      X11Forwarding no
+      # Hybrid post-quantum key exchange only (OpenSSH 9.0 or newer on the client).
+      KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+
+  - path: /etc/sudoers.d/opencash-deploy
+    permissions: "0440"
+    content: |
+      Defaults!/usr/local/sbin/opencash-deploy env_keep += "SSH_ORIGINAL_COMMAND", !use_pty
+      deploy ALL=(root) NOPASSWD: /usr/local/sbin/opencash-deploy ""
+
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+  - path: /etc/apt/apt.conf.d/52opencash-unattended-upgrades
+    content: |
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+
+  - path: /etc/profile.d/openbao.sh
+    content: |
+      export BAO_ADDR=https://127.0.0.1:8200
+      export BAO_CACERT=/usr/local/share/ca-certificates/opencash-local-ca.crt
+
+  # PostgreSQL: localhost only, TLS 1.3 only, the hybrid post-quantum group first.
+  - path: /etc/opencash/postgres/opencash.conf
+    content: |
+      listen_addresses = 'localhost'
+      ssl = on
+      ssl_cert_file = '/etc/postgresql/18/main/tls/server.crt'
+      ssl_key_file = '/etc/postgresql/18/main/tls/server.key'
+      ssl_min_protocol_version = 'TLSv1.3'
+      ssl_groups = 'X25519MLKEM768:X25519'
+      password_encryption = 'scram-sha-256'
+  - path: /etc/opencash/postgres/pg_hba.conf
+    content: |
+      local    all       postgres                                peer
+      hostssl  opencash  opencash,opencash_rekey  127.0.0.1/32  scram-sha-256
+      hostssl  opencash  opencash,opencash_rekey  ::1/128       scram-sha-256
+
+  # OpenBao as docs/operations/openbao.md describes it, on localhost.
+  - path: /etc/opencash/openbao/openbao.hcl
+    content: |
+      storage "raft" {
+        path    = "/var/lib/openbao/data"
+        node_id = "bao-1"
+      }
+      listener "tcp" {
+        address         = "127.0.0.1:8200"
+        cluster_address = "127.0.0.1:8201"
+        tls_cert_file   = "/etc/openbao/tls/server.crt"
+        tls_key_file    = "/etc/openbao/tls/server.key"
+        tls_min_version = "tls13"
+      }
+      seal "static" {
+        current_key_id = "unseal-1"
+        current_key    = "file:///etc/openbao/unseal/unseal-1.key"
+      }
+      audit "file" "file" {
+        options {
+          file_path = "/var/log/openbao/audit.log"
+        }
+      }
+      api_addr      = "https://127.0.0.1:8200"
+      cluster_addr  = "https://127.0.0.1:8201"
+      # The packaged unit grants no CAP_IPC_LOCK and turns swap off instead.
+      disable_mlock = true
+  - path: /etc/opencash/openbao/opencash-app.hcl
+    content: |
+      path "transit/keys/vereniging-*" {
+        capabilities = ["update"]
+        allowed_parameters = {
+          "type" = ["aes256-gcm96"]
+        }
+      }
+      path "transit/datakey/wrapped/vereniging-*" {
+        capabilities = ["update"]
+        allowed_parameters = {
+          "bits" = []
+        }
+      }
+      path "transit/decrypt/vereniging-*" {
+        capabilities = ["update"]
+        allowed_parameters = {
+          "ciphertext" = []
+        }
+      }
+      path "transit/rewrap/vereniging-*" {
+        capabilities = ["update"]
+        allowed_parameters = {
+          "ciphertext" = []
+        }
+      }
+  - path: /etc/opencash/openbao/opencash-backup.hcl
+    content: |
+      path "sys/storage/raft/snapshot" {
+        capabilities = ["read"]
+      }
+  - path: /etc/systemd/system/openbao.service.d/opencash.conf
+    content: |
+      [Unit]
+      OnFailure=alert@%n.service
+      [Service]
+      ProtectSystem=strict
+      ReadWritePaths=/var/lib/openbao /var/log/openbao
+
+  # nginx terminates TLS; the app serves plain HTTP on 127.0.0.1:8000 only.
+  - path: /etc/opencash/nginx/http.conf
+    content: |
+      server {
+          listen 80 default_server;
+          listen [::]:80 default_server;
+          return 444;
+      }
+      server {
+          listen 80;
+          listen [::]:80;
+          server_name opencash.nl www.opencash.nl admin.opencash.nl;
+          location /.well-known/acme-challenge/ {
+              root /var/www/acme;
+          }
+          location / {
+              return 301 https://$host$request_uri;
+          }
+      }
+      include /etc/nginx/opencash-https/*.conf;
+  - path: /etc/opencash/nginx/https.conf
+    content: |
+      server {
+          listen 443 ssl default_server;
+          listen [::]:443 ssl default_server;
+          ssl_reject_handshake on;
+          # In each server: Ubuntu's nginx.conf sets TLSv1.2 at the http level.
+          ssl_protocols TLSv1.3;
+          ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
+          ssl_session_tickets off;
+      }
+      server {
+          listen 443 ssl;
+          listen [::]:443 ssl;
+          server_name www.opencash.nl;
+          ssl_protocols TLSv1.3;
+          ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
+          ssl_session_tickets off;
+          ssl_certificate /etc/letsencrypt/live/opencash.nl/fullchain.pem;
+          ssl_certificate_key /etc/letsencrypt/live/opencash.nl/privkey.pem;
+          return 301 https://opencash.nl$request_uri;
+      }
+      server {
+          listen 443 ssl;
+          listen [::]:443 ssl;
+          http2 on;
+          # The admin dashboard has its own host on the same app.
+          server_name opencash.nl admin.opencash.nl;
+          ssl_protocols TLSv1.3;
+          ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
+          ssl_session_tickets off;
+          ssl_certificate /etc/letsencrypt/live/opencash.nl/fullchain.pem;
+          ssl_certificate_key /etc/letsencrypt/live/opencash.nl/privkey.pem;
+          add_header Strict-Transport-Security "max-age=63072000" always;
+          client_max_body_size 52m;
+          location / {
+              proxy_pass http://127.0.0.1:8000;
+              proxy_http_version 1.1;
+              proxy_set_header Host $host;
+              # Replaces what the client sent; the app trusts it from 127.0.0.1 only.
+              proxy_set_header X-Forwarded-For $remote_addr;
+              proxy_set_header X-Forwarded-Proto https;
+              proxy_set_header X-Forwarded-Host $host;
+              proxy_set_header X-Forwarded-Port 443;
+          }
+      }
+
+  # What every opencash-*.service shares; none starts before the first deploy.
+  - path: /etc/systemd/system/opencash-.service.d/opencash.conf
+    content: |
+      [Unit]
+      ConditionPathExists=/opt/opencash/current/opencash
+      OnFailure=alert@%n.service
+      After=network-online.target postgresql.service openbao.service
+      Wants=network-online.target
+      [Service]
+      User=opencash
+      Group=opencash
+      WorkingDirectory=/opt/opencash/current
+      EnvironmentFile=/etc/opencash/app.env
+      UMask=0077
+      NoNewPrivileges=yes
+      CapabilityBoundingSet=
+      ProtectSystem=strict
+      ReadWritePaths=/var/lib/opencash
+      ProtectHome=yes
+      PrivateTmp=yes
+      PrivateDevices=yes
+      ProtectKernelTunables=yes
+      ProtectKernelModules=yes
+      ProtectKernelLogs=yes
+      ProtectControlGroups=yes
+      ProtectClock=yes
+      ProtectHostname=yes
+      RestrictSUIDSGID=yes
+      RestrictNamespaces=yes
+      RestrictRealtime=yes
+      LockPersonality=yes
+      MemoryDenyWriteExecute=yes
+      SystemCallArchitectures=native
+      RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+  - path: /etc/systemd/system/opencash-web.service
+    content: |
+      [Unit]
+      Description=OpenCash web server
+      [Service]
+      ExecStart=/opt/opencash/current/opencash
+      Restart=always
+      RestartSec=2
+      # Longer than the server's own SERVER_SHUTDOWN_TIMEOUT of 20 seconds.
+      TimeoutStopSec=30
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/systemd/system/opencash-queue.service
+    content: |
+      [Unit]
+      Description=OpenCash queue worker
+      [Service]
+      ExecStart=/opt/opencash/current/opencash queue:work
+      Restart=always
+      RestartSec=2
+      TimeoutStopSec=90
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/systemd/system/opencash-schedule.service
+    content: |
+      [Unit]
+      Description=OpenCash scheduler run
+      [Service]
+      Type=oneshot
+      ExecStart=/opt/opencash/current/opencash schedule:run
+  - path: /etc/systemd/system/opencash-schedule.timer
+    content: |
+      [Unit]
+      Description=Run the OpenCash scheduler every minute
+      [Timer]
+      OnCalendar=*-*-* *:*:00
+      AccuracySec=1s
+      [Install]
+      WantedBy=timers.target
+  - path: /etc/systemd/system/localhost-tls.service
+    content: |
+      [Unit]
+      Description=Renew the localhost certificates of PostgreSQL and OpenBao
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/opencash-local-tls
+  - path: /etc/systemd/system/localhost-tls.timer
+    content: |
+      [Unit]
+      Description=Renew the localhost certificates every week
+      [Timer]
+      OnCalendar=weekly
+      Persistent=true
+      [Install]
+      WantedBy=timers.target
+  - path: /etc/systemd/system/backup.service
+    content: |
+      [Unit]
+      Description=Back up the OpenCash database and the OpenBao storage
+      After=postgresql.service openbao.service
+      OnFailure=alert@%n.service
+      [Service]
+      Type=oneshot
+      EnvironmentFile=/etc/opencash/backup/backup.env
+      ExecStart=/usr/local/sbin/opencash-backup
+  - path: /etc/systemd/system/backup.timer
+    content: |
+      [Unit]
+      Description=Back up OpenCash every night
+      [Timer]
+      OnCalendar=*-*-* 02:30:00
+      RandomizedDelaySec=10m
+      Persistent=true
+      [Install]
+      WantedBy=timers.target
+
+  - path: /etc/systemd/system/alert@.service
+    content: |
+      [Unit]
+      Description=Mail the team that %i failed
+      [Service]
+      Type=oneshot
+      EnvironmentFile=/etc/opencash/alert.env
+      ExecStart=/usr/local/sbin/opencash-alert %i
+
+  - path: /usr/local/sbin/opencash-alert
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Mails ALERT_TO through the Google Workspace relay that a unit failed:
+      # the unit and the time only, never a log line, which could hold data.
+      set -euo pipefail
+      unit="${1:?usage: opencash-alert <unit>}"
+      [[ -n ${ALERT_TO:-} ]] || { echo "opencash-alert: ALERT_TO is empty in /etc/opencash/alert.env" >&2; exit 1; }
+      printf 'From: OpenCash server <meldingen@opencash.nl>\r\nTo: %s\r\nSubject: [OpenCash] %s failed\r\n\r\n%s failed at %s.\r\nRead it on the server: journalctl -u %s\r\n' \
+        "$ALERT_TO" "$unit" "$unit" "$(date -u '+%Y-%m-%d %H:%M UTC')" "$unit" |
+        curl -4 -sS --ssl-reqd --max-time 60 --url smtp://smtp-relay.gmail.com:587/opencash.nl \
+          --mail-from meldingen@opencash.nl --mail-rcpt "$ALERT_TO" --upload-file -
+
+  - path: /usr/local/sbin/opencash-local-tls
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Issues the localhost certificates of PostgreSQL and OpenBao under a CA
+      # only this server holds, and renews one within 30 days of its end.
+      # ECDSA P-256 as scripts/dev/postgres-tls.sh: PostgreSQL 18 and OpenSSL 3.5
+      # offer no ML-DSA certificate; the key exchange is the hybrid one.
+      set -euo pipefail
+      umask 077
+      ca=/etc/opencash/local-ca
+      trust=/usr/local/share/ca-certificates/opencash-local-ca.crt
+      install -d -m 700 "$ca"
+      if [[ ! -s $ca/ca.key ]]; then
+        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+          -subj "/CN=OpenCash localhost CA" -keyout "$ca/ca.key" -out "$ca/ca.crt" \
+          -addext "basicConstraints=critical,CA:TRUE" \
+          -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+        install -m 644 "$ca/ca.crt" "$trust"
+        update-ca-certificates >/dev/null
+      fi
+      issue() {
+        local dir="$1" owner="$2" unit="$3" tmp
+        if [[ -s $dir/server.crt ]] && openssl x509 -checkend 2592000 -noout -in "$dir/server.crt" >/dev/null; then
+          return
+        fi
+        tmp="$(mktemp -d)"
+        install -d -m 700 -o "$owner" -g "$owner" "$dir"
+        openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+          -subj "/CN=localhost" -keyout "$tmp/server.key" -out "$tmp/server.csr" 2>/dev/null
+        printf '%s\n' "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1" \
+          "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" \
+          "extendedKeyUsage=serverAuth" >"$tmp/server.ext"
+        openssl x509 -req -in "$tmp/server.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" \
+          -CAcreateserial -CAserial "$ca/ca.srl" -days 397 -extfile "$tmp/server.ext" \
+          -out "$tmp/server.crt" 2>/dev/null
+        install -m 600 -o "$owner" -g "$owner" "$tmp/server.key" "$dir/server.key"
+        install -m 644 -o "$owner" -g "$owner" "$tmp/server.crt" "$dir/server.crt"
+        rm -rf "$tmp"
+        if systemctl is-active --quiet "$unit"; then
+          systemctl reload "$unit"
+        fi
+      }
+      issue /etc/postgresql/18/main/tls postgres postgresql
+      issue /etc/openbao/tls openbao openbao
+
+  - path: /usr/local/sbin/opencash-first-boot
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Runs once, from cloud-init: installs OpenBao and the GitHub CLI, sets up
+      # PostgreSQL, OpenBao, nginx, the backups and the firewall, and writes the
+      # app's environment with passwords and APP_KEY made here.
+      set -euo pipefail
+      umask 077
+      grep -qx 'VERSION_ID="26.04"' /etc/os-release ||
+        { echo "opencash-first-boot: needs Ubuntu 26.04 for OpenSSL 3.5 and PostgreSQL 18" >&2; exit 1; }
+
+      fetch() {
+        curl -fsSL --proto =https --tlsv1.2 --retry 3 -o "$3" "$1"
+        printf '%s  %s\n' "$2" "$3" | sha256sum -c --strict --quiet -
+      }
+      work="$(mktemp -d)"
+      trap 'rm -rf "$work"' EXIT
+      chmod 755 "$work"
+      fetch https://github.com/openbao/openbao/releases/download/v2.7.3/openbao_2.7.3_linux_arm64.deb \
+        5b9f980245e083a6eaf88e7fce1e7d77a75bb1befd2b824e550fe6edd3e28d27 "$work/openbao.deb"
+      fetch https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_linux_arm64.deb \
+        5006962696f01e1624b3fcf1f9d8e1a11547f24bf067dd2a0371b7b421945237 "$work/gh.deb"
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold \
+        "$work/openbao.deb" "$work/gh.deb"
+      # The package's own self-signed certificate and data directory stay unused.
+      rm -rf /opt/openbao
+
+      /usr/local/sbin/opencash-local-tls
+      ca=/usr/local/share/ca-certificates/opencash-local-ca.crt
+
+      # PostgreSQL, with the roles of database/roles.sql.
+      install -m 644 -o postgres -g postgres /etc/opencash/postgres/opencash.conf \
+        /etc/postgresql/18/main/conf.d/opencash.conf
+      install -m 640 -o postgres -g postgres /etc/opencash/postgres/pg_hba.conf \
+        /etc/postgresql/18/main/pg_hba.conf
+      systemctl restart postgresql
+      app_password="$(openssl rand -hex 32)"
+      rekey_password="$(openssl rand -hex 32)"
+      runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<SQL
+      CREATE ROLE opencash LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$app_password';
+      CREATE ROLE opencash_admin LOGIN NOSUPERUSER NOBYPASSRLS;
+      CREATE ROLE opencash_rekey LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$rekey_password';
+      CREATE DATABASE opencash OWNER opencash;
+      REVOKE ALL ON DATABASE opencash FROM PUBLIC;
+      GRANT CONNECT ON DATABASE opencash TO opencash_admin, opencash_rekey;
+      SQL
+
+      # The app's environment; the owner fills the empty values (README).
+      url() { printf 'postgres://%s:%s@127.0.0.1/opencash?sslmode=verify-full&sslrootcert=%s' "$1" "$2" "$ca"; }
+      install -d -m 750 -o root -g opencash /etc/opencash
+      install -d -m 750 -o opencash -g opencash /var/lib/opencash /var/lib/opencash/storage
+      cat >/etc/opencash/app.env <<ENV
+      APP_NAME=OpenCash
+      APP_ENV=production
+      APP_DEBUG=false
+      APP_URL=https://opencash.nl
+      APP_KEY=base64:$(openssl rand -base64 32)
+      APP_CIPHER=AES-256-GCM
+      LOG_CHANNEL=stderr
+      LOG_LEVEL=info
+      SERVER_HOST=127.0.0.1
+      SERVER_PORT=8000
+      TRUSTED_PROXIES=127.0.0.1
+      DATABASE_URL=$(url opencash "$app_password")
+      DB_REKEY_URL=$(url opencash_rekey "$rekey_password")
+      SESSION_DRIVER=database
+      CACHE_STORE=database
+      QUEUE_CONNECTION=database
+      OPENBAO_ADDR=https://127.0.0.1:8200
+      OPENBAO_TOKEN=
+      SENTRY_DSN=
+      MAIL_MAILER=smtp
+      MAIL_HOST=smtp-relay.gmail.com
+      MAIL_PORT=587
+      MAIL_FROM_ADDRESS=meldingen@opencash.nl
+      MAIL_REPLY_TO_ADDRESS=support@opencash.nl
+      MAIL_LOGO_URL=https://opencash.nl/mail/opencash-lockup.png
+      FILESYSTEM_DISK=
+      AWS_ACCESS_KEY_ID=
+      AWS_SECRET_ACCESS_KEY=
+      AWS_DEFAULT_REGION=
+      AWS_BUCKET=
+      AWS_ENDPOINT=
+      ENV
+      # The migration's connection: the owner of the tables, today opencash (#363).
+      printf 'DATABASE_URL=%s\n' "$(url opencash "$app_password")" >/etc/opencash/migrate.env
+      chown root:opencash /etc/opencash/app.env
+      chmod 640 /etc/opencash/app.env
+      chmod 600 /etc/opencash/migrate.env
+      install -d -m 755 /opt/opencash /opt/opencash/releases
+
+      # OpenBao: its own user, localhost only, unsealed by a key made here.
+      install -d -m 750 -o root -g openbao /etc/openbao/policies
+      install -m 640 -o root -g openbao /etc/opencash/openbao/openbao.hcl /etc/openbao/openbao.hcl
+      install -m 640 -o root -g openbao /etc/opencash/openbao/opencash-*.hcl /etc/openbao/policies/
+      install -d -m 700 -o openbao -g openbao /etc/openbao/unseal /var/lib/openbao /var/lib/openbao/data /var/log/openbao
+      if [[ ! -s /etc/openbao/unseal/unseal-1.key ]]; then
+        openssl rand -out /etc/openbao/unseal/unseal-1.key 32
+      fi
+      chown openbao:openbao /etc/openbao/unseal/unseal-1.key
+      chmod 600 /etc/openbao/unseal/unseal-1.key
+      systemctl daemon-reload
+      systemctl enable --now openbao
+
+      # The backups: the passphrase is made here and leaves the server only as
+      # the owner's offline copies.
+      install -d -m 700 /etc/opencash/backup /var/backups/opencash
+      if [[ ! -s /etc/opencash/backup/passphrase ]]; then
+        openssl rand -base64 48 >/etc/opencash/backup/passphrase
+      fi
+      cat >/etc/opencash/backup/backup.env <<ENV
+      BACKUP_BUCKET=opencash-backups
+      AWS_ENDPOINT_URL=https://nbg1.your-objectstorage.com
+      AWS_DEFAULT_REGION=nbg1
+      AWS_ACCESS_KEY_ID=
+      AWS_SECRET_ACCESS_KEY=
+      BAO_TOKEN=
+      ENV
+      printf 'ALERT_TO=\n' >/etc/opencash/alert.env
+
+      # nginx: port 80 until opencash-enable-https has a certificate.
+      install -d -m 755 /var/www/acme /etc/nginx/opencash-https
+      rm -f /etc/nginx/sites-enabled/default
+      install -m 644 /etc/opencash/nginx/http.conf /etc/nginx/sites-available/opencash
+      ln -sf /etc/nginx/sites-available/opencash /etc/nginx/sites-enabled/opencash
+      nginx -t
+      systemctl reload nginx
+
+      ufw default deny incoming
+      ufw default allow outgoing
+      ufw limit 22/tcp
+      ufw allow 80/tcp
+      ufw allow 443/tcp
+      ufw --force enable
+
+      systemctl enable opencash-web.service opencash-queue.service \
+        opencash-schedule.timer localhost-tls.timer backup.timer
+      systemctl restart ssh
+
+  - path: /usr/local/sbin/opencash-enable-https
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Gets the Let's Encrypt certificate of opencash.nl, www.opencash.nl
+      # (which redirects to the apex) and admin.opencash.nl, turns on port 443 and
+      # checks that a client offering X25519MLKEM768 gets it.
+      # Usage: opencash-enable-https <e-mail address for Let's Encrypt>
+      set -euo pipefail
+      domain=opencash.nl
+      email="${1:?usage: opencash-enable-https <e-mail address>}"
+      certbot certonly --non-interactive --agree-tos --no-eff-email --email "$email" \
+        --webroot -w /var/www/acme -d "$domain" -d "www.$domain" -d "admin.$domain" --key-type ecdsa \
+        --deploy-hook "systemctl reload nginx"
+      ln -sf /etc/opencash/nginx/https.conf /etc/nginx/opencash-https/opencash.conf
+      nginx -t
+      systemctl reload nginx
+      handshake="$(openssl s_client -connect "$domain:443" -servername "$domain" -tls1_3 \
+        -groups X25519MLKEM768 </dev/null 2>/dev/null || true)"
+      if [[ $handshake != *"group: X25519MLKEM768"* ]]; then
+        echo "opencash-enable-https: $domain did not negotiate X25519MLKEM768" >&2
+        exit 1
+      fi
+      echo "opencash-enable-https: $domain serves TLS 1.3 with X25519MLKEM768"
+
+  - path: /usr/local/sbin/opencash-backup
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Backs up the database (pg_dump) and the OpenBao storage (a raft
+      # snapshot, which holds no unseal key), each encrypted with AES-256 in
+      # OCB mode under the passphrase, to Object Storage in Nuremberg, the only
+      # copy off the server, whose lifecycle rule removes it after 35 days, and
+      # to this disk for 7 days. It never deletes from the bucket. It fails,
+      # and so alerts, when the disk is fuller than 80%.
+      set -euo pipefail
+      umask 077
+      [[ -n ${BACKUP_BUCKET:-} && -n ${BAO_TOKEN:-} ]] ||
+        { echo "opencash-backup: fill /etc/opencash/backup/backup.env and run it as backup.service" >&2; exit 1; }
+      export BAO_ADDR=https://127.0.0.1:8200
+      export BAO_CACERT=/usr/local/share/ca-certificates/opencash-local-ca.crt
+      # Content-MD5 alone lets the bucket check the bytes of each upload.
+      export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
+      root=/var/backups/opencash
+      stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
+      work="$root/.incoming"
+      rm -r -f "$work"
+      install -d -m 700 "$work" "$work/gnupg"
+      trap 'rm -r -f "$work"' EXIT
+      encrypt() {
+        gpg --batch --quiet --no-options --homedir "$work/gnupg" --pinentry-mode loopback \
+          --passphrase-file /etc/opencash/backup/passphrase --symmetric \
+          --cipher-algo AES256 --force-ocb --compress-algo none --output "$1"
+      }
+      # The local socket as postgres: no network, so no TLS to need.
+      runuser -u postgres -- pg_dump --format=custom opencash | encrypt "$work/opencash.dump.gpg"
+      bao operator raft snapshot save "$work/openbao.snap"
+      encrypt "$work/openbao.snap.gpg" <"$work/openbao.snap"
+      rm -f "$work/openbao.snap"
+      rm -r -f "$work/gnupg"
+      (cd "$work" && sha256sum opencash.dump.gpg openbao.snap.gpg >SHA256SUMS)
+      for file in opencash.dump.gpg openbao.snap.gpg SHA256SUMS; do
+        aws s3api put-object --bucket "$BACKUP_BUCKET" --key "opencash/$stamp/$file" \
+          --body "$work/$file" --content-md5 "$(openssl md5 -binary "$work/$file" | base64)" >/dev/null
+      done
+      mv -T "$work" "$root/$stamp"
+      find "$root" -mindepth 1 -maxdepth 1 -type d -name '20*' -mmin +$((7 * 24 * 60 - 60)) -exec rm -r -f {} +
+      used="$(df --output=pcent "$root" | tail -n 1 | tr -dc 0-9)"
+      ((used <= 80)) || { echo "opencash-backup: the disk is $used% full" >&2; exit 1; }
+      echo "opencash-backup: $stamp stored; the disk is $used% full"
+
+  - path: /usr/local/sbin/opencash-deploy
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # The one command the deploy key runs (authorized_keys restrict,command=,
+      # through sudo). SSH_ORIGINAL_COMMAND is "deploy <version>"; stdin holds two
+      # lines, a user name and the calling job's GitHub token, which gh needs to
+      # read the release's attestation. Fetches the aarch64 release, checks its
+      # sha256 and its build provenance, migrates, swaps the release atomically,
+      # restarts the units and checks the version; an earlier version rolls back.
+      set -euo pipefail
+      umask 022
+      repo=OpenHospi/OpenCash
+      target=aarch64-unknown-linux-gnu
+      root=/opt/opencash
+      fail() {
+        echo "opencash-deploy: $*" >&2
+        exit 1
+      }
+
+      read -r -a words <<<"${SSH_ORIGINAL_COMMAND:-}"
+      [[ ${#words[@]} -eq 2 && ${words[0]} == deploy ]] || fail "usage: deploy <version>"
+      version="${words[1]#v}"
+      [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || fail "not a version: ${words[1]}"
+      IFS= read -r _ || true
+      IFS= read -r token || true
+      [[ -n ${token:-} ]] || fail "no GitHub token on stdin, so the attestation cannot be read"
+
+      exec 9>/run/lock/opencash-deploy.lock
+      flock -n 9 || fail "another deploy is running"
+
+      name="opencash-$version-$target"
+      release="$root/releases/$version"
+      work="$(mktemp -d "$root/releases/.incoming.XXXXXX")"
+      trap 'rm -rf "$work"' EXIT
+      download="https://github.com/$repo/releases/download/v$version"
+      for file in "$name.tar.gz" SHA256SUMS; do
+        curl -fsSL --proto =https --tlsv1.2 --retry 3 -o "$work/$file" "$download/$file" ||
+          fail "cannot download $file of v$version"
+      done
+      sum="$(awk -v f="$name.tar.gz" '$2 == f || $2 == "./" f { print $1 }' "$work/SHA256SUMS")"
+      [[ $sum =~ ^[0-9a-f]{64}$ ]] || fail "SHA256SUMS of v$version names no $name.tar.gz"
+      printf '%s  %s\n' "$sum" "$work/$name.tar.gz" | sha256sum -c --strict --quiet - ||
+        fail "$name.tar.gz does not match SHA256SUMS"
+      GH_TOKEN="$token" GH_CONFIG_DIR="$work/gh" XDG_CACHE_HOME="$work/cache" \
+        gh attestation verify "$work/$name.tar.gz" --repo "$repo" \
+        --signer-workflow "$repo/.github/workflows/release.yml" \
+        --source-ref "refs/tags/v$version" --deny-self-hosted-runners >/dev/null ||
+        fail "$name.tar.gz has no build provenance from the release workflow of v$version"
+
+      if [[ ! -d $release ]]; then
+        tar -xzf "$work/$name.tar.gz" -C "$work" --no-same-owner --no-same-permissions
+        [[ -x $work/$name/opencash ]] || fail "$name.tar.gz holds no opencash binary"
+        ln -s /var/lib/opencash/storage "$work/$name/storage"
+        chmod -R go-w "$work/$name"
+        mv -T "$work/$name" "$release"
+      fi
+
+      systemd-run --quiet --wait --pipe --collect --uid=opencash --gid=opencash \
+        -p EnvironmentFile=/etc/opencash/app.env -p EnvironmentFile=/etc/opencash/migrate.env \
+        -p WorkingDirectory="$release" "$release/opencash" migrate --force ||
+        fail "the migration failed; the running version is unchanged"
+
+      previous="$(readlink "$root/current" || true)"
+      swap() {
+        ln -sfn "$1" "$root/current.new"
+        mv -T "$root/current.new" "$root/current"
+        systemctl restart opencash-web.service opencash-queue.service
+      }
+      serves() {
+        local answer
+        for _ in $(seq 60); do
+          answer="$(curl -fsS --max-time 2 http://127.0.0.1:8000/api/version 2>/dev/null || true)"
+          [[ $answer == "{\"version\":\"$1\"}" ]] && return 0
+          sleep 1
+        done
+        return 1
+      }
+      swap "releases/$version"
+      if ! serves "$version"; then
+        [[ -n $previous ]] || fail "v$version did not answer on 127.0.0.1:8000"
+        swap "$previous"
+        fail "v$version did not answer on 127.0.0.1:8000; $previous runs again"
+      fi
+
+      # Keep the running release and the two newest others.
+      find "$root/releases" -mindepth 1 -maxdepth 1 -type d ! -name '.*' ! -name "$version" -printf '%T@ %p\n' |
+        sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r rm -rf
+      echo "opencash-deploy: v$version runs"
+
+runcmd:
+  - [/usr/local/sbin/opencash-first-boot]

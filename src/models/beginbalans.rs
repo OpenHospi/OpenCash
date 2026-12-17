@@ -11,6 +11,7 @@ use laravel::validation::invalid;
 use opencash_money::{Cents, Side, Signed};
 use serde::Serialize;
 
+use crate::models::account::decrypt_names;
 use crate::models::{
     AccountId, AccountKind, Boekjaar, BoekjaarState, JournalEntry, NewEntry, NewLine, PostingError, VerenigingId,
 };
@@ -53,8 +54,8 @@ pub struct BalansSaldo {
 struct SaldoRow {
     id: AccountId,
     number: String,
-    name: String,
-    name_en: String,
+    name: Vec<u8>,
+    name_en: Vec<u8>,
     rgs_code: String,
     debit_credit: Option<String>,
     rubriek_debit_credit: Option<String>,
@@ -114,9 +115,10 @@ pub async fn saldi(boekjaar: &Boekjaar, entry: Option<&JournalEntry>) -> laravel
     .select_as::<SaldoRow>()
     .await?;
 
-    Ok(rows
-        .into_iter()
-        .map(|row| {
+    let mut saldi = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (name, name_en) = decrypt_names(vereniging, row.id, &row.name, &row.name_en).await?;
+        saldi.push({
             // NOTE: RGS 3.9, the D/C column of the workbook: a contra account such as cumulatieve
             // afschrijvingen (BMvaBeiCae) is credit by nature inside a debit rubriek.
             let side = match row.debit_credit.as_deref().or(row.rubriek_debit_credit.as_deref()) {
@@ -131,13 +133,15 @@ pub async fn saldi(boekjaar: &Boekjaar, entry: Option<&JournalEntry>) -> laravel
                 ),
                 account: row.id,
                 number: row.number,
-                name: row.name,
-                name_en: row.name_en,
+                name,
+                name_en,
                 side,
                 cents: if side == Side::Credit { -row.amount } else { row.amount },
             }
-        })
-        .collect())
+        });
+    }
+
+    Ok(saldi)
 }
 
 impl Beginbalans {

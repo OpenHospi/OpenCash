@@ -512,7 +512,7 @@ async fn a_result_line_always_carries_a_kostenplaats(app: Application) -> larave
             })
             .await?;
             Boekjaar::open_first(date(2026, 9, 1), Length::TwelveMonths).await?;
-            Account::create_default().await?;
+            Account::create_default(c).await?;
             JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
         })
         .await;

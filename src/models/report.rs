@@ -12,12 +12,13 @@ use laravel::errors::Status;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
+use crate::models::account::decrypt_names;
 use crate::models::{
     AccountId, AccountKind, Boekjaar, JournalEntryId, KostenplaatsId, SubkostenplaatsId, VerenigingId,
 };
 
 /// The saldo of one account at the end of a boekjaar, in cents, debit positive.
-#[derive(Debug, db::FromRow)]
+#[derive(Debug)]
 pub struct AccountSaldo {
     pub account_id: AccountId,
     pub number: String,
@@ -27,6 +28,18 @@ pub struct AccountSaldo {
     pub debit_credit: Option<String>,
     pub rubriek_debit_credit: Option<String>,
     pub cents: i64,
+}
+
+#[derive(db::FromRow)]
+struct SaldoRow {
+    account_id: AccountId,
+    number: String,
+    name: Vec<u8>,
+    name_en: Vec<u8>,
+    rgs_code: String,
+    debit_credit: Option<String>,
+    rubriek_debit_credit: Option<String>,
+    cents: i64,
 }
 
 impl AccountSaldo {
@@ -102,7 +115,7 @@ pub struct KostenplaatsSaldo {
 }
 
 /// A line of a kostenplaats on a result account, as its effect on the saldo: baten positive.
-#[derive(Debug, db::FromRow)]
+#[derive(Debug)]
 pub struct KostenplaatsLine {
     pub journal_entry_id: JournalEntryId,
     pub number: i64,
@@ -112,6 +125,19 @@ pub struct KostenplaatsLine {
     pub account_name_en: String,
     pub subkostenplaats_id: Option<SubkostenplaatsId>,
     pub cents: i64,
+}
+
+#[derive(db::FromRow)]
+struct LineRow {
+    journal_entry_id: JournalEntryId,
+    number: i64,
+    booked_on: Date,
+    account_id: AccountId,
+    account_number: String,
+    account_name: Vec<u8>,
+    account_name_en: Vec<u8>,
+    subkostenplaats_id: Option<SubkostenplaatsId>,
+    cents: i64,
 }
 
 /// Which lines of a kostenplaats to list.
@@ -129,12 +155,12 @@ pub enum Lines {
 ///
 /// # Errors
 ///
-/// Returns [`ReportError::NoResultAccount`] when an earlier result has no account to show on, and
-/// the database's error.
+/// Returns [`ReportError::NoResultAccount`] when an earlier result has no account to show on, the
+/// database's error, and a [`KeyError`](crate::encryption::KeyError) when a name does not decrypt.
 pub async fn saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSaldo>> {
     let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
     let target = carrier(boekjaar).await?;
-    db::query!(
+    let rows = db::query!(
         "SELECT a.id AS account_id, a.number, a.name, a.name_en, a.rgs_code, r.debit_credit,
                 rubriek.debit_credit AS rubriek_debit_credit, sum(m.amount)::bigint AS cents
            FROM (SELECT CASE WHEN y.id = {id} OR a.rgs_code LIKE 'B%' THEN l.account_id ELSE {target} END
@@ -151,8 +177,25 @@ pub async fn saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSaldo>> {
           GROUP BY a.id, r.debit_credit, rubriek.debit_credit
           ORDER BY a.number"
     )
-    .select_as::<AccountSaldo>()
-    .await
+    .select_as::<SaldoRow>()
+    .await?;
+
+    let mut saldi = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (name, name_en) = decrypt_names(vereniging, row.account_id, &row.name, &row.name_en).await?;
+        saldi.push(AccountSaldo {
+            account_id: row.account_id,
+            number: row.number,
+            name,
+            name_en,
+            rgs_code: row.rgs_code,
+            debit_credit: row.debit_credit,
+            rubriek_debit_credit: row.rubriek_debit_credit,
+            cents: row.cents,
+        });
+    }
+
+    Ok(saldi)
 }
 
 /// Why a report cannot be made.
@@ -351,8 +394,8 @@ pub async fn kostenplaats_lines(
         Lines::Without => (false, None),
         Lines::Of(sub) => (false, Some(sub)),
     };
-    db::query!(
-        "SELECT e.id AS journal_entry_id, e.number, e.booked_on, a.number AS account_number,
+    let rows = db::query!(
+        "SELECT e.id AS journal_entry_id, e.number, e.booked_on, a.id AS account_id, a.number AS account_number,
                 a.name AS account_name, a.name_en AS account_name_en, l.subkostenplaats_id,
                 (-l.amount)::bigint AS cents
            FROM journal_lines l
@@ -363,8 +406,26 @@ pub async fn kostenplaats_lines(
             AND ({all} OR l.subkostenplaats_id IS NOT DISTINCT FROM {sub})
           ORDER BY e.booked_on DESC, e.number DESC, l.id"
     )
-    .select_as::<KostenplaatsLine>()
-    .await
+    .select_as::<LineRow>()
+    .await?;
+
+    let mut shown = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (account_name, account_name_en) =
+            decrypt_names(vereniging, row.account_id, &row.account_name, &row.account_name_en).await?;
+        shown.push(KostenplaatsLine {
+            journal_entry_id: row.journal_entry_id,
+            number: row.number,
+            booked_on: row.booked_on,
+            account_number: row.account_number,
+            account_name,
+            account_name_en,
+            subkostenplaats_id: row.subkostenplaats_id,
+            cents: row.cents,
+        });
+    }
+
+    Ok(shown)
 }
 
 /// The two sides of the saldibalans, each a sum of positive cents.

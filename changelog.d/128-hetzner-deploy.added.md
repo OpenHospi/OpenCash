@@ -1,0 +1,1 @@
+- OpenCash runs on one Hetzner server built from `deploy/hetzner/cloud-init.yaml`, with TLS 1.3 and the X25519MLKEM768 key exchange to the browser, nightly encrypted backups on the server and in Nuremberg, and a Deploy workflow that installs an attested release and checks its version at `https://opencash.nl/api/version`.

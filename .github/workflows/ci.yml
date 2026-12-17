@@ -6,8 +6,8 @@
 # design, after the Cadasto B.V. repositories).
 #
 #   1. guards: zizmor, actionlint, shellcheck, the repository guards (licence
-#      headers, post-quantum, conflict markers, pending-work markers, pinned
-#      versions) and the self-tests of every helper under scripts/, then
+#      headers, post-quantum, the cloud-init file, conflict markers,
+#      pending-work markers, pinned versions) and the self-tests of every helper under scripts/, then
 #      REUSE compliance. No build cache.
 #   2. rust-lint: rustfmt, clippy with -D warnings, and cargo-deny.
 #   3. rust-test: cargo test against a PostgreSQL that speaks TLS 1.3 only,
@@ -88,6 +88,9 @@ jobs:
       - name: Every tracked shell script is clean at severity=style
         if: ${{ !cancelled() }}
         run: git ls-files -z '*.sh' | xargs -0 -r shellcheck --severity=style
+      - name: The Hetzner cloud-init file
+        if: ${{ !cancelled() }}
+        run: scripts/checks/cloud-init.sh
       - name: Licence headers
         if: ${{ !cancelled() }}
         run: |

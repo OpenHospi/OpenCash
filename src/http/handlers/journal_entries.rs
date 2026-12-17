@@ -166,10 +166,11 @@ pub async fn show(
         if line.amount > 0 {
             total = total.checked_add(line.amount).or_abort(500)?;
         }
+        let (name, name_en) = account.names().await?;
         shown.push(json!({
             "id": line.id,
             "number": account.number,
-            "name": if english { &account.name_en } else { &account.name },
+            "name": if english { name_en } else { name },
             "kostenplaats": line.kostenplaats_id.and_then(|id| names.get(&id)),
             "subkostenplaats": line.subkostenplaats_id.and_then(|id| subs.get(&id)),
             "debit": line.amount.max(0),

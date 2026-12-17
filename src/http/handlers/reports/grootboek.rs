@@ -111,6 +111,7 @@ pub async fn show(
         .first_or_fail()
         .await?;
     let kind = Nature::of(vereniging, id).await?.kind();
+    let (name, name_en) = account.names().await?;
     let boekjaren = Boekjaren::of(vereniging, query.boekjaar).await?;
     let boekjaar = boekjaren.shown();
     let names = Kostenplaats::labels(vereniging).await?;
@@ -159,11 +160,7 @@ pub async fn show(
     let end = lines.last().map_or(begin, |line| line.saldo);
     let locale = Locale::of(&request);
     if let Some(format) = query.formaat {
-        let name = format!(
-            "{} {}",
-            account.number,
-            account_name(locale, &account.name, &account.name_en)
-        );
+        let name = format!("{} {}", account.number, account_name(locale, &name, &name_en));
         let mut table = Table::new(locale, "grootboek", boekjaar.label())?.columns(&[
             "description",
             "date",
@@ -221,7 +218,7 @@ pub async fn show(
             account => json!({
                 "id": account.id,
                 "number": account.number,
-                "name": account_name(locale, &account.name, &account.name_en),
+                "name": account_name(locale, &name, &name_en),
                 "kind": kind,
             }),
             boekjaren => boekjaren.props(),
