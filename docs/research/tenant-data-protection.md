@@ -225,8 +225,8 @@ web-only app (3.3).
   encrypted ledger fields (D4), one for documents, one for integration credentials, and one HMAC
   key for blind indexes.
 - DEKs are stored wrapped in PostgreSQL. The wrapping key (KEK) for each
-  tenant is a named key in the OpenBao Transit engine (`aes256-gcm96`) on
-  a separate host. The app sends a wrapped DEK to Transit and gets the
+  tenant is a named key in the OpenBao Transit engine (`aes256-gcm96`), on
+  the app's server until the pilot ends and on a separate host after it. The app sends a wrapped DEK to Transit and gets the
   plaintext DEK back, cached in memory for a short TTL.
 - Every ciphertext carries an algorithm id and key version (crypto agility,
   `.claude/rules/post-quantum.md`), and binds tenant id, table, row id and
@@ -535,11 +535,11 @@ Adopt **option B** as the base design, with these parts:
 
 1. Per-tenant DEKs (ledger, documents, credentials, index HMAC) in
    PostgreSQL, wrapped by per-tenant non-exportable Transit KEKs in OpenBao
-   2.7.x on one separate Hetzner server, TLS with X25519MLKEM768 between
-   app and OpenBao.
+   2.7.x at Hetzner, on the app's server until the pilot ends and on its
+   own server after it, TLS with X25519MLKEM768 between app and OpenBao.
 2. Three roles with separate people where staffing allows: platform admin
    (metadata only), deployer, key-service operator. OpenBao
-   unseals itself with a static key on its own server (D3).
+   unseals itself with a static key held only on its server (D3).
 3. No support access: the OpenCash team has no path into a tenant's books
    (D5).
 4. RLS, tenant-scoped queries and the metadata-only admin DB role as
