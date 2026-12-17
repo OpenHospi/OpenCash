@@ -67,5 +67,12 @@
         "body": "Alle passkeys van :name bij :vereniging zijn ingetrokken en alle sessies zijn beëindigd. :name krijgt een nieuwe uitnodiging om een passkey aan te maken; de rol blijft.",
         "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
+    },
+    "unknown_device": {
+        "subject": "Nieuwe aanmelding bij :vereniging in OpenCash",
+        "title": "Aangemeld op een nieuw apparaat",
+        "body": "Op :time (Nederlandse tijd) is op je account bij :vereniging aangemeld vanaf een apparaat of browser waarmee je de afgelopen 90 dagen niet aanmeldde.",
+        "unexpected": "Was jij dit niet? Verwijder dan meteen de passkeys die je niet kent onder Mijn account, en neem contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat iemand op jouw account bij :vereniging aanmeldde."
     }
 }

@@ -150,10 +150,9 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 | Naam | Stichting OpenHospi | vullen jullie in bij het accepteren |
 | Adres | Groningen. Het volledige adres staat in het handelsregister onder KvK-nummer 42025113. | vullen jullie in |
 | KvK-nummer | 42025113 | vullen jullie in, of "geen" |
-| Contact over privacy en datalekken | <privacy@opencash.nl>; telefoon: geen | het algemene e-mailadres van de vereniging |
+| Contact over privacy en datalekken | <privacy@opencash.nl>; telefoon: geen | het algemene e-mailadres van de vereniging, dat jullie bij de aanmelding gaven |
 | Namens de partij | Ruben Talstra, voorzitter | twee bestuursleden: naam, functie, alleen of samen bevoegd, datum |
-
-De stichting heeft geen functionaris gegevensbescherming.
+| Functionaris gegevensbescherming | geen | als jullie er een hebben: naam en e-mailadres (niet verplicht) |
 
 ## Bijlage II: de gegevens en hoelang ze blijven
 
