@@ -82,3 +82,36 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boekingen-zoeken');
 });
+
+test('a concept keeps a half-filled booking for its author until Boeken posts it', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page
+        .getByRole('combobox', { name: /Categorie/ })
+        .first()
+        .fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    await page
+        .getByRole('textbox', { name: /Bedrag/ })
+        .first()
+        .fill('12,50');
+    await page.getByRole('button', { name: 'Bewaren als concept' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Concepten' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Concepten, 1 open' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '€ 12,50' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'concepten');
+
+    await page.getByRole('link', { name: 'Geld uit' }).click();
+    await expect(page.getByRole('combobox', { name: /Categorie/ }).first()).toHaveValue(/4010/);
+    await page.getByLabel('Omschrijving').fill('Koffie');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /Koffie/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Concepten, 0 open' })).toBeVisible();
+});

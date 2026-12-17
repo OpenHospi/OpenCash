@@ -56,6 +56,22 @@ export async function authenticator(
     };
 }
 
+/**
+ * Writes a full-page screenshot at `width` by at least `height`. The app layout scrolls inside
+ * `#main`, so the viewport grows by what that container hides first.
+ */
+async function capture(page: Page, file: string, width: number, height: number) {
+    await page.setViewportSize({ width, height });
+    const hidden = await page.evaluate(() => {
+        const main = document.getElementById('main');
+        return main ? main.scrollHeight - main.clientHeight : 0;
+    });
+    if (hidden > 0) {
+        await page.setViewportSize({ width, height: height + hidden });
+    }
+    await page.screenshot({ path: file, fullPage: true });
+}
+
 /** Writes a screenshot of the page, on a desktop and on a phone, when OPENCASH_SCREENSHOTS names a folder. */
 export async function screenshot(page: Page, testInfo: TestInfo, name: string) {
     const folder = process.env.OPENCASH_SCREENSHOTS;
@@ -63,13 +79,11 @@ export async function screenshot(page: Page, testInfo: TestInfo, name: string) {
         return;
     }
     mkdirSync(folder, { recursive: true });
-    const desktop = page.viewportSize();
-    await page.screenshot({ path: path.join(folder, `${name}-desktop-${testInfo.project.name}.png`), fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: path.join(folder, `${name}-phone-${testInfo.project.name}.png`), fullPage: true });
-    if (desktop) {
-        await page.setViewportSize(desktop);
-    }
+    const desktop = page.viewportSize() ?? { width: 1280, height: 720 };
+    const file = (device: string) => path.join(folder, `${name}-${device}-${testInfo.project.name}.png`);
+    await capture(page, file('desktop'), desktop.width, desktop.height);
+    await capture(page, file('phone'), 390, 844);
+    await page.setViewportSize(desktop);
 }
 
 /** Signs in a new vereniging's penningmeester through the invitation: a passkey, then the codes. */

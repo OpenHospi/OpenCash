@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Account, Boekjaar, BoekjaarId, Booking, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId,
-    LedgerPolicy, Subkostenplaats, User, Vereniging, VerenigingId,
+    Account, Boekjaar, BoekjaarId, Booking, Concept, ConceptId, JournalEntry, JournalEntryId, JournalLine,
+    Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, User, Vereniging, VerenigingId,
 };
 
 const PER_PAGE: u64 = 25;
@@ -26,6 +26,12 @@ const PER_PAGE: u64 = 25;
 pub struct ListQuery {
     boekjaar: Option<BoekjaarId>,
     zoek: Option<String>,
+}
+
+/// Names the concept the form goes on with.
+#[laravel::query]
+pub struct CreateQuery {
+    concept: Option<ConceptId>,
 }
 
 /// The debit total and the first kostenplaats of an entry, which the list shows.
@@ -146,8 +152,19 @@ async fn found(
 }
 
 /// Shows the form for a new booking: Geld uit, Geld in, Overboeking or Memoriaal.
-pub async fn create(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
+pub async fn create(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<CreateQuery>,
+    request: Request,
+) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::book, ()).await?;
+    let concept = match query.concept {
+        Some(id) => {
+            let concept = Concept::of(&user, id).await?;
+            json!({ "id": concept.id, "form": concept.draft().await? })
+        }
+        None => Value::Null,
+    };
     let vereniging = user.vereniging_id;
     let english = matches!(Locale::of(&request), Locale::En);
     let names = kostenplaats_names(vereniging).await?;
@@ -177,6 +194,7 @@ pub async fn create(Authenticated(user): Authenticated<User>, request: Request) 
             kostenplaatsen => kostenplaatsen(vereniging).await?,
             subkostenplaatsen => subkostenplaatsen(vereniging).await?,
             today,
+            concept,
         },
     ))
 }
@@ -187,8 +205,15 @@ pub async fn store(
     Valid(booking): Valid<Booking>,
 ) -> laravel::Result<Redirect> {
     user.authorize(LedgerPolicy::book, ()).await?;
+    let concept = match booking.concept {
+        Some(id) => Some(Concept::of(&user, id).await?),
+        None => None,
+    };
     let entry = booking.entry(user.vereniging_id).await?;
     JournalEntry::post(&user, "POST /boekingen", entry).await?;
+    if let Some(concept) = concept {
+        concept.remove().await?;
+    }
 
     Ok(redirect!(index))
 }
