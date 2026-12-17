@@ -76,13 +76,11 @@ at the owner's cost; it comes with the separate backup server of #367.
 
 ## Deploying and going back
 
-A release published on GitHub runs the Deploy workflow, or you run it by hand
-(Actions, Deploy, Run workflow) with a version. `release.yml` publishes with
-the job's `GITHUB_TOKEN`, and an event that token causes starts no other
-workflow except `workflow_dispatch` and `repository_dispatch` (GitHub Docs,
-"Triggering a workflow from a workflow"), so until `release.yml` dispatches
-Deploy itself, start it by hand after a release. On the server the deploy key
-can only start `/usr/local/sbin/opencash-deploy`. It:
+The release workflow starts Deploy for every new release, and the
+environment `production` holds it until you approve it. To go back, or to
+deploy again, run it by hand (Actions, Deploy, Run workflow) with a version.
+On the server the deploy key can only start
+`/usr/local/sbin/opencash-deploy`. It:
 
 1. downloads `opencash-<version>-aarch64-unknown-linux-gnu.tar.gz` and
    `SHA256SUMS` from the release and checks the sha256;
@@ -250,7 +248,8 @@ binary runs against the newer schema.
     - `HETZNER_KNOWN_HOSTS`: `ssh-keyscan -t ed25519 opencash.nl`, after you
       compared its fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
       on the server.
-14. Run the Deploy workflow by hand with the newest release. The units start
+14. Approve the waiting Deploy run of the newest release, or run Deploy by
+    hand with it when the release came before the server. The units start
     with the first deploy.
 
 ## Secrets and where they live
