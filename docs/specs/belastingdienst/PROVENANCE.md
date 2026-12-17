@@ -14,9 +14,11 @@ here: change the pin and re-run the script.
 - Pages: 41, each pinned by URL and sha256 in
   the script; their tree digest is the "Belastingdienst guidance pages" row. Each sha256 and
   the tree digest hash the page with the value of its WordPress nonce
-  (`"nonce":"..."`) blanked, because the WordPress sites rotate that
-  nonce between fetches of the same text; the files are the bytes as
-  served on the fetch date
+  (`"nonce":"..."`) and the value of every `ver` query of an asset
+  link (`style.css?ver=...`) blanked, because the WordPress sites rotate
+  that nonce and move those versions with each plugin or theme update
+  between fetches of the same text; the files are the bytes as served on
+  the fetch date
 - Licence: CC0 1.0 for text. The Belastingdienst copyright page
   (vendored as `pages/copyright.html`), read on 2026-12-14: "Op de tekst
   van belastingdienst.nl is de Creative Commons Zero verklaring (CC0 Public
@@ -119,11 +121,11 @@ here: change the pin and re-run the script.
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/een_administratie_opzetten>
 - `pages/anbi-voorwaarden.html` sha256 `f2c7d5a1daf45cb9060fac505359b1e48800b2dbcd4c9103c461a47e51e14077`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/goede_doelen/algemeen_nut_beogende_instellingen/aan_welke_voorwaarden_moet_een_anbi_voldoen/>
-- `pages/sv-copyright.html` sha256 `6bc811fb764a6163cd8156e9c951b8106b58b02e0d3ee72c5535866a9eb2de65`
+- `pages/sv-copyright.html` sha256 `4b2f6ebcea2a2ffac372086192556ea6497d87b7050705b237e30f72661cc06c`
   <https://stichtingenvereniging.belastingdienst.nl/copyright/>
-- `pages/sv-aftrek-voorbelasting.html` sha256 `30d5aa6753c4c89d567fe0c3bfdbe916252600767bb66bf903c1ac257ecb174c`
+- `pages/sv-aftrek-voorbelasting.html` sha256 `d17b3f01c8d39feee99e6a4c7715b9a0c1587ba6864b5123afed06346fc95ed7`
   <https://stichtingenvereniging.belastingdienst.nl/aangifte/aangifte-omzetbelasting/aftrek-voorbelasting/>
-- `pages/odb-copyright.html` sha256 `06ff10cdc9707a31258b76fc802b040ec13ba1be286e6be4c710ea1e5b4cd9c0`
+- `pages/odb-copyright.html` sha256 `dbce01d57bb13074144b02efa16b992e242633d56328a025b62e8b8afb485eee`
   <https://odb.belastingdienst.nl/copyright/>
 
 ## ODB packages
