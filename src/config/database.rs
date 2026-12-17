@@ -14,6 +14,10 @@ const REFUSE_BYPASSING_RLS: &str = "DO $$ BEGIN
     END IF;
 END $$";
 
+/// The connection of the database cache store, the default connection's database in a pool of
+/// its own, so a count written there outlives the request's transaction.
+pub(super) const CACHE_CONNECTION: &str = "cache";
+
 #[config::section]
 fn database(env: &Env) -> Database {
     let mut database = Database::from_env(env);
@@ -24,6 +28,10 @@ fn database(env: &Env) -> Database {
             ConnectionConfig::new("postgres://opencash@127.0.0.1/opencash").initialize(REFUSE_BYPASSING_RLS),
         )
         .apply_env(env);
+    // NOTE: laravel-rust 0.4 cache.md, "The database store": on the store's connection a cache write
+    // joins the transaction, and a refused request rolls its transaction back, rate-limit counts too.
+    let cache = database.connections[&database.default].clone();
+    database.add_connection(CACHE_CONNECTION, cache);
 
     // NOTE: laravel-rust-database 0.4.0 `src/db/driver/tls.rs` accepts any server certificate for
     // `prefer` and `require`, so only `verify-full` checks whom the connection talks to.

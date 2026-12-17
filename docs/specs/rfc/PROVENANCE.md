@@ -7,10 +7,10 @@ Vendored verbatim by `scripts/vendor/rfcs.sh` from the RFC Editor
 (<https://www.rfc-editor.org/rfc/>), the text form of each, as published. Never edit a file here:
 change the pin in docs/VERSIONS.md and re-run the script.
 
-- Fetched: 2026-12-16
-- Files: 28
+- Fetched: 2026-12-17
+- Files: 30
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `73bd8e41c784f9f8501db73b29a01e719f03265d91f7ea6b751d78670558e188`
+  `PROVENANCE.md` excluded): `5ad6d2ae222dd45f45538510c6b7d6d052b7778f78d13b32edacc2f83f6ddae1`
 - Licence: an RFC published from 2009-12-28 is "Copyright (c) <year> IETF
   Trust and the persons identified as the document authors. All rights
   reserved." and "subject to BCP 78 and the IETF Trust's Legal Provisions
@@ -24,10 +24,10 @@ change the pin in docs/VERSIONS.md and re-run the script.
   without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8176, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9180, RFC 9207, RFC 9449, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
   2015-03-25, fall under TLP 5.0
   (<https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>);
-  RFC 5869, RFC 6749, RFC 6750 and RFC 7009, published before, under TLP 4.0, effective
+  RFC 5869, RFC 6177, RFC 6749, RFC 6750 and RFC 7009, published before, under TLP 4.0, effective
   2009-12-28 (<https://trustee.ietf.org/license-info/IETF-TLP-4.htm>), whose
   section 3.c.i grants the same in the same words.
-  RFC 3207, RFC 3986 and RFC 5321, published before 2008-11-10, carry "Copyright (C) The Internet
+  RFC 3207, RFC 3986, RFC 4291 and RFC 5321, published before 2008-11-10, carry "Copyright (C) The Internet
   Society" (or "The IETF Trust (2008)") and are "subject to the rights,
   licenses and restrictions contained in BCP 78", as their Full Copyright
   Statement says (one from before BCP 78 instead says it "may be copied and
@@ -45,8 +45,10 @@ change the pin in docs/VERSIONS.md and re-run the script.
 |---|---|---|---|---|---|
 | RFC 3207 | SMTP Service Extension for Secure SMTP over Transport Layer Security | February 2002 | PROPOSED STANDARD | RFC7817 | `b004a203791a1ca664d39a49d73369f88f5f3870486a6639e3f833df2118e4ac` |
 | RFC 3986 | Uniform Resource Identifier (URI): Generic Syntax | January 2005 | INTERNET STANDARD | RFC7320, RFC8820 | `3102dae4b68cebe40337730312fcb612297b8928547267e8b3d1ee6002b2d683` |
+| RFC 4291 | IP Version 6 Addressing Architecture | February 2006 | DRAFT STANDARD | RFC5952, RFC6052, RFC7136, RFC7346, RFC7371, RFC8064 | `4d58dff6b432d5d524bf3a3b7f0337a4177fa65f92ed72f2a92e97b471de48b2` |
 | RFC 5321 | Simple Mail Transfer Protocol | October 2008 | DRAFT STANDARD | RFC7504 | `7d560eddff1b213c17d4e1e5f95005728b2f05bc2b3947f0fcc91717c6707634` |
 | RFC 5869 | HMAC-based Extract-and-Expand Key Derivation Function (HKDF) | May 2010 | INFORMATIONAL | none | `7a40eb3835b35fc947eb12a2ed614db079d43b26e50dbc537c31fba16397089c` |
+| RFC 6177 | IPv6 Address Assignment to End Sites | March 2011 | BEST CURRENT PRACTICE | none | `6964b32276721dfa8b52ac6091e21dd38ce3601856be5fb4a0fa4d5f0305f4ca` |
 | RFC 6749 | The OAuth 2.0 Authorization Framework | October 2012 | PROPOSED STANDARD | RFC8252, RFC8996, RFC9700 | `f204fc8661d6c92d2ec6e0b54808f961a9ad26e792f57f312d9528335519bd71` |
 | RFC 6750 | The OAuth 2.0 Authorization Framework: Bearer Token Usage | October 2012 | PROPOSED STANDARD | RFC8996, RFC9700 | `9dc385cf4ecdd85024e5a95e447ede9230e11700bf35251906b25b37557d604b` |
 | RFC 7009 | OAuth 2.0 Token Revocation | August 2013 | PROPOSED STANDARD | none | `b2f346d5a87ba9d7f09047901257a65f7ac0b26352095969c25821afab447829` |

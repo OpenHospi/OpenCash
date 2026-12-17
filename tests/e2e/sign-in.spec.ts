@@ -243,6 +243,12 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await page.getByRole('button', { name: 'Passkey toevoegen' }).click();
     await expect(passkeys).toHaveCount(2);
     await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '6-passkeys-toegevoegd');
+
+    // The other sessions end; this one stays.
+    await page.getByRole('button', { name: 'Andere sessies beëindigen' }).click();
+    await expect(page.getByRole('button', { name: 'Andere sessies beëindigen' })).toBeHidden();
+    await expect(passkeys).toHaveCount(2);
 
     await passkeys.first().getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Verwijderen' }).click();

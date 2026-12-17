@@ -3,6 +3,7 @@
 
 use laravel::auth::Auth;
 use laravel::container::Inject;
+use laravel::http::RequestId;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde::de::DeserializeOwned;
@@ -60,6 +61,7 @@ pub async fn store(
     webauthn: Inject<Webauthn>,
     auth: Auth<User>,
     session: Session,
+    request_id: RequestId,
     request: Request,
 ) -> laravel::Result<Redirect> {
     let ceremony = session.pull::<Ceremony>(CEREMONY);
@@ -67,7 +69,8 @@ pub async fn store(
         laravel::validation::invalid!(credential => "passkey");
     };
 
-    match Passkey::sign_in(&webauthn, &answer, ceremony.state, ceremony.vereniging).await {
+    let vereniging = ceremony.vereniging;
+    match Passkey::sign_in(&webauthn, &answer, ceremony.state, vereniging).await {
         Ok(user) => {
             auth.login(&user).await?;
             SignedIn::start(&session, user.vereniging_id);
@@ -75,7 +78,8 @@ pub async fn store(
             Ok(Redirect::intended(home::show, ()))
         }
         Err(error) if error.status() == 422 => {
-            tracing::info!("a passkey sign-in was refused");
+            // NOTE: ASVS 5.0 16.3.1: a failed sign-in is logged, with ids only.
+            tracing::info!(request = %request_id, vereniging = ?vereniging.map(i64::from), "a passkey sign-in was refused");
             laravel::validation::invalid!(credential => "passkey");
         }
         Err(error) => Err(error),
