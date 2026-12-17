@@ -73,6 +73,7 @@ const en: Messages = {
         emailTaken: 'This e-mail address belongs to someone in the vereniging already.',
         bestuurslid: 'A board member cannot be in the kascommissie.',
         enrolled: 'They have a passkey already and sign in themselves.',
+        tooManyInvitations: 'You sent many invitations. Try again later.',
         ingangsdatum: 'Choose a start date.',
         btwStatus: 'Choose liable for btw, KOR or not liable for btw.',
         tooManySaldi: 'An opening balance has at most 1,000 lines.',

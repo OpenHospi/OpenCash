@@ -102,7 +102,7 @@ Ben je het niet met ons eens, dan kun je een klacht indienen bij de Autoriteit P
 
 ### 10. Beveiliging
 
-Elke vereniging heeft een eigen sleutel (AES-256-GCM). De sleutels staan op een aparte server bij Hetzner. Ons team heeft geen toegang tot de boekhouding van een vereniging, ook niet om te helpen. OpenCash heeft geen wachtwoorden: je logt in met een passkey of via het inlogsysteem van je vereniging. Meer staat in bijlage III van de verwerkersovereenkomst.
+Elke vereniging heeft een eigen sleutel (AES-256-GCM). De sleutels staan in een aparte sleuteldienst bij Hetzner. Ons team heeft geen toegang tot de boekhouding van een vereniging, ook niet om te helpen. OpenCash heeft geen wachtwoorden: je logt in met een passkey of via het inlogsysteem van je vereniging. Meer staat in bijlage III van de verwerkersovereenkomst.
 
 ### 11. Wijzigingen
 
