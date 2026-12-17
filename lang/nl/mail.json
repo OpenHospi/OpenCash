@@ -60,5 +60,12 @@
         "body": "Je declaratie bij :vereniging is ingediend. De penningmeester beoordeelt hem.",
         "unexpected": "Niet door jou ingediend? Neem dan meteen contact op met de penningmeester.",
         "why": "Je krijgt deze e-mail omdat er een declaratie op jouw naam is ingediend bij :vereniging."
+    },
+    "unknown_device": {
+        "subject": "Nieuwe aanmelding bij :vereniging in OpenCash",
+        "title": "Aangemeld op een nieuw apparaat",
+        "body": "Op :time (Nederlandse tijd) is op je account bij :vereniging aangemeld vanaf een apparaat of browser waarmee je de afgelopen 90 dagen niet aanmeldde.",
+        "unexpected": "Was jij dit niet? Verwijder dan meteen de passkeys die je niet kent onder Mijn account, en neem contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat iemand op jouw account bij :vereniging aanmeldde."
     }
 }
