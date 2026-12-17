@@ -20,6 +20,8 @@ No specification governs this file: our own design.
 | Laravel CLI | 0.5.5 (the scaffold was generated with it on 2026-12-14) | — |
 | laravel-rust crate | 0.4 (beta; breaking changes before 1.0) | `Cargo.toml`, `Cargo.lock` |
 | Laravel for Rust agent skills | the eight skills of the starter kit `laravel/rust` at tag `v0.4.0`, commit `7ea488936809e5f708c9a137fec987337a674cbc` (`.agents/skills/`, copied verbatim; MIT) | `.agents/skills/` |
+| Rust nightly (fuzzing only) | nightly-2026-12-14 (cargo-fuzz needs the sanitizer flags of a nightly compiler) | `crates/opencash-bank/fuzz/rust-toolchain.toml` |
+| cargo-fuzz | 0.13.2 (the newest release on 2026-12-17), with `libfuzzer-sys` 0.4 in `crates/opencash-bank/fuzz/Cargo.lock` | `.github/workflows/fuzz.yml` |
 | Node.js | 26.15.0 | `.node-version` (`package.json` `engines` keeps the scaffold's range) |
 | OpenBao (tests and CI) | 2.7.3 (2026-11-19, the newest release on 2026-12-15), `openbao_2.7.3_linux_amd64.tar.gz` sha256 `131df9a21cf3dd2dff47107110b369c9974cbdaa482bcbc723b81b3403c68ecd` | `.github/actions/openbao/action.yml` |
 

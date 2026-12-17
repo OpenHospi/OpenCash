@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use app::encryption::{self, KeyError};
 use app::models::{
     Aangifteperiode, Aangifteschema, Account, AccountChange, AuditAction, AuditRecord, Boekjaar, BoekjaarId,
-    BoekjaarState, Grant, Length, ReopenedMail, ReopenedNotice, Role, User, Vereniging, VerenigingId,
+    BoekjaarState, Grant, Length, ReopenedMail, ReopenedNotice, Reopening, Role, User, Vereniging, VerenigingId,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -504,19 +503,21 @@ async fn reopened(pen: &User, reason: &str) -> laravel::Result<ReopenedNotice> {
     let pushed = queue.pushed::<ReopenedNotice>();
     assert_eq!(pushed.len(), 1);
     let job = pushed[0].job();
+    let reopening = pen
+        .vereniging_id
+        .scope(async || Reopening::find_or_fail(job.reopening).await)
+        .await?;
     assert_eq!(
-        (job.vereniging, job.boekjaar, job.actor),
+        (job.vereniging, reopening.boekjaar_id, reopening.reopened_by),
         (pen.vereniging_id, id, pen.id)
     );
 
-    Ok(ReopenedNotice {
-        reason: job.reason.clone(),
-        ..*job
-    })
+    Ok(ReopenedNotice { ..*job })
 }
 
+// NOTE: a queued job carries ids only, so a data key replacement reaches every ciphertext.
 #[laravel::test]
-async fn the_queued_notice_holds_ids_and_the_encrypted_reason_only(app: Application) -> laravel::Result<()> {
+async fn the_queued_notice_holds_ids_only_and_the_reason_is_kept_encrypted(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
     let mail = mail::fake();
     a.scope(async || member(&pen, "bestuurslid", Grant::Bestuur).await)
@@ -529,13 +530,15 @@ async fn the_queued_notice_holds_ids_and_the_encrypted_reason_only(app: Applicat
     for plaintext in ["Pen", "pen@example.test", "bestuurslid", reason] {
         assert!(!payload.contains(plaintext), "{plaintext} in {payload}");
     }
+    let reopening = a.scope(async || Reopening::find_or_fail(job.reopening).await).await?;
     assert!(
-        !job.reason
+        !reopening
+            .reason
             .windows(reason.len())
-            .any(|window| window == reason.as_bytes())
+            .any(|window| window == reason.as_bytes()),
+        "the reason is stored encrypted"
     );
-    let record = format!("boekjaren/{}/reopen_reason", job.boekjaar);
-    assert_eq!(encryption::decrypt(a, &record, &job.reason).await?, reason.as_bytes());
+    assert_eq!(reopening.decrypt_reason().await?, reason);
 
     app.job(job).await.assert_succeeded();
     mail.assert_sent_times::<ReopenedMail>(1);
@@ -556,22 +559,11 @@ async fn a_notice_of_one_vereniging_reads_nothing_of_another(app: Application) -
     let (b, pen_b) = vereniging(&app, &["2027-01-01"]).await?;
     let mail = mail::fake();
     let of_a = reopened(&pen_a, "Late bon").await?;
-    let boekjaar_b = b
-        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
-        .await?;
-    let notice = |vereniging: VerenigingId, boekjaar: BoekjaarId, actor: &User| ReopenedNotice {
-        vereniging,
-        boekjaar,
-        actor: actor.id,
-        reason: of_a.reason.clone(),
-    };
+    let of_b = reopened(&pen_b, "Late factuur").await?;
 
-    app.job(notice(b, of_a.boekjaar, &pen_b)).await.assert_failed();
-    app.job(notice(a, of_a.boekjaar, &pen_b)).await.assert_failed();
-    app.job(notice(a, boekjaar_b, &pen_a)).await.assert_failed();
-    app.job(notice(b, boekjaar_b, &pen_b))
-        .await
-        .assert_failed_with::<KeyError>();
+    for (vereniging, reopening) in [(b, of_a.reopening), (a, of_b.reopening)] {
+        app.job(ReopenedNotice { vereniging, reopening }).await.assert_failed();
+    }
     mail.assert_nothing_sent();
 
     Ok(())
