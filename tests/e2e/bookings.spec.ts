@@ -67,4 +67,18 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
     await expect(page.getByRole('cell', { name: /Vooruitbetaalde zaalhuur/ })).toBeVisible();
     await expect(page.getByText('2 boekingen')).toBeVisible();
     await screenshot(page, testInfo, 'boekingen');
+
+    // Search runs on the server over the decrypted descriptions of the boekjaar.
+    const search = page.getByRole('searchbox', { name: /Zoeken in/ });
+    await search.fill('TAART');
+    await search.press('Enter');
+    await expect(page.getByText('1 boeking', { exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /Taart bestuurswissel/ })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /Vooruitbetaalde zaalhuur/ })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await search.fill('lustrum');
+    await search.press('Enter');
+    await expect(page.getByText('Geen boekingen met “lustrum” in dit boekjaar.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'boekingen-zoeken');
 });

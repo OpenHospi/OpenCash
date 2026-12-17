@@ -600,6 +600,7 @@ const nl = {
         account: 'Mijn account',
     },
     boekingen: {
+        noMatch: (search: string) => `Geen boekingen met “${search}” in dit boekjaar.`,
         new: 'Nieuwe boeking',
         search: 'Zoek op omschrijving of nummer',
         number: 'Nummer',

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
+use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
@@ -19,10 +20,12 @@ use crate::models::{
 
 const PER_PAGE: u64 = 25;
 
-/// Picks the boekjaar the list shows; without one, the boekjaar that holds today.
+/// Picks the boekjaar the list shows, without one the boekjaar that holds today, and what to
+/// search for in it.
 #[laravel::query]
 pub struct ListQuery {
     boekjaar: Option<BoekjaarId>,
+    zoek: Option<String>,
 }
 
 /// The debit total and the first kostenplaats of an entry, which the list shows.
@@ -50,12 +53,24 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
             .or_else(|| boekjaren.first())
             .or_abort(404)?,
     };
-    let page = JournalEntry::query()
+    let entries = JournalEntry::query()
         .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::boekjaar_id.eq(current.id))
-        .order_by(JournalEntry::number.desc())
-        .paginate(PER_PAGE)
-        .await?;
-    let ids: Vec<JournalEntryId> = page.items().iter().map(|entry| entry.id).collect();
+        .order_by(JournalEntry::number.desc());
+    let search = list.zoek.as_deref().map(str::trim).filter(|search| !search.is_empty());
+    let page = match search {
+        None => {
+            let page = entries.paginate(PER_PAGE).await?;
+            let (total, current_page) = (page.total(), page.current_page());
+            let mut described = Vec::with_capacity(page.items().len());
+            for entry in page.into_items() {
+                let description = entry.decrypt_description().await?;
+                described.push((entry, description));
+            }
+            Paginator::new(described, total, PER_PAGE, current_page)
+        }
+        Some(search) => found(entries.get().await?, current, search).await?,
+    };
+    let ids: Vec<JournalEntryId> = page.items().iter().map(|(entry, _)| entry.id).collect();
     let lines = JournalLine::query()
         .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.is_in(&ids))
         .order_by(JournalLine::id)
@@ -71,13 +86,13 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
     }
     let names = kostenplaats_names(vereniging).await?;
     let mut entries = Vec::with_capacity(ids.len());
-    for entry in page.items() {
+    for (entry, description) in page.items() {
         let summary = summaries.get(&entry.id).or_abort(500)?;
         entries.push(json!({
             "id": entry.id,
             "number": current.entry_number(entry.number),
             "date": entry.booked_on,
-            "description": entry.decrypt_description().await?,
+            "description": description,
             "kostenplaats": summary.kostenplaats.and_then(|id| names.get(&id)),
             "cents": summary.cents,
         }));
@@ -94,9 +109,40 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
                 .collect::<Vec<_>>(),
             boekjaar => current.id,
             entries,
+            search,
             page => json!({ "current": page.current_page(), "last": page.last_page(), "total": page.total() }),
         },
     ))
+}
+
+/// Keeps the entries of `boekjaar` whose description or number holds `search`, ignoring case, and
+/// returns the page the request asks for. The descriptions are encrypted, so the server decrypts
+/// every one of the boekjaar to search them.
+// NOTE: owner decision of 2026-12-16 on #124: search decrypts and filters the descriptions within
+// the selected boekjaar; a blind index serves exact matches only (docs/ARCHITECTURE.md 4.1).
+async fn found(
+    entries: Vec<JournalEntry>,
+    boekjaar: &Boekjaar,
+    search: &str,
+) -> laravel::Result<Paginator<(JournalEntry, String)>> {
+    let wanted = search.to_lowercase();
+    let mut matches = Vec::new();
+    for entry in entries {
+        let description = entry.decrypt_description().await?;
+        if description.to_lowercase().contains(&wanted) || boekjaar.entry_number(entry.number).contains(&wanted) {
+            matches.push((entry, description));
+        }
+    }
+    let total = u64::try_from(matches.len())?;
+    let page = pagination::current_page();
+    let skip = usize::try_from(page.saturating_sub(1).saturating_mul(PER_PAGE))?;
+    let shown = matches
+        .into_iter()
+        .skip(skip)
+        .take(usize::try_from(PER_PAGE)?)
+        .collect();
+
+    Ok(Paginator::new(shown, total, PER_PAGE, page))
 }
 
 /// Shows the form for a new booking: Geld uit, Geld in, Overboeking or Memoriaal.
