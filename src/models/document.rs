@@ -10,6 +10,7 @@ use laravel::prelude::*;
 use laravel::storage::{self, NotFound};
 use laravel::task;
 use laravel::time::Timestamp;
+use laravel::time::civil::Date;
 
 use crate::encryption::{self, KeyError};
 use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
@@ -54,6 +55,26 @@ pub struct Document {
     pub pages: i16,
     /// The posted entry the document belongs to, once linked.
     pub journal_entry_id: Option<JournalEntryId>,
+    /// The amount the uploader typed, in cents.
+    pub cents: Option<i64>,
+    /// The date the uploader typed.
+    pub dated_on: Option<Date>,
+    /// The counterparty the uploader typed, encrypted as record `documents/<id>/counterparty`.
+    pub counterparty: Option<Vec<u8>>,
+}
+
+/// What the uploader types of a document still to link, so OpenCash can propose a bank line: each
+/// part is optional.
+// NOTE: owner decision of 2026-12-17 on #344: the uploader types the amount and the date, both
+// optional, and the counterparty too; no text recognition.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Typed {
+    #[validate(min_value(1).message("amount"))]
+    pub cents: Option<i64>,
+    pub date: Option<Date>,
+    #[validate(max_length(200).message("counterpartyLength"))]
+    pub counterparty: Option<String>,
 }
 
 impl Document {
@@ -102,6 +123,9 @@ impl Document {
             name,
             pages: i16::try_from(kept.pages.len())?,
             journal_entry_id: entry,
+            cents: None,
+            dated_on: None,
+            counterparty: None,
         })
         .await?;
         if let Some(original) = kept.original {
@@ -182,6 +206,58 @@ impl Document {
         .await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::DocumentLinked, id.into(), None).await
+    }
+
+    /// Sets what the uploader typed of a document still to link: its amount, date and counterparty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` may not book, a `404` for a document of another vereniging,
+    /// [`DocumentError::Linked`] for a document that has an entry, and a [`KeyError`].
+    pub async fn describe(actor: &User, id: DocumentId, typed: Typed) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::book, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mut document = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        if document.journal_entry_id.is_some() {
+            return Err(DocumentError::Linked.into());
+        }
+        let counterparty = match typed
+            .counterparty
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+        {
+            Some(name) => Some(encryption::encrypt(vereniging, &record(id, "counterparty"), name.as_bytes()).await?),
+            None => None,
+        };
+        update!(document {
+            cents: typed.cents,
+            dated_on: typed.date,
+            counterparty
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::DocumentDescribed, id.into(), None).await
+    }
+
+    /// Decrypts the counterparty the uploader typed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the counterparty does not decrypt for this document.
+    pub async fn decrypt_counterparty(&self) -> laravel::Result<Option<String>> {
+        let Some(sealed) = &self.counterparty else {
+            return Ok(None);
+        };
+        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id, "counterparty"), sealed).await?;
+
+        String::from_utf8(plaintext)
+            .map(Some)
+            .map_err(|_| KeyError::Undecryptable.into())
     }
 
     /// Decrypts the file name the uploader gave.

@@ -85,6 +85,9 @@ pub enum AuditAction {
     DocumentUploaded,
     /// A document was linked to a posted entry; the subject is the document.
     DocumentLinked,
+    /// The uploader typed the amount, date or counterparty of a document still to link; the
+    /// subject is the document.
+    DocumentDescribed,
     /// The penningmeester registered a bank account; the subject is the bank account.
     BankAccountRegistered,
     /// A bank statement was imported; the subject is the statement.

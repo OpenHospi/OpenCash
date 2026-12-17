@@ -9,11 +9,11 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_passkeys, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights,
-    btw_statuses, budget_warning, concepts, corrections, current_session, document_files, document_pages, documents,
-    entry_documents, fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language,
-    other_sessions, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
-    roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
-    vereniging_sign_in, welcome,
+    btw_statuses, budget_warning, concepts, corrections, current_session, document_details, document_files,
+    document_pages, documents, entry_documents, fiscal_status, home, invitations, journal_entries, kostenplaatsen,
+    kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
+    penningmeesters, recovery_codes, reports, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer,
+    te_verwerken, user_invitations, users, vereniging_sign_in, welcome,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -65,6 +65,7 @@ pub fn routes(route: &mut Router) {
             .post("/documenten", documents::store)
             .middleware(LimitUploads::megabytes(51));
         route.get("/documenten", documents::index);
+        route.put("/documenten/{document}/gegevens", document_details::update);
         route.get("/documenten/{document}/bestand", document_files::show);
         route.get("/documenten/{document}/pagina/{page}", document_pages::show);
         route.post("/boekingen/{entry}/correctie", corrections::store);

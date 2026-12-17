@@ -6,19 +6,28 @@ use laravel::db::{self, Transaction};
 // NOTE: BW 2:10 lid 3 and AWR art. 52 lid 4: the vereniging keeps its source documents, so a
 // document linked to a posted entry is never unlinked or deleted by a user; only the retention
 // schedule and the exit flow remove one (docs/ARCHITECTURE.md 4.10 and 4.11). A document without
-// an entry may be linked once.
+// an entry may be linked once, and until then its uploader's amount, date and counterparty change.
 const RULES: &str = "
 CREATE FUNCTION documents_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages, NEW.cents, NEW.dated_on,
+             NEW.counterparty)
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages,
+             OLD.cents, OLD.dated_on, OLD.counterparty) THEN
+        RETURN NEW;
+    END IF;
+    IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NULL
         AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages)
             IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages) THEN
         RETURN NEW;
     END IF;
-    -- A replacement of the data key re-encrypts the name, as the rekey user only.
+    -- A replacement of the data key re-encrypts the name and counterparty, as the rekey user only.
     IF TG_OP = 'UPDATE' AND current_user = 'opencash_rekey'
-        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.journal_entry_id)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages, OLD.journal_entry_id) THEN
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.journal_entry_id, NEW.cents,
+             NEW.dated_on)
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages,
+             OLD.journal_entry_id, OLD.cents, OLD.dated_on) THEN
         RETURN NEW;
     END IF;
     IF TG_OP = 'DELETE' AND OLD.journal_entry_id IS NULL THEN
@@ -57,6 +66,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The number of preview images: one for a photo, one per page shown of a PDF.
             table.small_integer("pages");
             table.foreign_id("journal_entry_id").nullable();
+            // What the uploader typed of a document still to link, to propose a bank line: the
+            // amount in cents, the date and the counterparty, encrypted as `documents/<id>/counterparty`.
+            table.big_integer("cents").nullable();
+            table.date("dated_on").nullable();
+            table.binary("counterparty").nullable();
             table.unique(["vereniging_id", "id"]);
             table.index(["vereniging_id", "journal_entry_id"]);
             table
@@ -70,6 +84,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("length(name) > 29 AND get_byte(name, 0) = 1"),
             );
             table.check("documents_pages_check", db::raw!("pages BETWEEN 1 AND 20"));
+            table.check("documents_cents_check", db::raw!("cents > 0"));
+            table.check(
+                "documents_counterparty_check",
+                db::raw!("length(counterparty) > 29 AND get_byte(counterparty, 0) = 1"),
+            );
         })
         .await?;
     // The schema builder has no trigger or row-level security.

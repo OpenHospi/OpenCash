@@ -18,7 +18,7 @@ use super::documents::session;
 use super::verenigingen::{give_role, member, vereniging};
 
 /// A synthetic Dutch IBAN with the non-existent bank code TEST and valid check digits.
-fn iban(number: u64) -> String {
+pub(crate) fn iban(number: u64) -> String {
     let bban = format!("TEST{number:010}");
     // ISO 13616: the BBAN, then the country and 00, letters as numbers (A = 10), modulo 97.
     let digits: String = format!("{bban}NL00")
@@ -34,7 +34,7 @@ fn iban(number: u64) -> String {
 /// A booked line of a synthetic statement: cents (credit positive), the bank's reference, the
 /// counterparty's name and IBAN number, and the remittance text.
 #[derive(Clone, Copy)]
-struct Line<'a>(i64, &'a str, &'a str, u64, &'a str);
+pub(crate) struct Line<'a>(pub i64, pub &'a str, pub &'a str, pub u64, pub &'a str);
 
 fn euros(cents: i64) -> String {
     format!("{}.{:02}", cents.abs() / 100, cents.abs() % 100)
@@ -46,7 +46,14 @@ fn side(cents: i64) -> &'static str {
 
 /// A synthetic camt.053.001.02 file with one statement of `account`, from `opening` cents on
 /// `opened` to the closing balance on `closed`, in `currency`.
-fn camt(account: &str, opening: i64, opened: &str, closed: &str, lines: &[Line<'_>], currency: &str) -> Vec<u8> {
+pub(crate) fn camt(
+    account: &str,
+    opening: i64,
+    opened: &str,
+    closed: &str,
+    lines: &[Line<'_>],
+    currency: &str,
+) -> Vec<u8> {
     let closing = opening + lines.iter().map(|line| line.0).sum::<i64>();
     let balance = |code: &str, cents: i64, date: &str| {
         format!(
@@ -86,16 +93,16 @@ fn camt(account: &str, opening: i64, opened: &str, closed: &str, lines: &[Line<'
     .into_bytes()
 }
 
-fn by_iban(account: &str) -> String {
+pub(crate) fn by_iban(account: &str) -> String {
     format!("<IBAN>{account}</IBAN>")
 }
 
-const LINES: [Line<'static>; 2] = [
+pub(crate) const LINES: [Line<'static>; 2] = [
     Line(12_500, "REF-0001", "Synthetisch Lid", 2, "Contributie 2026"),
     Line(-4_050, "REF-0002", "Synthetische Drukkerij", 3, "Factuur 2026-017"),
 ];
 
-async fn number(vereniging: VerenigingId, number: &str) -> laravel::Result<AccountId> {
+pub(crate) async fn number(vereniging: VerenigingId, number: &str) -> laravel::Result<AccountId> {
     vereniging
         .scope(async || {
             Ok(Account::query()
@@ -107,7 +114,7 @@ async fn number(vereniging: VerenigingId, number: &str) -> laravel::Result<Accou
         .await
 }
 
-async fn register(app: &Application, vereniging: VerenigingId, pen: &User, account: u64) -> TestResponse {
+pub(crate) async fn register(app: &Application, vereniging: VerenigingId, pen: &User, account: u64) -> TestResponse {
     let bank = number(vereniging, "1100").await.expect("the default chart has 1100");
     app.post("/settings/bankrekeningen")
         .acting_as(pen)
@@ -116,7 +123,7 @@ async fn register(app: &Application, vereniging: VerenigingId, pen: &User, accou
         .await
 }
 
-async fn upload(app: &Application, vereniging: VerenigingId, user: &User, file: Vec<u8>) -> TestResponse {
+pub(crate) async fn upload(app: &Application, vereniging: VerenigingId, user: &User, file: Vec<u8>) -> TestResponse {
     app.post("/te-verwerken")
         .acting_as(user)
         .with_session(session(vereniging))
@@ -124,14 +131,14 @@ async fn upload(app: &Application, vereniging: VerenigingId, user: &User, file: 
         .await
 }
 
-async fn lines(vereniging: VerenigingId) -> laravel::Result<Vec<BankLine>> {
+pub(crate) async fn lines(vereniging: VerenigingId) -> laravel::Result<Vec<BankLine>> {
     vereniging
         .scope(async || BankLine::query().order_by(BankLine::id).get().await)
         .await
 }
 
 /// A vereniging with its bank account registered and one statement of two lines imported.
-async fn imported(app: &Application, name: &str, account: u64) -> laravel::Result<(VerenigingId, User)> {
+pub(crate) async fn imported(app: &Application, name: &str, account: u64) -> laravel::Result<(VerenigingId, User)> {
     let (a, pen) = vereniging(app, name).await?;
     register_and_import(app, a, &pen, account).await;
     Ok((a, pen))
@@ -243,19 +250,21 @@ async fn ibans_counterparties_and_line_keys_are_stored_encrypted(app: Applicatio
         .await?;
     assert_eq!(rows.len(), 2);
     for row in rows {
-        for plaintext in [
-            iban(1).as_str(),
-            &iban(2),
-            "Synthetisch Lid",
-            "Contributie",
-            "REF-0001",
-            "svcr:",
-        ] {
+        let plaintexts = [
+            iban(1),
+            iban(2),
+            "Synthetisch Lid".to_owned(),
+            "Contributie".to_owned(),
+            "REF-0001".to_owned(),
+        ];
+        // The message names the value by its place only, so no IBAN reaches the test's output.
+        for (place, plaintext) in plaintexts.iter().enumerate() {
             assert!(
-                !row.contains(plaintext),
-                "{plaintext} is stored encrypted or as an index"
+                !row.contains(plaintext.as_str()),
+                "value {place} is stored encrypted or as an index"
             );
         }
+        assert!(!row.contains("svcr:"), "the line key is stored as an index");
     }
     let details = lines(a).await?[0].decrypt_details().await?;
     assert_eq!(details.counterparty.as_deref(), Some("Synthetisch Lid"));

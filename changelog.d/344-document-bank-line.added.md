@@ -1,0 +1,1 @@
+- A document still to link takes the amount, date and counterparty its uploader types; OpenCash proposes the waiting bank line with that amount nearest the date, and linking books the line and attaches the document in one go. The archive filters on counterparty.
