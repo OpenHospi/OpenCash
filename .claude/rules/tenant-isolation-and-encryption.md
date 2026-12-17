@@ -90,10 +90,13 @@ The OpenCash team has no support access to a tenant's books (owner,
   preservation order runs (`docs/ARCHITECTURE.md` 4.14). Deletion that runs
   by itself needs a hold per tenant first.
 - No recovery key per vereniging exists.
-- OpenBao unseals itself with a static key held only on its own server. That
-  key never goes into a backup, a repository, a CI secret or the app's
-  environment. Whoever has root on that server can reach the keys: a recorded
-  deviation from ASVS 5.0 13.3.1 and 13.3.3 at level 3.
+- OpenBao unseals itself with a static key held only on its server, readable
+  only by the `openbao` system user. That key never goes into a backup, a
+  repository, a CI secret or the app's environment. Whoever has root on that
+  server can reach the keys: a recorded deviation from ASVS 5.0 13.3.1 and
+  13.3.3 at level 3. Until the pilot ends that server is the app's own, so
+  no whole-server backup or snapshot is ever taken of it
+  (`docs/ARCHITECTURE.md` 4.1).
 
 ## Never
 
