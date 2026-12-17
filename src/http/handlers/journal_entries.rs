@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
+use crate::models::report;
 use crate::models::{
     Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, Concept, ConceptId, JournalEntry,
     JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User,
@@ -34,13 +35,6 @@ pub struct ListQuery {
 #[laravel::query]
 pub struct CreateQuery {
     concept: Option<ConceptId>,
-}
-
-/// The debit total and the first kostenplaats of an entry, which the list shows.
-#[derive(Default)]
-struct Summary {
-    cents: i64,
-    kostenplaats: Option<KostenplaatsId>,
 }
 
 /// Lists the entries of a boekjaar, the newest first, a page at a time.
@@ -67,19 +61,11 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
         Some(search) => found(entries.get().await?, current, search).await?,
     };
     let ids: Vec<JournalEntryId> = page.items().iter().map(|(entry, _)| entry.id).collect();
-    let lines = JournalLine::query()
-        .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.is_in(&ids))
-        .order_by(JournalLine::id)
-        .get()
-        .await?;
-    let mut summaries: HashMap<JournalEntryId, Summary> = HashMap::with_capacity(ids.len());
-    for line in lines {
-        let summary = summaries.entry(line.journal_entry_id).or_default();
-        if line.amount > 0 {
-            summary.cents = summary.cents.checked_add(line.amount).or_abort(500)?;
-        }
-        summary.kostenplaats = summary.kostenplaats.or(line.kostenplaats_id);
-    }
+    let summaries: HashMap<_, _> = report::entry_summaries(vereniging, &ids)
+        .await?
+        .into_iter()
+        .map(|summary| (summary.journal_entry_id, summary))
+        .collect();
     let names = Kostenplaats::labels(vereniging).await?;
     let mut entries = Vec::with_capacity(ids.len());
     for (entry, description) in page.items() {
@@ -89,7 +75,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
             "number": current.entry_number(entry.number),
             "date": entry.booked_on,
             "description": description,
-            "kostenplaats": summary.kostenplaats.and_then(|id| names.get(&id)),
+            "kostenplaats": summary.kostenplaats_id.and_then(|id| names.get(&id)),
             "cents": summary.cents,
             "correction": entry.reverses.is_some() || entry.corrects.is_some(),
         }));

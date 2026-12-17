@@ -6,11 +6,12 @@
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, Boekjaar, Grant, JournalEntry, Kostenplaats, KostenplaatsId, NewEntry, NewLine, Role, User, VerenigingId,
+    Account, Boekjaar, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Length, NewEntry, NewLine, Role, User,
+    VerenigingId,
 };
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::time::civil::date;
+use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
@@ -90,6 +91,36 @@ async fn books(pen: &User, vereniging: VerenigingId) -> laravel::Result<Kostenpl
         .await
 }
 
+async fn post(pen: &User, vereniging: VerenigingId, on: Date, lines: Vec<(&str, Side, i64)>) -> laravel::Result<()> {
+    vereniging
+        .scope(async || {
+            let mut posted = Vec::with_capacity(lines.len());
+            for (number, side, cents) in lines {
+                posted.push(line(number, side, cents, None).await?);
+            }
+            JournalEntry::post(pen, "overview-test", NewEntry::new(on, "Factuur".to_owned(), posted)?).await?;
+            Ok(())
+        })
+        .await
+}
+
+async fn kascommissie(pen: &User, vereniging: VerenigingId) -> laravel::Result<User> {
+    vereniging
+        .scope(async || {
+            let user = member("kascommissie").await?;
+            Role::grant(
+                pen,
+                user.id,
+                Grant::Kascommissie {
+                    appointed_on: date(2026, 10, 1),
+                },
+            )
+            .await?;
+            Ok(user)
+        })
+        .await
+}
+
 async fn home(app: &Application, vereniging: VerenigingId, user: &User) -> TestResponse {
     let now = laravel::now().timestamp();
     app.get("/home")
@@ -119,7 +150,7 @@ async fn the_overview_shows_the_hand_computed_figures_of_the_boekjaar(app: Appli
     // Bank 100000 + 50000 - 12000 and kas 5000; contributie 55000 less lasten 12000.
     assert_eq!(
         shown["figures"],
-        json!({ "money": 143_000, "result": 43_000, "lasten": 12_000 })
+        json!({ "money": 143_000, "result": 43_000, "receivable": 0, "lasten": 12_000 })
     );
     assert_eq!(
         shown["commissies"],
@@ -186,12 +217,6 @@ async fn the_read_roles_read_without_actions_and_a_member_without_a_role_reads_n
             let mut readers = Vec::new();
             for (name, grant) in [
                 ("bestuurslid", Grant::Bestuur),
-                (
-                    "kascommissie",
-                    Grant::Kascommissie {
-                        appointed_on: date(2026, 10, 1),
-                    },
-                ),
                 ("aspirant", Grant::AspirantPenningmeester),
             ] {
                 let user = member(name).await?;
@@ -222,9 +247,148 @@ async fn another_vereniging_sees_none_of_the_figures(app: Application) -> larave
     let (b, other) = vereniging(&app, "B").await?;
 
     let shown = ledger(&home(&app, b, &other).await);
-    assert_eq!(shown["figures"], json!({ "money": 0, "result": 0, "lasten": 0 }));
+    assert_eq!(
+        shown["figures"],
+        json!({ "money": 0, "result": 0, "receivable": 0, "lasten": 0 })
+    );
     assert_eq!(shown["commissies"], json!([]));
     assert_eq!(shown["entries"], json!([]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn te_ontvangen_sums_the_open_debit_saldi_of_the_debiteuren_up_to_today(app: Application) -> laravel::Result<()> {
+    app.travel_to(date(2026, 12, 17).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    let (d, c) = (Side::Debit, Side::Credit);
+    // 1200 Debiteuren: 7000 invoiced.
+    post(&pen, a, date(2026, 10, 1), vec![("1200", d, 7_000), ("8200", c, 7_000)]).await?;
+    // 1210 Debiteuren leden: 3000 invoiced, 1000 paid, 2000 open.
+    post(&pen, a, date(2026, 10, 2), vec![("1210", d, 3_000), ("8000", c, 3_000)]).await?;
+    post(&pen, a, date(2026, 10, 3), vec![("1100", d, 1_000), ("1210", c, 1_000)]).await?;
+    // After today: not yet to receive.
+    post(&pen, a, date(2027, 3, 1), vec![("1200", d, 500), ("8200", c, 500)]).await?;
+
+    let shown = ledger(&home(&app, a, &pen).await);
+    assert_eq!(shown["figures"]["receivable"], json!(9_000));
+
+    // A member who paid 4000 more than invoiced is owed money, so 1210 counts for nothing.
+    post(&pen, a, date(2026, 10, 4), vec![("1100", d, 4_000), ("1210", c, 4_000)]).await?;
+    let shown = ledger(&home(&app, a, &pen).await);
+    assert_eq!(shown["figures"]["receivable"], json!(7_000));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_kascommissie_reads_the_saldibalans_beside_the_boekjaar_before_and_the_contributie(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    let second = a
+        .scope(async || Ok(Boekjaar::open_next(&pen, Length::TwelveMonths).await?.id))
+        .await?;
+    let (d, c) = (Side::Debit, Side::Credit);
+    post(
+        &pen,
+        a,
+        date(2027, 9, 10),
+        vec![("1100", d, 20_000), ("8000", c, 20_000)],
+    )
+    .await?;
+    let auditor = kascommissie(&pen, a).await?;
+    app.travel_to(date(2027, 10, 15).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+
+    let response = home(&app, a, &auditor).await;
+    let page = response.assert_ok().assert_inertia();
+    assert_eq!(
+        page.prop("ledger"),
+        Some(&Value::Null),
+        "no figures, no Te doen, no action"
+    );
+    let view = page.prop("kascommissie").cloned().unwrap_or(Value::Null);
+    assert_eq!(view["boekjaar"], json!("2027-2028"));
+    assert_eq!(view["previous"], json!("2026-2027"));
+    let bank = view["rows"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["number"] == "1100"))
+        .cloned()
+        .unwrap_or(Value::Null);
+    // 2026-2027 ends at 100000 + 50000 - 12000; 2027-2028 adds 20000.
+    assert_eq!(
+        (&bank["debit"], &bank["credit"], &bank["previous"]),
+        (&json!(158_000), &json!(0), &json!(138_000))
+    );
+    let food = view["rows"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["number"] == "4010"))
+        .cloned()
+        .unwrap_or(Value::Null);
+    assert_eq!(
+        (&food["debit"], &food["credit"], &food["previous"]),
+        (&json!(0), &json!(0), &json!(12_000)),
+        "a result account starts the boekjaar at zero and keeps last year's saldo beside it"
+    );
+    let contributie = a
+        .scope(async || {
+            Ok(Account::query()
+                .filter(Account::number.eq("8000"))
+                .first_or_fail()
+                .await?
+                .id)
+        })
+        .await?;
+    assert_eq!(
+        view["contributie"],
+        json!({ "cents": 20_000, "href": format!("/rapporten/grootboek/{contributie}?boekjaar={second}") })
+    );
+    let text = view.to_string();
+    for action in ["/boekingen/nieuw", "/boekingen/concepten", "canBook", "todo"] {
+        assert!(!text.contains(action), "the kascommissie gets no {action}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_kascommissie_gets_its_view(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    let auditor = kascommissie(&pen, a).await?;
+
+    let own = home(&app, a, &pen).await;
+    assert_eq!(
+        own.assert_ok().assert_inertia().prop("kascommissie"),
+        Some(&Value::Null)
+    );
+    let view = home(&app, a, &auditor).await;
+    let view = view
+        .assert_ok()
+        .assert_inertia()
+        .prop("kascommissie")
+        .cloned()
+        .unwrap_or(Value::Null);
+    assert_eq!(view["previous"], Value::Null, "the first boekjaar has none before it");
+    assert!(
+        view["rows"]
+            .as_array()
+            .is_some_and(|rows| rows.iter().all(|row| row["previous"].is_null()))
+    );
+
+    let (b, other) = vereniging(&app, "B").await?;
+    let auditor_b = kascommissie(&other, b).await?;
+    let view = home(&app, b, &auditor_b).await;
+    let view = view
+        .assert_ok()
+        .assert_inertia()
+        .prop("kascommissie")
+        .cloned()
+        .unwrap_or(Value::Null);
+    assert_eq!(view["rows"], json!([]), "nothing of vereniging A");
+    assert_eq!(view["contributie"]["cents"], json!(0));
 
     Ok(())
 }

@@ -4,6 +4,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
 
+import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
 import type { Shell } from '@/components/app-sidebar';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
@@ -19,14 +20,14 @@ import {
 } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/item';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
 interface Ledger {
     boekjaar: string;
     canBook: boolean;
-    figures: { money: number; result: number; lasten: number };
+    figures: { money: number; result: number; receivable: number; lasten: number };
     todo: { href: string; kind: keyof Messages['home']['todoKinds']; count: number }[];
     commissies: {
         id: number;
@@ -47,15 +48,38 @@ interface Ledger {
     }[];
 }
 
-/** The overview the server prepared: the books for whoever reads them, none for a member without a role. */
-export default function Home({ ledger }: { ledger: Ledger | null }) {
+interface Kascommissie {
+    boekjaar: string;
+    boekjaarId: number;
+    /** The label of the boekjaar before, when there is one. */
+    previous: string | null;
+    contributie: { cents: number; href: string } | null;
+    rows: {
+        id: number;
+        number: string;
+        name: string;
+        kind: AccountKind;
+        debit: number;
+        credit: number;
+        previous: number | null;
+    }[];
+}
+
+/**
+ * The overview the server prepared: the books for whoever reads them, the kascommissie's own
+ * read-only view, none for a member without a role.
+ */
+export default function Home({ ledger, kascommissie }: { ledger: Ledger | null; kascommissie: Kascommissie | null }) {
     const t = useMessages();
     const { shell } = usePage<{ shell: Shell }>().props;
+    const boekjaar = ledger?.boekjaar ?? kascommissie?.boekjaar;
 
     return (
-        <Page title={t.navigation.overzicht} action={ledger && <Badge variant="outline">{ledger.boekjaar}</Badge>}>
+        <Page title={t.navigation.overzicht} action={boekjaar && <Badge variant="outline">{boekjaar}</Badge>}>
             {ledger ? (
                 <Books ledger={ledger} />
+            ) : kascommissie ? (
+                <Audit view={kascommissie} />
             ) : (
                 <Card>
                     <CardHeader>
@@ -118,13 +142,14 @@ function Books({ ledger }: { ledger: Ledger }) {
 
     return (
         <>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <Figure label={t.home.money} value={money(figures.money)} href="/rapporten/grootboek" />
                 <Figure
                     label={t.home.result}
                     value={money(figures.result)}
                     href="/rapporten/staat-van-baten-en-lasten"
                 />
+                <Figure label={t.home.receivable} value={money(figures.receivable)} href="/rapporten/saldibalans" />
                 <Figure label={t.figures.lasten} value={money(figures.lasten)} href="/rapporten/kostenplaatsen" />
             </div>
             {commissies.length > 0 && (
@@ -244,6 +269,104 @@ function Books({ ledger }: { ledger: Ledger }) {
                     </CardContent>
                 </Card>
             </div>
+        </>
+    );
+}
+
+/** The kascommissie's view: the contributie and the saldibalans beside the boekjaar before, without any action. */
+function Audit({ view }: { view: Kascommissie }) {
+    const t = useMessages();
+    const { money } = useFormat();
+    const amount = (cents: number) => (cents ? money(cents) : '');
+
+    if (view.rows.length === 0) {
+        return (
+            <Empty className="border border-dashed">
+                <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                        <NotebookPenIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>{t.overview.emptyTitle}</EmptyTitle>
+                </EmptyHeader>
+            </Empty>
+        );
+    }
+
+    return (
+        <>
+            {view.contributie && (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <Figure
+                        label={t.home.contributie}
+                        value={money(view.contributie.cents)}
+                        href={view.contributie.href}
+                    />
+                </div>
+            )}
+            <Card>
+                <CardHeader>
+                    <CardTitle id="saldibalans">
+                        <h2>{t.navigation.saldibalans}</h2>
+                    </CardTitle>
+                    <CardAction>
+                        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/boekingen" />}>
+                            {t.home.allEntries}
+                        </Button>
+                    </CardAction>
+                </CardHeader>
+                <CardContent>
+                    <Table aria-labelledby="saldibalans">
+                        <TableCaption className="sr-only">
+                            {t.rapporten.caption(t.navigation.saldibalans, view.boekjaar)}
+                        </TableCaption>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead scope="col">{t.rapporten.account}</TableHead>
+                                <TableHead scope="col" className="hidden sm:table-cell">
+                                    {t.rapporten.kind}
+                                </TableHead>
+                                <TableHead scope="col" className="text-right">
+                                    {t.rapporten.debit}
+                                </TableHead>
+                                <TableHead scope="col" className="text-right">
+                                    {t.rapporten.credit}
+                                </TableHead>
+                                {view.previous && (
+                                    <TableHead scope="col" className="hidden text-right md:table-cell">
+                                        {view.previous}
+                                    </TableHead>
+                                )}
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {view.rows.map((row) => (
+                                <TableRow key={row.id}>
+                                    <TableHead
+                                        scope="row"
+                                        className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                    >
+                                        <AccountLink
+                                            number={row.number}
+                                            name={row.name}
+                                            href={`/rapporten/grootboek/${row.id}?boekjaar=${view.boekjaarId}`}
+                                        />
+                                    </TableHead>
+                                    <TableCell className="hidden sm:table-cell">
+                                        <KindBadge kind={row.kind} />
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">{amount(row.debit)}</TableCell>
+                                    <TableCell className="text-right tabular-nums">{amount(row.credit)}</TableCell>
+                                    {row.previous !== null && (
+                                        <TableCell className="hidden text-right text-muted-foreground tabular-nums md:table-cell">
+                                            {money(row.previous)}
+                                        </TableCell>
+                                    )}
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
         </>
     );
 }
