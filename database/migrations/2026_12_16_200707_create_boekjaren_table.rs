@@ -20,8 +20,38 @@ BEGIN
 END $$;
 CREATE TRIGGER final BEFORE UPDATE OR DELETE ON boekjaren FOR EACH ROW EXECUTE FUNCTION boekjaar_final();
 
+-- A closed boekjaar keeps the RGS code each account had when it closed; an open one follows the
+-- account, so a new code applies to open boekjaren only. Reopening lets it follow again.
+CREATE FUNCTION boekjaar_rgs_codes() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.state = 'open' THEN
+        INSERT INTO boekjaar_accounts (vereniging_id, boekjaar_id, account_id, rgs_version, rgs_code)
+        SELECT vereniging_id, NEW.id, id, rgs_version, rgs_code FROM accounts WHERE vereniging_id = NEW.vereniging_id;
+    ELSIF NEW.state = 'open' THEN
+        DELETE FROM boekjaar_accounts WHERE vereniging_id = NEW.vereniging_id AND boekjaar_id = NEW.id;
+    END IF;
+
+    RETURN NULL;
+END $$;
+CREATE TRIGGER rgs_codes AFTER UPDATE OF state ON boekjaren
+    FOR EACH ROW WHEN ((OLD.state = 'open') <> (NEW.state = 'open')) EXECUTE FUNCTION boekjaar_rgs_codes();
+
+CREATE FUNCTION boekjaar_account_closed() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'DELETE' AND EXISTS (SELECT FROM boekjaren
+        WHERE vereniging_id = OLD.vereniging_id AND id = OLD.boekjaar_id AND state = 'open') THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'the RGS code of account % in a closed boekjaar never changes', OLD.account_id
+        USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'boekjaar_accounts_closed';
+END $$;
+CREATE TRIGGER closed BEFORE UPDATE OR DELETE ON boekjaar_accounts
+    FOR EACH ROW EXECUTE FUNCTION boekjaar_account_closed();
+
 ALTER TABLE boekjaren ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+ALTER TABLE boekjaar_accounts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON boekjaren USING (vereniging_id = current_vereniging());
+CREATE POLICY vereniging ON boekjaar_accounts USING (vereniging_id = current_vereniging());
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -38,14 +68,20 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.date("follows").nullable();
             table.text("state").default("open");
             table.date("vastgesteld_on").nullable();
+            // The RGS version its accounts use.
+            table.text("rgs_version").default("3.9");
             table.unique(["vereniging_id", "id"]);
+            table.unique(["vereniging_id", "id", "rgs_version"]);
             table.unique(["vereniging_id", "ends_on"]);
             table.check("boekjaren_ends_on_check", db::raw!("ends_on >= starts_on"));
             // NOTE: ODB OB aangifte rules 1029331 and 1029337: a btw tijdvak starts on the 1st and
-            // ends on the last day of a month, so a boekjaar holds whole months (#146).
+            // ends on the last day of a month, so a boekjaar ends with a month and the next one
+            // starts on the 1st. BW 2:10a lets the first one start on the founding day; it is not
+            // twelve months, so its tijdvakken are calendar ones (Uitvoeringsregeling AWR 1994
+            // art. 25 lid 1) (#276).
             table.check(
                 "boekjaren_whole_months_check",
-                db::raw!("extract(day FROM starts_on) = 1 AND extract(day FROM ends_on + 1) = 1"),
+                db::raw!("(follows IS NULL OR extract(day FROM starts_on) = 1) AND extract(day FROM ends_on + 1) = 1"),
             );
             table.check("boekjaren_follows_check", db::raw!("follows = starts_on - 1"));
             table.check(
@@ -71,6 +107,30 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table
                 .foreign(["vereniging_id", "follows"])
                 .references("boekjaren", ["vereniging_id", "ends_on"]);
+        })
+        .await?;
+    tx.schema()
+        .create("boekjaar_accounts", |table| {
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.foreign_id("boekjaar_id");
+            table.foreign_id("account_id");
+            table.text("rgs_version");
+            table.text("rgs_code");
+            table.boolean("rgs_bookable").default(true);
+            table.primary(["boekjaar_id", "account_id"]);
+            table
+                .foreign(["vereniging_id", "boekjaar_id", "rgs_version"])
+                .references("boekjaren", ["vereniging_id", "id", "rgs_version"]);
+            table
+                .foreign(["vereniging_id", "account_id"])
+                .references("accounts", ["vereniging_id", "id"]);
+            table
+                .foreign(["rgs_version", "rgs_code", "rgs_bookable"])
+                .references("rgs_codes", ["version", "code", "bookable"]);
+            table.check("boekjaar_accounts_rgs_bookable_check", db::raw!("rgs_bookable"));
         })
         .await?;
     tx.query(RULES).unprepared().await?;

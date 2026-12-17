@@ -46,6 +46,10 @@ pub struct Boekjaar {
     pub state: BoekjaarState,
     /// The date of the ALV that adopted the jaarstukken.
     pub vastgesteld_on: Option<Date>,
+    /// The RGS version its accounts use; a closed boekjaar keeps each account's code in
+    /// `boekjaar_accounts`.
+    #[default]
+    pub rgs_version: String,
 }
 
 /// How long a new boekjaar lasts.
@@ -210,13 +214,15 @@ pub struct Aangifteschema {
 
 impl Aangifteschema {
     // NOTE: Uitvoeringsregeling AWR 1994 art. 25 lid 1 and 2: calendar quarters, or
-    // boekjaarkwartalen for a boekjaar of twelve months that is not the calendar year.
+    // boekjaarkwartalen for a boekjaar of twelve months that is not the calendar year. The first
+    // tijdvak is the one that holds the first day of the boekjaar (#276).
     async fn open_default(boekjaar: BoekjaarId) -> laravel::Result<()> {
         db::query!(
             "INSERT INTO aangifteschema (ingangsdatum, periode, eerste_maand)
-             SELECT starts_on, 'kwartaal',
-                    CASE WHEN ends_on + 1 = starts_on + interval '12 months' THEN extract(month FROM starts_on) ELSE 1 END
-             FROM boekjaren WHERE vereniging_id = current_vereniging() AND id = {boekjaar}"
+             SELECT CASE WHEN twelve THEN starts_on ELSE date_trunc('quarter', starts_on)::date END, 'kwartaal',
+                    CASE WHEN twelve THEN extract(month FROM starts_on) ELSE 1 END
+             FROM (SELECT starts_on, ends_on + 1 = starts_on + interval '12 months' AS twelve
+                   FROM boekjaren WHERE vereniging_id = current_vereniging() AND id = {boekjaar}) b"
         )
         .statement()
         .await
@@ -338,7 +344,7 @@ impl ReopenedNotice {
                     .await?;
                 let reason = encryption::decrypt(vereniging, &reason_record(boekjaar.id), &self.reason).await?;
                 let reason = String::from_utf8(reason).map_err(|_| KeyError::Undecryptable)?;
-                let bestuur = Role::query()
+                let bestuur = Role::current()
                     .filter(Role::vereniging_id.eq(vereniging))
                     .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
                     .select_column(Role::user_id);

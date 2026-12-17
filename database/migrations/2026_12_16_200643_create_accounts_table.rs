@@ -3,6 +3,46 @@
 
 use laravel::db::{self, Transaction};
 
+// NOTE: BW 2:10 lid 1 and AWR art. 52 lid 1: postings stay readable on their account, so an
+// account with postings is never deleted, keeps its balans or result side, and is disabled only
+// when no open boekjaar shows a balance on it; a merge is a transfer entry.
+// A balans account carries its balance into the next boekjaar; a result account starts at zero.
+const RULES: &str = "
+CREATE FUNCTION account_postings_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    posted boolean := EXISTS (SELECT FROM journal_lines WHERE vereniging_id = OLD.vereniging_id AND account_id = OLD.id);
+BEGIN
+    IF TG_OP = 'DELETE' AND posted THEN
+        RAISE EXCEPTION 'account % has postings and is never deleted; disable it instead', OLD.number
+            USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'accounts_postings_kept';
+    ELSIF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    IF posted AND left(NEW.rgs_code, 1) <> left(OLD.rgs_code, 1) THEN
+        RAISE EXCEPTION 'account % has postings and stays on the % side', OLD.number, left(OLD.rgs_code, 1)
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'accounts_side_kept';
+    END IF;
+    IF posted AND OLD.enabled AND NOT NEW.enabled AND EXISTS (
+        SELECT FROM boekjaren b
+         WHERE b.vereniging_id = OLD.vereniging_id AND b.state = 'open'
+           AND (SELECT coalesce(sum(l.amount), 0)
+                  FROM journal_lines l
+                  JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+                 WHERE l.vereniging_id = OLD.vereniging_id AND l.account_id = OLD.id AND e.booked_on <= b.ends_on
+                   AND (OLD.rgs_code LIKE 'B%' OR e.booked_on >= b.starts_on)) <> 0) THEN
+        RAISE EXCEPTION 'account % has a balance in an open boekjaar; transfer it with an entry first', OLD.number
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'accounts_disabled_balance';
+    END IF;
+
+    RETURN NEW;
+END $$;
+CREATE TRIGGER postings_kept BEFORE UPDATE OR DELETE ON accounts
+    FOR EACH ROW EXECUTE FUNCTION account_postings_kept();
+
+ALTER TABLE accounts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON accounts USING (vereniging_id = current_vereniging());
+";
+
 // An account number has the vereniging's length, checked at commit so the penningmeester can
 // renumber every account and change the length in one transaction. A disabled account keeps its
 // number. A kostenplaats may have its own kas or bank account, still the vereniging's.
@@ -59,12 +99,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             );
         })
         .await?;
-    tx.query(
-        "ALTER TABLE accounts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
-         CREATE POLICY vereniging ON accounts USING (vereniging_id = current_vereniging());",
-    )
-    .unprepared()
-    .await?;
+    tx.query(RULES).unprepared().await?;
 
     Ok(())
 }

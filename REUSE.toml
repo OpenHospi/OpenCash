@@ -200,6 +200,12 @@ precedence = "override"
 SPDX-FileCopyrightText = "Staat der Nederlanden (no copyright: Auteurswet article 11)"
 SPDX-License-Identifier = "LicenseRef-NL-Auteurswet-Article-11"
 
+[[annotations]]
+path = "docs/specs/openbao-docs/**"
+precedence = "override"
+SPDX-FileCopyrightText = "HashiCorp, Inc. and the OpenBao contributors"
+SPDX-License-Identifier = "MPL-2.0"
+
 # The PROVENANCE.md files again, after the tree globs above that also match
 # them: the last matching table wins.
 [[annotations]]
@@ -211,6 +217,7 @@ path = [
   "docs/specs/eur-lex/PROVENANCE.md",
   "docs/specs/belastingdienst/PROVENANCE.md",
   "docs/specs/wetten-overheid/PROVENANCE.md",
+  "docs/specs/openbao-docs/PROVENANCE.md",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "OpenHospi"

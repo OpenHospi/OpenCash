@@ -13,8 +13,8 @@ here: change its `BWB ...` row in docs/VERSIONS.md and re-run the script.
   docs/VERSIONS.md; every file was also checked against the sha512 the
   publisher's `manifest.xml` records for that toestand
 - Fetched: 2026-12-16
-- Files: 30
-- Tree digest: `470c06745ddfc96c8a6a2c4f6ccd86be00a87164b66c4187f487f210129050f6`
+- Files: 31
+- Tree digest: `1c28aa0fef106baed322abfbd83ad7c1479b0ab1d568e9d53197a2db114170ad`
 - Licence: none is needed. Auteurswet art. 11 (BWBR0001886, vendored
   here), read on 2026-12-14: "Er bestaat geen auteursrecht op wetten,
   besluiten en verordeningen, door de openbare macht uitgevaardigd, noch op
@@ -83,6 +83,8 @@ here: change its `BWB ...` row in docs/VERSIONS.md and re-run the script.
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002471/2025-01-01_1/xml/BWBR0002471_2025-01-01_1.xml>
 - Wet op de loonbelasting 1964, BWBR0002471: `BWBR0002471_2026-01-01_2.xml` sha256 `e4dce1dbf54da22b2268fb57dd18bd77e901529aae0b6e5b67b8b903420b3b86` (902135 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002471/2026-01-01_2/xml/BWBR0002471_2026-01-01_2.xml>
+- Wet op de loonbelasting 1964, BWBR0002471: `BWBR0002471_2026-02-21_1.xml` sha256 `516964643282c05b3eeb9d242dc32f3aff26744d59cb0e1aed4a51e0a83d9671` (899533 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
+  <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002471/2026-02-21_1/xml/BWBR0002471_2026-02-21_1.xml>
 - Uitvoeringsbesluit loonbelasting 1965, BWBR0002489: `BWBR0002489_2026-01-01_0.xml` sha256 `1eddf91ebce1994d566d9683df67fffe8f2c6050d6dd879c9ba94f0458a60635` (297134 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002489/2026-01-01_0/xml/BWBR0002489_2026-01-01_0.xml>
 - Uitvoeringsbesluit inkomstenbelasting 2001, BWBR0012066: `BWBR0012066_2026-01-01_0.xml` sha256 `74e933ee7f096786e6563eed90f59f0542805fa18347c6edc2dbca4ddac73536` (378212 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)

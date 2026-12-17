@@ -7,8 +7,8 @@ use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    home, invitations, language, passkey_sign_in, passkeys, recovery_codes, sessions, sign_in, vereniging_sign_in,
-    welcome,
+    account_passkeys, booking_rights, home, invitations, language, passkey_sign_in, passkeys, penningmeester_proposals,
+    penningmeesters, recovery_codes, roles, sessions, sign_in, users, vereniging_sign_in, welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -33,8 +33,24 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(|route| {
         route.get("/home", home::show);
         route.get("/recovery-codes", recovery_codes::show);
+        route.get("/account/passkeys", account_passkeys::index);
+        route
+            .post("/account/passkeys", account_passkeys::store)
+            .middleware(throttle_sign_in);
+        route
+            .delete("/account/passkeys/{passkey}", account_passkeys::destroy)
+            .middleware(throttle_sign_in);
         route.delete("/sign-in", sign_in::destroy);
         route.delete("/sessions", sessions::destroy);
+        route.get("/settings/users", users::index);
+        route.put("/settings/users/{user}/role", roles::update);
+        route.delete("/settings/users/{user}/role", roles::destroy);
+        route.put("/settings/users/{user}/booking-right", booking_rights::update);
+        route.post(
+            "/settings/users/{user}/penningmeester-proposal",
+            penningmeester_proposals::store,
+        );
+        route.post("/settings/users/{user}/penningmeester", penningmeesters::store);
     });
 
     route.fallback(async || laravel::abort(404));
