@@ -173,7 +173,8 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('link', { name: 'Btw en vpb' }).click();
     await page.getByRole('button', { name: 'Ingangsdatum' }).click();
-    await page.getByRole('grid').getByRole('button').first().click();
+    // Today lies in the test vereniging's first boekjaar, so the status holds for today's booking.
+    await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
     await page.getByRole('button', { name: 'Status vastleggen' }).click();
     await expect(page.getByRole('cell', { name: 'Btw-plichtig' })).toBeVisible();
