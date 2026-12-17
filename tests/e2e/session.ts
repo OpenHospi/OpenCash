@@ -154,3 +154,35 @@ export async function signInAsPenningmeester(page: Page, testInfo: TestInfo) {
     await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 }
+
+/**
+ * Runs the queued jobs until the log mailer wrote a recovery code e-mailed after `since` (an offset
+ * in the shared mail log), and returns that code. Another journey's run may take the job, so each
+ * try reads the shared file again.
+ */
+export async function queuedRecoveryCode(since: number) {
+    const binary = process.env.OPENCASH_BIN;
+    if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
+    for (let attempt = 0; attempt < 20; attempt++) {
+        const run = spawnSync(binary, ['queue:work', '--stop-when-empty'], {
+            encoding: 'utf8',
+            env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr', NO_COLOR: '1' },
+        });
+        expect(run.status, run.stderr).toBe(0);
+        appendFileSync(mailLog, run.stderr);
+        const logged = readFileSync(mailLog, 'utf8').slice(since);
+        const code = /herstelcode voor OpenCash[\s\S]*?(?<!\d)(\d{6})(?!\d)/.exec(logged)?.[1];
+        if (code) return code;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error('no recovery code was e-mailed');
+}
+
+/** Returns where the shared mail log ends now, so a later read sees only what came after. */
+export function mailLogEnd() {
+    try {
+        return readFileSync(mailLog, 'utf8').length;
+    } catch {
+        return 0;
+    }
+}
