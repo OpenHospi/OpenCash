@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 pub mod account_passkeys;
+pub mod account_recovery;
+pub mod account_recovery_code;
+pub mod account_recovery_passkey;
 pub mod bank_accounts;
 pub mod bank_line_bookings;
 pub mod bank_statements;
@@ -14,6 +17,7 @@ pub mod budget_warning;
 pub mod buffer_floor;
 pub mod concepts;
 pub mod corrections;
+pub mod csp_reports;
 pub mod current_session;
 pub mod document_details;
 pub mod document_files;

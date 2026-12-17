@@ -8,12 +8,13 @@ use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passkeys, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights,
-    btw_statuses, budget_warning, buffer_floor, concepts, corrections, current_session, document_details,
-    document_files, document_pages, documents, entry_documents, exports, fiscal_status, home, invitations,
-    journal_entries, kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys,
-    penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in, site,
-    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey, bank_accounts,
+    bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights, btw_statuses, budget_warning,
+    buffer_floor, concepts, corrections, current_session, document_details, document_files, document_pages, documents,
+    entry_documents, exports, fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen,
+    language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
+    reports, roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
+    user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -48,6 +49,18 @@ pub fn routes(route: &mut Router) {
             .post("/sign-in/passkey", passkey_sign_in::store)
             .middleware(throttle_sign_in);
         route.get("/v/{slug}", vereniging_sign_in::show);
+        route.get("/v/{slug}/recovery", account_recovery::show);
+        route
+            .post("/v/{slug}/recovery", account_recovery::store)
+            .middleware(throttle_sign_in);
+        route.get("/v/{slug}/recovery/code", account_recovery_code::show);
+        route
+            .post("/v/{slug}/recovery/code", account_recovery_code::store)
+            .middleware(throttle_sign_in);
+        route.get("/v/{slug}/recovery/passkey", account_recovery_passkey::show);
+        route
+            .post("/v/{slug}/recovery/passkey", account_recovery_passkey::store)
+            .middleware(throttle_sign_in);
         route.post("/passkeys", passkeys::store).middleware(throttle_sign_in);
     });
 

@@ -32,6 +32,7 @@ mod mail;
 mod mailables;
 mod overview;
 mod passkeys;
+mod recovery;
 mod reports;
 mod rgs_mutatie;
 mod roles;
