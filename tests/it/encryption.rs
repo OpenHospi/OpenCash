@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 use std::io::Write;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use app::config::services::OpenBao;
 use app::encryption::{self, KeyError};
@@ -11,7 +11,9 @@ use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::{db, mail};
 use serde_json::{Value, json};
+use tracing::Dispatch;
 use tracing::instrument::WithSubscriber;
+use tracing::subscriber::NoSubscriber;
 
 const PEN: &str = "Pien Penvoerder";
 
@@ -247,6 +249,11 @@ async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::R
     // NOTE: the log mailer writes each whole message to the log by design, so the invitation
     // goes to the fake; this test covers what OpenCash itself logs.
     let _mail = mail::fake();
+    // NOTE: tracing-core 0.1.37 callsite.rs, `Dispatchers::rebuilder`: while one dispatcher is
+    // registered, a log line another test reaches first is switched off for every thread; with a
+    // second one registered, each line asks every dispatcher, this test's included.
+    static SECOND: LazyLock<Dispatch> = LazyLock::new(|| Dispatch::new(NoSubscriber::default()));
+    LazyLock::force(&SECOND);
     let log = Log::default();
     let writer = log.clone();
     let subscriber = tracing_subscriber::fmt()
@@ -255,10 +262,8 @@ async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::R
         .finish();
     let dispatch = tracing::Dispatch::new(subscriber);
     let _default = tracing::dispatcher::set_default(&dispatch);
-    // The run carries the subscriber on whichever thread polls it.
+    // The run carries the subscriber on whichever thread polls it, so other tests' lines stay out.
     let data_key = async {
-        // Another test may have cached a callsite as wanted by no subscriber.
-        tracing::callsite::rebuild_interest_cache();
         let (a, pen) = vereniging(&app, "A", "secret.person@example.test").await?;
         let wrapped = a
             .scope(async || db::query!("SELECT wrapped FROM data_keys").scalar::<String>().await)
