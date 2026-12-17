@@ -16,6 +16,7 @@ mod fiscal_status;
 mod invitation;
 mod issuer;
 mod journal_entry;
+mod known_device;
 mod kostenplaats;
 mod passkey;
 pub mod report;
@@ -46,6 +47,7 @@ pub use invitation::{
 };
 pub use issuer::{Connection, Issuer, IssuerError, IssuerKind, IssuerPolicy};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
+pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{Check, Passkey, PasskeyError, Recovered, Recovery, RecoveryCodeMail, backed_up};

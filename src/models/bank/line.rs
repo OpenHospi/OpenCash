@@ -291,6 +291,7 @@ impl BankLine {
                     credit: None,
                     btw: form.btw,
                     btw_cents: form.btw_cents,
+                    rubriek: None,
                 }],
                 concept: None,
                 reason: form.reason,
@@ -321,6 +322,7 @@ impl BankLine {
                         credit: debit,
                         btw: None,
                         btw_cents: None,
+                        rubriek: None,
                     },
                     BookingLine {
                         account: bank.account_id,
@@ -331,6 +333,7 @@ impl BankLine {
                         credit,
                         btw: None,
                         btw_cents: None,
+                        rubriek: None,
                     },
                 ],
                 concept: None,

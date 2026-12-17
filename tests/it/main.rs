@@ -27,6 +27,7 @@ mod invitations;
 mod issuer_sign_in;
 mod journal;
 mod key_rotation;
+mod known_devices;
 mod kostenplaatsen;
 mod language;
 mod log;

@@ -40,6 +40,8 @@ interface DraftLine {
     btw_cents?: number | null;
     debit: number | null;
     credit: number | null;
+    /** The rubriek of the aangifte a memoriaal line counts in, kept from the line it corrects. */
+    rubriek?: string | null;
 }
 
 /** The form a concept saved, as the server decrypted it. */
@@ -719,6 +721,7 @@ interface Row {
     subkostenplaats?: string;
     debit: number;
     credit: number;
+    rubriek?: string;
 }
 
 function Memoriaal({
@@ -752,6 +755,7 @@ function Memoriaal({
                       subkostenplaats: field(line.subkostenplaats),
                       debit: line.debit ?? 0,
                       credit: line.credit ?? 0,
+                      rubriek: line.rubriek ?? undefined,
                   };
               })
             : [empty(0), empty(1)],
@@ -881,7 +885,8 @@ function Memoriaal({
                                 error={
                                     error(path('debit')) ??
                                     error(path('kostenplaats')) ??
-                                    error(path('subkostenplaats'))
+                                    error(path('subkostenplaats')) ??
+                                    error(path('rubriek'))
                                 }
                                 onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
                             />
@@ -895,6 +900,9 @@ function Memoriaal({
                                 error={error(path('credit'))}
                                 onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
                             />
+                            {row.rubriek && (
+                                <input type="hidden" name={`lines[${index}][rubriek]`} value={row.rubriek} />
+                            )}
                         </LineRow>
                     );
                 })}

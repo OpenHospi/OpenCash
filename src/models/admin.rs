@@ -16,7 +16,7 @@ pub enum AdminRole {
     /// Reads the review queue and the metadata of each vereniging.
     Support,
     /// Reads what support reads, and takes the decisions of the stichting's bestuur: suspending a
-    /// vereniging and starting its deletion.
+    /// vereniging, lifting its suspension and starting its deletion.
     Bestuur,
 }
 
@@ -59,6 +59,9 @@ pub enum AdminAction {
     VerenigingViewed,
     /// The bestuur suspended a vereniging; the database sets its status in the same transaction.
     VerenigingSuspended,
+    /// The bestuur lifted a suspension, with a reason; the database returns the vereniging to the
+    /// status it had before the suspension in the same transaction.
+    SuspensionLifted,
     /// The bestuur started the deletion of a vereniging, after checking that no preservation order
     /// runs (`docs/ARCHITECTURE.md` 4.11 and 4.14).
     DeletionStarted,
@@ -76,6 +79,8 @@ pub struct AdminAuditRecord {
     pub role: AdminRole,
     pub action: AdminAction,
     pub vereniging_id: Option<VerenigingId>,
+    /// Why the bestuur lifted a suspension; no other action carries one.
+    pub reason: Option<String>,
 }
 
 impl AdminAuditRecord {

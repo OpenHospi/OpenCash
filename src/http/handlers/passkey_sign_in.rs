@@ -12,7 +12,7 @@ use webauthn_rs::prelude::{DiscoverableAuthentication, PublicKeyCredential, Requ
 
 use crate::http::handlers::home;
 use crate::http::middleware::SignedIn;
-use crate::models::{Passkey, User, Vereniging, VerenigingId};
+use crate::models::{DEVICE_COOKIE, KnownDevice, Notice, Passkey, User, Vereniging, VerenigingId};
 
 const CEREMONY: &str = "passkey_sign_in";
 
@@ -75,8 +75,9 @@ pub async fn store(
         Ok(user) => {
             auth.login(&user).await?;
             SignedIn::start(&session, user.vereniging_id);
+            let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Send).await?;
 
-            Ok(Redirect::intended(home::show, ()))
+            Ok(Redirect::intended(home::show, ()).with_cookie(device))
         }
         Err(error) if error.status() == 422 => {
             // NOTE: ASVS 5.0 16.3.1: a failed sign-in is logged, with ids only.
