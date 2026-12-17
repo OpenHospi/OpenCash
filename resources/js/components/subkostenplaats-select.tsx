@@ -17,6 +17,8 @@ interface Props {
     labelledBy?: string;
     /** Opens the form for a new subkostenplaats under the line's kostenplaats. */
     onNew?: () => void;
+    /** Hears the chosen subkostenplaats, or an empty string when it is cleared. */
+    onValue?: (value: string) => void;
 }
 
 /**

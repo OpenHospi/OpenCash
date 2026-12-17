@@ -7,11 +7,12 @@ use laravel::http::middleware::{LimitUploads, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passkeys, beginbalans, begrotingen, booking_rights, btw_statuses, budget_warning, concepts, corrections,
-    document_files, document_pages, documents, entry_documents, fiscal_status, home, invitations, journal_entries,
-    kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
-    penningmeesters, recovery_codes, reports, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer,
-    user_invitations, users, vereniging_sign_in, welcome,
+    account_passkeys, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights,
+    btw_statuses, budget_warning, concepts, corrections, document_files, document_pages, documents, entry_documents,
+    fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language, other_sessions,
+    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions,
+    sign_in, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -61,6 +62,9 @@ pub fn routes(route: &mut Router) {
         route.get("/documenten/{document}/bestand", document_files::show);
         route.get("/documenten/{document}/pagina/{page}", document_pages::show);
         route.post("/boekingen/{entry}/correctie", corrections::store);
+        route.get("/te-verwerken", te_verwerken::index);
+        route.post("/te-verwerken", bank_statements::store);
+        route.post("/te-verwerken/{line}/boeking", bank_line_bookings::store);
         route.get("/recovery-codes", recovery_codes::show);
         route.get("/account/passkeys", account_passkeys::index);
         route
@@ -110,6 +114,8 @@ pub fn routes(route: &mut Router) {
         route.post("/begrotingen", begrotingen::store);
         route.put("/begrotingen/{begroting}", begrotingen::update);
         route.put("/begrotingen/{begroting}/vaststelling", begrotingen::adopt);
+        route.get("/settings/bankrekeningen", bank_accounts::index);
+        route.post("/settings/bankrekeningen", bank_accounts::store);
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);
         route.post("/settings/btw/status", btw_statuses::store);

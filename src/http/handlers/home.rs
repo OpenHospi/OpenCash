@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
-    Begroting, Boekjaar, BoekjaarId, Boekjaren, BudgetWarning, BudgetWarnings, Concept, Document, JournalEntry,
-    JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging, today,
+    BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BudgetWarning, BudgetWarnings, Concept, Document,
+    JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -115,6 +115,12 @@ async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
     let can_book = user.can(LedgerPolicy::book, ()).await?;
     let mut todo = Vec::new();
     if can_book {
+        if user.can(LedgerPolicy::configure, ()).await? {
+            let lines = BankLine::count_waiting(vereniging).await?;
+            if lines > 0 {
+                todo.push(json!({ "href": "/te-verwerken", "kind": "bankLines", "count": lines }));
+            }
+        }
         let documenten = Document::unlinked(vereniging).await?;
         if documenten > 0 {
             todo.push(json!({ "href": "/documenten", "kind": "documenten", "count": documenten }));
@@ -240,11 +246,21 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     let person = user.person().await?;
     let mut items = vec![json!({ "href": "/home", "page": "overzicht" })];
     if user.can(LedgerPolicy::view, ()).await? {
-        let mut boekingen = json!({ "href": "/boekingen", "page": "boekingen" });
+        let mut children = Vec::new();
+        // Te verwerken is the penningmeester's list, which the aspirant-penningmeester reads too.
+        let kind = user.role().await?.map(|role| role.kind);
+        if matches!(kind, Some(RoleKind::Penningmeester | RoleKind::AspirantPenningmeester)) {
+            let count = BankLine::count_waiting(user.vereniging_id).await?;
+            children.push(json!({ "href": "/te-verwerken", "page": "teVerwerken", "count": count }));
+        }
         // Concepten are the own drafts of whoever books.
         if user.can(LedgerPolicy::book, ()).await? {
             let count = Concept::count_of(user).await?;
-            boekingen["children"] = json!([{ "href": "/boekingen/concepten", "page": "concepten", "count": count }]);
+            children.push(json!({ "href": "/boekingen/concepten", "page": "concepten", "count": count }));
+        }
+        let mut boekingen = json!({ "href": "/boekingen", "page": "boekingen" });
+        if !children.is_empty() {
+            boekingen["children"] = json!(children);
         }
         items.push(boekingen);
         let mut documenten = json!({ "href": "/documenten", "page": "documenten" });
