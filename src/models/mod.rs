@@ -48,8 +48,8 @@ pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, Un
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
-    Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, Recovered, Recovery, RecoveryCodeMail, backed_up,
-    device_bound,
+    Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
+    RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};

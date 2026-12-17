@@ -226,6 +226,7 @@ const nl = {
         other: 'Deze pagina kan niet worden getoond.',
     },
     validation: {
+        liftReason: 'Geef een reden voor het opheffen van de schorsing.',
         preservationOrder: 'Bevestig dat er geen bewaarbevel loopt.',
         boekjaarClosed: 'Deze datum valt niet in een open boekjaar.',
         date: 'Vul een geldige datum in.',
@@ -292,6 +293,8 @@ const nl = {
         hardwareKey:
             'Je vereniging vraagt een hardwaresleutel of een andere passkey zonder back-up. Gebruik daar een van.',
         lastPenningmeester: 'De vereniging houdt altijd minstens één penningmeester.',
+        ownReset: 'Je eigen passkeys reset je niet; gebruik een herstelcode.',
+        noPasskey: 'Diegene heeft nog geen passkey; stuur de uitnodiging opnieuw.',
         appointedOn: 'Vul de datum van de ALV in, alleen bij de kascommissie.',
         kind: 'Kies bestuur, kascommissie of aspirant-penningmeester.',
         inviteKind: 'Kies bestuur, kascommissie, aspirant-penningmeester of geen rol.',
@@ -796,6 +799,8 @@ const nl = {
         statuses: { pending: 'In afwachting', active: 'Actief', rejected: 'Afgewezen', suspended: 'Geschorst' },
         suspend: 'Schorsen',
         suspendTitle: (name: string) => `${name} schorsen?`,
+        lift: 'Schorsing opheffen',
+        liftTitle: (name: string) => `Schorsing van ${name} opheffen?`,
         deletion: 'Verwijderen starten',
         deletionTitle: (name: string) => `Verwijderen van ${name} starten?`,
         deletionStarted: (date: string) => `Verwijderen gestart op ${date}.`,
@@ -1171,6 +1176,15 @@ const nl = {
         confirm: 'Bevestigen als penningmeester',
         proposed: 'Voorgedragen als penningmeester',
         invited: 'Uitgenodigd',
+        reset: 'Passkeys resetten',
+        resetTitle: (name: string) => `Passkeys van ${name} resetten?`,
+        resetLine:
+            'Alle passkeys en herstelcodes vervallen en alle sessies eindigen. Diegene krijgt een nieuwe uitnodiging en houdt de rol.',
+        proposeReset: 'Reset van passkeys voorstellen',
+        proposeResetLine:
+            'Een tweede bestuurslid bevestigt de reset. Daarna vervallen alle passkeys en herstelcodes, eindigen alle sessies en volgt een nieuwe uitnodiging.',
+        confirmReset: 'Reset van passkeys bevestigen',
+        resetProposed: 'Reset voorgesteld',
         resend: 'Uitnodiging opnieuw sturen',
     },
     rekeningschema: {

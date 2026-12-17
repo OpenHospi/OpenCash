@@ -9,9 +9,11 @@ mod hardware_key;
 mod management;
 pub mod notice;
 mod recovery;
+mod reset;
 
 pub use hardware_key::{HardwareKeyMail, HardwareKeyNotice, device_bound};
 pub use recovery::{Check, Recovered, Recovery, RecoveryCodeMail};
+pub use reset::{PasskeyReset, ResetError};
 
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::container::singleton;

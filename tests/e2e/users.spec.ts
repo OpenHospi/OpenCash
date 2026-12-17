@@ -130,6 +130,69 @@ test('a member with a passkey accepts a role by signing in afresh through the in
     expect(again?.status()).toBe(410);
 });
 
+test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a new one through a new invitation', async ({
+    page,
+    browser,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    const { slug, link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await page.goto('/settings/users');
+
+    const since = mailLogEnd();
+    await page.getByRole('button', { name: 'Uitnodigen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
+    await dialog.getByLabel('Naam').fill('Noor Lid');
+    await dialog.getByLabel('E-mailadres').fill('noor@example.test');
+    await dialog.getByRole('combobox', { name: 'Rol' }).click();
+    await page.getByRole('option', { name: 'Bestuur' }).click();
+    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+    await expect(dialog).toBeHidden();
+    const first = await queuedInvitation(slug, since);
+
+    const enrol = async (invitation: string) => {
+        const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
+        await authenticator(noor, { transport: 'internal' });
+        await noor.goto(invitation);
+        await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
+        await noor.getByRole('button', { name: 'Downloaden' }).click();
+        await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+        await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
+        return noor;
+    };
+    const lost = await enrol(first);
+
+    // Noor lost the device; the penningmeester resets her passkeys.
+    await page.reload();
+    const row = page.getByRole('row', { name: /Noor Lid/ });
+    await row.getByRole('button', { name: 'Acties voor Noor Lid' }).click();
+    await page.getByRole('menuitem', { name: 'Passkeys resetten' }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Passkeys van Noor Lid resetten?' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'passkeys-resetten');
+    const again = mailLogEnd();
+    await page.getByRole('button', { name: 'Passkeys resetten' }).click();
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+    await expect(row.getByText('Uitgenodigd').filter({ visible: true })).toBeVisible();
+    await expect(row.getByText('Bestuur').filter({ visible: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // The old session ends at once.
+    await lost.reload();
+    await expect(lost).toHaveURL(/\/sign-in/);
+
+    // The new invitation enrols a new passkey on a new device, and Noor keeps her role.
+    await enrol(await queuedInvitation(slug, again));
+    await page.reload();
+    await expect(row.getByText('Bestuur').filter({ visible: true })).toBeVisible();
+    await expect(row.getByText('Uitgenodigd')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+});
+
 test('the penningmeester requires a hardware security key for every role', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     await signInAsPenningmeester(page, testInfo);
