@@ -100,7 +100,7 @@ impl Vereniging {
         })
         .await?;
         Boekjaar::open_first(boekjaar_start, length).await?;
-        Account::create_default().await?;
+        Account::create_default(id).await?;
         Kostenplaats::add_standard(id).await?;
         AuditRecord::write(None, AuditAction::RoleGranted, role.id, Some(source)).await?;
 

@@ -57,8 +57,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table
                 .small_integer("number_length")
                 .default(db::raw!("current_account_number_length()"));
-            table.text("name");
-            table.text("name_en");
+            // Both encrypted under the vereniging's key, as records `accounts/<id>/name` and
+            // `accounts/<id>/name_en`.
+            table.binary("name");
+            table.binary("name_en");
             table.text("rgs_version").default("3.9");
             table.text("rgs_code");
             table.boolean("rgs_bookable").default(true);

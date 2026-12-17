@@ -1,0 +1,1 @@
+- Account names and their English translation are encrypted under the vereniging's own key, like the names of kostenplaatsen. Rebuild your local database with `migrate:fresh`.

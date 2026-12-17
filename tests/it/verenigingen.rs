@@ -519,7 +519,7 @@ pub(crate) async fn two_verenigingen() -> laravel::Result<()> {
             })
             .await?;
             Boekjaar::open_first(date(2026, 9, 1), Length::TwelveMonths).await?;
-            Account::create_default().await?;
+            Account::create_default(serde_json::from_str(&id).expect("an id")).await?;
             Kostenplaats::add_standard(serde_json::from_str(&id).expect("an id")).await
         })
         .await?;

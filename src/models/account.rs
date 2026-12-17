@@ -9,6 +9,7 @@ use laravel::time::civil::Date;
 use laravel::validation::Sometimes;
 use serde::{Deserialize, Serialize};
 
+use crate::encryption::{self, KeyError};
 use crate::models::{AuditAction, AuditRecord, KostenplaatsId, LedgerPolicy, User, Vereniging, VerenigingId};
 
 super::id! {
@@ -85,8 +86,8 @@ pub struct Bookable {
 struct BookableRow {
     id: AccountId,
     number: String,
-    name: String,
-    name_en: String,
+    name: Vec<u8>,
+    name_en: Vec<u8>,
     kostenplaats_id: Option<KostenplaatsId>,
     rgs_code: String,
     debit_credit: Option<String>,
@@ -102,8 +103,10 @@ pub struct Account {
     pub vereniging_id: VerenigingId,
     /// Digits only, as long as the vereniging's account number length.
     pub number: String,
-    pub name: String,
-    pub name_en: String,
+    /// Encrypted under the vereniging's key, as record `accounts/<id>/name`; see [`Self::names`].
+    pub name: Vec<u8>,
+    /// Encrypted under the vereniging's key, as record `accounts/<id>/name_en`.
+    pub name_en: Vec<u8>,
     #[default]
     pub rgs_version: String,
     pub rgs_code: String,
@@ -118,7 +121,9 @@ pub struct Account {
 #[fills(Account)]
 pub struct NewAccount {
     pub number: String,
+    #[fill(skip)]
     pub name: String,
+    #[fill(skip)]
     pub name_en: String,
     pub rgs_code: String,
     pub kostenplaats_id: Option<KostenplaatsId>,
@@ -129,7 +134,9 @@ pub struct NewAccount {
 #[fills(Account)]
 pub struct AccountChange {
     pub number: Sometimes<String>,
+    #[fill(skip)]
     pub name: Sometimes<String>,
+    #[fill(skip)]
     pub name_en: Sometimes<String>,
     pub rgs_code: Sometimes<String>,
     pub enabled: Sometimes<bool>,
@@ -143,8 +150,10 @@ struct DefaultAccount {
     #[serde(rename = "Nummer")]
     number: String,
     #[serde(rename = "Naam (NL)")]
+    #[fill(skip)]
     name: String,
     #[serde(rename = "Name (EN)")]
+    #[fill(skip)]
     name_en: String,
     #[serde(rename = "RGS code")]
     rgs_code: String,
@@ -160,18 +169,30 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// Returns the database's error, or the parser's when the default list is malformed.
-    pub async fn create_default() -> laravel::Result<()> {
-        let rows =
+    /// Returns the database's error, the parser's when the default list is malformed, and a
+    /// [`KeyError`].
+    pub async fn create_default(vereniging: VerenigingId) -> laravel::Result<()> {
+        let defaults =
             csv::Reader::from_reader(include_str!("../../docs/research/default-chart-of-accounts.csv").as_bytes())
                 .into_deserialize::<DefaultAccount>()
-                .map(|row| {
-                    row.map(|row| {
-                        let enabled = row.on == "ja";
-                        row!(Account { enabled, ..row })
-                    })
-                })
                 .collect::<Result<Vec<_>, _>>()?;
+        let count = i64::try_from(defaults.len())?;
+        let ids = db::query!("SELECT nextval('accounts_id_seq') FROM generate_series(1, {count})")
+            .select_as::<AccountId>()
+            .await?;
+        let mut rows = Vec::with_capacity(defaults.len());
+        for (id, row) in ids.into_iter().zip(defaults) {
+            let enabled = row.on == "ja";
+            let name = encrypt_name(vereniging, id, "name", &row.name).await?;
+            let name_en = encrypt_name(vereniging, id, "name_en", &row.name_en).await?;
+            rows.push(row!(Account {
+                id,
+                name,
+                name_en,
+                enabled,
+                ..row
+            }));
+        }
 
         Account::insert(rows).await.map(drop)
     }
@@ -184,8 +205,14 @@ impl Account {
     /// RGS code an account may not carry.
     pub async fn add(actor: &User, account: NewAccount) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::book, ()).await?;
+        let (vereniging, id) = (actor.vereniging_id, next_id().await?);
+        let name = encrypt_name(vereniging, id, "name", &account.name).await?;
+        let name_en = encrypt_name(vereniging, id, "name_en", &account.name_en).await?;
 
         let account = create!(Account {
+            id,
+            name,
+            name_en,
             show_when: ShowWhen::Always,
             enabled: true,
             ..account
@@ -206,7 +233,15 @@ impl Account {
     pub async fn change(actor: &User, account: &mut Self, change: AccountChange) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::book, ()).await?;
         laravel::abort_unless(account.vereniging_id == actor.vereniging_id, 404)?;
-
+        let (vereniging, id) = (account.vereniging_id, account.id);
+        if let Sometimes::Present(name) = &change.name {
+            let name = encrypt_name(vereniging, id, "name", name).await?;
+            update!(account { name }).await?;
+        }
+        if let Sometimes::Present(name_en) = &change.name_en {
+            let name_en = encrypt_name(vereniging, id, "name_en", name_en).await?;
+            update!(account { name_en }).await?;
+        }
         update!(account { ..change }).await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, account.id.into(), None).await
@@ -217,7 +252,7 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// Returns the database's error.
+    /// Returns the database's error, and a [`KeyError`] when a name does not decrypt.
     // NOTE: RGS 3.9: BLimKas and BLimBan are the kas and bank accounts.
     pub async fn bookable(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
         let rows = db::query!(
@@ -233,9 +268,10 @@ impl Account {
         .select_as::<BookableRow>()
         .await?;
 
-        Ok(rows
-            .into_iter()
-            .map(|row| Bookable {
+        let mut bookable = Vec::with_capacity(rows.len());
+        for row in rows {
+            let (name, name_en) = decrypt_names(vereniging, row.id, &row.name, &row.name_en).await?;
+            bookable.push(Bookable {
                 kind: AccountKind::of(
                     &row.rgs_code,
                     row.debit_credit.as_deref(),
@@ -244,12 +280,23 @@ impl Account {
                 rgs_code: row.rgs_code,
                 id: row.id,
                 number: row.number,
-                name: row.name,
-                name_en: row.name_en,
+                name,
+                name_en,
                 money: row.money,
                 kostenplaats_id: row.kostenplaats_id,
-            })
-            .collect())
+            });
+        }
+
+        Ok(bookable)
+    }
+
+    /// Decrypts the Dutch and the English name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when a name does not decrypt.
+    pub async fn names(&self) -> laravel::Result<(String, String)> {
+        decrypt_names(self.vereniging_id, self.id, &self.name, &self.name_en).await
     }
 
     /// Lists the enabled accounts of the current vereniging whose status shows them on `on`, or
@@ -301,4 +348,35 @@ impl Vereniging {
 
         AuditRecord::write(Some(actor.id), AuditAction::AccountNumbersLengthened, id.into(), None).await
     }
+}
+
+/// Decrypts the Dutch and the English name of account `id`, as the reports and forms show them.
+///
+/// # Errors
+///
+/// Returns a [`KeyError`] when a name does not decrypt.
+pub async fn decrypt_names(
+    vereniging: VerenigingId,
+    id: AccountId,
+    name: &[u8],
+    name_en: &[u8],
+) -> laravel::Result<(String, String)> {
+    let open = async |column: &str, ciphertext: &[u8]| -> laravel::Result<String> {
+        let plaintext = encryption::decrypt(vereniging, &format!("accounts/{id}/{column}"), ciphertext).await?;
+        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+    };
+
+    Ok((open("name", name).await?, open("name_en", name_en).await?))
+}
+
+async fn encrypt_name(vereniging: VerenigingId, id: AccountId, column: &str, name: &str) -> laravel::Result<Vec<u8>> {
+    encryption::encrypt(vereniging, &format!("accounts/{id}/{column}"), name.as_bytes()).await
+}
+
+// The id comes first, because it is bound into the ciphertext.
+async fn next_id() -> laravel::Result<AccountId> {
+    db::query!("SELECT nextval('accounts_id_seq')")
+        .scalar::<AccountId>()
+        .await?
+        .or_abort(500)
 }

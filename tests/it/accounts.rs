@@ -74,8 +74,9 @@ async fn a_new_vereniging_gets_the_default_chart(app: Application) -> laravel::R
         assert_eq!(accounts.len(), 86);
         assert_eq!(accounts.iter().filter(|account| account.enabled).count(), 73);
         for (account, row) in accounts.iter().zip(&rows) {
+            let (name, name_en) = account.names().await?;
             assert_eq!(
-                (&account.number, &account.name, &account.name_en, &account.rgs_code),
+                (&account.number, &name, &name_en, &account.rgs_code),
                 (&row.number, &row.name, &row.name_en, &row.rgs_code)
             );
             assert_eq!(account.show_when, row.show_when, "{}", row.number);
@@ -308,13 +309,9 @@ async fn the_penningmeester_renames_translates_renumbers_and_disables(app: Appli
         )
         .await?;
         let stored = Account::find_or_fail(almanak.id).await?;
+        let (name, name_en) = stored.names().await?;
         assert_eq!(
-            (
-                stored.number.as_str(),
-                stored.name.as_str(),
-                stored.name_en.as_str(),
-                stored.enabled
-            ),
+            (stored.number.as_str(), name.as_str(), name_en.as_str(), stored.enabled),
             ("4315", "Jaarboek", "Yearbook", false)
         );
         let changes = AuditRecord::query()
@@ -451,8 +448,35 @@ async fn a_vereniging_cannot_reach_the_accounts_of_another(app: Application) -> 
 
     b.scope(async || {
         let kas = account("1000").await?;
-        assert_eq!(kas.name, "Kas");
+        assert_eq!(kas.names().await?.0, "Kas");
         assert_eq!(Account::query().count().await?, 86);
+
+        Ok(())
+    })
+    .await
+}
+
+/// A name can hold a person's name (a loan to a member), so it is stored encrypted and bound to its
+/// row: a name moved to another account no longer decrypts.
+#[laravel::test]
+async fn account_names_are_stored_encrypted_under_the_vereniging_key(app: Application) -> laravel::Result<()> {
+    let (id, _) = vereniging(&app, "Synthetica").await?;
+
+    id.scope(async || {
+        let plaintext = db::query!(
+            "SELECT count(*) FROM accounts
+             WHERE position(convert_to('Kas', 'UTF8') IN name) > 0
+                OR position(convert_to('Cash', 'UTF8') IN name_en) > 0"
+        )
+        .scalar::<i64>()
+        .await?;
+        assert_eq!(plaintext, Some(0));
+
+        let kas = account("1000").await?;
+        assert_eq!(kas.names().await?, ("Kas".to_owned(), "Cash".to_owned()));
+        let mut bank = account("1100").await?;
+        bank.name = kas.name;
+        assert!(bank.names().await.is_err(), "a name is bound to its account");
 
         Ok(())
     })
