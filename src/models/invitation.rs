@@ -4,10 +4,11 @@
 use laravel::auth::{Authorizable, policy};
 use laravel::errors::Status;
 use laravel::mail::{self, Mailable};
-use laravel::model::{create, model};
+use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
 use laravel::rate_limit::{self, Limit};
+use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::url;
 use serde_json::Value;
@@ -26,7 +27,8 @@ super::id! {
 }
 
 /// One e-mail with an invitation link, and the role it offers. Only the user's latest invitation
-/// opens enrolment, so sending again voids the earlier link; the first passkey accepts it.
+/// is open, so sending again voids the earlier link. A passkey accepts it once: the user's first,
+/// or a fresh sign-in with the one the user has.
 #[model]
 pub struct Invitation {
     pub id: InvitationId,
@@ -39,6 +41,8 @@ pub struct Invitation {
     pub kind: Option<RoleKind>,
     /// The date the ALV appointed an invited kascommissie member.
     pub appointed_on: Option<Date>,
+    /// When a passkey accepted it, which uses the link up.
+    pub accepted_at: Option<Timestamp>,
 }
 
 /// What the OpenCash team invites someone as at the console.
@@ -81,10 +85,10 @@ pub enum InvitationError {
     #[error("a bestuurslid cannot be in the kascommissie")]
     #[status(422)]
     Bestuurslid,
-    /// The user signed in with a passkey already, so an invitation has nothing left to do.
-    #[error("the user has a passkey")]
-    #[status(422)]
-    Enrolled,
+    /// A passkey accepted the invitation, so its link is used.
+    #[error("the invitation was accepted")]
+    #[status(410)]
+    Accepted,
     /// A later invitation to the same user voided this one.
     #[error("a later invitation replaced this one")]
     #[status(410)]
@@ -93,16 +97,15 @@ pub enum InvitationError {
 
 impl Invitation {
     /// Invites a person into the actor's vereniging with one role, or none for a member who only
-    /// submits declaraties. The role becomes the person's when the first passkey accepts it. An
-    /// address with an open invitation gets a new one, which voids the earlier link.
+    /// submits declaraties. The role becomes the person's when a passkey accepts the invitation.
+    /// An address with an open invitation gets a new one, which voids the earlier link.
     ///
     /// # Errors
     ///
     /// Returns a `429` past the limits, a `403` when `actor` may not invite into the role,
     /// [`InvitationError::Bestuurslid`] when a kascommissie invitation names a bestuurslid,
-    /// [`InvitationError::Taken`] when the address is a role holder's,
-    /// [`InvitationError::Enrolled`] when it is a member's with a passkey, and a key error when the
-    /// data key cannot be unwrapped.
+    /// [`InvitationError::Taken`] when the address is a role holder's or a signed-up member's
+    /// without a role to offer, and a key error when the data key cannot be unwrapped.
     pub async fn send(actor: &User, person: &Person, grant: Option<Grant>) -> laravel::Result<()> {
         lock_vereniging(actor.vereniging_id).await?;
         throttle(actor).await?;
@@ -125,10 +128,13 @@ impl Invitation {
                 if bestuur && matches!(grant, Some(Grant::Kascommissie { .. })) {
                     return Err(InvitationError::Bestuurslid.into());
                 }
-                if role.is_some() {
+                let enrolled = Passkey::query()
+                    .filter(Passkey::user_id.eq(existing.id))
+                    .exists()
+                    .await?;
+                if role.is_some() || (enrolled && grant.is_none()) {
                     return Err(InvitationError::Taken.into());
                 }
-                refuse_enrolled(existing.id).await?;
                 existing
             }
             None => User::register(actor.vereniging_id, &person.name, &person.email).await?,
@@ -140,14 +146,13 @@ impl Invitation {
             .map(drop)
     }
 
-    /// Sends a user who has no passkey yet the latest invitation again, which voids the earlier
-    /// link.
+    /// Sends a user the open latest invitation again, which voids the earlier link.
     ///
     /// # Errors
     ///
     /// Returns a `429` past the limits, a `403` when `actor` may not invite into the role, a `404`
     /// when the user is not in the vereniging or was never invited, and
-    /// [`InvitationError::Enrolled`] when the user has a passkey.
+    /// [`InvitationError::Accepted`] when a passkey accepted the latest invitation.
     pub async fn resend(actor: &User, user: UserId) -> laravel::Result<Self> {
         lock_vereniging(actor.vereniging_id).await?;
         throttle(actor).await?;
@@ -161,7 +166,9 @@ impl Invitation {
             user: Some(user),
         };
         actor.authorize(InvitationPolicy::create, &invitee).await?;
-        refuse_enrolled(user).await?;
+        if latest.accepted_at.is_some() {
+            return Err(InvitationError::Accepted.into());
+        }
 
         Self::issue(Some(actor.id), user, (latest.kind, latest.appointed_on), None).await
     }
@@ -176,17 +183,21 @@ impl Invitation {
         Self::issue(None, user.id, offer.columns(), Some(source)).await
     }
 
-    /// Finds the invitation of a link, which must be the user's latest.
+    /// Finds the invitation of a link, which must be the user's latest and not accepted.
     ///
     /// # Errors
     ///
-    /// Returns a `404` when the invitation is not the user's, and
-    /// [`InvitationError::Superseded`] when a later invitation replaced it.
+    /// Returns a `404` when the invitation is not the user's, [`InvitationError::Accepted`] when a
+    /// passkey accepted it, and [`InvitationError::Superseded`] when a later invitation replaced
+    /// it.
     pub async fn open(user: UserId, invitation: InvitationId) -> laravel::Result<Self> {
         let invitation = Self::query()
             .filter(Self::user_id.eq(user) & Self::id.eq(invitation))
             .first_or_fail()
             .await?;
+        if invitation.accepted_at.is_some() {
+            return Err(InvitationError::Accepted.into());
+        }
 
         if invitation.is_latest().await? {
             Ok(invitation)
@@ -210,13 +221,17 @@ impl Invitation {
         Ok(latest.id == self.id)
     }
 
-    /// Gives the user the role the invitation offers; the first passkey accepts it. The sender
-    /// is the actor of the audit record.
+    /// Uses the invitation up and gives the user the role it offers, once a passkey accepted it.
+    /// The sender is the actor of the audit record.
     ///
     /// # Errors
     ///
     /// Returns the database's refusal of a second role or of a bestuurslid in the kascommissie.
-    pub async fn accept(&self) -> laravel::Result<Option<Role>> {
+    pub async fn accept(mut self) -> laravel::Result<Option<Role>> {
+        update!(self {
+            accepted_at: laravel::now().timestamp()
+        })
+        .await?;
         let Some(kind) = self.kind else {
             return Ok(None);
         };
@@ -287,14 +302,6 @@ async fn throttle(actor: &User) -> laravel::Result<()> {
     .await??;
 
     Ok(())
-}
-
-async fn refuse_enrolled(user: UserId) -> laravel::Result<()> {
-    if Passkey::query().filter(Passkey::user_id.eq(user)).exists().await? {
-        Err(InvitationError::Enrolled.into())
-    } else {
-        Ok(())
-    }
 }
 
 /// Who may invite whom.
@@ -402,9 +409,8 @@ impl SendInvitation {
             .scope(async || {
                 let invitation = Invitation::find_or_fail(self.invitation).await?;
                 let user = User::find_or_fail(invitation.user_id).await?;
-                let voided = !invitation.is_latest().await?
-                    || Passkey::query().filter(Passkey::user_id.eq(user.id)).exists().await?;
-                // A later invitation or a passkey voided this link, so its e-mail would only mislead.
+                let voided = invitation.accepted_at.is_some() || !invitation.is_latest().await?;
+                // An accepted or a later invitation voided this link, so its e-mail would only mislead.
                 if voided {
                     return Ok(None);
                 }

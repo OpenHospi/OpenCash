@@ -73,7 +73,7 @@ const nl = {
         inviteKind: 'Kies bestuur, kascommissie, aspirant-penningmeester of geen rol.',
         emailTaken: 'Dit e-mailadres hoort al bij iemand van de vereniging.',
         bestuurslid: 'Een bestuurslid kan niet in de kascommissie.',
-        enrolled: 'Diegene heeft al een passkey en logt zelf in.',
+        accepted: 'Diegene heeft de uitnodiging al aangenomen.',
         tooManyInvitations: 'Je hebt veel uitnodigingen verstuurd. Probeer het later opnieuw.',
         ingangsdatum: 'Kies een ingangsdatum.',
         btwStatus: 'Kies btw-plichtig, KOR of niet btw-plichtig.',
