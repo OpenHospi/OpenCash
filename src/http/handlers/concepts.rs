@@ -21,10 +21,13 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         let cents = match draft.kind {
             BookingKind::Memoriaal => None,
             BookingKind::Overboeking => draft.cents,
-            BookingKind::Uit | BookingKind::In => draft
-                .lines
-                .iter()
-                .try_fold(0_i64, |sum, line| sum.checked_add(line.cents.unwrap_or(0))),
+            BookingKind::Uit | BookingKind::In => Some(
+                draft
+                    .lines
+                    .iter()
+                    .try_fold(0_i64, |sum, line| sum.checked_add(line.cents.unwrap_or(0)))
+                    .or_abort(500)?,
+            ),
         };
         list.push(json!({
             "id": concept.id,

@@ -1,0 +1,1 @@
+- An entry opens as its own page with who posted it and when, its lines and its correction links, and Corrigeren posts the reversal and the corrected entry in one go with a required reason; the original never changes.

@@ -6,6 +6,7 @@ use laravel::db::{self, DatabaseError};
 use laravel::errors::Status;
 use laravel::model::{create, model, row};
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use opencash_money::{Balance, Cents, Overflow, Side, Signed};
 
@@ -38,6 +39,9 @@ pub enum PostingError {
     #[error("no open boekjaar of the vereniging holds {0}")]
     #[status(422)]
     NoOpenBoekjaar(Date),
+    #[error("the entry is a reversal, or a reversal or correction answers it already")]
+    #[status(422)]
+    AlreadyAnswered,
 }
 
 /// A line of an entry still to be posted.
@@ -111,9 +115,23 @@ pub struct JournalEntry {
     /// Encrypted under the vereniging's key, as record `journal_entries/<id>/description`.
     pub description: Vec<u8>,
     pub posted_by: UserId,
+    #[default]
+    pub posted_at: Timestamp,
     /// The entry this one reverses.
     pub reverses: Option<JournalEntryId>,
+    /// The entry whose reversal this one follows with the corrected lines.
+    pub corrects: Option<JournalEntryId>,
+    /// Why the original was corrected, on the reversal and the corrected entry; encrypted as
+    /// record `journal_entries/<id>/reason`.
+    pub reason: Option<Vec<u8>>,
     pub line_count: i32,
+}
+
+/// What a new entry answers to.
+enum Link<'a> {
+    None,
+    Reverses(JournalEntryId, Option<&'a str>),
+    Corrects(JournalEntryId, &'a str),
 }
 
 /// A line of a posted journal entry.
@@ -146,7 +164,7 @@ impl JournalEntry {
     pub async fn post(actor: &User, source: &str, entry: NewEntry) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::book, ()).await?;
 
-        Self::book(actor, source, entry, None).await
+        Self::book(actor, source, entry, Link::None).await
     }
 
     /// Posts the entry that reverses `original`: the same lines on the other side, on
@@ -164,38 +182,95 @@ impl JournalEntry {
         description: String,
     ) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::book, ()).await?;
-        let lines = JournalLine::query()
-            .filter(JournalLine::vereniging_id.eq(actor.vereniging_id))
-            .filter(JournalLine::journal_entry_id.eq(original))
-            .order_by(JournalLine::id)
-            .get()
-            .await?;
-        (!lines.is_empty()).then_some(()).or_abort(404)?;
-        let lines = lines
-            .into_iter()
-            .map(|line| {
-                let cents = Cents::new(line.amount)?;
-                let side = if cents.get() > 0 { Side::Credit } else { Side::Debit };
-
-                Ok(NewLine {
-                    account: line.account_id,
-                    booking: Signed::new(side, cents.magnitude()),
-                    kostenplaats: line.kostenplaats_id,
-                    subkostenplaats: line.subkostenplaats_id,
-                    btw_code: line.btw_code,
-                    rgs_mutatie: line.rgs_mutatie,
-                })
-            })
-            .collect::<Result<Vec<_>, Overflow>>()
-            .map_err(PostingError::from)?;
+        let lines = reversal_lines(actor.vereniging_id, original).await?;
 
         Self::book(
             actor,
             source,
             NewEntry::new(booked_on, description, lines)?,
-            Some(original),
+            Link::Reverses(original, None),
         )
         .await
+    }
+
+    /// Corrects `original` in one go: the reversal of its lines and the corrected entry, both on
+    /// the corrected entry's date and with the same reason. The original never changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` may not book, a `404` when the vereniging has no such entry,
+    /// [`PostingError::AlreadyAnswered`] for a reversal or an entry that was reversed or
+    /// corrected before, and the errors of [`JournalEntry::post`].
+    // NOTE: BW 2:10 lid 1 and AWR art. 52 lid 1: the administratie keeps what was posted, so a
+    // correction adds the reversal and the corrected entry beside the original.
+    pub async fn correct(
+        actor: &User,
+        source: &str,
+        original: JournalEntryId,
+        corrected: NewEntry,
+        reason: &str,
+    ) -> laravel::Result<(Self, Self)> {
+        actor.authorize(LedgerPolicy::book, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let entry = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(original))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        let answered = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & (Self::reverses.eq(original) | Self::corrects.eq(original)))
+            .exists()
+            .await?;
+        if entry.reverses.is_some() || answered {
+            return Err(PostingError::AlreadyAnswered.into());
+        }
+        let lines = reversal_lines(vereniging, original).await?;
+        let reversal = NewEntry::new(corrected.booked_on, entry.decrypt_description().await?, lines)?;
+        let reversal = Self::book(actor, source, reversal, Link::Reverses(original, Some(reason))).await?;
+        let corrected = Self::book(actor, source, corrected, Link::Corrects(original, reason)).await?;
+
+        Ok((reversal, corrected))
+    }
+
+    /// Finds the entry that corrects this one, if any.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn corrected_by(&self) -> laravel::Result<Option<Self>> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(self.vereniging_id) & Self::corrects.eq(self.id))
+            .first()
+            .await
+    }
+
+    /// Finds the entry that reverses this one, if any.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn reversed_by(&self) -> laravel::Result<Option<Self>> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(self.vereniging_id) & Self::reverses.eq(self.id))
+            .first()
+            .await
+    }
+
+    /// Decrypts the reason of a correction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](crate::encryption::KeyError) when the reason does not decrypt for
+    /// this entry.
+    pub async fn decrypt_reason(&self) -> laravel::Result<Option<String>> {
+        let Some(reason) = &self.reason else {
+            return Ok(None);
+        };
+        let plaintext = encryption::decrypt(self.vereniging_id, &reason_record(self.id), reason).await?;
+
+        String::from_utf8(plaintext)
+            .map(Some)
+            .map_err(|_| encryption::KeyError::Undecryptable.into())
     }
 
     /// Decrypts the description.
@@ -211,12 +286,7 @@ impl JournalEntry {
         String::from_utf8(plaintext).map_err(|_| encryption::KeyError::Undecryptable.into())
     }
 
-    async fn book(
-        actor: &User,
-        source: &str,
-        entry: NewEntry,
-        reverses: Option<JournalEntryId>,
-    ) -> laravel::Result<Self> {
+    async fn book(actor: &User, source: &str, entry: NewEntry, link: Link<'_>) -> laravel::Result<Self> {
         let vereniging = actor.vereniging_id;
         // The id comes first, because it is bound into the ciphertext.
         let id = db::query!("SELECT nextval('journal_entries_id_seq')")
@@ -225,6 +295,17 @@ impl JournalEntry {
             .or_abort(500)?;
         let record = format!("journal_entries/{id}/description");
         let booked_on = entry.booked_on;
+        let (reverses, corrects, reason, action) = match link {
+            Link::None => (None, None, None, AuditAction::JournalEntryPosted),
+            Link::Reverses(original, reason) => (Some(original), None, reason, AuditAction::JournalEntryReversed),
+            Link::Corrects(original, reason) => {
+                (None, Some(original), Some(reason), AuditAction::JournalEntryCorrected)
+            }
+        };
+        let reason = match reason {
+            Some(reason) => Some(encryption::encrypt(vereniging, &reason_record(id), reason.as_bytes()).await?),
+            None => None,
+        };
         let posted = create!(JournalEntry {
             id,
             vereniging_id: vereniging,
@@ -232,6 +313,8 @@ impl JournalEntry {
             description: encryption::encrypt(vereniging, &record, entry.description.as_bytes()).await?,
             posted_by: actor.id,
             reverses,
+            corrects,
+            reason,
             line_count: entry.line_count,
         })
         .await
@@ -264,13 +347,41 @@ impl JournalEntry {
             })
             .collect::<Vec<_>>();
         JournalLine::insert(lines).await?;
-        let action = if reverses.is_some() {
-            AuditAction::JournalEntryReversed
-        } else {
-            AuditAction::JournalEntryPosted
-        };
         AuditRecord::write(Some(actor.id), action, id.into(), Some(source)).await?;
 
         Ok(posted)
     }
+}
+
+/// The lines of `original` on the other side, for its reversal.
+async fn reversal_lines(vereniging: VerenigingId, original: JournalEntryId) -> laravel::Result<Vec<NewLine>> {
+    let lines = JournalLine::query()
+        .filter(JournalLine::vereniging_id.eq(vereniging))
+        .filter(JournalLine::journal_entry_id.eq(original))
+        .order_by(JournalLine::id)
+        .get()
+        .await?;
+    (!lines.is_empty()).then_some(()).or_abort(404)?;
+
+    lines
+        .into_iter()
+        .map(|line| {
+            let cents = Cents::new(line.amount)?;
+            let side = if cents.get() > 0 { Side::Credit } else { Side::Debit };
+
+            Ok(NewLine {
+                account: line.account_id,
+                booking: Signed::new(side, cents.magnitude()),
+                kostenplaats: line.kostenplaats_id,
+                subkostenplaats: line.subkostenplaats_id,
+                btw_code: line.btw_code,
+                rgs_mutatie: line.rgs_mutatie,
+            })
+        })
+        .collect::<Result<Vec<_>, Overflow>>()
+        .map_err(|error| PostingError::from(error).into())
+}
+
+fn reason_record(id: JournalEntryId) -> String {
+    format!("journal_entries/{id}/reason")
 }
