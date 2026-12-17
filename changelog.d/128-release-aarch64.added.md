@@ -1,0 +1,1 @@
+- Each release also publishes a Linux aarch64 tarball for Arm servers, next to the x86_64 one, built natively on Ubuntu 24.04 and attested the same way (`docs/release.md`).
