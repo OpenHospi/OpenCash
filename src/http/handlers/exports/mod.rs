@@ -13,7 +13,9 @@ use laravel::prelude::*;
 
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
-use crate::models::{AuditAction, AuditRecord, BoekjaarId, Boekjaren, LedgerPolicy, RolePolicy, User};
+use crate::models::{
+    AuditAction, AuditRecord, BoekjaarId, Boekjaren, LeavePolicy, LedgerPolicy, RolePolicy, User, Vereniging, today,
+};
 
 /// Picks the boekjaar to export.
 #[laravel::query]
@@ -21,13 +23,22 @@ pub struct ExportQuery {
     boekjaar: Option<BoekjaarId>,
 }
 
-/// Shows the boekjaren to export, without one asked the one that holds today.
+/// Shows the boekjaren to export, without one asked the one that holds today, and the end date of a
+/// vereniging that leaves.
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<ExportQuery>,
 ) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
     let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
+    let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
+    let today = today()?;
+    let read_only_until = vereniging
+        .read_only_from()
+        .filter(|from| *from <= today)
+        .and(vereniging.deletable_from())
+        .map(|from| from.yesterday())
+        .transpose()?;
 
     Ok(inertia::render(
         "Settings/Export",
@@ -35,6 +46,8 @@ pub async fn index(
             shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             canExport => user.can(LedgerPolicy::export, ()).await?,
+            leaving => serde_json::json!({ "leavesOn": vereniging.leaves_on, "readOnlyUntil": read_only_until }),
+            canLeave => user.can(LeavePolicy::leave, ()).await?,
         },
     ))
 }
