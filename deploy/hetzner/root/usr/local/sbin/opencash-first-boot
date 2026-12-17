@@ -37,6 +37,7 @@ install -m 640 -o postgres -g postgres /etc/opencash/postgres/pg_hba.conf \
 systemctl restart postgresql
 app_password="$(openssl rand -hex 32)"
 rekey_password="$(openssl rand -hex 32)"
+admin_password="$(openssl rand -hex 32)"
 owner_password="$(openssl rand -hex 32)"
 # opencash_owner owns the database and runs the migrations; the app's opencash only reads and
 # writes rows, so it needs CONNECT granted like the others once PUBLIC loses it.
@@ -44,7 +45,7 @@ runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<SQL
 CREATE ROLE opencash LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$app_password';
 CREATE ROLE opencash_owner LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$owner_password';
 GRANT opencash TO opencash_owner;
-CREATE ROLE opencash_admin LOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE opencash_admin LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$admin_password';
 CREATE ROLE opencash_rekey LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$rekey_password';
 CREATE DATABASE opencash OWNER opencash_owner;
 REVOKE ALL ON DATABASE opencash FROM PUBLIC;
@@ -70,6 +71,13 @@ INERTIA_SSR=true
 TRUSTED_PROXIES=127.0.0.1
 DATABASE_URL=$(url opencash "$app_password")
 DB_REKEY_URL=$(url opencash_rekey "$rekey_password")
+DB_ADMIN_URL=$(url opencash_admin "$admin_password")
+ADMIN_HOST=admin.opencash.nl
+ADMIN_GOOGLE_CLIENT_ID=
+ADMIN_GOOGLE_CLIENT_SECRET=
+ADMIN_GOOGLE_HD=openhospi.nl
+ADMIN_GROUP_SUPPORT=opencash-admin-support@opencash.nl
+ADMIN_GROUP_BESTUUR=opencash-admin-bestuur@opencash.nl
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database

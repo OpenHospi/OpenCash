@@ -219,6 +219,7 @@ binary runs against the newer schema.
    | Variable | Value |
    |---|---|
    | `OPENBAO_TOKEN` | the app token of step 7 |
+   | `ADMIN_GOOGLE_CLIENT_ID`, `ADMIN_GOOGLE_CLIENT_SECRET` | the OAuth client `OpenCash Admin (production)` of the Google Cloud project `opencash-admin`, with the redirect URI `https://admin.opencash.nl/auth/google/callback` (#418); empty, admin sign-in is off |
    | `SENTRY_DSN`, `OTEL_*` | Sentry project `opencash-server`, as `.env.example` describes |
    | `FILESYSTEM_DISK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT` | the Object Storage bucket for documents |
 
@@ -247,7 +248,10 @@ binary runs against the newer schema.
    service) must hold the server's IPv4 address and its IPv6 /64, with
    "Require TLS encryption" on. The app connects over IPv4 only (`src/mail.rs`),
    so the IPv4 entry is the one in use. `APP_KEY`, `DATABASE_URL` and
-   `DB_REKEY_URL` were made at first boot, and `DB_MIGRATIONS_URL` in
+   `DB_REKEY_URL` were made at first boot, with `DB_ADMIN_URL` for the admin
+   dashboard's own database user and the dashboard's settings `ADMIN_HOST`
+   (`admin.opencash.nl`), `ADMIN_GOOGLE_HD` (`openhospi.nl`, the Workspace's
+   primary domain), `ADMIN_GROUP_SUPPORT` and `ADMIN_GROUP_BESTUUR`, and `DB_MIGRATIONS_URL` in
    `/etc/opencash/migrate.env`; leave them.
 10. The backups and the alerts:
     1. In the Hetzner Console, Security, S3 credentials, generate credentials
@@ -351,7 +355,8 @@ binary runs against the newer schema.
 
 | Secret | Made by | Where |
 |---|---|---|
-| PostgreSQL passwords of `opencash` and `opencash_rekey` | first boot | `/etc/opencash/app.env` |
+| PostgreSQL passwords of `opencash`, `opencash_rekey` and `opencash_admin` | first boot | `/etc/opencash/app.env` |
+| Google OAuth client secret of the admin sign-in | step 9 | `app.env` |
 | PostgreSQL password of `opencash_owner`, which owns the database | first boot | `/etc/opencash/migrate.env` (600, root) |
 | `APP_KEY` | first boot | `/etc/opencash/app.env` |
 | OpenBao unseal key | first boot | `/etc/openbao/unseal/unseal-1.key` (600, `openbao`), two offline copies |
@@ -372,6 +377,19 @@ it. To bring a running server to a newer `root/`, decode that version's
 archive from `cloud-init.yaml`, compare it the same way, install the changed
 files, and reload what reads them (`systemctl daemon-reload`, nginx,
 OpenBao); `opencash-first-boot` never runs twice.
+
+### The admin dashboard on a server from before it (#366)
+
+A server whose first boot predates the dashboard has `opencash_admin` without a
+password and outside `pg_hba.conf`. Once, as `admin`:
+
+1. Give the user a password: `p="$(openssl rand -hex 32)"`, then
+   `sudo -u postgres psql -c "ALTER ROLE opencash_admin PASSWORD '$p'"`.
+2. Install the new `pg_hba.conf` from `root/` and `sudo systemctl reload postgresql`.
+3. Add to `/etc/opencash/app.env`: `DB_ADMIN_URL` (as `DB_REKEY_URL`, with the
+   user `opencash_admin` and `$p`), `ADMIN_HOST=admin.opencash.nl`,
+   `ADMIN_GOOGLE_HD=openhospi.nl`, the two group addresses and the OAuth client
+   of step 9. The app refuses to start without `DB_ADMIN_URL` and `ADMIN_HOST`.
 
 ## Restore
 
