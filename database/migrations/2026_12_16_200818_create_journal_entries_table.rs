@@ -45,6 +45,27 @@ END $$;
 CREATE TRIGGER kostenplaats BEFORE INSERT ON journal_lines
     FOR EACH ROW EXECUTE FUNCTION journal_line_kostenplaats();
 
+-- NOTE: RGS 3.9 (referentiegrootboekschema.nl): a level-5 mutatie code under a
+-- balans code names the kind of movement, which the verloop of BW 2:368 lid 1 and 2:378 lid 1 needs.
+CREATE FUNCTION journal_line_rgs_mutatie() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    account accounts;
+BEGIN
+    SELECT * INTO account FROM accounts WHERE vereniging_id = NEW.vereniging_id AND id = NEW.account_id;
+    NEW.rgs_version := coalesce(NEW.rgs_version, account.rgs_version);
+    IF account.rgs_code NOT LIKE 'B%' OR NEW.rgs_version IS DISTINCT FROM account.rgs_version
+        OR NOT EXISTS (SELECT FROM rgs_codes
+                        WHERE version = NEW.rgs_version AND code = NEW.rgs_mutatie AND parent = account.rgs_code AND level = 5) THEN
+        RAISE EXCEPTION 'mutatie code % is no level-5 code under % (RGS %) of account %',
+                NEW.rgs_mutatie, account.rgs_code, account.rgs_version, account.number
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_lines_rgs_mutatie';
+    END IF;
+
+    RETURN NEW;
+END $$;
+CREATE TRIGGER rgs_mutatie BEFORE INSERT ON journal_lines
+    FOR EACH ROW WHEN (NEW.rgs_mutatie IS NOT NULL) EXECUTE FUNCTION journal_line_rgs_mutatie();
+
 -- NOTE: PostgreSQL 18 documentation, CREATE TRIGGER: a deferred constraint trigger fires at
 -- commit, after the scope reset the vereniging, so the check reads as the row's own vereniging.
 CREATE FUNCTION journal_entry_balanced() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -147,6 +168,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("subkostenplaats_id").nullable();
             table.big_integer("amount");
             table.text("btw_code").nullable();
+            // The RGS mutatie code of a line on a balans account, in the RGS version of the account.
+            table.text("rgs_version").nullable();
+            table.text("rgs_mutatie").nullable();
+            table
+                .foreign(["rgs_version", "rgs_mutatie"])
+                .references("rgs_codes", ["version", "code"]);
             table
                 .foreign(["vereniging_id", "journal_entry_id"])
                 .references("journal_entries", ["vereniging_id", "id"]);
@@ -166,6 +193,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("amount <> 0 AND amount > -9223372036854775808"),
             );
             table.check("journal_lines_btw_code_check", db::raw!("btw_code <> ''"));
+            table.check(
+                "journal_lines_rgs_mutatie_check",
+                db::raw!("(rgs_version IS NULL) = (rgs_mutatie IS NULL)"),
+            );
             table.check(
                 "journal_lines_subkostenplaats_check",
                 db::raw!("subkostenplaats_id IS NULL OR kostenplaats_id IS NOT NULL"),

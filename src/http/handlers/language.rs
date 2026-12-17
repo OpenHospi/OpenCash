@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use laravel::auth::Auth;
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
+
+use crate::models::User;
 
 /// Lists the languages of the interface; Dutch is the default.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, Enum)]
@@ -33,8 +36,17 @@ pub struct UpdateLanguage {
     locale: Locale,
 }
 
-/// Stores the chosen language in the session and returns to the page.
-pub async fn update(session: Session, Valid(input): Valid<UpdateLanguage>) -> Redirect {
+/// Stores the chosen language in the session, and on a signed-in user for the e-mail the user
+/// gets, and returns to the page.
+pub async fn update(
+    auth: Auth<User>,
+    session: Session,
+    Valid(input): Valid<UpdateLanguage>,
+) -> laravel::Result<Redirect> {
     session.put("locale", input.locale);
-    Redirect::back()
+    if let Some(user) = auth.user().await? {
+        user.choose_language(input.locale).await?;
+    }
+
+    Ok(Redirect::back())
 }
