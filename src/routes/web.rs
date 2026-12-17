@@ -7,9 +7,9 @@ use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    booking_rights, btw_statuses, fiscal_status, home, invitations, language, passkey_sign_in, passkeys,
-    penningmeester_proposals, penningmeesters, recovery_codes, roles, sessions, sign_in, users, vereniging_sign_in,
-    welcome,
+    account_passkeys, booking_rights, btw_statuses, fiscal_status, home, invitations, kostenplaatsen, language,
+    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, roles, sessions, sign_in,
+    subkostenplaatsen, subkostenplaatsen_layer, users, vereniging_sign_in, welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -34,6 +34,13 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(|route| {
         route.get("/home", home::show);
         route.get("/recovery-codes", recovery_codes::show);
+        route.get("/account/passkeys", account_passkeys::index);
+        route
+            .post("/account/passkeys", account_passkeys::store)
+            .middleware(throttle_sign_in);
+        route
+            .delete("/account/passkeys/{passkey}", account_passkeys::destroy)
+            .middleware(throttle_sign_in);
         route.delete("/sign-in", sign_in::destroy);
         route.delete("/sessions", sessions::destroy);
         route.get("/settings/users", users::index);
@@ -45,6 +52,11 @@ pub fn routes(route: &mut Router) {
             penningmeester_proposals::store,
         );
         route.post("/settings/users/{user}/penningmeester", penningmeesters::store);
+        route.get("/settings/kostenplaatsen", kostenplaatsen::index);
+        route.put("/settings/subkostenplaatsen", subkostenplaatsen_layer::update);
+        route.post("/subkostenplaatsen", subkostenplaatsen::store);
+        route.patch("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::update);
+        route.delete("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::destroy);
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);
         route.post("/settings/btw/status", btw_statuses::store);

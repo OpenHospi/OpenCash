@@ -100,6 +100,7 @@ export default function Users() {
             title={t.settings.vereniging.title}
             sections={[
                 { href: users, label: t.settings.vereniging.sections.gebruikers },
+                { href: '/settings/kostenplaatsen', label: t.settings.vereniging.sections.kostenplaatsen },
                 { href: '/settings/btw', label: t.settings.vereniging.sections.btw },
             ]}
             current={users}

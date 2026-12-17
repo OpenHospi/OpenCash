@@ -273,4 +273,12 @@ impl LedgerPolicy {
     pub async fn book(user: &User) -> laravel::Result<bool> {
         Ok(user.role().await?.is_some_and(|role| role.may_book))
     }
+
+    /// Allows the penningmeester alone to change how the books are set up.
+    pub async fn configure(user: &User) -> laravel::Result<bool> {
+        Ok(user
+            .role()
+            .await?
+            .is_some_and(|role| role.kind == RoleKind::Penningmeester))
+    }
 }

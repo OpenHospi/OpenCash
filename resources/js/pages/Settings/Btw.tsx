@@ -59,6 +59,7 @@ export default function Btw() {
             title={t.settings.vereniging.title}
             sections={[
                 { href: '/settings/users', label: sections.gebruikers },
+                { href: '/settings/kostenplaatsen', label: sections.kostenplaatsen },
                 { href: btw, label: sections.btw },
             ]}
             current={btw}

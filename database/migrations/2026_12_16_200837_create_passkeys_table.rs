@@ -16,6 +16,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("user_id");
             table.binary("credential").unique();
             table.binary("passkey");
+            table.timestamp_tz("created_at").use_current();
+            table.timestamp_tz("used_at").nullable();
             table
                 .foreign(["vereniging_id", "user_id"])
                 .references("users", ["vereniging_id", "id"]);

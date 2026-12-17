@@ -22,6 +22,7 @@ Nummer,Naam (NL),Name (EN),RGS code,RGS referentienummer,RGS omschrijving,B/W,D/
 1400,Crediteuren,Trade payables,BSchCreHac,1203010,Handelscrediteuren nominaal,B,C,altijd,ja,Supplier invoices
 1410,Te betalen declaraties,Expense claims payable,BSchOvsLed,1209145,Ledenrekeningen,B,C,altijd,ja,Approved declaraties of leden awaiting payment (ARCHITECTURE 4.5)
 1420,Vooruitontvangen contributie,Contributions received in advance,BSchOpaNbi,1210100,Nog te betalen  / vooruitontvangen bijdragen,B,C,altijd,ja,Contributie for a later boekjaar; matches the September to August year (4.9)
+1425,Vooruitontvangen deelnemersbijdragen,Participant fees received in advance,BSchOpaNbi,1210100,Nog te betalen  / vooruitontvangen bijdragen,B,C,altijd,ja,Inleg for an activity in a later boekjaar (ARCHITECTURE 4.5)
 1430,Vooruitontvangen subsidies,Subsidies received in advance,BSchOpaVsu,1210300,Vooruitontvangen subsidies,B,C,altijd,ja,Subsidy received for a later period or not yet spent
 1440,Nog te betalen kosten,Accrued expenses,BSchOpaNtb,1210020,Nog te betalen andere kosten,B,C,altijd,ja,Costs of this year invoiced next year
 1450,Ontvangen borg,Deposits received,BSchOvsWaa,1209135,Waarborgsommen,B,C,altijd,ja,"Borg received from leden or renters (keys, materiaal)"
