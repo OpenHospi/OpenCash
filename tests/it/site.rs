@@ -5,7 +5,7 @@
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 
-const PAGES: [(&str, &str, &str); 8] = [
+const PAGES: [(&str, &str, &str); 9] = [
     ("/functies", "Site/Features", "Functies"),
     ("/veiligheid", "Site/Security", "Veiligheid en privacy"),
     ("/over", "Site/About", "Over OpenCash"),
@@ -16,6 +16,7 @@ const PAGES: [(&str, &str, &str); 8] = [
         "Site/Legal",
         "Verwerkersovereenkomst",
     ),
+    ("/juridisch/export", "Site/Legal", "Export en overstappen"),
     ("/juridisch/toegankelijkheid", "Site/Legal", "Toegankelijkheid"),
     ("/juridisch/kwetsbaarheid-melden", "Site/Legal", "Kwetsbaarheid melden"),
 ];

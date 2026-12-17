@@ -94,7 +94,7 @@ Geen wet verplicht je. Zonder naam en e-mailadres kunnen wij geen account voor j
 - Je mag je gegevens inzien (AVG art. 15) en laten verbeteren (art. 16).
 - Je mag vragen ze te verwijderen (art. 17) of het gebruik te beperken (art. 18).
 - **Je mag bezwaar maken** tegen het gebruik van je gegevens, met een reden die met jouw situatie te maken heeft (art. 21 lid 1). Wij stoppen dan, tenzij wij dwingende redenen hebben die zwaarder wegen, bijvoorbeeld een lopend onderzoek naar misbruik.
-- Het recht om je gegevens mee te nemen naar een andere dienst (art. 20) geldt hier niet, omdat wij je gegevens niet op toestemming of een overeenkomst met jou gebruiken (art. 20 lid 1 onder a).
+- Het recht om je gegevens mee te nemen naar een andere dienst (art. 20) geldt hier niet, omdat wij je gegevens niet op toestemming of een overeenkomst met jou gebruiken (art. 20 lid 1 onder a). Wat een vereniging uit OpenCash kan exporteren, staat op <https://opencash.nl/juridisch/export>.
 
 Stuur je verzoek naar <privacy@opencash.nl>. Wij antwoorden binnen een maand (art. 12 lid 3). Wij kunnen vragen wie je bent, zodat wij je gegevens niet aan een ander geven.
 

@@ -217,7 +217,7 @@ Dit schema is jullie opdracht aan ons.
 
 Mollie, Congressus en jullie bank horen hier niet bij. Met hen hebben jullie zelf een overeenkomst.
 
-Op welke plek en onder welk recht onze servers vallen, staat ook op <https://opencash.nl/juridisch/verwerkersovereenkomst> (Data Act, Verordening (EU) 2023/2854, art. 28).
+Op welke plek en onder welk recht onze servers vallen, staat ook op <https://opencash.nl/juridisch/export> (Data Act, Verordening (EU) 2023/2854, art. 28).
 
 ## Bijlage V: wat er in de export zit
 
@@ -230,7 +230,7 @@ De export is een ZIP-bestand per boekjaar. Jullie kunnen het zonder OpenCash lez
 
 Adressen en rekeningnummers zitten erin. Bewaar de export dus veilig.
 
-Welke kolommen elk bestand heeft en welke formaten en normen de export volgt, staat op <https://opencash.nl/juridisch/verwerkersovereenkomst> (Data Act art. 26 onder b).
+Welke kolommen elk bestand heeft en welke formaten en normen de export volgt, staat op <https://opencash.nl/juridisch/export> (Data Act art. 26 onder b).
 
 Niet in de export zitten de sleutels, de wachtwoorden van koppelingen, de inloggegevens van gebruikers en de technische logs van onze servers. Die horen bij de werking van OpenCash.
 

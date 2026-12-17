@@ -26,6 +26,7 @@ const nl = {
             contact: 'Contact',
             privacy: 'Privacyverklaring',
             processing: 'Verwerkersovereenkomst',
+            export: 'Export en overstappen',
             accessibility: 'Toegankelijkheid',
             vulnerability: 'Kwetsbaarheid melden',
             manual: 'Handleiding',
