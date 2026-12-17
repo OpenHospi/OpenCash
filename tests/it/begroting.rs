@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use app::http::middleware::SignedIn;
 use app::models::{
     Account, AuditAction, AuditRecord, Begroting, BegrotingId, Boekjaar, Grant, JournalEntry, Kostenplaats,
-    KostenplaatsId, NewEntry, NewLine, Role, User, VerenigingId,
+    KostenplaatsId, NewEntry, NewLine, User, VerenigingId,
 };
 use laravel::db;
 use laravel::testing::TestResponse;
@@ -18,7 +18,7 @@ use laravel::time::civil::date;
 use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
-use super::verenigingen::{assert_forbidden, member, vereniging};
+use super::verenigingen::{assert_forbidden, give_role, member, vereniging};
 
 fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -340,7 +340,7 @@ async fn every_role_reads_the_begroting_and_only_the_penningmeester_changes_it(
                 ("aspirant", Grant::AspirantPenningmeester),
             ] {
                 let user = member(name).await?;
-                Role::grant(&pen, user.id, grant).await?;
+                give_role(&pen, user.id, grant).await?;
                 readers.push(user);
             }
             Ok((readers, member("lid").await?))
