@@ -52,18 +52,27 @@ CREATE TRIGGER kostenplaats BEFORE INSERT ON journal_lines
 -- NOTE: RGS 3.9 (referentiegrootboekschema.nl): the level-5 code Beg under a balans code is
 -- 'Beginbalans (overname eindsaldo vorig jaar)', so each line of the opening entry carries it
 -- where RGS has one, and a reserve's verloop (BW 2:378 lid 1) starts from its own beginsaldo.
+-- The corrected lines of the opening entry carry it too; its reversal copies the original's lines.
 CREATE FUNCTION journal_line_opening() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     account accounts;
+    opening boolean;
+    corrects_opening boolean;
 BEGIN
-    IF NOT EXISTS (SELECT FROM journal_entries
-                    WHERE vereniging_id = NEW.vereniging_id AND id = NEW.journal_entry_id AND opening) THEN
+    SELECT e.opening, coalesce(o.opening, false) INTO opening, corrects_opening
+      FROM journal_entries e
+      LEFT JOIN journal_entries o ON o.vereniging_id = e.vereniging_id AND o.id = e.corrects
+     WHERE e.vereniging_id = NEW.vereniging_id AND e.id = NEW.journal_entry_id;
+    IF NOT opening AND NOT corrects_opening THEN
         RETURN NEW;
     END IF;
     SELECT * INTO account FROM accounts WHERE vereniging_id = NEW.vereniging_id AND id = NEW.account_id;
     IF account.rgs_code NOT LIKE 'B%' THEN
-        RAISE EXCEPTION 'the opening entry takes balans accounts only, not %', account.number
-            USING ERRCODE = 'check_violation', CONSTRAINT = 'opening_balans';
+        IF opening THEN
+            RAISE EXCEPTION 'the opening entry takes balans accounts only, not %', account.number
+                USING ERRCODE = 'check_violation', CONSTRAINT = 'opening_balans';
+        END IF;
+        RETURN NEW;
     END IF;
     NEW.rgs_version := NULL;
     NEW.rgs_mutatie := (SELECT code FROM rgs_codes
@@ -142,6 +151,16 @@ CREATE CONSTRAINT TRIGGER balanced AFTER INSERT ON journal_entries DEFERRABLE IN
     FOR EACH ROW EXECUTE FUNCTION journal_entry_balanced();
 CREATE CONSTRAINT TRIGGER balanced AFTER INSERT ON journal_lines DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION journal_entry_balanced();
+
+-- The beginbalans of a boekjaar is its opening entry with the reversal and the corrected entry of a
+-- correction of it, so the grootboek opens each account with the corrected beginsaldo (#346).
+CREATE FUNCTION opens(entry journal_entries) RETURNS boolean
+    LANGUAGE sql STABLE PARALLEL SAFE
+BEGIN ATOMIC
+    SELECT entry.opening OR EXISTS (
+        SELECT FROM journal_entries o
+         WHERE o.vereniging_id = entry.vereniging_id AND o.id IN (entry.reverses, entry.corrects) AND o.opening);
+END;
 
 -- An account holds a balance in an open boekjaar: a balans account carries its balance into the
 -- next boekjaar, a result account starts each boekjaar at zero.

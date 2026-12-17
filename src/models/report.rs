@@ -260,7 +260,7 @@ pub async fn opening(boekjaar: &Boekjaar, account: AccountId, selection: &Select
           WHERE l.vereniging_id = {vereniging}
             AND ((y.starts_on < {starts_on}
                   AND ((l.account_id = {account} AND a.rgs_code LIKE 'B%') OR ({carries} AND a.rgs_code LIKE 'W%')))
-                 OR (y.id = {id} AND l.account_id = {account} AND (e.booked_on < {from} OR e.opening)))
+                 OR (y.id = {id} AND l.account_id = {account} AND (e.booked_on < {from} OR opens(e))))
             AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})
             AND NOT ({hide_corrected} AND (e.reverses IS NOT NULL OR EXISTS (
                 SELECT FROM journal_entries c WHERE c.vereniging_id = e.vereniging_id AND c.reverses = e.id)))"
@@ -299,7 +299,7 @@ pub async fn account_lines(
                    FROM journal_lines l
                    JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
                   WHERE l.vereniging_id = {vereniging} AND l.account_id = {account} AND e.boekjaar_id = {id}
-                    AND NOT e.opening
+                    AND NOT opens(e)
                     AND e.booked_on BETWEEN {from} AND {to}
                     AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})) lines
           WHERE NOT ({hide_corrected} AND corrected)
