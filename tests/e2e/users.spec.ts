@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, queuedInvitation, screenshot } from './session';
+import { authenticator, invite, mailLogEnd, queuedInvitation, screenshot } from './session';
 
 test('the penningmeester sees users and roles and cannot leave the vereniging without one', async ({
     page,
@@ -93,6 +93,7 @@ test('a member with a passkey accepts a role by signing in afresh through the in
     await page.goto('/settings/users');
 
     const inviteNoor = async (role: string) => {
+        const since = mailLogEnd();
         await page.getByRole('button', { name: 'Uitnodigen' }).click();
         const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
         await dialog.getByLabel('Naam').fill('Noor Lid');
@@ -101,7 +102,7 @@ test('a member with a passkey accepts a role by signing in afresh through the in
         await page.getByRole('option', { name: role }).click();
         await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
         await expect(dialog).toBeHidden();
-        return queuedInvitation(slug);
+        return queuedInvitation(slug, since);
     };
 
     // Noor signs up as a member without a role, in a browser of her own.
