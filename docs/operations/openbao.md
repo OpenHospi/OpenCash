@@ -13,7 +13,7 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
 ## The setup
 
 - **One instance with raft storage.** Until the pilot ends it runs on the
-  app's one server, a CAX21 in Helsinki that also holds the app and
+  app's one server, a CAX21-class Arm server in Falkenstein (FSN1) that also holds the app and
   PostgreSQL (owner, 2026-12-17; `docs/ARCHITECTURE.md` 2). At the end of
   the pilot it moves to its own small server (#367). Only the owner has root
   for now (owner, 2026-12-15).
@@ -31,7 +31,7 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
   different places. The places are recorded by the owner outside this
   repository; a public repository never names where a key lies.
 - **A daily snapshot** (`bao operator raft snapshot save`) goes to the
-  encrypted backups in Hetzner Object Storage, in Helsinki and in Germany.
+  encrypted backups: one copy in Falkenstein (FSN1) and one in Helsinki (HEL1) Object Storage.
   A snapshot holds the Transit keys encrypted under the seal key, so a
   snapshot without the unseal key opens nothing.
 - **No whole-server backup.** Hetzner's Backups and snapshots stay off for
