@@ -197,7 +197,7 @@ const nl = {
             governanceLink: 'Lees de governance',
         },
         contactPage: {
-            email: ['E-mail', 'Voor vragen over OpenCash en je vereniging.'],
+            email: ['E-mail', 'Voor vragen over OpenCash, ook als iets voor jou niet toegankelijk is.'],
             github: ['Een fout of een idee', 'Open een issue op GitHub.'],
             githubLink: 'Naar GitHub',
             manual: ['Handleiding', 'Hoe je OpenCash gebruikt, stap voor stap.'],

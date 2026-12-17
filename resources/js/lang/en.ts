@@ -193,7 +193,7 @@ const en: Messages = {
             governanceLink: 'Read the governance',
         },
         contactPage: {
-            email: ['E-mail', 'For questions about OpenCash and your association.'],
+            email: ['E-mail', 'For questions about OpenCash, also when something is not accessible to you.'],
             github: ['A bug or an idea', 'Open an issue on GitHub.'],
             githubLink: 'To GitHub',
             manual: ['Manual', 'How to use OpenCash, step by step.'],

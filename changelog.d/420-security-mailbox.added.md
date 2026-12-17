@@ -1,0 +1,1 @@
+- Security reports can go to security@opencash.nl; /.well-known/security.txt names it as the first Contact, before the GitHub private advisory form.
