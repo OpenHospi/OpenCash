@@ -6,7 +6,7 @@
 # design, after the Cadasto B.V. repositories).
 #
 #   1. guards: zizmor, actionlint, shellcheck, the repository guards (licence
-#      headers, post-quantum, the cloud-init file and its OpenBao audit watch, conflict markers,
+#      headers, post-quantum, the cloud-init file, its OpenBao audit watch and its deploy script, conflict markers,
 #      pending-work markers, pinned versions) and the self-tests of every helper under scripts/, then
 #      REUSE compliance. No build cache.
 #   2. rust-lint: rustfmt, clippy with -D warnings, and cargo-deny.
@@ -104,6 +104,9 @@ jobs:
       - name: The OpenBao audit watch on sample lines
         if: ${{ !cancelled() }}
         run: scripts/checks/openbao-watch.sh
+      - name: The deploy script on synthetic releases, going back included
+        if: ${{ !cancelled() }}
+        run: scripts/checks/deploy.sh
       - name: The backup bucket's policy
         if: ${{ !cancelled() }}
         run: scripts/checks/bucket-policy.sh
