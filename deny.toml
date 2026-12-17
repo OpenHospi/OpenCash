@@ -51,7 +51,11 @@ allow = [
   "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.9
-exceptions = []
+exceptions = [
+  # libFuzzer, which the fuzz crate (crates/opencash-bank/fuzz) compiles and
+  # never ships, is under the University of Illinois/NCSA licence.
+  { allow = ["NCSA"], crate = "libfuzzer-sys" },
+]
 
 # OpenCash itself (publish = false) is not checked against the list above.
 [licenses.private]
