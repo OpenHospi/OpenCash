@@ -32,7 +32,10 @@ is a new, forward-only migration (`.claude/rules/laravel-rust.md`,
    writes the timestamped file under `database/migrations/`, which
    `laravel::db::migrations!` picks up. The CLI compiles the whole app
    first, so run it on a tree that compiles: generate the file before you
-   change the Rust code that uses it, or after that code builds again.
+   change the Rust code that uses it, or after that code builds again. In a
+   worktree, without the main checkout's environment file, run it as
+   `scripts/dev/with-scratch-services.sh <scratch dir> -- laravel
+   make:migration <name>`.
 3. **Write `migrate`** against `&mut Transaction<'_>` with the schema builder
    (`schema.md`): `text`, `binary`, `timestamp_tz` for every point in time,
    named `check`s with `db::raw!`. Raw SQL only for what the builder lacks

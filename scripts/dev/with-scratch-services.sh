@@ -7,12 +7,13 @@
 #
 #   scripts/dev/with-scratch-services.sh <dir> -- cargo test
 #   scripts/dev/with-scratch-services.sh <dir> -- npm run test:e2e
+#   scripts/dev/with-scratch-services.sh <dir> -- laravel make:migration <name>
 #
 # Both services listen on free ports on localhost and keep their data in a
 # new folder under <dir>. PostgreSQL takes TLS 1.3 only, with the certificate
 # of scripts/dev/postgres-tls.sh, and DATABASE_URL verifies it
 # (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR,
-# OPENBAO_TOKEN, SESSION_DRIVER, a free E2E_PORT for the journeys' server and
+# OPENBAO_TOKEN, SESSION_DRIVER, APP_ENV (local unless set), a free E2E_PORT for the journeys' server and
 # RUST_TEST_THREADS, runs the command, then stops both services by PID and
 # removes the folder. It needs initdb, pg_ctl and psql (PostgreSQL 18), bao
 # (OpenBao, docs/VERSIONS.md), openssl and node on the PATH. On macOS, Homebrew's openbao formula links
@@ -79,8 +80,10 @@ unset BAO_ADDR BAO_TOKEN
 
 export DATABASE_URL="postgres://opencash@localhost:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"
 export OPENBAO_ADDR="http://127.0.0.1:$bao_port" OPENBAO_TOKEN="$token"
-# The app refuses to boot without a session driver, so `laravel make:migration` needs it too.
+# The app refuses to boot without a session driver, and outside APP_ENV=local or testing without
+# DB_REKEY_URL (src/config/database.rs), so `laravel make:migration` needs both too.
 export SESSION_DRIVER="${SESSION_DRIVER:-database}"
+export APP_ENV="${APP_ENV:-local}"
 # At most 16 tests at once, each with a pool of 4 (src/testing.rs), stay under the scratch
 # PostgreSQL's max_connections of 100 on a machine with more cores.
 export RUST_TEST_THREADS="${RUST_TEST_THREADS:-16}"

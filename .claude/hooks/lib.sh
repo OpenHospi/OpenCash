@@ -37,11 +37,17 @@ checkout_root() {
 # reads, a command substitution, and the string literals of an interpreter
 # script (`python3 -c`, `node -e`). A heredoc read by any other command is
 # printed once more as the reader's words with the body as one last word.
+# The target of an output redirection (> file) is printed on a line of its
+# own, so a guard still sees the file written but no check reads it as an
+# argument of the command.
 simple_commands() {
-  local LC_ALL=C s="$1" i=0 n=${#1} c quote="" dq="" word="" inword=0 rest line delim here="" kind="" h entry q body
-  local -a words=() heredocs=() readers=()
+  local LC_ALL=C s="$1" i=0 n=${#1} c quote="" dq="" word="" inword=0 rest line delim here="" kind="" h entry q body target=0
+  local -a words=() heredocs=() readers=() targets=()
   flush_word() {
-    if ((inword)); then
+    if ((inword && target)); then
+      targets+=("${word//$'\n'/ }")
+      target=0
+    elif ((inword)); then
       words+=("${word//$'\n'/ }")
       case "$here" in
       shell) simple_commands "$word" ;;
@@ -75,6 +81,9 @@ simple_commands() {
   }
   emit() {
     flush_word
+    target=0
+    if ((${#targets[@]})); then printf '%s\n' "${targets[@]}"; fi
+    targets=()
     ((${#words[@]})) || return 0
     local IFS=$'\x1f' j x
     printf '%s\n' "${words[*]}"
@@ -192,12 +201,14 @@ simple_commands() {
       ;;
     '>')
       # The file descriptors of a redirection (2>&1) are no words; its target
-      # file stays one, so a guard still sees the file written.
+      # file is one, printed apart from the command's words.
       if [[ "$word" =~ ^[0-9]+$ ]]; then word="" inword=0; else flush_word; fi
       while [[ "${s:i:1}" == [\>\|] ]]; do i=$((i + 1)); done
       if [[ "${s:i:1}" == '&' ]]; then
         i=$((i + 1))
         while [[ "${s:i:1}" == [0-9-] ]]; do i=$((i + 1)); done
+      else
+        target=1
       fi
       ;;
     *)
