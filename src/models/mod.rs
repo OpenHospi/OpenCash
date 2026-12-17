@@ -5,6 +5,7 @@
 mod account;
 mod audit_record;
 mod boekjaar;
+mod fiscal_status;
 mod journal_entry;
 mod passkey;
 mod role;
@@ -17,6 +18,7 @@ pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length,
     ReopenedMail, ReopenedNotice,
 };
+pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use passkey::{Passkey, PasskeyError};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};

@@ -249,6 +249,7 @@ Besloten: **Tenant (vereniging) → Kostenplaatsen**.
   - Een vereniging zonder btw-plicht krijgt een waarschuwing bij sponsoring met tegenprestatie, baromzet of kaartverkoop boven de drempels.
   - De vraag naar de vpb staat in de instellingen. OpenCash wijst op opbrengsten die op een onderneming lijken (Wet Vpb 1969 art. 2 lid 8).
   - OpenCash maakt voorlopig geen verkoopfacturen met btw: Congressus maakt ze.
+- **Gebouwd (#256).** De btw-status is een rij per ingangsdatum: btw-plichtig, KOR (Wet OB 1968 art. 25a) of niet btw-plichtig; zonder rij is de vereniging niet btw-plichtig. Vpb-plicht, voorraad en boekverkoop zijn schakelaars van de vereniging. Alleen de penningmeester wijzigt ze, en elke wijziging komt in het auditlog. Een rekening toont in de keuzelijsten en het rekeningschema alleen als haar voorwaarde (`show_when`) klopt: de btw-rekeningen bij de btw-status op de datum, de andere bij hun schakelaar (`account_shown` in de database). Boekverkoop aanzetten zet de rekeningen 7020 en 8430 aan. De regel dat een ingangsdatum niet in een aangegeven tijdvak valt, volgt met de markering "aangegeven".
 
 ### 4.8 Rekeningschema op RGS (eigenaar, 2026-12-14)
 
