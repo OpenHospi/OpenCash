@@ -22,6 +22,7 @@ Inhoud:
   begrotingsregels.csv: de kostenplaatsen en de begroting per kostenplaats.
 - bankrekeningen.csv, bankafschriften.csv, bankregels.csv: de bankrekeningen, de ingelezen
   afschriften en hun regels.
+- bankbestanden/: de afschriften zoals de bank ze leverde; bankbestanden.csv zegt wie ze inlas.
 - gebruikers.csv, rollen.csv: wie in OpenCash werkte; de id's in de andere tabellen verwijzen hiernaar.
 - auditlog.csv: elke wijziging, met de hash van de keten.
 - rapporten/: de rapporten als PDF.
@@ -29,8 +30,8 @@ Inhoud:
   aan zijn boeking.
 - MANIFEST.sha256: een SHA-256-controlegetal per bestand (controleer met "sha256sum -c").
 
-Bedragen staan in euro met een punt als decimaalteken. Tekst die met =, +, -, @ of een tab begint,
-krijgt een ' ervoor, zodat een spreadsheet die niet als formule uitvoert.
+Bedragen staan in euro met een punt als decimaalteken. Tekst die met =, +, -, @ of een tab begint
+en geen getal is, krijgt een ' ervoor, zodat een spreadsheet die niet als formule uitvoert.
 
 
 ENGLISH
@@ -43,10 +44,11 @@ on paper. The board keeps those on paper itself (Dutch Civil Code 2:10(4), AWR a
 vereniging keeps its records for 7 years itself (Dutch Civil Code 2:10(3), AWR art. 52(4)).
 
 Contents: the CSV tables listed above in Dutch, the reports in rapporten/, the documents in
-documenten/ under their docref with index.csv linking each to its entry, and MANIFEST.sha256 with
+documenten/ under their docref with index.csv linking each to its entry, the statement files as
+the bank wrote them in bankbestanden/, and MANIFEST.sha256 with
 a SHA-256 checksum per file (check with "sha256sum -c"). The opening entry is marked "beginbalans"
 in boekingsregels.csv and is already in beginbalans.csv; beginbalans.csv plus the other lines give
 the trial balance.
 
 Amounts are in euros with a point as the decimal mark. Text that starts with =, +, -, @ or a tab
-gets a ' in front, so a spreadsheet never runs it as a formula.
+and is no number gets a ' in front, so a spreadsheet never runs it as a formula.

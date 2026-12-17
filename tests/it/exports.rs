@@ -21,6 +21,7 @@ use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 use zip::ZipArchive;
 
+use super::bank_import::{iban, imported};
 use super::documents::{pdf, session};
 use super::verenigingen::{give_role, member, vereniging};
 
@@ -216,6 +217,7 @@ async fn the_export_holds_the_tables_documents_reports_and_a_manifest(app: Appli
         "bankrekeningen.csv",
         "bankafschriften.csv",
         "bankregels.csv",
+        "bankbestanden.csv",
         "gebruikers.csv",
         "rollen.csv",
         "auditlog.csv",
@@ -357,6 +359,35 @@ async fn the_export_holds_nothing_of_another_vereniging(app: Application) -> lar
     }
     let users = table(&files, "gebruikers.csv");
     assert_eq!(users.len(), 1, "only the users of A");
+
+    Ok(())
+}
+
+// NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5: the statement goes along as the bank wrote it, next to
+// what OpenCash read from it, IBANs included (docs/ARCHITECTURE.md 4.11).
+#[laravel::test]
+async fn the_export_holds_the_bank_files_and_lines_with_their_ibans(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let first = a
+        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+
+    let files = files(&export(&app, a, &pen, first).await);
+    let kept: Vec<_> = files.keys().filter(|name| name.starts_with("bankbestanden/")).collect();
+    assert_eq!(kept.len(), 1);
+    let statement = String::from_utf8(files[kept[0]].clone()).expect("a camt.053 file is text");
+    assert!(statement.contains(&iban(1)), "the file as the bank wrote it");
+    assert_eq!(table(&files, "bankbestanden.csv").len(), 1);
+    assert_eq!(table(&files, "bankrekeningen.csv")[0]["iban"], iban(1));
+    let lines = table(&files, "bankregels.csv");
+    assert_eq!(
+        lines
+            .iter()
+            .map(|row| (row["bedrag"].as_str(), row["tegenpartij"].as_str()))
+            .collect::<Vec<_>>(),
+        vec![("125.00", "Synthetisch Lid"), ("-40.50", "Synthetische Drukkerij")]
+    );
 
     Ok(())
 }

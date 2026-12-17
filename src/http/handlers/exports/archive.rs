@@ -22,7 +22,7 @@ use super::super::reports::{grootboek, kostenplaatsen, saldibalans, staat_van_ba
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
-use crate::models::{Boekjaar, Document, DocumentId, LineDetails, User, VerenigingId};
+use crate::models::{BankFile, Boekjaar, Document, DocumentId, LineDetails, User, VerenigingId};
 use crate::rules::btw_tarieven::TARIEVEN;
 
 /// The ZIP being written, with the SHA-256 of every file in it for `MANIFEST.sha256`.
@@ -57,13 +57,17 @@ impl Archive {
 
     /// Adds a CSV table under `header`.
     // NOTE: RFC 4180 section 2, written by the csv crate; text is neutralised against formulas as
-    // every export of OpenCash does (ASVS 5.0 1.2.10), which LEESMIJ explains.
+    // every export of OpenCash does (ASVS 5.0 1.2.10), which LEESMIJ explains; a plain number is none.
     fn csv(&mut self, path: &str, header: &[&str], rows: &[Vec<String>]) -> laravel::Result<()> {
         let mut writer = csv::Writer::from_writer(Vec::new());
         writer.write_record(header)?;
         for row in rows {
             for field in row {
-                writer.write_field(neutralised(field).as_bytes())?;
+                if is_number(field) {
+                    writer.write_field(field)?;
+                } else {
+                    writer.write_field(neutralised(field).as_bytes())?;
+                }
             }
             writer.write_record(None::<&[u8]>)?;
         }
@@ -153,6 +157,7 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Vec<u
     )?;
     kostenplaatsen_and_budgets(&mut archive, boekjaar).await?;
     bank(&mut archive, boekjaar).await?;
+    bank_files(&mut archive, boekjaar).await?;
     people(&mut archive, vereniging).await?;
     audit_log(&mut archive, vereniging).await?;
     for table in [
@@ -798,6 +803,45 @@ async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<()>
     )
 }
 
+/// Writes every statement file whose statements reach into the boekjaar, as the bank wrote it, and
+/// `bankbestanden.csv`, which names who uploaded each.
+// NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5: the bank's own record goes along unchanged.
+async fn bank_files(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<()> {
+    let files = BankFile::query()
+        .filter(
+            BankFile::vereniging_id.eq(boekjaar.vereniging_id)
+                & BankFile::starts_on.le(boekjaar.ends_on)
+                & BankFile::ends_on.ge(boekjaar.starts_on),
+        )
+        .order_by(BankFile::id)
+        .get()
+        .await?;
+    let mut table = Vec::with_capacity(files.len());
+    for file in files {
+        let bytes = file.original().await?;
+        let extension = if bytes.trim_ascii_start().starts_with(b"<") {
+            "xml"
+        } else {
+            "txt"
+        };
+        let path = format!("bankbestanden/B{}.{extension}", file.id);
+        archive.add(&path, &bytes, true)?;
+        table.push(vec![
+            path,
+            file.starts_on.to_string(),
+            file.ends_on.to_string(),
+            file.uploaded_by.to_string(),
+            file.uploaded_at.to_string(),
+        ]);
+    }
+
+    archive.csv(
+        "bankbestanden.csv",
+        &["bestand", "van", "tot_en_met", "geupload_door", "geupload_op"],
+        &table,
+    )
+}
+
 #[derive(db::FromRow)]
 struct RoleRow {
     user_id: i64,
@@ -895,6 +939,18 @@ async fn audit_log(archive: &mut Archive, vereniging: VerenigingId) -> laravel::
         ],
         &table,
     )
+}
+
+/// Says whether a field is a plain number such as `-40.50`, which a spreadsheet never runs as a
+/// formula.
+fn is_number(field: &str) -> bool {
+    let digits = field.strip_prefix('-').unwrap_or(field);
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, "0"));
+
+    !whole.is_empty()
+        && !fraction.is_empty()
+        && whole.bytes().all(|byte| byte.is_ascii_digit())
+        && fraction.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 fn hex(bytes: &[u8]) -> String {
