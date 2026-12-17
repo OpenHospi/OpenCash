@@ -39,7 +39,7 @@ De stichting heeft geen functionaris gegevensbescherming.
 
 ### 2. Waar deze verklaring over gaat, en waarover niet
 
-Deze verklaring gaat over de gegevens waarvoor de stichting zelf verantwoordelijk is: aanmeldingen van verenigingen, accounts en inloggen, beveiligingslogs, foutmeldingen, e-mail en de website.
+Deze verklaring gaat over de gegevens waarvoor de stichting zelf verantwoordelijk is: aanmeldingen van verenigingen, accounts en inloggen, beveiligingslogs, foutmeldingen, e-mail, de website, de geheimhoudingsverklaringen van ons team en vorderingen van politie, justitie of een andere instantie.
 
 De boekhouding van een vereniging valt hier niet onder. Daarvoor is de vereniging verantwoordelijk en werkt OpenCash in haar opdracht, volgens de verwerkersovereenkomst (AVG art. 28). Wil je weten wat een vereniging over jou in haar boekhouding heeft, vraag het dan aan die vereniging. Krijgen wij zo'n vraag, dan sturen wij haar binnen 5 werkdagen door naar de vereniging.
 
@@ -57,6 +57,13 @@ Voor alles in deze tabel is de grondslag ons gerechtvaardigd belang (AVG art. 6 
 | **Foutmeldingen en metingen** | bij een fout het soort fout, de statuscode en de plek in de code; bij een meting van een verzoek de route, zoals `/v/{slug}`, de statuscode en de duur. Wij sturen geen namen, e-mailadressen, IP-adressen van gebruikers, bedragen of inhoud van verzoeken mee. | van onze servers | fouten vinden en oplossen | 90 dagen |
 | **E-mail en hulp** | je naam, e-mailadres en de tekst van berichten die wij sturen of die jij naar <support@opencash.nl> stuurt | van jou en van ons | je uitnodigen, berichten over je vereniging sturen, en je vragen beantwoorden | berichten aan en van support: 2 jaar na het laatste bericht; het logboek van verzonden e-mail: 90 dagen |
 
+Twee verwerkingen hebben een andere grondslag:
+
+| Wat | Welke gegevens | Waar ze vandaan komen | Grondslag | Hoelang |
+|---|---|---|---|---|
+| **Geheimhoudingsverklaringen van ons team** | van elke vrijwilliger in het OpenCash-team: naam, taak in het team, datum en plaats, handtekening | van de vrijwilliger | een wettelijke plicht (AVG art. 6 lid 1 onder c): als verwerker moeten wij zorgen dat wie bij de gegevens van een vereniging kan, geheimhouding beloofde (AVG art. 28 lid 3 onder b) | zolang de vrijwilliger toegang heeft, en daarna nog 5 jaar (BW 3:310 lid 1) |
+| **Vorderingen van politie, justitie of een andere instantie** | de vordering, wat wij gaven en elk bevel om te bewaren met zijn einddatum; bij een mondelinge vordering wie belde en wanneer | van de instantie die de vordering doet | een wettelijke plicht (AVG art. 6 lid 1 onder c): de wet die de vordering noemt, verplicht ons mee te werken | 7 jaar |
+
 Wij vragen niet naar je geboortedatum, een kopie van je identiteitsbewijs of een uittreksel. Je naam en e-mailadres slaan wij versleuteld op, met de sleutel van je vereniging.
 
 ### 4. De website
@@ -70,16 +77,16 @@ Wij verkopen je gegevens niet en gebruiken ze niet voor reclame. Deze bedrijven 
 | Bedrijf | Waarvoor | Waar |
 |---|---|---|
 | Hetzner Online GmbH | servers, database, sleutels en back-ups | Duitsland |
-| Google Cloud EMEA Limited (Google Workspace) | e-mail van OpenCash | Google kiest de plek, ook buiten de Europese Economische Ruimte (EER) |
+| Google Cloud EMEA Limited (Google Workspace) | e-mail van OpenCash; een gedeelde Google Drive-map die alleen het bestuur van de stichting kan openen, voor vorderingen | Google kiest de plek, ook buiten de Europese Economische Ruimte (EER) |
 | Functional Software, Inc. (Sentry) | foutmeldingen en metingen, zonder persoonsgegevens (zie hierboven) | opslag in Frankfurt, Duitsland; Sentry is een Amerikaans bedrijf |
 
 Ook zien de bestuursleden en de penningmeester van je vereniging je naam, e-mailadres en rol in OpenCash. Log je in via het inlogsysteem van je vereniging, dan weet dat systeem dat je bij OpenCash inlogde.
 
-Verplicht de wet ons, dan geven wij gegevens aan politie, justitie of een andere instantie. Wij controleren eerst of dat moet en geven nooit meer dan gevraagd mag worden.
+Verplicht de wet ons, dan geven wij gegevens aan politie, justitie of een andere instantie. Wij controleren eerst of dat moet en geven nooit meer dan gevraagd mag worden. Soms verbiedt de wet ons om je daarover in te lichten.
 
 ### 6. Gegevens buiten de EER
 
-E-mail via Google kan buiten de EER terechtkomen, en Sentry is een Amerikaans bedrijf. Voor de Verenigde Staten heeft de Europese Commissie besloten dat de bescherming passend is voor bedrijven die aangesloten zijn bij het EU-US Data Privacy Framework (Uitvoeringsbesluit (EU) 2023/1795). Google en Sentry zijn daarbij aangesloten. Voor een ander land zonder zo'n besluit gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). Beide besluiten staan op <https://eur-lex.europa.eu/>; een kopie van de afspraken krijg je bij ons op aanvraag.
+E-mail en bestanden in Google Drive kunnen buiten de EER terechtkomen, en Sentry is een Amerikaans bedrijf. Voor de Verenigde Staten heeft de Europese Commissie besloten dat de bescherming passend is voor bedrijven die aangesloten zijn bij het EU-US Data Privacy Framework (Uitvoeringsbesluit (EU) 2023/1795). Google en Sentry zijn daarbij aangesloten. Voor een ander land zonder zo'n besluit gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). Beide besluiten staan op <https://eur-lex.europa.eu/>; een kopie van de afspraken krijg je bij ons op aanvraag.
 
 ### 7. Geen besluiten door een computer
 
