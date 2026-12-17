@@ -14,6 +14,7 @@ mod language;
 mod mail;
 mod mailables;
 mod passkeys;
+mod reports;
 mod roles;
 mod sentry;
 mod sign_in;

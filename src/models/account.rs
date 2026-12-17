@@ -27,6 +27,17 @@ pub enum ShowWhen {
     Boekverkoop,
 }
 
+/// How the screens name an account: bezitting, schuld, eigen vermogen, baten or lasten.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "camelCase")]
+pub enum AccountKind {
+    Bezitting,
+    Schuld,
+    EigenVermogen,
+    Baten,
+    Lasten,
+}
+
 /// A grootboekrekening: the number the penningmeester types, and the RGS code the reports use.
 #[model]
 pub struct Account {

@@ -14,6 +14,7 @@ pub mod passkeys;
 pub mod penningmeester_proposals;
 pub mod penningmeesters;
 pub mod recovery_codes;
+pub mod reports;
 pub mod roles;
 pub mod sessions;
 pub mod sign_in;

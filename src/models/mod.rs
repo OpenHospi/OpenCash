@@ -7,12 +7,13 @@ mod audit_record;
 mod boekjaar;
 mod journal_entry;
 mod passkey;
+pub mod report;
 mod role;
 mod subkostenplaats;
 mod user;
 mod vereniging;
 
-pub use account::{Account, AccountChange, AccountId, NewAccount, ShowWhen};
+pub use account::{Account, AccountChange, AccountId, AccountKind, NewAccount, ShowWhen};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length,

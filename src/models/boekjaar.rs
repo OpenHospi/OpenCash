@@ -183,6 +183,21 @@ impl Boekjaar {
 
         AuditRecord::write(Some(actor.id), action, id.into(), None).await
     }
+
+    /// Names the boekjaar by its calendar years: "2026" or "2026-2027".
+    pub fn label(&self) -> String {
+        let (from, to) = (self.starts_on.year(), self.ends_on.year());
+        if from == to {
+            from.to_string()
+        } else {
+            format!("{from}-{to}")
+        }
+    }
+
+    /// Shows the number of an entry in this boekjaar: "2026-0042".
+    pub fn entry_number(&self, number: i64) -> String {
+        format!("{}-{number:04}", self.starts_on.year())
+    }
 }
 
 super::id! {
