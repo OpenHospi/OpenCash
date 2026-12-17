@@ -13,6 +13,7 @@ use laravel::queue::{Attempt, Queueable, job};
 use serde_json::json;
 
 use super::{KeyError, Keys, StoredKeys, Wrapped, data, keys, new_data_key, transit};
+use crate::config::database::REKEY_CONNECTION;
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, Document, User, VerenigingId};
 
@@ -195,56 +196,51 @@ async fn rewrap(vereniging: VerenigingId, wrapped: &str) -> Result<String, KeyEr
 async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt: &Attempt) -> laravel::Result<u64> {
     let mut after = 0_i64;
     let mut changed = 0;
+    // A posted entry and a linked document each get their own audit record.
+    let per_row = match table {
+        "journal_entries" => Some(AuditAction::EntryReencrypted),
+        "documents" => Some(AuditAction::DocumentReencrypted),
+        _ => None,
+    };
     loop {
-        let (last, count) = vereniging
-            .scope(async || {
-                // NOTE: the triggers that keep posted entries and linked documents let this
-                // transaction change their ciphertext and nothing else.
-                let posted = table == "journal_entries";
-                let kept = posted || table == "documents";
-                if kept {
-                    reencrypting("on").await?;
-                }
-                let rows = db::table(table)
-                    .select(["id", column])
-                    .filter(col("vereniging_id").eq(vereniging) & col("id").gt(after))
-                    .order_by("id")
-                    .limit(BATCH)
-                    .lock_for_update()
-                    .get::<(i64, Option<Vec<u8>>)>()
+        let batch = vereniging.scope(async || {
+            let rows = db::table(table)
+                .select(["id", column])
+                .filter(col("vereniging_id").eq(vereniging) & col("id").gt(after))
+                .order_by("id")
+                .limit(BATCH)
+                .lock_for_update()
+                .get::<(i64, Option<Vec<u8>>)>()
+                .await?;
+            let mut count = 0;
+            for (id, value) in &rows {
+                let Some(value) = value else { continue };
+                let record = format!("{table}/{id}/{column}");
+                let Some(sealed) = encryption::reseal(vereniging, &record, value).await? else {
+                    continue;
+                };
+                db::table(table)
+                    .filter(col("vereniging_id").eq(vereniging) & col("id").eq(*id))
+                    .update(Values::new().set(column, sealed))
                     .await?;
-                let mut count = 0;
-                for (id, value) in &rows {
-                    let Some(value) = value else { continue };
-                    let record = format!("{table}/{id}/{column}");
-                    let Some(sealed) = encryption::reseal(vereniging, &record, value).await? else {
-                        continue;
-                    };
-                    db::table(table)
-                        .filter(col("vereniging_id").eq(vereniging) & col("id").eq(*id))
-                        .update(Values::new().set(column, sealed))
-                        .await?;
-                    if posted {
-                        AuditRecord::write(
-                            None,
-                            AuditAction::EntryReencrypted,
-                            *id,
-                            Some(&attempt.id().to_string()),
-                        )
-                        .await?;
-                    }
-                    count += 1;
+                if let Some(action) = per_row {
+                    AuditRecord::write(None, action, *id, Some(&attempt.id().to_string())).await?;
                 }
-                if kept {
-                    reencrypting("").await?;
-                }
-                if !posted && count > 0 {
-                    audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
-                }
+                count += 1;
+            }
+            if per_row.is_none() && count > 0 {
+                audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+            }
 
-                Ok((rows.last().map(|(id, _)| *id), count))
-            })
-            .await?;
+            Ok((rows.last().map(|(id, _)| *id), count))
+        });
+        // NOTE: the triggers that keep posted entries and linked documents let only the rekey
+        // user rewrite their ciphertext (database/roles.sql), so their batches run as that user.
+        let (last, count) = if per_row.is_some() {
+            db::using_connection(REKEY_CONNECTION, batch).await?
+        } else {
+            batch.await?
+        };
         changed += count;
         match last {
             Some(id) => after = id,
@@ -332,13 +328,6 @@ async fn reencrypt_documents(vereniging: VerenigingId, attempt: &Attempt) -> lar
             None => return Ok(changed),
         }
     }
-}
-
-async fn reencrypting(value: &str) -> laravel::Result<()> {
-    db::query!("SELECT set_config('opencash.reencrypting', {value}, true)")
-        .statement()
-        .await
-        .map(drop)
 }
 
 async fn audit(action: AuditAction, vereniging: VerenigingId, attempt: &Attempt) -> laravel::Result<()> {

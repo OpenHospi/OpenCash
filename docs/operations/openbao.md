@@ -162,6 +162,12 @@ Rotation").
   unreadable. No queued job carries ciphertext, so the queue may hold jobs
   of the vereniging while it runs.
 
+The batches of posted entries and linked documents run as the database
+user `opencash_rekey` (`database/roles.sql`), the only one their triggers
+let rewrite ciphertext. Give it its own password on the server and set
+`DB_REKEY_URL` for the app, with `sslmode=verify-full`, before the first
+`keys:replace`.
+
 Both jobs run again safely after a failure, and both write their audit
 records with the job id as the source.
 

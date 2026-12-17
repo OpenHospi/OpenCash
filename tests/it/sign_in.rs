@@ -946,6 +946,10 @@ fn a_cookie_session_driver_stops_the_server() {
         .with_envs([
             ("SESSION_DRIVER", "cookie"),
             ("APP_KEY", "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+            (
+                "DB_REKEY_URL",
+                "postgres://opencash_rekey@db.example.test/opencash?sslrootcert=system",
+            ),
         ])
         .create();
 }
