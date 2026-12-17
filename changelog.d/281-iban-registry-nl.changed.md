@@ -1,0 +1,1 @@
+- A Dutch IBAN must be 18 characters, with a bank code of four letters and ten digits, as the NL entry of the SWIFT IBAN Registry gives it.

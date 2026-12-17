@@ -14,12 +14,16 @@ Recorded by `scripts/vendor/iban-registry.sh`. **No copy may be committed.**
 - What it is read for: the length and format of an IBAN per country, next
   to the mod-97 check of ISO 13616 (ISO 13616 itself is paid and cited by
   section only)
-- Licence: not read yet, because no copy could be fetched. Until the
-  owner reads the terms of a supplied release, it is cache only.
+- Release: the TXT carries no release number; a row names the download
+  date and the newest "Last update date" in the file.
+- Licence: the swift.com terms of use could not be read, because the site
+  answers automated clients with HTTP 403. No terms that allow
+  redistribution are known, and the TXT names a contact person with an
+  e-mail address per country, so it is cache only.
 
 ## Rows
 
-- SWIFT IBAN Registry: withheld
+- SWIFT IBAN Registry: ad13d9595a991790ad1a5a1363d574a43357c710e3bce2170f95c9bef8932df0
 
 ## Refresh
 

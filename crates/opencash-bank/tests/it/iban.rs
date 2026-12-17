@@ -87,3 +87,68 @@ fn debug_output_shows_only_the_last_four_characters() {
     let shown = format!("{:?}", Iban::parse(VALID).unwrap());
     assert_eq!(shown, "Iban(…0001)");
 }
+
+#[test]
+fn refuses_a_dutch_iban_that_is_not_18_long_even_with_valid_check_digits() {
+    for text in ["NL80TEST000000001", "NL50TEST00000000012"] {
+        assert!(matches!(Iban::parse(text), Err(IbanError::Length(_))), "{text}");
+    }
+}
+
+#[test]
+fn refuses_a_dutch_bban_outside_four_letters_and_ten_digits_even_with_valid_check_digits() {
+    for text in ["NL62TES10000000001", "NL07TEST000000000A"] {
+        assert!(matches!(Iban::parse(text), Err(IbanError::Format(_))), "{text}");
+    }
+}
+
+/// The NL entry of the SWIFT IBAN Registry TXT in the local cache, as
+/// (data element, value) pairs; `None` where no copy is cached, since the
+/// registry is never committed (`docs/specs/iban-registry/PROVENANCE.md`).
+fn cached_registry_nl_entry() -> Option<Vec<(String, String)>> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.vendor-cache/iban-registry");
+    let file = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .find(|entry| entry.path().extension().is_some_and(|ext| ext == "txt"))?;
+    let text = String::from_utf8_lossy(&std::fs::read(file.path()).unwrap()).into_owned();
+    let rows = text
+        .lines()
+        .map(|line| {
+            line.trim_end_matches('\r')
+                .split('\t')
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    let codes = rows
+        .iter()
+        .find(|row| row[0] == "IBAN prefix country code (ISO 3166)")
+        .unwrap();
+    let column = codes.iter().position(|code| code == "NL").unwrap();
+    Some(
+        rows.iter()
+            .filter_map(|row| Some((row.first()?.clone(), row.get(column)?.clone())))
+            .collect(),
+    )
+}
+
+#[test]
+fn the_dutch_rule_matches_the_cached_registry_entry() {
+    let Some(entry) = cached_registry_nl_entry() else {
+        eprintln!("no SWIFT IBAN Registry in .vendor-cache/iban-registry; skipped");
+        return;
+    };
+    let value = |element: &str| {
+        entry
+            .iter()
+            .find(|(name, _)| name == element)
+            .map(|(_, value)| value.as_str())
+            .unwrap()
+    };
+    assert_eq!(value("IBAN length"), "18");
+    assert_eq!(value("BBAN structure"), "4!a10!n");
+    assert_eq!(value("IBAN structure"), "NL2!n4!a10!n");
+    let example = value("IBAN electronic format example");
+    assert_eq!(Iban::parse(example).unwrap().as_str(), example);
+}
