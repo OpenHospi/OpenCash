@@ -13,7 +13,7 @@ Ik werk als vrijwilliger mee aan OpenCash, een dienst van Stichting OpenHospi. I
 2. ik alleen gegevens bekijk die ik voor mijn taak nodig heb, en nooit in de boekhouding van een vereniging kijk, tenzij de wet de stichting daartoe verplicht en het bestuur van de stichting mij dat schriftelijk vraagt;
 3. ik geen gegevens kopieer naar eigen apparaten of accounts, en mijn toegang en sleutels met niemand deel;
 4. ik een aanmelding van een vereniging waar ik zelf lid van ben, niet beoordeel;
-5. ik een datalek, of een vermoeden daarvan, meteen meld aan `[IN TE VULLEN: contactpunt van de stichting]`, want OpenCash moet verenigingen binnen 24 uur inlichten;
+5. ik een datalek, of een vermoeden daarvan, meteen meld aan <privacy@opencash.nl>, want OpenCash moet verenigingen binnen 24 uur inlichten;
 6. ik een vraag van politie, justitie of een andere instantie niet zelf beantwoord, maar meteen doorgeef aan het bestuur van de stichting;
 7. ik mijn toegang inlever en alle gegevens verwijder als ik stop.
 
@@ -26,4 +26,4 @@ De geheimhouding blijft gelden nadat ik gestopt ben. Zij geldt niet voor zover d
 | Datum en plaats | |
 | Handtekening | |
 
-De stichting bewaart de getekende verklaring zolang ik toegang heb, en daarna `[IN TE VULLEN: bewaartermijn]`.
+De stichting bewaart de getekende verklaring zolang ik toegang heb, en daarna nog 5 jaar: de termijn waarin een vordering tot schadevergoeding verjaart (BW 3:310 lid 1).

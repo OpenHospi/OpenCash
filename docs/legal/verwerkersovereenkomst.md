@@ -4,7 +4,7 @@
 # Verwerkersovereenkomst OpenCash
 
 > **Concept, nog niet vastgesteld.** Versie van 17 december 2026. Geen jurist heeft deze tekst nagekeken en niemand kan hem al accepteren.
-> Wat tussen `[IN TE VULLEN: ...]` staat, vult Stichting OpenHospi nog in. De tekst beschrijft OpenCash zoals het bij de start van de proef moet zijn. Werkt een maatregel dan nog niet, dan gaat hij uit de tekst voordat een vereniging accepteert.
+> De tekst beschrijft OpenCash zoals het bij de start van de proef moet zijn. Werkt een maatregel dan nog niet, dan gaat hij uit de tekst voordat een vereniging accepteert.
 
 In OpenCash staan gegevens van mensen: leden, leveranciers, vrijwilligers. De privacywet (AVG) vraagt dat jullie daarover afspraken maken met wie die gegevens voor jullie bewaart. Dat zijn deze afspraken.
 
@@ -128,7 +128,7 @@ Wij verwerken de gegevens alleen om jullie boekhouding te laten werken, zolang j
 
 ## 18. Als OpenCash stopt
 
-Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minstens `[IN TE VULLEN: aantal maanden; voorstel 3 maanden]` van tevoren. Tot die dag blijft alles werken. Daarna gelden artikel 15 lid 4 en artikel 16. Een volledige export kunnen jullie ook nu al op elk moment maken; wij raden aan dat minstens elk jaar te doen.
+Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minstens 3 maanden van tevoren. Tot die dag blijft alles werken. Daarna gelden artikel 15 lid 4 en artikel 16. Een volledige export kunnen jullie ook nu al op elk moment maken; wij raden aan dat minstens elk jaar te doen.
 
 ## 19. Wijzigingen
 
@@ -137,7 +137,7 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 
 ## 20. Schade, recht en voorrang
 
-1. Wie schade veroorzaakt, is daarvoor verantwoordelijk zoals de wet dat regelt. Deze overeenkomst beperkt dat niet. Rechten van leden en andere mensen kan zij nooit beperken (AVG art. 82). `[IN TE VULLEN: keuze van de stichting. Blijft dit zo, of komt er een maximum voor schade tussen de stichting en de vereniging?]`
+1. Wie schade veroorzaakt, is daarvoor verantwoordelijk zoals de wet dat regelt. Deze overeenkomst beperkt dat niet. Rechten van leden en andere mensen kan zij nooit beperken (AVG art. 82).
 2. Nederlands recht geldt. Komen wij er samen niet uit, dan beslist de Nederlandse rechter.
 3. Zeggen andere voorwaarden van OpenCash iets anders over persoonsgegevens, dan gaat deze overeenkomst voor.
 
@@ -148,10 +148,10 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 | | OpenCash | De vereniging |
 |---|---|---|
 | Naam | Stichting OpenHospi | vullen jullie in bij het accepteren |
-| Adres | `[IN TE VULLEN: adres van de stichting]` | vullen jullie in |
-| KvK-nummer | `[IN TE VULLEN: KvK-nummer van de stichting]` | vullen jullie in, of "geen" |
-| Contact over privacy en datalekken | `[IN TE VULLEN: e-mailadres en telefoonnummer]` | het algemene e-mailadres van de vereniging |
-| Namens de partij | `[IN TE VULLEN: naam en functie van wie de stichting mag vertegenwoordigen]` | twee bestuursleden: naam, functie, alleen of samen bevoegd, datum |
+| Adres | Groningen. Het volledige adres staat in het handelsregister onder KvK-nummer 42025113. | vullen jullie in |
+| KvK-nummer | 42025113 | vullen jullie in, of "geen" |
+| Contact over privacy en datalekken | <privacy@opencash.nl>; telefoon: geen | het algemene e-mailadres van de vereniging |
+| Namens de partij | Ruben Talstra, voorzitter | twee bestuursleden: naam, functie, alleen of samen bevoegd, datum |
 
 De stichting heeft geen functionaris gegevensbescherming.
 
@@ -212,12 +212,12 @@ Dit schema is jullie opdracht aan ons.
 | Bedrijf | Waarvoor en hoelang | Waar | Buiten Europa? |
 |---|---|---|---|
 | Hetzner Online GmbH, Industriestraße 25, 91710 Gunzenhausen, Duitsland | servers, database, sleutels, documenten en back-ups, zolang jullie OpenCash gebruiken en tot de back-ups weg zijn | Duitsland (Falkenstein en Neurenberg) | Nee |
-| Google Cloud EMEA Limited, Ierland (Google Workspace) | e-mail van OpenCash: namen, e-mailadressen en de tekst van berichten. `[IN TE VULLEN: hoelang verzonden e-mail bewaard blijft]` | Google kiest zelf de plek, ook buiten Europa | Ja. Google is aangesloten bij het EU-US Data Privacy Framework, waarvoor de Europese Commissie een adequaatheidsbesluit nam (Uitvoeringsbesluit (EU) 2023/1795). Waar dat niet geldt, gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). |
-| Functional Software, Inc. (Sentry), Verenigde Staten | foutmeldingen. Er horen geen gegevens uit jullie boekhouding in te staan; wij noemen Sentry voor de zekerheid. `[IN TE VULLEN: hoelang foutmeldingen bewaard blijven]` | opslag in de EU | Mogelijk, want het is een Amerikaans bedrijf. Sentry is aangesloten bij het EU-US Data Privacy Framework (Uitvoeringsbesluit (EU) 2023/1795). Vervalt dat, dan gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). |
+| Google Cloud EMEA Limited, Ierland (Google Workspace) | e-mail van OpenCash: namen, e-mailadressen en de tekst van berichten. Het logboek van verzonden e-mail blijft 90 dagen. | Google kiest zelf de plek, ook buiten Europa | Ja. Google is aangesloten bij het EU-US Data Privacy Framework, waarvoor de Europese Commissie een adequaatheidsbesluit nam (Uitvoeringsbesluit (EU) 2023/1795). Waar dat niet geldt, gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). |
+| Functional Software, Inc. (Sentry), Verenigde Staten | foutmeldingen. Er horen geen gegevens uit jullie boekhouding in te staan; wij noemen Sentry voor de zekerheid. Foutmeldingen blijven 90 dagen. | opslag in de EU | Mogelijk, want het is een Amerikaans bedrijf. Sentry is aangesloten bij het EU-US Data Privacy Framework (Uitvoeringsbesluit (EU) 2023/1795). Vervalt dat, dan gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). |
 
 Mollie, Congressus en jullie bank horen hier niet bij. Met hen hebben jullie zelf een overeenkomst.
 
-Op welke plek en onder welk recht onze servers vallen, staat ook op `[IN TE VULLEN: adres van de pagina op opencash.nl]` (Data Act, Verordening (EU) 2023/2854, art. 28).
+Op welke plek en onder welk recht onze servers vallen, staat ook op <https://opencash.nl/juridisch/verwerkersovereenkomst> (Data Act, Verordening (EU) 2023/2854, art. 28).
 
 ## Bijlage V: wat er in de export zit
 
@@ -230,7 +230,7 @@ De export is een ZIP-bestand per boekjaar. Jullie kunnen het zonder OpenCash lez
 
 Adressen en rekeningnummers zitten erin. Bewaar de export dus veilig.
 
-Welke kolommen elk bestand heeft en welke formaten en normen de export volgt, staat op `[IN TE VULLEN: adres van de pagina op opencash.nl]` (Data Act art. 26 onder b).
+Welke kolommen elk bestand heeft en welke formaten en normen de export volgt, staat op <https://opencash.nl/juridisch/verwerkersovereenkomst> (Data Act art. 26 onder b).
 
 Niet in de export zitten de sleutels, de wachtwoorden van koppelingen, de inloggegevens van gebruikers en de technische logs van onze servers. Die horen bij de werking van OpenCash.
 

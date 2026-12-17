@@ -5,7 +5,7 @@
 
 > **Concept, nog niet vastgesteld.** Versie van 17 december 2026. Geen jurist heeft deze tekst nagekeken. Voor het bestuur van Stichting OpenHospi; niet voor publicatie.
 
-**Contactpunt:** `[IN TE VULLEN: naam, e-mailadres en telefoonnummer]`. **Vervanger:** `[IN TE VULLEN]`. Iedereen in het team stuurt een vordering meteen door en beantwoordt haar niet zelf (geheimhoudingsverklaring, punt 6). **Wie beslist:** het bestuur van de stichting, `[IN TE VULLEN: welke bestuursleden, en hoeveel samen]`.
+**Contactpunt:** Ruben Talstra, voorzitter, <voorzitter@openhospi.nl>; telefoon: geen. **Vervanger:** nog niet aangewezen. Iedereen in het team stuurt een vordering meteen door en beantwoordt haar niet zelf (geheimhoudingsverklaring, punt 6). **Wie beslist:** twee bestuursleden van de stichting samen, onder wie de voorzitter. Kan een vordering niet wachten, dan mag de voorzitter alleen beslissen; een tweede bestuurslid bevestigt dat binnen 3 werkdagen schriftelijk.
 
 ## 1. Eerst: niets verwijderen
 
@@ -20,12 +20,12 @@ Vanaf het moment dat een vordering binnenkomt, start niemand een verwijdering vo
    |---|---|---|
    | gegevens van OpenCash zelf: aanmeldingen, logs | Sv 126nc (identificerende gegevens), 126nd | nee, behalve bij een ander strafbaar feit dan in art. 67 lid 1 (126nd lid 6) |
    | de boekhouding en documenten van een vereniging, want die zijn niet van OpenCash afkomstig of voor OpenCash bestemd (OpenCash is aanbieder van een communicatiedienst, Sv 138g) | alleen Sv 126ng lid 2 | ja, altijd (126ng lid 4) |
-   | accounts: naam en e-mailadres, versleuteld met de sleutel van de vereniging | `[IN TE VULLEN: als gegevens van OpenCash zelf, of als gegevens van de vereniging]` | |
+   | accounts: naam en e-mailadres, versleuteld met de sleutel van de vereniging | als gegevens van de vereniging, omdat ze met haar sleutel versleuteld zijn: alleen Sv 126ng lid 2 | ja, altijd (126ng lid 4) |
    | gegevens over godsdienst, politieke gezindheid, gezondheid of vakbondslidmaatschap | alleen Sv 126nf | ja, altijd (126nf lid 3) |
    | bewaren, niet verstrekken | Sv 126ni: hoogstens 90 dagen, één keer met 90 dagen te verlengen (lid 1 en 5) | nee |
 
 3. **Smal.** Alleen de gegevens, de vereniging en de periode die de vordering noemt. Is de omschrijving te ruim of onduidelijk, dan vraagt het contactpunt de officier schriftelijk om een nauwkeuriger omschrijving.
-4. **Ontsleutelen.** Alleen op een schriftelijk bevel dat zijn grondslag noemt. Sv 126nh lid 1 noemt 126nd, 126ne en 126nf, niet 126ng. Gaat een vordering over de boekhouding (126ng), dan vraagt het contactpunt de officier schriftelijk op welke grondslag ontsleutelen gevraagd wordt. De software heeft geen functie om te ontsleutelen; `[IN TE VULLEN: wie het uitvoert, en wie meekijkt]`.
+4. **Ontsleutelen.** Alleen op een schriftelijk bevel dat zijn grondslag noemt. Sv 126nh lid 1 noemt 126nd, 126ne en 126nf, niet 126ng. Gaat een vordering over de boekhouding (126ng), dan vraagt het contactpunt de officier schriftelijk op welke grondslag ontsleutelen gevraagd wordt. De software heeft geen functie om te ontsleutelen. De voorzitter voert het uit, want alleen de voorzitter heeft nu root op de sleutelserver. Een tweede bestuurslid kijkt live mee via een gedeeld scherm, en samen leggen zij vast wat gegeven is.
 5. **Alleen wat moet.** De stichting geeft wat de vordering afdwingt, niets meer.
 
 ## 3. De Belastingdienst
@@ -50,8 +50,8 @@ Vraagt een vereniging waar haar verwijdering blijft, dan antwoordt het team alle
 
 ## 6. Een bevel om te bewaren
 
-Zolang het bevel loopt, start niemand een verwijdering voor die vereniging. `[IN TE VULLEN: wie]` schrijft de einddatum uit het bevel op in `[IN TE VULLEN: waar]`, met elke verlenging: naar Nederlands recht hoogstens 90 dagen, één keer met 90 dagen te verlengen (Sv 126ni lid 1 en 5); een Europees bewaringsbevel 60 dagen, met 30 dagen te verlengen, en langer zodra de autoriteit een verstrekkingsverzoek bevestigt (Verordening (EU) 2023/1543 art. 11 lid 1 en 2). Daarna gaat het verwijderen verder.
+Zolang het bevel loopt, start niemand een verwijdering voor die vereniging. Het contactpunt schrijft de einddatum uit het bevel op in de gedeelde Google Drive-map van het bestuur (zie 7), met elke verlenging: naar Nederlands recht hoogstens 90 dagen, één keer met 90 dagen te verlengen (Sv 126ni lid 1 en 5); een Europees bewaringsbevel 60 dagen, met 30 dagen te verlengen, en langer zodra de autoriteit een verstrekkingsverzoek bevestigt (Verordening (EU) 2023/1543 art. 11 lid 1 en 2). Daarna gaat het verwijderen verder.
 
 ## 7. Vastleggen
 
-Het contactpunt bewaart de vordering en wat de stichting gaf in `[IN TE VULLEN: waar]`, zo dat alleen het bestuur erbij kan, tot `[IN TE VULLEN: hoelang]`. De software houdt geen register van vorderingen bij.
+Het contactpunt bewaart de vordering, wat de stichting gaf en elk bevel om te bewaren met zijn einddatum in een gedeelde Google Drive-map die alleen het bestuur kan openen, 7 jaar lang. De software houdt geen register van vorderingen bij.

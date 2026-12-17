@@ -5,7 +5,6 @@
 
 > **Concept, nog niet vastgesteld (draft, not adopted).** Version of 17 December 2026. No lawyer has reviewed this text and it is not yet on opencash.nl.
 > This is the English translation of `privacyverklaring.md`, and the Dutch text prevails. When the owner changes or approves the Dutch text, this translation is brought in line with it.
-> Stichting OpenHospi still fills in what stands between `[TO FILL IN: ...]`.
 
 This statement has two layers. The short version stands at the signup form and in the invitation e-mail. The full version is on opencash.nl.
 
@@ -15,13 +14,13 @@ This statement has two layers. The short version stands at the signup form and i
 
 A person on our team reviews every signup. If we reject it, we delete your name and e-mail address 30 days after the final decision, and the decision itself after 12 months. What you put in the bookkeeping belongs to your vereniging; the processing agreement (verwerkersovereenkomst) covers it.
 
-**You may object** to this use of your data. E-mail us at `[TO FILL IN: privacy e-mail address]`.
+**You may object** to this use of your data. E-mail us at <privacy@opencash.nl>.
 
-Read the full privacy statement: `[TO FILL IN: address on opencash.nl]`.
+Read the full privacy statement: <https://opencash.nl/juridisch/privacyverklaring>.
 
 ## Short version: in the invitation e-mail
 
-A board member of `<vereniging>` gave your name and e-mail address to OpenCash to invite you. Stichting OpenHospi uses them only to create your account and to let you sign in. You may object to this. The privacy statement says more: `[TO FILL IN: address on opencash.nl]`.
+A board member of `<vereniging>` gave your name and e-mail address to OpenCash to invite you. Stichting OpenHospi uses them only to create your account and to let you sign in. You may object to this. The privacy statement says more: <https://opencash.nl/juridisch/privacyverklaring>.
 
 ## Full version
 
@@ -32,9 +31,10 @@ OpenCash is free bookkeeping software for Dutch verenigingen (associations). Sti
 | | |
 |---|---|
 | Name | Stichting OpenHospi |
-| Address | `[TO FILL IN: address of the stichting]` |
-| KvK number | `[TO FILL IN: KvK number of the stichting]` |
-| Privacy contact | `[TO FILL IN: e-mail address]` |
+| Town | Groningen |
+| KvK number | 42025113 |
+| Privacy contact | <privacy@opencash.nl> |
+| Other questions | <support@opencash.nl> |
 
 The stichting has no data protection officer.
 
@@ -50,13 +50,13 @@ The legal basis for everything in this table is our legitimate interest (GDPR ar
 
 | What | Which data | Where it comes from | Our interest | How long |
 |---|---|---|---|---|
-| **Signup of a vereniging** | your name, e-mail address and role on the board; name, KvK number and town of the vereniging; how you sign in and with which issuer; the domain of your e-mail address; your IP address for the limit on signups. Without a KvK registration: a short description and one public link. | from you | to give OpenCash only to real verenigingen, and to prevent anyone from using OpenCash for spam or phishing, or claiming a vereniging that is not theirs | rejected: name and e-mail address 30 days after the final decision, the decision 12 months. Accepted: `[TO FILL IN]` |
+| **Signup of a vereniging** | your name, e-mail address and role on the board; name, KvK number and town of the vereniging; how you sign in and with which issuer; the domain of your e-mail address; your IP address for the limit on signups. Without a KvK registration: a short description and one public link. | from you | to give OpenCash only to real verenigingen, and to prevent anyone from using OpenCash for spam or phishing, or claiming a vereniging that is not theirs | rejected: name and e-mail address 30 days after the final decision, the decision 12 months. Accepted: as long as the vereniging uses OpenCash; after that the data goes with its administration, as the verwerkersovereenkomst sets out (articles 15 and 16) |
 | **A second signup with the same KvK number** | your name, in addition to the data above | from you | to find out who really represents the vereniging | 30 days after the final decision |
 | **Accepting the processing agreement** | your name, position, and whether you may represent the vereniging alone or jointly. We compare this once with the KvK trade register. | from you; the names of the directors from the public trade register | to know that whoever accepts the agreement may do so for the vereniging | 30 days after the final decision; after that we keep only "checked" with the date |
-| **Your account and sign-in** | your name, e-mail address, language, vereniging and role; your passkeys (the public key and the name you give it); your recovery codes, as a hash only; your sessions: IP address, browser and last activity. If you sign in through your vereniging: an identifier of your account there, your e-mail address, your name and how you signed in there. | from you; from the board member who invites you (name and e-mail address); from your vereniging's sign-in system, such as Congressus, Microsoft or Google | to give the people the vereniging chooses access to its bookkeeping, and to keep everyone else out | as long as your account exists. If the vereniging leaves, your account goes with its administration. A closed account: `[TO FILL IN]` |
-| **Security logs** | the number of sign-in attempts per IP address and per browser; the number of signups per IP address; server logs; the key server's log, in which values are made unreadable; the log of our review team's decisions, with identifiers only | from your browser and our servers | to protect OpenCash and the bookkeeping against intrusion and misuse (GDPR recital 49) | the sign-in attempt counters 1 minute, the signup counters per IP address 24 hours; the rest `[TO FILL IN]` |
-| **Error reports and measurements** | for an error, the kind of error, the status code and the place in the code; for a measurement of a request, the route, such as `/v/{slug}`, the status code and the duration. We send no names, e-mail addresses, users' IP addresses, amounts or request contents. | from our servers | to find and fix errors | `[TO FILL IN]` |
-| **E-mail and help** | your name, e-mail address and the text of messages we send or that you send to `[TO FILL IN: support address]` | from you and from us | to invite you, send messages about your vereniging, and answer your questions | `[TO FILL IN]` |
+| **Your account and sign-in** | your name, e-mail address, language, vereniging and role; your passkeys (the public key and the name you give it); your recovery codes, as a hash only; your sessions: IP address, browser and last activity. If you sign in through your vereniging: an identifier of your account there, your e-mail address, your name and how you signed in there. | from you; from the board member who invites you (name and e-mail address); from your vereniging's sign-in system, such as Congressus, Microsoft or Google | to give the people the vereniging chooses access to its bookkeeping, and to keep everyone else out | as long as your account exists. If the vereniging leaves, your account goes with its administration. A closed account: 30 days after closing |
+| **Security logs** | the number of sign-in attempts per IP address and per browser; the number of signups per IP address; server logs; the key server's log, in which values are made unreadable; the log of our review team's decisions, with identifiers only | from your browser and our servers | to protect OpenCash and the bookkeeping against intrusion and misuse (GDPR recital 49) | the sign-in attempt counters 1 minute, the signup counters per IP address 24 hours; the rest 1 year |
+| **Error reports and measurements** | for an error, the kind of error, the status code and the place in the code; for a measurement of a request, the route, such as `/v/{slug}`, the status code and the duration. We send no names, e-mail addresses, users' IP addresses, amounts or request contents. | from our servers | to find and fix errors | 90 days |
+| **E-mail and help** | your name, e-mail address and the text of messages we send or that you send to <support@opencash.nl> | from you and from us | to invite you, send messages about your vereniging, and answer your questions | messages to and from support: 2 years after the last message; the log of sent e-mail: 90 days |
 
 We do not ask for your date of birth, a copy of your identity document or a trade register extract. We store your name and e-mail address encrypted, with your vereniging's key.
 
@@ -97,7 +97,7 @@ No law obliges you. Without a name and e-mail address we cannot create an accoun
 - **You may object** to the use of your data, on grounds relating to your situation (art. 21(1)). We then stop, unless we have compelling grounds that prevail, such as an ongoing investigation of misuse.
 - The right to take your data to another service (art. 20) does not apply here, because we do not use your data on the basis of consent or a contract with you (art. 20(1)(a)).
 
-Send your request to `[TO FILL IN: e-mail address]`. We answer within one month (art. 12(3)). We may ask who you are, so that we do not give your data to someone else.
+Send your request to <privacy@opencash.nl>. We answer within one month (art. 12(3)). We may ask who you are, so that we do not give your data to someone else.
 
 If you disagree with us, you can lodge a complaint with the Autoriteit Persoonsgegevens (GDPR art. 77; UAVG art. 6(2)) at <https://autoriteitpersoonsgegevens.nl/>.
 
