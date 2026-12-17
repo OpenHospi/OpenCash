@@ -64,12 +64,10 @@ export function RecoveryCodesList({
             <ol
                 aria-label={t.recoveryCodes.list}
                 id={listId}
-                className="grid gap-1 rounded-md bg-muted p-4 text-center font-mono text-sm tabular-nums"
+                className="grid gap-1 rounded-md bg-muted p-3 text-center font-mono text-xs tabular-nums sm:p-4 sm:text-sm"
             >
                 {shown.map((code) => (
-                    <li key={code} className="whitespace-nowrap">
-                        {code}
-                    </li>
+                    <li key={code}>{code}</li>
                 ))}
             </ol>
             <div className="grid w-full gap-2 sm:grid-cols-2">
