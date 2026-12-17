@@ -379,7 +379,7 @@ Voor de boekhouding is de vereniging verwerkingsverantwoordelijke en Stichting O
 
   | Partij | Waarvoor |
   |---|---|
-  | Hetzner Online GmbH (Duitsland), met Hetzner Finland Oy | servers, database, sleuteldienst, bestanden en back-ups |
+  | Hetzner Online GmbH (Duitsland; Falkenstein en Neurenberg) | servers, database, sleuteldienst, bestanden en back-ups |
   | Google Workspace | e-mail van OpenCash (#109) |
   | Sentry | foutmeldingen; voor de zekerheid vermeld, want er gaan geen persoonsgegevens van verenigingen heen. AI-functies uit, korte bewaartermijn |
 

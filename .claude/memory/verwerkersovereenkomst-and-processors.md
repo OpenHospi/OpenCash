@@ -14,7 +14,7 @@ is an own text modelled on Decision (EU) 2021/915, Dutch binding, in
 `docs/legal/verwerkersovereenkomst.md`; the team signs
 `docs/legal/geheimhoudingsverklaring.md`. No lawyer for now (owner,
 2026-12-15): the answers on #118 come from the legal texts. Only
-verenigingen established in the Netherlands. Sub-processors: Hetzner Online GmbH with Hetzner Finland Oy,
+verenigingen established in the Netherlands. Sub-processors: Hetzner Online GmbH (Falkenstein and Nuremberg),
 Google Workspace for mail over its SMTP relay (no EU data region, accepted
 by the owner; #109) and Sentry (AI features off, short
 retention), all three accounts in the name of Stichting OpenHospi.
