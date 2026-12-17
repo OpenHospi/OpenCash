@@ -11,7 +11,10 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use app::config::services::OpenBao;
-use app::models::{AuditAction, AuditRecord, Dns, Grant, Issuer, IssuerKind, Role, SignInDomain, User, VerenigingId};
+use app::models::{
+    AuditAction, AuditRecord, DEVICE_COOKIE, Dns, Grant, Issuer, IssuerKind, Role, SignInDomain, UnknownDeviceNotice,
+    User, VerenigingId,
+};
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test issuer signs with RS256, the algorithm OIDC Core 1.0 section 15.1 requires and Congressus offers (ARCHITECTURE 4.4, #80).
 use aws_lc_rs::rsa::KeySize;
@@ -21,6 +24,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::http::client::{self, Request};
 use laravel::model::update;
+use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -571,6 +575,44 @@ async fn a_member_signs_in_with_one_factor_into_a_new_account_without_a_role(app
         .await
         .assert_redirect_to("/home");
     assert_eq!(users(a).await?, before + 1);
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 6.3.5 and the decision on #445: an issuer sign-in records its browser as the passkey
+// sign-in does; the sign-in that makes the account sends no notice, a later one from another browser does.
+#[laravel::test]
+async fn an_issuer_sign_in_from_an_unknown_browser_tells_the_user(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    let queue = queue::fake();
+
+    let first = sign_in(&app, &idp, "77", "zeven@example.test").await;
+    first.assert_redirect_to("/home");
+    let known = first.cookie(DEVICE_COOKIE).expect("the device cookie");
+    queue.assert_not_pushed::<UnknownDeviceNotice>();
+
+    // The browser of the first sign-in is known.
+    let start = app.get("/v/a").await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("77", &request["nonce"])),
+        info("77", "zeven@example.test"),
+    );
+    app.get(format!("/sign-in/issuer/callback?code=c1&state={}", request["state"]))
+        .with_cookies_from(&start)
+        .cookie(DEVICE_COOKIE, &known)
+        .await
+        .assert_redirect_to("/home");
+    queue.assert_not_pushed::<UnknownDeviceNotice>();
+
+    // Another browser is not.
+    sign_in(&app, &idp, "77", "zeven@example.test")
+        .await
+        .assert_redirect_to("/home");
+    queue.assert_pushed::<UnknownDeviceNotice>();
 
     Ok(())
 }

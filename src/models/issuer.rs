@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AuditAction, AuditRecord, RoleKind, SignInDomain, User, Vereniging, VerenigingId, VerenigingStatus,
+    AuditAction, AuditRecord, Notice, RoleKind, SignInDomain, User, Vereniging, VerenigingId, VerenigingStatus,
 };
 use crate::oidc::{Discovery, IdToken, SigningAlg, UserInfo};
 
@@ -200,7 +200,7 @@ impl Issuer {
     /// the data key cannot be unwrapped, and the database's error.
     // NOTE: ASVS 5.0 6.8.1 and OIDC Core 1.0 section 5.7: an account is keyed by issuer plus `sub`; an
     // e-mail address links nothing, so an address that already has an account is refused.
-    pub async fn account(&self, token: &IdToken, info: &UserInfo) -> laravel::Result<User> {
+    pub async fn account(&self, token: &IdToken, info: &UserInfo) -> laravel::Result<(User, Notice)> {
         let vereniging = self.vereniging_id;
         let subject = format!("{}\n{}", self.issuer, token.subject);
         let index = encryption::blind_index(vereniging, "users.issuer_subject", subject.as_bytes()).await?;
@@ -212,7 +212,7 @@ impl Issuer {
             .first()
             .await?
         {
-            return Ok(user);
+            return Ok((user, Notice::Send));
         }
 
         let email = info.email.as_deref().ok_or(IssuerError::NoEmail)?;
@@ -240,7 +240,7 @@ impl Issuer {
         .await?;
         AuditRecord::write(Some(user.id), AuditAction::IssuerAccountCreated, user.id.into(), None).await?;
 
-        Ok(user)
+        Ok((user, Notice::Skip))
     }
 }
 

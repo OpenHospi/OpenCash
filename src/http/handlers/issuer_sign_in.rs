@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::http::handlers::{home, sign_in};
 use crate::http::middleware::SignedIn;
-use crate::models::{AuditAction, AuditRecord, Issuer, IssuerError, User, VerenigingId};
+use crate::models::{
+    AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, KnownDevice, Notice, User, VerenigingId,
+};
 use crate::oidc::{self, Binding, Client, Expected, OidcError};
 
 const PENDING: &str = "issuer_sign_in";
@@ -66,6 +68,7 @@ pub async fn show(
     session: Session,
     inertia: Inertia,
     request_id: RequestId,
+    request: Request,
 ) -> laravel::Result<Redirect> {
     let pending = session.pull::<Pending>(PENDING);
     let vereniging = pending.as_ref().map(|pending| pending.vereniging);
@@ -81,15 +84,16 @@ pub async fn show(
     };
 
     match result {
-        Ok((user, one_factor)) => {
+        Ok((user, one_factor, notice)) => {
             auth.login(&user).await?;
             if one_factor {
                 SignedIn::start_one_factor(&session, user.vereniging_id, user.id);
             } else {
                 SignedIn::start(&session, user.vereniging_id);
             }
+            let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), notice).await?;
 
-            Ok(Redirect::intended(home::show, ()))
+            Ok(Redirect::intended(home::show, ()).with_cookie(device))
         }
         Err(error) => {
             let reason = match error.downcast_ref::<IssuerError>() {
@@ -114,8 +118,9 @@ pub async fn show(
 }
 
 /// Checks the answer, exchanges the code, verifies the ID token, reads the userinfo and finds or
-/// makes the account; returns the user and whether the sign-in proved one factor only.
-async fn complete(callback: &Callback, pending: &Pending, source: &str) -> laravel::Result<(User, bool)> {
+/// makes the account; returns the user, whether the sign-in proved one factor only, and whether an
+/// unknown browser is told of (not for the sign-in that made the account).
+async fn complete(callback: &Callback, pending: &Pending, source: &str) -> laravel::Result<(User, bool, Notice)> {
     let binding = &pending.binding;
     let state = callback.state.as_deref().unwrap_or_default();
     if !oidc::same(state.as_bytes(), binding.state.as_bytes()) {
@@ -155,7 +160,7 @@ async fn complete(callback: &Callback, pending: &Pending, source: &str) -> larav
     };
     let token = oidc::verify(&issuer.jwks_uri, &tokens.id_token, &expected).await?;
     let info = oidc::userinfo(&issuer.userinfo_endpoint, &tokens.access_token, &token.subject).await?;
-    let user = issuer.account(&token, &info).await?;
+    let (user, notice) = issuer.account(&token, &info).await?;
     let one_factor = !oidc::multi_factor(&token.amr);
     // NOTE: ASVS 5.0 6.1.3 and 6.3.4 (ARCHITECTURE 4.4): the strength the `amr` proved is recorded per
     // sign-in.
@@ -166,5 +171,5 @@ async fn complete(callback: &Callback, pending: &Pending, source: &str) -> larav
     };
     AuditRecord::write(Some(user.id), action, user.id.into(), Some(source)).await?;
 
-    Ok((user, one_factor))
+    Ok((user, one_factor, notice))
 }
