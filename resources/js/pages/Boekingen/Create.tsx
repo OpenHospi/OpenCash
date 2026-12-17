@@ -136,8 +136,8 @@ export default function Create(props: Props) {
 
     const tabs = (
         <Tabs value={kind} onValueChange={(value: Kind) => setKind(value)} className="gap-6">
-            <div className="flex min-w-0 items-center gap-1 sm:self-start">
-                <TabsList aria-label={n.kindLabel} className="max-w-full justify-start overflow-x-auto">
+            <div className="flex min-w-0 items-center gap-2 sm:self-start">
+                <TabsList aria-label={n.kindLabel} className="max-w-full justify-start overflow-x-auto scroll-fade-x">
                     {kinds.map((option) => (
                         <TabsTrigger key={option} value={option}>
                             {n.kinds[option]}
@@ -145,7 +145,11 @@ export default function Create(props: Props) {
                     ))}
                 </TabsList>
                 <Tooltip>
-                    <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={n.memoriaalInfo} />}>
+                    <TooltipTrigger
+                        render={
+                            <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={n.memoriaalInfo} />
+                        }
+                    >
                         <InfoIcon />
                     </TooltipTrigger>
                     <TooltipContent className="max-w-64">{n.memoriaalInfo}</TooltipContent>
