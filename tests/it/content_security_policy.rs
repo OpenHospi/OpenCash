@@ -114,7 +114,7 @@ async fn a_report_uri_violation_is_logged_without_the_page_or_the_blocked_path(a
     let body = json!({ "csp-report": {
         "document-uri": "https://opencash.example.test/boekingen?zoek=Sam%20Proef",
         "effective-directive": "script-src-elem",
-        "blocked-uri": "https://user:secret@cdn.example.test/track.js?member=42",
+        "blocked-uri": "https://bo:proef@cdn.example.test/track.js?member=42",
     }});
     let written = report(&app, "application/csp-report", &body.to_string()).await;
 
@@ -124,8 +124,8 @@ async fn a_report_uri_violation_is_logged_without_the_page_or_the_blocked_path(a
         .expect("a logged violation");
     assert!(line.contains("directive=\"script-src-elem\""), "{line}");
     assert!(line.contains("blocked=\"https://cdn.example.test\""), "{line}");
-    for secret in ["zoek", "Sam", "secret", "track.js", "member=42"] {
-        assert!(!written.contains(secret), "{secret} in {written}");
+    for leaked in ["zoek", "Sam", "bo:proef", "track.js", "member=42"] {
+        assert!(!written.contains(leaked), "{leaked} in the log");
     }
 }
 
