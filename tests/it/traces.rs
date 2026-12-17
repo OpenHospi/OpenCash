@@ -53,9 +53,24 @@ async fn a_request_trace_carries_the_route_and_no_personal_data(app: Application
         .collect();
     assert!(server.contains(&"GET /v/{slug}"), "{server:?}");
     assert!(server.contains(&"POST /sign-in"), "{server:?}");
+    assert!(
+        spans.iter().any(|span| span
+            .attributes
+            .iter()
+            .any(|attribute| attribute.key.as_str() == "code.module.name")),
+        "the spans place their code by module"
+    );
     for span in &spans {
         let sent = format!("{} {:?} {:?}", span.name, span.attributes, span.events.events);
-        for kept_out in [SLUG, EMAIL, "pietje", "url.path", "cache.key"] {
+        for kept_out in [
+            SLUG,
+            EMAIL,
+            "pietje",
+            "url.path",
+            "cache.key",
+            "code.file.path",
+            ".cargo",
+        ] {
             assert!(!sent.contains(kept_out), "a span holds {kept_out}: {sent}");
         }
     }
