@@ -547,3 +547,105 @@ async fn the_penningmeester_attaches_the_source_document_and_every_role_reads_it
 
     Ok(())
 }
+
+/// The lines of an entry as (account number, signed cents, RGS mutatie code).
+async fn coded(entry: &JournalEntry) -> laravel::Result<Vec<(String, i64, Option<String>)>> {
+    let mut lines = Vec::new();
+    for line in JournalLine::query()
+        .filter(JournalLine::journal_entry_id.eq(entry.id))
+        .order_by(JournalLine::id)
+        .get()
+        .await?
+    {
+        let number = app::models::Account::query()
+            .filter(app::models::Account::id.eq(line.account_id))
+            .first_or_fail()
+            .await?
+            .number;
+        lines.push((number, line.amount, line.rgs_mutatie));
+    }
+    Ok(lines)
+}
+
+// NOTE: RGS 3.9: Beg is the beginbalans; decision of 2026-12-17 on #346: the reversal and the
+// corrected lines of the opening entry keep it, so the correction stays part of the beginsaldo.
+#[laravel::test]
+async fn a_correction_of_the_beginbalans_keeps_beg_and_the_beginsaldo(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || {
+        let original = JournalEntry::post(&pen, SOURCE, opening("1000", "0500").await?).await?;
+        let corrected = NewEntry::new(
+            date(2026, 10, 5),
+            "Beginbalans".to_owned(),
+            vec![
+                line(account("1000").await?, Side::Debit, 2_500),
+                line(account("0500").await?, Side::Credit, 2_500),
+            ],
+        )?;
+        let (reversal, corrected) =
+            JournalEntry::correct(&pen, SOURCE, original.id, corrected, "Kas was hoger").await?;
+        check_now().await?;
+        let beg = Some("BEivOvrAlrBeg".to_owned());
+        assert_eq!(
+            coded(&reversal).await?,
+            [
+                ("1000".to_owned(), -1_000, None),
+                ("0500".to_owned(), 1_000, beg.clone())
+            ]
+        );
+        assert_eq!(
+            coded(&corrected).await?,
+            [("1000".to_owned(), 2_500, None), ("0500".to_owned(), -2_500, beg)]
+        );
+
+        let boekjaar = Boekjaar::query().first_or_fail().await?;
+        let reserve = account("0500").await?;
+        let whole = Selection::whole(&boekjaar);
+        assert_eq!(report::opening(&boekjaar, reserve, &whole).await?, -2_500);
+        assert!(
+            report::account_lines(&boekjaar, reserve, &whole, -2_500)
+                .await?
+                .is_empty()
+        );
+        let shown = Selection {
+            hide_corrected: true,
+            ..whole
+        };
+        assert_eq!(report::opening(&boekjaar, reserve, &shown).await?, -2_500);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_correction_of_another_entry_gets_no_beg(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || {
+        let lines = vec![
+            line(account("1000").await?, Side::Debit, 1_000),
+            line(account("0500").await?, Side::Credit, 1_000),
+        ];
+        let original = JournalEntry::post(
+            &pen,
+            SOURCE,
+            NewEntry::new(date(2026, 10, 1), "Inleg".to_owned(), lines)?,
+        )
+        .await?;
+        let corrected = NewEntry::new(
+            date(2026, 10, 5),
+            "Inleg".to_owned(),
+            vec![
+                line(account("1000").await?, Side::Debit, 2_500),
+                line(account("0500").await?, Side::Credit, 2_500),
+            ],
+        )?;
+        let (reversal, corrected) = JournalEntry::correct(&pen, SOURCE, original.id, corrected, "Bedrag").await?;
+        check_now().await?;
+        for entry in [&reversal, &corrected] {
+            assert!(coded(entry).await?.iter().all(|(_, _, code)| code.is_none()));
+        }
+        Ok(())
+    })
+    .await
+}
