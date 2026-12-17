@@ -11,12 +11,12 @@ use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
+use crate::http::handlers::{documents, home};
 use crate::models::{
-    Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, Concept, ConceptId, JournalEntry,
-    JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User,
-    Vereniging, VerenigingId, today,
+    Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, Concept, ConceptId, Document, DocumentId,
+    JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats,
+    SubkostenplaatsId, User, Vereniging, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -30,10 +30,11 @@ pub struct ListQuery {
     zoek: Option<String>,
 }
 
-/// Names the concept the form goes on with.
+/// Names the concept the form goes on with, or the document still to link it books.
 #[laravel::query]
 pub struct CreateQuery {
     concept: Option<ConceptId>,
+    document: Option<DocumentId>,
 }
 
 /// The debit total and the first kostenplaats of an entry, which the list shows.
@@ -217,12 +218,30 @@ pub async fn show(
         .await?;
     let can_book = user.can(LedgerPolicy::book, ()).await?;
     let answered = entry.reverses.is_some() || reversed_by.is_some() || corrected_by.is_some();
+    let mut documents = Vec::new();
+    for document in Document::of_entry(&entry).await? {
+        documents.push(json!({ "id": document.id, "name": document.decrypt_name().await?, "pages": document.pages }));
+    }
+    let mut unlinked = Vec::new();
+    if can_book {
+        let inbox = Document::query()
+            .filter(Document::vereniging_id.eq(vereniging) & Document::journal_entry_id.is_null())
+            .order_by(Document::id.desc())
+            .get()
+            .await?;
+        for document in inbox {
+            unlinked.push(json!({ "value": document.id.to_string(), "label": document.decrypt_name().await? }));
+        }
+    }
 
     Ok(inertia::render(
         "Boekingen/Show",
         props! {
             shell => home::shell(&user).await?,
             canCorrect => can_book && !answered,
+            canAddDocument => can_book,
+            documents,
+            unlinked,
             entry => json!({
                 "id": entry.id,
                 "number": boekjaren.get(&entry.boekjaar_id).or_abort(500)?.entry_number(entry.number),
@@ -256,16 +275,31 @@ pub async fn create(
         }
         None => Value::Null,
     };
+    let document = match query.document {
+        Some(id) => {
+            let document = Document::of(&user, id).await?;
+            (document.journal_entry_id.is_none()).then_some(()).or_abort(404)?;
+            json!({ "id": document.id, "name": document.decrypt_name().await?, "pages": document.pages })
+        }
+        None => Value::Null,
+    };
 
-    form(&user, &request, concept, Value::Null).await
+    form(&user, &request, concept, Value::Null, document).await
 }
 
-/// Renders the booking form, going on with a concept or correcting an entry.
+/// Renders the booking form, going on with a concept, booking a document still to link, or
+/// correcting an entry.
 ///
 /// # Errors
 ///
 /// Returns the database's error, or a key error when a name does not decrypt.
-pub async fn form(user: &User, request: &Request, concept: Value, correction: Value) -> laravel::Result<Page> {
+pub async fn form(
+    user: &User,
+    request: &Request,
+    concept: Value,
+    correction: Value,
+    document: Value,
+) -> laravel::Result<Page> {
     let vereniging = user.vereniging_id;
     let english = matches!(Locale::of(request), Locale::En);
     let names = Kostenplaats::labels(vereniging).await?;
@@ -300,6 +334,7 @@ pub async fn form(user: &User, request: &Request, concept: Value, correction: Va
             today,
             concept,
             correction,
+            document,
         },
     ))
 }
@@ -307,15 +342,22 @@ pub async fn form(user: &User, request: &Request, concept: Value, correction: Va
 /// Posts the booking as one balanced, immutable entry.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
-    Valid(booking): Valid<Booking>,
+    Valid(mut booking): Valid<Booking>,
 ) -> laravel::Result<Redirect> {
     user.authorize(LedgerPolicy::book, ()).await?;
     let concept = match booking.concept {
         Some(id) => Some(Concept::of(&user, id).await?),
         None => None,
     };
+    let (document, file) = (booking.document.take(), booking.files.take());
     let entry = booking.entry(user.vereniging_id).await?;
-    JournalEntry::post(&user, "POST /boekingen", entry).await?;
+    let posted = JournalEntry::post(&user, "POST /boekingen", entry).await?;
+    if let Some(document) = document {
+        Document::link(&user, document, posted.id).await?;
+    }
+    if let Some(file) = file {
+        documents::kept(Document::upload(&user, &file, Some(posted.id)).await)?;
+    }
     if let Some(concept) = concept {
         concept.remove().await?;
     }

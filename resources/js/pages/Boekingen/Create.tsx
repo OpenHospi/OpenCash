@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, Link, router, useForm } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, Undo2Icon } from 'lucide-react';
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, Undo2Icon, UploadIcon } from 'lucide-react';
+import { type DragEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
+import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
 import { AmountInput } from '@/components/AmountInput';
 import { LineFooter, LineHeader, LineRow, SimpleSelect } from '@/components/booking-lines';
 import { DatePicker } from '@/components/DatePicker';
@@ -15,6 +16,7 @@ import { Page } from '@/components/page';
 import { type Subkostenplaatsen, SubkostenplaatsSelect } from '@/components/subkostenplaats-select';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -69,6 +71,8 @@ interface Props {
     concept: { id: number; form: Draft } | null;
     /** The entry being corrected, with its lines as a memoriaal. */
     correction: { id: number; number: string; form: Draft } | null;
+    /** The document still to link that the booking is made from, shown beside the form. */
+    document: DocumentFile | null;
 }
 
 const BOEKINGEN = '/boekingen';
@@ -130,59 +134,73 @@ export default function Create(props: Props) {
         );
     }
 
+    const tabs = (
+        <Tabs value={kind} onValueChange={(value: Kind) => setKind(value)} className="gap-6">
+            <div className="flex min-w-0 items-center gap-1 sm:self-start">
+                <TabsList aria-label={n.kindLabel} className="max-w-full justify-start overflow-x-auto">
+                    {kinds.map((option) => (
+                        <TabsTrigger key={option} value={option}>
+                            {n.kinds[option]}
+                        </TabsTrigger>
+                    ))}
+                </TabsList>
+                <Tooltip>
+                    <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={n.memoriaalInfo} />}>
+                        <InfoIcon />
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-64">{n.memoriaalInfo}</TooltipContent>
+                </Tooltip>
+            </div>
+            {kinds.map((option) => (
+                <TabsContent key={option} value={option} className="max-w-5xl text-base">
+                    <Form action={BOEKINGEN} method="post" className="flex flex-col gap-6">
+                        {({ errors, processing }) => (
+                            <>
+                                <input type="hidden" name="kind" value={option} />
+                                {concept && <input type="hidden" name="concept" value={concept.id} />}
+                                {props.document && <input type="hidden" name="document" value={props.document.id} />}
+                                {option === 'memoriaal' ? (
+                                    <Memoriaal
+                                        {...withNew}
+                                        start={startOf(option)}
+                                        errors={errors}
+                                        processing={processing}
+                                    />
+                                ) : (
+                                    <>
+                                        {option === 'overboeking' ? (
+                                            <Overboeking {...props} start={startOf(option)} errors={errors} />
+                                        ) : (
+                                            <Money {...withNew} kind={option} start={startOf(option)} errors={errors} />
+                                        )}
+                                        <Actions concept={concept?.id} disabled={processing} />
+                                    </>
+                                )}
+                            </>
+                        )}
+                    </Form>
+                </TabsContent>
+            ))}
+        </Tabs>
+    );
+
     return (
         <Page title={n.title} crumbs={[{ label: t.navigation.boekingen, href: BOEKINGEN }]}>
-            <Tabs value={kind} onValueChange={(value: Kind) => setKind(value)} className="gap-6">
-                <div className="flex min-w-0 items-center gap-1 sm:self-start">
-                    <TabsList aria-label={n.kindLabel} className="max-w-full justify-start overflow-x-auto">
-                        {kinds.map((option) => (
-                            <TabsTrigger key={option} value={option}>
-                                {n.kinds[option]}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                    <Tooltip>
-                        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={n.memoriaalInfo} />}>
-                            <InfoIcon />
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-64">{n.memoriaalInfo}</TooltipContent>
-                    </Tooltip>
+            {props.document ? (
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                    <Card className="lg:sticky lg:top-20">
+                        <CardHeader>
+                            <CardTitle className="truncate text-base">{props.document.name}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <DocumentPreview document={props.document} />
+                        </CardContent>
+                    </Card>
+                    {tabs}
                 </div>
-                {kinds.map((option) => (
-                    <TabsContent key={option} value={option} className="max-w-5xl text-base">
-                        <Form action={BOEKINGEN} method="post" className="flex flex-col gap-6">
-                            {({ errors, processing }) => (
-                                <>
-                                    <input type="hidden" name="kind" value={option} />
-                                    {concept && <input type="hidden" name="concept" value={concept.id} />}
-                                    {option === 'memoriaal' ? (
-                                        <Memoriaal
-                                            {...withNew}
-                                            start={startOf(option)}
-                                            errors={errors}
-                                            processing={processing}
-                                        />
-                                    ) : (
-                                        <>
-                                            {option === 'overboeking' ? (
-                                                <Overboeking {...props} start={startOf(option)} errors={errors} />
-                                            ) : (
-                                                <Money
-                                                    {...withNew}
-                                                    kind={option}
-                                                    start={startOf(option)}
-                                                    errors={errors}
-                                                />
-                                            )}
-                                            <Actions concept={concept?.id} disabled={processing} />
-                                        </>
-                                    )}
-                                </>
-                            )}
-                        </Form>
-                    </TabsContent>
-                ))}
-            </Tabs>
+            ) : (
+                tabs
+            )}
             {adding !== null && (
                 <NewSubkostenplaats
                     kostenplaats={props.kostenplaatsen.find((item) => item.value === adding)}
@@ -190,6 +208,48 @@ export default function Create(props: Props) {
                 />
             )}
         </Page>
+    );
+}
+
+/** Picks the receipt or invoice: a click opens the file chooser or the camera, a drop takes the file. */
+function DocumentField({ error }: { error?: string }) {
+    const n = useMessages().newBooking;
+    const id = useId();
+    const input = useRef<HTMLInputElement>(null);
+    const [name, setName] = useState<string>();
+    const onDrop = (event: DragEvent<HTMLLabelElement>) => {
+        event.preventDefault();
+        const files = event.dataTransfer.files;
+        if (input.current && files.length > 0) {
+            input.current.files = files;
+            setName(files[0]?.name);
+        }
+    };
+
+    return (
+        <Field data-invalid={error ? true : undefined}>
+            <FieldLabel htmlFor={id}>{n.document}</FieldLabel>
+            <label
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={onDrop}
+                className="flex flex-col items-center gap-1 rounded-lg border border-dashed border-input px-4 py-6 text-center transition-colors hover:bg-muted has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+            >
+                <input
+                    ref={input}
+                    id={id}
+                    name="files"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    className="sr-only"
+                    aria-invalid={error ? true : undefined}
+                    onChange={(event) => setName(event.target.files?.[0]?.name)}
+                />
+                <UploadIcon aria-hidden className="size-5 text-muted-foreground" />
+                <span className="font-medium">{n.documentPick}</span>
+                <span className="text-sm break-all text-muted-foreground">{name ?? n.documentHint}</span>
+            </label>
+            <FieldError>{error}</FieldError>
+        </Field>
     );
 }
 
@@ -316,6 +376,7 @@ const numberOf = (accounts: Account[], id: number | null) =>
 
 function Money({
     kind,
+    document,
     accounts,
     moneyAccounts,
     kostenplaatsen,
@@ -410,6 +471,7 @@ function Money({
 
     return (
         <FieldGroup>
+            {!document && <DocumentField error={error('files')} />}
             <div className="grid gap-6 sm:grid-cols-2">
                 <DatePicker
                     name="date"
@@ -590,6 +652,7 @@ function Overboeking({ moneyAccounts, today, start, errors }: Props & { start: D
 
     return (
         <FieldGroup>
+            {!document && <DocumentField error={error('files')} />}
             <div className="grid gap-6 sm:grid-cols-2">
                 <SimpleSelect
                     id="from"

@@ -29,6 +29,8 @@ name = "app"
 aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
 base64 = "0.23.1"
 csv = "1"
+hayro = "0.10.0"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 laravel-rust = { version = "0.4", features = ["database-postgres", "opentelemetry", "redis"] }
 lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
 mimalloc = "0.1"
