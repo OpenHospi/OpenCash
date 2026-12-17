@@ -20,6 +20,7 @@ process.env.MAIL_LOGO_URL = `http://localhost:${port}/mail/opencash-lockup.png`;
 
 export default defineConfig({
     testDir: 'tests/e2e',
+    globalSetup: './tests/e2e/global-setup.ts',
     forbidOnly: Boolean(process.env.CI),
     reporter: process.env.CI ? 'github' : 'list',
     // WebAuthn binds a passkey to a host name, never an IP address (WebAuthn Level 3, 5.1.3).
