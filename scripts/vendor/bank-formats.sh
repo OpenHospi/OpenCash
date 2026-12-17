@@ -6,7 +6,8 @@
 #
 # Fetches the published sources the camt.053 bank statement reader is built
 # against, cache only (.claude/rules/vendored-inputs.md): the ISO 20022
-# camt.053.001.02 and .001.08 XSDs, the Betaalvereniging implementation
+# camt.053.001.02 and .001.08 XSDs and the Bank Transaction Codes external
+# code sets, the Betaalvereniging implementation
 # guide, and the format descriptions and samples of the banks that offer a
 # vereniging an account. None of them grants a licence to redistribute, so
 # the bytes land in the git-ignored .vendor-cache/bank-formats/ and only
@@ -46,6 +47,7 @@ rabo="https://media.rabobank.com"
 
 cache_entry iso20022/camt.053.001.02.xsd "$iso/camt.053.001.02.xsd"
 cache_entry iso20022/camt.053.001.08.xsd "$iso/camt.053.001.08.xsd"
+cache_entry iso20022/btc-external-code-sets.docx "https://www.iso20022.org/sites/default/files/media/file/BTC_ExternalCodeListDescription_Nov2025.docx"
 cache_entry betaalvereniging/IG-camt053-v2.0.pdf "$bvn/IG-Bank-to-Customer-Statement-CAMT-053-v2.0.pdf"
 cache_entry betaalvereniging/IG-camt053-v1.1.pdf "$bvn/IG-Bank-to-Customer-Statement-CAMT-053-v1-1.pdf"
 cache_entry abn-amro/camt053-addendum.pdf "https://assets.abnamro.com/api/public/content/addendum-on-the-xmk-message-bank-to-customer-statement.pdf"
@@ -96,7 +98,8 @@ Fetched verbatim by \`scripts/vendor/bank-formats.sh\` into the git-ignored
   the format descriptions and samples ABN AMRO, de Volksbank (ASN Bank, SNS,
   RegioBank), Triodos, ING and Rabobank publish for business accounts
 - Editions, each as the document states it, or its PDF dates where it
-  states none: camt.053.001.02 (2009) and camt.053.001.08 (2019) XSDs;
+  states none: camt.053.001.02 (2009) and camt.053.001.08 (2019) XSDs; the Bank
+  Transaction Codes external code sets, Version 8.0 (November 2025);
   BVN IG v2.0 (June 2016) and v1.1 (October 2013); ABN AMRO addendum v1.5
   (July 2015) and its sample file (2013-10-30); ASN Bank (no edition, PDF
   of 2022-05-16), SNS 8.4735.00 (30-07-2024), RegioBank (26-07-2024);
