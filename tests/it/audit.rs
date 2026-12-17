@@ -100,13 +100,15 @@ async fn a_change_and_its_record_commit_or_roll_back_together(app: Application) 
 async fn the_database_refuses_to_change_or_remove_a_record(app: Application) -> laravel::Result<()> {
     let (a, _) = vereniging(&app, "A").await?;
 
-    for statement in [
-        "UPDATE audit_records SET subject_id = 0",
-        "DELETE FROM audit_records",
-        "TRUNCATE audit_records",
+    // The app's user may not truncate at all; the trigger refuses its owner too.
+    for (statement, refusal) in [
+        ("UPDATE audit_records SET subject_id = 0", "append-only"),
+        ("DELETE FROM audit_records", "append-only"),
+        ("TRUNCATE audit_records", "permission denied"),
+        ("SET LOCAL ROLE opencash_owner; TRUNCATE audit_records", "append-only"),
     ] {
         let refused = a.scope(async || run(statement).await).await;
-        assert!(refused.unwrap_err().to_string().contains("append-only"), "{statement}");
+        assert!(refused.unwrap_err().to_string().contains(refusal), "{statement}");
     }
     let forged = a
         .scope(async || {
@@ -159,12 +161,15 @@ async fn run(sql: &'static str) -> laravel::Result<()> {
     db::transaction(async |tx| tx.query(sql).unprepared().await.map(drop)).await
 }
 
+/// Alters the chain as the owner of the tables would; the app's user cannot (`database.rs`).
 async fn tamper(vereniging: VerenigingId, sql: &'static str) -> laravel::Result<()> {
     vereniging
         .scope(async || {
+            run("SET LOCAL ROLE opencash_owner").await?;
             run("ALTER TABLE audit_records DISABLE TRIGGER append_only").await?;
             run(sql).await?;
-            run("ALTER TABLE audit_records ENABLE TRIGGER append_only").await
+            run("ALTER TABLE audit_records ENABLE TRIGGER append_only").await?;
+            run("SET LOCAL ROLE opencash").await
         })
         .await
 }

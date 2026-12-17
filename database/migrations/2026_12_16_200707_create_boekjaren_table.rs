@@ -9,7 +9,7 @@ ALTER TABLE boekjaren ADD CONSTRAINT boekjaren_vereniging_id_follows_unique
     UNIQUE NULLS NOT DISTINCT (vereniging_id, follows);
 
 -- Only the state moves, and a vastgesteld boekjaar never changes again.
-CREATE FUNCTION boekjaar_final() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION boekjaar_final() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF TG_OP = 'DELETE' OR OLD.state = 'vastgesteld'
         OR to_jsonb(OLD) - 'state' - 'vastgesteld_on' <> to_jsonb(NEW) - 'state' - 'vastgesteld_on' THEN
@@ -22,7 +22,7 @@ CREATE TRIGGER final BEFORE UPDATE OR DELETE ON boekjaren FOR EACH ROW EXECUTE F
 
 -- A closed boekjaar keeps the RGS code each account had when it closed; an open one follows the
 -- account, so a new code applies to open boekjaren only. Reopening lets it follow again.
-CREATE FUNCTION boekjaar_rgs_codes() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION boekjaar_rgs_codes() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF OLD.state = 'open' THEN
         INSERT INTO boekjaar_accounts (vereniging_id, boekjaar_id, account_id, rgs_version, rgs_code)
@@ -36,7 +36,7 @@ END $$;
 CREATE TRIGGER rgs_codes AFTER UPDATE OF state ON boekjaren
     FOR EACH ROW WHEN ((OLD.state = 'open') <> (NEW.state = 'open')) EXECUTE FUNCTION boekjaar_rgs_codes();
 
-CREATE FUNCTION boekjaar_account_closed() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION boekjaar_account_closed() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF TG_OP = 'DELETE' AND EXISTS (SELECT FROM boekjaren
         WHERE vereniging_id = OLD.vereniging_id AND id = OLD.boekjaar_id AND state = 'open') THEN

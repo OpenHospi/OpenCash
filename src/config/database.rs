@@ -14,6 +14,16 @@ const REFUSE_BYPASSING_RLS: &str = "DO $$ BEGIN
     END IF;
 END $$";
 
+// NOTE: OWASP ASVS 5.0 13.2.2: the app's own connections refuse the user that owns the schema, so a
+// misplaced owner URL stops the app instead of putting the triggers and policies in its reach.
+const REFUSE_THE_OWNER: &str = "DO $$ BEGIN
+    IF pg_has_role(current_user, 'opencash_owner', 'MEMBER')
+        OR EXISTS (SELECT FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba
+                   WHERE d.datname = current_database() AND r.rolname = current_user) THEN
+        RAISE EXCEPTION 'the role % may change the schema; the app connects as opencash', current_user;
+    END IF;
+END $$";
+
 /// The connection of the database cache store, the default connection's database in a pool of
 /// its own, so a count written there outlives the request's transaction.
 pub(super) const CACHE_CONNECTION: &str = "cache";
@@ -24,6 +34,13 @@ pub const REKEY_CONNECTION: &str = "rekey";
 
 /// The database user of [`REKEY_CONNECTION`] (`database/roles.sql`).
 const REKEY_USER: &str = "opencash_rekey";
+
+/// The connection `migrate --database migrations` runs on, as the database user that owns the
+/// schema; the app's own user reads and writes rows only.
+pub const MIGRATIONS_CONNECTION: &str = "migrations";
+
+/// The database user of [`MIGRATIONS_CONNECTION`] (`database/roles.sql`).
+const OWNER_USER: &str = "opencash_owner";
 
 /// The cache pool's size unless `DB_CACHE_MAX_CONNECTIONS` sets one: a rate-limit count or a cache
 /// read holds a connection for one short statement, so a few serve every request.
@@ -36,7 +53,9 @@ fn database(env: &Env) -> Database {
     database
         .add_connection(
             "postgres",
-            ConnectionConfig::new("postgres://opencash@127.0.0.1/opencash").initialize(REFUSE_BYPASSING_RLS),
+            ConnectionConfig::new("postgres://opencash@127.0.0.1/opencash")
+                .initialize(REFUSE_BYPASSING_RLS)
+                .initialize(REFUSE_THE_OWNER),
         )
         .apply_env(env);
     // NOTE: laravel-rust 0.4 cache.md, "The database store": on the store's connection a cache write
@@ -60,6 +79,27 @@ fn database(env: &Env) -> Database {
     rekey.sticky = false;
     rekey.max_connections = 1;
     database.add_connection(REKEY_CONNECTION, rekey);
+    // `DB_MIGRATIONS_URL` names the owner's credentials, set only where migrations run, so a
+    // server that lacks it holds no right to change the schema.
+    let default = &database.connections[&database.default];
+    let owner = match (env.get::<String>("DB_MIGRATIONS_URL"), &default.source) {
+        (Some(url), _) => Some(url),
+        (None, Source::Url(url)) if trusted => Some(as_user(url, OWNER_USER)),
+        _ => None,
+    };
+    if let Some(url) = owner {
+        let mut migrations = ConnectionConfig::new(url).initialize(REFUSE_BYPASSING_RLS);
+        migrations.max_connections = default.max_connections;
+        migrations.time_precision = default.time_precision;
+        migrations.sticky = false;
+        // `refresh_database` builds a test's database through the default connection, so in
+        // testing that connects as the owner and `src/testing.rs` runs each test as the app's user.
+        if environment == Environment::Testing {
+            let default = database.default.clone();
+            database.add_connection(default, migrations.clone());
+        }
+        database.add_connection(MIGRATIONS_CONNECTION, migrations);
+    }
 
     // NOTE: laravel-rust-database 0.4.0 `src/db/driver/tls.rs` accepts any server certificate for
     // `prefer` and `require`, so only `verify-full` checks whom the connection talks to. A writer or

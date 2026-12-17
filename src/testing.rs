@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
+use laravel::{Application, db};
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
 pub fn create() -> Application {
@@ -33,4 +33,7 @@ pub fn configure() -> ApplicationBuilder {
             ("WORKFLOW_STORE", "memory"),
         ])
         .refresh_database()
+        // The database is built as its owner (`src/config/database.rs`); the test itself runs as
+        // the app's user, for the rest of its transaction.
+        .booted(|_| async { db::query!("SET LOCAL ROLE opencash").statement().await.map(drop) })
 }

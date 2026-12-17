@@ -175,15 +175,16 @@ async fn a_reversal_keeps_the_rgs_version_after_the_account_moves_on(app: Applic
 
     a.scope(async || {
         let original = JournalEntry::post(&pen, SOURCE, reserve(Side::Credit, 4_000, "BEivBerBerTad").await?).await?;
-        // A synthetic next RGS version with the same codes; the test's transaction never commits.
-        db::query!("ALTER TABLE rgs_codes NO FORCE ROW LEVEL SECURITY")
-            .statement()
-            .await?;
+        // A synthetic next RGS version with the same codes, loaded as the owner of the tables; the
+        // test's transaction never commits.
         db::query!(
-            "INSERT INTO rgs_codes
-             SELECT '3.10', code, parent, level, debit_credit, omslagcode, bookable FROM rgs_codes WHERE version = '3.9'"
+            "SET LOCAL ROLE opencash_owner;
+             ALTER TABLE rgs_codes NO FORCE ROW LEVEL SECURITY;
+             INSERT INTO rgs_codes
+             SELECT '3.10', code, parent, level, debit_credit, omslagcode, bookable FROM rgs_codes WHERE version = '3.9';
+             SET LOCAL ROLE opencash"
         )
-        .insert()
+        .unprepared()
         .await?;
         let lustrum = account("0510").await?;
         db::query!("UPDATE accounts SET rgs_version = '3.10' WHERE id = {lustrum}")

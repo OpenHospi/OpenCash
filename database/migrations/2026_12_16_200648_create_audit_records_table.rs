@@ -34,7 +34,7 @@ BEGIN
     RETURN NEW;
 END $$;
 
-CREATE FUNCTION audit_records_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION audit_records_append_only() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION 'audit records are append-only' USING ERRCODE = 'insufficient_privilege';
 END $$;
