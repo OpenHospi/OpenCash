@@ -143,6 +143,51 @@ fn the_last_sslmode_decides_as_in_the_driver() {
     );
 }
 
+/// Starts production with a verified source and `extra` set on top; it never connects.
+fn start_with(extra: (&str, &str)) {
+    let url = "postgres://opencash@db.example.test/opencash?sslmode=verify-full";
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("DATABASE_URL", url),
+            ("DB_REKEY_URL", url),
+            extra,
+        ])
+        .with_envs(OPENBAO)
+        .create();
+}
+
+#[test]
+#[should_panic(expected = "must use sslmode=verify-full outside APP_ENV=local")]
+fn production_refuses_a_writer_without_verify_full() {
+    start_with((
+        "DB_WRITE_URL",
+        "postgres://opencash@primary.example.test/opencash?sslmode=require",
+    ));
+}
+
+#[test]
+#[should_panic(expected = "must use sslmode=verify-full outside APP_ENV=local")]
+fn production_refuses_a_replica_url_without_verify_full() {
+    start_with((
+        "DB_READ_HOSTS",
+        "replica-1.example.test,postgres://reader@replica-2.example.test/opencash",
+    ));
+}
+
+#[test]
+fn production_starts_with_verified_writer_and_replicas() {
+    start_with((
+        "DB_READ_HOSTS",
+        "replica-1.example.test:5432,postgres://reader@replica-2.example.test/opencash?sslmode=verify-full",
+    ));
+    start_with((
+        "DB_WRITE_URL",
+        "postgres://opencash@primary.example.test/opencash?sslrootcert=system",
+    ));
+}
+
 #[test]
 fn production_starts_with_sslmode_verify_full() {
     start(

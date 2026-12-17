@@ -5,6 +5,7 @@
 mod account;
 mod audit_record;
 pub mod beginbalans;
+mod begroting;
 mod boekjaar;
 mod booking;
 mod concept;
@@ -22,6 +23,7 @@ mod vereniging;
 
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, ShowWhen};
 pub use audit_record::{AuditAction, AuditRecord};
+pub use begroting::{Begroting, BegrotingId, BudgetLine};
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
     Length, ReopenedMail, ReopenedNotice, Reopening, ReopeningId, today,

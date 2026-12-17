@@ -18,113 +18,246 @@ use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, Lines};
 use crate::models::{
-    BoekjaarId, JournalEntry, JournalEntryId, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats,
-    SubkostenplaatsId, User,
+    Begroting, BegrotingId, BoekjaarId, JournalEntry, JournalEntryId, Kostenplaats, KostenplaatsId, LedgerPolicy,
+    Subkostenplaats, SubkostenplaatsId, User,
 };
 use crate::models::{Boekjaren, Kostenplaatsgroep};
 
-/// Lists every kostenplaats, inactive ones included, with its baten, lasten and saldo.
+/// Picks the boekjaar, the version of the begroting (an id, or `vergelijken` for every version
+/// side by side; without one the latest) and the file to export to.
+#[laravel::query]
+pub struct IndexQuery {
+    boekjaar: Option<BoekjaarId>,
+    versie: Option<String>,
+    formaat: Option<Format>,
+}
+
+/// The begrote baten and lasten of one row in each version shown, in cents.
+type Budgets = Vec<(i64, i64)>;
+
+/// One row of the report: the budgets of the versions shown and the realised baten and lasten.
+struct Row {
+    budgets: Budgets,
+    baten: i64,
+    lasten: i64,
+}
+
+impl Row {
+    /// The realised saldo less the begrote saldo of the last version shown; `None` without one.
+    fn verschil(&self) -> laravel::Result<Option<i64>> {
+        let Some(&(baten, lasten)) = self.budgets.last() else {
+            return Ok(None);
+        };
+        let saldo = |baten: i64, lasten: i64| baten.checked_sub(lasten).or_abort(500);
+        Ok(Some(
+            saldo(self.baten, self.lasten)?
+                .checked_sub(saldo(baten, lasten)?)
+                .or_abort(500)?,
+        ))
+    }
+
+    fn props(&self, keys: &[String]) -> laravel::Result<Value> {
+        let budgets: serde_json::Map<String, Value> = keys
+            .iter()
+            .zip(&self.budgets)
+            .map(|(key, (baten, lasten))| (key.clone(), json!({ "baten": baten, "lasten": lasten })))
+            .collect();
+        let verschil = self.verschil()?;
+        Ok(json!({
+            "budgets": budgets,
+            "baten": self.baten,
+            "lasten": self.lasten,
+            "saldo": self.baten.checked_sub(self.lasten).or_abort(500)?,
+            "verschil": verschil,
+            "over": verschil.is_some_and(|verschil| verschil < 0),
+        }))
+    }
+
+    fn cells(&self, label: String) -> laravel::Result<Vec<Cell>> {
+        let mut cells = vec![Cell::Text(label)];
+        for &(baten, lasten) in &self.budgets {
+            cells.extend([Cell::Cents(baten), Cell::Cents(lasten)]);
+        }
+        cells.extend([Cell::Cents(self.baten), Cell::Cents(self.lasten)]);
+        cells.push(match self.verschil()? {
+            Some(verschil) => Cell::Cents(verschil),
+            None => Cell::Cents(self.baten.checked_sub(self.lasten).or_abort(500)?),
+        });
+        Ok(cells)
+    }
+}
+
+/// Lists every kostenplaats, inactive ones included, with its begrote and realised baten and
+/// lasten and the difference, under the named ranges of a hundred, with Onvoorzien and the total.
+// NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-15 and 2026-12-16): begroting and realisatie side
+// by side per kostenplaats for baten, lasten and saldo, with the difference; OpenCash writes no text.
 pub async fn index(
     Authenticated(user): Authenticated<User>,
-    Query(query): Query<super::ReportQuery>,
+    Query(query): Query<IndexQuery>,
     request: Request,
 ) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
     let boekjaren = Boekjaren::of(vereniging, query.boekjaar).await?;
-    let saldi: HashMap<KostenplaatsId, report::KostenplaatsSaldo> = report::kostenplaats_saldi(boekjaren.shown())
+    let boekjaar = boekjaren.shown();
+    let saldi: HashMap<KostenplaatsId, report::KostenplaatsSaldo> = report::kostenplaats_saldi(boekjaar)
         .await?
         .into_iter()
         .map(|saldo| (saldo.kostenplaats_id, saldo))
         .collect();
+    let versions = Begroting::versions(boekjaar).await?;
+    let compare = query.versie.as_deref() == Some(COMPARE) && versions.len() > 1;
+    let shown: Vec<&Begroting> = match query.versie.as_deref() {
+        _ if compare => versions.iter().collect(),
+        None | Some(COMPARE) => versions.last().into_iter().collect(),
+        Some(asked) => {
+            let id = asked.parse::<BegrotingId>().ok().or_abort(404)?;
+            vec![versions.iter().find(|version| version.id == id).or_abort(404)?]
+        }
+    };
+    let mut lines = Vec::with_capacity(shown.len());
+    let mut names = Vec::with_capacity(versions.len());
+    for version in &shown {
+        lines.push(version.lines().await?);
+    }
+    for version in &versions {
+        names.push(json!({ "key": version.id.to_string(), "name": version.decrypt_name().await?, "adoptedOn": version.adopted_on }));
+    }
+    let keys: Vec<String> = shown.iter().map(|version| version.id.to_string()).collect();
     let places = Kostenplaats::query()
         .filter(Kostenplaats::vereniging_id.eq(vereniging))
         .order_by(Kostenplaats::number)
         .get()
         .await?;
-    let mut named = Vec::with_capacity(places.len());
+    let mut rows = Vec::with_capacity(places.len());
     for place in &places {
-        named.push((
+        let saldo = saldi.get(&place.id);
+        let budgets = lines
+            .iter()
+            .map(|lines| lines.get(&place.id).map_or((0, 0), |line| (line.baten, line.lasten)))
+            .collect();
+        rows.push((
             place,
             place.decrypt_name().await?,
-            saldi
-                .get(&place.id)
-                .map_or((0, 0, 0), |saldo| (saldo.baten, saldo.lasten, saldo.saldo)),
+            Row {
+                budgets,
+                baten: saldo.map_or(0, |saldo| saldo.baten),
+                lasten: saldo.map_or(0, |saldo| saldo.lasten),
+            },
         ));
     }
-    let total = report::result(boekjaren.shown()).await?;
+    let onvoorzien = Row {
+        budgets: shown.iter().map(|version| (0, version.onvoorzien)).collect(),
+        baten: 0,
+        lasten: 0,
+    };
+    let result = report::result(boekjaar).await?;
+    let mut total = Row {
+        budgets: onvoorzien.budgets.clone(),
+        baten: result.baten,
+        lasten: result.lasten,
+    };
+    for (_, _, row) in &rows {
+        for (sum, &(baten, lasten)) in total.budgets.iter_mut().zip(&row.budgets) {
+            *sum = (
+                sum.0.checked_add(baten).or_abort(500)?,
+                sum.1.checked_add(lasten).or_abort(500)?,
+            );
+        }
+    }
     // NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-16): a named range of a hundred is a heading;
     // without any names the list stands on number alone.
-    let names = Kostenplaatsgroep::names(vereniging).await?;
-    let heading = |number: i32| -> Option<String> {
-        if names.is_empty() {
+    let groups = Kostenplaatsgroep::names(vereniging).await?;
+    let heading = |number: i32| -> Option<(i32, Option<&String>)> {
+        if groups.is_empty() {
             return None;
         }
         let start = number / 100 * 100;
-        let name = i16::try_from(start).ok().and_then(|start| names.get(&start));
-        Some(name.map_or_else(|| start.to_string(), |name| format!("{start} {name}")))
+        Some((start, i16::try_from(start).ok().and_then(|start| groups.get(&start))))
     };
     if let Some(format) = query.formaat {
-        let mut table = Table::new(Locale::of(&request), "kostenplaatsen", boekjaren.shown().label())?.columns(&[
-            "kostenplaats",
-            "baten",
-            "lasten",
-            "saldo",
-        ])?;
-        let mut shown = None;
-        for (place, name, (baten, lasten, saldo)) in &named {
-            let group = heading(place.number);
-            if let Some(text) = &group
-                && group != shown
-            {
-                table
-                    .rows
-                    .push(vec![Cell::Text(text.clone()), Cell::Empty, Cell::Empty, Cell::Empty]);
-                shown = group;
-            }
-            table.rows.push(vec![
-                Cell::Text(format!("{:03} {name}", place.number)),
-                Cell::Cents(*baten),
-                Cell::Cents(*lasten),
-                Cell::Cents(*saldo),
-            ]);
+        let mut table = Table::new(Locale::of(&request), "kostenplaatsen", boekjaar.label())?;
+        let (baten, lasten) = (table.text("baten")?, table.text("lasten")?);
+        table.columns.push(table.text("kostenplaats")?);
+        for version in &shown {
+            let name = version.decrypt_name().await?;
+            table
+                .columns
+                .extend([format!("{name} {baten}"), format!("{name} {lasten}")]);
         }
-        let sum = vec![
-            Cell::Text(table.text("total")?),
-            Cell::Cents(total.baten),
-            Cell::Cents(total.lasten),
-            Cell::Cents(total.saldo),
-        ];
-        table.rows.push(sum);
+        let realisatie = table.text("realisatie")?;
+        table
+            .columns
+            .extend([format!("{realisatie} {baten}"), format!("{realisatie} {lasten}")]);
+        table
+            .columns
+            .push(table.text(if shown.is_empty() { "saldo" } else { "verschil" })?);
+        let width = table.columns.len();
+        table.rows.push(total.cells(table.text("total")?)?);
+        let mut current = None;
+        for (place, name, row) in &rows {
+            let group = heading(place.number);
+            if let Some((start, name)) = group
+                && group != current
+            {
+                table.rows.push(
+                    std::iter::once(Cell::Text(label(start, name)))
+                        .chain(std::iter::repeat_with(|| Cell::Empty).take(width - 1))
+                        .collect(),
+                );
+                current = group;
+            }
+            table.rows.push(row.cells(format!("{:03} {name}", place.number))?);
+        }
+        if !shown.is_empty() {
+            table.rows.push(onvoorzien.cells(table.text("onvoorzien")?)?);
+        }
         return Ok(table.download(format)?.into_response());
     }
-    let rows: Vec<Value> = named
-        .iter()
-        .map(|(place, name, (baten, lasten, saldo))| {
-            json!({
-                "group": heading(place.number),
-                "id": place.id,
-                "number": format!("{:03}", place.number),
-                "name": name,
-                "active": place.active,
-                "baten": baten,
-                "lasten": lasten,
-                "saldo": saldo,
-            })
-        })
-        .collect();
+    let mut listed = Vec::with_capacity(rows.len());
+    for (place, name, row) in &rows {
+        let mut props = row.props(&keys)?;
+        props["group"] = json!(heading(place.number).map(|(start, name)| label(start, name)));
+        props["number"] = json!(format!("{:03}", place.number));
+        props["kostenplaats"] = json!(name);
+        props["active"] = json!(place.active);
+        props["href"] = json!(format!(
+            "/rapporten/kostenplaatsen/{}?boekjaar={}",
+            place.id, boekjaar.id
+        ));
+        props["subkostenplaatsen"] = Value::Null;
+        listed.push(props);
+    }
+    let onvoorzien = if shown.is_empty() {
+        None
+    } else {
+        Some(onvoorzien.props(&keys)?)
+    };
+    let total = total.props(&keys)?;
 
     Ok(inertia::render(
         "Rapporten/Kostenplaatsen",
         props! {
             shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
-            kostenplaatsen => rows,
-            total => json!({ "baten": total.baten, "lasten": total.lasten, "saldo": total.saldo }),
+            versions => names,
+            version => if compare { Some(COMPARE.to_owned()) } else { keys.first().cloned() },
+            shown => keys,
+            kostenplaatsen => listed,
+            onvoorzien,
+            total,
         },
     )
     .into_response())
 }
+
+/// Names a range of a hundred as its heading: "200 Commissies", or "200" without a name.
+fn label(start: i32, name: Option<&String>) -> String {
+    name.map_or_else(|| start.to_string(), |name| format!("{start} {name}"))
+}
+
+/// The `versie` that shows every version of the begroting side by side.
+const COMPARE: &str = "vergelijken";
 
 /// Picks the boekjaar and the lines the page lists: one subkostenplaats's, or `zonder` for those
 /// without one.
@@ -177,6 +310,18 @@ pub async fn show(
         .into_iter()
         .find(|saldo| saldo.kostenplaats_id == id);
     let figures = Subkostenplaats::figures(vereniging, id, boekjaar.id).await?;
+    // The begrote saldo in the latest version of the begroting, and what is left of it.
+    let budget = match Begroting::versions(boekjaar).await?.last() {
+        Some(version) => {
+            let line = version.lines().await?.get(&id).copied();
+            let begroot = line
+                .map_or(Some(0), |line| line.baten.checked_sub(line.lasten))
+                .or_abort(500)?;
+            let saldo = totals.as_ref().map_or(0, |totals| totals.saldo);
+            Some(json!({ "saldo": begroot, "left": saldo.checked_sub(begroot).or_abort(500)? }))
+        }
+        None => None,
+    };
     if let Some(format) = query.formaat {
         let locale = Locale::of(&request);
         let mut table = Table::new(locale, "kostenplaatsen", boekjaar.label())?.columns(&[
@@ -274,6 +419,7 @@ pub async fn show(
                 "lasten": totals.as_ref().map_or(0, |totals| totals.lasten),
                 "saldo": totals.as_ref().map_or(0, |totals| totals.saldo),
             }),
+            budget,
             subkostenplaatsen => split,
             filter,
             lines,

@@ -7,7 +7,7 @@ use app::config::database::REKEY_CONNECTION;
 use app::encryption::rotation::{ENCRYPTED, ReplaceDataKey};
 use app::encryption::{self, KeyError};
 use app::http::handlers::language::Locale;
-use app::models::{AuditAction, AuditRecord, Document, JournalEntry, User, VerenigingId};
+use app::models::{AuditAction, AuditRecord, Begroting, Boekjaar, Document, JournalEntry, User, VerenigingId};
 use laravel::db::{self, col};
 use laravel::http::client::Attachment;
 use laravel::queue;
@@ -81,6 +81,9 @@ async fn with_data(app: &Application) -> laravel::Result<(VerenigingId, User, Fa
     let entry = a
         .scope(async || {
             pen.clone().choose_language(Locale::En).await?;
+            // An adopted begroting, whose name a new key still re-encrypts.
+            let boekjaar = Boekjaar::query().first_or_fail().await?.id;
+            Begroting::add(&pen, boekjaar, "Begroting", Some(ON)).await?;
             JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
         })
         .await?;
@@ -171,7 +174,7 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
         let page = receipt.page(1).await?;
         let before_b = values(b).await?;
         let index = pen.email_index.clone();
-        for table in ["users", "kostenplaatsen", "journal_entries", "documents"] {
+        for table in ["users", "kostenplaatsen", "journal_entries", "documents", "begrotingen"] {
             assert!(
                 before.keys().any(|record| record.starts_with(&format!("{table}/"))),
                 "the test covers {table}"

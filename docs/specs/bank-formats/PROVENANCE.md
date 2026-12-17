@@ -11,7 +11,8 @@ Fetched verbatim by `scripts/vendor/bank-formats.sh` into the git-ignored
   the format descriptions and samples ABN AMRO, de Volksbank (ASN Bank, SNS,
   RegioBank), Triodos, ING and Rabobank publish for business accounts
 - Editions, each as the document states it, or its PDF dates where it
-  states none: camt.053.001.02 (2009) and camt.053.001.08 (2019) XSDs;
+  states none: camt.053.001.02 (2009) and camt.053.001.08 (2019) XSDs; the Bank
+  Transaction Codes external code sets, Version 8.0 (November 2025);
   BVN IG v2.0 (June 2016) and v1.1 (October 2013); ABN AMRO addendum v1.5
   (July 2015) and its sample file (2013-10-30); ASN Bank (no edition, PDF
   of 2022-05-16), SNS 8.4735.00 (30-07-2024), RegioBank (26-07-2024);
@@ -23,10 +24,10 @@ Fetched verbatim by `scripts/vendor/bank-formats.sh` into the git-ignored
   (February 2024), SWIFT FileAct samples (2024)
 - Pin: the cache tree digest below; no URL is versioned, so the script
   refuses a fetch whose bytes moved
-- Fetched: 2026-12-16
+- Fetched: 2026-12-17
 - Mode: cache
 - Cache tree digest (sha256 over the sorted per-file `sha256  path`
-  listing of `.vendor-cache/bank-formats/`): `93dfc05dbb28b0d541e8debc4ee62f10b6904c1802b0c634ce98ac19cbaeb1a9`
+  listing of `.vendor-cache/bank-formats/`): `b19dbd6c37575c540ab157e0b779d54eb95677ef947a4123aa381efa8f3b90f6`
 - Licence: none granted. The ISO 20022 schemas fall under the ISO 20022
   terms of use; every bank document carries its bank's copyright or no terms
   at all, and the Betaalvereniging guide carries a disclaimer only. No copy
@@ -41,6 +42,7 @@ Fetched verbatim by `scripts/vendor/bank-formats.sh` into the git-ignored
 
 - `iso20022/camt.053.001.02.xsd` sha256 `d664afd198d1f36386a14e2bfd0505c80c1291a5357d8132aa6ab5443a6f2f3d`, from <https://www.iso20022.org/sites/default/files/documents/messages/camt/schemas/camt.053.001.02.xsd>
 - `iso20022/camt.053.001.08.xsd` sha256 `338e9cb0c9989b5181802a7b773eece070d6815fc9d6483ac0579117bc24ccba`, from <https://www.iso20022.org/sites/default/files/documents/messages/camt/schemas/camt.053.001.08.xsd>
+- `iso20022/btc-external-code-sets.docx` sha256 `fd760fd7ca91363b2fcf300efc501624597bec297a252e81a24106ae026b21d3`, from <https://www.iso20022.org/sites/default/files/media/file/BTC_ExternalCodeListDescription_Nov2025.docx>
 - `betaalvereniging/IG-camt053-v2.0.pdf` sha256 `759fc2d16468515dff874335e99eb24047e5441db211f86fd1e8ab7ecc073772`, from <https://www.betaalvereniging.nl/wp-content/uploads/2025/11/IG-Bank-to-Customer-Statement-CAMT-053-v2.0.pdf>
 - `betaalvereniging/IG-camt053-v1.1.pdf` sha256 `0d121e7165d8b5c4754a1a907e140486a7f07c8577242321fc90d92d549153dc`, from <https://www.betaalvereniging.nl/wp-content/uploads/2025/11/IG-Bank-to-Customer-Statement-CAMT-053-v1-1.pdf>
 - `abn-amro/camt053-addendum.pdf` sha256 `30324f589669c16f3d243adea7006a79f91d73a1535db260cba0e573a8056169`, from <https://assets.abnamro.com/api/public/content/addendum-on-the-xmk-message-bank-to-customer-statement.pdf>

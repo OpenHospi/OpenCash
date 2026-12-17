@@ -467,7 +467,7 @@ async fn the_kostenplaats_page_splits_its_figures_per_subkostenplaats(app: Appli
     );
     assert_eq!(
         prop(&list, "total"),
-        json!({ "baten": 50_000, "lasten": 21_000, "saldo": 29_000 })
+        json!({ "budgets": {}, "baten": 50_000, "lasten": 21_000, "saldo": 29_000, "verschil": null, "over": false })
     );
 
     Ok(())
