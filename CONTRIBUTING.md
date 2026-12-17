@@ -112,6 +112,23 @@ and the specifications vendored under `docs/specs/` and pinned in
 request and next to the code. Where no source governs a choice, say so: "no
 specification governs this: our own design".
 
+A source whose terms forbid redistribution is cache only: the repository
+holds its `PROVENANCE.md` and pin, and the bytes live in the git-ignored
+`.vendor-cache/`. Fill that cache once after you clone, and again after a
+pull that moves a cache-only pin, so you can read what the code cites:
+
+```sh
+bash scripts/vendor/cached-pages.sh   # the kennisbank, FIDO CTAP, privacy guidance, processor terms, case law
+git restore docs/specs                # the run restamps the Fetched date in each PROVENANCE.md
+```
+
+The other cache-only trees each have their own script under
+`scripts/vendor/` (`belastingdienst.sh`, `sbr-nt.sh`, `congressus-api.sh`,
+`mollie-api.sh`, `kvk.sh`, `vies.sh`, `ncsc-tls.sh`, `bank-formats.sh`,
+`iban-registry.sh`); run the one whose source you need the same way.
+`scripts/checks/versions.sh` checks every cache that is present against its
+pin.
+
 ## Post-quantum
 
 Every key exchange and signature OpenCash relies on must stay safe against a

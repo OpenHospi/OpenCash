@@ -10,21 +10,22 @@
   (`docs/ARCHITECTURE.md` 4.4); WebAuthn decides what OpenCash checks
 - Licence: "Copyright © 2025 FIDO Alliance. All Rights Reserved." No
   reuse is granted, so it is cache only.
-- Fetched: 2026-12-16 by `scripts/vendor/cached-pages.sh` into the
+- Fetched: 2026-12-17 by `scripts/vendor/cached-pages.sh` into the
   git-ignored `.vendor-cache/fido-ctap/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache
-- Cache tree digest: `0d34ace1841651f7304ed71d7bd8568196da085e1ee3e86c83370a4a25e6a005`
+- Cache tree digest: `573f50459149c4b3b77966c655ea6a28911aadeb88e82528b9b25ab01fc2f1e2`
   (the "FIDO CTAP 2.2 document" row; sha256 over the sorted `pin  path` listing)
 
 ## Files
 
 The pin of an HTML page is the sha256 of its text (scripts, styles,
-comments and tags removed, whitespace collapsed), because the page carries
-a fresh nonce on every fetch; the pin of a PDF or XML file is the sha256
-of its bytes.
+comments and tags removed, a <time> reduced to its datetime, whitespace
+collapsed), because the page carries a fresh nonce on every fetch and may
+date itself relative to the day of the fetch; the pin of a PDF or XML file
+is the sha256 of its bytes.
 
-- `fido-client-to-authenticator-protocol-v2.2-ps-20250714.html` pin `e2e9f30a0459fa4c020bfe13193955d10000721c3276d175f7d54dafc2532c07` (1332982 bytes as served)
+- `fido-client-to-authenticator-protocol-v2.2-ps-20250714.html` pin `a2b6fa12ca870097aad2e396200ec507825fed67b7e3ed6ea70537ab9a14bb79` (1332982 bytes as served)
   <https://fidoalliance.org/specs/fido-v2.2-ps-20250714/fido-client-to-authenticator-protocol-v2.2-ps-20250714.html>
 
 ## Refresh

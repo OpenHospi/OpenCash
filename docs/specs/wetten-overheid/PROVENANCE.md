@@ -12,15 +12,16 @@ here: change its `BWB ...` row in docs/VERSIONS.md and re-run the script.
   one row per text in the "Dutch fiscal and legal corpora" table of
   docs/VERSIONS.md; every file was also checked against the sha512 the
   publisher's `manifest.xml` records for that toestand
-- Fetched: 2026-12-16
-- Files: 31
-- Tree digest: `1c28aa0fef106baed322abfbd83ad7c1479b0ab1d568e9d53197a2db114170ad`
+- Fetched: 2026-12-17
+- Files: 32
+- Tree digest: `084a24b9c415e695bd394aed98758fe56f6dfa16caf698d441bcb546329cde13`
 - Licence: none is needed. Auteurswet art. 11 (BWBR0001886, vendored
   here), read on 2026-12-14: "Er bestaat geen auteursrecht op wetten,
   besluiten en verordeningen, door de openbare macht uitgevaardigd, noch op
   rechterlijke uitspraken en administratieve beslissingen." Every file here
-  is such a wet, AMvB or ministeriële regeling. The repository states no
-  further terms for its XML wrapping; overheid.nl
+  is such a wet, AMvB, ministeriële regeling or beleidsbesluit of a
+  minister. The repository states no further terms for its XML wrapping;
+  overheid.nl
   (<https://www.overheid.nl/informatie-hergebruiken>) offers the data for
   reuse through its open webservices. Only the publication in the
   Staatsblad or Staatscourant is authentic; these consolidations are KOOP's.
@@ -33,6 +34,8 @@ here: change its `BWB ...` row in docs/VERSIONS.md and re-run the script.
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002633/2026-01-01_0/xml/BWBR0002633_2026-01-01_0.xml>
 - Uitvoeringsbeschikking omzetbelasting 1968, BWBR0002634: `BWBR0002634_2026-04-01_0.xml` sha256 `8868d06800c65a0f10c6331671977893f64224af6f45f6d99fb90c9dc057761b` (497445 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002634/2026-04-01_0/xml/BWBR0002634_2026-04-01_0.xml>
+- Omzetbelasting, aftrek van omzetbelasting, BWBR0044485: `BWBR0044485_2026-08-25_0.xml` sha256 `5628baafa02582f364595e5a8c8e667c6567f752b93b3b67c80cf0c1da94c9be` (322097 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
+  <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0044485/2026-08-25_0/xml/BWBR0044485_2026-08-25_0.xml>
 - Wet op de vennootschapsbelasting 1969, BWBR0002672: `BWBR0002672_2026-01-01_0.xml` sha256 `fd356a624ac95ed29cd21dd2326f50ccbac7577c15791e3dab18c8a936b1aea1` (1400633 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002672/2026-01-01_0/xml/BWBR0002672_2026-01-01_0.xml>
 - Algemene wet inzake rijksbelastingen, BWBR0002320: `BWBR0002320_2026-10-01_0.xml` sha256 `b9b8ea867dd6a4c0b69d3d15f5395db0317f7d11af38588bc0d15987e4a8fa28` (959213 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
