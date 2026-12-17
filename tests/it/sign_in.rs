@@ -798,6 +798,56 @@ async fn sign_in_routes_are_limited_per_address_without_a_session(app: Applicati
     Ok(())
 }
 
+const PROXY: [u8; 4] = [10, 0, 0, 5];
+
+fn behind_a_proxy() -> Application {
+    app::testing::configure()
+        .with_envs([
+            ("SIGN_IN_LIMIT_PER_SESSION", "2"),
+            ("SIGN_IN_LIMIT_PER_ADDRESS", "3"),
+            ("TRUSTED_PROXIES", "10.0.0.5"),
+        ])
+        .create()
+}
+
+async fn sign_in_from(app: &Application, socket: [u8; 4], forwarded_for: &str) -> TestResponse {
+    app.post("/sign-in/passkey")
+        .with_ip(socket)
+        .header("x-forwarded-for", forwarded_for)
+        .json(json!({}))
+        .await
+}
+
+// NOTE: ASVS 5.0 2.4.1: behind the reverse proxy each client keeps its own limit (laravel-rust 0.4
+// middleware.md, "Trusting proxies").
+#[laravel::test(app = behind_a_proxy)]
+async fn clients_behind_the_trusted_proxy_have_their_own_limits(app: Application) -> laravel::Result<()> {
+    for _ in 0..3 {
+        assert_ne!(sign_in_from(&app, PROXY, "203.0.113.10").await.status(), 429);
+    }
+    assert_throttled(&sign_in_from(&app, PROXY, "203.0.113.10").await);
+    assert_ne!(sign_in_from(&app, PROXY, "203.0.113.11").await.status(), 429);
+
+    Ok(())
+}
+
+#[laravel::test(app = behind_a_proxy)]
+async fn a_forwarded_address_from_an_untrusted_client_is_ignored(app: Application) -> laravel::Result<()> {
+    let client = [203, 0, 113, 20];
+    for spoofed in ["198.51.100.1", "198.51.100.2", "198.51.100.3"] {
+        assert_ne!(sign_in_from(&app, client, spoofed).await.status(), 429);
+    }
+    assert_throttled(&sign_in_from(&app, client, "198.51.100.4").await);
+
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "TRUSTED_PROXIES")]
+fn trusting_every_proxy_is_refused_at_startup() {
+    app::testing::configure().with_envs([("TRUSTED_PROXIES", "*")]).create();
+}
+
 #[laravel::test]
 async fn a_normal_sign_in_stays_within_the_limits(app: Application) -> laravel::Result<()> {
     let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
