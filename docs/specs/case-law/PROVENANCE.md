@@ -12,7 +12,7 @@
 - Licence: a Dutch judgment is free of copyright (Auteurswet art. 11,
   "rechterlijke uitspraken"); the Court's judgment states no terms in the
   file. Both are kept in this cache with the other cited documents.
-- Fetched: 2026-12-16 by `scripts/vendor/cached-pages.sh` into the
+- Fetched: 2026-12-17 by `scripts/vendor/cached-pages.sh` into the
   git-ignored `.vendor-cache/case-law/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache
@@ -22,9 +22,10 @@
 ## Files
 
 The pin of an HTML page is the sha256 of its text (scripts, styles,
-comments and tags removed, whitespace collapsed), because the page carries
-a fresh nonce on every fetch; the pin of a PDF or XML file is the sha256
-of its bytes.
+comments and tags removed, a <time> reduced to its datetime, whitespace
+collapsed), because the page carries a fresh nonce on every fetch and may
+date itself relative to the day of the fetch; the pin of a PDF or XML file
+is the sha256 of its bytes.
 
 - `rechtspraak/ECLI_NL_RBOVE_2017_417.xml` pin `c267f6dfc00ad365587ff86ec874cdef1b4ef904405f03eea5e0a64373966bca` (24961 bytes as served)
   <https://data.rechtspraak.nl/uitspraken/content?id=ECLI:NL:RBOVE:2017:417>
