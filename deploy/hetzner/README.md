@@ -22,7 +22,8 @@ Nuremberg (NBG1).
 | OpenBao 2.7.3 | the release's `.deb`, user `openbao`, raft storage, static seal (`docs/operations/openbao.md`) | 127.0.0.1:8200 |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
 | `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours | none |
-| `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `openbao` or an `opencash-*` unit fails | none |
+| `openbao-watch.timer` | `opencash-bao-watch` every five minutes, as `openbao`: fails on unusual use in the OpenBao audit log (`docs/operations/openbao.md`) | none |
+| `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `openbao`, `openbao-watch` or an `opencash-*` unit fails | none |
 | `localhost-tls.timer` | renews the localhost certificates of PostgreSQL and OpenBao | none |
 
 The app speaks plain HTTP only to nginx on the same host; the framework has no

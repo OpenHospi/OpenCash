@@ -6,6 +6,7 @@ use app::encryption::{self, KeyError};
 use app::models::{Person, User, VerenigingId};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+use laravel::config::app::Environment;
 use laravel::crypt::Cipher;
 use laravel::http::client;
 use laravel::testing::prelude::*;
@@ -355,8 +356,71 @@ fn the_app_refuses_any_other_cipher() {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_CIPHER", "AES-256-CBC"),
-            ("OPENBAO_ADDR", "http://openbao.example.test:8200"),
+            ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
             ("OPENBAO_TOKEN", "t"),
         ])
         .create();
+}
+
+// NOTE: ASVS 5.0 12.3.1 and 12.3.3: the key service is reached over TLS, except over loopback on a
+// developer's machine or in the test suite.
+#[test]
+fn the_key_service_address_must_be_https_outside_loopback() {
+    let cases = [
+        ("https://openbao.example.test:8200", Environment::Production, true),
+        ("HTTPS://127.0.0.1:8200", Environment::Production, true),
+        ("http://127.0.0.1:8200", Environment::Local, true),
+        ("http://127.0.0.2:8200/", Environment::Testing, true),
+        ("http://[::1]:8200", Environment::Testing, true),
+        ("http://127.0.0.1:8200", Environment::Production, false),
+        ("http://127.0.0.1:8200", Environment::Staging, false),
+        ("http://openbao.example.test:8200", Environment::Local, false),
+        ("http://localhost:8200", Environment::Local, false),
+        ("http://127.0.0.1.example.test:8200", Environment::Local, false),
+        ("http://127.0.0.1@openbao.example.test:8200", Environment::Local, false),
+        ("http://[2001:db8::1]:8200", Environment::Local, false),
+        ("ftp://127.0.0.1:8200", Environment::Local, false),
+        ("127.0.0.1:8200", Environment::Local, false),
+    ];
+    for (address, environment, allowed) in cases {
+        assert_eq!(
+            OpenBao::reachable_safely(address, &environment),
+            allowed,
+            "{address} under {environment:?}"
+        );
+    }
+}
+
+/// Starts the application in `environment` with `address` as OPENBAO_ADDR; it never connects.
+fn start_with_openbao_at(environment: &str, address: &str) -> Application {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", environment),
+            (
+                "DB_REKEY_URL",
+                "postgres://opencash_rekey@db.example.test/opencash?sslmode=verify-full",
+            ),
+            ("OPENBAO_ADDR", address),
+            ("OPENBAO_TOKEN", "t"),
+        ])
+        .create()
+}
+
+#[test]
+#[should_panic(expected = "OPENBAO_ADDR must be https")]
+fn a_server_refuses_plain_http_to_the_key_service_even_on_loopback() {
+    start_with_openbao_at("production", "http://127.0.0.1:8200");
+}
+
+#[test]
+#[should_panic(expected = "OPENBAO_ADDR must be https")]
+fn a_local_app_refuses_plain_http_to_another_host() {
+    start_with_openbao_at("local", "http://openbao.example.test:8200");
+}
+
+#[test]
+fn a_local_app_reaches_a_loopback_key_service_over_plain_http() {
+    let app = start_with_openbao_at("local", "http://127.0.0.1:8200");
+    assert_eq!(app.config().section::<OpenBao>().address, "http://127.0.0.1:8200");
 }

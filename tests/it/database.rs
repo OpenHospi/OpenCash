@@ -237,7 +237,7 @@ async fn only_where_migrations_run_does_a_connection_hold_the_owner(app: Applica
         ("APP_ENV", "production"),
         ("DATABASE_URL", url),
         ("DB_REKEY_URL", url),
-        ("OPENBAO_ADDR", "http://openbao.example.test:8200"),
+        ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
         ("OPENBAO_TOKEN", "t"),
     ];
     let server = app::configure()
@@ -269,7 +269,7 @@ async fn the_app_refuses_to_connect_as_the_owner(app: Application) -> laravel::R
             ("APP_ENV", "production"),
             ("DATABASE_URL", owner.as_str()),
             ("DB_REKEY_URL", owner.as_str()),
-            ("OPENBAO_ADDR", "http://openbao.example.test:8200"),
+            ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
             ("OPENBAO_TOKEN", "t"),
         ])
         .create();
