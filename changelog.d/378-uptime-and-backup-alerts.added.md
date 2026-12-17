@@ -1,1 +1,1 @@
-The team gets an alert when https://opencash.nl/up stops answering (an issue opened by a GitHub check every 15 minutes) and a mail to ops@opencash.nl when no backup finished in 26 hours. The server mails ops@opencash.nl by default and asks Let's Encrypt for support@opencash.nl.
+- The team gets an alert when https://opencash.nl/up stops answering (an issue opened by a GitHub check every 15 minutes) and a mail to ops@opencash.nl when no backup finished in 26 hours. The server mails ops@opencash.nl by default and asks Let's Encrypt for support@opencash.nl.
