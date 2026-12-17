@@ -346,6 +346,26 @@ write_files:
       [Install]
       WantedBy=timers.target
 
+  - path: /etc/systemd/system/backup-check.service
+    content: |
+      [Unit]
+      Description=Check that a backup finished in the last 26 hours
+      # Starts with the first backup, so a new server does not alert before it.
+      ConditionPathExistsGlob=/var/backups/opencash/20*
+      OnFailure=alert@%n.service
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/opencash-backup-check
+  - path: /etc/systemd/system/backup-check.timer
+    content: |
+      [Unit]
+      Description=Check the backups every hour
+      [Timer]
+      OnCalendar=hourly
+      Persistent=true
+      [Install]
+      WantedBy=timers.target
+
   - path: /etc/systemd/system/alert@.service
     content: |
       [Unit]
@@ -368,6 +388,16 @@ write_files:
         "$ALERT_TO" "$unit" "$unit" "$(date -u '+%Y-%m-%d %H:%M UTC')" "$unit" |
         curl -4 -sS --ssl-reqd --max-time 60 --url smtp://smtp-relay.gmail.com:587/opencash.nl \
           --mail-from meldingen@opencash.nl --mail-rcpt "$ALERT_TO" --upload-file -
+
+  - path: /usr/local/sbin/opencash-backup-check
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Fails, and so alerts, when no backup finished in the last 26 hours:
+      # opencash-backup moves a run into its folder only once every step passed.
+      set -euo pipefail
+      recent="$(find /var/backups/opencash -mindepth 1 -maxdepth 1 -type d -name '20*' -mmin -$((26 * 60)) -print -quit)"
+      [[ -n $recent ]] || { echo "opencash-backup-check: no backup finished in the last 26 hours" >&2; exit 1; }
 
   - path: /usr/local/sbin/opencash-local-tls
     permissions: "0755"
@@ -534,7 +564,7 @@ write_files:
       AWS_SECRET_ACCESS_KEY=
       BAO_TOKEN=
       ENV
-      printf 'ALERT_TO=\n' >/etc/opencash/alert.env
+      printf 'ALERT_TO=ops@opencash.nl\n' >/etc/opencash/alert.env
 
       # nginx: port 80 until opencash-enable-https has a certificate.
       install -d -m 755 /var/www/acme /etc/nginx/opencash-https
@@ -552,7 +582,7 @@ write_files:
       ufw --force enable
 
       systemctl enable opencash-web.service opencash-queue.service \
-        opencash-schedule.timer localhost-tls.timer backup.timer
+        opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer
       systemctl restart ssh
 
   - path: /usr/local/sbin/opencash-enable-https
@@ -562,10 +592,10 @@ write_files:
       # Gets the Let's Encrypt certificate of opencash.nl, www.opencash.nl
       # (which redirects to the apex) and admin.opencash.nl, turns on port 443 and
       # checks that a client offering X25519MLKEM768 gets it.
-      # Usage: opencash-enable-https <e-mail address for Let's Encrypt>
+      # Usage: opencash-enable-https [e-mail address for Let's Encrypt]
       set -euo pipefail
       domain=opencash.nl
-      email="${1:?usage: opencash-enable-https <e-mail address>}"
+      email="${1:-support@opencash.nl}"
       certbot certonly --non-interactive --agree-tos --no-eff-email --email "$email" \
         --webroot -w /var/www/acme -d "$domain" -d "www.$domain" -d "admin.$domain" --key-type ecdsa \
         --deploy-hook "systemctl reload nginx"
