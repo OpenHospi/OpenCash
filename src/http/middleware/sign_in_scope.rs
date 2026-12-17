@@ -4,7 +4,7 @@
 use laravel::auth::Auth;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
-use laravel::time::{SignedDuration, Timestamp};
+use laravel::time::{RoundMode, SignedDuration, SignedDurationRound, Timestamp, Unit};
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +42,63 @@ impl SignedIn {
             },
         );
     }
+
+    /// Returns how long until this sign-in ends if its session stays idle from `now`.
+    fn ends_in(&self, now: Timestamp) -> SignedDuration {
+        (IDLE - now.duration_since(self.seen)).min(ABSOLUTE - now.duration_since(self.at))
+    }
+
+    /// Tells whether this sign-in still holds at `now`: within both timeouts, and not ended by its
+    /// user since. Runs inside the vereniging's scope, where row-level security finds the user.
+    async fn holds(&self, auth: &Auth<User>, now: Timestamp) -> laravel::Result<bool> {
+        Ok(self.ends_in(now).is_positive()
+            && auth
+                .user()
+                .await?
+                .is_some_and(|user| user.sessions_ended_at.is_none_or(|ended| ended <= self.at)))
+    }
+}
+
+/// Returns how many seconds, rounded up, the session's sign-in has left while it stays idle, or
+/// `None` for a guest. The browser leaves its page when they run out.
+///
+/// # Errors
+///
+/// Returns the rounding's error, which a span of hours never reaches.
+pub fn session_ends_in(session: &Session) -> laravel::Result<Option<i64>> {
+    let Some(signed_in) = session.get::<SignedIn>(SIGNED_IN) else {
+        return Ok(None);
+    };
+    // Rounded up, so a page that asks once its time ran out finds the sign-in over.
+    let left = signed_in
+        .ends_in(laravel::now().timestamp())
+        .round(SignedDurationRound::new().smallest(Unit::Second).mode(RoundMode::Ceil))?;
+
+    Ok(Some(left.as_secs()))
+}
+
+/// Tells whether the session's sign-in still holds, and signs a session that ended out, without
+/// counting the question as activity.
+///
+/// # Errors
+///
+/// Returns the database's error.
+// NOTE: ASVS 5.0 7.4.1: an ended session is invalidated at the backend. It does not renew `seen`,
+// so a page that asks never keeps an idle session alive (ASVS 5.0 7.3.1).
+pub async fn session_holds(auth: &Auth<User>, session: &Session) -> laravel::Result<bool> {
+    let Some(signed_in) = session.get::<SignedIn>(SIGNED_IN) else {
+        return Ok(false);
+    };
+    signed_in
+        .vereniging
+        .scope(async || {
+            let holds = signed_in.holds(auth, laravel::now().timestamp()).await?;
+            if !holds {
+                auth.logout().await?;
+            }
+            Ok(holds)
+        })
+        .await
 }
 
 /// Runs a signed-in request inside the vereniging its session names, under row-level security, and
@@ -65,13 +122,7 @@ pub async fn scope_to_vereniging(
     let result = signed_in
         .vereniging
         .scope(async || {
-            let current = now.duration_since(signed_in.seen) < IDLE
-                && now.duration_since(signed_in.at) < ABSOLUTE
-                && auth
-                    .user()
-                    .await?
-                    .is_some_and(|user| user.sessions_ended_at.is_none_or(|ended| ended <= signed_in.at));
-            if current {
+            if signed_in.holds(&auth, now).await? {
                 session.put("signed_in.seen", now);
             } else {
                 auth.logout().await?;

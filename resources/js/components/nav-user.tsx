@@ -33,6 +33,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { isTheme, themes, useTheme } from '@/components/theme-provider';
 import { useMessages } from '@/lang';
+import { signOut } from '@/session';
 
 const themeIcons = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
 
@@ -120,11 +121,11 @@ export function NavUser({ user, account }: { user: { name: string; email: string
                             </DropdownMenuSubContent>
                         </DropdownMenuSub>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => router.delete('/sign-in')}>
+                        <DropdownMenuItem onClick={() => signOut('/sign-in')}>
                             <LogOutIcon />
                             {t.session.signOut}
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => router.delete('/sessions')}>
+                        <DropdownMenuItem onClick={() => signOut('/sessions')}>
                             <MonitorSmartphoneIcon />
                             {t.session.endAll}
                         </DropdownMenuItem>

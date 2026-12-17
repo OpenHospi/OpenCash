@@ -4,19 +4,25 @@
 
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::{LimitUploads, ValidateSignature};
+use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passkeys, beginbalans, begrotingen, booking_rights, btw_statuses, concepts, corrections, document_files,
-    document_pages, documents, entry_documents, fiscal_status, home, invitations, journal_entries, kostenplaatsen,
-    kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
+    account_passkeys, beginbalans, begrotingen, booking_rights, btw_statuses, concepts, corrections, current_session,
+    document_files, document_pages, documents, entry_documents, fiscal_status, home, invitations, journal_entries,
+    kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
     penningmeesters, recovery_codes, reports, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer,
     user_invitations, users, vereniging_sign_in, welcome,
 };
-use crate::http::middleware::throttle_sign_in;
+use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
 pub fn routes(route: &mut Router) {
     route.put("/language", language::update);
+    // An answer of no page: it renews no session and shares no props.
+    route
+        .get("/session", current_session::show)
+        .without_middleware::<scope_to_vereniging>()
+        .without_middleware::<inertia::Adapter<HandleInertiaRequests>>();
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/", welcome::show);
