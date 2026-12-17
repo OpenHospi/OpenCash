@@ -69,6 +69,9 @@ pub enum AuditAction {
     BegrotingChanged,
     /// The ALV adopted a version of the begroting; the subject is the version.
     BegrotingAdopted,
+    /// The penningmeester set the share of the begrote lasten at which OpenCash warns; the subject
+    /// is the vereniging.
+    BudgetWarningSet,
     /// A journal entry was posted; the subject is the entry.
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.

@@ -21,7 +21,8 @@ Nuremberg (NBG1).
 | PostgreSQL 18 | Ubuntu package; TLS 1.3 only, X25519MLKEM768 first, scram-sha-256, `hostssl` only | localhost:5432 |
 | OpenBao 2.7.3 | the release's `.deb`, user `openbao`, raft storage, static seal (`docs/operations/openbao.md`) | 127.0.0.1:8200 |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
-| `alert@.service` | mails `ALERT_TO` when `backup`, `openbao` or an `opencash-*` unit fails | none |
+| `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours | none |
+| `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `openbao` or an `opencash-*` unit fails | none |
 | `localhost-tls.timer` | renews the localhost certificates of PostgreSQL and OpenBao | none |
 
 The app speaks plain HTTP only to nginx on the same host; the framework has no
@@ -62,7 +63,9 @@ authenticated mode, under a passphrase made at first boot. The files go to:
   restore, kept 7 days.
 
 The script fails when a step fails or when the disk is fuller than 80% after
-the run, and a failed `backup.service` mails `ALERT_TO`.
+the run, and a failed `backup.service` mails `ALERT_TO`. Every hour
+`backup-check.service` fails, and so mails `ALERT_TO`, when no backup
+finished in the last 26 hours; it starts with the first backup.
 
 Hetzner's Backups and snapshots of the whole server stay off, because such
 an image holds the database, the OpenBao storage and the unseal key together.
@@ -76,13 +79,11 @@ at the owner's cost; it comes with the separate backup server of #367.
 
 ## Deploying and going back
 
-A release published on GitHub runs the Deploy workflow, or you run it by hand
-(Actions, Deploy, Run workflow) with a version. `release.yml` publishes with
-the job's `GITHUB_TOKEN`, and an event that token causes starts no other
-workflow except `workflow_dispatch` and `repository_dispatch` (GitHub Docs,
-"Triggering a workflow from a workflow"), so until `release.yml` dispatches
-Deploy itself, start it by hand after a release. On the server the deploy key
-can only start `/usr/local/sbin/opencash-deploy`. It:
+The release workflow starts Deploy for every new release, and the
+environment `production` holds it until you approve it. To go back, or to
+deploy again, run it by hand (Actions, Deploy, Run workflow) with a version.
+On the server the deploy key can only start
+`/usr/local/sbin/opencash-deploy`. It:
 
 1. downloads `opencash-<version>-aarch64-unknown-linux-gnu.tar.gz` and
    `SHA256SUMS` from the release and checks the sha256;
@@ -169,8 +170,8 @@ binary runs against the newer schema.
 
 ### HTTPS, the app and the backups
 
-8. `sudo opencash-enable-https <e-mail address>`: it accepts the Let's
-   Encrypt subscriber agreement for that address, gets the certificate for
+8. `sudo opencash-enable-https`: it accepts the Let's Encrypt subscriber
+   agreement for `support@opencash.nl` (or the address you pass), gets the certificate for
    `opencash.nl`, `www.opencash.nl` and `admin.opencash.nl`, turns on port 443 and checks that a
    client offering X25519MLKEM768 gets it.
 9. Fill the empty values of `/etc/opencash/app.env` (mode 640, root and the
@@ -221,8 +222,10 @@ binary runs against the newer schema.
          aws s3api get-bucket-lifecycle-configuration --bucket opencash-backups'
        ```
 
-    4. Put the address that gets the alerts in `ALERT_TO` of
-       `/etc/opencash/alert.env`.
+    4. `ALERT_TO` in `/etc/opencash/alert.env` is `ops@opencash.nl`, a
+       Google Group of the team. The group's "Who can post" setting must let
+       `meldingen@opencash.nl` post, or the relay's alerts bounce; send
+       step 11's test mail to it too.
     5. Run `sudo systemctl start backup.service` once, read
        `journalctl -u backup.service`, and check that
        `opencash/<time>/` holds three objects in the Console.
@@ -250,8 +253,16 @@ binary runs against the newer schema.
     - `HETZNER_KNOWN_HOSTS`: `ssh-keyscan -t ed25519 opencash.nl`, after you
       compared its fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
       on the server.
-14. Run the Deploy workflow by hand with the newest release. The units start
+14. Approve the waiting Deploy run of the newest release, or run Deploy by
+    hand with it when the release came before the server. The units start
     with the first deploy.
+15. Once `https://opencash.nl/up` answers, set the repository variable
+    `UPTIME_CHECK` to `on` (Settings, Secrets and variables, Actions,
+    Variables). The Uptime workflow then fetches `/up` from GitHub every 15
+    minutes; when it fails, it opens the issue "opencash.nl is down" with
+    the label `deploy` unless it is open already, and it closes that
+    issue once `/up` answers again. GitHub mails the issue to whoever
+    watches the repository.
 
 ## Secrets and where they live
 
@@ -320,9 +331,12 @@ and that every script passes shellcheck; `cloud-init schema` (cloud-init
   Content-MD5: three objects per run, AES-256 OCB packets, the dump
   decrypted and read by `pg_restore`, the run failing on a disk threshold;
   `opencash-alert` building its mail for a stub `curl`.
+- `opencash-backup-check` on macOS bash against an empty folder, a fresh
+  run and one older than 26 hours (fails, passes, fails).
 
 Not run anywhere: a real cloud-init boot on Hetzner, systemd starting the
 units and timers and their sandboxing, `ufw`, certbot against Let's
 Encrypt, `gh attestation verify` against a real OpenCash release, a deploy
 through the action, an upload to Hetzner Object Storage, the lifecycle rule
-on the bucket, a real alert mail, and an OpenBao restore from a backup.
+on the bucket, a real alert mail, the Uptime workflow against the live
+site, and an OpenBao restore from a backup.

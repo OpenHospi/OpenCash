@@ -4,6 +4,9 @@
 use app::config::services::OpenBao;
 use app::encryption::{self, KeyError};
 use app::models::{Person, User, VerenigingId};
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
+use laravel::crypt::Cipher;
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::{db, mail};
@@ -276,4 +279,33 @@ async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::R
     }
 
     Ok(())
+}
+
+// NOTE: NIST SP 800-38D; laravel-rust 0.4 encryption.md, "Configuration": cookies and sessions use
+// AES-256-CBC unless APP_CIPHER names another cipher.
+#[laravel::test]
+async fn cookies_and_sessions_are_encrypted_with_aes_256_gcm(app: Application) {
+    assert_eq!(laravel::config().app.cipher, Cipher::Aes256Gcm);
+    let payload = app
+        .encrypter()
+        .expect("the test key")
+        .encrypt_string(PEN)
+        .expect("encrypted");
+    let decoded = BASE64_STANDARD.decode(payload).expect("base64");
+    let fields: Value = serde_json::from_slice(&decoded).expect("a JSON payload");
+    assert_eq!(fields["mac"], "", "GCM carries its tag, never a CBC MAC");
+    assert!(fields["tag"].as_str().is_some_and(|tag| !tag.is_empty()), "{fields}");
+}
+
+#[test]
+#[should_panic(expected = "APP_CIPHER must be AES-256-GCM")]
+fn the_app_refuses_any_other_cipher() {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_CIPHER", "AES-256-CBC"),
+            ("OPENBAO_ADDR", "http://openbao.example.test:8200"),
+            ("OPENBAO_TOKEN", "t"),
+        ])
+        .create();
 }

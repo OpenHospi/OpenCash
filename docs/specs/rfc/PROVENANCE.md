@@ -8,9 +8,9 @@ Vendored verbatim by `scripts/vendor/rfcs.sh` from the RFC Editor
 change the pin in docs/VERSIONS.md and re-run the script.
 
 - Fetched: 2026-12-17
-- Files: 31
+- Files: 32
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `8e7b369a206d46d3aba6f3d4366f5f01cee145c649179c57b10a9db3600cb43e`
+  `PROVENANCE.md` excluded): `156737a3d0a7af5285a52cf1249e3cd04bab51c46af2e2ff271543140f3284b6`
 - Licence: an RFC published from 2009-12-28 is "Copyright (c) <year> IETF
   Trust and the persons identified as the document authors. All rights
   reserved." and "subject to BCP 78 and the IETF Trust's Legal Provisions
@@ -21,7 +21,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
   is permitted to do so, a non-exclusive, royalty-free, worldwide right and
   license under all copyrights and rights of authors: i. to copy, publish,
   display and distribute IETF Contributions and IETF Documents in full and
-  without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8176, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9180, RFC 9207, RFC 9449, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
+  without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8176, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9180, RFC 9207, RFC 9449, RFC 9580, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
   2015-03-25, fall under TLP 5.0
   (<https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>);
   RFC 5869, RFC 6177, RFC 6749, RFC 6750 and RFC 7009, published before, under TLP 4.0, effective
@@ -68,6 +68,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
 | RFC 9180 | Hybrid Public Key Encryption | February 2022 | INFORMATIONAL | none | `f45a8b7c30231b26d668b1e8168074e5ab514b174d656b67e859895117f1f8f6` |
 | RFC 9207 | OAuth 2.0 Authorization Server Issuer Identification | March 2022 | PROPOSED STANDARD | none | `c9c17b9824315aca9bda5c0b5e3627cb24aa28d54324292f3761006209b705fd` |
 | RFC 9449 | OAuth 2.0 Demonstrating Proof of Possession (DPoP) | September 2023 | PROPOSED STANDARD | none | `3842c58e1f6043389416023b9bb8d765048266024982fbbd90640e05943f4e13` |
+| RFC 9580 | OpenPGP | July 2024 | PROPOSED STANDARD | none | `36540e57b63d24c0b17be0748b704bdeed3d643ce99a4fb1abb6469c1eb1ff18` |
 | RFC 9700 | Best Current Practice for OAuth 2.0 Security | January 2025 | BEST CURRENT PRACTICE | none | `9919d061d40a97886ca866b51c69389b6c81c65cd4b979056c14fdbebfcf622a` |
 | RFC 9846 | The Transport Layer Security (TLS) Protocol Version 1.3 | July 2026 | PROPOSED STANDARD | none | `b1bee06a814f92ca4677c85b97519be53869b2bf8edc79ade955fb51c0402b17` |
 | RFC 9864 | Fully-Specified Algorithms for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE) | October 2025 | PROPOSED STANDARD | none | `0f9b6dd26b3285fd9fe7f7e0a82e684d06512dee642703d51c6f88a7b0edaa2b` |

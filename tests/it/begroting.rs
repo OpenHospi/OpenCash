@@ -8,8 +8,8 @@ use std::collections::HashMap;
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, Begroting, BegrotingId, Boekjaar, Grant, JournalEntry, Kostenplaats,
-    KostenplaatsId, NewEntry, NewLine, User, VerenigingId,
+    Account, AuditAction, AuditRecord, Begroting, BegrotingId, Boekjaar, BudgetWarning, Grant, JournalEntry,
+    Kostenplaats, KostenplaatsId, NewEntry, NewLine, User, VerenigingId,
 };
 use laravel::db;
 use laravel::testing::TestResponse;
@@ -126,7 +126,7 @@ fn figures(row: &Value) -> Value {
         "baten": row["baten"],
         "lasten": row["lasten"],
         "verschil": row["verschil"],
-        "over": row["over"],
+        "warning": row["warning"],
     })
 }
 
@@ -143,21 +143,21 @@ async fn the_budget_report_sets_the_begroting_against_the_realisatie(app: Applic
     let rows = prop(&report, "kostenplaatsen");
     assert_eq!(
         figures(&rows[0]),
-        json!({ "budgets": { key.as_str(): { "baten": 60_000, "lasten": 10_000 } }, "baten": 50_000, "lasten": 0, "verschil": 0, "over": false })
+        json!({ "budgets": { key.as_str(): { "baten": 60_000, "lasten": 10_000 } }, "baten": 50_000, "lasten": 0, "verschil": 0, "warning": null })
     );
-    // Borrel spent 150,00 against 120,00: 30,00 short, so over budget.
+    // Borrel spent 150,00 against begrote lasten of 120,00: above 100%, so over budget.
     assert_eq!(
         figures(&rows[1]),
-        json!({ "budgets": { key.as_str(): { "baten": 0, "lasten": 12_000 } }, "baten": 0, "lasten": 15_000, "verschil": -3_000, "over": true })
+        json!({ "budgets": { key.as_str(): { "baten": 0, "lasten": 12_000 } }, "baten": 0, "lasten": 15_000, "verschil": -3_000, "warning": "over" })
     );
     assert_eq!(
         figures(&prop(&report, "onvoorzien")),
-        json!({ "budgets": { key.as_str(): { "baten": 0, "lasten": 5_000 } }, "baten": 0, "lasten": 0, "verschil": 5_000, "over": false })
+        json!({ "budgets": { key.as_str(): { "baten": 0, "lasten": 5_000 } }, "baten": 0, "lasten": 0, "verschil": 5_000, "warning": null })
     );
     // Realised saldo 350,00 against a begrote saldo of 600,00 less 270,00.
     assert_eq!(
         figures(&prop(&report, "total")),
-        json!({ "budgets": { key.as_str(): { "baten": 60_000, "lasten": 27_000 } }, "baten": 50_000, "lasten": 15_000, "verschil": 2_000, "over": false })
+        json!({ "budgets": { key.as_str(): { "baten": 60_000, "lasten": 27_000 } }, "baten": 50_000, "lasten": 15_000, "verschil": 2_000, "warning": null })
     );
 
     let csv = get(&app, "/rapporten/kostenplaatsen?formaat=csv", a, &pen).await;
@@ -246,20 +246,24 @@ async fn a_herbegroting_follows_the_adopted_begroting_and_shows_beside_it(app: A
     assert_eq!(prop(&compared, "version"), json!("vergelijken"));
     let (first, second) = (books.begroting.to_string(), herbegroting.to_string());
     assert_eq!(prop(&compared, "shown"), json!([first, second]));
-    // The difference is with the last version shown: -150,00 against -160,00.
+    // The difference is with the last version shown: -150,00 against -160,00, and 150,00 of 160,00
+    // lasten is past the 80% threshold.
     assert_eq!(
         figures(&prop(&compared, "kostenplaatsen")[1]),
         json!({
             "budgets": { first.as_str(): { "baten": 0, "lasten": 12_000 }, second.as_str(): { "baten": 0, "lasten": 16_000 } },
-            "baten": 0, "lasten": 15_000, "verschil": 1_000, "over": false,
+            "baten": 0, "lasten": 15_000, "verschil": 1_000, "warning": "near",
         })
     );
     let only_first = get(&app, &format!("/rapporten/kostenplaatsen?versie={first}"), a, &pen).await;
     assert_eq!(prop(&only_first, "kostenplaatsen")[1]["verschil"], json!(-3_000));
 
-    // The kostenplaats page shows the budget of the latest version and what is left.
+    // The kostenplaats page follows the version the ALV adopted while the herbegroting is voorlopig.
     let page = get(&app, &format!("/rapporten/kostenplaatsen/{}", books.borrel), a, &pen).await;
-    assert_eq!(prop(&page, "budget"), json!({ "saldo": -16_000, "left": 1_000 }));
+    assert_eq!(
+        prop(&page, "budget"),
+        json!({ "saldo": -12_000, "left": -3_000, "warning": "over" })
+    );
 
     Ok(())
 }
@@ -493,7 +497,7 @@ async fn a_budget_amount_is_never_negative_and_every_change_is_audited(app: Appl
 }
 
 // NOTE: #127 (comment): the Overzicht shows the lasten against the begroting; 150,00 of 270,00 is
-// 55.5%, shown as 55 because the share rounds down.
+// 55.5%, shown as 55 because the share rounds down. Borrel is over budget (#391).
 #[laravel::test]
 async fn the_overzicht_shows_the_lasten_against_the_begroting(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
@@ -504,8 +508,167 @@ async fn the_overzicht_shows_the_lasten_against_the_begroting(app: Application) 
     let home = get(&app, "/home", a, &pen).await;
     assert_eq!(
         prop(&home, "ledger.figures.budget"),
-        json!({ "booked": 15_000, "total": 27_000, "percent": 55 })
+        json!({ "booked": 15_000, "total": 27_000, "percent": 55, "near": 0, "over": 1 })
     );
+
+    Ok(())
+}
+
+// NOTE: the owner's answer on #391: a kostenplaats is near its budget at the threshold of its begrote
+// lasten and over budget above 100%; without begrote lasten it gets no warning.
+#[test]
+fn a_warning_starts_at_the_threshold_and_over_budget_above_100_percent() {
+    let (near, over) = (Some(BudgetWarning::Near), Some(BudgetWarning::Over));
+    for (begroot, booked, percent, expected) in [
+        (10_000, 7_999, 80, None),
+        (10_000, 8_000, 80, near),
+        (10_000, 8_001, 80, near),
+        (10_000, 9_999, 80, near),
+        (10_000, 10_000, 80, near),
+        (10_000, 10_001, 80, over),
+        (10_000, 9_999, 100, None),
+        (10_000, 10_000, 100, near),
+        (10_000, 99, 1, None),
+        (10_000, 100, 1, near),
+        // 80% of 3,33 is 2,664: 2,66 is below it, 2,67 at or above it.
+        (333, 266, 80, None),
+        (333, 267, 80, near),
+        (0, 1, 80, None),
+        (0, 0, 80, None),
+    ] {
+        assert_eq!(
+            BudgetWarning::of(begroot, booked, percent),
+            expected,
+            "{booked} of {begroot} at {percent}%"
+        );
+    }
+}
+
+#[test]
+fn the_room_of_a_kostenplaats_ends_where_its_warnings_start() {
+    for (begroot, booked, percent) in [(10_000, 0, 80), (10_000, 7_000, 80), (333, 100, 80), (10_000, 0, 100)] {
+        let (near, over) = BudgetWarning::room(begroot, booked, percent).expect("room left");
+        let near = near.expect("below the threshold");
+        assert_eq!(BudgetWarning::of(begroot, booked + near - 1, percent), None);
+        assert_eq!(
+            BudgetWarning::of(begroot, booked + near, percent),
+            Some(BudgetWarning::Near)
+        );
+        assert_eq!(
+            BudgetWarning::of(begroot, booked + over, percent),
+            Some(BudgetWarning::Near)
+        );
+        assert_eq!(
+            BudgetWarning::of(begroot, booked + over + 1, percent),
+            Some(BudgetWarning::Over)
+        );
+    }
+    assert_eq!(
+        BudgetWarning::room(10_000, 8_000, 80),
+        Some((None, 2_000)),
+        "past the threshold"
+    );
+    assert_eq!(BudgetWarning::room(10_000, 10_001, 80), None, "over budget");
+    assert_eq!(BudgetWarning::room(0, 0, 80), None, "no begrote lasten");
+}
+
+// NOTE: the owner's answer on #391: one threshold per vereniging, 80% by default, which the
+// penningmeester sets under Instellingen, Begroting; every role reads it.
+#[laravel::test]
+async fn the_penningmeester_sets_the_threshold_and_the_warnings_follow_it(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let (b, other) = vereniging(&app, "B").await?;
+    let readers = a
+        .scope(async || {
+            let mut readers = Vec::new();
+            for (name, grant) in [
+                ("bestuurslid", Grant::Bestuur),
+                (
+                    "kascommissie",
+                    Grant::Kascommissie {
+                        appointed_on: date(2026, 10, 1),
+                    },
+                ),
+                ("aspirant", Grant::AspirantPenningmeester),
+            ] {
+                let user = member(name).await?;
+                give_role(&pen, user.id, grant).await?;
+                readers.push(user);
+            }
+            readers.push(member("lid").await?);
+            Ok(readers)
+        })
+        .await?;
+    let set = |user: &User, vereniging: VerenigingId, percent: i64| {
+        app.put("/settings/begroting/drempel")
+            .acting_as(user)
+            .with_session(session(vereniging))
+            .json(json!({ "percent": percent }))
+    };
+    let algemeen = books.algemeen.to_string();
+    let room = |response: &TestResponse| prop(response, &format!("budgets.{algemeen}"));
+
+    let page = get(&app, "/settings/begroting", a, &pen).await;
+    assert_eq!(prop(&page, "warningPercent"), json!(80));
+    // Algemeen has 100,00 begrote lasten and none booked; Borrel is over budget, so the form leaves it out.
+    let form = get(&app, "/boekingen/nieuw", a, &pen).await;
+    assert_eq!(room(&form), json!({ "near": 8_000, "over": 10_000 }));
+    assert_eq!(prop(&form, &format!("budgets.{}", books.borrel)), Value::Null);
+
+    for percent in [0, 101] {
+        set(&pen, a, percent).await.assert_invalid(&["percent"]);
+    }
+    for reader in &readers {
+        set(reader, a, 50).await.assert_forbidden();
+    }
+    set(&pen, a, 100).await.assert_redirect();
+    for reader in &readers[..3] {
+        let page = get(&app, "/settings/begroting", a, reader).await;
+        assert_eq!(prop(&page, "warningPercent"), json!(100));
+    }
+    get(&app, "/settings/begroting", a, &readers[3])
+        .await
+        .assert_forbidden();
+    let form = get(&app, "/boekingen/nieuw", a, &pen).await;
+    assert_eq!(room(&form), json!({ "near": 10_000, "over": 10_000 }));
+
+    // Booking 80,00 more on Algemeen puts it at 80%: near at 80, below a threshold of 81.
+    a.scope(async || {
+        let lines = vec![
+            line("4010", Side::Debit, 8_000, books.algemeen).await?,
+            line("1100", Side::Credit, 8_000, books.algemeen).await?,
+        ];
+        JournalEntry::post(
+            &pen,
+            "begroting-test",
+            NewEntry::new(date(2026, 10, 2), "Zaalhuur".to_owned(), lines)?,
+        )
+        .await
+    })
+    .await?;
+    for (percent, expected, near) in [(79, json!("near"), 1), (80, json!("near"), 1), (81, Value::Null, 0)] {
+        set(&pen, a, percent).await.assert_redirect();
+        let report = get(&app, "/rapporten/kostenplaatsen", a, &pen).await;
+        assert_eq!(prop(&report, "kostenplaatsen")[0]["warning"], expected, "{percent}%");
+        let page = get(&app, &format!("/rapporten/kostenplaatsen/{}", books.algemeen), a, &pen).await;
+        assert_eq!(prop(&page, "budget.warning"), expected, "{percent}%");
+        let home = get(&app, "/home", a, &pen).await;
+        assert_eq!(prop(&home, "ledger.figures.budget.near"), json!(near), "{percent}%");
+    }
+
+    // B keeps its own threshold.
+    let own = get(&app, "/settings/begroting", b, &other).await;
+    assert_eq!(prop(&own, "warningPercent"), json!(80));
+    let audited = a
+        .scope(async || {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::BudgetWarningSet))
+                .count()
+                .await
+        })
+        .await?;
+    assert_eq!(audited, 4);
 
     Ok(())
 }

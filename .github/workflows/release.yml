@@ -15,9 +15,9 @@
 #      nothing extra on the free runners of a public repository.
 #   3. publish: writes SHA256SUMS, attests build provenance and the SBOM for
 #      the tarballs with actions/attest, creates the release with every file attached at once,
-#      and closes the milestone named after the tag. The repository has release immutability on, so the published
-#      tag and assets cannot change; a bad cut is superseded by the next
-#      patch version.
+#      closes the milestone named after the tag and starts Deploy for the tag.
+#      The repository has release immutability on, so the published tag and
+#      assets cannot change; a bad cut is superseded by the next patch version.
 name: Release
 
 on:
@@ -164,6 +164,7 @@ jobs:
       issues: write # close the milestone
       id-token: write # sign the attestations keylessly (Sigstore)
       attestations: write # store the attestations
+      actions: write # start the Deploy workflow
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -206,3 +207,11 @@ jobs:
           number="$(gh api "repos/$GH_REPO/milestones?state=all" \
             --jq ".[] | select(.title == \"$TAG\") | .number")"
           gh api -X PATCH "repos/$GH_REPO/milestones/$number" -f state=closed --jq '"\(.title) \(.state)"'
+      # NOTE: GitHub Docs, "Triggering a workflow from a workflow": a release made with GITHUB_TOKEN
+      # starts no `release` workflow, but a workflow_dispatch does. Deploy waits for its reviewer.
+      - name: Start Deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh workflow run deploy.yml --ref main -f version="$TAG"
