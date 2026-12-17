@@ -8,8 +8,11 @@ use laravel::prelude::*;
 use laravel::task;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
-use opencash_bank::{AccountNumber, BalanceKind, BankStatement as Statement, BankTransaction, read_camt053};
+use opencash_bank::{
+    AccountNumber, BalanceKind, BankBalance, BankStatement as Statement, BankTransaction, read_camt053,
+};
 
+use super::file::BankFile;
 use super::line::{BankLine, BankLineId, LineDetails};
 use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption;
@@ -45,23 +48,27 @@ pub struct Imported {
 }
 
 impl BankStatement {
-    /// Reads a camt.053 file and stores each new statement and each line not stored before, which
-    /// then waits in Te verwerken. Nothing is booked.
+    /// Reads a camt.053 file, keeps it as it came, and stores each new statement and each line not
+    /// stored before, which then waits in Te verwerken. Nothing is booked.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, [`BankError::Unreadable`] for a file
     /// the reader refuses (a non-euro amount included), [`BankError::NoIban`] and
     /// [`BankError::UnknownAccount`] for a statement of an account the vereniging did not
-    /// register, in which case nothing of the file is stored, and a [`KeyError`](crate::encryption::KeyError).
+    /// register, in which case nothing of the file is stored or kept, a
+    /// [`KeyError`](crate::encryption::KeyError) and the error of the file storage.
     // NOTE: docs/ARCHITECTURE.md 5 (#21): the account is checked per statement, and every line is
     // stored once per account under the blind index of its line key.
     pub async fn import(actor: &User, bytes: Vec<u8>) -> laravel::Result<Imported> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
-        let file = task::spawn_blocking(move || read_camt053(&bytes))
-            .await?
-            .map_err(BankError::from)?;
+        let (bytes, read) = task::spawn_blocking(move || {
+            let read = read_camt053(&bytes);
+            (bytes, read)
+        })
+        .await?;
+        let file = read.map_err(BankError::from)?;
         let mut accounts = Vec::with_capacity(file.statements.len());
         for statement in &file.statements {
             let AccountNumber::Iban(iban) = &statement.account.number else {
@@ -72,6 +79,18 @@ impl BankStatement {
                 .ok_or_else(|| BankError::UnknownAccount(iban.masked()))?;
             accounts.push(account.id);
         }
+        let mut period = None;
+        for statement in &file.statements {
+            let (opening, closing) = booked(statement)?;
+            let (starts, ends) = (civil(opening.date)?, civil(closing.date)?);
+            period = Some(match period {
+                Some((first, last)) => (std::cmp::min(first, starts), std::cmp::max(last, ends)),
+                None => (starts, ends),
+            });
+        }
+        // The reader refuses a file without a statement.
+        let (starts_on, ends_on) = period.or_abort(500)?;
+        BankFile::keep(actor, starts_on, ends_on, &bytes).await?;
         let mut imported = Imported::default();
         for (statement, account) in file.statements.iter().zip(accounts) {
             let Some(stored) = Self::store(actor, account, statement).await? else {
@@ -96,18 +115,7 @@ impl BankStatement {
     // opening balance (OPBD or PRCD) against the last CLBD, is a warning.
     async fn store(actor: &User, account: BankAccountId, statement: &Statement) -> laravel::Result<Option<Self>> {
         let vereniging = actor.vereniging_id;
-        let balance = |opening: bool| {
-            statement
-                .balances
-                .iter()
-                .find(|balance| match balance.kind {
-                    BalanceKind::OpeningBooked | BalanceKind::PreviouslyClosedBooked => opening,
-                    BalanceKind::ClosingBooked => !opening,
-                    _ => false,
-                })
-                .or_abort(500)
-        };
-        let (opening, closing) = (balance(true)?, balance(false)?);
+        let (opening, closing) = booked(statement)?;
         let (opening_on, closing_on) = (civil(opening.date)?, civil(closing.date)?);
         let (opening_cents, closing_cents) = (opening.amount.cents().get(), closing.amount.cents().get());
         let of_account =
@@ -195,6 +203,23 @@ async fn store_line(
     .await?;
 
     Ok(inserted.rows_affected() == 1)
+}
+
+/// Finds the booked opening balance (OPBD or PRCD) and the booked closing balance of a statement.
+fn booked(statement: &Statement) -> laravel::Result<(&BankBalance, &BankBalance)> {
+    let balance = |opening: bool| {
+        statement
+            .balances
+            .iter()
+            .find(|balance| match balance.kind {
+                BalanceKind::OpeningBooked | BalanceKind::PreviouslyClosedBooked => opening,
+                BalanceKind::ClosingBooked => !opening,
+                _ => false,
+            })
+            .or_abort(500)
+    };
+
+    Ok((balance(true)?, balance(false)?))
 }
 
 /// Turns a date of the reader into the framework's date.

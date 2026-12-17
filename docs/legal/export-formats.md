@@ -14,11 +14,13 @@ Under Reports you download every report of a financial year as Excel, CSV or PDF
 | General ledger | Account, Kind, Closing balance |
 | General ledger of one account | Description, Date, Entry, Cost centre, Debit, Credit, Balance |
 | Trial balance | Account, Kind, Debit, Credit |
+| Balance sheet | Account, Amount |
 | Income and expenditure | Account, Kind, Amount |
 | Cost centres | Cost centre, Actual Income, Actual Expenses, Balance. With a budget, Income and Expenses of every budget shown come first, and Difference from budget replaces Balance. |
 | One cost centre | Sub cost centre, Income, Expenses, Balance |
+| VAT overview | Box, Turnover, VAT |
 
-The file name is the report's name and the financial year, such as `Trial balance 2026-2027.csv`. With Dutch as your language, the names and columns are Dutch.
+The file name is the report's name and the financial year, such as `Trial balance 2026-2027.csv`; for the VAT overview the period. With Dutch as your language, the names and columns are Dutch.
 
 | Format | Standard | What it holds |
 |---|---|---|

@@ -53,6 +53,8 @@ interface Props {
     canConfigure: boolean;
     /** The share of its begrote lasten at which a kostenplaats gets a warning. */
     warningPercent: number;
+    /** The floor of the algemene reserve in cents, below which the balans warns; null without one. */
+    bufferFloor: number | null;
     /** The version shown is voorlopig and the user is the penningmeester. */
     editable: boolean;
     /** A new version may start: the boekjaar has none, or the ALV adopted the latest. */
@@ -69,6 +71,7 @@ export default function Begroting({
     onvoorzien,
     canConfigure,
     warningPercent,
+    bufferFloor,
     editable,
     canAdd,
 }: Props) {
@@ -213,6 +216,7 @@ export default function Begroting({
                     </Empty>
                 )}
                 <Threshold percent={warningPercent} canConfigure={canConfigure} />
+                <BufferFloor cents={bufferFloor} canConfigure={canConfigure} />
             </div>
         </SettingsLayout>
     );
@@ -364,6 +368,47 @@ function Threshold({ percent, canConfigure }: { percent: number; canConfigure: b
                 </InputGroup>
                 <FieldError>{errors.percent && validationMessage(t, errors.percent)}</FieldError>
             </Field>
+            <Button type="submit" variant="outline">
+                {t.common.save}
+            </Button>
+        </form>
+    );
+}
+
+/** The floor of the algemene reserve, below which the balans warns; empty clears it. */
+function BufferFloor({ cents, canConfigure }: { cents: number | null; canConfigure: boolean }) {
+    const t = useMessages();
+    const b = t.begroting;
+    const { money } = useFormat();
+    const { errors } = usePage().props;
+    const [value, setValue] = useState<number | null>(cents);
+
+    if (!canConfigure) {
+        return (
+            <p className="flex items-center gap-1 text-sm">
+                <span className="text-muted-foreground">{b.bufferFloor}</span>
+                <span className="tabular-nums">{cents === null ? b.noBufferFloor : money(cents)}</span>
+            </p>
+        );
+    }
+
+    return (
+        <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+                event.preventDefault();
+                router.put(`${SETTINGS}/buffer`, { cents: value }, { preserveScroll: true });
+            }}
+        >
+            <div className="w-40">
+                <AmountInput
+                    label={b.bufferFloor}
+                    defaultCents={cents ?? undefined}
+                    onCents={setValue}
+                    required={false}
+                    error={errors.cents && validationMessage(t, errors.cents)}
+                />
+            </div>
             <Button type="submit" variant="outline">
                 {t.common.save}
             </Button>

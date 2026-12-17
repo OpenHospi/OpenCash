@@ -3,18 +3,19 @@
 
 use app::encryption::rotation::ReplaceDataKey;
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, BankAccount, BankLine, Boekjaar, Grant, JournalEntry, JournalLine,
-    Role, User, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Boekjaar, Grant, JournalEntry,
+    JournalLine, Role, User, VerenigingId,
 };
 use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::queue;
+use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use super::database::{check_now, with_own_database};
-use super::documents::session;
+use super::documents::{session, stored as files};
 use super::verenigingen::{give_role, member, vereniging};
 
 /// A synthetic Dutch IBAN with the non-existent bank code TEST and valid check digits.
@@ -167,6 +168,7 @@ async fn register_and_import(app: &Application, a: VerenigingId, pen: &User, acc
 // statement again adds nothing and an overlapping one adds only its new lines.
 #[laravel::test]
 async fn a_statement_imported_twice_or_overlapping_stores_each_line_once(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, pen) = imported(&app, "A", 1).await?;
     let account = by_iban(&iban(1));
     assert_eq!(lines(a).await?.len(), 2);
@@ -236,6 +238,7 @@ async fn a_statement_imported_twice_or_overlapping_stores_each_line_once(app: Ap
 // line key is kept as a blind index only.
 #[laravel::test]
 async fn ibans_counterparties_and_line_keys_are_stored_encrypted(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, _) = imported(&app, "A", 1).await?;
     let rows = a
         .scope(async || {
@@ -279,6 +282,7 @@ async fn ibans_counterparties_and_line_keys_are_stored_encrypted(app: Applicatio
 // last closing balance, is a warning.
 #[laravel::test]
 async fn a_gap_between_statements_is_a_warning(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, pen) = imported(&app, "A", 1).await?;
     let account = by_iban(&iban(1));
     let next = [Line(1_000, "REF-0010", "Synthetisch Lid", 2, "Lustrum")];
@@ -320,10 +324,72 @@ async fn a_gap_between_statements_is_a_warning(app: Application) -> laravel::Res
     Ok(())
 }
 
+/// The kept statement files of `vereniging`, the first uploaded first.
+async fn kept(vereniging: VerenigingId) -> laravel::Result<Vec<BankFile>> {
+    vereniging
+        .scope(async || BankFile::query().order_by(BankFile::id).get().await)
+        .await
+}
+
+// NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5, docs/ARCHITECTURE.md 4.10 and 4.11: every accepted
+// upload is kept as it came, encrypted under the vereniging's key, also when it adds no line.
+#[laravel::test]
+async fn an_accepted_upload_is_kept_byte_for_byte_and_only_encrypted(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    register(&app, a, &pen, 1).await.assert_redirect();
+    let statement = camt(&by_iban(&iban(1)), 100_000, "2026-09-30", "2026-10-01", &LINES, "EUR");
+    for _ in 0..2 {
+        upload(&app, a, &pen, statement.clone()).await.assert_redirect();
+    }
+    assert_eq!(lines(a).await?.len(), 2, "the second upload adds no line");
+
+    let kept = kept(a).await?;
+    assert_eq!(kept.len(), 2, "the second upload is kept too");
+    for file in &kept {
+        assert_eq!(file.uploaded_by, pen.id);
+        assert_eq!(file.starts_on, laravel::time::civil::date(2026, 9, 30));
+        assert_eq!(file.ends_on, laravel::time::civil::date(2026, 10, 1));
+        let original = a.scope(async || file.original().await).await?;
+        assert_eq!(original, statement, "the file is kept byte for byte");
+    }
+    let stored = files(&disk).await?;
+    assert_eq!(stored.len(), 2);
+    for sealed in &stored {
+        assert_eq!(sealed.first(), Some(&1), "every stored file is a ciphertext");
+        for plaintext in [iban(1).as_bytes(), b"Synthetisch Lid", b"camt.053", b"<?xml"] {
+            assert!(
+                !sealed.windows(plaintext.len()).any(|part| part == plaintext),
+                "the storage never sees the file's plaintext"
+            );
+        }
+    }
+    a.scope(async || {
+        let audited = AuditRecord::query()
+            .filter(AuditRecord::action.eq(AuditAction::BankFileKept))
+            .count()
+            .await?;
+        assert_eq!(audited, 2, "each kept file is audited");
+        Ok(())
+    })
+    .await?;
+    // The refused change ends the test's transaction, so it comes last.
+    let removed = a
+        .scope(async || db::query!("DELETE FROM bank_files").statement().await)
+        .await;
+    assert!(
+        removed.is_err_and(|error| error.to_string().contains("is kept")),
+        "a kept file's row is never deleted"
+    );
+
+    Ok(())
+}
+
 // NOTE: docs/ARCHITECTURE.md 5 (owner, 2026-12-15): the account is checked per statement, an
 // account without an IBAN is refused, and the message shows the last four characters only.
 #[laravel::test]
 async fn a_statement_of_another_account_is_refused_whole(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
     let (a, pen) = imported(&app, "A", 1).await?;
     let stranger = iban(9);
     upload(
@@ -345,6 +411,8 @@ async fn a_statement_of_another_account_is_refused_whole(app: Application) -> la
         .await
         .assert_invalid_messages(&[("file", "bankUnreadable")]);
     assert_eq!(lines(a).await?.len(), 2, "a refused file stores nothing");
+    assert_eq!(kept(a).await?.len(), 1, "a refused file is not kept");
+    assert_eq!(files(&disk).await?.len(), 1, "nor does it reach the storage");
 
     Ok(())
 }
@@ -352,6 +420,7 @@ async fn a_statement_of_another_account_is_refused_whole(app: Application) -> la
 // NOTE: .claude/rules/reliability.md, "Currency is EUR": a foreign-currency entry is refused.
 #[laravel::test]
 async fn a_non_euro_entry_is_refused_by_name(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, pen) = imported(&app, "A", 1).await?;
     upload(
         &app,
@@ -368,6 +437,7 @@ async fn a_non_euro_entry_is_refused_by_name(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn registering_needs_the_statement_a_valid_iban_and_a_bank_account(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, pen) = vereniging(&app, "A").await?;
     let bank = number(a, "1100").await?;
     let food = number(a, "4010").await?;
@@ -406,6 +476,7 @@ async fn registering_needs_the_statement_a_valid_iban_and_a_bank_account(app: Ap
 // balanced entry on the line's date; the line then leaves Te verwerken and is booked once.
 #[laravel::test]
 async fn processing_a_line_posts_one_balanced_entry_and_proposes_it_next_time(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, pen) = imported(&app, "A", 1).await?;
     let contributie = number(a, "8000").await?;
     let bank = number(a, "1100").await?;
@@ -488,6 +559,7 @@ async fn processing_a_line_posts_one_balanced_entry_and_proposes_it_next_time(ap
 
 #[laravel::test]
 async fn a_line_books_only_on_an_open_account_and_a_kostenplaats_of_a_result(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, pen) = imported(&app, "A", 1).await?;
     let savings = number(a, "1110").await?;
     let algemeen = a
@@ -508,6 +580,7 @@ async fn a_line_books_only_on_an_open_account_and_a_kostenplaats_of_a_result(app
 // NOTE: docs/ARCHITECTURE.md 6: a boekjaar closes only when Te verwerken is empty.
 #[laravel::test]
 async fn a_boekjaar_does_not_close_while_a_line_waits(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, pen) = imported(&app, "A", 1).await?;
     let first = a
         .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
@@ -538,6 +611,7 @@ async fn a_boekjaar_does_not_close_while_a_line_waits(app: Application) -> larav
 // Te verwerken, and a member without a role reaches none of it.
 #[laravel::test]
 async fn only_the_penningmeester_imports_registers_and_books(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, pen) = imported(&app, "A", 1).await?;
     let contributie = number(a, "8000").await?;
     let line = lines(a).await?[0].id;
@@ -588,12 +662,20 @@ async fn only_the_penningmeester_imports_registers_and_books(app: Application) -
         .assert_forbidden();
     assert_eq!(lines(a).await?.len(), 2);
     assert!(lines(a).await?.iter().all(|line| line.journal_entry_id.is_none()));
+    assert_eq!(kept(a).await?.len(), 1, "a refused upload is not kept");
+    for reader in &readers {
+        let listed = a.scope(async || BankFile::of(reader).await).await?;
+        assert_eq!(listed.len(), 1, "every role lists the kept files");
+    }
+    let refused = a.scope(async || BankFile::of(&outsider).await).await;
+    assert_eq!(refused.unwrap_err().status(), 403, "a member without a role lists none");
 
     Ok(())
 }
 
 #[laravel::test]
 async fn another_vereniging_reaches_no_bank_account_or_line(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
     let (a, _) = imported(&app, "A", 1).await?;
     let (b, pen_b) = vereniging(&app, "B").await?;
     register(&app, b, &pen_b, 7).await.assert_redirect();
@@ -623,6 +705,8 @@ async fn another_vereniging_reaches_no_bank_account_or_line(app: Application) ->
         .has_count("accounts", 1);
     assert_eq!(lines(b).await?.len(), 0);
     assert!(lines(a).await?.iter().all(|line| line.journal_entry_id.is_none()));
+    let listed = b.scope(async || BankFile::of(&pen_b).await).await?;
+    assert!(listed.is_empty(), "another vereniging lists no kept file of A");
 
     Ok(())
 }
@@ -633,9 +717,11 @@ async fn another_vereniging_reaches_no_bank_account_or_line(app: Application) ->
 async fn a_new_data_key_keeps_each_line_once_and_readable(app: Application) -> laravel::Result<()> {
     // The rekey user works on its own connection, so this test commits its rows.
     with_own_database(&app, "a_new_data_key_keeps_each_line_once_and_", 4, &[], async |app| {
+        let disk = storage::fake("local")?;
         let (a, pen) = super::encryption::vereniging(app, "A", "pen@example.test").await?;
         register_and_import(app, a, &pen, 1).await;
         let before = lines(a).await?;
+        let sealed_before = files(&disk).await?;
         // A run queues the finishing run, which the test runs itself.
         let _queue = queue::fake();
         app.job(ReplaceDataKey {
@@ -657,6 +743,21 @@ async fn a_new_data_key_keeps_each_line_once_and_readable(app: Application) -> l
             assert_ne!(old.details, new.details, "the details are re-encrypted");
             assert_ne!(old.line_key, new.line_key, "the line key index is rebuilt");
         }
+        let sealed_after = files(&disk).await?;
+        assert_eq!(sealed_after.len(), 1);
+        assert!(
+            !sealed_before.contains(&sealed_after[0]),
+            "the kept file is re-encrypted"
+        );
+        let file = kept(a).await?.remove(0);
+        let original = app
+            .scope(async || a.scope(async || file.original().await).await)
+            .await?;
+        assert_eq!(
+            original,
+            camt(&by_iban(&iban(1)), 100_000, "2026-09-30", "2026-10-01", &LINES, "EUR"),
+            "the kept file opens under the new key"
+        );
         upload(
             app,
             a,
