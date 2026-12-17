@@ -6,6 +6,7 @@ mod account;
 mod audit_record;
 mod boekjaar;
 mod booking;
+mod concept;
 mod fiscal_status;
 mod journal_entry;
 mod kostenplaats;
@@ -21,7 +22,8 @@ pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Length,
     ReopenedMail, ReopenedNotice,
 };
-pub use booking::{Booking, BookingKind, BookingLine};
+pub use booking::{Booking, BookingKind, BookingLine, Draft, DraftLine};
+pub use concept::{Concept, ConceptId};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
