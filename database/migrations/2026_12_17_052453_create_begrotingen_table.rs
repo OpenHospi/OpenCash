@@ -8,7 +8,7 @@ use laravel::db::{self, Transaction};
 // once, and an adopted version and its lines never change again.
 // The name stays writable, because a new data key re-encrypts it under the same plaintext.
 const RULES: &str = "
-CREATE FUNCTION begroting_adopted() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION begroting_adopted() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF OLD.adopted_on IS NOT NULL
         AND (TG_OP = 'DELETE' OR to_jsonb(OLD) - 'name' <> to_jsonb(NEW) - 'name') THEN
@@ -21,7 +21,7 @@ END $$;
 CREATE TRIGGER adopted BEFORE UPDATE OR DELETE ON begrotingen
     FOR EACH ROW EXECUTE FUNCTION begroting_adopted();
 
-CREATE FUNCTION begroting_regel_adopted() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION begroting_regel_adopted() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     row begroting_regels := CASE TG_OP WHEN 'DELETE' THEN OLD ELSE NEW END;
 BEGIN
