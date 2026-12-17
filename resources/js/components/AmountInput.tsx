@@ -10,7 +10,8 @@ import { useMessages } from '@/lang';
 import { parseCents } from '@/money';
 
 interface Props {
-    name: string;
+    /** The field it submits in cents; without it the amount only shows. */
+    name?: string;
     label: string;
     /** The server's message for this field, already in the page's language. */
     error?: string;
@@ -85,7 +86,7 @@ export function AmountInput({
                     className="text-right tabular-nums"
                 />
             </InputGroup>
-            <input type="hidden" name={name} value={cents ?? ''} />
+            {name && <input type="hidden" name={name} value={cents ?? ''} />}
             <FieldError id={`${id}-error`}>{message}</FieldError>
         </Field>
     );

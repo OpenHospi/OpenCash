@@ -844,3 +844,200 @@ async fn only_a_btw_plichtige_vereniging_books_btw_and_only_from_its_ingangsdatu
     })
     .await
 }
+
+/// A Geld uit booking of one line of € 121 at 21 %, with `extra` fields on the line and the form.
+fn invoice(bank: &str, food: &str, line: Value, form: Value) -> Value {
+    let mut line_body = json!({ "account": food, "cents": "12100", "btw": "hoog" });
+    if let (Value::Object(body), Value::Object(extra)) = (&mut line_body, line) {
+        body.extend(extra);
+    }
+    let mut body = booking("uit", json!({ "from": bank, "lines": [line_body] }));
+    if let (Value::Object(body), Value::Object(extra)) = (&mut body, form) {
+        body.extend(extra);
+    }
+    body
+}
+
+// NOTE: Wet OB 1968 art. 15 lid 1 onder a: the voorbelasting is the tax the invoice charges, so a
+// typed btw amount is booked as typed; the tariff's amount (art. 9, Uitvoeringsbesluit art. 5a) is
+// only the proposal.
+#[laravel::test]
+async fn a_typed_btw_amount_is_booked_as_typed(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, kas, food, contributie) = a
+        .scope(async || {
+            BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            Ok((
+                account("1100").await?,
+                account("1000").await?,
+                account("4010").await?,
+                account("8000").await?,
+            ))
+        })
+        .await?;
+    app.get("/boekingen/nieuw")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("tarieven.hoog", 21)
+        .equals("tarieven.laag", 9);
+
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(booking(
+            "uit",
+            json!({ "from": bank, "lines": [
+                { "account": food, "cents": "12100", "btw": "hoog", "btw_cents": "2101" },
+                { "account": food, "cents": "12100", "btw": "hoog", "btw_cents": "2099" },
+            ] }),
+        ))
+        .await
+        .assert_redirect_to("/boekingen");
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(booking(
+            "in",
+            json!({ "from": kas, "lines": [
+                { "account": contributie, "cents": "10900", "btw": "laag", "btw_cents": "899" },
+                { "account": contributie, "cents": "10900", "btw": "laag", "btw_cents": "901" },
+            ] }),
+        ))
+        .await
+        .assert_redirect_to("/boekingen");
+
+    a.scope(async || {
+        assert_eq!(
+            lines_of(1).await?,
+            [
+                of("4010", 9_999, Some("5b")),
+                of("1610", 2_101, Some("5b")),
+                of("4010", 10_001, Some("5b")),
+                of("1610", 2_099, Some("5b")),
+                of("1100", -24_200, None),
+            ]
+        );
+        assert_eq!(
+            lines_of(2).await?,
+            [
+                of("8000", -10_001, Some("1b")),
+                of("1600", -899, Some("1b")),
+                of("8000", -9_999, Some("1b")),
+                of("1600", -901, Some("1b")),
+                of("1000", 21_800, None),
+            ]
+        );
+        for entry in JournalEntry::query().get().await? {
+            assert_eq!(entry.decrypt_reason().await?, None);
+        }
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: owner decision 2026-12-15 (people decide, OpenCash reminds): a btw amount more than a cent
+// away from the tariff is a warning the penningmeester overrides with a reason, never a refusal.
+#[laravel::test]
+async fn a_btw_amount_more_than_a_cent_off_needs_a_reason_that_stays_with_the_entry(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, food) = a
+        .scope(async || {
+            BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            Ok((account("1100").await?, account("4010").await?))
+        })
+        .await?;
+    let post = async |body: Value| {
+        app.post("/boekingen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(body)
+            .await
+    };
+
+    post(invoice(&bank, &food, json!({ "btw_cents": "2102" }), json!({})))
+        .await
+        .assert_invalid(&["reason"]);
+    post(invoice(
+        &bank,
+        &food,
+        json!({ "btw_cents": "2098" }),
+        json!({ "reason": "  " }),
+    ))
+    .await
+    .assert_invalid(&["reason"]);
+    for refused in ["12100", "12101", "-1"] {
+        post(invoice(
+            &bank,
+            &food,
+            json!({ "btw_cents": refused }),
+            json!({ "reason": "Factuur" }),
+        ))
+        .await
+        .assert_invalid(&["lines.0.btw_cents"]);
+    }
+    let mut untaxed = invoice(&bank, &food, json!({ "btw_cents": "100" }), json!({}));
+    untaxed["lines"][0]["btw"] = Value::Null;
+    post(untaxed).await.assert_invalid(&["lines.0.btw"]);
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 0);
+        Ok(())
+    })
+    .await?;
+
+    post(invoice(
+        &bank,
+        &food,
+        json!({ "btw_cents": "2000" }),
+        json!({ "reason": "Factuur rondt per regel af" }),
+    ))
+    .await
+    .assert_redirect_to("/boekingen");
+    post(invoice(
+        &bank,
+        &food,
+        json!({ "btw_cents": "0" }),
+        json!({ "reason": "Geen btw op de factuur" }),
+    ))
+    .await
+    .assert_redirect_to("/boekingen");
+    post(invoice(&bank, &food, json!({}), json!({ "reason": "Niet nodig" })))
+        .await
+        .assert_redirect_to("/boekingen");
+
+    a.scope(async || {
+        assert_eq!(
+            lines_of(1).await?,
+            [
+                of("4010", 10_100, Some("5b")),
+                of("1610", 2_000, Some("5b")),
+                of("1100", -12_100, None)
+            ]
+        );
+        assert_eq!(
+            lines_of(2).await?,
+            [of("4010", 12_100, Some("5b")), of("1100", -12_100, None)]
+        );
+        let reasons = async |number: i64| -> laravel::Result<Option<String>> {
+            JournalEntry::query()
+                .filter(JournalEntry::number.eq(number))
+                .first_or_fail()
+                .await?
+                .decrypt_reason()
+                .await
+        };
+        assert_eq!(reasons(1).await?.as_deref(), Some("Factuur rondt per regel af"));
+        assert_eq!(reasons(2).await?.as_deref(), Some("Geen btw op de factuur"));
+        assert_eq!(reasons(3).await?, None);
+        let audit = AuditRecord::query()
+            .filter(AuditRecord::action.eq(AuditAction::JournalEntryPosted))
+            .count()
+            .await?;
+        assert_eq!(audit, 3);
+        Ok(())
+    })
+    .await
+}

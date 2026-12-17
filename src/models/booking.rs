@@ -54,6 +54,9 @@ pub struct Booking {
     pub lines: Vec<BookingLine>,
     /// The author's concept this booking posts; it goes when the entry is posted.
     pub concept: Option<ConceptId>,
+    /// Why a typed btw amount differs from the tariff by more than a cent; kept with the entry.
+    #[validate(max_length(500).message("descriptionLength"))]
+    pub reason: Option<String>,
 }
 
 /// A line of the form: a category with its amount, or a memoriaal line of debit or credit.
@@ -72,6 +75,9 @@ pub struct BookingLine {
     pub credit: Option<i64>,
     /// The tariff the amount includes, on a line of Geld in or Geld uit.
     pub btw: Option<BtwTariefKind>,
+    /// The btw the invoice states, when it is typed over the tariff's amount.
+    #[validate(min_value(0).message("btwAmount"))]
+    pub btw_cents: Option<i64>,
 }
 
 /// A booking form as its author saves it for later: any field may still be empty.
@@ -91,6 +97,8 @@ pub struct Draft {
     #[validate(max_items(100).message("tooManyLines"))]
     #[serde(default)]
     pub lines: Vec<DraftLine>,
+    #[validate(max_length(500).message("descriptionLength"))]
+    pub reason: Option<String>,
 }
 
 /// A line of a saved form.
@@ -107,6 +115,8 @@ pub struct DraftLine {
     #[validate(min_value(0).message("amount"))]
     pub credit: Option<i64>,
     pub btw: Option<BtwTariefKind>,
+    #[validate(min_value(0).message("btwAmount"))]
+    pub btw_cents: Option<i64>,
 }
 
 /// The accounts, kostenplaatsen and subkostenplaatsen a line may name.
@@ -127,7 +137,8 @@ impl Booking {
     ///
     /// Returns a validation error on the field that names a disabled or unknown account, an
     /// inactive kostenplaats or subkostenplaats, a date outside an open boekjaar, a memoriaal that
-    /// does not balance, or amounts too large to add up.
+    /// does not balance, amounts too large to add up, a typed btw amount not below its line's
+    /// amount, or one that differs from its tariff by more than a cent without a reason.
     pub async fn entry(self, vereniging: VerenigingId) -> laravel::Result<NewEntry> {
         let open = Boekjaar::query()
             .filter(
@@ -142,21 +153,31 @@ impl Booking {
             invalid!(date => "boekjaarClosed");
         }
         let choices = Choices::of(vereniging, self.date).await?;
-        let lines = match self.kind {
+        let (lines, differs) = match self.kind {
             BookingKind::Uit | BookingKind::In => self.money_lines(&choices)?,
-            BookingKind::Overboeking => self.transfer_lines(&choices)?,
-            BookingKind::Memoriaal => self.memoriaal_lines(&choices)?,
+            BookingKind::Overboeking => (self.transfer_lines(&choices)?, false),
+            BookingKind::Memoriaal => (self.memoriaal_lines(&choices)?, false),
+        };
+        let reason = self.reason.filter(|reason| !reason.trim().is_empty());
+        if differs && reason.is_none() {
+            invalid!(reason => "btwReason");
+        }
+        let entry = match NewEntry::new(self.date, self.description, lines) {
+            Ok(entry) => entry,
+            Err(PostingError::Unbalanced(_)) => invalid!(lines => "unbalanced"),
+            Err(PostingError::Overflow(_)) => invalid!(lines => "amount"),
+            Err(other) => return Err(other.into()),
         };
 
-        NewEntry::new(self.date, self.description, lines).or_else(|error| match error {
-            PostingError::Unbalanced(_) => invalid!(lines => "unbalanced"),
-            PostingError::Overflow(_) => invalid!(lines => "amount"),
-            other => Err(other.into()),
+        Ok(match reason {
+            Some(reason) if differs => entry.because(reason),
+            _ => entry,
         })
     }
 
-    /// Books each category on its side and the total against the kas or bank account.
-    fn money_lines(&self, choices: &Choices) -> laravel::Result<Vec<NewLine>> {
+    /// Books each category on its side and the total against the kas or bank account. Also says
+    /// whether a typed btw amount differs from its tariff by more than a cent.
+    fn money_lines(&self, choices: &Choices) -> laravel::Result<(Vec<NewLine>, bool)> {
         let (side, kind) = if self.kind == BookingKind::Uit {
             (Side::Debit, AccountKind::Lasten)
         } else {
@@ -168,6 +189,7 @@ impl Booking {
         }
         let mut lines = Vec::with_capacity(self.lines.len() + 1);
         let mut balance = Balance::ZERO;
+        let mut differs = false;
         for (index, line) in self.lines.iter().enumerate() {
             if choices.accounts.get(&line.account).map(|account| account.kind) != Some(kind) {
                 invalid!(format!("lines.{index}.account") => "category");
@@ -176,16 +198,27 @@ impl Booking {
                 invalid!(format!("lines.{index}.cents") => "required");
             };
             let Some(tarief) = line.btw else {
+                if line.btw_cents.is_some() {
+                    invalid!(format!("lines.{index}.btw") => "btw");
+                }
                 let booking = Signed::new(side, amount);
                 balance = balance.checked_post(booking).map_err(PostingError::from)?;
                 lines.push(choices.line(index, line, booking)?);
                 continue;
             };
             let (rubriek, btw_account) = choices.btw(index, self.kind, tarief, self.date)?;
-            let btw = BtwTarief::on(tarief, self.date)
+            let computed = BtwTarief::on(tarief, self.date)
                 .or_abort(500)?
                 .btw_in(amount)
                 .map_err(PostingError::from)?;
+            // NOTE: Wet OB 1968 art. 15 lid 1 onder a: the voorbelasting is "de belasting welke ...
+            // in rekening is gebracht op een ... factuur", so the amount the invoice states is booked.
+            let btw = match line.btw_cents.map(Amount::new) {
+                Some(Ok(typed)) if typed.get() < amount.get() => typed,
+                Some(_) => invalid!(format!("lines.{index}.btw_cents") => "btwAmount"),
+                None => computed,
+            };
+            differs |= btw.get().abs_diff(computed.get()) > 1;
             let net = Amount::try_from(amount.cents().checked_sub(btw.cents()).map_err(PostingError::from)?)
                 .ok()
                 .or_abort(500)?;
@@ -219,7 +252,7 @@ impl Booking {
             rgs_mutatie: None,
         });
 
-        Ok(lines)
+        Ok((lines, differs))
     }
 
     /// Books the amount out of one kas or bank account and into another.

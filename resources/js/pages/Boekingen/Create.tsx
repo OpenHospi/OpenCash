@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, Link, router, useForm } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, InfoIcon, Undo2Icon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, Undo2Icon } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
@@ -22,6 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { type Messages } from '@/lang/nl';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { btwIn } from '@/money';
 import { cn } from 'cn';
 
 type Kind = keyof Messages['newBooking']['kinds'];
@@ -34,6 +35,7 @@ interface DraftLine {
     subkostenplaats: number | null;
     cents: number | null;
     btw?: 'hoog' | 'laag' | null;
+    btw_cents?: number | null;
     debit: number | null;
     credit: number | null;
 }
@@ -47,6 +49,7 @@ interface Draft {
     to: number | null;
     cents: number | null;
     lines: DraftLine[];
+    reason?: string | null;
 }
 
 interface Props {
@@ -60,6 +63,8 @@ interface Props {
     today: string;
     /** Whether the vereniging is btw-plichtig today, which shows the btw of each line. */
     btw: boolean;
+    /** The percent of each tariff today, which the form proposes the btw of a line from. */
+    tarieven: { hoog: number | null; laag: number | null };
     /** The own concept the form goes on with. */
     concept: { id: number; form: Draft } | null;
     /** The entry being corrected, with its lines as a memoriaal. */
@@ -296,6 +301,11 @@ interface MoneyRow {
     subkostenplaats?: string;
     cents: number | null;
     btw: BtwCode;
+    /** The btw amount the penningmeester typed from the invoice, or null for the proposal. */
+    btwCents: number | null;
+    btwTyped: boolean;
+    /** Counts the proposals the btw field showed, so it shows the next one afresh. */
+    btwVersion: number;
 }
 
 type BtwCode = keyof Messages['newBooking']['btwCodes'];
@@ -311,6 +321,7 @@ function Money({
     kostenplaatsen,
     subkostenplaatsen,
     btw,
+    tarieven,
     today,
     start,
     errors,
@@ -324,6 +335,7 @@ function Money({
     const initialBtw: BtwCode = btw ? 'hoog' : 'geen';
     const btwItems = (Object.keys(n.btwCodes) as BtwCode[]).map((code) => ({ value: code, label: n.btwCodes[code] }));
     const amountLabel = btw ? n.amountIncl : t.common.amount;
+    const untyped = { btwCents: null, btwTyped: false, btwVersion: 0 };
     const categories = accounts.filter((account) => account.kind === (kind === 'in' ? 'baten' : 'lasten'));
     const first = kostenplaatsen[0]?.value ?? '';
     const [rows, setRows] = useState<MoneyRow[]>(() =>
@@ -335,8 +347,11 @@ function Money({
                   subkostenplaats: field(line.subkostenplaats),
                   cents: line.cents,
                   btw: line.btw ?? 'geen',
+                  btwCents: line.btw_cents ?? null,
+                  btwTyped: line.btw_cents !== null && line.btw_cents !== undefined,
+                  btwVersion: 0,
               }))
-            : [{ key: 0, account: '', kostenplaats: first, cents: null, btw: initialBtw }],
+            : [{ ...untyped, key: 0, account: '', kostenplaats: first, cents: null, btw: initialBtw }],
     );
     const next = useRef(rows.length);
     // NOTE: no specification governs this: our own design. The total only guides the form in whole
@@ -344,11 +359,35 @@ function Money({
     const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
     const update = (key: number, change: Partial<MoneyRow>) =>
         setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
+    // A new amount or tariff shows a new proposal, unless the line keeps an amount typed from the invoice.
+    const reprice = (key: number, change: Partial<MoneyRow>) =>
+        setRows((current) =>
+            current.map((row) =>
+                row.key !== key
+                    ? row
+                    : row.btwTyped && row.btwCents !== null && change.btw !== 'geen'
+                      ? { ...row, ...change }
+                      : { ...row, ...change, ...untyped, btwVersion: row.btwVersion + 1 },
+            ),
+        );
+    const proposal = (row: MoneyRow) => {
+        const percent = row.btw === 'geen' ? null : tarieven[row.btw];
+        return percent === null || row.cents === null ? null : btwIn(row.cents, percent);
+    };
+    // NOTE: no specification governs this: our own design. The warning only guides the form; the
+    // server compares the typed amount with its own and asks for the reason again.
+    const differing = rows.flatMap((row, index) => {
+        const proposed = proposal(row);
+        return row.btwTyped && row.btwCents !== null && proposed !== null && Math.abs(row.btwCents - proposed) > 1
+            ? [{ line: index + 1, difference: Math.abs(row.btwCents - proposed) }]
+            : [];
+    });
     const addLine = () => {
         const key = next.current++;
         setRows((current) => [
             ...current,
             {
+                ...untyped,
                 key,
                 account: '',
                 kostenplaats: current.at(-1)?.kostenplaats ?? first,
@@ -362,10 +401,10 @@ function Money({
     };
     const columns = subkostenplaatsen
         ? btw
-            ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_6rem_9rem_2rem]'
+            ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_6rem_8rem_7rem_2rem]'
             : '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_9rem_2rem]'
         : btw
-          ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_6rem_9rem_2rem]'
+          ? '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_6rem_9rem_7rem_2rem]'
           : '@3xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.6fr)_9rem_2rem]';
     const items = moneyAccounts.map((account) => ({ value: String(account.value), label: account.name }));
 
@@ -398,12 +437,14 @@ function Money({
                         ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
                         ...(btw ? [{ key: 'btw', label: n.btw }] : []),
                         { key: 'amount', label: amountLabel, end: true },
+                        ...(btw ? [{ key: 'btwAmount', label: n.btwAmount, end: true }] : []),
                     ]}
                 />
                 {rows.map((row, index) => {
                     const rowId = `${id}-line-${row.key}`;
                     const named = (column: string) => `${id}-${column} ${rowId}-name`;
                     const path = (name: string) => `lines.${index}.${name}`;
+                    const proposed = proposal(row);
                     return (
                         <LineRow
                             key={row.key}
@@ -461,7 +502,7 @@ function Money({
                                         error={error(path('btw'))}
                                         onValue={(code) => {
                                             const chosen = btwItems.find((item) => item.value === code);
-                                            if (chosen) update(row.key, { btw: chosen.value });
+                                            if (chosen) reprice(row.key, { btw: chosen.value });
                                         }}
                                     />
                                     <input
@@ -482,8 +523,24 @@ function Money({
                                     error(path('kostenplaats')) ??
                                     error(path('subkostenplaats'))
                                 }
-                                onCents={(cents) => update(row.key, { cents })}
+                                onCents={(cents) => reprice(row.key, { cents })}
                             />
+                            {btw &&
+                                (row.btw === 'geen' || (proposed === null && !row.btwTyped) ? (
+                                    <span className="hidden @3xl:block" />
+                                ) : (
+                                    <AmountInput
+                                        key={row.btwVersion}
+                                        name={row.btwTyped ? `lines[${index}][btw_cents]` : undefined}
+                                        defaultCents={(row.btwTyped ? row.btwCents : proposed) ?? undefined}
+                                        label={n.btwAmount}
+                                        labelClassName="@3xl:sr-only"
+                                        labelledBy={named('btwAmount')}
+                                        required={false}
+                                        error={error(path('btw_cents'))}
+                                        onCents={(cents) => update(row.key, { btwCents: cents, btwTyped: true })}
+                                    />
+                                ))}
                         </LineRow>
                     );
                 })}
@@ -495,6 +552,31 @@ function Money({
                     {error('lines') && <p className="text-sm text-destructive">{error('lines')}</p>}
                 </LineFooter>
             </fieldset>
+            {differing.length > 0 && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertTitle>{n.btwDiffers}</AlertTitle>
+                    <AlertDescription>
+                        {differing.map(({ line, difference }) => (
+                            <p key={line}>{n.btwDiffersLine(line, money(difference))}</p>
+                        ))}
+                    </AlertDescription>
+                </Alert>
+            )}
+            {(differing.length > 0 || errors.reason !== undefined) && (
+                <Field data-invalid={errors.reason ? true : undefined}>
+                    <FieldLabel htmlFor={`${id}-reason`}>{n.btwReason}</FieldLabel>
+                    <Textarea
+                        id={`${id}-reason`}
+                        name="reason"
+                        maxLength={500}
+                        required
+                        defaultValue={start?.reason ?? undefined}
+                        aria-invalid={errors.reason ? true : undefined}
+                    />
+                    <FieldError>{error('reason')}</FieldError>
+                </Field>
+            )}
             <Description error={error('description')} defaultValue={start?.description} />
         </FieldGroup>
     );

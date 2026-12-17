@@ -191,12 +191,24 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
         .first()
         .fill('121');
     await page.getByLabel('Omschrijving').fill('Taart');
+    // The tariff proposes the btw; the amount on the invoice replaces it, and a gap of more than a
+    // cent asks for a reason.
+    const btwAmount = page.getByRole('textbox', { name: /Btw-bedrag/ }).first();
+    await expect(btwAmount).toHaveValue('21,00');
+    await btwAmount.fill('21,01');
+    await expect(page.getByText('Btw wijkt af van het tarief')).toHaveCount(0);
+    await btwAmount.fill('21,05');
+    await expect(page.getByText('Btw wijkt af van het tarief')).toBeVisible();
+    await expect(page.getByText('Regel 1: € 0,05 verschil.')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'nieuwe-boeking-btw');
+    await page.getByLabel('Reden voor het afwijkende btw-bedrag').fill('Factuur rondt per regel af');
     await page.getByRole('button', { name: 'Boeken' }).click();
 
     await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first().click();
     await expect(page.getByRole('rowheader', { name: /1610/ })).toBeVisible();
-    await expect(page.getByRole('cell', { name: '€ 21,00' })).toBeVisible();
-    await expect(page.getByRole('cell', { name: '€ 100,00' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '€ 21,05' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: '€ 99,95' })).toBeVisible();
+    await expect(page.getByText('Factuur rondt per regel af')).toBeVisible();
+    await expectNoAxeViolations(page);
 });
