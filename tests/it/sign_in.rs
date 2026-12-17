@@ -1055,3 +1055,18 @@ async fn webauthn_rs_core_lines_stay_out_of_the_log(app: Application) -> laravel
 
     Ok(())
 }
+
+// NOTE: ASVS 5.0 14.3.1: the browser keeps every page encrypted in its history, and the sign-in
+// page, where every ended session lands, throws the key away (#414).
+#[laravel::test]
+async fn the_history_is_encrypted_and_the_sign_in_page_clears_it(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (session, _) = enrolled(&app, &link).await;
+
+    let home = app.get("/home").with_cookies_from(&session).await.assert_inertia();
+    assert!(home.page().encrypt_history && !home.page().clear_history);
+    let sign_in = app.get("/sign-in").await;
+    assert!(sign_in.assert_inertia().page().clear_history);
+
+    Ok(())
+}

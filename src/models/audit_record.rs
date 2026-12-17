@@ -115,7 +115,8 @@ pub enum AuditAction {
     RecoveryCodesIssued,
     /// A user signed in; the subject is the user.
     SignedIn,
-    /// A user ended every own session; the subject is the user.
+    /// Every session of a user ended, by the user or by a change to their role; the subject is the
+    /// user.
     SessionsEnded,
     /// The vereniging's Transit key got a new version, which rewrapped its data key; the subject is
     /// the vereniging.

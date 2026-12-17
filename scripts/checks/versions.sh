@@ -12,11 +12,12 @@
 #   2. every directory under docs/specs/ has a PROVENANCE.md and a row of
 #      docs/VERSIONS.md names it, and every PROVENANCE.md a row names exists;
 #   3. every scripts/vendor/*.sh is named by a row of docs/VERSIONS.md;
-#   4. no file under .vendor-cache/ is tracked, so a cache-only source never
+#   4. every scripts/vendor/*.sh is executable in git;
+#   5. no file under .vendor-cache/ is tracked, so a cache-only source never
 #      reaches the tree;
-#   5. every package.json in the tree names an exact version or a caret range
+#   6. every package.json in the tree names an exact version or a caret range
 #      on one (an npm: alias to one included), never a wider range or a tag;
-#   6. the VitePress row equals the version docs-site/package.json installs.
+#   7. the VitePress row equals the version docs-site/package.json installs.
 #
 #   scripts/checks/versions.sh              check the tree
 #   scripts/checks/versions.sh --self-test  prove each check refuses a
@@ -51,6 +52,8 @@ check() {
     name="${script##*/}"
     grep -qF "\`scripts/vendor/$name\`" "$matrix" || fail "$script is named by no row of $matrix"
     bash "$script" --check || fail "$script --check failed"
+    [[ "$(git ls-files -s -- "$script")" == 100755* ]] ||
+      fail "$script is not executable in git (git update-index --chmod=+x $script)"
   done
 
   for corpus in docs/specs/*/; do
@@ -135,6 +138,10 @@ self_test() {
   (check "$copy") > /dev/null 2> "$work/err" || st_fail "the untouched tree was refused: $(cat "$work/err")"
 
   fresh
+  git -C "$copy" update-index --chmod=-x scripts/vendor/rfcs.sh
+  refused "a vendor script that is not executable in git"
+
+  fresh
   printf ' ' >> "$copy/docs/specs/rfc/rfc6749.txt"
   refused "a hand-edited RFC"
 
@@ -208,7 +215,7 @@ self_test() {
   refused "a VitePress version the matrix does not pin"
   grep -qF "the VitePress row" "$work/err" || st_fail "the refusal did not name the VitePress row"
 
-  echo "versions: self-test OK (an untouched tree passed; an edited RFC, ASVS chapter or NIST standard, an added or removed vendored file, an unpinned file, a moved pin, a stale digest, a cache-only copy in the tree, a missing PROVENANCE.md, an unlisted tree, a tracked cache file, an npm tag, a wide npm range and a VitePress version off the matrix were each refused)."
+  echo "versions: self-test OK (an untouched tree passed; an edited RFC, ASVS chapter or NIST standard, an added or removed vendored file, an unpinned file, a moved pin, a stale digest, a cache-only copy in the tree, a missing PROVENANCE.md, an unlisted tree, a vendor script that is not executable, a tracked cache file, an npm tag, a wide npm range and a VitePress version off the matrix were each refused)."
 }
 
 case "${1:-}" in

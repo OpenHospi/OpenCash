@@ -3,10 +3,10 @@
 
 use laravel::testing::prelude::*;
 
-/// A failure whose message carries everything that must stay out of Sentry. The IBAN is the
-/// example of the Dutch banks' own documentation.
+/// A failure whose message carries everything that must stay out of Sentry. The IBAN is synthetic:
+/// its check digits are valid and no bank has the code TEST.
 #[derive(Debug, thiserror::Error)]
-#[error("booking of € 1.234,56 for Jan Jansen <jan@example.test> to NL91ABNA0417164300 failed: {body}")]
+#[error("booking of € 1.234,56 for Jan Jansen <jan@example.test> to NL05TEST0417164300 failed: {body}")]
 struct LeakyFailure {
     body: String,
 }
@@ -33,7 +33,7 @@ async fn a_failure_reaches_sentry_without_ledger_or_personal_data(_app: Applicat
         "1.234,56",
         "Jan Jansen",
         "jan@example.test",
-        "NL91ABNA0417164300",
+        "NL05TEST0417164300",
         "naam",
         "bedrag",
     ] {
