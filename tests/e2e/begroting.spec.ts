@@ -32,6 +32,21 @@ test('the penningmeester enters, adopts and revises the begroting and reads it a
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'begroting');
 
+    // The threshold is 80% by default; the booking form notes, without blocking, a booking that passes it.
+    await expect(page.getByLabel('Waarschuwen vanaf')).toHaveValue('80');
+    await page.goto('/boekingen/nieuw');
+    const category = page.getByRole('combobox', { name: /Categorie/ }).first();
+    await category.fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    const amount = page.getByRole('textbox', { name: /Bedrag/ }).first();
+    await amount.fill('99');
+    await expect(page.getByText('100 Algemeen komt met deze boeking over de waarschuwingsgrens.')).toBeVisible();
+    await amount.fill('150');
+    await expect(page.getByText('100 Algemeen gaat met deze boeking over budget.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Boeken' })).toBeEnabled();
+    await expectNoAxeViolations(page);
+    await page.goto('/settings/begroting');
+
     await page.getByRole('button', { name: 'Vaststellen' }).click();
     const adopt = page.getByRole('dialog');
     await adopt.getByRole('button', { name: 'Datum ALV-besluit' }).click();

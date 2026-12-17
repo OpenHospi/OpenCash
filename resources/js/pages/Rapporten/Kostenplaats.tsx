@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
-import { CircleAlertIcon } from 'lucide-react';
 
+import { BudgetWarningMark } from '@/components/budget-report';
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
@@ -26,8 +26,8 @@ interface Props {
     kostenplaats: { id: number; number: string; name: string; commissie: boolean; active: boolean };
     boekjaren: Boekjaren;
     totals: { baten: number; lasten: number; saldo: number };
-    /** The begrote saldo in the latest version and the realised saldo less it; null without a begroting. */
-    budget: { saldo: number; left: number } | null;
+    /** The begrote saldo in the current version, the realised saldo less it and the warning on the lasten; null without a begroting. */
+    budget: { saldo: number; left: number; warning: 'near' | 'over' | null } | null;
     /** Null when the kostenplaats has no subkostenplaatsen; the last row is "Zonder subkostenplaats". */
     subkostenplaatsen: Subkostenplaats[] | null;
     /** The subkostenplaats whose lines show, named, or with a null name for the lines without one. */
@@ -103,8 +103,11 @@ export default function Kostenplaats({
                             <CardTitle className="text-2xl font-semibold tabular-nums">{money(budget.saldo)}</CardTitle>
                         </CardHeader>
                         <CardFooter className="gap-1 text-sm text-muted-foreground">
-                            {budget.left < 0 && <CircleAlertIcon className="size-4" aria-hidden />}
-                            {budget.left < 0 ? t.begroting.over : t.begroting.left}
+                            {budget.warning ? (
+                                <BudgetWarningMark warning={budget.warning} text="visible" />
+                            ) : (
+                                t.begroting.left
+                            )}
                             <span className="tabular-nums">{signed(budget.left)}</span>
                         </CardFooter>
                     </Card>

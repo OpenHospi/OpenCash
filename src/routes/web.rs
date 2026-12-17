@@ -7,9 +7,9 @@ use laravel::http::middleware::{LimitUploads, ValidateSignature};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passkeys, beginbalans, begrotingen, booking_rights, btw_statuses, concepts, corrections, document_files,
-    document_pages, documents, entry_documents, fiscal_status, home, invitations, journal_entries, kostenplaatsen,
-    kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
+    account_passkeys, beginbalans, begrotingen, booking_rights, btw_statuses, budget_warning, concepts, corrections,
+    document_files, document_pages, documents, entry_documents, fiscal_status, home, invitations, journal_entries,
+    kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
     penningmeesters, recovery_codes, reports, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer,
     user_invitations, users, vereniging_sign_in, welcome,
 };
@@ -100,6 +100,7 @@ pub fn routes(route: &mut Router) {
         route.patch("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::update);
         route.delete("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::destroy);
         route.get("/settings/begroting", begrotingen::index);
+        route.put("/settings/begroting/drempel", budget_warning::update);
         route.post("/begrotingen", begrotingen::store);
         route.put("/begrotingen/{begroting}", begrotingen::update);
         route.put("/begrotingen/{begroting}/vaststelling", begrotingen::adopt);

@@ -17,6 +17,7 @@ use serde_json::json;
 use crate::http::handlers::home;
 use crate::models::{
     Begroting, BegrotingId, BoekjaarId, Boekjaren, Kostenplaats, KostenplaatsId, LedgerPolicy, RolePolicy, User,
+    Vereniging,
 };
 
 /// Picks the boekjaar and the version the page shows; without one, the latest version.
@@ -104,6 +105,7 @@ pub async fn index(
             kostenplaatsen,
             onvoorzien => shown.map_or(0, |version| version.onvoorzien),
             canConfigure => can_configure,
+            warningPercent => Vereniging::budget_warning_percent(vereniging).await?,
             // A version the ALV adopted never changes; a change is a herbegroting.
             editable => can_configure && shown.is_some_and(|version| version.adopted_on.is_none()),
             // NOTE: docs/ARCHITECTURE.md 4.5: a herbegroting follows once the ALV adopted the version before.

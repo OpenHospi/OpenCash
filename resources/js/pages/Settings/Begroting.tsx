@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { router, usePage } from '@inertiajs/react';
-import { CalendarCheckIcon, PlusIcon } from 'lucide-react';
-import { type FormEvent, useRef, useState } from 'react';
+import { CalendarCheckIcon, InfoIcon, PlusIcon } from 'lucide-react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
@@ -17,7 +17,9 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import { useVerenigingSections } from '@/lib/settings-sections';
 
@@ -49,6 +51,8 @@ interface Props {
     /** The begrote lasten for Onvoorzien, which belong to no kostenplaats. */
     onvoorzien: number;
     canConfigure: boolean;
+    /** The share of its begrote lasten at which a kostenplaats gets a warning. */
+    warningPercent: number;
     /** The version shown is voorlopig and the user is the penningmeester. */
     editable: boolean;
     /** A new version may start: the boekjaar has none, or the ALV adopted the latest. */
@@ -63,6 +67,8 @@ export default function Begroting({
     shown,
     kostenplaatsen,
     onvoorzien,
+    canConfigure,
+    warningPercent,
     editable,
     canAdd,
 }: Props) {
@@ -206,6 +212,7 @@ export default function Begroting({
                         </EmptyHeader>
                     </Empty>
                 )}
+                <Threshold percent={warningPercent} canConfigure={canConfigure} />
             </div>
         </SettingsLayout>
     );
@@ -299,5 +306,67 @@ function Adopt({ version }: { version: number }) {
                 />
             </div>
         </FormDialog>
+    );
+}
+
+/** The share of its begrote lasten at which a kostenplaats gets a warning; one for the whole vereniging. */
+function Threshold({ percent, canConfigure }: { percent: number; canConfigure: boolean }) {
+    const t = useMessages();
+    const b = t.begroting;
+    const { errors } = usePage().props;
+    const [value, setValue] = useState(String(percent));
+    const id = useId();
+    const hint = (
+        <Tooltip>
+            <TooltipTrigger
+                render={<Button type="button" variant="ghost" size="icon-sm" aria-label={b.warningPercentHint} />}
+            >
+                <InfoIcon />
+            </TooltipTrigger>
+            <TooltipContent>{b.warningPercentHint}</TooltipContent>
+        </Tooltip>
+    );
+
+    if (!canConfigure) {
+        return (
+            <p className="flex items-center gap-1 text-sm">
+                <span className="text-muted-foreground">{b.warningPercent}</span>
+                <span className="tabular-nums">{percent}%</span>
+                {hint}
+            </p>
+        );
+    }
+
+    return (
+        <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+                event.preventDefault();
+                router.put(`${SETTINGS}/drempel`, { percent: Number(value) }, { preserveScroll: true });
+            }}
+        >
+            <Field data-invalid={errors.percent ? true : undefined} className="w-auto">
+                <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor={id}>{b.warningPercent}</FieldLabel>
+                    {hint}
+                </div>
+                <InputGroup className="w-28">
+                    <InputGroupInput
+                        id={id}
+                        inputMode="numeric"
+                        value={value}
+                        onChange={(event) => setValue(event.target.value)}
+                        required
+                        aria-invalid={errors.percent ? true : undefined}
+                        className="text-right tabular-nums"
+                    />
+                    <InputGroupAddon align="inline-end">%</InputGroupAddon>
+                </InputGroup>
+                <FieldError>{errors.percent && validationMessage(t, errors.percent)}</FieldError>
+            </Field>
+            <Button type="submit" variant="outline">
+                {t.common.save}
+            </Button>
+        </form>
     );
 }
