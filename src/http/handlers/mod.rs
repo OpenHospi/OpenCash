@@ -6,6 +6,7 @@ pub mod account_passkeys;
 pub mod account_recovery;
 pub mod account_recovery_code;
 pub mod account_recovery_passkey;
+pub mod admin;
 pub mod bank_accounts;
 pub mod bank_line_bookings;
 pub mod bank_statements;

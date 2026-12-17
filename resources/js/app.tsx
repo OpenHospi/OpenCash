@@ -32,9 +32,13 @@ void createInertiaApp({
         }
         return (await page()).default;
     },
-    // The public site, the error page and the sign-in pages stand outside the app.
+    // The public site, the error page, the sign-in pages and the admin dashboard stand outside the app.
     layout: (name) =>
-        name.startsWith('Site/') || name === 'Error' || name.startsWith('Auth/') || name.startsWith('Fixtures/Public/')
+        name.startsWith('Site/') ||
+        name === 'Error' ||
+        name.startsWith('Auth/') ||
+        name.startsWith('Admin/') ||
+        name.startsWith('Fixtures/Public/')
             ? null
             : AppLayout,
     withApp: (app) => <ThemeProvider>{app}</ThemeProvider>,

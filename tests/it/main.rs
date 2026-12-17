@@ -3,6 +3,7 @@
 
 mod account_postings;
 mod accounts;
+mod admin;
 mod api;
 mod audit;
 mod bank_import;

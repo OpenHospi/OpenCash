@@ -5,6 +5,7 @@
 //! screen. Their pages under `Fixtures/` exist only in a `vp build --mode e2e` build, so their
 //! routes exist only in the `local` environment (`src/routes/fixtures.rs`).
 
+pub mod beheer;
 pub mod boekingen;
 pub mod declaraties;
 pub mod instellingen;
