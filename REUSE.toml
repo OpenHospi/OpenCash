@@ -33,7 +33,7 @@ path = [
   "src/rules/btw_rubrieken.rs",
   "src/rules/btw_tarieven.rs",
   "resources/js/lib/btw-rubrieken.ts",
-  "lang/*/mail.json",
+  "lang/*/*.json",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"

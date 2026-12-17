@@ -1,0 +1,1 @@
+- Every report under Rapporten goes to Excel, CSV and PDF from its Exporteren menu, for the boekjaar you picked. Text that a spreadsheet would read as a formula gets a quote in front.

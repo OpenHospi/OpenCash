@@ -6,10 +6,12 @@
 use std::collections::HashMap;
 
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::inertia::{self, Page, props};
+use laravel::http::IntoResponse;
+use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde_json::json;
 
+use super::export::{Cell, Table};
 use super::{Boekjaren, ReportQuery, account_name, kostenplaats_names};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
@@ -30,11 +32,30 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<ReportQuery>,
     request: Request,
-) -> laravel::Result<Page> {
+) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
     let saldi = report::saldi(boekjaren.shown()).await?;
     let locale = Locale::of(&request);
+    if let Some(format) = query.formaat {
+        let mut table =
+            Table::new(locale, "grootboek", boekjaren.shown().label())?.columns(&["account", "kind", "eindsaldo"])?;
+        for kind in KINDS {
+            let word = table.kind(kind)?;
+            for saldo in saldi.iter().filter(|saldo| saldo.kind() == kind) {
+                table.rows.push(vec![
+                    Cell::Text(format!(
+                        "{} {}",
+                        saldo.number,
+                        account_name(locale, &saldo.name, &saldo.name_en)
+                    )),
+                    Cell::Text(word.clone()),
+                    Cell::Cents(if kind.debit_side() { saldo.cents } else { -saldo.cents }),
+                ]);
+            }
+        }
+        return Ok(table.download(format)?.into_response());
+    }
     let groups: Vec<_> = KINDS
         .iter()
         .map(|&kind| {
@@ -58,7 +79,8 @@ pub async fn index(
     Ok(inertia::render(
         "Rapporten/Grootboek",
         props! { shell => home::shell(&user).await?, boekjaren => boekjaren.props(), groups },
-    ))
+    )
+    .into_response())
 }
 
 /// Shows one account in the boekjaar: its beginsaldo, every line with the saldo after it, and its
@@ -68,7 +90,7 @@ pub async fn show(
     Params(id): Params<AccountId>,
     Query(query): Query<ReportQuery>,
     request: Request,
-) -> laravel::Result<Page> {
+) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
     let account = Account::query()
@@ -108,6 +130,61 @@ pub async fn show(
         .collect::<laravel::Result<Vec<_>>>()?;
     let end = lines.last().map_or(begin, |line| line.saldo);
     let locale = Locale::of(&request);
+    if let Some(format) = query.formaat {
+        let name = format!(
+            "{} {}",
+            account.number,
+            account_name(locale, &account.name, &account.name_en)
+        );
+        let mut table = Table::new(locale, "grootboek", boekjaar.label())?.columns(&[
+            "description",
+            "date",
+            "entry",
+            "kostenplaats",
+            "debit",
+            "credit",
+            "saldo",
+        ])?;
+        table.title = format!("{} {name}", table.title);
+        let edge =
+            |table: &Table, key: &str, date: laravel::time::civil::Date, saldo: i64| -> laravel::Result<Vec<Cell>> {
+                Ok(vec![
+                    Cell::Text(table.text(key)?),
+                    Cell::Text(date.to_string()),
+                    Cell::Empty,
+                    Cell::Empty,
+                    Cell::Empty,
+                    Cell::Empty,
+                    Cell::Cents(saldo),
+                ])
+            };
+        let first = edge(&table, "beginsaldo", boekjaar.starts_on, begin)?;
+        table.rows.push(first);
+        for line in &lines {
+            table.rows.push(vec![
+                Cell::Text(descriptions.get(&line.journal_entry_id).or_abort(500)?.clone()),
+                Cell::Text(line.booked_on.to_string()),
+                Cell::Text(boekjaar.entry_number(line.number)),
+                line.kostenplaats_id
+                    .and_then(|id| names.get(&id))
+                    .map_or(Cell::Empty, |name| Cell::Text(name.clone())),
+                if line.amount > 0 {
+                    Cell::Cents(line.amount)
+                } else {
+                    Cell::Empty
+                },
+                if line.amount < 0 {
+                    Cell::Cents(-line.amount)
+                } else {
+                    Cell::Empty
+                },
+                Cell::Cents(line.saldo),
+            ]);
+        }
+        let last = edge(&table, "eindsaldo", boekjaar.ends_on, end)?;
+        table.rows.push(last);
+        return Ok(table.download(format)?.into_response());
+    }
 
     Ok(inertia::render(
         "Rapporten/Rekening",
@@ -124,5 +201,6 @@ pub async fn show(
             end => json!({ "date": boekjaar.ends_on, "saldo": end }),
             lines => rows,
         },
-    ))
+    )
+    .into_response())
 }

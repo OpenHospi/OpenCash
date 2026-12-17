@@ -3,6 +3,7 @@
 
 import { Link } from '@inertiajs/react';
 
+import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
@@ -48,6 +49,7 @@ export default function Kostenplaatsen({ boekjaren, kostenplaatsen, total }: Pro
         <Page
             title={t.navigation.kostenplaatsRapport}
             crumbs={[{ label: t.navigation.rapporten }]}
+            action={<ExportMenu href={`/rapporten/kostenplaatsen?boekjaar=${boekjaren.shown}`} />}
             filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/kostenplaatsen" />}
         >
             <Card>

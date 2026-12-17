@@ -124,13 +124,14 @@ pub struct Kostenplaats {
 }
 
 impl Kostenplaats {
-    /// Creates a kostenplaats of `vereniging` with its name encrypted.
+    /// Creates a kostenplaats of `vereniging` with its name encrypted, without a policy check or an
+    /// audit record; a user adds one with [`Kostenplaats::add`].
     ///
     /// # Errors
     ///
     /// Returns a [`KeyError`] when the data key cannot be unwrapped, and the database's refusal of
     /// a number that is taken or not three digits.
-    pub async fn add(vereniging: VerenigingId, number: i32, name: &str) -> laravel::Result<Self> {
+    pub async fn seed(vereniging: VerenigingId, number: i32, name: &str) -> laravel::Result<Self> {
         let id = next_id().await?;
         create!(Self {
             id,
@@ -145,7 +146,7 @@ impl Kostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns the errors of [`Kostenplaats::add`], and the database's refusal of a second
+    /// Returns the errors of [`Kostenplaats::seed`], and the database's refusal of a second
     /// standard kostenplaats.
     pub async fn add_standard(vereniging: VerenigingId) -> laravel::Result<Self> {
         let id = next_id().await?;

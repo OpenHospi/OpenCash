@@ -7,10 +7,12 @@
 use std::collections::HashMap;
 
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::inertia::{self, Page, props};
+use laravel::http::IntoResponse;
+use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use super::export::{Cell, Format, Table};
 use super::{Boekjaren, account_name};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
@@ -24,7 +26,8 @@ use crate::models::{
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<super::ReportQuery>,
-) -> laravel::Result<Page> {
+    request: Request,
+) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
     let boekjaren = Boekjaren::of(vereniging, query.boekjaar).await?;
@@ -38,20 +41,55 @@ pub async fn index(
         .order_by(Kostenplaats::number)
         .get()
         .await?;
-    let mut rows = Vec::with_capacity(places.len());
+    let mut named = Vec::with_capacity(places.len());
     for place in &places {
-        let saldo = saldi.get(&place.id);
-        rows.push(json!({
-            "id": place.id,
-            "number": format!("{:03}", place.number),
-            "name": place.decrypt_name().await?,
-            "active": place.active,
-            "baten": saldo.map_or(0, |saldo| saldo.baten),
-            "lasten": saldo.map_or(0, |saldo| saldo.lasten),
-            "saldo": saldo.map_or(0, |saldo| saldo.saldo),
-        }));
+        named.push((
+            place,
+            place.decrypt_name().await?,
+            saldi
+                .get(&place.id)
+                .map_or((0, 0, 0), |saldo| (saldo.baten, saldo.lasten, saldo.saldo)),
+        ));
     }
     let total = report::result(boekjaren.shown()).await?;
+    if let Some(format) = query.formaat {
+        let mut table = Table::new(Locale::of(&request), "kostenplaatsen", boekjaren.shown().label())?.columns(&[
+            "kostenplaats",
+            "baten",
+            "lasten",
+            "saldo",
+        ])?;
+        for (place, name, (baten, lasten, saldo)) in &named {
+            table.rows.push(vec![
+                Cell::Text(format!("{:03} {name}", place.number)),
+                Cell::Cents(*baten),
+                Cell::Cents(*lasten),
+                Cell::Cents(*saldo),
+            ]);
+        }
+        let sum = vec![
+            Cell::Text(table.text("total")?),
+            Cell::Cents(total.baten),
+            Cell::Cents(total.lasten),
+            Cell::Cents(total.saldo),
+        ];
+        table.rows.push(sum);
+        return Ok(table.download(format)?.into_response());
+    }
+    let rows: Vec<Value> = named
+        .iter()
+        .map(|(place, name, (baten, lasten, saldo))| {
+            json!({
+                "id": place.id,
+                "number": format!("{:03}", place.number),
+                "name": name,
+                "active": place.active,
+                "baten": baten,
+                "lasten": lasten,
+                "saldo": saldo,
+            })
+        })
+        .collect();
 
     Ok(inertia::render(
         "Rapporten/Kostenplaatsen",
@@ -61,7 +99,8 @@ pub async fn index(
             kostenplaatsen => rows,
             total => json!({ "baten": total.baten, "lasten": total.lasten, "saldo": total.saldo }),
         },
-    ))
+    )
+    .into_response())
 }
 
 /// Picks the boekjaar and the lines the page lists: one subkostenplaats's, or `zonder` for those
@@ -70,6 +109,7 @@ pub async fn index(
 pub struct ShowQuery {
     boekjaar: Option<BoekjaarId>,
     subkostenplaats: Option<String>,
+    formaat: Option<Format>,
 }
 
 /// Shows one kostenplaats in the boekjaar: its baten, lasten and saldo, the same per
@@ -79,7 +119,7 @@ pub async fn show(
     Params(id): Params<KostenplaatsId>,
     Query(query): Query<ShowQuery>,
     request: Request,
-) -> laravel::Result<Page> {
+) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
     let place = Kostenplaats::query()
@@ -114,6 +154,39 @@ pub async fn show(
         .into_iter()
         .find(|saldo| saldo.kostenplaats_id == id);
     let figures = Subkostenplaats::figures(vereniging, id, boekjaar.id).await?;
+    if let Some(format) = query.formaat {
+        let locale = Locale::of(&request);
+        let mut table = Table::new(locale, "kostenplaatsen", boekjaar.label())?.columns(&[
+            "subkostenplaats",
+            "baten",
+            "lasten",
+            "saldo",
+        ])?;
+        table.title = format!("{} {:03} {}", table.title, place.number, place.decrypt_name().await?);
+        for sub in subs.iter().map(Some).chain([None]) {
+            let found = figures
+                .iter()
+                .find(|row| row.subkostenplaats_id == sub.map(|sub| sub.id));
+            let name = match sub {
+                Some(sub) => labelled(sub.id).or_abort(500)?,
+                None => table.text("without")?,
+            };
+            table.rows.push(vec![
+                Cell::Text(name),
+                Cell::Cents(found.map_or(0, |row| row.baten)),
+                Cell::Cents(found.map_or(0, |row| row.lasten)),
+                Cell::Cents(found.map_or(0, |row| row.saldo)),
+            ]);
+        }
+        let sum = vec![
+            Cell::Text(table.text("total")?),
+            Cell::Cents(totals.as_ref().map_or(0, |totals| totals.baten)),
+            Cell::Cents(totals.as_ref().map_or(0, |totals| totals.lasten)),
+            Cell::Cents(totals.as_ref().map_or(0, |totals| totals.saldo)),
+        ];
+        table.rows.push(sum);
+        return Ok(table.download(format)?.into_response());
+    }
     let href = |filter: &str| {
         format!(
             "/rapporten/kostenplaatsen/{id}?boekjaar={}&subkostenplaats={filter}",
@@ -182,5 +255,6 @@ pub async fn show(
             filter,
             lines,
         },
-    ))
+    )
+    .into_response())
 }

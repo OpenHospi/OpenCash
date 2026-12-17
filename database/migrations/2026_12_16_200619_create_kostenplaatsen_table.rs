@@ -44,6 +44,8 @@ ALTER TABLE kostenplaatsen ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON kostenplaatsen USING (vereniging_id = current_vereniging());
 ALTER TABLE subkostenplaatsen ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON subkostenplaatsen USING (vereniging_id = current_vereniging());
+ALTER TABLE kostenplaatsgroepen ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON kostenplaatsgroepen USING (vereniging_id = current_vereniging());
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -94,6 +96,29 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check("subkostenplaatsen_number_digits", db::raw!("number BETWEEN 1 AND 99"));
             table.check(
                 "subkostenplaatsen_name_check",
+                db::raw!("length(name) >= 29 AND get_byte(name, 0) = 1"),
+            );
+        })
+        .await?;
+    // A group names one range of a hundred kostenplaats numbers ("300 Commissies"); reports show
+    // it as a heading.
+    tx.schema()
+        .create("kostenplaatsgroepen", |table| {
+            table.id();
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.small_integer("start");
+            // Encrypted like a kostenplaats name.
+            table.binary("name");
+            table.unique(["vereniging_id", "start"]);
+            table.check(
+                "kostenplaatsgroepen_start_hundred",
+                db::raw!("start BETWEEN 100 AND 900 AND start % 100 = 0"),
+            );
+            table.check(
+                "kostenplaatsgroepen_name_check",
                 db::raw!("length(name) >= 29 AND get_byte(name, 0) = 1"),
             );
         })

@@ -3,6 +3,7 @@
 
 import { Link } from '@inertiajs/react';
 
+import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { type Subkostenplaats, SubkostenplaatsenTable } from '@/components/subkostenplaatsen-table';
@@ -63,6 +64,7 @@ export default function Kostenplaats({ kostenplaats, boekjaren, totals, subkoste
             ]
                 .filter(Boolean)
                 .join(' · ')}
+            action={<ExportMenu href={`${href}?boekjaar=${boekjaren.shown}`} />}
             filters={<BoekjaarSelect boekjaren={boekjaren} href={href} />}
         >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

@@ -50,6 +50,21 @@ test('every settings page fits a phone, with each row action in reach', async ({
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/settings/users');
+    // A long e-mail address wraps only after its @ or a dot, never inside a part.
+    const address = page.getByText('mees.van.der.langeadressen@studievereniging-proef.example.test');
+    await expect(address).toBeVisible();
+    const parts = await address.evaluate((element) =>
+        [...element.childNodes]
+            .filter((node) => node.nodeType === Node.TEXT_NODE)
+            .map((node) => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+            }),
+    );
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((lines) => lines === 1)).toBe(true);
+    expect((await address.boundingBox())?.height ?? 0).toBeGreaterThan(30);
     const actions = page.getByRole('button', { name: /^Acties voor / });
     await expect(actions).not.toHaveCount(0);
     for (const action of await actions.all()) {

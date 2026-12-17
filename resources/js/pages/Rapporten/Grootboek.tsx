@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { AccountLink, type AccountKind } from '@/components/account-link';
+import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { Card, CardContent } from '@/components/ui/card';
@@ -31,6 +32,7 @@ export default function Grootboek({ boekjaren, groups }: Props) {
         <Page
             title={t.navigation.grootboek}
             crumbs={[{ label: t.navigation.rapporten }]}
+            action={<ExportMenu href={`/rapporten/grootboek?boekjaar=${boekjaren.shown}`} />}
             filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/grootboek" />}
         >
             {groups.length === 0 && <p className="text-muted-foreground">{t.rapporten.empty}</p>}

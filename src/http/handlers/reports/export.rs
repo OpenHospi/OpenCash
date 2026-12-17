@@ -1,0 +1,320 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! Writes a report as an Excel, CSV or PDF file, from the figures the page shows
+//! (docs/ARCHITECTURE.md 4.5, "Export").
+
+use std::borrow::Cow;
+
+use laravel::http::Download;
+use laravel::prelude::*;
+use printpdf::{BuiltinFont, Mm, Op, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Pt, TextItem};
+use rust_xlsxwriter::{Format as CellFormat, Workbook};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::http::handlers::language::Locale;
+
+/// The file a report goes to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+pub enum Format {
+    Xlsx,
+    Csv,
+    Pdf,
+}
+
+/// One cell of a report: text, an amount in cents, or nothing.
+#[derive(Debug)]
+pub enum Cell {
+    Text(String),
+    Cents(i64),
+    Empty,
+}
+
+/// A report as rows under named columns, in the language of the request.
+#[derive(Debug)]
+pub struct Table {
+    /// The strings of `lang/<locale>/reports.json`.
+    pub t: Value,
+    pub locale: Locale,
+    /// The report's name, also the start of the file name.
+    pub title: String,
+    pub boekjaar: String,
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<Cell>>,
+}
+
+impl Table {
+    /// Starts an empty table with the strings of `locale`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the strings of `locale` cannot be read.
+    pub fn new(locale: Locale, title: &str, boekjaar: String) -> laravel::Result<Self> {
+        let t: Value = serde_json::from_str(match locale {
+            Locale::Nl => include_str!("../../../../lang/nl/reports.json"),
+            Locale::En => include_str!("../../../../lang/en/reports.json"),
+        })?;
+        let title = t[title].as_str().or_abort(500)?.to_owned();
+
+        Ok(Self {
+            t,
+            locale,
+            title,
+            boekjaar,
+            columns: Vec::new(),
+            rows: Vec::new(),
+        })
+    }
+
+    /// Returns the string under `key`, such as `kinds.baten`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `500` for a key the strings do not have.
+    pub fn text(&self, key: &str) -> laravel::Result<String> {
+        key.split('.')
+            .try_fold(&self.t, |value, part| value.get(part))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_abort(500)
+    }
+
+    /// Names the columns by the keys of their strings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `500` for a key the strings do not have.
+    pub fn columns(mut self, keys: &[&str]) -> laravel::Result<Self> {
+        self.columns = keys.iter().map(|key| self.text(key)).collect::<laravel::Result<_>>()?;
+        Ok(self)
+    }
+
+    /// Writes the table as a download in `format`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the writer's error.
+    pub fn download(&self, format: Format) -> laravel::Result<Download> {
+        let (extension, contents) = match format {
+            Format::Csv => ("csv", self.csv()?),
+            Format::Xlsx => ("xlsx", self.xlsx()?),
+            Format::Pdf => ("pdf", self.pdf()),
+        };
+        let name = format!("{} {}.{extension}", self.title, self.boekjaar);
+
+        Ok(Download::new(name, contents))
+    }
+
+    /// The title line above the table: the report and its boekjaar.
+    fn heading(&self) -> String {
+        format!("{} {}", self.title, self.boekjaar)
+    }
+
+    // NOTE: RFC 4180 section 2: comma-separated fields, quoted where a field holds a comma, a
+    // quote or a line break; the csv crate quotes them. Amounts are decimal euros with a point.
+    fn csv(&self) -> laravel::Result<Vec<u8>> {
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(self.columns.iter().map(|column| neutralised(column).into_owned()))?;
+        for row in &self.rows {
+            writer.write_record(row.iter().map(|cell| match cell {
+                Cell::Text(text) => neutralised(text).into_owned(),
+                Cell::Cents(cents) => decimal(*cents),
+                Cell::Empty => String::new(),
+            }))?;
+        }
+
+        writer
+            .into_inner()
+            .map_err(|error| laravel::Error::from(error.into_error()))
+    }
+
+    fn xlsx(&self) -> laravel::Result<Vec<u8>> {
+        let mut workbook = Workbook::new();
+        let sheet = workbook.add_worksheet();
+        let bold = CellFormat::new().set_bold();
+        let money = CellFormat::new().set_num_format("#,##0.00");
+        sheet.write_string_with_format(0, 0, neutralised(&self.heading()), &bold)?;
+        for (column, name) in (0_u16..).zip(&self.columns) {
+            sheet.write_string_with_format(2, column, neutralised(name), &bold)?;
+            sheet.set_column_width(column, if column == 0 { 40 } else { 16 })?;
+        }
+        for (row, cells) in (3_u32..).zip(&self.rows) {
+            for (column, cell) in (0_u16..).zip(cells) {
+                match cell {
+                    Cell::Text(text) => {
+                        sheet.write_string(row, column, neutralised(text))?;
+                    }
+                    // NOTE: ECMA-376 Part 1, 18.3.1.96: a cell value is an IEEE 754 double. Every
+                    // amount below 2^53 cents reads back as the same two decimals.
+                    Cell::Cents(cents) => {
+                        sheet.write_number_with_format(row, column, euros(*cents), &money)?;
+                    }
+                    Cell::Empty => {}
+                }
+            }
+        }
+
+        Ok(workbook.save_to_buffer()?)
+    }
+
+    /// Lays the table out on A4 pages in Helvetica, the amounts right-aligned in Courier.
+    // NOTE: ISO 32000-1 9.6.2.2: the 14 standard fonts need no embedding; Courier's glyphs are all
+    // 600 units wide, which right-aligns an amount without font metrics.
+    fn pdf(&self) -> Vec<u8> {
+        const WIDTH: f32 = 210.0;
+        const HEIGHT: f32 = 297.0;
+        const MARGIN: f32 = 15.0;
+        const SIZE: f32 = 9.0;
+        const LINE: f32 = 5.0;
+        // A Courier glyph is 0.6 of the font size wide; one point is 0.3528 mm.
+        const COURIER: f32 = 0.6 * SIZE * 0.3528;
+        const AMOUNT: f32 = 30.0;
+
+        let amounts = self.columns.len().saturating_sub(self.text_columns());
+        // The first column (the account, the description) takes two shares of the room for text.
+        let shares = self.text_columns() + 1;
+        let share = (WIDTH - 2.0 * MARGIN - AMOUNT * amounts as f32) / shares as f32;
+        // Helvetica averages about half the font size per character; one stays free.
+        let fits = |width: f32| ((width / (0.5 * SIZE * 0.3528)) as usize).saturating_sub(1);
+        let mut pages = Vec::new();
+        let mut ops = Vec::new();
+        let mut y = HEIGHT - MARGIN;
+        let text = |ops: &mut Vec<Op>, x: f32, y: f32, font: BuiltinFont, value: &str| {
+            ops.extend([
+                Op::StartTextSection,
+                Op::SetFont {
+                    font: PdfFontHandle::Builtin(font),
+                    size: Pt(SIZE),
+                },
+                Op::SetTextCursor {
+                    pos: Point::new(Mm(x), Mm(y)),
+                },
+                Op::ShowText {
+                    items: vec![TextItem::Text(value.to_owned())],
+                },
+                Op::EndTextSection,
+            ]);
+        };
+        let row = |ops: &mut Vec<Op>, y: f32, cells: &[Cow<'_, str>], amount: &[bool], bold: bool| {
+            let mut x = MARGIN;
+            for (index, (cell, &is_amount)) in cells.iter().zip(amount).enumerate() {
+                if is_amount {
+                    let width = COURIER * cell.chars().count() as f32;
+                    text(ops, x + AMOUNT - width, y, BuiltinFont::Courier, cell);
+                    x += AMOUNT;
+                } else {
+                    let font = if bold {
+                        BuiltinFont::HelveticaBold
+                    } else {
+                        BuiltinFont::Helvetica
+                    };
+                    let width = if index == 0 { 2.0 * share } else { share };
+                    text(ops, x, y, font, &shortened(cell, fits(width)));
+                    x += width;
+                }
+            }
+        };
+        let kinds = self.amount_columns();
+        text(&mut ops, MARGIN, y, BuiltinFont::HelveticaBold, &self.heading());
+        y -= 2.0 * LINE;
+        let header: Vec<Cow<'_, str>> = self
+            .columns
+            .iter()
+            .map(|column| Cow::Borrowed(column.as_str()))
+            .collect();
+        row(&mut ops, y, &header, &kinds, true);
+        for cells in &self.rows {
+            y -= LINE;
+            if y < MARGIN {
+                pages.push(PdfPage::new(Mm(WIDTH), Mm(HEIGHT), std::mem::take(&mut ops)));
+                y = HEIGHT - MARGIN;
+            }
+            let shown: Vec<Cow<'_, str>> = cells
+                .iter()
+                .map(|cell| match cell {
+                    Cell::Text(text) => Cow::Borrowed(text.as_str()),
+                    Cell::Cents(cents) => Cow::Owned(money(*cents, self.locale)),
+                    Cell::Empty => Cow::Borrowed(""),
+                })
+                .collect();
+            row(&mut ops, y, &shown, &kinds, false);
+        }
+        pages.push(PdfPage::new(Mm(WIDTH), Mm(HEIGHT), ops));
+
+        PdfDocument::new(&self.heading())
+            .with_pages(pages)
+            .save(&PdfSaveOptions::default(), &mut Vec::new())
+    }
+
+    /// Tells per column whether it holds amounts: any row with cents in it.
+    fn amount_columns(&self) -> Vec<bool> {
+        (0..self.columns.len())
+            .map(|column| {
+                self.rows
+                    .iter()
+                    .any(|row| matches!(row.get(column), Some(Cell::Cents(_))))
+            })
+            .collect()
+    }
+
+    fn text_columns(&self) -> usize {
+        self.amount_columns().iter().filter(|amount| !**amount).count()
+    }
+}
+
+/// Puts a quote before text that a spreadsheet would read as a formula.
+// NOTE: ASVS 5.0 1.2.10 and the OWASP CSV Injection page: a field that starts with =, +, -, @,
+// a tab, a carriage return or a null is escaped with a single quote. Amounts are numbers we write.
+fn neutralised(text: &str) -> Cow<'_, str> {
+    if text.starts_with(['=', '+', '-', '@', '\t', '\r', '\0']) {
+        Cow::Owned(format!("'{text}"))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+/// Writes cents as decimal euros with a point: "-1234.05".
+fn decimal(cents: i64) -> String {
+    let sign = if cents < 0 { "-" } else { "" };
+    let cents = cents.unsigned_abs();
+    format!("{sign}{}.{:02}", cents / 100, cents % 100)
+}
+
+/// Writes cents as the euros a spreadsheet cell holds: the double nearest to the decimal amount.
+fn euros(cents: i64) -> f64 {
+    cents as f64 / 100.0
+}
+
+/// Writes cents as money in the language: "€ 1.234,05" or "€1,234.05".
+fn money(cents: i64, locale: Locale) -> String {
+    let (thousands, point, space) = match locale {
+        Locale::Nl => ('.', ',', " "),
+        Locale::En => (',', '.', ""),
+    };
+    let sign = if cents < 0 { "-" } else { "" };
+    let magnitude = cents.unsigned_abs();
+    let whole = (magnitude / 100).to_string();
+    let mut grouped = String::with_capacity(whole.len() + whole.len() / 3);
+    for (index, digit) in whole.chars().enumerate() {
+        if index > 0 && (whole.len() - index).is_multiple_of(3) {
+            grouped.push(thousands);
+        }
+        grouped.push(digit);
+    }
+
+    format!("{sign}€{space}{grouped}{point}{:02}", magnitude % 100)
+}
+
+/// Cuts text to `fits` characters, with an ellipsis when it was longer.
+fn shortened(text: &str, fits: usize) -> Cow<'_, str> {
+    if text.chars().count() <= fits {
+        Cow::Borrowed(text)
+    } else {
+        Cow::Owned(text.chars().take(fits.saturating_sub(1)).chain(['…']).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests;
