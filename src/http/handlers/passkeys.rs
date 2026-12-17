@@ -6,13 +6,15 @@ use laravel::container::Inject;
 use laravel::prelude::*;
 use webauthn_rs::prelude::{RegisterPublicKeyCredential, Webauthn};
 
+use crate::http::handlers::account_passkeys::proposed_name;
 use crate::http::handlers::invitations::{ENROLMENT, Enrolment};
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
 use crate::http::middleware::SignedIn;
 use crate::models::{Passkey, User};
 
-/// Stores the first passkey of an invited user, signs the user in and shows the recovery codes.
+/// Stores the first passkey of an invited user under the name proposed from the device, signs the
+/// user in and shows the recovery codes.
 ///
 /// The body is the authenticator's answer as `PublicKeyCredential.toJSON()` gives it.
 pub async fn store(
@@ -29,7 +31,7 @@ pub async fn store(
         .vereniging
         .scope(async || {
             let user = User::find_or_fail(enrolment.user).await?;
-            let codes = Passkey::enrol(&webauthn, &user, &answer, &enrolment.state).await?;
+            let codes = Passkey::enrol(&webauthn, &user, &answer, &enrolment.state, proposed_name(&request)).await?;
 
             Ok((user, codes))
         })

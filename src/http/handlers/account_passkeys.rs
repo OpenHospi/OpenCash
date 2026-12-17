@@ -7,6 +7,7 @@ use laravel::http::RequestId;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use laravel::time::{SignedDuration, Timestamp};
+use laravel::validation::Validate;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use webauthn_rs::prelude::{
@@ -42,11 +43,52 @@ impl Ceremony {
     }
 }
 
-/// A new passkey, with the fresh sign-in that allows it.
+/// A new passkey with its name, and the fresh sign-in that allows it.
 #[derive(Deserialize)]
 struct Addition {
     confirmation: PublicKeyCredential,
     credential: RegisterPublicKeyCredential,
+    name: String,
+}
+
+/// The name a user gives a passkey.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PasskeyName {
+    #[validate(required.message("required"), max_length(100).message("nameLength"))]
+    name: String,
+}
+
+/// Proposes the name of a new passkey from the platform the browser reports: the
+/// `Sec-CH-UA-Platform` client hint, else the `User-Agent` header. The user may change it.
+// NOTE: no specification governs this: our own design (decision on #266). The proposal is a
+// default only; iPadOS Safari, for one, reports a Mac.
+pub(crate) fn proposed_name(request: &Request) -> &'static str {
+    let agent = request.header("user-agent").unwrap_or_default();
+    match request
+        .header("sec-ch-ua-platform")
+        .map(|platform| platform.trim_matches('"'))
+    {
+        Some("macOS") => "Mac",
+        Some("Windows") => "Windows",
+        Some("Android") => "Android",
+        Some("Chrome OS" | "Chromium OS") => "ChromeOS",
+        Some("Linux") => "Linux",
+        Some("iOS") if agent.contains("iPad") => "iPad",
+        Some("iOS") => "iPhone",
+        _ => [
+            ("iPhone", "iPhone"),
+            ("iPad", "iPad"),
+            ("Android", "Android"),
+            ("CrOS", "ChromeOS"),
+            ("Macintosh", "Mac"),
+            ("Windows", "Windows"),
+            ("Linux", "Linux"),
+        ]
+        .into_iter()
+        .find_map(|(token, name)| agent.contains(token).then_some(name))
+        .unwrap_or("Passkey"),
+    }
 }
 
 /// The fresh sign-in that allows removing a passkey.
@@ -60,6 +102,7 @@ pub async fn index(
     webauthn: Inject<Webauthn>,
     Authenticated(user): Authenticated<User>,
     session: Session,
+    request: Request,
 ) -> laravel::Result<Page> {
     let (rows, held): (Vec<_>, Vec<_>) = Passkey::of(&user).await?.into_iter().unzip();
     let (confirm, confirm_state) = if held.is_empty() {
@@ -77,18 +120,16 @@ pub async fn index(
             issued: laravel::now().timestamp(),
         },
     );
-    let passkeys: Vec<_> = rows
-        .iter()
-        .zip(&held)
-        .map(|(row, credential)| {
-            json!({
-                "id": row.id,
-                "created": row.created_at,
-                "used": row.used_at,
-                "backedUp": backed_up(credential),
-            })
-        })
-        .collect();
+    let mut passkeys = Vec::with_capacity(rows.len());
+    for (row, credential) in rows.iter().zip(&held) {
+        passkeys.push(json!({
+            "id": row.id,
+            "name": row.label().await?,
+            "created": row.created_at,
+            "used": row.used_at,
+            "backedUp": backed_up(credential),
+        }));
+    }
 
     Ok(inertia::render(
         "Account/Passkeys",
@@ -97,6 +138,7 @@ pub async fn index(
             passkeys => passkeys,
             confirm => confirm,
             add => add,
+            proposedName => proposed_name(&request),
         },
     ))
 }
@@ -124,12 +166,14 @@ pub async fn store(
     else {
         return refused(&user, &request_id);
     };
+    let name = PasskeyName { name: body.name };
+    name.validate().await?;
     if let Err(error) = Passkey::confirm(&webauthn, &user, &body.confirmation, &confirm).await {
         return refusal(error, &user, &request_id);
     }
     session.regenerate()?;
 
-    match Passkey::add(&webauthn, &user, &body.credential, &add).await {
+    match Passkey::add(&webauthn, &user, &body.credential, &add, &name.name).await {
         Ok(_) => {
             inertia.flash("changed", true);
             Ok(redirect!(index))
@@ -137,6 +181,17 @@ pub async fn store(
         Err(error) if error.status() == 422 => laravel::validation::invalid!(credential => "passkey"),
         Err(error) => Err(error),
     }
+}
+
+/// Renames a passkey of the user; a name is a label, so it asks no fresh sign-in.
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    Params(passkey): Params<i64>,
+    Valid(input): Valid<PasskeyName>,
+) -> laravel::Result<Redirect> {
+    Passkey::rename(&user, passkey, &input.name).await?;
+
+    Ok(redirect!(index))
 }
 
 /// Removes a passkey of the user after a fresh sign-in, never the last one.
