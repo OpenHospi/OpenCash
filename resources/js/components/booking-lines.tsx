@@ -89,7 +89,8 @@ export function LineHeader({
 
 /**
  * One line: a row under the column headers when the form has the width, otherwise a stack of
- * labelled fields under the line's number. Each field is named by its column and the line.
+ * labelled fields under a header with "Regel 2" and the remove button. Each field is named by its
+ * column and the line.
  */
 export function LineRow({
     id,
@@ -121,7 +122,8 @@ export function LineRow({
                 aria-hidden
                 className="row-start-1 self-center text-sm font-medium text-muted-foreground tabular-nums @3xl:row-start-auto @3xl:h-9 @3xl:leading-9"
             >
-                {number}
+                <span className="@3xl:hidden">{n.line(number)}</span>
+                <span className="hidden @3xl:inline">{number}</span>
             </span>
             {children}
             <div className="col-start-2 row-start-1 @3xl:col-start-auto @3xl:row-start-auto">
