@@ -77,20 +77,6 @@ impl Role {
         Self::query().filter(Role::ended_at.is_null())
     }
 
-    /// Gives a user a role.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `403` when `actor` may not give roles, and a unique violation when the user
-    /// already has a role in the vereniging.
-    pub async fn grant(actor: &User, user: UserId, grant: Grant) -> laravel::Result<Self> {
-        actor.authorize(RolePolicy::grant, ()).await?;
-        let role = Self::create_for(actor, user, grant, None).await?;
-        AuditRecord::write(Some(actor.id), AuditAction::RoleGranted, role.id, None).await?;
-
-        Ok(role)
-    }
-
     /// Changes the role of a user into another one, which a penningmeester never is: that takes
     /// [`Role::propose_penningmeester`] and a second bestuurslid. The old role stays as a
     /// tombstone that the new one replaces.
@@ -147,7 +133,7 @@ impl Role {
     ///
     /// Returns a `403` when `actor` is not in the bestuur, and a `404` when the user is neither.
     pub async fn propose_penningmeester(actor: &User, user: UserId) -> laravel::Result<()> {
-        actor.authorize(RolePolicy::grant, ()).await?;
+        actor.authorize(RolePolicy::appoint, ()).await?;
         let mut role = Self::locked(actor, user, Self::candidates()).await?;
         update!(role { proposed_by: actor.id }).await?;
 
@@ -164,7 +150,7 @@ impl Role {
     // NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-16): the bestuur appoints the penningmeester
     // and a second bestuurslid confirms.
     pub async fn confirm_penningmeester(actor: &User, user: UserId) -> laravel::Result<()> {
-        actor.authorize(RolePolicy::grant, ()).await?;
+        actor.authorize(RolePolicy::appoint, ()).await?;
         let proposed = Self::candidates().filter(Role::proposed_by.ne(actor.id));
         let mut old = Self::locked(actor, user, proposed).await?;
         update!(old {
@@ -237,7 +223,8 @@ impl Role {
     }
 }
 
-/// Who may see, give and change roles.
+/// Who may see and change roles and appoint a penningmeester; [`crate::models::InvitationPolicy`] decides
+/// who offers one.
 pub struct RolePolicy;
 
 #[policy]
@@ -258,8 +245,8 @@ impl RolePolicy {
             .is_some_and(|role| role.kind == RoleKind::Penningmeester))
     }
 
-    /// Allows the bestuur, which holds every right that [`Grant`] can give.
-    pub async fn grant(user: &User) -> laravel::Result<bool> {
+    /// Allows the bestuur to propose and confirm a penningmeester.
+    pub async fn appoint(user: &User) -> laravel::Result<bool> {
         let role = user.role().await?;
 
         Ok(role.is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur)))

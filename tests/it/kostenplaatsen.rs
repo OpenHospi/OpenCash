@@ -14,7 +14,7 @@ use laravel::time::civil::date;
 use opencash_money::{Amount, Side, Signed};
 use serde_json::json;
 
-use super::verenigingen::{assert_forbidden, member, vereniging};
+use super::verenigingen::{assert_forbidden, give_role, member, vereniging};
 
 fn status<T: std::fmt::Debug>(result: laravel::Result<T>) -> u16 {
     result.unwrap_err().status().into()
@@ -28,7 +28,7 @@ fn session(vereniging: VerenigingId) -> serde_json::Value {
 
 async fn with_role(pen: &User, name: &str, grant: Grant) -> laravel::Result<User> {
     let holder = member(name).await?;
-    Role::grant(pen, holder.id, grant).await?;
+    give_role(pen, holder.id, grant).await?;
 
     Ok(holder)
 }

@@ -52,6 +52,8 @@ interface Person {
     proposedBy: number | null;
     /** Without a passkey yet, so the invitation is still open. */
     invited: boolean;
+    /** Whether the signed-in user may send the open invitation again. */
+    resend: boolean;
 }
 
 type Props = {
@@ -102,7 +104,7 @@ export default function Users({ people, invites, me, can, errors }: Props) {
                 });
             }
         }
-        if (person.invited && person.id !== me && invites.includes(person.role)) {
+        if (person.resend) {
             list.push({
                 label: t.leden.resend,
                 icon: MailIcon,

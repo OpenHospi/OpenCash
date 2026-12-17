@@ -14,7 +14,7 @@ use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 use serde_json::json;
 
-use super::verenigingen::{assert_forbidden, member, vereniging};
+use super::verenigingen::{assert_forbidden, give_role, member, vereniging};
 
 const ON: Date = date(2026, 10, 1);
 const SOURCE: &str = "subkostenplaatsen-test";
@@ -276,7 +276,7 @@ async fn only_who_may_book_manages_subkostenplaatsen(app: Application) -> larave
             ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(name).await?;
-            Role::grant(&pen, holder.id, grant).await?;
+            give_role(&pen, holder.id, grant).await?;
             assert_forbidden(Subkostenplaats::add(&holder, borrel, "Borrel december").await);
             let mut found = Subkostenplaats::of(&holder, november.id).await?;
             assert_forbidden(found.rename(&holder, "Borrel kerst").await);
@@ -289,7 +289,7 @@ async fn only_who_may_book_manages_subkostenplaatsen(app: Application) -> larave
 
         // A bestuurslid the bestuur lets book creates them too.
         let booker = member("booker").await?;
-        Role::grant(&pen, booker.id, Grant::Bestuur).await?;
+        give_role(&pen, booker.id, Grant::Bestuur).await?;
         Role::set_may_book(&pen, booker.id, true).await?;
         assert_eq!(
             Subkostenplaats::add(&booker, borrel, "Borrel december").await?.number,
@@ -309,11 +309,11 @@ async fn only_the_penningmeester_turns_the_subkostenplaatsen_on(app: Application
     a.scope(async || {
         assert!(!Vereniging::subkostenplaatsen(a).await?);
         let booker = member("booker").await?;
-        Role::grant(&pen, booker.id, Grant::Bestuur).await?;
+        give_role(&pen, booker.id, Grant::Bestuur).await?;
         Role::set_may_book(&pen, booker.id, true).await?;
         assert_forbidden(Vereniging::set_subkostenplaatsen(&booker, true).await);
         let aspirant = member("aspirant").await?;
-        Role::grant(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
+        give_role(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
         assert_forbidden(Vereniging::set_subkostenplaatsen(&aspirant, true).await);
 
         Vereniging::set_subkostenplaatsen(&pen, true).await?;
@@ -388,7 +388,7 @@ fn session(vereniging: VerenigingId) -> serde_json::Value {
 
 async fn with_role(pen: &User, name: &str, grant: Grant) -> laravel::Result<User> {
     let holder = member(name).await?;
-    Role::grant(pen, holder.id, grant).await?;
+    give_role(pen, holder.id, grant).await?;
 
     Ok(holder)
 }

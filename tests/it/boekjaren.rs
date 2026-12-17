@@ -3,11 +3,13 @@
 
 use app::models::{
     Aangifteperiode, Aangifteschema, Account, AccountChange, AuditAction, AuditRecord, Boekjaar, BoekjaarId,
-    BoekjaarState, Grant, Length, ReopenedMail, ReopenedNotice, Reopening, Role, User, Vereniging, VerenigingId,
+    BoekjaarState, Grant, Length, ReopenedMail, ReopenedNotice, Reopening, User, Vereniging, VerenigingId,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laravel::db;
+
+use crate::verenigingen::{accepted, give_role};
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::queue;
@@ -27,14 +29,20 @@ async fn vereniging(app: &Application, args: &[&str]) -> laravel::Result<(Vereni
         .scalar::<VerenigingId>()
         .await?
         .expect("a sequence has a value");
-    let pen = id.scope(async || User::query().first_or_fail().await).await?;
+    let pen = id
+        .scope(async || {
+            let pen = User::query().first_or_fail().await?;
+            accepted(pen.id).await?;
+            Ok(pen)
+        })
+        .await?;
 
     Ok((id, pen))
 }
 
 async fn member(pen: &User, name: &str, grant: Grant) -> laravel::Result<User> {
     let user = User::register(pen.vereniging_id, name, &format!("{name}@example.test")).await?;
-    Role::grant(pen, user.id, grant).await?;
+    give_role(pen, user.id, grant).await?;
 
     Ok(user)
 }
@@ -519,9 +527,9 @@ async fn reopened(pen: &User, reason: &str) -> laravel::Result<ReopenedNotice> {
 #[laravel::test]
 async fn the_queued_notice_holds_ids_only_and_the_reason_is_kept_encrypted(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
-    let mail = mail::fake();
     a.scope(async || member(&pen, "bestuurslid", Grant::Bestuur).await)
         .await?;
+    let mail = mail::fake();
     let reason = "Late bon van de feestcommissie";
     let job = reopened(&pen, reason).await?;
 

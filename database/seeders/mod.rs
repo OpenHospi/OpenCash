@@ -4,10 +4,11 @@
 use laravel::db::seeder;
 use laravel::time::civil::date;
 
-use crate::models::{Grant, Invitation, Length, Person, Role, User, Vereniging};
+use crate::models::{Grant, Invitation, Length, Offer, Person, User, Vereniging};
 
-/// Seeds a new vereniging with a user of every role and a member without one, each invited by
-/// e-mail at `<role>@example.test`, so a browser journey or a local preview signs in as each.
+/// Seeds a new vereniging with an invitation into every role and one without, each by e-mail at
+/// `<role>@example.test`, so a browser journey or a local preview signs in as each; the role
+/// follows the first passkey.
 #[seeder(default)]
 pub async fn database() -> laravel::Result<()> {
     let id = Vereniging::next_id().await?;
@@ -16,7 +17,7 @@ pub async fn database() -> laravel::Result<()> {
             name: name.to_owned(),
             email: format!("{role}@example.test"),
         };
-        let penningmeester = Vereniging::found(
+        Vereniging::found(
             id,
             "Studievereniging Proef".to_owned(),
             format!("proef-{id}"),
@@ -27,7 +28,6 @@ pub async fn database() -> laravel::Result<()> {
         )
         .await?;
 
-        Invitation::first(&penningmeester, "db:seed").await?;
         for (name, role, grant) in [
             ("Bo Bestuur", "bestuur", Some(Grant::Bestuur)),
             (
@@ -40,7 +40,9 @@ pub async fn database() -> laravel::Result<()> {
             ("Ari Aspirant", "aspirant", Some(Grant::AspirantPenningmeester)),
             ("Lou Lid", "lid", None),
         ] {
-            Invitation::send(&penningmeester, &person(name, role), grant).await?;
+            let Person { name, email } = person(name, role);
+            let user = User::register(id, &name, &email).await?;
+            Invitation::from_console(&user, grant.map_or(Offer::Member, Offer::Role), "db:seed").await?;
         }
 
         // A bestuurslid with an address long enough to wrap on a phone; nobody signs in as her.
@@ -50,7 +52,7 @@ pub async fn database() -> laravel::Result<()> {
             "mees.van.der.langeadressen@studievereniging-proef.example.test",
         )
         .await?;
-        Role::grant(&penningmeester, long.id, Grant::Bestuur).await?;
+        Invitation::from_console(&long, Offer::Role(Grant::Bestuur), "db:seed").await?;
 
         Ok(())
     })
