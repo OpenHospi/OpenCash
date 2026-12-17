@@ -17,6 +17,7 @@ use crate::models::{
     AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Document, DocumentId, JournalEntry,
     JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId, User, VerenigingId,
 };
+use crate::rules::BtwTariefKind;
 
 super::super::id! {
     /// Identifies a bank line.
@@ -62,7 +63,8 @@ pub struct LineDetails {
     pub code: Option<String>,
 }
 
-/// How the penningmeester books a bank line: the account against the bank, with its kostenplaats.
+/// How the penningmeester books a bank line: the account against the bank, with its kostenplaats,
+/// and the btw tariff the amount includes when the vereniging is btw-plichtig.
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Processing {
@@ -72,6 +74,14 @@ pub struct Processing {
     pub subkostenplaats: Option<SubkostenplaatsId>,
     #[validate(required.message("required"), max_length(500).message("descriptionLength"))]
     pub description: String,
+    /// The tariff the line's amount includes.
+    pub btw: Option<BtwTariefKind>,
+    /// The btw the invoice states, when it is typed over the tariff's amount.
+    #[validate(min_value(0).message("btwAmount"))]
+    pub btw_cents: Option<i64>,
+    /// Why a typed btw amount differs from the tariff by more than a cent; kept with the entry.
+    #[validate(max_length(500).message("descriptionLength"))]
+    pub reason: Option<String>,
     /// A document still to link, which the entry gets.
     pub document: Option<DocumentId>,
 }
@@ -225,15 +235,16 @@ impl BankLine {
     }
 
     /// Books a waiting line of `actor`'s vereniging as one entry on its date: the bank's ledger
-    /// account against `form.account`, and links the line and `form.document` to it.
+    /// account against `form.account`, and links the line and `form.document` to it. With a btw
+    /// tariff the line books as Geld uit or Geld in, which splits off the btw.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` for a line of another
     /// vereniging, [`BankError::Processed`] for a line that has its entry, the validation errors of
-    /// the booking form on `lines.0.*` and `date`, and the errors of [`Document::link`].
+    /// the booking form on `lines.0.*`, `reason` and `date`, and the errors of [`Document::link`].
     // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): an imported line is booked only when the
-    // penningmeester processes it, as a balanced memoriaal of the booking forms.
+    // penningmeester processes it, through the checks of the booking forms.
     pub async fn process(
         actor: &User,
         source: &str,
@@ -255,45 +266,76 @@ impl BankLine {
             .first_or_fail()
             .await?;
         let amount = Cents::new(line.cents).map_err(PostingError::from)?.magnitude().get();
-        // Money in is a debit on the bank's ledger account.
-        let (debit, credit) = if line.cents > 0 {
-            (Some(amount), None)
-        } else {
-            (None, Some(amount))
-        };
-        let booking = Booking {
-            kind: BookingKind::Memoriaal,
-            date: line.booked_on,
-            description: form.description,
-            from: None,
-            to: None,
-            cents: None,
-            lines: vec![
-                BookingLine {
+        let booking = if form.btw.is_some() || form.btw_cents.is_some() {
+            // NOTE: Wet OB 1968 art. 15 (voorbelasting) and art. 9 (the tariffs): Geld uit and Geld
+            // in split the amount incl. btw by tariff, so a bank line takes the same split.
+            Booking {
+                kind: if line.cents > 0 {
+                    BookingKind::In
+                } else {
+                    BookingKind::Uit
+                },
+                date: line.booked_on,
+                description: form.description,
+                from: Some(bank.account_id),
+                to: None,
+                cents: None,
+                lines: vec![BookingLine {
                     account: form.account,
                     kostenplaats: form.kostenplaats,
                     subkostenplaats: form.subkostenplaats,
-                    cents: None,
-                    debit: credit,
-                    credit: debit,
-                    btw: None,
-                    btw_cents: None,
-                },
-                BookingLine {
-                    account: bank.account_id,
-                    kostenplaats: None,
-                    subkostenplaats: None,
-                    cents: None,
-                    debit,
-                    credit,
-                    btw: None,
-                    btw_cents: None,
-                },
-            ],
-            concept: None,
-            reason: None,
-            document: None,
-            files: None,
+                    cents: Some(amount),
+                    debit: None,
+                    credit: None,
+                    btw: form.btw,
+                    btw_cents: form.btw_cents,
+                }],
+                concept: None,
+                reason: form.reason,
+                document: None,
+                files: None,
+            }
+        } else {
+            // Money in is a debit on the bank's ledger account.
+            let (debit, credit) = if line.cents > 0 {
+                (Some(amount), None)
+            } else {
+                (None, Some(amount))
+            };
+            Booking {
+                kind: BookingKind::Memoriaal,
+                date: line.booked_on,
+                description: form.description,
+                from: None,
+                to: None,
+                cents: None,
+                lines: vec![
+                    BookingLine {
+                        account: form.account,
+                        kostenplaats: form.kostenplaats,
+                        subkostenplaats: form.subkostenplaats,
+                        cents: None,
+                        debit: credit,
+                        credit: debit,
+                        btw: None,
+                        btw_cents: None,
+                    },
+                    BookingLine {
+                        account: bank.account_id,
+                        kostenplaats: None,
+                        subkostenplaats: None,
+                        cents: None,
+                        debit,
+                        credit,
+                        btw: None,
+                        btw_cents: None,
+                    },
+                ],
+                concept: None,
+                reason: None,
+                document: None,
+                files: None,
+            }
         };
         let posted = JournalEntry::post(actor, source, booking.entry(vereniging).await?).await?;
         update!(line {

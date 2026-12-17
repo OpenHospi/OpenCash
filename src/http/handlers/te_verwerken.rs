@@ -10,13 +10,16 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries};
 use crate::models::{
-    Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, LedgerPolicy, User, VerenigingId, today,
+    Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, BtwStatus, LedgerPolicy, User,
+    VerenigingId, today,
 };
+use crate::rules::{BtwTarief, BtwTariefKind};
 
 /// The RGS code of Nog te verwerken, Tussenrekening vraagposten.
 // NOTE: RGS 3.9: BVorTusTovTvp (1106020) holds the items that cannot be placed yet.
@@ -84,8 +87,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     ))
 }
 
-/// Describes each waiting line for the screen: its bank account, date, counterparty, texts, amount
-/// and proposed booking.
+/// Describes each waiting line for the screen: its bank account, date, counterparty, texts, amount,
+/// proposed booking, and the percent of each btw tariff on its date while the vereniging is
+/// btw-plichtig then.
 ///
 /// # Errors
 ///
@@ -96,8 +100,20 @@ pub async fn lines(
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
     let proposals = BankLine::proposals(vereniging).await?;
+    let mut plichtig: HashMap<Date, bool> = HashMap::new();
     let mut lines = Vec::with_capacity(waiting.len());
     for line in waiting {
+        let day = line.booked_on;
+        let btw = if let Some(&known) = plichtig.get(&day) {
+            known
+        } else {
+            let known = BtwStatus::plichtig_on(vereniging, day).await?;
+            plichtig.insert(day, known);
+            known
+        };
+        let percent = |kind| BtwTarief::on(kind, day).map(|tarief| tarief.percent);
+        let tarieven =
+            btw.then(|| json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }));
         let details = line.decrypt_details().await?;
         let proposal = line.counterparty_index.as_ref().and_then(|index| proposals.get(index));
         lines.push(json!({
@@ -110,6 +126,7 @@ pub async fn lines(
             "code": details.code,
             "cents": line.cents,
             "proposal": proposal,
+            "tarieven": tarieven,
         }));
     }
 
