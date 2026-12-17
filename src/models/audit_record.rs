@@ -72,6 +72,10 @@ pub enum AuditAction {
     JournalEntryCorrected,
     /// An invitation e-mail was sent; the subject is the invitation.
     InvitationSent,
+    /// A document was uploaded; the subject is the document.
+    DocumentUploaded,
+    /// A document was linked to a posted entry; the subject is the document.
+    DocumentLinked,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.

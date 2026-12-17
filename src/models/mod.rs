@@ -8,6 +8,7 @@ pub mod beginbalans;
 mod boekjaar;
 mod booking;
 mod concept;
+mod document;
 mod fiscal_status;
 mod invitation;
 mod journal_entry;
@@ -27,6 +28,7 @@ pub use boekjaar::{
 };
 pub use booking::{Booking, BookingKind, BookingLine, Draft, DraftLine};
 pub use concept::{Concept, ConceptId};
+pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, SendInvitation};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
