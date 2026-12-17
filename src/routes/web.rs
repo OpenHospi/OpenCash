@@ -41,6 +41,7 @@ pub fn routes(route: &mut Router) {
         route
             .post("/account/passkeys", account_passkeys::store)
             .middleware(throttle_sign_in);
+        route.put("/account/passkeys/{passkey}", account_passkeys::update);
         route
             .delete("/account/passkeys/{passkey}", account_passkeys::destroy)
             .middleware(throttle_sign_in);
