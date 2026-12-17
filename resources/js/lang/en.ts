@@ -1085,6 +1085,8 @@ const en: Messages = {
         current: 'This year',
         kind: 'Kind',
         entry: 'Entry',
+        noPrevious: 'OpenCash holds no figures of the financial year before.',
+        beginbalans: 'Opening balance',
         resultaatbestemming: 'Appropriation of the result',
         belowFloor: (reserve: string, floor: string) =>
             `The general reserve (${reserve}) is below its floor of ${floor}.`,

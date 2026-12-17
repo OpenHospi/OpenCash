@@ -1069,6 +1069,8 @@ const nl = {
         current: 'Dit jaar',
         kind: 'Soort',
         entry: 'Boeking',
+        noPrevious: 'OpenCash heeft geen cijfers van het boekjaar ervoor.',
+        beginbalans: 'Beginbalans',
         resultaatbestemming: 'Resultaatbestemming',
         belowFloor: (reserve: string, floor: string) =>
             `De algemene reserve (${reserve}) ligt onder de ondergrens van ${floor}.`,

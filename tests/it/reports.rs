@@ -9,9 +9,9 @@ use std::collections::BTreeMap;
 
 use app::models::report;
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BtwPlicht, BtwStatus, Grant, JournalEntry,
-    Kostenplaats, KostenplaatsId, Kostenplaatsgroep, Length, NewEntry, NewLine, Subkostenplaats, SubkostenplaatsId,
-    User, VerenigingId,
+    Account, AccountChange, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BtwPlicht, BtwStatus, Grant,
+    JournalEntry, Kostenplaats, KostenplaatsId, Kostenplaatsgroep, Length, NewEntry, NewLine, Subkostenplaats,
+    SubkostenplaatsId, User, VerenigingId,
 };
 use laravel::db;
 use laravel::testing::TestResponse;
@@ -325,7 +325,7 @@ async fn the_staat_van_baten_en_lasten_and_the_grootboek_show_each_side_positive
     );
     assert_eq!(
         prop(&staat, "totals"),
-        json!({ "baten": 50_000, "lasten": 21_000, "result": 29_000 })
+        json!({ "baten": 50_000, "lasten": 21_000, "result": 29_000, "previous": null })
     );
 
     let grootboek = get(&app, &format!("/rapporten/grootboek?boekjaar={}", books.first), a, &pen).await;
@@ -586,7 +586,7 @@ async fn a_report_exports_the_figures_it_shows_as_csv_excel_and_pdf(app: Applica
         &pen,
     )
     .await;
-    assert!(staat.text().ends_with("Resultaat,,290.00\n"), "{}", staat.text());
+    assert!(staat.text().ends_with("Resultaat,,290.00,\n"), "{}", staat.text());
 
     let xlsx = get(
         &app,
@@ -901,7 +901,10 @@ async fn the_balans_balances_and_its_result_is_the_change_in_equity(app: Applica
         [group("Eigen vermogen", &[("0500", 100_000), ("", 29_000)])]
     );
     assert_eq!(passiva[0]["lines"][1]["name"], "Resultaat boekjaar");
-    assert_eq!(prop(&first, "totals"), json!({ "activa": 129_000, "passiva": 129_000 }));
+    assert_eq!(
+        prop(&first, "totals"),
+        json!({ "activa": 129_000, "passiva": 129_000, "previous": null })
+    );
 
     let second = get(&app, &format!("/rapporten/balans?boekjaar={}", books.second), a, &pen).await;
     assert_eq!(
@@ -910,7 +913,7 @@ async fn the_balans_balances_and_its_result_is_the_change_in_equity(app: Applica
     );
     assert_eq!(
         prop(&second, "totals"),
-        json!({ "activa": 149_000, "passiva": 149_000 })
+        json!({ "activa": 149_000, "passiva": 149_000, "previous": { "activa": 129_000, "passiva": 129_000 } })
     );
     // The equity grew by the result of the second boekjaar, 200,00 contributie.
     let staat = get(
@@ -933,19 +936,19 @@ async fn the_balans_balances_and_its_result_is_the_change_in_equity(app: Applica
     csv.assert_ok().assert_download("Balans 2026-2027.csv");
     assert_eq!(
         csv.text(),
-        "Rekening,Bedrag\n\
-         Activa,\n\
-         Materiële vaste activa,\n\
-         0100 Inventaris,600.00\n\
-         0110 Afschrijving inventaris,-60.00\n\
-         Liquide middelen,\n\
-         1100 Bank,750.00\n\
-         Totaal activa,1290.00\n\
-         Passiva,\n\
-         Eigen vermogen,\n\
-         0500 Algemene reserve,1000.00\n\
-         Resultaat boekjaar,290.00\n\
-         Totaal passiva,1290.00\n"
+        "Rekening,Bedrag,Vorig jaar\n\
+         Activa,,\n\
+         Materiële vaste activa,,\n\
+         0100 Inventaris,600.00,\n\
+         0110 Afschrijving inventaris,-60.00,\n\
+         Liquide middelen,,\n\
+         1100 Bank,750.00,\n\
+         Totaal activa,1290.00,\n\
+         Passiva,,\n\
+         Eigen vermogen,,\n\
+         0500 Algemene reserve,1000.00,\n\
+         Resultaat boekjaar,290.00,\n\
+         Totaal passiva,1290.00,\n"
     );
     for format in ["xlsx", "pdf"] {
         get(
@@ -985,7 +988,11 @@ async fn an_overdrawn_bank_account_shows_as_a_schuld(app: Application) -> larave
     let balans = get(&app, &format!("/rapporten/balans?boekjaar={}", books.second), a, &pen).await;
     assert_eq!(
         grouped(&prop(&balans, "activa")),
-        [group("Materiële vaste activa", &[("0100", 60_000), ("0110", -6_000)])]
+        [
+            group("Materiële vaste activa", &[("0100", 60_000), ("0110", -6_000)]),
+            // Nothing in the bank now; last year's figure stays beside it.
+            group("Liquide middelen", &[("1100", 0)]),
+        ]
     );
     assert_eq!(
         grouped(&prop(&balans, "passiva")),
@@ -994,7 +1001,10 @@ async fn an_overdrawn_bank_account_shows_as_a_schuld(app: Application) -> larave
             group("Kortlopende schulden", &[("1100", 5_000)]),
         ]
     );
-    assert_eq!(prop(&balans, "totals"), json!({ "activa": 54_000, "passiva": 54_000 }));
+    assert_eq!(
+        prop(&balans, "totals"),
+        json!({ "activa": 54_000, "passiva": 54_000, "previous": { "activa": 129_000, "passiva": 129_000 } })
+    );
     // The saldibalans keeps the account's own kind.
     let saldibalans = get(
         &app,
@@ -1044,7 +1054,7 @@ async fn a_bestemmingsreserve_shows_as_resultaatbestemming_under_the_result(app:
     .await;
     assert_eq!(
         prop(&staat, "totals"),
-        json!({ "baten": 50_000, "lasten": 21_000, "result": 29_000 })
+        json!({ "baten": 50_000, "lasten": 21_000, "result": 29_000, "previous": null })
     );
     assert_eq!(pairs(&prop(&staat, "bestemming"), "cents"), owned(&[("0510", 20_000)]));
     let lasten: Vec<String> = prop(&staat, "lasten")
@@ -1066,7 +1076,7 @@ async fn a_bestemmingsreserve_shows_as_resultaatbestemming_under_the_result(app:
     );
     assert_eq!(
         prop(&balans, "totals"),
-        json!({ "activa": 129_000, "passiva": 129_000 })
+        json!({ "activa": 129_000, "passiva": 129_000, "previous": null })
     );
 
     Ok(())
@@ -1311,6 +1321,182 @@ async fn the_export_page_names_the_columns_of_every_report(app: Application) -> 
             assert!(row.contains(&header), "{locale} {path}: {header:?} is not in {row:?}");
         }
     }
+/// The lines of the groups of a side as (number, this year, the prior year).
+fn compared(groups: &Value) -> Vec<(String, i64, Option<i64>)> {
+    groups
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|group| group["lines"].as_array().cloned().unwrap_or_default())
+        .map(|line| {
+            (
+                line["number"].as_str().unwrap_or_default().to_owned(),
+                line["cents"].as_i64().unwrap_or_default(),
+                line["previous"].as_i64(),
+            )
+        })
+        .collect()
+}
+
+fn row(number: &str, cents: i64, previous: Option<i64>) -> (String, i64, Option<i64>) {
+    (number.to_owned(), cents, previous)
+}
+
+// NOTE: BW 2:363 lid 5: "Zoveel mogelijk wordt bij iedere post van de jaarrekening het bedrag van
+// het voorafgaande boekjaar vermeld" (#88). The first boekjaar of the books has no beginbalans, so
+// its column stays empty.
+#[laravel::test]
+async fn the_balans_and_the_staat_show_the_prior_boekjaar_per_line(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+
+    let first = get(&app, &format!("/rapporten/balans?boekjaar={}", books.first), a, &pen).await;
+    assert_eq!(prop(&first, "prior"), Value::Null);
+    assert_eq!(prop(&first, "totals")["previous"], Value::Null);
+    assert!(compared(&prop(&first, "activa")).iter().all(|line| line.2.is_none()));
+
+    let balans = get(&app, &format!("/rapporten/balans?boekjaar={}", books.second), a, &pen).await;
+    assert_eq!(prop(&balans, "prior"), json!({ "label": "2026-2027" }));
+    assert_eq!(
+        compared(&prop(&balans, "activa")),
+        [
+            row("0100", 60_000, Some(60_000)),
+            row("0110", -6_000, Some(-6_000)),
+            row("1100", 95_000, Some(75_000)),
+        ]
+    );
+    // The result of 2026-2027 sat apart last year and on 0590 now.
+    assert_eq!(
+        compared(&prop(&balans, "passiva")),
+        [row("0500", 100_000, Some(100_000)), row("0590", 49_000, Some(29_000))]
+    );
+    assert_eq!(
+        prop(&balans, "totals")["previous"],
+        json!({ "activa": 129_000, "passiva": 129_000 })
+    );
+
+    let staat = get(
+        &app,
+        &format!("/rapporten/staat-van-baten-en-lasten?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(compared(&prop(&staat, "baten")), [row("8000", 20_000, Some(50_000))]);
+    // An account without lines this year still shows last year's figure.
+    assert_eq!(
+        compared(&prop(&staat, "lasten")),
+        [row("4010", 0, Some(15_000)), row("4300", 0, Some(6_000))]
+    );
+    assert_eq!(
+        prop(&staat, "totals")["previous"],
+        json!({ "baten": 50_000, "lasten": 21_000, "result": 29_000 })
+    );
+
+    let csv = get(
+        &app,
+        &format!(
+            "/rapporten/staat-van-baten-en-lasten?boekjaar={}&formaat=csv",
+            books.second
+        ),
+        a,
+        &pen,
+    )
+    .await
+    .text();
+    assert!(csv.starts_with("Rekening,Soort,Bedrag,Vorig jaar\n"), "{csv}");
+    assert!(csv.contains("4300 Drukwerk,Lasten,0.00,60.00\n"), "{csv}");
+    assert!(csv.ends_with("Resultaat,,200.00,290.00\n"), "{csv}");
+
+    Ok(())
+}
+
+// NOTE: #88: the prior-year figure follows the account, so an account that moved to another RGS
+// code compares under its code of today; a first boekjaar compares with its beginbalans.
+#[laravel::test]
+async fn the_prior_year_follows_an_account_to_its_new_rgs_code(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    a.scope(async || {
+        let mut drukwerk = Account::query()
+            .filter(Account::number.eq("4300"))
+            .first_or_fail()
+            .await?;
+        let change = AccountChange {
+            rgs_code: laravel::validation::Sometimes::Present("WAfsAivOek".to_owned()),
+            ..AccountChange::default()
+        };
+        Account::change(&pen, &mut drukwerk, change).await
+    })
+    .await?;
+
+    let staat = get(
+        &app,
+        &format!("/rapporten/staat-van-baten-en-lasten?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    let lasten = prop(&staat, "lasten");
+    assert_eq!(
+        (&lasten[0]["heading"], &lasten[1]["heading"]),
+        (&json!("Afschrijvingen"), &json!("Bedrijfskosten"))
+    );
+    assert_eq!(
+        compared(&lasten),
+        [row("4300", 0, Some(6_000)), row("4010", 0, Some(15_000))]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_first_boekjaar_compares_its_balans_with_its_beginbalans(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let first = a
+        .scope(async || {
+            let first = Boekjaar::query().first_or_fail().await?.id;
+            let lines = vec![
+                line("1100", Side::Debit, 80_000, None, None).await?,
+                line("0500", Side::Credit, 80_000, None, None).await?,
+            ];
+            JournalEntry::post(
+                &pen,
+                SOURCE,
+                NewEntry::new(date(2026, 9, 1), "Beginbalans".to_owned(), lines)?.opening(),
+            )
+            .await?;
+            post(
+                &pen,
+                date(2026, 10, 1),
+                "Contributie",
+                vec![
+                    line("1100", Side::Debit, 10_000, None, None).await?,
+                    line("8000", Side::Credit, 10_000, None, None).await?,
+                ],
+            )
+            .await?;
+            Ok(first)
+        })
+        .await?;
+
+    let balans = get(&app, &format!("/rapporten/balans?boekjaar={first}"), a, &pen).await;
+    assert_eq!(prop(&balans, "prior"), json!({ "beginbalans": true }));
+    assert_eq!(compared(&prop(&balans, "activa")), [row("1100", 90_000, Some(80_000))]);
+    assert_eq!(
+        compared(&prop(&balans, "passiva")),
+        [row("0500", 80_000, Some(80_000)), row("", 10_000, Some(0))]
+    );
+    // The staat has no source for the year before OpenCash: its column stays empty.
+    let staat = get(
+        &app,
+        &format!("/rapporten/staat-van-baten-en-lasten?boekjaar={first}"),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(prop(&staat, "prior"), Value::Null);
+    assert_eq!(compared(&prop(&staat, "baten")), [row("8000", 10_000, None)]);
 
     Ok(())
 }

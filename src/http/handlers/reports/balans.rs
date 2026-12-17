@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use super::export::{Cell, Table};
-use super::{Group, Line, ReportQuery, bestuurders, groups, total};
+use super::{Group, Line, Prior, ReportQuery, bestuurders, groups, prior_boekjaar, total};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report;
@@ -31,16 +31,38 @@ pub async fn show(
     let saldi = report::saldi(boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?.saldo;
     let carrier = report::result_account(user.vereniging_id).await?;
+    // NOTE: #88: a first boekjaar compares with its beginbalans, the balans the vereniging ended
+    // the boekjaar before OpenCash with.
+    let (prior, previous, previous_result) = match prior_boekjaar(&boekjaren) {
+        Some(boekjaar) => (
+            Some(Prior::Boekjaar(boekjaar)),
+            Some(report::saldi(boekjaar).await?),
+            report::result(boekjaar).await?.saldo,
+        ),
+        None => {
+            let beginbalans = report::beginbalans(boekjaren.shown()).await?;
+            let prior = (!beginbalans.is_empty()).then_some(Prior::Beginbalans);
+            (prior, prior.is_some().then_some(beginbalans), 0)
+        }
+    };
     let locale = Locale::of(&request);
-    let activa = groups(&saldi, &report::BALANS_CATEGORIES, locale, &[AccountKind::Bezitting]);
+    let activa = groups(
+        &saldi,
+        previous.as_deref(),
+        &report::BALANS_CATEGORIES,
+        locale,
+        &[AccountKind::Bezitting],
+    );
     let mut passiva = groups(
         &saldi,
+        previous.as_deref(),
         &report::BALANS_CATEGORIES,
         locale,
         &[AccountKind::EigenVermogen, AccountKind::Schuld],
     );
-    if result != 0 {
-        add_result(&mut passiva, carrier, result, locale)?;
+    if result != 0 || previous_result != 0 {
+        let previous_result = previous.is_some().then_some(previous_result);
+        add_result(&mut passiva, carrier, result, previous_result, locale)?;
     }
     // NOTE: docs/ARCHITECTURE.md 4.8: the floor of the buffer is a setting on the algemene reserve
     // (RGS BEivOvrAlr) that warns and never blocks.
@@ -53,27 +75,45 @@ pub async fn show(
         .await?
         .map(|floor| json!({ "cents": floor, "reserve": reserve, "below": reserve < floor }));
     if let Some(format) = query.formaat {
-        let mut table = Table::new(locale, "balans", boekjaren.shown().label())?.columns(&["account", "amount"])?;
+        let mut table =
+            Table::new(locale, "balans", boekjaren.shown().label())?.columns(&["account", "amount", "previous"])?;
+        let previous_cell = |cents: Option<i64>| cents.map_or(Cell::Empty, Cell::Cents);
         for (key, side) in [("activa", &activa), ("passiva", &passiva)] {
-            table.rows.push(vec![Cell::Text(table.text(key)?), Cell::Empty]);
+            table
+                .rows
+                .push(vec![Cell::Text(table.text(key)?), Cell::Empty, Cell::Empty]);
             for group in side.iter() {
-                table.rows.push(vec![Cell::Text(group.heading.clone()), Cell::Empty]);
+                table
+                    .rows
+                    .push(vec![Cell::Text(group.heading.clone()), Cell::Empty, Cell::Empty]);
                 for line in &group.lines {
                     let name = if line.number.is_empty() {
                         line.name.clone()
                     } else {
                         format!("{} {}", line.number, line.name)
                     };
-                    table.rows.push(vec![Cell::Text(name), Cell::Cents(line.cents)]);
+                    table.rows.push(vec![
+                        Cell::Text(name),
+                        Cell::Cents(line.cents),
+                        previous_cell(line.previous),
+                    ]);
                 }
             }
             let label = format!("{} {}", table.text("total")?, table.text(key)?.to_lowercase());
-            table.rows.push(vec![Cell::Text(label), Cell::Cents(total(side))]);
+            let (cents, previous) = total(side);
+            table
+                .rows
+                .push(vec![Cell::Text(label), Cell::Cents(cents), previous_cell(previous)]);
         }
         table.signers = bestuurders(user.vereniging_id).await?;
         return Ok(table.download(format)?.into_response());
     }
-    let totals = json!({ "activa": total(&activa), "passiva": total(&passiva) });
+    let ((activa_total, activa_previous), (passiva_total, passiva_previous)) = (total(&activa), total(&passiva));
+    let totals = json!({
+        "activa": activa_total,
+        "passiva": passiva_total,
+        "previous": previous.is_some().then(|| json!({ "activa": activa_previous, "passiva": passiva_previous })),
+    });
 
     Ok(inertia::render(
         "Rapporten/Balans",
@@ -83,18 +123,21 @@ pub async fn show(
             activa,
             passiva,
             totals,
+            prior => Prior::props(prior.as_ref()),
             floor,
         },
     )
     .into_response())
 }
 
-/// Adds the result of the boekjaar to the line of the account of the result, or as a line of its
-/// own under the eigen vermogen when that account has no saldo yet.
+/// Adds the result of the boekjaar, and of the prior year when given, to the line of the account
+/// of the result, or as a line of its own under the eigen vermogen when that account has no saldo
+/// in either year.
 fn add_result(
     passiva: &mut Vec<Group>,
     carrier: Option<crate::models::AccountId>,
     result: i64,
+    previous: Option<i64>,
     locale: Locale,
 ) -> laravel::Result<()> {
     if let Some(line) = passiva
@@ -103,6 +146,9 @@ fn add_result(
         .find(|line| line.id.is_some() && line.id == carrier)
     {
         line.cents += result;
+        if let Some(previous) = previous {
+            *line.previous.get_or_insert(0) += previous;
+        }
         return Ok(());
     }
     let label = Table::new(locale, "balans", String::new())?.text("resultBoekjaar")?;
@@ -111,6 +157,7 @@ fn add_result(
         number: String::new(),
         name: label,
         cents: result,
+        previous,
     };
     let place = report::category(&report::BALANS_CATEGORIES, "BEiv");
     match passiva
