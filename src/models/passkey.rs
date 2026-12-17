@@ -9,16 +9,23 @@ use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use laravel::container::singleton;
 use laravel::db;
 use laravel::errors::Status;
+use laravel::mail::{self, Mailable};
 use laravel::model::{model, update};
 use laravel::prelude::*;
+use laravel::queue::{Queueable, job};
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use webauthn_rs::prelude::{
-    COSEAlgorithm, CreationChallengeResponse, DiscoverableAuthentication, Passkey as Credential, PasskeyRegistration,
-    PublicKeyCredential, RegisterPublicKeyCredential, RequestChallengeResponse, Url, Uuid, Webauthn, WebauthnBuilder,
+    AuthenticationResult, COSEAlgorithm, CreationChallengeResponse, Credential as WebauthnCredential, CredentialID,
+    DiscoverableAuthentication, Passkey as Credential, PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential,
+    RegisterPublicKeyCredential, RequestChallengeResponse, Url, Uuid, Webauthn, WebauthnBuilder,
 };
 use webauthn_rs_proto::ResidentKeyRequirement;
 
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, User, UserId, VerenigingId};
+use crate::http::handlers::language::Locale;
+use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User, UserId, Vereniging, VerenigingId};
 
 /// How many recovery codes a user gets with the first passkey.
 // NOTE: proposal on #57 (10 codes, 120 bits each); ASVS 5.0 6.5.2 lets a secret of 112 bits or
@@ -39,6 +46,10 @@ pub enum PasskeyError {
     /// `APP_URL` is no origin a passkey can be bound to.
     #[error("APP_URL is no WebAuthn origin")]
     Origin,
+    /// The user's only passkey cannot be removed: without it the user cannot sign in.
+    #[error("the last passkey stays")]
+    #[status(422)]
+    Last,
     /// The session guard asked for a password, which no OpenCash user has.
     #[error("OpenCash users have no password")]
     NoPassword,
@@ -54,6 +65,9 @@ pub struct Passkey {
     /// The SHA-256 of the credential id.
     pub credential: Vec<u8>,
     pub passkey: Vec<u8>,
+    #[default]
+    pub created_at: Timestamp,
+    pub used_at: Option<Timestamp>,
 }
 
 /// Builds the relying party of `APP_URL`: its host is the RP ID and its origin the only one allowed.
@@ -81,21 +95,8 @@ impl Passkey {
         user: &User,
     ) -> laravel::Result<(CreationChallengeResponse, PasskeyRegistration)> {
         Self::refuse_a_second(user).await?;
-        let person = user.person().await?;
-        let (mut options, state) = webauthn
-            .start_passkey_registration(handle(user.vereniging_id, user.id), &person.email, &person.name, None)
-            .map_err(|_| PasskeyError::Refused)?;
-        let selection = options.public_key.authenticator_selection.get_or_insert_default();
-        selection.resident_key = Some(ResidentKeyRequirement::Required);
-        selection.require_resident_key = true;
-        // NOTE: #80 orders ES384 before ES256; webauthn-rs 0.6 offers no ML-DSA, and whether to keep
-        // RS256 (-257) is open on #80, so it goes last.
-        options
-            .public_key
-            .pub_key_cred_params
-            .sort_by_key(|param| param.alg == COSEAlgorithm::RS256 as i64);
 
-        Ok((options, state))
+        registration(webauthn, user, None).await
     }
 
     /// Stores a user's first passkey and returns the recovery codes, which are shown only once.
@@ -115,25 +116,9 @@ impl Passkey {
             .finish_passkey_registration(answer, state)
             .map_err(|_| PasskeyError::Refused)?;
         // The lock makes a second enrolment through the same link wait, and then refuses it.
-        User::query()
-            .filter(User::id.eq(user.id))
-            .lock_for_update()
-            .first_or_fail()
-            .await?;
+        lock(user).await?;
         Self::refuse_a_second(user).await?;
-
-        let id = db::query!("SELECT nextval('passkeys_id_seq')")
-            .scalar::<i64>()
-            .await?
-            .or_abort(500)?;
-        let passkey = encryption::encrypt(user.vereniging_id, &record(id), &serde_json::to_vec(&credential)?).await?;
-        let hash = credential_hash(credential.cred_id());
-        db::query!(
-            "INSERT INTO passkeys (id, user_id, credential, passkey) VALUES ({id}, {user.id}, {hash}, {passkey})"
-        )
-        .insert()
-        .await?;
-        AuditRecord::write(Some(user.id), AuditAction::PasskeyAdded, id, None).await?;
+        Self::store(user, &credential).await?;
 
         let random = SystemRandom::new();
         let mut codes = Vec::with_capacity(RECOVERY_CODES);
@@ -150,6 +135,147 @@ impl Passkey {
         AuditRecord::write(Some(user.id), AuditAction::RecoveryCodesIssued, user.id.into(), None).await?;
 
         Ok(codes)
+    }
+
+    /// Returns the passkeys of a signed-in user with their decrypted credentials, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, or the key service's when a credential cannot be decrypted.
+    pub async fn of(user: &User) -> laravel::Result<Vec<(Self, Credential)>> {
+        let rows = Self::query()
+            .filter(Self::user_id.eq(user.id))
+            .order_by(Self::id)
+            .get()
+            .await?;
+        let mut passkeys = Vec::with_capacity(rows.len());
+        for row in rows {
+            let opened = encryption::decrypt(user.vereniging_id, &record(row.id), &row.passkey).await?;
+            let credential = serde_json::from_slice(&opened)?;
+            passkeys.push((row, credential));
+        }
+
+        Ok(passkeys)
+    }
+
+    /// Starts adding another passkey for a signed-in user. The options list the user's passkeys, so
+    /// an authenticator that holds one already refuses (WebAuthn Level 3, 5.4, `excludeCredentials`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when no challenge can be made, and the database's error.
+    pub async fn start_adding(
+        webauthn: &Webauthn,
+        user: &User,
+        held: &[Credential],
+    ) -> laravel::Result<(CreationChallengeResponse, PasskeyRegistration)> {
+        let held = held.iter().map(|credential| credential.cred_id().clone()).collect();
+
+        registration(webauthn, user, Some(held)).await
+    }
+
+    /// Stores another passkey of a signed-in user and queues the notice of it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the answer does not verify or the credential is
+    /// already stored, and the database's error.
+    pub async fn add(
+        webauthn: &Webauthn,
+        user: &User,
+        answer: &RegisterPublicKeyCredential,
+        state: &PasskeyRegistration,
+    ) -> laravel::Result<i64> {
+        let credential = webauthn
+            .finish_passkey_registration(answer, state)
+            .map_err(|_| PasskeyError::Refused)?;
+        lock(user).await?;
+
+        let id = Self::store(user, &credential).await.map_err(|error| {
+            if db::is_unique_violation(&error) {
+                PasskeyError::Refused.into()
+            } else {
+                error
+            }
+        })?;
+        Self::notify(user, PasskeyChange::Added).await?;
+
+        Ok(id)
+    }
+
+    /// Removes a passkey of a signed-in user, never the last one, and queues the notice of it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Last`] for the user's only passkey, a `404` for a passkey that is
+    /// not the user's, and the database's error.
+    pub async fn remove(user: &User, id: i64) -> laravel::Result<()> {
+        // The lock keeps two removals at once from taking the last two passkeys.
+        lock(user).await?;
+        let held = Self::query().filter(Self::user_id.eq(user.id)).count().await?;
+        let removed = Self::query()
+            .filter(Self::user_id.eq(user.id))
+            .filter(Self::id.eq(id))
+            .first()
+            .await?
+            .or_abort(404)?;
+        if held < 2 {
+            return Err(PasskeyError::Last.into());
+        }
+        removed.delete().await?;
+        AuditRecord::write(Some(user.id), AuditAction::PasskeyRemoved, id, None).await?;
+
+        Self::notify(user, PasskeyChange::Removed).await
+    }
+
+    /// Queues the notice of a change, in the transaction that makes it.
+    async fn notify(user: &User, change: PasskeyChange) -> laravel::Result<()> {
+        PasskeyNotice {
+            vereniging: user.vereniging_id,
+            user: user.id,
+            change,
+        }
+        .dispatch()
+        .await
+        .map(drop)
+    }
+
+    /// Starts a fresh sign-in of a signed-in user with one of the passkeys the user holds, as a
+    /// change to the passkeys asks first (ASVS 5.0 7.5.1).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when no challenge can be made.
+    pub fn start_confirming(
+        webauthn: &Webauthn,
+        held: &[Credential],
+    ) -> Result<(RequestChallengeResponse, PasskeyAuthentication), PasskeyError> {
+        let (mut options, state) = webauthn
+            .start_passkey_authentication(held)
+            .map_err(|_| PasskeyError::Refused)?;
+        options.mediation = None;
+
+        Ok((options, state))
+    }
+
+    /// Checks the fresh sign-in of a signed-in user: a passkey of the user signed the challenge with
+    /// user verification and a counter that grew.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the answer does not verify or names no passkey of the
+    /// user, and the database's error.
+    pub async fn confirm(
+        webauthn: &Webauthn,
+        user: &User,
+        answer: &PublicKeyCredential,
+        state: &PasskeyAuthentication,
+    ) -> laravel::Result<()> {
+        let result = webauthn
+            .finish_passkey_authentication(answer, state)
+            .map_err(|_| PasskeyError::Refused)?;
+
+        Self::used(user.vereniging_id, user.id, &result).await
     }
 
     /// Starts a sign-in with a discoverable passkey: the authenticator names the account.
@@ -194,23 +320,18 @@ impl Passkey {
 
         vereniging
             .scope(async || {
-                let mut row = Self::query()
+                let row = Self::query()
                     .filter(Self::user_id.eq(user))
                     .filter(Self::credential.eq(credential_hash(credential_id)))
-                    .lock_for_update()
                     .first()
                     .await?
                     .ok_or(PasskeyError::Refused)?;
                 let opened = encryption::decrypt(vereniging, &record(row.id), &row.passkey).await?;
-                let mut credential: Credential = serde_json::from_slice(&opened)?;
+                let credential: Credential = serde_json::from_slice(&opened)?;
                 let result = webauthn
                     .finish_discoverable_authentication_v2(answer, state, &credential)
                     .map_err(|_| PasskeyError::Refused)?;
-                if credential.update_credential(&result) == Some(true) {
-                    let passkey =
-                        encryption::encrypt(vereniging, &record(row.id), &serde_json::to_vec(&credential)?).await?;
-                    update!(row { passkey }).await?;
-                }
+                Self::used(vereniging, user, &result).await?;
                 let user = User::find(user).await?.ok_or(PasskeyError::Refused)?;
                 AuditRecord::write(Some(user.id), AuditAction::SignedIn, user.id.into(), None).await?;
 
@@ -219,11 +340,212 @@ impl Passkey {
             .await
     }
 
+    /// Records a verified use of a passkey: its time, and the counter and backup state it reported.
+    ///
+    /// A counter that did not grow past the stored one is refused, checked under the row's lock so
+    /// two answers at once cannot both pass with one counter.
+    // NOTE: WebAuthn Level 3, 7.2 steps 21 and 22: a counter at or below the stored one may be a
+    // clone; the stored counter and flags follow each use.
+    async fn used(vereniging: VerenigingId, user: UserId, result: &AuthenticationResult) -> laravel::Result<()> {
+        let mut row = Self::query()
+            .filter(Self::user_id.eq(user))
+            .filter(Self::credential.eq(credential_hash(result.cred_id())))
+            .lock_for_update()
+            .first()
+            .await?
+            .ok_or(PasskeyError::Refused)?;
+        let opened = encryption::decrypt(vereniging, &record(row.id), &row.passkey).await?;
+        let mut credential: Credential = serde_json::from_slice(&opened)?;
+        let stored = WebauthnCredential::from(credential.clone()).counter;
+        if (result.counter() != 0 || stored != 0) && result.counter() <= stored {
+            return Err(PasskeyError::Refused.into());
+        }
+        let used_at = Some(laravel::now().timestamp());
+        if credential.update_credential(result) == Some(true) {
+            let passkey = encryption::encrypt(vereniging, &record(row.id), &serde_json::to_vec(&credential)?).await?;
+            update!(row { passkey, used_at }).await?;
+        } else {
+            update!(row { used_at }).await?;
+        }
+
+        Ok(())
+    }
+
+    /// Stores a verified credential of a user, encrypted, and records it in the audit log.
+    async fn store(user: &User, credential: &Credential) -> laravel::Result<i64> {
+        let id = db::query!("SELECT nextval('passkeys_id_seq')")
+            .scalar::<i64>()
+            .await?
+            .or_abort(500)?;
+        let passkey = encryption::encrypt(user.vereniging_id, &record(id), &serde_json::to_vec(credential)?).await?;
+        let hash = credential_hash(credential.cred_id());
+        db::query!(
+            "INSERT INTO passkeys (id, user_id, credential, passkey) VALUES ({id}, {user.id}, {hash}, {passkey})"
+        )
+        .insert()
+        .await?;
+        AuditRecord::write(Some(user.id), AuditAction::PasskeyAdded, id, None).await?;
+
+        Ok(id)
+    }
+
     async fn refuse_a_second(user: &User) -> laravel::Result<()> {
         let exists = Self::query().filter(Self::user_id.eq(user.id)).exists().await?;
 
         if exists { Err(PasskeyError::Used.into()) } else { Ok(()) }
     }
+}
+
+/// What changed in a user's passkeys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PasskeyChange {
+    Added,
+    Removed,
+}
+
+impl PasskeyChange {
+    fn strings(self) -> &'static str {
+        match self {
+            Self::Added => "passkey_added",
+            Self::Removed => "passkey_removed",
+        }
+    }
+}
+
+/// The e-mail that tells a user and the penningmeester that a passkey of the user was added or
+/// removed.
+#[derive(Debug, Mailable)]
+#[mail(subject = "{subject}", view = "mail.passkey-changed")]
+pub struct PasskeyChangedMail {
+    subject: String,
+    t: Value,
+    why: String,
+    locale: Locale,
+    change: &'static str,
+    name: String,
+    vereniging: String,
+}
+
+impl PasskeyChangedMail {
+    /// Writes the notice of `change` to the passkeys of `name` in `vereniging`, in `locale`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the strings of `locale` cannot be read.
+    pub fn new(locale: Locale, change: PasskeyChange, name: &str, vereniging: &str) -> laravel::Result<Self> {
+        let change = change.strings();
+        let (t, subject) = crate::mail::strings(locale, change)?;
+        let why = crate::mail::why(&t, change)?.replace(":vereniging", vereniging);
+        Ok(Self {
+            subject: subject.replace(":name", name),
+            t,
+            why,
+            locale,
+            change,
+            name: name.to_owned(),
+            vereniging: vereniging.to_owned(),
+        })
+    }
+}
+
+/// The job that sends [`PasskeyChangedMail`] to the user and the penningmeester.
+///
+/// It waits on the queue with ids only; the addresses are decrypted when it runs.
+// NOTE: ASVS 5.0 6.3.7: users are notified after a change to their authentication details; ARCHITECTURE
+// 4.4 adds the penningmeester.
+#[derive(Debug, Queueable)]
+pub struct PasskeyNotice {
+    pub vereniging: VerenigingId,
+    pub user: UserId,
+    pub change: PasskeyChange,
+}
+
+// NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
+// retry reads again and sends once more, and writes nothing.
+#[job(name = "passkey.notice", tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl PasskeyNotice {
+    async fn handle(self) -> laravel::Result<()> {
+        let vereniging = self.vereniging;
+        let (people, notice) = vereniging
+            .scope(async || {
+                let user = User::query()
+                    .filter(User::vereniging_id.eq(vereniging))
+                    .filter(User::id.eq(self.user))
+                    .first_or_fail()
+                    .await?;
+                let penningmeester = Role::query()
+                    .filter(Role::vereniging_id.eq(vereniging))
+                    .filter(Role::kind.eq(RoleKind::Penningmeester))
+                    .filter(Role::user_id.ne(user.id))
+                    .select_column(Role::user_id);
+                let others = User::query()
+                    .filter(User::vereniging_id.eq(vereniging))
+                    .filter(User::id.is_in(penningmeester))
+                    .get()
+                    .await?;
+                let person = user.person().await?;
+                let notice = PasskeyChangedMail::new(
+                    Locale::default(),
+                    self.change,
+                    &person.name,
+                    &Vereniging::find_or_fail(vereniging).await?.name,
+                )?;
+                let mut people = vec![person];
+                for other in &others {
+                    people.push(other.person().await?);
+                }
+
+                Ok((people, notice))
+            })
+            .await?;
+
+        mail::to(&people).send(notice).await.map(drop)
+    }
+}
+
+/// Tells whether a passkey is backed up, such as in a password manager that syncs it, as its
+/// authenticator last reported (WebAuthn Level 3, 6.1, the BS flag).
+pub fn backed_up(credential: &Credential) -> bool {
+    WebauthnCredential::from(credential.clone()).backup_state
+}
+
+/// Makes the creation options of a discoverable passkey with user verification, ES384 first.
+async fn registration(
+    webauthn: &Webauthn,
+    user: &User,
+    exclude: Option<Vec<CredentialID>>,
+) -> laravel::Result<(CreationChallengeResponse, PasskeyRegistration)> {
+    let person = user.person().await?;
+    let (mut options, state) = webauthn
+        .start_passkey_registration(
+            handle(user.vereniging_id, user.id),
+            &person.email,
+            &person.name,
+            exclude,
+        )
+        .map_err(|_| PasskeyError::Refused)?;
+    let selection = options.public_key.authenticator_selection.get_or_insert_default();
+    selection.resident_key = Some(ResidentKeyRequirement::Required);
+    selection.require_resident_key = true;
+    // NOTE: #80 orders ES384 before ES256; webauthn-rs 0.6 offers no ML-DSA, and whether to keep
+    // RS256 (-257) is open on #80, so it goes last.
+    options
+        .public_key
+        .pub_key_cred_params
+        .sort_by_key(|param| param.alg == COSEAlgorithm::RS256 as i64);
+
+    Ok((options, state))
+}
+
+/// Locks the user's row until the transaction ends, so changes to the user's passkeys run one at a time.
+async fn lock(user: &User) -> laravel::Result<()> {
+    User::query()
+        .filter(User::id.eq(user.id))
+        .lock_for_update()
+        .first_or_fail()
+        .await
+        .map(drop)
 }
 
 /// Returns the WebAuthn user handle of a user: the vereniging id and the user id, 8 bytes each.

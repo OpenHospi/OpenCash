@@ -7,9 +7,9 @@ use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    booking_rights, home, invitations, kostenplaatsen, language, passkey_sign_in, passkeys, penningmeester_proposals,
-    penningmeesters, recovery_codes, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer, users,
-    vereniging_sign_in, welcome,
+    account_passkeys, booking_rights, home, invitations, kostenplaatsen, language, passkey_sign_in, passkeys,
+    penningmeester_proposals, penningmeesters, recovery_codes, roles, sessions, sign_in, subkostenplaatsen,
+    subkostenplaatsen_layer, users, vereniging_sign_in, welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -34,6 +34,13 @@ pub fn routes(route: &mut Router) {
     route.middleware(Authenticate).group(|route| {
         route.get("/home", home::show);
         route.get("/recovery-codes", recovery_codes::show);
+        route.get("/account/passkeys", account_passkeys::index);
+        route
+            .post("/account/passkeys", account_passkeys::store)
+            .middleware(throttle_sign_in);
+        route
+            .delete("/account/passkeys/{passkey}", account_passkeys::destroy)
+            .middleware(throttle_sign_in);
         route.delete("/sign-in", sign_in::destroy);
         route.delete("/sessions", sessions::destroy);
         route.get("/settings/users", users::index);

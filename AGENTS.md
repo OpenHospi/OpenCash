@@ -107,7 +107,9 @@ Another bookkeeping package is prior art, never the oracle.
 - `src/models/`: models with their factories and policies.
 - `src/config/`: configuration structs.
 - `src/console/`: console commands and the schedule.
-- `src/events/` and `src/listeners/`: events and listeners.
+- `src/events/` and `src/listeners/`: events and listeners, as the
+  framework's `structure.md` places them; neither folder exists until the
+  first event does.
 - `database/migrations/`: migrations, compiled into the binary.
 - `resources/js/pages/`: Inertia React pages.
 - `tests/it/`: the Rust tests, one file per topic

@@ -24,5 +24,19 @@
         "valid": "Valid for :minutes minutes.",
         "ignore": "Did not ask for it? Ignore this e-mail.",
         "why": "You get this e-mail because someone signs up an association at OpenCash with this address."
+    },
+    "passkey_added": {
+        "subject": "Passkey added to the account of :name",
+        "title": "Passkey added",
+        "body": "A passkey was added to the account of :name at :vereniging.",
+        "unexpected": "Not expected? Contact the board right away.",
+        "why": "You get this e-mail because it is about your account or because you are the treasurer of :vereniging."
+    },
+    "passkey_removed": {
+        "subject": "Passkey removed from the account of :name",
+        "title": "Passkey removed",
+        "body": "A passkey was removed from the account of :name at :vereniging.",
+        "unexpected": "Not expected? Contact the board right away.",
+        "why": "You get this e-mail because it is about your account or because you are the treasurer of :vereniging."
     }
 }

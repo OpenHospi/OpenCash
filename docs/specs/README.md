@@ -18,13 +18,17 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `belastingdienst` | Belastingdienst guidance and ODB specifications |
 | `berlin-group-nextgenpsd2` | Berlin Group NextGenPSD2 XS2A Framework OpenAPI 1.3.16 |
 | `congressus-api` | Congressus API v30 OpenAPI document |
+| `congressus-kennisbank` | Congressus help articles `docs/ARCHITECTURE.md` cites (cache only) |
 | `eur-lex` | EU legal acts (Official Journal, Dutch) |
+| `fido-ctap` | FIDO Client to Authenticator Protocol 2.2 (cache only) |
+| `iban-registry` | SWIFT IBAN Registry (supplied by the owner, cache only) |
 | `kvk-api` | KVK API (Zoeken, Basisprofiel, Vestigingsprofiel) and its terms |
-| `laravel-rust-docs` | Laravel for Rust 0.3.0 documentation (crate `laravel-rust`) |
+| `laravel-rust-docs` | Laravel for Rust 0.4.0 documentation (crate `laravel-rust`) |
 | `mollie-api` | Mollie API OpenAPI document |
 | `mollie-docs` | Mollie documentation pages (Connect, webhooks, idempotency, rate limits) |
 | `ncsc-tls` | NCSC-NL TLS guidelines (cache only) |
 | `nist-pqc` | the NIST cryptography and digital identity standards (post-quantum, AES and GCM, SP 800-63-4) |
+| `openbao-docs` | OpenBao 2.7.3 documentation on seals and post-quantum |
 | `openid-connect-backchannel` | OpenID Connect Back-Channel Logout 1.0 |
 | `openid-connect-core` | OpenID Connect Core 1.0 |
 | `openid-connect-discovery` | OpenID Connect Discovery 1.0 |
@@ -34,6 +38,9 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `owasp-cheatsheets` | OWASP Cheat Sheet Series (the sheets OpenCash reads) |
 | `owasp-top10` | OWASP Top 10:2025 and API Security Top 10 2023 |
 | `web-standards` | W3C Web Authentication Level 3, XML 1.0 Fifth Edition, the IANA COSE registries |
+| `privacy-guidance` | AP DPIA list, WP248 rev.01, EDPB Guidelines 07/2020 (cache only) |
+| `processor-terms` | the processing terms of Hetzner, Sentry and Google (cache only) |
+| `case-law` | the two judgments `docs/ARCHITECTURE.md` cites (cache only) |
 | `rfc` | the IETF RFCs |
 | `rj` | Richtlijnen voor de Jaarverslaggeving (withheld) |
 | `sbr-nt` | Nederlandse Taxonomie and Referentie Grootboekschema (cache only) |
