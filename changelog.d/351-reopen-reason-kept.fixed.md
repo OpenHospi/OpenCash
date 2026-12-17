@@ -1,0 +1,1 @@
+- The reason a closed boekjaar was opened again is kept, encrypted, with who did it and when; the notice to the bestuur reads it from there.

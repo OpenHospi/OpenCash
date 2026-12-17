@@ -159,8 +159,14 @@ Rotation").
   unwrapped the keys just before the swap may fail once with a 500 on a row
   already moved; the next request reads it. A value that neither
   key opens stops the job and leaves the old key in place; nothing becomes
-  unreadable. Run it while no `boekjaar.reopened_notice` waits on the queue
-  for the vereniging, because that job carries ciphertext.
+  unreadable. No queued job carries ciphertext, so the queue may hold jobs
+  of the vereniging while it runs.
+
+The batches of posted entries and linked documents run as the database
+user `opencash_rekey` (`database/roles.sql`), the only one their triggers
+let rewrite ciphertext. Give it its own password on the server and set
+`DB_REKEY_URL` for the app, with `sslmode=verify-full`, before the first
+`keys:replace`.
 
 Both jobs run again safely after a failure, and both write their audit
 records with the job id as the source.

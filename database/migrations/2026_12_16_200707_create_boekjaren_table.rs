@@ -50,8 +50,10 @@ CREATE TRIGGER closed BEFORE UPDATE OR DELETE ON boekjaar_accounts
 
 ALTER TABLE boekjaren ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 ALTER TABLE boekjaar_accounts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+ALTER TABLE boekjaar_reopenings ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON boekjaren USING (vereniging_id = current_vereniging());
 CREATE POLICY vereniging ON boekjaar_accounts USING (vereniging_id = current_vereniging());
+CREATE POLICY vereniging ON boekjaar_reopenings USING (vereniging_id = current_vereniging());
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -131,6 +133,32 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .foreign(["rgs_version", "rgs_code", "rgs_bookable"])
                 .references("rgs_codes", ["version", "code", "bookable"]);
             table.check("boekjaar_accounts_rgs_bookable_check", db::raw!("rgs_bookable"));
+        })
+        .await?;
+    // Each time a closed boekjaar opens again, who did it and why; the reason is encrypted as record
+    // `boekjaar_reopenings/<id>/reason`.
+    tx.schema()
+        .create("boekjaar_reopenings", |table| {
+            table.id();
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.foreign_id("boekjaar_id");
+            table.foreign_id("reopened_by");
+            table.timestamp_tz("reopened_at").use_current();
+            table.binary("reason");
+            table.unique(["vereniging_id", "id"]);
+            table
+                .foreign(["vereniging_id", "boekjaar_id"])
+                .references("boekjaren", ["vereniging_id", "id"]);
+            table
+                .foreign(["vereniging_id", "reopened_by"])
+                .references("users", ["vereniging_id", "id"]);
+            table.check(
+                "boekjaar_reopenings_reason_check",
+                db::raw!("length(reason) > 29 AND get_byte(reason, 0) = 1"),
+            );
         })
         .await?;
     tx.query(RULES).unprepared().await?;

@@ -3,7 +3,7 @@
 
 # Geheimhoudingsverklaring OpenCash-team
 
-> **Eerste concept, 15 december 2026. Geen jurist heeft deze tekst nagekeken.**
+> **Concept, nog niet vastgesteld.** Versie van 17 december 2026. Geen jurist heeft deze tekst nagekeken.
 
 Iedereen die voor OpenCash bij gegevens van verenigingen of gebruikers kan, tekent deze verklaring voordat die persoon toegang krijgt (AVG art. 28 lid 3 onder b). Dat geldt voor servers, back-ups, de controle van aanmeldingen en e-mail van verenigingen.
 

@@ -36,10 +36,13 @@ fn refuses_a_wrong_check_digit() {
 #[test]
 fn refuses_check_digits_outside_02_to_98() {
     // NOTE: ISO 13616-1 clause 6: 98 minus a remainder gives 02 to 98 only.
-    // NL69 and NL(69+97) share a remainder; 00, 01 and 99 are never valid.
+    // 00, 01 and 99 are never valid, whatever the rest.
     for digits in ["00", "01", "99"] {
-        let iban = format!("NL{digits}TEST0000000001");
-        assert!(matches!(Iban::parse(&iban), Err(IbanError::CheckDigits(_))), "{iban}");
+        let text = format!("NL{digits}TEST0000000001");
+        assert!(
+            matches!(Iban::parse(&text), Err(IbanError::CheckDigits(_))),
+            "check digits {digits}"
+        );
     }
 }
 
@@ -54,15 +57,18 @@ fn refuses_a_wrong_length() {
 
 #[test]
 fn refuses_text_outside_the_electronic_format() {
-    for text in [
+    for (index, text) in [
         "NL69 TEST 0000 0000 01",
         "nl69TEST0000000001",
         "NLA9TEST0000000001",
         "NL69TEST00000000-1",
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         assert!(
             matches!(Iban::parse(text), Err(IbanError::Format(_) | IbanError::Length(_))),
-            "{text}"
+            "case {index}"
         );
     }
 }

@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use app::config::database::REKEY_CONNECTION;
 use app::encryption::rotation::{ENCRYPTED, ReplaceDataKey};
 use app::encryption::{self, KeyError};
 use app::http::handlers::language::Locale;
@@ -14,6 +15,7 @@ use laravel::storage::{self, FakeDisk};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use super::database::with_own_database;
 use super::documents::{photo, session, stored as files};
 use super::encryption::{bao, vereniging};
 use super::journal::{ON, SOURCE, zaalhuur};
@@ -162,207 +164,229 @@ async fn rotating_the_transit_key_rewraps_the_data_key_and_every_field_stays_rea
 
 #[laravel::test]
 async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Application) -> laravel::Result<()> {
-    let (a, pen, disk) = with_data(&app).await?;
-    let (b, pen_b) = vereniging(&app, "B", "pen@example.test").await?;
-    let before = values(a).await?;
-    let files_before = files(&disk).await?;
-    let receipt = a.scope(async || Document::query().first_or_fail().await).await?;
-    let page = receipt.page(1).await?;
-    let before_b = values(b).await?;
-    let index = pen.email_index.clone();
-    for table in ["users", "kostenplaatsen", "journal_entries", "documents", "begrotingen"] {
-        assert!(
-            before.keys().any(|record| record.starts_with(&format!("{table}/"))),
-            "the test covers {table}"
+    // The rekey user works on its own connection, so this test commits its rows.
+    with_own_database(&app, "replacing_the_data_key_reencrypts_every_", 4, &[], async |app| {
+        let (a, pen, disk) = with_data(app).await?;
+        let (b, pen_b) = vereniging(app, "B", "pen@example.test").await?;
+        let before = values(a).await?;
+        let files_before = files(&disk).await?;
+        let receipt = a.scope(async || Document::query().first_or_fail().await).await?;
+        let page = receipt.page(1).await?;
+        let before_b = values(b).await?;
+        let index = pen.email_index.clone();
+        for table in ["users", "kostenplaatsen", "journal_entries", "documents", "begrotingen"] {
+            assert!(
+                before.keys().any(|record| record.starts_with(&format!("{table}/"))),
+                "the test covers {table}"
+            );
+        }
+        let (old, _) = stored(a).await?;
+
+        let queue = queue::fake();
+        app.command_args(["keys:replace", &a.to_string()])
+            .await
+            .assert_successful();
+        queue.assert_pushed::<ReplaceDataKey>();
+        replace(app, a, false).await;
+        app.travel(16.minutes());
+        replace(app, a, true).await;
+
+        let (wrapped, retiring) = stored(a).await?;
+        assert_ne!(wrapped, old, "a new data key");
+        assert_eq!(retiring, None, "the old data key is gone once every field left it");
+        let after = assert_readable(app, a, &pen, &before).await?;
+        for (record, (sealed, _)) in &after {
+            assert_ne!(sealed, &before[record].0, "{record} is re-encrypted");
+        }
+        let reindexed = a
+            .scope(async || User::query().filter(User::id.eq(pen.id)).first_or_fail().await)
+            .await?;
+        assert_ne!(reindexed.email_index, index, "the e-mail index is rebuilt");
+        let files_after = files(&disk).await?;
+        assert_eq!(files_after.len(), files_before.len());
+        for file in &files_after {
+            assert!(!files_before.contains(file), "every stored file is re-encrypted");
+        }
+        let reread = app.scope(async || receipt.page(1).await).await?;
+        assert_eq!(reread, page, "the receipt's page decrypts to what it held");
+        // The old data key no longer opens anything: no field still depends on it.
+        let moved_back = before.iter().find(|(record, _)| record.starts_with("users/"));
+        let (record, (old_sealed, _)) = moved_back.expect("a user field");
+        let refused = app
+            .scope(async || encryption::decrypt(a, record, old_sealed).await)
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            refused.downcast_ref::<KeyError>(),
+            Some(KeyError::Undecryptable)
+        ));
+
+        let other = values(b).await?;
+        assert_eq!(other, before_b, "another vereniging is untouched");
+        assert_eq!(pen_b.person().await?.email, "pen@example.test");
+        assert_eq!(audited(a, AuditAction::DataKeyReplacementStarted).await?, 1);
+        assert_eq!(audited(a, AuditAction::DataKeyReplaced).await?, 1);
+        assert!(audited(a, AuditAction::FieldsReencrypted).await? >= 1);
+        assert_eq!(
+            audited(a, AuditAction::EntryReencrypted).await?,
+            1,
+            "the posted entry's rewrite is audited, as the rekey user"
         );
-    }
-    let (old, _) = stored(a).await?;
+        assert_eq!(audited(a, AuditAction::DocumentReencrypted).await?, 1);
+        assert_eq!(audited(b, AuditAction::DataKeyReplaced).await?, 0);
 
-    let queue = queue::fake();
-    app.command_args(["keys:replace", &a.to_string()])
-        .await
-        .assert_successful();
-    queue.assert_pushed::<ReplaceDataKey>();
-    replace(&app, a, false).await;
-    app.travel(16.minutes());
-    replace(&app, a, true).await;
-
-    let (wrapped, retiring) = stored(a).await?;
-    assert_ne!(wrapped, old, "a new data key");
-    assert_eq!(retiring, None, "the old data key is gone once every field left it");
-    let after = assert_readable(&app, a, &pen, &before).await?;
-    for (record, (sealed, _)) in &after {
-        assert_ne!(sealed, &before[record].0, "{record} is re-encrypted");
-    }
-    let reindexed = a
-        .scope(async || User::query().filter(User::id.eq(pen.id)).first_or_fail().await)
-        .await?;
-    assert_ne!(reindexed.email_index, index, "the e-mail index is rebuilt");
-    let files_after = files(&disk).await?;
-    assert_eq!(files_after.len(), files_before.len());
-    for file in &files_after {
-        assert!(!files_before.contains(file), "every stored file is re-encrypted");
-    }
-    let reread = app.scope(async || receipt.page(1).await).await?;
-    assert_eq!(reread, page, "the receipt's page decrypts to what it held");
-    // The old data key no longer opens anything: no field still depends on it.
-    let moved_back = before.iter().find(|(record, _)| record.starts_with("users/"));
-    let (record, (old_sealed, _)) = moved_back.expect("a user field");
-    let refused = app
-        .scope(async || encryption::decrypt(a, record, old_sealed).await)
-        .await
-        .unwrap_err();
-    assert!(matches!(
-        refused.downcast_ref::<KeyError>(),
-        Some(KeyError::Undecryptable)
-    ));
-
-    let other = values(b).await?;
-    assert_eq!(other, before_b, "another vereniging is untouched");
-    assert_eq!(pen_b.person().await?.email, "pen@example.test");
-    assert_eq!(audited(a, AuditAction::DataKeyReplacementStarted).await?, 1);
-    assert_eq!(audited(a, AuditAction::DataKeyReplaced).await?, 1);
-    assert!(audited(a, AuditAction::FieldsReencrypted).await? >= 1);
-    assert_eq!(audited(b, AuditAction::DataKeyReplaced).await?, 0);
-
-    Ok(())
+        Ok(())
+    })
+    .await
 }
 
 // NOTE: a request that unwrapped the old key before the swap may still write under it; the
 // finishing run moves that value too before the old key goes.
 #[laravel::test]
 async fn the_app_keeps_working_while_a_replacement_runs(app: Application) -> laravel::Result<()> {
-    let queue = queue::fake();
-    let (a, pen, _disk) = with_data(&app).await?;
-    let before = values(a).await?;
+    // The rekey user works on its own connection, so this test commits its rows.
+    with_own_database(&app, "the_app_keeps_working_while_a_replacemen", 4, &[], async |app| {
+        let queue = queue::fake();
+        let (a, pen, _disk) = with_data(app).await?;
+        let before = values(a).await?;
 
-    let straggler = app
-        .scope(async || {
-            // This request unwraps the old key first, as one does that runs during the swap.
-            pen.person().await?;
-            replace(&app, a, false).await;
-            a.scope(async || User::register(a, "Late", "late@example.test").await)
-                .await
-        })
-        .await?;
-    queue.assert_pushed::<ReplaceDataKey>();
-    let (_, retiring) = stored(a).await?;
-    assert!(retiring.is_some(), "the old key stays while the replacement runs");
-    let during = app.scope(async || values(a).await).await?;
-    assert_eq!(
-        during.len(),
-        before.len() + 2,
-        "every value decrypts, the straggler's too"
-    );
-    let late = app.scope(async || straggler.person().await).await?;
-    assert_eq!(
-        late.email, "late@example.test",
-        "a value under the old key still decrypts"
-    );
+        let straggler = app
+            .scope(async || {
+                // This request unwraps the old key first, as one does that runs during the swap.
+                pen.person().await?;
+                replace(app, a, false).await;
+                a.scope(async || User::register(a, "Late", "late@example.test").await)
+                    .await
+            })
+            .await?;
+        queue.assert_pushed::<ReplaceDataKey>();
+        let (_, retiring) = stored(a).await?;
+        assert!(retiring.is_some(), "the old key stays while the replacement runs");
+        let during = app.scope(async || values(a).await).await?;
+        assert_eq!(
+            during.len(),
+            before.len() + 2,
+            "every value decrypts, the straggler's too"
+        );
+        let late = app.scope(async || straggler.person().await).await?;
+        assert_eq!(
+            late.email, "late@example.test",
+            "a value under the old key still decrypts"
+        );
 
-    // The first finishing pass moves the straggler and queues another; the next finds nothing.
-    replace(&app, a, true).await;
-    assert!(
-        stored(a).await?.1.is_some(),
-        "a pass that moved a value keeps the old key"
-    );
-    app.travel(16.minutes());
-    replace(&app, a, true).await;
-    queue.assert_pushed_times::<ReplaceDataKey>(2);
+        // The first finishing pass moves the straggler and queues another; the next finds nothing.
+        replace(app, a, true).await;
+        assert!(
+            stored(a).await?.1.is_some(),
+            "a pass that moved a value keeps the old key"
+        );
+        app.travel(16.minutes());
+        replace(app, a, true).await;
+        queue.assert_pushed_times::<ReplaceDataKey>(2);
 
-    let (_, retiring) = stored(a).await?;
-    assert_eq!(retiring, None, "a clean pass drops the old key");
-    let late = app.scope(async || straggler.person().await).await;
-    assert!(
-        late.is_err(),
-        "the straggler's loaded row still holds the old ciphertext"
-    );
-    let reloaded = app
-        .scope(async || a.scope(async || User::find(straggler.id).await).await)
-        .await?
-        .expect("the straggler");
-    assert_eq!(
-        app.scope(async || reloaded.person().await).await?.email,
-        "late@example.test"
-    );
-    let index = app
-        .scope(async || User::index_of_email(a, "late@example.test").await)
-        .await?;
-    assert_eq!(reloaded.email_index, index, "the straggler's index is rebuilt");
+        let (_, retiring) = stored(a).await?;
+        assert_eq!(retiring, None, "a clean pass drops the old key");
+        let late = app.scope(async || straggler.person().await).await;
+        assert!(
+            late.is_err(),
+            "the straggler's loaded row still holds the old ciphertext"
+        );
+        let reloaded = app
+            .scope(async || a.scope(async || User::find(straggler.id).await).await)
+            .await?
+            .expect("the straggler");
+        assert_eq!(
+            app.scope(async || reloaded.person().await).await?.email,
+            "late@example.test"
+        );
+        let index = app
+            .scope(async || User::index_of_email(a, "late@example.test").await)
+            .await?;
+        assert_eq!(reloaded.email_index, index, "the straggler's index is rebuilt");
 
-    Ok(())
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]
 async fn a_stale_finishing_run_never_drops_a_key_a_later_swap_retires(app: Application) -> laravel::Result<()> {
-    let _queue = queue::fake();
-    let (a, pen, _disk) = with_data(&app).await?;
-    let before = values(a).await?;
-    replace(&app, a, false).await;
-    replace(&app, a, true).await;
-    assert!(
-        stored(a).await?.1.is_some(),
-        "the old key stays until the settle time passed"
-    );
-    app.travel(16.minutes());
-    replace(&app, a, true).await;
-    assert_eq!(stored(a).await?.1, None);
+    // The rekey user works on its own connection, so this test commits its rows.
+    with_own_database(&app, "a_stale_finishing_run_never_drops_a_key_", 4, &[], async |app| {
+        let _queue = queue::fake();
+        let (a, pen, _disk) = with_data(app).await?;
+        let before = values(a).await?;
+        replace(app, a, false).await;
+        replace(app, a, true).await;
+        assert!(
+            stored(a).await?.1.is_some(),
+            "the old key stays until the settle time passed"
+        );
+        app.travel(16.minutes());
+        replace(app, a, true).await;
+        assert_eq!(stored(a).await?.1, None);
 
-    // A second replacement swaps again; a finishing run queued by an earlier chain runs at once.
-    replace(&app, a, false).await;
-    replace(&app, a, true).await;
+        // A second replacement swaps again; a finishing run queued by an earlier chain runs at once.
+        replace(app, a, false).await;
+        replace(app, a, true).await;
 
-    assert!(stored(a).await?.1.is_some(), "the fresh retiring key stays");
-    assert_readable(&app, a, &pen, &before).await?;
+        assert!(stored(a).await?.1.is_some(), "the fresh retiring key stays");
+        assert_readable(app, a, &pen, &before).await?;
 
-    Ok(())
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]
 async fn an_address_stays_unique_while_a_replacement_runs(app: Application) -> laravel::Result<()> {
-    let _queue = queue::fake();
-    let (a, _, _disk) = with_data(&app).await?;
-    replace(&app, a, false).await;
-    // A row the pass has not reached yet still holds its index under the retiring key.
-    let early = app
-        .scope(async || {
-            a.scope(async || {
-                let user = User::register(a, "Early", "early@example.test").await?;
-                let old = encryption::retiring_blind_index(a, "users.email", b"early@example.test")
-                    .await?
-                    .expect("a retiring key");
-                db::query!("UPDATE users SET email_index = {old} WHERE id = {user.id}")
-                    .update()
-                    .await?;
+    // The rekey user works on its own connection, so this test commits its rows.
+    with_own_database(&app, "an_address_stays_unique_while_a_replacem", 4, &[], async |app| {
+        let _queue = queue::fake();
+        let (a, _, _disk) = with_data(app).await?;
+        replace(app, a, false).await;
+        // A row the pass has not reached yet still holds its index under the retiring key.
+        let early = app
+            .scope(async || {
+                a.scope(async || {
+                    let user = User::register(a, "Early", "early@example.test").await?;
+                    let old = encryption::retiring_blind_index(a, "users.email", b"early@example.test")
+                        .await?
+                        .expect("a retiring key");
+                    db::query!("UPDATE users SET email_index = {old} WHERE id = {user.id}")
+                        .update()
+                        .await?;
 
-                Ok(user)
-            })
-            .await
-        })
-        .await?;
-
-    let twin = app
-        .scope(async || {
-            a.scope(async || User::register(a, "Twin", "Early@Example.test").await)
+                    Ok(user)
+                })
                 .await
-        })
-        .await;
-    assert_eq!(
-        twin.unwrap_err().status(),
-        409,
-        "the address is taken under the retiring index"
-    );
-    replace(&app, a, true).await;
-    let index = app
-        .scope(async || User::index_of_email(a, "early@example.test").await)
-        .await?;
-    let reindexed = a
-        .scope(async || User::find(early.id).await)
-        .await?
-        .expect("the early user");
-    assert_eq!(reindexed.email_index, index);
+            })
+            .await?;
 
-    Ok(())
+        let twin = app
+            .scope(async || {
+                a.scope(async || User::register(a, "Twin", "Early@Example.test").await)
+                    .await
+            })
+            .await;
+        assert_eq!(
+            twin.unwrap_err().status(),
+            409,
+            "the address is taken under the retiring index"
+        );
+        replace(app, a, true).await;
+        let index = app
+            .scope(async || User::index_of_email(a, "early@example.test").await)
+            .await?;
+        let reindexed = a
+            .scope(async || User::find(early.id).await)
+            .await?
+            .expect("the early user");
+        assert_eq!(reindexed.email_index, index);
+
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test]
@@ -399,24 +423,171 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
     Ok(())
 }
 
+// NOTE: reliability.md, posted entries are immutable: the app's own user rewrites no ciphertext of a
+// posted entry or a linked document, whatever its session sets.
 #[laravel::test]
-async fn only_a_reencryption_changes_the_ciphertext_of_a_posted_entry(app: Application) -> laravel::Result<()> {
+async fn the_app_user_rewrites_no_posted_ciphertext(app: Application) -> laravel::Result<()> {
     let (a, _, _disk) = with_data(&app).await?;
-    for statement in [
-        "UPDATE journal_entries SET description = description || '\\x00'::bytea",
-        "SELECT set_config('opencash.reencrypting', 'on', true);
-         UPDATE journal_entries SET booked_on = booked_on + 1",
-        "SELECT set_config('opencash.reencrypting', 'on', true);
-         UPDATE journal_entries SET description = description, line_count = line_count + 1",
-        "SELECT set_config('opencash.reencrypting', 'on', true);
-         UPDATE journal_entries SET reason = description WHERE reason IS NULL",
+    for (statement, refusal) in [
+        (
+            "UPDATE journal_entries SET description = description || '\\x00'::bytea",
+            "never change",
+        ),
+        (
+            "SELECT set_config('opencash.reencrypting', 'on', true);
+             UPDATE journal_entries SET description = description || '\\x00'::bytea",
+            "never change",
+        ),
+        ("UPDATE journal_entries SET booked_on = booked_on + 1", "never change"),
+        ("UPDATE journal_entries SET reason = description", "never change"),
+        ("UPDATE documents SET name = name || '\\x00'::bytea", "is kept"),
+        ("SET LOCAL ROLE opencash_rekey", "permission denied"),
     ] {
         let refused = a
             .scope(async || db::transaction(async |tx| tx.query(statement).unprepared().await.map(drop)).await)
             .await;
         let refused = refused.unwrap_err().to_string();
-        assert!(refused.contains("never change"), "{statement}: {refused}");
+        assert!(refused.contains(refusal), "{statement}: {refused}");
     }
+
+    Ok(())
+}
+
+/// Runs `statement` in the vereniging as the rekey user and returns its error, if any.
+async fn as_rekey(vereniging: VerenigingId, statement: &'static str) -> Option<String> {
+    db::using_connection(REKEY_CONNECTION, async {
+        vereniging
+            .scope(async || db::transaction(async |tx| tx.query(statement).unprepared().await.map(drop)).await)
+            .await
+    })
+    .await
+    .err()
+    .map(|error| error.to_string())
+}
+
+#[laravel::test]
+async fn the_rekey_user_rewrites_ciphertext_and_nothing_else(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "the_rekey_user_rewrites", 4, &[], async |app| {
+        let (a, _, _disk) = with_data(app).await?;
+
+        assert_eq!(
+            as_rekey(
+                a,
+                "UPDATE journal_entries SET description = description || '\\x00'::bytea"
+            )
+            .await,
+            None
+        );
+        assert_eq!(
+            as_rekey(a, "UPDATE documents SET name = name || '\\x00'::bytea").await,
+            None
+        );
+        for (statement, refusal) in [
+            (
+                "UPDATE journal_entries SET booked_on = booked_on + 1",
+                "permission denied",
+            ),
+            (
+                "UPDATE journal_entries SET reason = description WHERE reason IS NULL",
+                "never change",
+            ),
+            ("UPDATE documents SET pages = pages + 1", "permission denied"),
+            ("UPDATE users SET name = name", "permission denied"),
+            ("SELECT wrapped FROM data_keys", "permission denied"),
+            ("SELECT amount FROM journal_lines", "permission denied"),
+            ("DELETE FROM journal_entries", "permission denied"),
+            ("UPDATE audit_records SET source = 'x'", "permission denied"),
+            (
+                "INSERT INTO audit_records (action, subject_id) VALUES ('data_key_replaced', 1)",
+                "only its own re-encryptions",
+            ),
+            (
+                "INSERT INTO audit_records (actor_id, action, subject_id) VALUES (1, 'entry_reencrypted', 1)",
+                "only its own re-encryptions",
+            ),
+        ] {
+            let refused = as_rekey(a, statement).await.expect("refused");
+            assert!(refused.contains(refusal), "{statement}: {refused}");
+        }
+
+        // Row-level security holds for the rekey user: another vereniging's rows stay out of reach.
+        let b = vereniging(app, "B", "pen@example.test").await?.0;
+        let reached = db::using_connection(REKEY_CONNECTION, async {
+            let other = a
+                .scope(async || {
+                    db::query!("UPDATE journal_entries SET description = description WHERE vereniging_id = {b}")
+                        .update()
+                        .await
+                })
+                .await?;
+            let unscoped = db::query!("SELECT count(*) FROM journal_entries")
+                .scalar::<i64>()
+                .await?;
+
+            Ok::<_, laravel::Error>((other, unscoped))
+        })
+        .await?;
+        assert_eq!(reached, (0, Some(0)));
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Result<()> {
+    let granted = db::query!(
+        "SELECT c.relname || '.' || a.attname || ':' || p.privilege
+         FROM pg_class c
+         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+         CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE']) AS p(privilege)
+         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+           AND has_column_privilege('opencash_rekey', c.oid, a.attnum, p.privilege)
+           AND NOT (c.relname = 'audit_records' AND p.privilege = 'SELECT')
+         ORDER BY 1"
+    )
+    .select_as::<String>()
+    .await?;
+    let deletes = db::query!(
+        "SELECT count(*) FROM pg_class c
+         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+           AND has_table_privilege('opencash_rekey', c.oid, 'DELETE, TRUNCATE')"
+    )
+    .scalar::<i64>()
+    .await?;
+
+    assert_eq!(
+        granted,
+        [
+            "audit_records.action:INSERT",
+            "audit_records.actor_id:INSERT",
+            "audit_records.source:INSERT",
+            "audit_records.subject_id:INSERT",
+            "documents.id:SELECT",
+            "documents.name:SELECT",
+            "documents.name:UPDATE",
+            "documents.vereniging_id:SELECT",
+            "journal_entries.description:SELECT",
+            "journal_entries.description:UPDATE",
+            "journal_entries.id:SELECT",
+            "journal_entries.reason:SELECT",
+            "journal_entries.reason:UPDATE",
+            "journal_entries.vereniging_id:SELECT",
+        ]
+    );
+    assert_eq!(deletes, Some(0));
+    let (member, create, definer) = db::query!(
+        "SELECT pg_has_role('opencash', 'opencash_rekey', 'MEMBER'),
+                has_schema_privilege('opencash_rekey', 'public', 'CREATE'),
+                (SELECT prosecdef AND proconfig = ARRAY['search_path=public, pg_temp']
+                   FROM pg_proc WHERE proname = 'audit_records_chain')"
+    )
+    .select_one_as::<(bool, bool, bool)>()
+    .await?
+    .expect("a row");
+    assert!(!member, "the app's user cannot become the rekey user");
+    assert!(!create, "the rekey user creates nothing");
+    assert!(definer, "the audit chain runs as its owner, with a fixed search path");
 
     Ok(())
 }

@@ -187,14 +187,14 @@ CREATE TRIGGER posted BEFORE DELETE OR TRUNCATE ON journal_entries
     FOR EACH STATEMENT EXECUTE FUNCTION journal_posted();
 
 -- A replacement of the data key re-encrypts the description and reason of a posted entry under
--- the new key; the transaction says so, and every other column stays as posted.
+-- the new key. Only the rekey user may (database/roles.sql), and every other column stays as posted.
 CREATE FUNCTION journal_entry_reencrypted() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     kept journal_entries := NEW;
 BEGIN
     kept.description := OLD.description;
     kept.reason := OLD.reason;
-    IF current_setting('opencash.reencrypting', true) = 'on' AND kept IS NOT DISTINCT FROM OLD
+    IF current_user = 'opencash_rekey' AND kept IS NOT DISTINCT FROM OLD
         AND (NEW.reason IS NULL) = (OLD.reason IS NULL) THEN
         RETURN NEW;
     END IF;

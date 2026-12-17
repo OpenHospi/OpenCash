@@ -1,0 +1,1 @@
+- Only the database user `opencash_rekey` may rewrite the ciphertext of a posted entry or a linked document during a data key replacement; the app's own user cannot, whatever it sets. Operators run `CREATE ROLE opencash_rekey LOGIN NOSUPERUSER NOBYPASSRLS;` once on an existing server and set `DB_REKEY_URL` outside local and testing.

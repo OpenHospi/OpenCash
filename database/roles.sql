@@ -8,3 +8,5 @@
 -- feature tests can create their databases; production does not.
 CREATE ROLE opencash LOGIN NOSUPERUSER NOBYPASSRLS;
 CREATE ROLE opencash_admin LOGIN NOSUPERUSER NOBYPASSRLS;
+-- Re-encrypts posted entries and linked documents under a new data key, and nothing else.
+CREATE ROLE opencash_rekey LOGIN NOSUPERUSER NOBYPASSRLS;

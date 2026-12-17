@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+# Weekly fuzzing of the camt.053 reader (crates/opencash-bank/fuzz): an hour
+# of libFuzzer from the test fixtures, with the camt.053 dictionary. A crash,
+# a timeout or a failed assertion uploads the input and files an issue, once
+# while one is open (no specification governs this: our own design).
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fuzz
+  cancel-in-progress: false
+
+jobs:
+  camt053:
+    name: camt053
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      issues: write # file the finding
+    defaults:
+      run:
+        working-directory: crates/opencash-bank/fuzz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned nightly and cargo-fuzz
+        run: |
+          channel="$(sed -nE 's/^channel = "([^"]+)"/\1/p' rust-toolchain.toml)"
+          rustup toolchain install "$channel" --profile minimal
+          cargo install cargo-fuzz --version 0.13.2 --locked
+      - name: Fuzz for an hour
+        id: fuzz
+        run: |
+          mkdir -p corpus/camt053
+          cargo fuzz run camt053 corpus/camt053 ../tests/fixtures -- \
+            -dict=camt053.dict -max_total_time=3600 -max_len=65536 -timeout=10 -rss_limit_mb=2048
+      - name: Keep the failing input
+        if: failure() && steps.fuzz.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: camt053-finding
+          path: crates/opencash-bank/fuzz/artifacts/camt053/
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: File the finding
+        if: failure() && steps.fuzz.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Fuzz finding in the camt.053 reader"
+          open="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq 'length')"
+          if [[ "$open" != "0" ]]; then
+            echo "An issue for a fuzz finding is open already."
+            exit 0
+          fi
+          gh issue create --title "$title" --label integration:bank --label security --body "The weekly fuzz run of \`camt053\` failed: $RUN_URL. The failing input is the run's \`camt053-finding\` artifact (kept 30 days). Reproduce with \`cargo fuzz run camt053 <input>\` in \`crates/opencash-bank/fuzz\`, add the input as a test of the reader, then fix the cause."

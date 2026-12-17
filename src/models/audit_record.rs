@@ -104,6 +104,9 @@ pub enum AuditAction {
     /// The description and reason of a posted entry moved to the current data key, their plaintext
     /// unchanged; the subject is the entry.
     EntryReencrypted,
+    /// The name of a linked document moved to the current data key, its plaintext unchanged; the
+    /// subject is the document.
+    DocumentReencrypted,
     /// Every field was under the new data key and the old one was dropped; the subject is the
     /// vereniging.
     DataKeyReplaced,

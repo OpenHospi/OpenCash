@@ -14,10 +14,18 @@ CREATE FUNCTION audit_hash(previous bytea, record audit_records) RETURNS bytea L
         to_jsonb(record) - 'hash' || jsonb_build_object('at', extract(epoch FROM record.at))
     )::text, 'UTF8'));
 
-CREATE FUNCTION audit_records_chain() RETURNS trigger LANGUAGE plpgsql AS $$
+-- It runs as the table owner, so the rekey user (database/roles.sql) needs no right on verenigingen,
+-- and that user only records its own re-encryptions.
+CREATE FUNCTION audit_records_chain() RETURNS trigger LANGUAGE plpgsql
+    SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
     previous audit_records;
 BEGIN
+    IF session_user = 'opencash_rekey' AND (NEW.actor_id IS NOT NULL
+        OR NEW.action NOT IN ('entry_reencrypted', 'document_reencrypted', 'fields_reencrypted')) THEN
+        RAISE EXCEPTION 'the rekey user records only its own re-encryptions'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
     PERFORM FROM verenigingen WHERE id = NEW.vereniging_id FOR NO KEY UPDATE;
     SELECT * INTO previous FROM audit_records
         WHERE vereniging_id = NEW.vereniging_id ORDER BY seq DESC LIMIT 1;
