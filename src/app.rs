@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use std::sync::Arc;
+
 use laravel::config::mail::MailerConfig;
 use laravel::config::session::Driver;
 use laravel::crypt::Cipher;
@@ -16,7 +18,7 @@ use crate::config::proxies::TrustedProxies;
 use crate::config::services::OpenBao;
 use crate::http::middleware::{ContentSecurityPolicy, HandleInertiaRequests, scope_to_vereniging};
 use crate::mail::{SmtpRelay, SmtpTransport};
-use crate::models::Users;
+use crate::models::{Dns, SystemDns, Users};
 use crate::{routes, telemetry};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -118,6 +120,8 @@ pub fn configure() -> ApplicationBuilder {
                 }
                 Ok(sentry::init(options))
             });
+            // The TXT lookups that prove a sign-in domain (ARCHITECTURE 4.4); tests swap in their own.
+            app.singleton_as(async |_| Ok(Arc::new(SystemDns::new()?) as Arc<dyn Dns>));
             app.mail().extend("smtp", async |_, mailer| {
                 let relay = mailer.settings::<SmtpRelay>()?;
                 let tls = TlsParameters::new_rustls(relay.host.clone())?;

@@ -338,6 +338,9 @@ async fn a_stale_finishing_run_never_drops_a_key_a_later_swap_retires(app: Appli
     .await
 }
 
+/// The issuer and `sub` a user signs in as, as `users.issuer_subject` holds them.
+const SUBJECT: &[u8] = b"https://leden.example.test\n42";
+
 #[laravel::test]
 async fn an_address_stays_unique_while_a_replacement_runs(app: Application) -> laravel::Result<()> {
     // The rekey user works on its own connection, so this test commits its rows.
@@ -353,9 +356,17 @@ async fn an_address_stays_unique_while_a_replacement_runs(app: Application) -> l
                     let old = encryption::retiring_blind_index(a, "users.email", b"early@example.test")
                         .await?
                         .expect("a retiring key");
-                    db::query!("UPDATE users SET email_index = {old} WHERE id = {user.id}")
-                        .update()
-                        .await?;
+                    // An issuer subject sealed and indexed before the pass reaches the row.
+                    let sealed = encryption::encrypt(a, &format!("users/{}/issuer_subject", user.id), SUBJECT).await?;
+                    let old_subject = encryption::retiring_blind_index(a, "users.issuer_subject", SUBJECT)
+                        .await?
+                        .expect("a retiring key");
+                    db::query!(
+                        "UPDATE users SET email_index = {old}, issuer_subject = {sealed},
+                         issuer_subject_index = {old_subject} WHERE id = {user.id}"
+                    )
+                    .update()
+                    .await?;
 
                     Ok(user)
                 })
@@ -383,6 +394,10 @@ async fn an_address_stays_unique_while_a_replacement_runs(app: Application) -> l
             .await?
             .expect("the early user");
         assert_eq!(reindexed.email_index, index);
+        let subject = app
+            .scope(async || encryption::blind_index(a, "users.issuer_subject", SUBJECT).await)
+            .await?;
+        assert_eq!(reindexed.issuer_subject_index, Some(subject));
 
         Ok(())
     })
@@ -399,6 +414,7 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("passkeys", "credential"),
         ("recovery_codes", "hash"),
         ("users", "email_index"),
+        ("users", "issuer_subject_index"),
     ];
     let columns = db::query!(
         "SELECT table_name::text, column_name::text FROM information_schema.columns

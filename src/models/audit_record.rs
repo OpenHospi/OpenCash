@@ -109,6 +109,23 @@ pub enum AuditAction {
     RecoveryCodeUsed,
     /// A user signed in; the subject is the user.
     SignedIn,
+    /// A user signed in through the vereniging's issuer with one factor (its `amr` proved no more);
+    /// the subject is the user.
+    SignedInWithOneFactor,
+    /// A user signed in through the vereniging's issuer with an `amr` of `mfa`, `hwk` or `swk`; the
+    /// subject is the user.
+    SignedInWithMoreFactors,
+    /// A first sign-in through the vereniging's issuer made an account without a role; the subject
+    /// is the user.
+    IssuerAccountCreated,
+    /// The penningmeester connected or changed the vereniging's issuer; the subject is the issuer.
+    IssuerConnected,
+    /// The penningmeester removed the vereniging's issuer; the subject is the issuer.
+    IssuerDisconnected,
+    /// A sign-in domain was proved by its DNS TXT record; the subject is the domain.
+    SignInDomainVerified,
+    /// A sign-in domain was removed; the subject is the domain.
+    SignInDomainRemoved,
     /// Every session of a user ended, by the user or by a change to their role; the subject is the
     /// user.
     SessionsEnded,

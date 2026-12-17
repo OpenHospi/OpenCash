@@ -9,5 +9,5 @@ mod sign_in_throttle;
 
 pub use content_security_policy::ContentSecurityPolicy;
 pub use handle_inertia_requests::HandleInertiaRequests;
-pub use sign_in_scope::{SignedIn, scope_to_vereniging, session_ends_in, session_holds};
+pub use sign_in_scope::{ONE_FACTOR, SignedIn, scope_to_vereniging, session_ends_in, session_holds};
 pub use sign_in_throttle::throttle_sign_in;

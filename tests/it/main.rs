@@ -22,6 +22,7 @@ mod encryption;
 mod fiscal_status;
 mod fixtures;
 mod invitations;
+mod issuer_sign_in;
 mod journal;
 mod key_rotation;
 mod kostenplaatsen;

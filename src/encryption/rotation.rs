@@ -21,13 +21,15 @@ use crate::models::{
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
 /// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
-/// values they index (`users.email`, `bank_accounts.iban`, the line key and counterparty IBAN in
+/// values they index (`users.email`, `users.issuer_subject`, `bank_accounts.iban`, the line key and counterparty IBAN in
 /// `bank_lines.details`), and the files of each document and each kept bank statement file in
 /// storage move too.
-pub const ENCRYPTED: [(&str, &str); 19] = [
+pub const ENCRYPTED: [(&str, &str); 21] = [
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
+    ("users", "issuer_subject"),
+    ("issuers", "client_secret"),
     ("passkeys", "passkey"),
     ("passkeys", "name"),
     ("kostenplaatsen", "name"),
@@ -145,7 +147,7 @@ impl ReplaceDataKey {
         for (table, column) in ENCRYPTED {
             changed += reencrypt(vereniging, table, column, attempt).await?;
         }
-        changed += reindex_emails(vereniging, &keys, attempt).await?;
+        changed += reindex_users(vereniging, &keys, attempt).await?;
         changed += reindex_bank_accounts(vereniging, &keys, attempt).await?;
         changed += reindex_bank_lines(vereniging, &keys, attempt).await?;
         changed += reencrypt_documents(vereniging, attempt).await?;
@@ -263,9 +265,9 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
     }
 }
 
-/// Rebuilds the blind index of every e-mail address under the current index key, a batch per
-/// transaction, and returns how many changed.
-async fn reindex_emails(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
+/// Rebuilds the blind indexes of every user's e-mail address and issuer subject under the current
+/// index key, a batch per transaction, and returns how many changed.
+async fn reindex_users(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
     let mut after = 0_i64;
     let mut changed = 0;
     loop {
@@ -293,6 +295,20 @@ async fn reindex_emails(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt
                         .update()
                         .await?;
                         count += 1;
+                    }
+                    if let Some(sealed) = &user.issuer_subject {
+                        let record = format!("users/{}/issuer_subject", user.id);
+                        let subject = keys.open(vereniging, &record, sealed)?;
+                        let index = encryption::blind_index(vereniging, "users.issuer_subject", &subject).await?;
+                        if user.issuer_subject_index.as_ref() != Some(&index) {
+                            db::query!(
+                                "UPDATE users SET issuer_subject_index = {index}
+                                 WHERE vereniging_id = {vereniging} AND id = {user.id}"
+                            )
+                            .update()
+                            .await?;
+                            count += 1;
+                        }
                     }
                 }
                 if count > 0 {
