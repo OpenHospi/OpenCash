@@ -742,6 +742,78 @@ async fn a_typed_btw_amount_on_a_bank_line_is_booked_and_a_wide_one_needs_a_reas
     Ok(())
 }
 
+// NOTE: Wet OB 1968 art. 34f makes a credit note an invoice, so under art. 15 lid 1 onder a it
+// lowers the voorbelasting of the period it comes in (Belastingdienst, Stichting en Vereniging
+// Loket, "Aftrek voorbelasting": "wanneer zij het factuurbedrag (voor een deel) heeft
+// teruggekregen"); art. 29 lid 1 and 4 lower the btw owed by a refund in the period it is fixed.
+#[laravel::test]
+async fn money_in_on_a_cost_or_out_on_an_income_lowers_its_btw(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen) = btw_plichtig(&app).await?;
+    let food = number(a, "4010").await?;
+    let contributie = number(a, "8000").await?;
+    let waiting = lines(a).await?;
+    let book = |line: app::models::BankLineId, body: Value| {
+        app.post(format!("/te-verwerken/{line}/boeking"))
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(body)
+    };
+
+    book(
+        waiting[0].id,
+        json!({ "account": food, "description": "Creditnota drukwerk", "btw": "hoog" }),
+    )
+    .await
+    .assert_redirect();
+    book(
+        waiting[1].id,
+        json!({ "account": contributie, "description": "Terugbetaling kaartje", "btw": "laag", "btw_cents": 334 }),
+    )
+    .await
+    .assert_redirect();
+
+    // 125.00 back incl. 21%: 12500 × 21 / 121 = 2169.42, so 21.69 less voorbelasting.
+    assert_eq!(
+        booked_lines(a, waiting[0].id).await?,
+        [
+            of("4010", -10_331, Some("5b")),
+            of("1610", -2_169, Some("5b")),
+            of("1100", 12_500, None)
+        ]
+    );
+    // 40.50 refunded incl. 9%: 4050 × 9 / 109 = 334.40, so 3.34 less btw owed.
+    assert_eq!(
+        booked_lines(a, waiting[1].id).await?,
+        [
+            of("8000", 3_716, Some("1b")),
+            of("1600", 334, Some("1b")),
+            of("1100", -4_050, None)
+        ]
+    );
+    let mut figures = a
+        .scope(async || {
+            app::models::report::btw_figures(
+                a,
+                laravel::time::civil::date(2026, 10, 1),
+                laravel::time::civil::date(2026, 12, 31),
+            )
+            .await
+        })
+        .await?
+        .into_iter()
+        .map(|figure| (figure.rubriek, figure.btw))
+        .collect::<Vec<_>>();
+    figures.sort();
+    assert_eq!(
+        figures,
+        [("1b".to_owned(), -334), ("5b".to_owned(), -2_169)],
+        "the aangifte shows both as a lower btw"
+    );
+
+    Ok(())
+}
+
 // NOTE: Wet OB 1968 art. 9 and 15: btw is on a cost or an income; a line on a balans account books
 // without it, and btw applies only while the vereniging is btw-plichtig on the line's date.
 #[laravel::test]

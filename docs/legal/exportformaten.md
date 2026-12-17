@@ -14,8 +14,8 @@ Onder Rapporten download je elk rapport van een boekjaar als Excel, CSV of PDF. 
 | Grootboek | Rekening, Soort, Eindsaldo |
 | Grootboek van één rekening | Omschrijving, Datum, Boeking, Kostenplaats, Debet, Credit, Saldo |
 | Saldibalans | Rekening, Soort, Debet, Credit |
-| Balans | Rekening, Bedrag |
-| Staat van baten en lasten | Rekening, Soort, Bedrag |
+| Balans | Rekening, Bedrag, Vorig jaar |
+| Staat van baten en lasten | Rekening, Soort, Bedrag, Vorig jaar |
 | Kostenplaatsen | Kostenplaats, Realisatie Baten, Realisatie Lasten, Saldo. Met een begroting staan Baten en Lasten van elke getoonde begroting ervoor, en Verschil t.o.v. begroting in plaats van Saldo. |
 | Eén kostenplaats | Subkostenplaats, Baten, Lasten, Saldo |
 | Btw-overzicht | Rubriek, Omzet, Btw |

@@ -206,6 +206,42 @@ pub async fn saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSaldo>> {
     .select_as::<SaldoRow>()
     .await?;
 
+    decrypted(vereniging, rows).await
+}
+
+/// Lists the saldo of every account in the beginbalans of `boekjaar`, its opening entry with any
+/// correction of it, by number: the balans the vereniging ended its boekjaar before OpenCash with.
+///
+/// # Errors
+///
+/// Returns the database's error, and a [`KeyError`](crate::encryption::KeyError) when a name does
+/// not decrypt.
+pub async fn beginbalans(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSaldo>> {
+    let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
+    let rows = db::query!(
+        "SELECT a.id AS account_id, a.number, a.name, a.name_en, a.rgs_code, r.debit_credit,
+                rubriek.debit_credit AS rubriek_debit_credit, r.omslagcode,
+                o.debit_credit AS omslag_debit_credit, orubriek.debit_credit AS omslag_rubriek_debit_credit,
+                sum(l.amount)::bigint AS cents
+           FROM journal_lines l
+           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+           JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
+           JOIN rgs_codes rubriek ON rubriek.version = a.rgs_version AND rubriek.code = left(a.rgs_code, 4)
+           LEFT JOIN rgs_codes o ON o.version = r.version AND o.code = r.omslagcode
+           LEFT JOIN rgs_codes orubriek ON orubriek.version = r.version AND orubriek.code = left(r.omslagcode, 4)
+          WHERE l.vereniging_id = {vereniging} AND e.boekjaar_id = {id} AND opens(e)
+          GROUP BY a.id, r.debit_credit, rubriek.debit_credit, r.omslagcode, o.debit_credit, orubriek.debit_credit
+          ORDER BY a.number"
+    )
+    .select_as::<SaldoRow>()
+    .await?;
+
+    decrypted(vereniging, rows).await
+}
+
+/// Decrypts the names of the accounts of `rows`.
+async fn decrypted(vereniging: VerenigingId, rows: Vec<SaldoRow>) -> laravel::Result<Vec<AccountSaldo>> {
     let mut saldi = Vec::with_capacity(rows.len());
     for row in rows {
         let (name, name_en) = decrypt_names(vereniging, row.account_id, &row.name, &row.name_en).await?;
