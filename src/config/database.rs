@@ -25,6 +25,13 @@ pub const REKEY_CONNECTION: &str = "rekey";
 /// The database user of [`REKEY_CONNECTION`] (`database/roles.sql`).
 const REKEY_USER: &str = "opencash_rekey";
 
+/// The connection `migrate --database migrations` runs on, as the database user that owns the
+/// schema; the app's own user reads and writes rows only.
+pub const MIGRATIONS_CONNECTION: &str = "migrations";
+
+/// The database user of [`MIGRATIONS_CONNECTION`] (`database/roles.sql`).
+const OWNER_USER: &str = "opencash_owner";
+
 /// The cache pool's size unless `DB_CACHE_MAX_CONNECTIONS` sets one: a rate-limit count or a cache
 /// read holds a connection for one short statement, so a few serve every request.
 const CACHE_MAX_CONNECTIONS: u32 = 4;
@@ -60,6 +67,27 @@ fn database(env: &Env) -> Database {
     rekey.sticky = false;
     rekey.max_connections = 1;
     database.add_connection(REKEY_CONNECTION, rekey);
+    // `DB_MIGRATIONS_URL` names the owner's credentials, set only where migrations run, so a
+    // server that lacks it holds no right to change the schema.
+    let mut migrations = database.connections[&database.default].clone();
+    let owner = match (env.get::<String>("DB_MIGRATIONS_URL"), &migrations.source) {
+        (Some(url), _) => Some(url),
+        (None, Source::Url(url)) if trusted => Some(as_user(url, OWNER_USER)),
+        _ => None,
+    };
+    if let Some(url) = owner {
+        migrations.source = Source::Url(url);
+        migrations.write = None;
+        migrations.read = None;
+        migrations.sticky = false;
+        // `refresh_database` builds a test's database through the default connection, so in
+        // testing that connects as the owner and `src/testing.rs` runs each test as the app's user.
+        if environment == Environment::Testing {
+            let default = database.default.clone();
+            database.add_connection(default, migrations.clone());
+        }
+        database.add_connection(MIGRATIONS_CONNECTION, migrations);
+    }
 
     // NOTE: laravel-rust-database 0.4.0 `src/db/driver/tls.rs` accepts any server certificate for
     // `prefer` and `require`, so only `verify-full` checks whom the connection talks to.

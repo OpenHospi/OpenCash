@@ -16,9 +16,14 @@ const PEN: &str = "Pien Penvoerder";
 /// Creates a vereniging through the console command, with a fresh id so its Transit key is its
 /// own in the OpenBao that every test database shares.
 pub(crate) async fn vereniging(app: &Application, name: &str, email: &str) -> laravel::Result<(VerenigingId, User)> {
-    db::query!("SELECT setval('verenigingen_id_seq', (random() * 1e12)::bigint)")
-        .statement()
-        .await?;
+    // Only the owner of the sequence sets it; the test then goes on as the app's user.
+    db::query!(
+        "SET LOCAL ROLE opencash_owner;
+         SELECT setval('verenigingen_id_seq', (random() * 1e12)::bigint);
+         SET LOCAL ROLE opencash"
+    )
+    .unprepared()
+    .await?;
     app.command_args(["vereniging:create", name, PEN, email, "2026-09-01"])
         .await
         .assert_successful();
