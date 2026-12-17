@@ -754,7 +754,7 @@ const nl = {
         by: (name: string) => `door ${name}`,
     },
     rapporten: {
-        earlierResult: 'Resultaat eerdere boekjaren',
+        unappropriated: (amount: string) => `waarvan ${amount} nog niet bestemd`,
         empty: 'Geen boekingen in dit boekjaar.',
         balans: 'Balans',
         resultaat: 'Staat van baten en lasten',

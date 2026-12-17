@@ -8,10 +8,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::reports::{Boekjaren, kostenplaats_names};
 use crate::models::report;
 use crate::models::{
-    Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging,
+    Boekjaren, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User,
+    Vereniging,
 };
 
 /// How many of the last entries the overview lists.
@@ -83,7 +83,7 @@ async fn ledger(user: &User) -> laravel::Result<Value> {
     for entry in &found {
         descriptions.insert(entry.id, entry.decrypt_description().await?);
     }
-    let names = kostenplaats_names(vereniging).await?;
+    let names = Kostenplaats::labels(vereniging).await?;
     let entries = latest
         .iter()
         .map(|entry| {

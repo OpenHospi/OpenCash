@@ -8,6 +8,7 @@
 //! every boekjaar at zero.
 
 use laravel::db;
+use laravel::errors::Status;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
@@ -122,29 +123,72 @@ pub enum Lines {
 }
 
 /// Lists the saldo of every account with a line up to the end of `boekjaar`, by number. A
-/// balance account counts the lines of the boekjaren before; a result account only its own.
+/// balance account counts the lines of the boekjaren before; a result account only its own. The
+/// result of the boekjaren before, until a resultaatbestemming books it, counts on the account of
+/// the result of the boekjaar ([`result_account`]).
 ///
 /// # Errors
 ///
-/// Returns the database's error.
+/// Returns [`ReportError::NoResultAccount`] when an earlier result has no account to show on, and
+/// the database's error.
 pub async fn saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSaldo>> {
     let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
+    let target = carrier(boekjaar).await?;
     db::query!(
         "SELECT a.id AS account_id, a.number, a.name, a.name_en, a.rgs_code, r.debit_credit,
-                rubriek.debit_credit AS rubriek_debit_credit, sum(l.amount)::bigint AS cents
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
-           JOIN boekjaren y ON y.vereniging_id = e.vereniging_id AND y.id = e.boekjaar_id
-           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+                rubriek.debit_credit AS rubriek_debit_credit, sum(m.amount)::bigint AS cents
+           FROM (SELECT CASE WHEN y.id = {id} OR a.rgs_code LIKE 'B%' THEN l.account_id ELSE {target} END
+                            AS account_id,
+                        l.amount
+                   FROM journal_lines l
+                   JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+                   JOIN boekjaren y ON y.vereniging_id = e.vereniging_id AND y.id = e.boekjaar_id
+                   JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+                  WHERE l.vereniging_id = {vereniging} AND (y.id = {id} OR y.starts_on < {starts_on})) m
+           JOIN accounts a ON a.vereniging_id = {vereniging} AND a.id = m.account_id
            JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
            JOIN rgs_codes rubriek ON rubriek.version = a.rgs_version AND rubriek.code = left(a.rgs_code, 4)
-          WHERE l.vereniging_id = {vereniging}
-            AND (y.id = {id} OR (a.rgs_code LIKE 'B%' AND y.starts_on < {starts_on}))
           GROUP BY a.id, r.debit_credit, rubriek.debit_credit
           ORDER BY a.number"
     )
     .select_as::<AccountSaldo>()
     .await
+}
+
+/// Why a report cannot be made.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum ReportError {
+    #[error("no account carries RGS BEivOreRvh for the result of earlier boekjaren")]
+    #[status(500)]
+    NoResultAccount,
+}
+
+/// Returns the account of the result of the boekjaar (RGS `BEivOreRvh`, 0590 in the default
+/// chart), the lowest numbered one when there are more.
+///
+/// # Errors
+///
+/// Returns the database's error.
+// NOTE: RGS 3.9, BEivOreRvh "Resultaat van het boekjaar": the result stays there until the ALV
+// decides its bestemming (BW 2:48 lid 3, 2:362 lid 1); settled for the reports on #272.
+pub async fn result_account(vereniging: VerenigingId) -> laravel::Result<Option<AccountId>> {
+    db::query!(
+        "SELECT id FROM accounts
+          WHERE vereniging_id = {vereniging} AND rgs_code = 'BEivOreRvh'
+          ORDER BY number LIMIT 1"
+    )
+    .scalar::<AccountId>()
+    .await
+}
+
+/// Returns the account the earlier result shows on, or none when there is no earlier result.
+async fn carrier(boekjaar: &Boekjaar) -> laravel::Result<Option<AccountId>> {
+    let target = result_account(boekjaar.vereniging_id).await?;
+    if target.is_none() && earlier_result(boekjaar).await? != 0 {
+        return Err(ReportError::NoResultAccount.into());
+    }
+
+    Ok(target)
 }
 
 /// Sums the result accounts of the boekjaren before `boekjaar`, debit positive: the result the
@@ -168,46 +212,96 @@ pub async fn earlier_result(boekjaar: &Boekjaar) -> laravel::Result<i64> {
     .map(Option::unwrap_or_default)
 }
 
-/// Returns the beginsaldo of an account in `boekjaar`, debit positive: the lines of the boekjaren
-/// before for a balance account, zero for a result account.
+/// Which lines of an account the page shows: a period of the boekjaar, one kostenplaats, and
+/// whether corrected entries stay out.
+#[derive(Clone, Copy, Debug)]
+pub struct Selection {
+    pub from: Date,
+    pub to: Date,
+    pub kostenplaats: Option<KostenplaatsId>,
+    pub hide_corrected: bool,
+}
+
+impl Selection {
+    /// Selects every line of the boekjaar.
+    pub fn whole(boekjaar: &Boekjaar) -> Self {
+        Self {
+            from: boekjaar.starts_on,
+            to: boekjaar.ends_on,
+            kostenplaats: None,
+            hide_corrected: false,
+        }
+    }
+}
+
+/// Returns the saldo of the selected lines of an account before `selection.from`, debit
+/// positive: those of the boekjaren before for a balance account, with the earlier result on the
+/// account of the result of the boekjaar, and those of the boekjaar before the period.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn beginsaldo(boekjaar: &Boekjaar, account: AccountId) -> laravel::Result<i64> {
-    let (vereniging, starts_on) = (boekjaar.vereniging_id, boekjaar.starts_on);
+pub async fn opening(boekjaar: &Boekjaar, account: AccountId, selection: &Selection) -> laravel::Result<i64> {
+    let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
+    let carries = result_account(vereniging).await? == Some(account);
+    let Selection {
+        from,
+        kostenplaats,
+        hide_corrected,
+        ..
+    } = *selection;
     db::query!(
         "SELECT coalesce(sum(l.amount), 0)::bigint
            FROM journal_lines l
            JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
            JOIN boekjaren y ON y.vereniging_id = e.vereniging_id AND y.id = e.boekjaar_id
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-          WHERE l.vereniging_id = {vereniging} AND l.account_id = {account}
-            AND a.rgs_code LIKE 'B%' AND y.starts_on < {starts_on}"
+          WHERE l.vereniging_id = {vereniging}
+            AND ((y.starts_on < {starts_on}
+                  AND ((l.account_id = {account} AND a.rgs_code LIKE 'B%') OR ({carries} AND a.rgs_code LIKE 'W%')))
+                 OR (y.id = {id} AND l.account_id = {account} AND e.booked_on < {from}))
+            AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})
+            AND NOT ({hide_corrected} AND (e.reverses IS NOT NULL OR EXISTS (
+                SELECT FROM journal_entries c WHERE c.vereniging_id = e.vereniging_id AND c.reverses = e.id)))"
     )
     .scalar::<i64>()
     .await
     .map(Option::unwrap_or_default)
 }
 
-/// Lists the lines of an account in `boekjaar` by date and entry number, each with the saldo
-/// after it, starting from `begin`.
+/// Lists the selected lines of an account in `boekjaar` by date and entry number, each with the
+/// saldo after it, starting from `begin`.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn account_lines(boekjaar: &Boekjaar, account: AccountId, begin: i64) -> laravel::Result<Vec<AccountLine>> {
+pub async fn account_lines(
+    boekjaar: &Boekjaar,
+    account: AccountId,
+    selection: &Selection,
+    begin: i64,
+) -> laravel::Result<Vec<AccountLine>> {
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
+    let Selection {
+        from,
+        to,
+        kostenplaats,
+        hide_corrected,
+    } = *selection;
     db::query!(
-        "SELECT e.id AS journal_entry_id, e.number, e.booked_on, l.kostenplaats_id, l.amount,
-                ({begin} + sum(l.amount) OVER (ORDER BY e.booked_on, e.number, l.id))::bigint AS saldo,
-                e.reverses IS NOT NULL OR EXISTS (
-                    SELECT FROM journal_entries c WHERE c.vereniging_id = e.vereniging_id AND c.reverses = e.id
-                ) AS corrected
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
-          WHERE l.vereniging_id = {vereniging} AND l.account_id = {account} AND e.boekjaar_id = {id}
-          ORDER BY e.booked_on, e.number, l.id"
+        "SELECT journal_entry_id, number, booked_on, kostenplaats_id, amount,
+                ({begin} + sum(amount) OVER (ORDER BY booked_on, number, id))::bigint AS saldo, corrected
+           FROM (SELECT l.id, e.id AS journal_entry_id, e.number, e.booked_on, l.kostenplaats_id, l.amount,
+                        e.reverses IS NOT NULL OR EXISTS (
+                            SELECT FROM journal_entries c WHERE c.vereniging_id = e.vereniging_id AND c.reverses = e.id
+                        ) AS corrected
+                   FROM journal_lines l
+                   JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+                  WHERE l.vereniging_id = {vereniging} AND l.account_id = {account} AND e.boekjaar_id = {id}
+                    AND e.booked_on BETWEEN {from} AND {to}
+                    AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})) lines
+          WHERE NOT ({hide_corrected} AND corrected)
+          ORDER BY booked_on, number, id"
     )
     .select_as::<AccountLine>()
     .await
@@ -278,14 +372,15 @@ pub struct Sides {
     pub credit: i64,
 }
 
-/// Sums the debit and the credit side of the saldibalans of `boekjaar`: every account's saldo, and
-/// the result of the boekjaren before as one more saldo.
+/// Sums the debit and the credit side of the saldibalans of `boekjaar`: every account's saldo as
+/// [`saldi`] gives it.
 ///
 /// # Errors
 ///
-/// Returns the database's error.
+/// Returns [`ReportError::NoResultAccount`] and the database's error.
 pub async fn saldibalans_totals(boekjaar: &Boekjaar) -> laravel::Result<Sides> {
     let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
+    let target = carrier(boekjaar).await?;
     db::query!(
         "SELECT coalesce(sum(cents) FILTER (WHERE cents > 0), 0)::bigint AS debit,
                 coalesce(-sum(cents) FILTER (WHERE cents < 0), 0)::bigint AS credit
@@ -295,7 +390,7 @@ pub async fn saldibalans_totals(boekjaar: &Boekjaar) -> laravel::Result<Sides> {
                    JOIN boekjaren y ON y.vereniging_id = e.vereniging_id AND y.id = e.boekjaar_id
                    JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
                   WHERE l.vereniging_id = {vereniging} AND (y.id = {id} OR y.starts_on < {starts_on})
-                  GROUP BY CASE WHEN y.id = {id} OR a.rgs_code LIKE 'B%' THEN a.id END) saldi"
+                  GROUP BY CASE WHEN y.id = {id} OR a.rgs_code LIKE 'B%' THEN a.id ELSE {target} END) saldi"
     )
     .select_as::<Sides>()
     .await?

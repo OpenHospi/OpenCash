@@ -22,12 +22,12 @@
     "lasten": "Expenses",
     "result": "Result",
     "total": "Total",
-    "earlierResult": "Result of earlier financial years",
     "kinds": {
         "bezitting": "Asset",
         "schuld": "Liability",
         "eigenVermogen": "Equity",
         "baten": "Income",
         "lasten": "Expense"
-    }
+    },
+    "unappropriated": "of which not yet appropriated"
 }

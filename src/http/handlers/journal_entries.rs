@@ -14,9 +14,9 @@ use serde_json::{Value, json};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Account, AccountId, Boekjaar, BoekjaarId, Booking, BtwStatus, Concept, ConceptId, JournalEntry, JournalEntryId,
-    JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
-    VerenigingId,
+    Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, Concept, ConceptId, JournalEntry,
+    JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User,
+    Vereniging, VerenigingId, today,
 };
 
 const PER_PAGE: u64 = 25;
@@ -46,20 +46,8 @@ struct Summary {
 pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<ListQuery>) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
-    let boekjaren = Boekjaar::query()
-        .filter(Boekjaar::vereniging_id.eq(vereniging))
-        .order_by(Boekjaar::starts_on.desc())
-        .get()
-        .await?;
-    let today = today()?;
-    let current = match list.boekjaar {
-        Some(id) => boekjaren.iter().find(|boekjaar| boekjaar.id == id).or_abort(404)?,
-        None => boekjaren
-            .iter()
-            .find(|boekjaar| boekjaar.starts_on <= today && today <= boekjaar.ends_on)
-            .or_else(|| boekjaren.first())
-            .or_abort(404)?,
-    };
+    let boekjaren = Boekjaren::of(vereniging, list.boekjaar).await?;
+    let current = boekjaren.shown();
     let entries = JournalEntry::query()
         .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::boekjaar_id.eq(current.id))
         .order_by(JournalEntry::number.desc());
@@ -91,7 +79,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
         }
         summary.kostenplaats = summary.kostenplaats.or(line.kostenplaats_id);
     }
-    let names = kostenplaats_names(vereniging).await?;
+    let names = Kostenplaats::labels(vereniging).await?;
     let mut entries = Vec::with_capacity(ids.len());
     for (entry, description) in page.items() {
         let summary = summaries.get(&entry.id).or_abort(500)?;
@@ -112,6 +100,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
             shell => home::shell(&user).await?,
             canBook => user.can(LedgerPolicy::book, ()).await?,
             boekjaren => boekjaren
+                .all
                 .iter()
                 .map(|boekjaar| json!({ "id": boekjaar.id, "label": boekjaar.label() }))
                 .collect::<Vec<_>>(),
@@ -173,7 +162,7 @@ pub async fn show(
         .into_iter()
         .map(|account| (account.id, account))
         .collect();
-    let names = kostenplaats_names(vereniging).await?;
+    let names = Kostenplaats::labels(vereniging).await?;
     let subs = subkostenplaats_names(vereniging).await?;
     let lines = JournalLine::query()
         .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.eq(id))
@@ -278,7 +267,7 @@ pub async fn create(
 pub async fn form(user: &User, request: &Request, concept: Value, correction: Value) -> laravel::Result<Page> {
     let vereniging = user.vereniging_id;
     let english = matches!(Locale::of(request), Locale::En);
-    let names = kostenplaats_names(vereniging).await?;
+    let names = Kostenplaats::labels(vereniging).await?;
     let mut accounts = Vec::new();
     let mut money = Vec::new();
     let today = today()?;
@@ -329,25 +318,6 @@ pub async fn store(
     }
 
     Ok(redirect!(index))
-}
-
-/// Returns today's date in the Netherlands.
-fn today() -> laravel::Result<laravel::time::civil::Date> {
-    Ok(laravel::now().in_tz("Europe/Amsterdam")?.date())
-}
-
-/// Names every kostenplaats of the vereniging as a line shows it: "210 Borrel".
-async fn kostenplaats_names(vereniging: VerenigingId) -> laravel::Result<HashMap<KostenplaatsId, String>> {
-    let places = Kostenplaats::query()
-        .filter(Kostenplaats::vereniging_id.eq(vereniging))
-        .get()
-        .await?;
-    let mut names = HashMap::with_capacity(places.len());
-    for place in places {
-        names.insert(place.id, format!("{:03} {}", place.number, place.decrypt_name().await?));
-    }
-
-    Ok(names)
 }
 
 /// Names every subkostenplaats of the vereniging as a line shows it: "210.01 Gala".

@@ -9,14 +9,16 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
-use serde_json::json;
+use laravel::time::civil::Date;
+use serde_json::{Value, json};
 
-use super::export::{Cell, Table};
-use super::{Boekjaren, ReportQuery, account_name, kostenplaats_names};
+use super::export::{Cell, Format, Table};
+use super::{ReportQuery, account_name};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
-use crate::models::report::{self, Nature};
+use crate::models::report::{self, Nature, Selection};
 use crate::models::{Account, AccountId, AccountKind, JournalEntry, JournalEntryId, LedgerPolicy, User};
+use crate::models::{Boekjaar, BoekjaarId, Boekjaren, Kostenplaats, KostenplaatsId};
 
 /// The order of the groups: the balans, then the staat van baten en lasten.
 const KINDS: [AccountKind; 5] = [
@@ -83,12 +85,23 @@ pub async fn index(
     .into_response())
 }
 
-/// Shows one account in the boekjaar: its beginsaldo, every line with the saldo after it, and its
-/// eindsaldo, debit positive.
+/// Picks the boekjaar, the file to export to, and the lines an account page shows: a month of the
+/// boekjaar (`2026-10`), one kostenplaats, and whether corrected entries stay out.
+#[laravel::query]
+pub struct AccountQuery {
+    boekjaar: Option<BoekjaarId>,
+    formaat: Option<Format>,
+    periode: Option<String>,
+    kostenplaats: Option<KostenplaatsId>,
+    verberg: Option<bool>,
+}
+
+/// Shows one account in the boekjaar: the saldo before the selected lines, every selected line with
+/// the saldo after it, and the saldo after them, debit positive.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Params(id): Params<AccountId>,
-    Query(query): Query<ReportQuery>,
+    Query(query): Query<AccountQuery>,
     request: Request,
 ) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
@@ -100,8 +113,24 @@ pub async fn show(
     let kind = Nature::of(vereniging, id).await?.kind();
     let boekjaren = Boekjaren::of(vereniging, query.boekjaar).await?;
     let boekjaar = boekjaren.shown();
-    let begin = report::beginsaldo(boekjaar, id).await?;
-    let lines = report::account_lines(boekjaar, id, begin).await?;
+    let names = Kostenplaats::labels(vereniging).await?;
+    let months = months(boekjaar);
+    let mut selection = Selection::whole(boekjaar);
+    if let Some(period) = &query.periode {
+        let (from, to) = months
+            .iter()
+            .find(|month| month.0 == *period)
+            .map(|month| (month.1, month.2))
+            .or_abort(404)?;
+        (selection.from, selection.to) = (from, to);
+    }
+    if let Some(kostenplaats) = query.kostenplaats {
+        names.contains_key(&kostenplaats).then_some(()).or_abort(404)?;
+        selection.kostenplaats = Some(kostenplaats);
+    }
+    selection.hide_corrected = query.verberg == Some(true);
+    let begin = report::opening(boekjaar, id, &selection).await?;
+    let lines = report::account_lines(boekjaar, id, &selection, begin).await?;
     let entry_ids: Vec<JournalEntryId> = lines.iter().map(|line| line.journal_entry_id).collect();
     let entries = JournalEntry::query()
         .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.is_in(&entry_ids))
@@ -111,7 +140,6 @@ pub async fn show(
     for entry in &entries {
         descriptions.insert(entry.id, entry.decrypt_description().await?);
     }
-    let names = kostenplaats_names(vereniging).await?;
     let rows = lines
         .iter()
         .map(|line| {
@@ -158,7 +186,7 @@ pub async fn show(
                     Cell::Cents(saldo),
                 ])
             };
-        let first = edge(&table, "beginsaldo", boekjaar.starts_on, begin)?;
+        let first = edge(&table, "beginsaldo", selection.from, begin)?;
         table.rows.push(first);
         for line in &lines {
             table.rows.push(vec![
@@ -181,7 +209,7 @@ pub async fn show(
                 Cell::Cents(line.saldo),
             ]);
         }
-        let last = edge(&table, "eindsaldo", boekjaar.ends_on, end)?;
+        let last = edge(&table, "eindsaldo", selection.to, end)?;
         table.rows.push(last);
         return Ok(table.download(format)?.into_response());
     }
@@ -197,10 +225,46 @@ pub async fn show(
                 "kind": kind,
             }),
             boekjaren => boekjaren.props(),
-            begin => json!({ "date": boekjaar.starts_on, "saldo": begin }),
-            end => json!({ "date": boekjaar.ends_on, "saldo": end }),
+            begin => json!({ "date": selection.from, "saldo": begin }),
+            end => json!({ "date": selection.to, "saldo": end }),
             lines => rows,
+            periods => months.iter().map(|month| &month.0).collect::<Vec<_>>(),
+            kostenplaatsen => kostenplaats_options(&names),
+            filters => json!({
+                "period": query.periode,
+                "kostenplaats": selection.kostenplaats,
+                "hideCorrected": selection.hide_corrected,
+            }),
         },
     )
     .into_response())
+}
+
+/// The months of a boekjaar as `2026-09` with their first and last day inside the boekjaar.
+fn months(boekjaar: &Boekjaar) -> Vec<(String, Date, Date)> {
+    let mut months = Vec::new();
+    let mut from = boekjaar.starts_on;
+    while from <= boekjaar.ends_on {
+        let to = from.last_of_month().min(boekjaar.ends_on);
+        months.push((format!("{:04}-{:02}", from.year(), from.month()), from, to));
+        match to.tomorrow() {
+            Ok(next) => from = next,
+            Err(_) => break,
+        }
+    }
+
+    months
+}
+
+/// The kostenplaatsen a filter offers, by number: id, number and name.
+fn kostenplaats_options(labels: &HashMap<KostenplaatsId, String>) -> Vec<Value> {
+    let mut options: Vec<(&KostenplaatsId, &String)> = labels.iter().collect();
+    options.sort_by(|a, b| a.1.cmp(b.1));
+    options
+        .into_iter()
+        .map(|(id, label)| {
+            let (number, name) = label.split_once(' ').unwrap_or((label, ""));
+            json!({ "value": id.to_string(), "number": number, "name": name })
+        })
+        .collect()
 }

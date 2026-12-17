@@ -5,9 +5,11 @@
 //! kostenplaatsen, checked against figures computed by hand.
 
 use app::http::middleware::SignedIn;
+use std::collections::BTreeMap;
+
 use app::models::{
-    Account, AccountId, Boekjaar, BoekjaarId, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Length, NewEntry,
-    NewLine, Role, Subkostenplaats, SubkostenplaatsId, User, VerenigingId,
+    Account, AccountId, Boekjaar, BoekjaarId, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Kostenplaatsgroep,
+    Length, NewEntry, NewLine, Role, Subkostenplaats, SubkostenplaatsId, User, VerenigingId,
 };
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -242,9 +244,15 @@ async fn the_saldibalans_matches_the_hand_computed_saldi_in_each_boekjaar(app: A
     assert_eq!(rows[2]["kind"], "eigenVermogen");
     assert_eq!(rows[6]["kind"], "baten");
     assert_eq!(prop(&first, "total"), json!({ "debit": 156_000, "credit": 156_000 }));
-    assert_eq!(prop(&first, "earlierResult"), Value::Null);
+    assert!(
+        rows.as_array()
+            .into_iter()
+            .flatten()
+            .all(|row| row["unappropriated"].is_null())
+    );
 
-    // The balance accounts carry on; the result of 2026-2027 (29000 credit) is a row of its own.
+    // NOTE: settled on #272 (2026-12-17): the balance accounts carry on, and the result of
+    // 2026-2027 (29000 credit) shows on 0590 Resultaat boekjaar as not yet appropriated.
     let second = get(
         &app,
         &format!("/rapporten/saldibalans?boekjaar={}", books.second),
@@ -259,11 +267,22 @@ async fn the_saldibalans_matches_the_hand_computed_saldi_in_each_boekjaar(app: A
             ("0100", 60_000),
             ("0110", 0),
             ("0500", 0),
+            ("0590", 0),
             ("1100", 95_000),
             ("8000", 0)
         ])
     );
-    assert_eq!(prop(&second, "earlierResult"), json!({ "debit": 0, "credit": 29_000 }));
+    let result = rows
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|row| row["number"] == "0590")
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(
+        (result["credit"].as_i64(), result["unappropriated"].as_i64()),
+        (Some(29_000), Some(29_000))
+    );
     assert_eq!(prop(&second, "total"), json!({ "debit": 155_000, "credit": 155_000 }));
 
     Ok(())
@@ -637,6 +656,150 @@ async fn an_export_has_the_scope_of_its_page(app: Application) -> laravel::Resul
         get(&app, &export, a, &lid).await.assert_forbidden();
         get(&app, &export, b, &other).await.assert_not_found();
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_account_of_the_result_opens_with_the_earlier_result(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let result = a.scope(async || account("0590").await).await?;
+
+    let first = get(
+        &app,
+        &format!("/rapporten/grootboek/{result}?boekjaar={}", books.first),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(prop(&first, "begin")["saldo"], 0);
+    let second = get(
+        &app,
+        &format!("/rapporten/grootboek/{result}?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(prop(&second, "begin")["saldo"], -29_000);
+    assert_eq!(prop(&second, "end")["saldo"], -29_000);
+
+    Ok(())
+}
+
+// NOTE: the approved fixture of the account page: a month, one kostenplaats, and corrected
+// entries hidden; the saldi follow the selection.
+#[laravel::test]
+async fn the_account_page_narrows_to_a_month_a_kostenplaats_and_uncorrected_entries(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let (bank, food) = a
+        .scope(async || {
+            let wrong = post(
+                &pen,
+                date(2026, 10, 15),
+                "Verkeerd geboekt",
+                vec![
+                    line("4010", Side::Debit, 700, Some(books.borrel), None).await?,
+                    line("1100", Side::Credit, 700, None, None).await?,
+                ],
+            )
+            .await?;
+            JournalEntry::reverse(&pen, SOURCE, wrong.id, date(2026, 10, 16), "Tegenboeking".to_owned()).await?;
+            Ok((account("1100").await?, account("4010").await?))
+        })
+        .await?;
+    let base = format!("/rapporten/grootboek/{bank}?boekjaar={}", books.first);
+
+    let page = get(&app, &base, a, &pen).await;
+    let periods = prop(&page, "periods");
+    assert_eq!(periods.as_array().map(Vec::len), Some(12));
+    assert_eq!(periods[0], "2026-09");
+    assert_eq!(
+        prop(&page, "filters"),
+        json!({ "period": null, "kostenplaats": null, "hideCorrected": false })
+    );
+
+    let october = get(&app, &format!("{base}&periode=2026-10"), a, &pen).await;
+    assert_eq!(
+        prop(&october, "begin"),
+        json!({ "date": "2026-10-01", "saldo": 100_000 })
+    );
+    assert_eq!(
+        pairs(&prop(&october, "lines"), "saldo"),
+        owned(&[
+            ("2026-0002", 150_000),
+            ("2026-0003", 138_000),
+            ("2026-0004", 135_000),
+            ("2026-0007", 134_300),
+            ("2026-0008", 135_000),
+        ])
+    );
+    assert_eq!(prop(&october, "end"), json!({ "date": "2026-10-31", "saldo": 135_000 }));
+
+    let uncorrected = get(&app, &format!("{base}&periode=2026-10&verberg=true"), a, &pen).await;
+    assert_eq!(
+        pairs(&prop(&uncorrected, "lines"), "saldo"),
+        owned(&[("2026-0002", 150_000), ("2026-0003", 138_000), ("2026-0004", 135_000)])
+    );
+
+    let borrel = get(
+        &app,
+        &format!(
+            "/rapporten/grootboek/{food}?boekjaar={}&kostenplaats={}",
+            books.first, books.borrel
+        ),
+        a,
+        &pen,
+    )
+    .await;
+    assert_eq!(
+        pairs(&prop(&borrel, "lines"), "saldo"),
+        owned(&[
+            ("2026-0003", 12_000),
+            ("2026-0004", 15_000),
+            ("2026-0007", 15_700),
+            ("2026-0008", 15_000)
+        ])
+    );
+
+    get(&app, &format!("{base}&periode=2027-09"), a, &pen)
+        .await
+        .assert_not_found();
+    let (b, _) = vereniging(&app, "B").await?;
+    let foreign = b.scope(async || Kostenplaats::seed(b, 220, "Bar").await).await?.id;
+    get(&app, &format!("{base}&kostenplaats={foreign}"), a, &pen)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-16): a named range of a hundred is a heading in
+// the reports; an unnamed one shows its number, and without names there are no headings.
+#[laravel::test]
+async fn the_kostenplaatsen_report_shows_the_named_ranges_as_headings(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let path = format!("/rapporten/kostenplaatsen?boekjaar={}", books.first);
+    let groups = |response: &TestResponse| -> Vec<Value> {
+        prop(response, "kostenplaatsen")
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|row| row["group"].clone())
+            .collect()
+    };
+
+    assert_eq!(groups(&get(&app, &path, a, &pen).await), [Value::Null, Value::Null]);
+    a.scope(async || Kostenplaatsgroep::name_all(&pen, &BTreeMap::from([(200, "Commissies".to_owned())])).await)
+        .await?;
+    let named = get(&app, &path, a, &pen).await;
+    assert_eq!(groups(&named), [json!("100"), json!("200 Commissies")]);
+    let csv = get(&app, &format!("{path}&formaat=csv"), a, &pen).await.text();
+    assert!(csv.contains("\n200 Commissies,,,\n210 Borrel,"), "{csv}");
 
     Ok(())
 }

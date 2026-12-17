@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
+import { Fragment } from 'react';
 
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
@@ -28,7 +29,14 @@ interface Figures {
 
 interface Props {
     boekjaren: Boekjaren;
-    kostenplaatsen: (Figures & { id: number; number: string; name: string; active: boolean })[];
+    kostenplaatsen: (Figures & {
+        /** The heading of its range of a hundred, as "200 Commissies", when the vereniging names ranges. */
+        group: string | null;
+        id: number;
+        number: string;
+        name: string;
+        active: boolean;
+    })[];
     total: Figures;
 }
 
@@ -67,24 +75,33 @@ export default function Kostenplaatsen({ boekjaren, kostenplaatsen, total }: Pro
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {kostenplaatsen.map((row) => (
-                                <TableRow key={row.id}>
-                                    <TableHead scope="row" className="font-normal whitespace-normal">
-                                        <Link
-                                            href={`/rapporten/kostenplaatsen/${row.id}?boekjaar=${boekjaren.shown}`}
-                                            className="underline-offset-4 hover:underline"
-                                        >
-                                            <span className="text-muted-foreground tabular-nums">{row.number}</span>{' '}
-                                            {row.name}
-                                        </Link>
-                                        {!row.active && (
-                                            <Badge variant="outline" className="ml-2 font-normal">
-                                                {t.kostenplaatsen.inactive}
-                                            </Badge>
-                                        )}
-                                    </TableHead>
-                                    {figures(row)}
-                                </TableRow>
+                            {kostenplaatsen.map((row, index) => (
+                                <Fragment key={row.id}>
+                                    {row.group && row.group !== kostenplaatsen[index - 1]?.group && (
+                                        <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                            <TableHead scope="colgroup" colSpan={4} className="font-semibold">
+                                                {row.group}
+                                            </TableHead>
+                                        </TableRow>
+                                    )}
+                                    <TableRow>
+                                        <TableHead scope="row" className="font-normal whitespace-normal">
+                                            <Link
+                                                href={`/rapporten/kostenplaatsen/${row.id}?boekjaar=${boekjaren.shown}`}
+                                                className="underline-offset-4 hover:underline"
+                                            >
+                                                <span className="text-muted-foreground tabular-nums">{row.number}</span>{' '}
+                                                {row.name}
+                                            </Link>
+                                            {!row.active && (
+                                                <Badge variant="outline" className="ml-2 font-normal">
+                                                    {t.kostenplaatsen.inactive}
+                                                </Badge>
+                                            )}
+                                        </TableHead>
+                                        {figures(row)}
+                                    </TableRow>
+                                </Fragment>
                             ))}
                         </TableBody>
                         <TableFooter>

@@ -200,6 +200,62 @@ impl Boekjaar {
     }
 }
 
+/// The boekjaren of a vereniging, the newest first, and the one a page shows.
+#[derive(Debug)]
+pub struct Boekjaren {
+    pub all: Vec<Boekjaar>,
+    shown: usize,
+}
+
+impl Boekjaren {
+    /// Loads the boekjaren of `vereniging` and picks `asked`, else the one that holds today in
+    /// the Netherlands, else the newest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a boekjaar of another vereniging or a vereniging without boekjaren.
+    pub async fn of(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
+        let all = Boekjaar::query()
+            .filter(Boekjaar::vereniging_id.eq(vereniging))
+            .order_by(Boekjaar::starts_on.desc())
+            .get()
+            .await?;
+        let today = today()?;
+        let shown = match asked {
+            Some(id) => all.iter().position(|boekjaar| boekjaar.id == id),
+            None => all
+                .iter()
+                .position(|boekjaar| boekjaar.starts_on <= today && today <= boekjaar.ends_on)
+                .or((!all.is_empty()).then_some(0)),
+        }
+        .or_abort(404)?;
+
+        Ok(Self { all, shown })
+    }
+
+    /// Returns the boekjaar the page shows.
+    pub fn shown(&self) -> &Boekjaar {
+        &self.all[self.shown]
+    }
+
+    /// The props of the boekjaar select: every boekjaar by id and label, and the one shown.
+    pub fn props(&self) -> Value {
+        serde_json::json!({
+            "list": self.all.iter().map(|boekjaar| serde_json::json!({ "id": boekjaar.id, "label": boekjaar.label() })).collect::<Vec<_>>(),
+            "shown": self.shown().id,
+        })
+    }
+}
+
+/// Returns today's date in the Netherlands, where the boekjaren and their dates lie.
+///
+/// # Errors
+///
+/// Returns an error when the time zone database lacks Europe/Amsterdam.
+pub fn today() -> laravel::Result<Date> {
+    Ok(laravel::now().in_tz("Europe/Amsterdam")?.date())
+}
+
 super::id! {
     /// Identifies a row of the aangifteschema.
     AangifteschemaId
