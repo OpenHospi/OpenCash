@@ -1,0 +1,31 @@
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: MIT -->
+
+# Begroting
+
+De begroting zet per kostenplaats de begrote baten en lasten van een boekjaar vast. De penningmeester voert haar in bij **Instellingen**, **Begroting**. Iedereen met een rol kan haar lezen.
+
+## Een begroting invullen
+
+1. Kies **Nieuwe versie**. De eerste versie heet **Begroting**; kies **Opslaan**.
+2. Vul per kostenplaats de **Begrote baten** en **Begrote lasten** in, en onderaan het bedrag voor **Onvoorzien**. OpenCash rekent het **Saldo** zelf uit.
+3. Kies **Opslaan**.
+
+Tot de ALV de begroting vaststelt, heet de versie voorlopig en kun je haar blijven wijzigen.
+
+![De begroting invullen](/screenshots/begroting.png)
+
+## Vaststellen en herbegroten
+
+1. Heeft de ALV de begroting vastgesteld, kies dan **Vaststellen**.
+2. Kies de **Datum ALV-besluit** en kies **Vaststellen**.
+
+Een vastgestelde versie verandert niet meer. Moet er toch iets anders, kies dan **Nieuwe versie**, bijvoorbeeld een herbegroting voor de H-ALV. Die begint als kopie van de vorige versie.
+
+## Begroting naast realisatie
+
+Het rapport **Kostenplaatsen** onder **Rapporten** zet per kostenplaats de begroting naast wat er geboekt is, met het verschil. Een kostenplaats boven haar budget krijgt **Over budget**. Bij **Versie** kies je één versie, of **Begroting naast herbegroting**. Exporteren kan naar Excel, CSV en PDF.
+
+Een budget blokkeert nooit: je kunt altijd boeken, ook boven het budget.
+
+![Begroting naast realisatie](/screenshots/begroting-rapport.png)

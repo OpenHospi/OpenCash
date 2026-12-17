@@ -13,7 +13,10 @@
 #      docs/VERSIONS.md names it, and every PROVENANCE.md a row names exists;
 #   3. every scripts/vendor/*.sh is named by a row of docs/VERSIONS.md;
 #   4. no file under .vendor-cache/ is tracked, so a cache-only source never
-#      reaches the tree.
+#      reaches the tree;
+#   5. every package.json in the tree names an exact version or a caret range
+#      on one (an npm: alias to one included), never a wider range or a tag;
+#   6. the VitePress row equals the version docs-site/package.json installs.
 #
 #   scripts/checks/versions.sh              check the tree
 #   scripts/checks/versions.sh --self-test  prove each check refuses a
@@ -21,12 +24,15 @@
 #
 # Exit 0 when every check passes, 1 naming each failure, 2 on a usage error.
 #
-# Requires: shasum, awk, git.
+# Requires: shasum, awk, git, jq.
 
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 matrix="docs/VERSIONS.md"
+# An exact version or a caret range on one, or an npm: alias to either.
+npm_version='^(npm:(@[^/]+/)?[^@]+@)?\^?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+
 
 check() {
   local dir="$1" failures=0 script name corpus
@@ -63,6 +69,24 @@ check() {
     done < <(git ls-files -- .vendor-cache)
   fi
 
+  local manifest pinned installed
+  while IFS= read -r manifest; do
+    while IFS= read -r corpus; do
+      fail "$manifest $corpus"
+    done < <(jq -r --arg re "$npm_version" '
+      [ (.dependencies // {}), (.devDependencies // {}), (.optionalDependencies // {}), (.overrides // {}) ]
+      | add // {}
+      | to_entries[]
+      | select((.value | type) == "string")
+      | select((.value | test($re)) | not)
+      | "\(.key): \"\(.value)\" is neither an exact version nor a caret range on one"' "$manifest")
+  done < <(git ls-files --cached --others --exclude-standard -- '*package.json' | grep -v '/node_modules/' || true)
+
+  pinned="$(awk -F'|' '$2 ~ /^ *VitePress/ { print $3; exit }' "$matrix" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?' | head -n1)"
+  installed="$(jq -r '.dependencies.vitepress // .devDependencies.vitepress // empty' docs-site/package.json 2>/dev/null)"
+  [[ -n "$pinned" && "$pinned" == "$installed" ]] ||
+    fail "the VitePress row of $matrix pins '${pinned}', docs-site/package.json installs '${installed}'"
+
   if [[ "$failures" -gt 0 ]]; then
     printf 'versions: %s failure(s); re-run the vendor script, never edit a vendored file\n' "$failures" >&2
     return 1
@@ -84,8 +108,10 @@ self_test() {
   fresh() {
     copy="$work/tree"
     rm -rf "$copy"
-    mkdir -p "$copy/docs" "$copy/scripts" "$copy/resources/css"
+    mkdir -p "$copy/docs" "$copy/scripts" "$copy/resources/css" "$copy/docs-site"
     cp -R "$root/scripts/vendor" "$root/scripts/checks" "$copy/scripts/"
+    cp "$root/package.json" "$copy/package.json"
+    cp "$root/docs-site/package.json" "$copy/docs-site/package.json"
     cp -R "$root/docs/specs" "$copy/docs/"
     cp -R "$root/resources/css/vendor" "$copy/resources/css/"
     cp "$root/$matrix" "$copy/$matrix"
@@ -165,7 +191,24 @@ self_test() {
   refused "a tracked cache-only file"
   grep -qF '.vendor-cache/ncsc-tls/page.pdf is tracked' "$work/err" || st_fail "the refusal did not name the cached file"
 
-  echo "versions: self-test OK (an untouched tree passed; an edited RFC, ASVS chapter or NIST standard, an added or removed vendored file, an unpinned file, a moved pin, a stale digest, a cache-only copy in the tree, a missing PROVENANCE.md, an unlisted tree and a tracked cache file were each refused)."
+  fresh
+  jq '.dependencies.react = "latest"' "$copy/package.json" > "$work/package.json"
+  mv "$work/package.json" "$copy/package.json"
+  refused "an npm tag in package.json"
+  grep -qF 'react: "latest"' "$work/err" || st_fail "the refusal did not name the package"
+
+  fresh
+  jq '.dependencies.vitepress = ">=1.0.0"' "$copy/docs-site/package.json" > "$work/package.json"
+  mv "$work/package.json" "$copy/docs-site/package.json"
+  refused "a wide range in docs-site/package.json"
+
+  fresh
+  jq '.dependencies.vitepress = "0.0.1"' "$copy/docs-site/package.json" > "$work/package.json"
+  mv "$work/package.json" "$copy/docs-site/package.json"
+  refused "a VitePress version the matrix does not pin"
+  grep -qF "the VitePress row" "$work/err" || st_fail "the refusal did not name the VitePress row"
+
+  echo "versions: self-test OK (an untouched tree passed; an edited RFC, ASVS chapter or NIST standard, an added or removed vendored file, an unpinned file, a moved pin, a stale digest, a cache-only copy in the tree, a missing PROVENANCE.md, an unlisted tree, a tracked cache file, an npm tag, a wide npm range and a VitePress version off the matrix were each refused)."
 }
 
 case "${1:-}" in
