@@ -6,6 +6,7 @@ use std::fs;
 use app::rules::BtwForm;
 use app::rules::btw_rubrieken::FORMS;
 use aws_lc_rs::digest::{SHA256, digest};
+use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 
 const RUBRIEKEN: [&str; 13] = [
@@ -66,4 +67,28 @@ fn the_generated_modules_match_the_vendored_sources() {
             );
         }
     }
+}
+
+// NOTE: GSP OB aangifte & Suppletie 2025_3: 5a sums the btw of 1a to 4b, so no line carries it;
+// every other rubriek of every generated form has its btw-code.
+#[laravel::test]
+async fn every_rubriek_a_line_can_carry_has_a_btw_code(app: Application) -> laravel::Result<()> {
+    let (a, _) = super::verenigingen::vereniging(&app, "A").await?;
+    let codes = a
+        .scope(async || {
+            laravel::db::query!("SELECT rubriek FROM btw_codes WHERE code = rubriek ORDER BY code")
+                .select_as::<String>()
+                .await
+        })
+        .await?;
+    for form in FORMS {
+        let rubrieken: Vec<&str> = form
+            .rubrieken()
+            .map(|rubriek| rubriek.code)
+            .filter(|code| *code != "5a")
+            .collect();
+        assert_eq!(codes, rubrieken, "{}", form.package);
+    }
+
+    Ok(())
 }

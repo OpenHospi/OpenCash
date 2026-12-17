@@ -43,6 +43,8 @@ pub struct Table {
     pub boekjaar: String,
     pub columns: Vec<String>,
     pub rows: Vec<Vec<Cell>>,
+    /// The people who sign the report on paper; the PDF ends with a line for each.
+    pub signers: Vec<String>,
 }
 
 impl Table {
@@ -65,6 +67,7 @@ impl Table {
             boekjaar,
             columns: Vec::new(),
             rows: Vec::new(),
+            signers: Vec::new(),
         })
     }
 
@@ -100,7 +103,10 @@ impl Table {
         let (extension, contents) = match format {
             Format::Csv => ("csv", self.csv()?),
             Format::Xlsx => ("xlsx", self.xlsx()?),
-            Format::Pdf => ("pdf", self.pdf()),
+            Format::Pdf => (
+                "pdf",
+                self.pdf([self.text("signatures")?, self.text("signature")?, self.text("date")?]),
+            ),
         };
         let name = format!("{} {}.{extension}", self.title, self.boekjaar);
 
@@ -159,10 +165,11 @@ impl Table {
         Ok(workbook.save_to_buffer()?)
     }
 
-    /// Lays the table out on A4 pages in Helvetica, the amounts right-aligned in Courier.
+    /// Lays the table out on A4 pages in Helvetica, the amounts right-aligned in Courier, and ends
+    /// with a line per signer under the three labels given.
     // NOTE: ISO 32000-1 9.6.2.2: the 14 standard fonts need no embedding; Courier's glyphs are all
     // 600 units wide, which right-aligns an amount without font metrics.
-    fn pdf(&self) -> Vec<u8> {
+    fn pdf(&self, [signatures, signature, date]: [String; 3]) -> Vec<u8> {
         const SHORT: f32 = 210.0;
         const LONG: f32 = 297.0;
         const MARGIN: f32 = 15.0;
@@ -246,6 +253,39 @@ impl Table {
                 })
                 .collect();
             row(&mut ops, y, &shown, &kinds, false);
+        }
+        if !self.signers.is_empty() {
+            if y - 3.0 * LINE * (self.signers.len() as f32 + 1.0) < MARGIN {
+                pages.push(PdfPage::new(Mm(width), Mm(height), std::mem::take(&mut ops)));
+                y = height - MARGIN;
+            } else {
+                y -= 3.0 * LINE;
+            }
+            text(&mut ops, MARGIN, y, BuiltinFont::HelveticaBold, &signatures);
+            for signer in &self.signers {
+                y -= 3.0 * LINE;
+                text(
+                    &mut ops,
+                    MARGIN,
+                    y,
+                    BuiltinFont::Helvetica,
+                    &shortened(signer, fits(60.0)),
+                );
+                text(
+                    &mut ops,
+                    MARGIN + 65.0,
+                    y,
+                    BuiltinFont::Helvetica,
+                    &format!("{signature} ______________________"),
+                );
+                text(
+                    &mut ops,
+                    MARGIN + 135.0,
+                    y,
+                    BuiltinFont::Helvetica,
+                    &format!("{date} ____________"),
+                );
+            }
         }
         pages.push(PdfPage::new(Mm(width), Mm(height), ops));
 

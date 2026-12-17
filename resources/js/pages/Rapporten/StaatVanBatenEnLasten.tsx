@@ -1,90 +1,29 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Fragment } from 'react';
-
 import { AccountLink } from '@/components/account-link';
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
-import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-    Table,
-    TableBody,
-    TableCaption,
-    TableCell,
-    TableFooter,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import { type ReportGroup, ReportGroups } from '@/components/report-groups';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
-
-import type { AccountLine } from './Grootboek';
-
-/** The accounts of one RGS category under its heading. */
-interface Group {
-    heading: string;
-    lines: AccountLine[];
-}
 
 interface Props {
     boekjaren: Boekjaren;
-    baten: Group[];
-    lasten: Group[];
+    baten: ReportGroup[];
+    lasten: ReportGroup[];
     totals: { baten: number; lasten: number; result: number };
+    /** What the boekjaar moved from the result onto each reserve: an addition positive, a withdrawal negative. */
+    bestemming: { id: number; number: string; name: string; cents: number }[];
 }
 
-/** The baten and the lasten of the boekjaar per account under their RGS category, their totals and the result, as the server computed them. */
-export default function StaatVanBatenEnLasten({ boekjaren, baten, lasten, totals }: Props) {
+/** The baten and the lasten of the boekjaar per account under their RGS category, their totals, the result and the resultaatbestemming, as the server computed them. */
+export default function StaatVanBatenEnLasten({ boekjaren, baten, lasten, totals, bestemming }: Props) {
     const t = useMessages();
     const { money } = useFormat();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
-    const side = (title: string, groups: Group[], total: number) => (
-        <div className="overflow-hidden rounded-lg border">
-            <Table>
-                <TableCaption className="sr-only">{t.rapporten.caption(title, year)}</TableCaption>
-                <TableHeader className="bg-muted">
-                    <TableRow>
-                        <TableHead>{title}</TableHead>
-                        <TableHead className="text-right">{year}</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {groups.map((group) => (
-                        <Fragment key={group.heading}>
-                            <TableRow className="bg-muted/50 hover:bg-muted/50">
-                                <TableHead scope="colgroup" colSpan={2} className="font-semibold">
-                                    {group.heading}
-                                </TableHead>
-                            </TableRow>
-                            {group.lines.map((line) => (
-                                <TableRow key={line.id}>
-                                    <TableHead
-                                        scope="row"
-                                        className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
-                                    >
-                                        <AccountLink
-                                            number={line.number}
-                                            name={line.name}
-                                            href={`/rapporten/grootboek/${line.id}?boekjaar=${boekjaren.shown}`}
-                                        />
-                                    </TableHead>
-                                    <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
-                                </TableRow>
-                            ))}
-                        </Fragment>
-                    ))}
-                </TableBody>
-                <TableFooter>
-                    <TableRow>
-                        <TableHead scope="row">{t.common.total}</TableHead>
-                        <TableCell className="text-right tabular-nums">{money(total)}</TableCell>
-                    </TableRow>
-                </TableFooter>
-            </Table>
-        </div>
-    );
 
     return (
         <Page
@@ -94,8 +33,20 @@ export default function StaatVanBatenEnLasten({ boekjaren, baten, lasten, totals
             filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/staat-van-baten-en-lasten" />}
         >
             <div className="grid gap-6 xl:grid-cols-2">
-                {side(t.rapporten.baten, baten, totals.baten)}
-                {side(t.rapporten.lasten, lasten, totals.lasten)}
+                <ReportGroups
+                    title={t.rapporten.baten}
+                    year={year}
+                    boekjaar={boekjaren.shown}
+                    groups={baten}
+                    total={totals.baten}
+                />
+                <ReportGroups
+                    title={t.rapporten.lasten}
+                    year={year}
+                    boekjaar={boekjaren.shown}
+                    groups={lasten}
+                    total={totals.lasten}
+                />
                 <Card className="xl:col-span-2">
                     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                         <CardTitle>
@@ -103,6 +54,34 @@ export default function StaatVanBatenEnLasten({ boekjaren, baten, lasten, totals
                         </CardTitle>
                         <p className="text-xl font-semibold tabular-nums">{money(totals.result)}</p>
                     </CardHeader>
+                    {bestemming.length > 0 && (
+                        <CardContent>
+                            <Table>
+                                <TableCaption className="text-left font-medium text-foreground caption-top">
+                                    {t.rapporten.resultaatbestemming}
+                                </TableCaption>
+                                <TableBody>
+                                    {bestemming.map((line) => (
+                                        <TableRow key={line.id}>
+                                            <TableHead
+                                                scope="row"
+                                                className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                            >
+                                                <AccountLink
+                                                    number={line.number}
+                                                    name={line.name}
+                                                    href={`/rapporten/grootboek/${line.id}?boekjaar=${boekjaren.shown}`}
+                                                />
+                                            </TableHead>
+                                            <TableCell className="text-right tabular-nums">
+                                                {money(line.cents)}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    )}
                 </Card>
             </div>
         </Page>
