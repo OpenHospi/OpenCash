@@ -2,20 +2,32 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
+import { CircleAlertIcon } from 'lucide-react';
 
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { type Subkostenplaats, SubkostenplaatsenTable } from '@/components/subkostenplaatsen-table';
 import { buttonVariants } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
+import { cn } from 'cn';
 
 interface Props {
     kostenplaats: { id: number; number: string; name: string; commissie: boolean; active: boolean };
     boekjaren: Boekjaren;
     totals: { baten: number; lasten: number; saldo: number };
+    /** The begrote saldo in the latest version and the realised saldo less it; null without a begroting. */
+    budget: { saldo: number; left: number } | null;
     /** Null when the kostenplaats has no subkostenplaatsen; the last row is "Zonder subkostenplaats". */
     subkostenplaatsen: Subkostenplaats[] | null;
     /** The subkostenplaats whose lines show, named, or with a null name for the lines without one. */
@@ -33,10 +45,18 @@ interface Props {
 }
 
 /** One kostenplaats in the boekjaar: its figures, the same per subkostenplaats, and its lines. */
-export default function Kostenplaats({ kostenplaats, boekjaren, totals, subkostenplaatsen, filter, lines }: Props) {
+export default function Kostenplaats({
+    kostenplaats,
+    boekjaren,
+    totals,
+    budget,
+    subkostenplaatsen,
+    filter,
+    lines,
+}: Props) {
     const t = useMessages();
     const a = t.subkostenplaatsen;
-    const { date, money } = useFormat();
+    const { date, money, signed } = useFormat();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
     const title = `${kostenplaats.number} ${kostenplaats.name}`;
     const href = `/rapporten/kostenplaatsen/${kostenplaats.id}`;
@@ -67,7 +87,7 @@ export default function Kostenplaats({ kostenplaats, boekjaren, totals, subkoste
             action={<ExportMenu href={`${href}?boekjaar=${boekjaren.shown}`} />}
             filters={<BoekjaarSelect boekjaren={boekjaren} href={href} />}
         >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-3', budget && 'sm:grid-cols-2 lg:grid-cols-4')}>
                 {figures.map((figure) => (
                     <Card key={figure.label}>
                         <CardHeader>
@@ -76,6 +96,19 @@ export default function Kostenplaats({ kostenplaats, boekjaren, totals, subkoste
                         </CardHeader>
                     </Card>
                 ))}
+                {budget && (
+                    <Card>
+                        <CardHeader>
+                            <CardDescription>{t.begroting.budget}</CardDescription>
+                            <CardTitle className="text-2xl font-semibold tabular-nums">{money(budget.saldo)}</CardTitle>
+                        </CardHeader>
+                        <CardFooter className="gap-1 text-sm text-muted-foreground">
+                            {budget.left < 0 && <CircleAlertIcon className="size-4" aria-hidden />}
+                            {budget.left < 0 ? t.begroting.over : t.begroting.left}
+                            <span className="tabular-nums">{signed(budget.left)}</span>
+                        </CardFooter>
+                    </Card>
+                )}
             </div>
             {subkostenplaatsen && (
                 <Card>

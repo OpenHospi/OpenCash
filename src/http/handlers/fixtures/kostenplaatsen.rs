@@ -340,24 +340,23 @@ fn budget(baten: i64, lasten: i64) -> Value {
 /// One row of the budget report: the budgets of the versions shown, the realisatie and the
 /// difference of the realised saldo with the last budget shown; `over` when it falls short.
 fn budget_row(versions: &[&str], figures: Figures, baten: i64, lasten: i64) -> Value {
+    let pick = |version: &str| {
+        if version == "herbegroting" {
+            (figures.2, figures.3)
+        } else {
+            (figures.0, figures.1)
+        }
+    };
     let budgets: serde_json::Map<String, Value> = versions
         .iter()
         .map(|&version| {
-            let (b, l) = if version == "herbegroting" {
-                (figures.2, figures.3)
-            } else {
-                (figures.0, figures.1)
-            };
+            let (b, l) = pick(version);
             (version.to_owned(), budget(b, l))
         })
         .collect();
-    let (b, l) = if versions.contains(&"herbegroting") {
-        (figures.2, figures.3)
-    } else {
-        (figures.0, figures.1)
-    };
+    let (b, l) = pick(versions.last().copied().unwrap_or("begroting"));
     let verschil = (baten - lasten) - (b - l);
-    json!({ "budgets": budgets, "baten": baten, "lasten": lasten, "verschil": verschil, "over": verschil < 0 })
+    json!({ "budgets": budgets, "baten": baten, "lasten": lasten, "saldo": baten - lasten, "verschil": verschil, "over": verschil < 0 })
 }
 
 /// The budget report of the boekjaar: per kostenplaats the begrote and realised baten and lasten and
@@ -371,41 +370,43 @@ pub fn report(variant: &Variant, version: &str) -> Value {
     };
     let mut sum: Figures = (0, 0, 0, 0);
     let (mut baten, mut lasten) = (0, 0);
-    let groups: Vec<Value> = GROUPS
+    let rows: Vec<Value> = PLACES
         .iter()
-        .map(|&(from, name)| {
-            let rows: Vec<Value> = PLACES
-                .iter()
-                .filter(|((_, number, ..), _)| number[..1] == from[..1])
-                .map(|&((id, number, name, _, active), figures)| {
-                    let (b, l) = totals(id);
-                    sum = (
-                        sum.0 + figures.0,
-                        sum.1 + figures.1,
-                        sum.2 + figures.2,
-                        sum.3 + figures.3,
-                    );
-                    (baten, lasten) = (baten + b, lasten + l);
-                    let mut row = budget_row(versions, figures, b, l);
-                    row["number"] = json!(number);
-                    row["kostenplaats"] = json!(name);
-                    row["active"] = json!(active);
-                    row["href"] = json!(href(id));
-                    row["subkostenplaatsen"] = split(variant, id);
-                    row
-                })
-                .collect();
-            json!({ "number": from, "name": name, "rows": rows })
+        .map(|&((id, number, name, _, active), figures)| {
+            let (b, l) = totals(id);
+            sum = (
+                sum.0 + figures.0,
+                sum.1 + figures.1,
+                sum.2 + figures.2,
+                sum.3 + figures.3,
+            );
+            (baten, lasten) = (baten + b, lasten + l);
+            let group = GROUPS.iter().find(|(from, _)| from[..1] == number[..1]);
+            let mut row = budget_row(versions, figures, b, l);
+            row["group"] = json!(group.map(|&(from, name)| format!("{from} {name}")));
+            row["number"] = json!(number);
+            row["kostenplaats"] = json!(name);
+            row["active"] = json!(active);
+            row["href"] = json!(href(id));
+            row["subkostenplaatsen"] = split(variant, id);
+            row
         })
-        .filter(|group| group["rows"].as_array().is_some_and(|rows| !rows.is_empty()))
         .collect();
     let onvoorzien = (0, ONVOORZIEN.0, 0, ONVOORZIEN.1);
     sum = (sum.0, sum.1 + onvoorzien.1, sum.2, sum.3 + onvoorzien.3);
+    let names = |key: &str| {
+        if key == "herbegroting" {
+            "Herbegroting (H-ALV)"
+        } else {
+            "Begroting"
+        }
+    };
     json!({
-        "version": versions.join("-"),
-        "versions": versions,
+        "version": if versions.len() > 1 { "vergelijken" } else { versions[0] },
+        "versions": VERSIONS.map(|(key, ..)| json!({ "key": key, "name": names(key) })),
+        "shown": versions.iter().map(|&key| json!({ "key": key, "name": names(key) })).collect::<Vec<_>>(),
         "total": budget_row(versions, sum, baten, lasten),
-        "groups": groups,
+        "rows": rows,
         "onvoorzien": budget_row(versions, onvoorzien, 0, 0),
         "reserveringen": [
             { "kind": "toevoeging", "reserve": "Bestemmingsreserve lustrum", "budgets": { "begroting": 150000, "herbegroting": 150000 }, "booked": 0 },
