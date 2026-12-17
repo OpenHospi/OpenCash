@@ -113,6 +113,8 @@ pub enum AuditAction {
     PasskeyRemoved,
     /// A user got new recovery codes; the subject is the user.
     RecoveryCodesIssued,
+    /// A user made a new passkey with a recovery code and an e-mailed code; the subject is the user.
+    RecoveryCodeUsed,
     /// A user signed in; the subject is the user.
     SignedIn,
     /// Every session of a user ended, by the user or by a change to their role; the subject is the

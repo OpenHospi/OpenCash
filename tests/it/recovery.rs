@@ -1,0 +1,242 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The recovery of an account with a recovery code and an e-mailed code (#442).
+
+use app::models::{AuditAction, AuditRecord, PasskeyChange, PasskeyNotice, RecoveryCodeMail, VerenigingId};
+use laravel::mail;
+use laravel::queue;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+
+use crate::sign_in::{Authenticator, UP, UV, enrolled, follow, invited, signed_in};
+
+const START: &str = "/v/synthetica/recovery";
+const CODE: &str = "/v/synthetica/recovery/code";
+const PASSKEY: &str = "/v/synthetica/recovery/passkey";
+
+/// Enrols the penningmeester of a new vereniging and returns the recovery codes and the passkey.
+async fn enrolled_with_codes(app: &Application) -> laravel::Result<(VerenigingId, Vec<String>, Authenticator)> {
+    let (vereniging, link) = invited(app, "Synthetica", "synthetica").await?;
+    let (response, passkey) = enrolled(app, &link).await;
+    let codes = follow(app, &response)
+        .await
+        .assert_inertia()
+        .prop("codes")
+        .and_then(Value::as_array)
+        .map(|codes| {
+            codes
+                .iter()
+                .filter_map(|code| code.as_str().map(str::to_owned))
+                .collect()
+        })
+        .expect("codes");
+
+    Ok((vereniging, codes, passkey))
+}
+
+/// Starts a recovery as a guest in a browser of its own and returns the response.
+async fn start(app: &Application, email: &str, code: &str) -> TestResponse {
+    let page = app.get(START).await;
+    page.assert_inertia()
+        .component("Auth/Recover")
+        .equals("vereniging", "Synthetica");
+
+    app.post(START)
+        .with_cookies_from(&page)
+        .form([("email", email), ("code", code)])
+        .await
+}
+
+/// Returns the codes the recovery e-mails queued, in order.
+fn emailed(mail: &mail::MailFake) -> Vec<String> {
+    mail.queued::<RecoveryCodeMail>()
+        .iter()
+        .map(|queued| queued.mailable().code().to_owned())
+        .collect()
+}
+
+/// Posts an e-mailed code from the session of `response`.
+async fn enter(app: &Application, response: &TestResponse, code: &str) -> TestResponse {
+    app.post(CODE)
+        .with_cookies_from(response)
+        .from(CODE)
+        .form([("code", code)])
+        .await
+}
+
+// NOTE: NIST SP 800-63B-4 §4.2.2.2, ASVS 5.0 6.4.4: an own recovery code and an e-mailed code give
+// a new passkey; the code is used once, recorded, and announced (6.3.7).
+#[laravel::test]
+async fn a_recovery_code_and_the_e_mailed_code_give_a_new_passkey(app: Application) -> laravel::Result<()> {
+    let (vereniging, codes, _) = enrolled_with_codes(&app).await?;
+    let mail = mail::fake();
+    let queue = queue::fake();
+
+    // The code as a person may type it: upper case, in groups.
+    let typed = codes[0]
+        .to_uppercase()
+        .as_bytes()
+        .chunks(5)
+        .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
+        .collect::<Vec<_>>()
+        .join("-");
+    let started = start(&app, "Pen@Example.test", &typed).await;
+    started.assert_redirect_to(CODE).assert_guest();
+    mail.assert_queued_to::<RecoveryCodeMail>("pen@example.test");
+    let sent = emailed(&mail);
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].len() == 6 && sent[0].chars().all(|char| char.is_ascii_digit()));
+    follow(&app, &started)
+        .await
+        .assert_inertia()
+        .component("Auth/RecoveryCode");
+
+    let passed = enter(&app, &started, &sent[0]).await;
+    passed.assert_redirect_to(PASSKEY).assert_guest();
+    let page = follow(&app, &passed).await;
+    let options = page
+        .assert_inertia()
+        .component("Auth/RecoveryPasskey")
+        .prop("options")
+        .cloned()
+        .expect("options");
+    let mut passkey = Authenticator::new();
+    let recovered = app
+        .post(PASSKEY)
+        .with_cookies_from(&page)
+        .json(passkey.create(&options, UP | UV))
+        .await;
+    recovered.assert_redirect_to("/account/passkeys").assert_authenticated();
+    follow(&app, &recovered)
+        .await
+        .assert_inertia()
+        .component("Account/Passkeys")
+        .has_count("passkeys", 2)
+        .flash("changed", true);
+
+    let notices = queue.pushed::<PasskeyNotice>();
+    assert_eq!(notices.len(), 1, "the penningmeester is the only one to tell");
+    assert_eq!(notices[0].job().change, PasskeyChange::Recovered);
+    vereniging
+        .scope(async || {
+            let used = AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::RecoveryCodeUsed))
+                .count()
+                .await?;
+            assert_eq!(used, 1);
+            Ok(())
+        })
+        .await?;
+
+    // The new passkey signs in; the used code starts no second recovery.
+    passkey.counter = 2;
+    signed_in(&app, "/v/synthetica", &passkey, UP | UV)
+        .await
+        .assert_authenticated();
+    start(&app, "pen@example.test", &codes[0])
+        .await
+        .assert_redirect_to(CODE);
+    assert_eq!(emailed(&mail).len(), 1);
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 6.3.8: every start gets the same answer; only a matching pair mails a code, and a
+// recovery without one refuses every code.
+#[laravel::test]
+async fn a_wrong_address_or_recovery_code_gets_the_same_answer_and_no_mail(app: Application) -> laravel::Result<()> {
+    let (_, codes, _) = enrolled_with_codes(&app).await?;
+    let (_, other) = invited(&app, "Andere", "andere").await?;
+    let (_, _) = enrolled(&app, &other).await;
+    let mail = mail::fake();
+
+    for (email, code) in [
+        ("nobody@example.test", codes[0].as_str()),
+        ("pen@example.test", "000000000000000000000000000000"),
+        ("pen@example.test", ""),
+    ] {
+        let started = start(&app, email, code).await;
+        if code.is_empty() {
+            started.assert_invalid(&["code"]);
+            continue;
+        }
+        started.assert_redirect_to(CODE);
+        enter(&app, &started, "123456")
+            .await
+            .assert_redirect_to(CODE)
+            .assert_invalid(&["code"]);
+    }
+    // The code of Synthetica's penningmeester recovers nothing at another vereniging's link.
+    let page = app.get("/v/andere/recovery").await;
+    app.post("/v/andere/recovery")
+        .with_cookies_from(&page)
+        .form([("email", "pen@example.test"), ("code", codes[0].as_str())])
+        .await
+        .assert_redirect_to("/v/andere/recovery/code");
+    assert!(emailed(&mail).is_empty());
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 6.5.5, 6.6.2, 6.6.3: the e-mailed code lives 10 minutes, works only in the session
+// that asked for it, and takes 5 attempts.
+#[laravel::test]
+async fn the_e_mailed_code_expires_stays_in_its_session_and_takes_five_attempts(
+    app: Application,
+) -> laravel::Result<()> {
+    let (_, codes, _) = enrolled_with_codes(&app).await?;
+    let mail = mail::fake();
+
+    let first = start(&app, "pen@example.test", &codes[0]).await;
+    let right = emailed(&mail)[0].clone();
+    let wrong = if right == "000000" { "111111" } else { "000000" };
+    for _ in 0..4 {
+        enter(&app, &first, wrong).await.assert_invalid(&["code"]);
+    }
+    enter(&app, &first, wrong).await.assert_invalid(&["code"]);
+    let after = enter(&app, &first, &right).await;
+    after.assert_invalid(&["code"]);
+    assert!(
+        after
+            .header("location")
+            .is_none_or(|location| !location.ends_with(PASSKEY))
+    );
+
+    // A code typed in another browser opens nothing.
+    let second = start(&app, "pen@example.test", &codes[1]).await;
+    let right = emailed(&mail)[1].clone();
+    let elsewhere = app.get(START).await;
+    enter(&app, &elsewhere, &right).await.assert_invalid(&["code"]);
+
+    // Eleven minutes later the code is over.
+    app.travel(11.minutes());
+    enter(&app, &second, &right).await.assert_invalid(&["code"]);
+
+    // The passkey page opens only after both codes passed.
+    app.get(PASSKEY)
+        .with_cookies_from(&second)
+        .await
+        .assert_redirect_to(START);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_recovery_pages_are_for_guests_only(app: Application) -> laravel::Result<()> {
+    let (_, _, passkey) = enrolled_with_codes(&app).await?;
+    let mut passkey = passkey;
+    passkey.counter = 2;
+    let session = signed_in(&app, "/v/synthetica", &passkey, UP | UV).await;
+
+    for path in [START, CODE, PASSKEY] {
+        app.get(path)
+            .with_cookies_from(&session)
+            .await
+            .assert_redirect_to("/home");
+    }
+    app.get("/v/nowhere/recovery").await.assert_not_found();
+
+    Ok(())
+}

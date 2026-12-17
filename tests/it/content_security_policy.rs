@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The Content-Security-Policy on every response (ASVS 5.0 3.4.3 and 3.4.6).
+//! The Content-Security-Policy on every response and its violation reports (ASVS 5.0 3.4.3,
+//! 3.4.6 and 3.4.7).
 
 use app::http::middleware::SignedIn;
 use laravel::testing::TestResponse;
@@ -9,6 +10,7 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use super::verenigingen::vereniging;
+use crate::log::capture;
 
 fn enforced() -> Application {
     app::testing::configure().with_env("APP_DEBUG", "false").create()
@@ -30,6 +32,7 @@ fn nonce_of(response: &TestResponse) -> String {
         "base-uri 'none'",
         "frame-ancestors 'none'",
         "form-action 'self'",
+        "report-to csp; report-uri /api/csp-report",
     ] {
         assert!(policy.contains(directive), "{directive} missing from {policy}");
     }
@@ -53,6 +56,7 @@ async fn the_landing_page_and_the_sign_in_page_carry_a_policy_with_a_fresh_nonce
     sign_in.assert_ok();
 
     assert_ne!(nonce_of(&landing), nonce_of(&sign_in));
+    assert_eq!(landing.header("reporting-endpoints"), Some("csp=\"/api/csp-report\""));
 }
 
 #[laravel::test(app = enforced)]
@@ -89,4 +93,75 @@ async fn debug_mode_only_reports_what_the_policy_would_block(app: Application) {
             .header("content-security-policy-report-only")
             .is_some_and(|policy| policy.contains("script-src 'nonce-"))
     );
+}
+
+/// Posts a violation report and returns what the app logged.
+async fn report(app: &Application, content_type: &str, body: &str) -> String {
+    let (written, response) = capture(
+        app.post("/api/csp-report")
+            .header("content-type", content_type)
+            .body(body.to_owned()),
+    )
+    .await;
+    response.assert_no_content();
+    written
+}
+
+// NOTE: ASVS 5.0 3.4.7: the page address of a report can carry a search term or an amount, so the
+// log keeps only the directive and the blocked origin.
+#[laravel::test(app = enforced)]
+async fn a_report_uri_violation_is_logged_without_the_page_or_the_blocked_path(app: Application) {
+    let body = json!({ "csp-report": {
+        "document-uri": "https://opencash.example.test/boekingen?zoek=Sam%20Proef",
+        "effective-directive": "script-src-elem",
+        "blocked-uri": "https://bo:proef@cdn.example.test/track.js?member=42",
+    }});
+    let written = report(&app, "application/csp-report", &body.to_string()).await;
+
+    let line = written
+        .lines()
+        .find(|line| line.contains("Content-Security-Policy violation"))
+        .expect("a logged violation");
+    assert!(line.contains("directive=\"script-src-elem\""), "{line}");
+    assert!(line.contains("blocked=\"https://cdn.example.test\""), "{line}");
+    for leaked in ["zoek", "Sam", "bo:proef", "track.js", "member=42"] {
+        assert!(!written.contains(leaked), "{leaked} in the log");
+    }
+}
+
+#[laravel::test(app = enforced)]
+async fn a_reporting_api_batch_logs_each_violation(app: Application) {
+    let body = json!([
+        { "type": "csp-violation", "url": "https://opencash.example.test/home?boekjaar=3",
+          "body": { "effectiveDirective": "script-src-elem", "blockedURL": "inline" } },
+        { "type": "csp-violation", "url": "https://opencash.example.test/home",
+          "body": { "effectiveDirective": "<script>", "blockedURL": "javascript:alert(1)" } },
+    ]);
+    let written = report(&app, "application/reports+json", &body.to_string()).await;
+
+    let lines: Vec<_> = written
+        .lines()
+        .filter(|line| line.contains("Content-Security-Policy violation"))
+        .collect();
+    assert_eq!(lines.len(), 2, "{written}");
+    assert!(
+        lines[0].contains("directive=\"script-src-elem\"") && lines[0].contains("blocked=\"inline\""),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        lines[1].contains("directive=\"other\"") && lines[1].contains("blocked=\"other\""),
+        "{}",
+        lines[1]
+    );
+    assert!(!written.contains("boekjaar") && !written.contains("alert"), "{written}");
+}
+
+#[laravel::test(app = enforced)]
+async fn a_report_that_is_not_json_is_refused(app: Application) {
+    app.post("/api/csp-report")
+        .header("content-type", "application/csp-report")
+        .body("not json")
+        .await
+        .assert_status(400);
 }

@@ -1,0 +1,2 @@
+- A user who lost every passkey recovers the account from the vereniging's sign-in link with one of the recovery codes and a 6-digit code e-mailed to the account's address (10 minutes, 5 attempts), then makes a new passkey; the user, the penningmeester and, for a penningmeester, the bestuur get a notice (NIST SP 800-63B-4 4.2.2.2, OWASP ASVS 5.0 6.4.4).
+- The recovery-codes page asks to add a second passkey or security key.

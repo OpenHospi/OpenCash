@@ -305,6 +305,11 @@ binary runs against the newer schema.
     - `HETZNER_KNOWN_HOSTS`: `ssh-keyscan -t ed25519 opencash.nl`, after you
       compared its fingerprint with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
       on the server.
+
+    Set the repository variable `VITE_SENTRY_DSN` (Settings, Secrets and
+    variables, Actions, Variables) to the DSN of the Sentry project
+    `opencash-frontend`; the release workflow builds it into the browser
+    assets of every release after it.
 14. Approve the waiting Deploy run of the newest release, or run Deploy by
     hand with it when the release came before the server. The units start
     with the first deploy.
@@ -379,9 +384,9 @@ OpenBao); `opencash-first-boot` never runs twice.
 24 KiB, that its archive holds `root/` byte for byte under the sha256 its
 `runcmd` checks, and that every script passes shellcheck;
 `scripts/checks/openbao-watch.sh` runs the watch on synthetic audit lines,
-a rotation and a new key included. `cloud-init schema` (cloud-init 26.2)
-accepted the file while it still held every file inline; the packed layout
-was unpacked and compared with `root/` on macOS only. In an Ubuntu 26.04
+a rotation and a new key included. CI also runs `cloud-init schema` on the
+packed file, with the cloud-init of the Ubuntu 26.04 archive in a container
+pinned by digest. In an Ubuntu 26.04
 Arm64 container, with `systemctl` and
 `ufw` replaced by stubs, these ran on 2026-12-17:
 
@@ -408,11 +413,13 @@ Arm64 container, with `systemctl` and
 - `opencash-backup-check` on macOS bash against an empty folder, a fresh
   run and one older than 26 hours (fails, passes, fails).
 
-Not run anywhere: a real cloud-init boot on Hetzner, the packed archive
-under `cloud-init schema`, the audit log's rotation with OpenBao reopening
-it, `openbao-snapshot.path` starting a backup, systemd starting the
-units and timers and their sandboxing, `ufw`, certbot against Let's
-Encrypt, `gh attestation verify` against a real OpenCash release, a deploy
-through the action, an upload to Hetzner Object Storage, the lifecycle rule
-on the bucket, a real alert mail, the Uptime workflow against the live
-site, and an OpenBao restore from a backup.
+Ran on the production server on 2026-12-17: the deploy of v0.1.0 through
+the Deploy workflow, with `gh attestation verify` accepting the release's
+build provenance, and an OpenBao restore from a backup.
+
+Not run anywhere: a real cloud-init boot on Hetzner, the audit log's
+rotation with OpenBao reopening it, `openbao-snapshot.path` starting a
+backup, systemd starting the units and timers and their sandboxing, `ufw`,
+certbot against Let's Encrypt, an upload to Hetzner Object Storage, the
+lifecycle rule on the bucket, a real alert mail, and the Uptime workflow
+against the live site.

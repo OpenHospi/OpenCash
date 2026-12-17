@@ -1,0 +1,1 @@
+- Browsers report Content-Security-Policy violations to `/api/csp-report`; the server logs only the directive and the blocked origin. Releases build the browser Sentry DSN from the repository variable `VITE_SENTRY_DSN` into their assets.
