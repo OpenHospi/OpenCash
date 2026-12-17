@@ -1,0 +1,44 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Issues the localhost certificates of PostgreSQL and OpenBao under a CA
+# only this server holds, and renews one within 30 days of its end.
+# ECDSA P-256 as scripts/dev/postgres-tls.sh: PostgreSQL 18 and OpenSSL 3.5
+# offer no ML-DSA certificate; the key exchange is the hybrid one.
+set -euo pipefail
+umask 077
+ca=/etc/opencash/local-ca
+trust=/usr/local/share/ca-certificates/opencash-local-ca.crt
+install -d -m 700 "$ca"
+if [[ ! -s $ca/ca.key ]]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+    -subj "/CN=OpenCash localhost CA" -keyout "$ca/ca.key" -out "$ca/ca.crt" \
+    -addext "basicConstraints=critical,CA:TRUE" \
+    -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+  install -m 644 "$ca/ca.crt" "$trust"
+  update-ca-certificates >/dev/null
+fi
+issue() {
+  local dir="$1" owner="$2" unit="$3" tmp
+  if [[ -s $dir/server.crt ]] && openssl x509 -checkend 2592000 -noout -in "$dir/server.crt" >/dev/null; then
+    return
+  fi
+  tmp="$(mktemp -d)"
+  install -d -m 700 -o "$owner" -g "$owner" "$dir"
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+    -subj "/CN=localhost" -keyout "$tmp/server.key" -out "$tmp/server.csr" 2>/dev/null
+  printf '%s\n' "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1" \
+    "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" \
+    "extendedKeyUsage=serverAuth" >"$tmp/server.ext"
+  openssl x509 -req -in "$tmp/server.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" \
+    -CAcreateserial -CAserial "$ca/ca.srl" -days 397 -extfile "$tmp/server.ext" \
+    -out "$tmp/server.crt" 2>/dev/null
+  install -m 600 -o "$owner" -g "$owner" "$tmp/server.key" "$dir/server.key"
+  install -m 644 -o "$owner" -g "$owner" "$tmp/server.crt" "$dir/server.crt"
+  rm -rf "$tmp"
+  if systemctl is-active --quiet "$unit"; then
+    systemctl reload "$unit"
+  fi
+}
+issue /etc/postgresql/18/main/tls postgres postgresql
+issue /etc/openbao/tls openbao openbao

@@ -1,0 +1,5 @@
+[Unit]
+Description=OpenCash scheduler run
+[Service]
+Type=oneshot
+ExecStart=/opt/opencash/current/opencash schedule:run

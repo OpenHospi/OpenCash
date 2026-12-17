@@ -1,0 +1,7 @@
+[Unit]
+Description=Run the OpenCash scheduler every minute
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+[Install]
+WantedBy=timers.target

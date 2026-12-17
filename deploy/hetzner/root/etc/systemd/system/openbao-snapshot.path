@@ -1,0 +1,6 @@
+# A new vereniging key is in a backup within minutes of opencash-bao-watch seeing it.
+[Path]
+PathExists=/var/lib/openbao-watch/new-key
+Unit=backup.service
+[Install]
+WantedBy=paths.target

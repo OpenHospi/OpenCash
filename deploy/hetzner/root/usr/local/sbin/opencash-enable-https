@@ -1,0 +1,23 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Gets the Let's Encrypt certificate of opencash.nl, www.opencash.nl
+# (which redirects to the apex) and admin.opencash.nl, turns on port 443 and
+# checks that a client offering X25519MLKEM768 gets it.
+# Usage: opencash-enable-https [e-mail address for Let's Encrypt]
+set -euo pipefail
+domain=opencash.nl
+email="${1:-support@opencash.nl}"
+certbot certonly --non-interactive --agree-tos --no-eff-email --email "$email" \
+  --webroot -w /var/www/acme -d "$domain" -d "www.$domain" -d "admin.$domain" --key-type ecdsa \
+  --deploy-hook "systemctl reload nginx"
+ln -sf /etc/opencash/nginx/https.conf /etc/nginx/opencash-https/opencash.conf
+nginx -t
+systemctl reload nginx
+handshake="$(openssl s_client -connect "$domain:443" -servername "$domain" -tls1_3 \
+  -groups X25519MLKEM768 </dev/null 2>/dev/null || true)"
+if [[ $handshake != *"group: X25519MLKEM768"* ]]; then
+  echo "opencash-enable-https: $domain did not negotiate X25519MLKEM768" >&2
+  exit 1
+fi
+echo "opencash-enable-https: $domain serves TLS 1.3 with X25519MLKEM768"

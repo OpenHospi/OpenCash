@@ -1,0 +1,9 @@
+[Unit]
+Description=OpenCash queue worker
+[Service]
+ExecStart=/opt/opencash/current/opencash queue:work
+Restart=always
+RestartSec=2
+TimeoutStopSec=90
+[Install]
+WantedBy=multi-user.target

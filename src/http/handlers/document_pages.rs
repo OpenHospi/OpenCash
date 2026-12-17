@@ -13,7 +13,10 @@ use crate::models::{Document, DocumentId, User};
 /// The headers of every file OpenCash serves from a document.
 pub const HEADERS: [(&str, &str); 3] = [
     ("x-content-type-options", "nosniff"),
-    ("content-security-policy", "default-src 'none'; sandbox"),
+    (
+        "content-security-policy",
+        "default-src 'none'; sandbox; frame-ancestors 'none'",
+    ),
     ("cache-control", "private, no-store"),
 ];
 

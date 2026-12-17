@@ -48,6 +48,13 @@ precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "MIT"
 
+# The server's configuration files under their own paths; several formats take no comment.
+[[annotations]]
+path = "deploy/hetzner/root/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "OpenHospi"
+SPDX-License-Identifier = "MIT"
+
 # The scaffold's files that take no header of their own: its TypeScript
 # configuration, its environment template and its ignore file.
 [[annotations]]

@@ -1,0 +1,49 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Backs up the database (pg_dump) and the OpenBao storage (a raft
+# snapshot, which holds no unseal key), each encrypted with AES-256 in
+# OCB mode under the passphrase, to Object Storage in Nuremberg, the only
+# copy off the server, whose lifecycle rule removes it after 35 days, and
+# to this disk for 7 days. It never deletes from the bucket. It fails,
+# and so alerts, when the disk is fuller than 80%. It runs every night and
+# whenever opencash-bao-watch marks a new vereniging key (openbao-snapshot.path).
+set -euo pipefail
+umask 077
+# Removed before the snapshot, so a key made during this run marks again and starts the next.
+rm -f /var/lib/openbao-watch/new-key
+[[ -n ${BACKUP_BUCKET:-} && -n ${BAO_TOKEN:-} ]] ||
+  { echo "opencash-backup: fill /etc/opencash/backup/backup.env and run it as backup.service" >&2; exit 1; }
+export BAO_ADDR=https://127.0.0.1:8200
+export BAO_CACERT=/usr/local/share/ca-certificates/opencash-local-ca.crt
+# The token is periodic: each run renews it, and a refused renewal fails the run.
+bao token renew >/dev/null
+# Content-MD5 alone lets the bucket check the bytes of each upload.
+export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
+root=/var/backups/opencash
+stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
+work="$root/.incoming"
+rm -r -f "$work"
+install -d -m 700 "$work" "$work/gnupg"
+trap 'rm -r -f "$work"' EXIT
+encrypt() {
+  gpg --batch --quiet --no-options --homedir "$work/gnupg" --pinentry-mode loopback \
+    --passphrase-file /etc/opencash/backup/passphrase --symmetric \
+    --cipher-algo AES256 --force-ocb --compress-algo none --output "$1"
+}
+# The local socket as postgres: no network, so no TLS to need.
+runuser -u postgres -- pg_dump --format=custom opencash | encrypt "$work/opencash.dump.gpg"
+bao operator raft snapshot save "$work/openbao.snap"
+encrypt "$work/openbao.snap.gpg" <"$work/openbao.snap"
+rm -f "$work/openbao.snap"
+rm -r -f "$work/gnupg"
+(cd "$work" && sha256sum opencash.dump.gpg openbao.snap.gpg >SHA256SUMS)
+for file in opencash.dump.gpg openbao.snap.gpg SHA256SUMS; do
+  aws s3api put-object --bucket "$BACKUP_BUCKET" --key "opencash/$stamp/$file" \
+    --body "$work/$file" --content-md5 "$(openssl md5 -binary "$work/$file" | base64)" >/dev/null
+done
+mv -T "$work" "$root/$stamp"
+find "$root" -mindepth 1 -maxdepth 1 -type d -name '20*' -mmin +$((7 * 24 * 60 - 60)) -exec rm -r -f {} +
+used="$(df --output=pcent "$root" | tail -n 1 | tr -dc 0-9)"
+((used <= 80)) || { echo "opencash-backup: the disk is $used% full" >&2; exit 1; }
+echo "opencash-backup: $stamp stored; the disk is $used% full"

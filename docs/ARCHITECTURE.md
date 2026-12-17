@@ -65,6 +65,8 @@ flowchart LR
   ADM -->|geen toegang tot boekhouding| DB
 ```
 
+**Beveiligingsheaders (#428).** De app zet op elk antwoord een Content-Security-Policy met een nonce per verzoek (laravel-rust 0.4 `templates.md`, "Content Security Policy nonces"): scripts alleen met die nonce (`'strict-dynamic'`), `object-src` en `base-uri` `'none'`, `frame-ancestors 'none'`, `form-action 'self'` en verder alleen de eigen host; de browser-Sentry mag naar de EU-regio. Styles mogen inline, omdat React, Base UI en de voortgangsbalk van Inertia die tijdens het draaien zetten (OWASP ASVS 5.0 3.4.3, 3.4.6). Een antwoord met een eigen policy, zoals een document, houdt die. In debugmodus stuurt de app de policy alleen als rapport, zodat de ontwikkelserver van Vite werkt; de Playwright-journeys draaien zonder debug en falen op alles wat de policy blokkeert. nginx zet HSTS, het framework `nosniff` en `X-Frame-Options`.
+
 ## 4. Kernbeslissingen
 
 **Eerst de kern, dan een proef (eigenaar, 2026-12-15).** Dit document beschrijft meer dan de eerste versie bevat. De volgorde staat in de milestones:

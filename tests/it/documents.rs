@@ -156,7 +156,10 @@ async fn a_photo_is_encoded_again_and_stored_only_encrypted(app: Application) ->
     page.assert_ok()
         .assert_header("content-type", "image/jpeg")
         .assert_header("x-content-type-options", "nosniff")
-        .assert_header("content-security-policy", "default-src 'none'; sandbox");
+        .assert_header(
+            "content-security-policy",
+            "default-src 'none'; sandbox; frame-ancestors 'none'",
+        );
     let jpeg = page.bytes().to_vec();
     let kept = image::load_from_memory_with_format(&jpeg, ImageFormat::Jpeg).expect("the page is a JPEG");
     assert_eq!(
@@ -222,7 +225,10 @@ async fn a_pdf_is_kept_as_it_came_and_shown_as_an_image(app: Application) -> lar
     file.assert_ok()
         .assert_header("content-type", "application/pdf")
         .assert_header_contains("content-disposition", "attachment")
-        .assert_header("content-security-policy", "default-src 'none'; sandbox");
+        .assert_header(
+            "content-security-policy",
+            "default-src 'none'; sandbox; frame-ancestors 'none'",
+        );
     assert_eq!(
         file.bytes().as_ref(),
         original.as_slice(),

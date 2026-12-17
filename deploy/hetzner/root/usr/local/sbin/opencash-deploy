@@ -1,0 +1,91 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# The one command the deploy key runs (authorized_keys restrict,command=,
+# through sudo). SSH_ORIGINAL_COMMAND is "deploy <version>"; stdin holds two
+# lines, a user name and the calling job's GitHub token, which gh needs to
+# read the release's attestation. Fetches the aarch64 release, checks its
+# sha256 and its build provenance, migrates, swaps the release atomically,
+# restarts the units and checks the version; an earlier version rolls back.
+set -euo pipefail
+umask 022
+repo=OpenHospi/OpenCash
+target=aarch64-unknown-linux-gnu
+root=/opt/opencash
+fail() {
+  echo "opencash-deploy: $*" >&2
+  exit 1
+}
+
+read -r -a words <<<"${SSH_ORIGINAL_COMMAND:-}"
+[[ ${#words[@]} -eq 2 && ${words[0]} == deploy ]] || fail "usage: deploy <version>"
+version="${words[1]#v}"
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || fail "not a version: ${words[1]}"
+IFS= read -r _ || true
+IFS= read -r token || true
+[[ -n ${token:-} ]] || fail "no GitHub token on stdin, so the attestation cannot be read"
+
+exec 9>/run/lock/opencash-deploy.lock
+flock -n 9 || fail "another deploy is running"
+
+name="opencash-$version-$target"
+release="$root/releases/$version"
+work="$(mktemp -d "$root/releases/.incoming.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+download="https://github.com/$repo/releases/download/v$version"
+for file in "$name.tar.gz" SHA256SUMS; do
+  curl -fsSL --proto =https --tlsv1.2 --retry 3 -o "$work/$file" "$download/$file" ||
+    fail "cannot download $file of v$version"
+done
+sum="$(awk -v f="$name.tar.gz" '$2 == f || $2 == "./" f { print $1 }' "$work/SHA256SUMS")"
+[[ $sum =~ ^[0-9a-f]{64}$ ]] || fail "SHA256SUMS of v$version names no $name.tar.gz"
+printf '%s  %s\n' "$sum" "$work/$name.tar.gz" | sha256sum -c --strict --quiet - ||
+  fail "$name.tar.gz does not match SHA256SUMS"
+GH_TOKEN="$token" GH_CONFIG_DIR="$work/gh" XDG_CACHE_HOME="$work/cache" \
+  gh attestation verify "$work/$name.tar.gz" --repo "$repo" \
+  --signer-workflow "$repo/.github/workflows/release.yml" \
+  --source-ref "refs/tags/v$version" --deny-self-hosted-runners >/dev/null ||
+  fail "$name.tar.gz has no build provenance from the release workflow of v$version"
+
+if [[ ! -d $release ]]; then
+  tar -xzf "$work/$name.tar.gz" -C "$work" --no-same-owner --no-same-permissions
+  [[ -x $work/$name/opencash ]] || fail "$name.tar.gz holds no opencash binary"
+  ln -s /var/lib/opencash/storage "$work/$name/storage"
+  chmod -R go-w "$work/$name"
+  mv -T "$work/$name" "$release"
+fi
+
+systemd-run --quiet --wait --pipe --collect --uid=opencash --gid=opencash \
+  -p EnvironmentFile=/etc/opencash/app.env -p EnvironmentFile=/etc/opencash/migrate.env \
+  -p WorkingDirectory="$release" "$release/opencash" migrate --force --database migrations ||
+  fail "the migration failed; the running version is unchanged"
+
+previous="$(readlink "$root/current" || true)"
+swap() {
+  ln -sfn "$1" "$root/current.new"
+  mv -T "$root/current.new" "$root/current"
+  systemctl restart opencash-web.service opencash-queue.service
+}
+serves() {
+  local answer
+  # As nginx forwards it: in production the app answers only APP_URL's host (laravel-rust 0.4
+  # middleware.md, "Trusting hosts").
+  for _ in $(seq 60); do
+    answer="$(curl -fsS --max-time 2 -H "Host: opencash.nl" -H "X-Forwarded-Proto: https" \
+      http://127.0.0.1:8000/api/version 2>/dev/null || true)"
+    [[ $answer == "{\"version\":\"$1\"}" ]] && return 0
+    sleep 1
+  done
+  return 1
+}
+swap "releases/$version"
+if ! serves "$version"; then
+  [[ -n $previous ]] || fail "v$version did not answer on 127.0.0.1:8000"
+  swap "$previous"
+  fail "v$version did not answer on 127.0.0.1:8000; $previous runs again"
+fi
+
+# Keep the running release and the two newest others.
+find "$root/releases" -mindepth 1 -maxdepth 1 -type d ! -name '.*' ! -name "$version" -printf '%T@ %p\n' |
+  sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r rm -rf
+echo "opencash-deploy: v$version runs"

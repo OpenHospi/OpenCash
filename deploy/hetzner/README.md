@@ -6,7 +6,12 @@
 One Arm64 server in Falkenstein (FSN1) runs everything until the pilot ends
 (owner, 2026-12-17): the app, its queue worker and scheduler, PostgreSQL 18
 and OpenBao. `cloud-init.yaml` builds it from a fresh Ubuntu 26.04 LTS image;
-`.github/workflows/deploy.yml` puts a release on it. Backups go to a copy on
+`.github/workflows/deploy.yml` puts a release on it. Every file the server
+gets is in `root/`, under its path on the server (`root/etc/...` is
+`/etc/...`). `scripts/checks/cloud-init.sh --write` packs `root/` into
+`files.tar.gz` inside `cloud-init.yaml`, and the first boot checks its sha256,
+unpacks it over `/` and runs `opencash-first-boot`. The file stays well under
+the 32 KiB of user data Hetzner takes; the check holds it within 24 KiB. Backups go to a copy on
 the server and to the bucket `opencash-backups` in Object Storage in
 Nuremberg (NBG1).
 
@@ -22,7 +27,9 @@ Nuremberg (NBG1).
 | OpenBao 2.7.3 | the release's `.deb`, user `openbao`, raft storage, static seal (`docs/operations/openbao.md`) | 127.0.0.1:8200 |
 | `backup.timer` | `opencash-backup` at 02:30 | none |
 | `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours | none |
-| `openbao-watch.timer` | `opencash-bao-watch` every five minutes, as `openbao`: fails on unusual use in the OpenBao audit log (`docs/operations/openbao.md`) | none |
+| `openbao-watch.timer` | `opencash-bao-watch` every five minutes, as `openbao`: fails on unusual use in the OpenBao audit log (`docs/operations/openbao.md`) and marks a new vereniging key | none |
+| `openbao-snapshot.path` | starts `backup.service` when the watch marked a new vereniging key | none |
+| logrotate | rotates `/var/log/openbao/audit.log` every day and keeps 90 days; OpenBao reopens the file on the reload's SIGHUP | none |
 | `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `openbao`, `openbao-watch` or an `opencash-*` unit fails | none |
 | `localhost-tls.timer` | renews the localhost certificates of PostgreSQL and OpenBao | none |
 
@@ -91,9 +98,12 @@ On the server the deploy key can only start
 2. checks the build provenance with `gh attestation verify`, signed by
    `.github/workflows/release.yml` for that tag, with the job's token, which
    expires with the job;
-3. runs `opencash migrate --force` with the migration's database URL;
+3. runs `opencash migrate --force --database migrations`, as
+   `opencash_owner` through `DB_MIGRATIONS_URL` in `/etc/opencash/migrate.env`,
+   which only this step reads;
 4. points `/opt/opencash/current` at the release in one rename, restarts the
-   web server and the queue worker, and waits for `/api/version`;
+   web server and the queue worker, and waits for `/api/version`, asked with
+   `Host: opencash.nl` as nginx forwards it;
 5. switches back to the previous release when the new one does not answer.
 
 The workflow then fetches `https://opencash.nl/api/version` from the runner
@@ -198,8 +208,7 @@ binary runs against the newer schema.
    | `MAIL_FROM_ADDRESS` | `meldingen@opencash.nl`; the relay takes only addresses in `opencash.nl`, and the transport says `EHLO opencash.nl`, the domain of this address |
    | `MAIL_REPLY_TO_ADDRESS` | `support@opencash.nl` |
 
-   It also wrote the stichting's details for the footer of the public site.
-   A server set up before they existed needs them added by hand:
+   It also wrote the stichting's details for the footer of the public site:
 
    | Variable | Value |
    |---|---|
@@ -212,7 +221,8 @@ binary runs against the newer schema.
    service) must hold the server's IPv4 address and its IPv6 /64, with
    "Require TLS encryption" on. The app connects over IPv4 only (`src/mail.rs`),
    so the IPv4 entry is the one in use. `APP_KEY`, `DATABASE_URL` and
-   `DB_REKEY_URL` were made at first boot; leave them.
+   `DB_REKEY_URL` were made at first boot, and `DB_MIGRATIONS_URL` in
+   `/etc/opencash/migrate.env`; leave them.
 10. The backups and the alerts:
     1. In the Hetzner Console, Security, S3 credentials, generate credentials
        named `opencash-backup`.
@@ -306,7 +316,8 @@ binary runs against the newer schema.
 
 | Secret | Made by | Where |
 |---|---|---|
-| PostgreSQL passwords of `opencash` and `opencash_rekey` | first boot | `/etc/opencash/app.env`, `/etc/opencash/migrate.env` |
+| PostgreSQL passwords of `opencash` and `opencash_rekey` | first boot | `/etc/opencash/app.env` |
+| PostgreSQL password of `opencash_owner`, which owns the database | first boot | `/etc/opencash/migrate.env` (600, root) |
 | `APP_KEY` | first boot | `/etc/opencash/app.env` |
 | OpenBao unseal key | first boot | `/etc/openbao/unseal/unseal-1.key` (600, `openbao`), two offline copies |
 | OpenBao recovery key and root token | step 7 | offline; the root token is revoked |
@@ -317,6 +328,15 @@ binary runs against the newer schema.
 | Sentry DSN | step 9 | `app.env` |
 | Deploy key, known hosts | steps 1 and 13 | GitHub environment `production` |
 | localhost CA key | first boot | `/etc/opencash/local-ca/ca.key` (600, root) |
+
+## Changing a running server
+
+The server keeps the archive it booted from. `sudo tar -dzf
+/var/lib/opencash-setup/files.tar.gz -C /` lists every file that differs from
+it. To bring a running server to a newer `root/`, decode that version's
+archive from `cloud-init.yaml`, compare it the same way, install the changed
+files, and reload what reads them (`systemctl daemon-reload`, nginx,
+OpenBao); `opencash-first-boot` never runs twice.
 
 ## Restore
 
@@ -348,9 +368,14 @@ binary runs against the newer schema.
 
 ## Not tested
 
-`scripts/checks/cloud-init.sh` checks that the file parses, fits 32 KiB,
-and that every script passes shellcheck; `cloud-init schema` (cloud-init
-26.2) accepts it. In an Ubuntu 26.04 Arm64 container, with `systemctl` and
+`scripts/checks/cloud-init.sh` checks that the file parses, stays within
+24 KiB, that its archive holds `root/` byte for byte under the sha256 its
+`runcmd` checks, and that every script passes shellcheck;
+`scripts/checks/openbao-watch.sh` runs the watch on synthetic audit lines,
+a rotation and a new key included. `cloud-init schema` (cloud-init 26.2)
+accepted the file while it still held every file inline; the packed layout
+was unpacked and compared with `root/` on macOS only. In an Ubuntu 26.04
+Arm64 container, with `systemctl` and
 `ufw` replaced by stubs, these ran on 2026-12-17:
 
 - `opencash-first-boot` from start to end, with the real OpenBao and gh
@@ -376,7 +401,9 @@ and that every script passes shellcheck; `cloud-init schema` (cloud-init
 - `opencash-backup-check` on macOS bash against an empty folder, a fresh
   run and one older than 26 hours (fails, passes, fails).
 
-Not run anywhere: a real cloud-init boot on Hetzner, systemd starting the
+Not run anywhere: a real cloud-init boot on Hetzner, the packed archive
+under `cloud-init schema`, the audit log's rotation with OpenBao reopening
+it, `openbao-snapshot.path` starting a backup, systemd starting the
 units and timers and their sandboxing, `ufw`, certbot against Let's
 Encrypt, `gh attestation verify` against a real OpenCash release, a deploy
 through the action, an upload to Hetzner Object Storage, the lifecycle rule

@@ -1,0 +1,8 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Fails, and so alerts, when no backup finished in the last 26 hours:
+# opencash-backup moves a run into its folder only once every step passed.
+set -euo pipefail
+recent="$(find /var/backups/opencash -mindepth 1 -maxdepth 1 -type d -name '20*' -mmin -$((26 * 60)) -print -quit)"
+[[ -n $recent ]] || { echo "opencash-backup-check: no backup finished in the last 26 hours" >&2; exit 1; }
