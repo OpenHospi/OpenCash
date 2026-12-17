@@ -242,6 +242,7 @@ async fn the_database_refuses_an_unbalanced_entry_at_commit(app: Application) ->
         &app,
         "the_database_refuses_an_unbalanced_entry_at_commit",
         1,
+        &[],
         async |_| {
             let counts = async || {
                 a.scope(async || Ok((count("journal_entries").await?, count("journal_lines").await?)))
@@ -283,7 +284,7 @@ async fn the_database_refuses_an_unbalanced_entry_at_commit(app: Application) ->
 async fn concurrent_posts_take_gapless_numbers(app: Application) -> laravel::Result<()> {
     let a: VerenigingId = "1".parse().expect("an id");
 
-    with_own_database(&app, "concurrent_posts_take_gapless_numbers", 4, async |_| {
+    with_own_database(&app, "concurrent_posts_take_gapless_numbers", 4, &[], async |_| {
             let post = async |cents| {
                 a.scope(async || {
                     let pen = User::query().first_or_fail().await?;

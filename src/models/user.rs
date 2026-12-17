@@ -6,7 +6,7 @@ use laravel::container::singleton;
 use laravel::db;
 use laravel::hash::PasswordHash;
 use laravel::mail::{self, Address, Mailable};
-use laravel::model::{create, model};
+use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
@@ -37,6 +37,8 @@ pub struct User {
     pub email_index: Vec<u8>,
     /// When the user ended every own session; a session signed in before then is over.
     pub sessions_ended_at: Option<Timestamp>,
+    /// The language the user last chose in the interface, encrypted; without one, Dutch.
+    pub locale: Option<Vec<u8>>,
 }
 
 /// The decrypted person fields of a [`User`].
@@ -144,6 +146,32 @@ impl User {
             name: open("name", &self.name).await?,
             email: open("email", &self.email).await?,
         })
+    }
+
+    /// Returns the language of the user's e-mail: the last one the user chose, or Dutch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the language does not decrypt for this user.
+    pub async fn language(&self) -> laravel::Result<Locale> {
+        let Some(sealed) = &self.locale else {
+            return Ok(Locale::default());
+        };
+        let opened = encryption::decrypt(self.vereniging_id, &format!("users/{}/locale", self.id), sealed).await?;
+
+        Ok(serde_json::from_slice(&opened)?)
+    }
+
+    /// Stores the language the user chose, for the user's e-mail.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and the database's error.
+    pub async fn choose_language(mut self, chosen: Locale) -> laravel::Result<()> {
+        let record = format!("users/{}/locale", self.id);
+        let locale = Some(encryption::encrypt(self.vereniging_id, &record, &serde_json::to_vec(&chosen)?).await?);
+
+        update!(self { locale }).await.map(drop)
     }
 
     /// Returns the role the user holds in the vereniging, if any.

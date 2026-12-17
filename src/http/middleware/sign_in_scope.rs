@@ -68,7 +68,7 @@ pub async fn scope_to_vereniging(
                 && auth
                     .user()
                     .await?
-                    .is_some_and(|user| user.sessions_ended_at.is_none_or(|ended| ended < signed_in.at));
+                    .is_some_and(|user| user.sessions_ended_at.is_none_or(|ended| ended <= signed_in.at));
             if current {
                 session.put("signed_in.seen", now);
             } else {
