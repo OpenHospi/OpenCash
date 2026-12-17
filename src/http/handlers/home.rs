@@ -1,34 +1,101 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
-    Begroting, Boekjaren, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy,
-    User, Vereniging,
+    Begroting, Boekjaar, Boekjaren, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind,
+    RolePolicy, User, Vereniging, today,
 };
 
 /// How many of the last entries the overview lists.
-const LATEST: i64 = 5;
+const LATEST: u64 = 5;
 
 /// Shows the overview of the signed-in user. Whoever reads the books gets the figures of the
 /// boekjaar that holds today, the commissies, the last entries and, when they book, their work
-/// waiting; a member without a role gets none of the books.
+/// waiting; the kascommissie gets the saldibalans beside the boekjaar before and the contributie;
+/// a member without a role gets none of the books.
 #[laravel::auth::page(home)]
-pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
-    let ledger = if user.can(LedgerPolicy::view, ()).await? {
-        Some(ledger(&user).await?)
-    } else {
-        None
-    };
+pub async fn show(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
+    let (mut ledger, mut kascommissie) = (None, None);
+    if user
+        .role()
+        .await?
+        .is_some_and(|role| role.kind == RoleKind::Kascommissie)
+    {
+        kascommissie = Some(audit(&user, Locale::of(&request)).await?);
+    } else if user.can(LedgerPolicy::view, ()).await? {
+        ledger = Some(self::ledger(&user).await?);
+    }
 
-    Ok(inertia::render("Home", props! { shell => shell(&user).await?, ledger }))
+    Ok(inertia::render(
+        "Home",
+        props! { shell => shell(&user).await?, ledger, kascommissie },
+    ))
+}
+
+/// The kascommissie's view: the saldibalans of the boekjaar beside the one before, and the
+/// contributie booked, all read-only.
+async fn audit(user: &User, locale: Locale) -> laravel::Result<Value> {
+    let boekjaren = Boekjaren::of(user.vereniging_id, None).await?;
+    let boekjaar = boekjaren.shown();
+    let before = Boekjaar::query()
+        .filter(Boekjaar::vereniging_id.eq(user.vereniging_id) & Boekjaar::ends_on.lt(boekjaar.starts_on))
+        .order_by(Boekjaar::starts_on.desc())
+        .first()
+        .await?;
+    let earlier = match &before {
+        Some(before) => report::saldi(before).await?,
+        None => Vec::new(),
+    };
+    let current = report::saldi(boekjaar).await?;
+    // Every account with a saldo in either boekjaar, by number: its saldo now and the one before.
+    let mut saldi: BTreeMap<&str, (&report::AccountSaldo, i64, i64)> = BTreeMap::new();
+    for saldo in &earlier {
+        saldi.insert(&saldo.number, (saldo, 0, saldo.cents));
+    }
+    for saldo in &current {
+        let row = saldi.entry(&saldo.number).or_insert((saldo, 0, 0));
+        (row.0, row.1) = (saldo, saldo.cents);
+    }
+    let rows: Vec<_> = saldi
+        .into_values()
+        .map(|(saldo, cents, previous)| {
+            json!({
+                "id": saldo.account_id,
+                "number": saldo.number,
+                "name": match locale {
+                    Locale::Nl => &saldo.name,
+                    Locale::En => &saldo.name_en,
+                },
+                "kind": saldo.kind(),
+                "debit": cents.max(0),
+                "credit": (-cents).max(0),
+                "previous": before.is_some().then_some(previous),
+            })
+        })
+        .collect();
+    let contributie = report::contributie(boekjaar).await?.map(|contributie| {
+        json!({
+            "cents": contributie.cents,
+            "href": format!("/rapporten/grootboek/{}?boekjaar={}", contributie.account_id, boekjaar.id),
+        })
+    });
+
+    Ok(json!({
+        "boekjaar": boekjaar.label(),
+        "boekjaarId": boekjaar.id,
+        "previous": before.as_ref().map(Boekjaar::label),
+        "contributie": contributie,
+        "rows": rows,
+    }))
 }
 
 /// The figures, the commissies, the last entries and the work waiting, all computed here.
@@ -73,12 +140,14 @@ async fn ledger(user: &User) -> laravel::Result<Value> {
         }));
     }
 
-    let latest = report::latest_entries(boekjaar, LATEST).await?;
-    let ids: Vec<JournalEntryId> = latest.iter().map(|entry| entry.journal_entry_id).collect();
     let found = JournalEntry::query()
-        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.is_in(&ids))
+        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::boekjaar_id.eq(boekjaar.id))
+        .order_by(JournalEntry::number.desc())
+        .limit(LATEST)
         .get()
         .await?;
+    let ids: Vec<JournalEntryId> = found.iter().map(|entry| entry.id).collect();
+    let latest = report::entry_summaries(vereniging, &ids).await?;
     let mut descriptions = HashMap::with_capacity(found.len());
     for entry in &found {
         descriptions.insert(entry.id, entry.decrypt_description().await?);
@@ -124,6 +193,7 @@ async fn ledger(user: &User) -> laravel::Result<Value> {
         "canBook": can_book,
         "figures": {
             "money": report::money(boekjaar).await?,
+            "receivable": report::receivable(boekjaar, today()?).await?,
             "result": result.saldo,
             "lasten": result.lasten,
             "budget": budget,

@@ -16,7 +16,7 @@
   list is a besluit published in the Staatscourant, free of copyright under
   Auteurswet art. 11; it is kept in this cache with the guidance it is read
   with.
-- Fetched: 2026-12-16 by `scripts/vendor/cached-pages.sh` into the
+- Fetched: 2026-12-17 by `scripts/vendor/cached-pages.sh` into the
   git-ignored `.vendor-cache/privacy-guidance/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache
@@ -26,9 +26,10 @@
 ## Files
 
 The pin of an HTML page is the sha256 of its text (scripts, styles,
-comments and tags removed, whitespace collapsed), because the page carries
-a fresh nonce on every fetch; the pin of a PDF or XML file is the sha256
-of its bytes.
+comments and tags removed, a <time> reduced to its datetime, whitespace
+collapsed), because the page carries a fresh nonce on every fetch and may
+date itself relative to the day of the fetch; the pin of a PDF or XML file
+is the sha256 of its bytes.
 
 - `ap/stcrt-2019-64418.xml` pin `fad0fa73d3ecf05624e835aa873838b53a6435f0bac63f3f4083999271eea482` (17174 bytes as served)
   <https://zoek.officielebekendmakingen.nl/stcrt-2019-64418.xml>
