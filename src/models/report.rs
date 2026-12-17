@@ -368,13 +368,15 @@ pub struct EntrySummary {
     pub cents: i64,
 }
 
-/// Lists the last `count` entries of `boekjaar`, the highest number first.
+/// Summarises the entries `ids` of the vereniging, the highest number first.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn latest_entries(boekjaar: &Boekjaar, count: i64) -> laravel::Result<Vec<EntrySummary>> {
-    let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
+pub async fn entry_summaries(vereniging: VerenigingId, ids: &[JournalEntryId]) -> laravel::Result<Vec<EntrySummary>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
     db::query!(
         "SELECT e.id AS journal_entry_id, e.number, e.booked_on,
                 (array_agg(l.kostenplaats_id ORDER BY l.id) FILTER (WHERE l.kostenplaats_id IS NOT NULL))[1]
@@ -382,11 +384,67 @@ pub async fn latest_entries(boekjaar: &Boekjaar, count: i64) -> laravel::Result<
                 coalesce(sum(l.amount) FILTER (WHERE l.amount > 0), 0)::bigint AS cents
            FROM journal_entries e
            JOIN journal_lines l ON l.vereniging_id = e.vereniging_id AND l.journal_entry_id = e.id
-          WHERE e.vereniging_id = {vereniging} AND e.boekjaar_id = {id}
+          WHERE e.vereniging_id = {vereniging} AND e.id IN ({...ids})
           GROUP BY e.id
-          ORDER BY e.number DESC
-          LIMIT {count}"
+          ORDER BY e.number DESC"
     )
     .select_as::<EntrySummary>()
     .await
+}
+
+/// Sums the open debit saldi of the debiteuren on `on`, counting every boekjaar up to `boekjaar`:
+/// each account's saldo, and only an account that is owed money.
+///
+/// # Errors
+///
+/// Returns the database's error.
+// NOTE: RGS 3.9: BVorDeb holds the handelsdebiteuren and BVorOvrLek ("Ledenrekeningen") the
+// receivables from leden, 1200 and 1210 of the default chart; a voorziening on BVorDeb is credit
+// and stays out.
+pub async fn receivable(boekjaar: &Boekjaar, on: Date) -> laravel::Result<i64> {
+    let (vereniging, starts_on) = (boekjaar.vereniging_id, boekjaar.starts_on);
+    db::query!(
+        "SELECT coalesce(sum(greatest(cents, 0)), 0)::bigint
+           FROM (SELECT sum(l.amount) AS cents
+                   FROM journal_lines l
+                   JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+                   JOIN boekjaren y ON y.vereniging_id = e.vereniging_id AND y.id = e.boekjaar_id
+                   JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+                  WHERE l.vereniging_id = {vereniging} AND y.starts_on <= {starts_on} AND e.booked_on <= {on}
+                    AND (a.rgs_code LIKE 'BVorDeb%' OR a.rgs_code LIKE 'BVorOvrLek%')
+                  GROUP BY a.id) saldi"
+    )
+    .scalar::<i64>()
+    .await
+    .map(Option::unwrap_or_default)
+}
+
+/// The contributie booked in a boekjaar, credit positive, and the account a page links it to.
+#[derive(Debug, db::FromRow)]
+pub struct Contributie {
+    pub account_id: AccountId,
+    pub cents: i64,
+}
+
+/// Sums the contributie booked in `boekjaar` over the accounts for the bijdragen van leden, and
+/// names the lowest numbered of them; none when the vereniging has no such account.
+///
+/// # Errors
+///
+/// Returns the database's error.
+// NOTE: RGS 3.9, WOvbSgbBvlBvl "Bijdragen van leden": 8000 Contributie of the default chart.
+pub async fn contributie(boekjaar: &Boekjaar) -> laravel::Result<Option<Contributie>> {
+    let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
+    db::query!(
+        "SELECT (array_agg(a.id ORDER BY a.number))[1] AS account_id,
+                coalesce(-sum(l.amount) FILTER (WHERE e.boekjaar_id = {id}), 0)::bigint AS cents
+           FROM accounts a
+           LEFT JOIN journal_lines l ON l.vereniging_id = a.vereniging_id AND l.account_id = a.id
+           LEFT JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+          WHERE a.vereniging_id = {vereniging} AND a.rgs_code = 'WOvbSgbBvlBvl'
+         HAVING count(a.id) > 0"
+    )
+    .select_as::<Contributie>()
+    .await
+    .map(|found| found.into_iter().next())
 }
