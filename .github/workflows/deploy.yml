@@ -11,7 +11,8 @@
 # migrates, swaps the release and restarts the units. The action then fetches
 # https://opencash.nl/api/version from the runner and requires the deployed
 # version there, and the last step requires the landing page's motto in the
-# server-rendered HTML. Run it by hand with an earlier version to go back to it.
+# server-rendered HTML. Run it by hand with an earlier version to go back to it; the
+# script refuses one older than a migration the database ran.
 # No specification governs this: our own design, on the inputs of
 # Vernum-Projecten/hetzner-deploy-action v1.1.0 (docs/specs/hetzner-deploy-action/).
 name: Deploy
@@ -20,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The release to deploy, such as v0.1.0; an earlier one goes back to it.
+        description: The release to deploy, such as v0.1.0; an earlier one goes back to it unless the database ran a newer migration.
         required: true
         type: string
 

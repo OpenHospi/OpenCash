@@ -15,6 +15,7 @@ pub fn routes(route: &mut Router) {
             route.get("/", verenigingen::index);
             route.get("/verenigingen/{admin_vereniging}", verenigingen::show);
             route.post("/verenigingen/{admin_vereniging}/suspension", suspensions::store);
+            route.delete("/verenigingen/{admin_vereniging}/suspension", suspensions::destroy);
             route.post("/verenigingen/{admin_vereniging}/deletion", deletions::store);
             route.delete("/sign-in", sign_in::destroy);
         });
