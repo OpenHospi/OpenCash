@@ -42,7 +42,7 @@ fn photo() -> Vec<u8> {
 }
 
 /// A synthetic one-page PDF with one line of text.
-fn pdf() -> Vec<u8> {
+pub(crate) fn pdf() -> Vec<u8> {
     let stream = b"BT /F1 24 Tf 40 100 Td (Bon synthetisch 12,34) Tj ET";
     let objects: [Vec<u8>; 5] = [
         b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),

@@ -1,19 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, useForm } from '@inertiajs/react';
-import { FileTextIcon, InfoIcon, PaperclipIcon, Undo2Icon } from 'lucide-react';
-import { useState } from 'react';
+import { Link } from '@inertiajs/react';
+import { FileTextIcon, InfoIcon, Undo2Icon } from 'lucide-react';
 
+import { AddDocument } from '@/components/add-document';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
-import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Table,
     TableBody,
@@ -25,7 +21,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useFormat, useMessages, validationMessage } from '@/lang';
+import { useFormat, useMessages } from '@/lang';
 
 /** Another entry this one is tied to, by its number in its boekjaar. */
 interface Linked {
@@ -224,68 +220,5 @@ export default function Show({ canCorrect, canAddDocument, entry, documents, unl
                 </Card>
             </div>
         </Page>
-    );
-}
-
-/** Adds a new file, or a document still to link, to the posted entry; it then stays with it. */
-function AddDocument({ entry, unlinked }: { entry: number; unlinked: { value: string; label: string }[] }) {
-    const t = useMessages();
-    const d = t.documenten;
-    const [open, setOpen] = useState(false);
-    const form = useForm<{ files: File | null; document: string | null }>({ files: null, document: null });
-    const error = form.errors.files ?? form.errors.document;
-    form.transform((data) => Object.fromEntries(Object.entries(data).filter(([, value]) => value !== null)));
-
-    return (
-        <FormDialog
-            open={open}
-            onOpenChange={(next) => {
-                setOpen(next);
-                if (!next) form.reset();
-            }}
-            trigger={
-                <Button variant="outline" size="sm">
-                    <PaperclipIcon data-icon="inline-start" />
-                    {d.add}
-                </Button>
-            }
-            title={d.add}
-            submit={d.add}
-            onSubmit={() => form.post(`/boekingen/${entry}/documenten`, { onSuccess: () => setOpen(false) })}
-        >
-            <Field data-invalid={error ? true : undefined}>
-                <FieldLabel htmlFor="add-file">{d.newFile}</FieldLabel>
-                <Input
-                    id="add-file"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
-                    disabled={form.data.document !== null}
-                    aria-invalid={error ? true : undefined}
-                    onChange={(event) => form.setData('files', event.currentTarget.files?.item(0) ?? null)}
-                />
-                <FieldError>{error && validationMessage(t, error)}</FieldError>
-            </Field>
-            {unlinked.length > 0 && (
-                <Field>
-                    <FieldLabel htmlFor="add-document">{d.choose}</FieldLabel>
-                    <Select
-                        items={unlinked}
-                        value={form.data.document}
-                        onValueChange={(value: string | null) => form.setData('document', value)}
-                    >
-                        <SelectTrigger id="add-document" disabled={form.data.files !== null}>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {unlinked.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
-            )}
-        </FormDialog>
     );
 }

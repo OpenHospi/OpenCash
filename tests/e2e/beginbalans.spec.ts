@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { invoice } from './pdf';
 import { screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester enters the beginbalans once and reads it back', async ({ page }, testInfo) => {
@@ -30,6 +31,15 @@ test('the penningmeester enters the beginbalans once and reads it back', async (
     await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Boeken' })).toHaveCount(0);
     await expect(page.getByRole('cell', { name: '€ 1.250,00', exact: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // The signed balans of the year before goes with the opening entry.
+    await page.getByRole('button', { name: 'Document toevoegen' }).click();
+    await page
+        .getByLabel('Nieuw bestand')
+        .setInputFiles({ name: 'balans-vorig-jaar.pdf', mimeType: 'application/pdf', buffer: invoice('Balans 2025') });
+    await page.getByRole('dialog').getByRole('button', { name: 'Document toevoegen' }).click();
+    await expect(page.getByRole('img', { name: 'Voorbeeld van balans-vorig-jaar.pdf' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-geboekt');
 });

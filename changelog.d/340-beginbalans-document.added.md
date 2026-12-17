@@ -1,0 +1,1 @@
+- The penningmeester attaches the source document of the beginbalans, such as the signed balans of the year before, to the opening entry; every role opens it from the beginbalans and from the entry.
