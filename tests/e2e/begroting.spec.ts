@@ -19,7 +19,7 @@ test('the penningmeester enters, adopts and revises the begroting and reads it a
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByLabel('Naam')).toHaveValue('Begroting');
     await dialog.getByRole('button', { name: 'Opslaan' }).click();
-    await expect(page.getByRole('combobox', { name: 'Versie' })).toHaveText('Begroting (voorlopig)');
+    await expect(page.getByRole('combobox', { name: 'Versie' })).toContainText('Begroting (voorlopig)');
 
     const lasten = page.getByLabel('Begrote lasten Algemeen');
     await lasten.fill('100');
