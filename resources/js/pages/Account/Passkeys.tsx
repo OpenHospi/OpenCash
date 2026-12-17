@@ -34,7 +34,7 @@ interface Passkey {
 
 interface Props {
     passkeys: Passkey[];
-    confirm: { publicKey: PublicKeyCredentialRequestOptionsJSON };
+    confirm: { publicKey: PublicKeyCredentialRequestOptionsJSON } | null;
     add: CreationOptions;
 }
 
@@ -46,11 +46,13 @@ export default function Passkeys({ passkeys, confirm, add }: Props) {
     const t = useMessages();
     const m = t.myAccount;
     const { date } = useFormat();
-    const { errors } = usePage<{ errors: Record<string, string> }>().props;
+    const page = usePage<{ errors: Record<string, string> }>();
+    const { errors } = page.props;
+    const changed = page.flash.changed === true;
     const [cancelled, setCancelled] = useState(false);
     const [busy, setBusy] = useState(false);
     const href = '/account/passkeys';
-    const supported = passkeysSupported();
+    const supported = passkeysSupported() && confirm !== null;
     const message = !supported
         ? t.passkey.unsupported
         : cancelled
@@ -71,15 +73,24 @@ export default function Passkeys({ passkeys, confirm, add }: Props) {
         }
     }
 
+    /** Signs in afresh first; a user without a passkey has nothing to sign in with. */
+    const confirmed = (ceremony: (confirmation: PasskeyAnswer) => Promise<PasskeyAnswer>) => async () => {
+        if (confirm === null) {
+            throw new Error('no passkey to sign in afresh with');
+        }
+
+        return ceremony(await getPasskey(confirm));
+    };
+
     const addPasskey = () =>
         change(
-            async () => ({ confirmation: await getPasskey(confirm), credential: await createPasskey(add) }),
+            confirmed(async (confirmation) => ({ confirmation, credential: await createPasskey(add) })),
             (payload) => router.post(href, payload, { preserveScroll: true, onFinish: () => setBusy(false) }),
         );
 
     const removePasskey = (id: number) =>
         change(
-            async () => ({ confirmation: await getPasskey(confirm) }),
+            confirmed(async (confirmation) => ({ confirmation })),
             (data) => router.delete(`${href}/${id}`, { data, preserveScroll: true, onFinish: () => setBusy(false) }),
         );
 
@@ -99,6 +110,20 @@ export default function Passkeys({ passkeys, confirm, add }: Props) {
                 {message && (
                     <Alert variant="destructive">
                         <AlertDescription>{message}</AlertDescription>
+                    </Alert>
+                )}
+                {changed && (
+                    <Alert>
+                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                            {m.endOthersLine}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => router.delete('/sessions/others', { preserveScroll: true })}
+                            >
+                                {m.endOthers}
+                            </Button>
+                        </AlertDescription>
                     </Alert>
                 )}
             </div>

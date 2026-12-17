@@ -15,6 +15,7 @@ mod language;
 mod mail;
 mod mailables;
 mod passkeys;
+mod rgs_mutatie;
 mod roles;
 mod seeders;
 mod sentry;

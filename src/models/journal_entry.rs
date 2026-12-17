@@ -50,6 +50,9 @@ pub struct NewLine {
     /// Optional, and only one under `kostenplaats`, which the database checks.
     pub subkostenplaats: Option<SubkostenplaatsId>,
     pub btw_code: Option<String>,
+    /// The RGS mutatie code: a level-5 code under the code of a balans account, which the database
+    /// checks.
+    pub rgs_mutatie: Option<String>,
 }
 
 /// An entry that balances, ready to post. Only [`NewEntry::new`] makes one.
@@ -126,6 +129,9 @@ pub struct JournalLine {
     /// Cents, debit positive and credit negative.
     pub amount: i64,
     pub btw_code: Option<String>,
+    /// The RGS version of `rgs_mutatie`: the account's when the line was posted.
+    pub rgs_version: Option<String>,
+    pub rgs_mutatie: Option<String>,
 }
 
 impl JournalEntry {
@@ -177,6 +183,7 @@ impl JournalEntry {
                     kostenplaats: line.kostenplaats_id,
                     subkostenplaats: line.subkostenplaats_id,
                     btw_code: line.btw_code,
+                    rgs_mutatie: line.rgs_mutatie,
                 })
             })
             .collect::<Result<Vec<_>, Overflow>>()
@@ -238,6 +245,8 @@ impl JournalEntry {
                     subkostenplaats_id: line.subkostenplaats,
                     amount: line.booking.cents().get(),
                     btw_code: line.btw_code,
+                    rgs_version: None,
+                    rgs_mutatie: line.rgs_mutatie,
                 })
             })
             .collect::<Vec<_>>();
