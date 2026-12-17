@@ -1,0 +1,139 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Restores the newest backup in the bucket into a throwaway PostgreSQL cluster
+# and a throwaway OpenBao, checks them and removes both, also when a check
+# fails. The checks: the restored migrations are those production ran, the
+# ledger tables hold no more rows than production, every journal entry
+# balances, and the restored OpenBao decrypts the synthetic canary that the
+# backup encrypted under the transit key restore-canary, which no vereniging
+# uses. It runs monthly (restore-test.timer); a failure mails ALERT_TO, and
+# opencash-backup-check alerts when no run passed in 35 days.
+set -euo pipefail
+umask 077
+fail() {
+  echo "opencash-restore-test: $*" >&2
+  exit 1
+}
+[[ -n ${BACKUP_BUCKET:-} && -n ${BAO_TOKEN:-} ]] ||
+  fail "fill /etc/opencash/backup/backup.env and run it as restore-test.service"
+pg=/usr/lib/postgresql/18/bin
+ca=/usr/local/share/ca-certificates/opencash-local-ca.crt
+work="$(mktemp -d /var/tmp/opencash-restore-test.XXXXXX)"
+bao_pid=
+cleanup() {
+  if [[ -n $bao_pid ]]; then
+    kill "$bao_pid" 2>/dev/null || true
+    wait "$bao_pid" 2>/dev/null || true
+  fi
+  if [[ -f $work/pg/postmaster.pid ]]; then
+    runuser -u postgres -- "$pg/pg_ctl" -D "$work/pg" -s -m immediate stop || true
+  fi
+  rm -r -f "$work"
+}
+trap cleanup EXIT
+# postgres and openbao reach their own folders inside it.
+chmod 711 "$work"
+
+# The newest backup, checked against its SHA256SUMS.
+newest="$(aws s3api list-objects-v2 --bucket "$BACKUP_BUCKET" --prefix opencash/ --delimiter / \
+  --query 'CommonPrefixes[].Prefix' --output text | tr -s '\t' '\n' | grep -E '^opencash/20[0-9T-]+Z/$' |
+  sort | tail -n 1)" || true
+[[ -n $newest ]] || fail "the bucket holds no backup"
+install -d -m 700 "$work/set" "$work/gnupg"
+aws s3 cp --quiet --recursive "s3://$BACKUP_BUCKET/$newest" "$work/set/"
+(cd "$work/set" && sha256sum -c --strict --quiet SHA256SUMS) || fail "$newest does not match its SHA256SUMS"
+decrypt() {
+  gpg --batch --quiet --no-options --homedir "$work/gnupg" --pinentry-mode loopback \
+    --passphrase-file /etc/opencash/backup/passphrase --decrypt "$1"
+}
+
+# A throwaway cluster on a socket only postgres reaches, with production's roles.
+install -d -m 700 -o postgres -g postgres "$work/pg" "$work/socket"
+runuser -u postgres -- "$pg/initdb" -D "$work/pg" --auth=peer --no-instructions >/dev/null
+runuser -u postgres -- "$pg/pg_ctl" -D "$work/pg" -s -w -l "$work/socket/log" \
+  -o "-c listen_addresses='' -k $work/socket -c fsync=off" start
+scratch() { runuser -u postgres -- psql -X -q -At -v ON_ERROR_STOP=1 -h "$work/socket" -d "$1" -c "$2"; }
+live() { runuser -u postgres -- psql -X -q -At -v ON_ERROR_STOP=1 -d opencash -c "$1"; }
+while IFS= read -r role; do
+  scratch postgres "CREATE ROLE \"$role\""
+done < <(live "SELECT rolname FROM pg_roles WHERE rolname LIKE 'opencash%' ORDER BY rolname")
+scratch postgres "GRANT opencash TO opencash_owner"
+scratch postgres "CREATE DATABASE opencash OWNER opencash_owner"
+decrypt "$work/set/opencash.dump.gpg" |
+  runuser -u postgres -- "$pg/pg_restore" --exit-on-error -h "$work/socket" -d opencash ||
+  fail "pg_restore of $newest failed"
+
+# The schema: production may have migrated since, never the other way.
+list="SELECT string_agg(migration, ',' ORDER BY id) FROM migrations"
+restored="$(scratch opencash "$list")"
+running="$(live "$list")"
+[[ -n $restored && ($restored == "$running" || $running == "$restored,"*) ]] ||
+  fail "the restored migrations are not production's"
+# The row counts: posted entries and audit records are never deleted, so the backup holds no more.
+for table in journal_entries journal_lines audit_records; do
+  then_rows="$(scratch opencash "SELECT count(*) FROM $table")"
+  now_rows="$(live "SELECT count(*) FROM $table")"
+  ((then_rows <= now_rows)) || fail "$table holds $then_rows rows restored, $now_rows in production"
+  echo "opencash-restore-test: $table, $then_rows rows restored, $now_rows in production"
+done
+# NOTE: double entry (.claude/rules/reliability.md): the lines of every entry sum to zero and
+# number its line_count, as the balanced constraint trigger checked when it was posted.
+unbalanced="$(scratch opencash "SELECT count(*) FROM journal_entries e
+  LEFT JOIN (SELECT vereniging_id, journal_entry_id, count(*) AS lines, sum(amount) AS total
+               FROM journal_lines GROUP BY 1, 2) l
+    ON l.vereniging_id = e.vereniging_id AND l.journal_entry_id = e.id
+  WHERE coalesce(l.lines, 0) <> e.line_count OR coalesce(l.total, 0) <> 0")"
+((unbalanced == 0)) || fail "$unbalanced restored journal entries do not balance"
+
+# A throwaway OpenBao on its own ports and storage, unsealed by the same static key.
+install -d -m 700 -o openbao -g openbao "$work/bao"
+decrypt "$work/set/openbao.snap.gpg" >"$work/openbao.snap"
+cat >"$work/bao.hcl" <<HCL
+storage "raft" {
+  path    = "$work/bao"
+  node_id = "restore-test"
+}
+listener "tcp" {
+  address         = "127.0.0.1:8210"
+  cluster_address = "127.0.0.1:8211"
+  tls_cert_file   = "/etc/openbao/tls/server.crt"
+  tls_key_file    = "/etc/openbao/tls/server.key"
+  tls_min_version = "tls13"
+}
+seal "static" {
+  current_key_id = "unseal-1"
+  current_key    = "file:///etc/openbao/unseal/unseal-1.key"
+}
+api_addr      = "https://127.0.0.1:8210"
+cluster_addr  = "https://127.0.0.1:8211"
+disable_mlock = true
+HCL
+chown openbao:openbao "$work/bao.hcl"
+setpriv --reuid=openbao --regid=openbao --init-groups bao server -config="$work/bao.hcl" >"$work/bao.log" 2>&1 &
+bao_pid=$!
+export BAO_ADDR=https://127.0.0.1:8210 BAO_CACERT="$ca"
+backup_token="$BAO_TOKEN"
+unset BAO_TOKEN
+up() {
+  for _ in $(seq 60); do
+    [[ $(bao status -format=json 2>/dev/null | jq -r "$1") == true ]] && return 0
+    sleep 1
+  done
+  return 1
+}
+up '.initialized == false' || fail "the throwaway OpenBao did not start"
+root_token="$(bao operator init -recovery-shares=1 -recovery-threshold=1 -format=json | jq -r .root_token)"
+up '.sealed == false' || fail "the throwaway OpenBao did not unseal"
+BAO_TOKEN="$root_token" bao operator raft snapshot restore -force "$work/openbao.snap"
+rm -f "$work/openbao.snap"
+up '.sealed == false' || fail "the restored OpenBao did not unseal with the static key"
+# The backup token of the snapshot may decrypt restore-canary and no vereniging key.
+mapfile -t canary <"$work/set/canary.txt"
+plain="$(BAO_TOKEN="$backup_token" bao write -field=plaintext transit/decrypt/restore-canary \
+  ciphertext="${canary[1]}" | base64 -d)" || fail "the restored OpenBao refused to decrypt the canary"
+[[ $plain == "${canary[0]}" ]] || fail "the canary decrypted to other text"
+
+install -d -m 700 /var/lib/opencash-restore-test
+touch /var/lib/opencash-restore-test/passed
+echo "opencash-restore-test: $newest restored and checked"

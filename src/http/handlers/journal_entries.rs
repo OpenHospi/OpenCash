@@ -15,8 +15,8 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{documents, home};
 use crate::models::report;
 use crate::models::{
-    Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
-    ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId,
+    Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings, Categories,
+    Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId,
     LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
@@ -358,7 +358,7 @@ pub async fn store(
         None => None,
     };
     let (document, file) = (booking.document.take(), booking.files.take());
-    let entry = booking.entry(user.vereniging_id).await?;
+    let entry = booking.entry(user.vereniging_id, Categories::OfKind).await?;
     let posted = JournalEntry::post(&user, "POST /boekingen", entry).await?;
     if let Some(document) = document {
         Document::link(&user, document, posted.id).await?;

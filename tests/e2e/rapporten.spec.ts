@@ -20,7 +20,7 @@ test('the penningmeester opens every report under Rapporten', async ({ page }, t
     ] as const) {
         await page.getByRole('link', { name: link, exact: true }).click();
         await expect(page.getByRole('heading', { level: 1, name: link })).toBeVisible();
-        await expect(page.getByLabel('Boekjaar')).toBeVisible();
+        await expect(page.getByRole('combobox', { name: 'Boekjaar' })).toBeVisible();
         await expectNoAxeViolations(page);
         await screenshot(page, testInfo, `rapporten-${name}`);
     }
