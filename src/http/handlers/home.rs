@@ -5,7 +5,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use serde_json::{Value, json};
 
-use crate::models::{RolePolicy, User, Vereniging};
+use crate::models::{LedgerPolicy, RoleKind, RolePolicy, User, Vereniging};
 
 /// Shows the home page of the signed-in user, in the frame of the app.
 #[laravel::auth::page(home)]
@@ -22,16 +22,28 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
     let person = user.person().await?;
     let mut navigation = vec![json!({ "items": [{ "href": "/home", "page": "overzicht" }] })];
-    if user.can(RolePolicy::view, ()).await? {
-        navigation.push(json!({ "end": true, "items": [{ "href": "/settings/users", "page": "instellingen" }] }));
+    let settings = if user.can(RolePolicy::view, ()).await? {
+        Some("/settings/users")
+    } else if user.can(LedgerPolicy::view, ()).await? {
+        Some("/settings/kostenplaatsen")
+    } else {
+        None
+    };
+    if let Some(href) = settings {
+        navigation.push(json!({ "end": true, "items": [{ "href": href, "page": "instellingen" }] }));
     }
+    let read_only = match user.role().await?.map(|role| role.kind) {
+        Some(RoleKind::Kascommissie) => Some("kascommissie"),
+        Some(RoleKind::AspirantPenningmeester) => Some("aspirant"),
+        _ => None,
+    };
 
     Ok(json!({
         "vereniging": vereniging.name,
         "user": { "name": person.name, "email": person.email },
         "account": "/account/passkeys",
         "banner": null,
-        "readOnly": null,
+        "readOnly": read_only,
         "navigation": navigation,
     }))
 }

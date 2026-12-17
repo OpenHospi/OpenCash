@@ -107,7 +107,7 @@ for (const digits of [4, 6]) {
         await expect(page.getByRole('option', { name: /Kas Almanakcommissie/ })).toContainText('Almanakcommissie');
         await page.getByRole('combobox', { name: 'Rekening' }).fill('');
         await expect(page.getByRole('option').first()).toBeVisible();
-        expect(await page.getByRole('option').count()).toBe(73);
+        expect(await page.getByRole('option').count()).toBe(74);
         const starts = await page
             .getByRole('option')
             .evaluateAll((options) =>

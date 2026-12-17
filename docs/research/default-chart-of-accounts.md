@@ -3,7 +3,7 @@
 
 # Default chart of accounts (standaard rekeningschema)
 
-The curated default that issue #33 asks for: 85 accounts, of which 72 are on when a new studie- or studentenvereniging starts and 13 are one click away. The owner agreed to the list on 2026-12-15 and set the on and off split the same day after a study of the jaarverslagen of 11 verenigingen (docs/ARCHITECTURE.md 4.8). `docs/research/default-chart-of-accounts.csv` holds the same rows as data.
+The curated default that issue #33 asks for: 86 accounts, of which 73 are on when a new studie- or studentenvereniging starts and 13 are one click away. The owner agreed to the list on 2026-12-15 and set the on and off split the same day after a study of the jaarverslagen of 11 verenigingen (docs/ARCHITECTURE.md 4.8). `docs/research/default-chart-of-accounts.csv` holds the same rows as data.
 
 ## Sources and method
 
@@ -12,7 +12,7 @@ The curated default that issue #33 asks for: 85 accounts, of which 72 are on whe
 - **Bookable level:** RGS has five levels (1 balans/W&V, 2 hoofdrubriek, 3 rubriek, 4 rekening, 5 mutatie or detail). The list books only on level 4 or 5. A W&V code is always a leaf. A balans code sits at level 4, the rekening; its level-5 children are mutatie codes (beginbalans, investeringen, afschrijvingen, toevoegingen, resultaatbestemming) that a posting line can carry for the verloopoverzicht. The workbook's own Recap sheet describes mapping at level 4 by dropping level 5 ("Ik wil gaan afkoppelen op niveau 4").
 - **Categorial layout:** the baten en lasten follow the categoriale indeling (`WBed`, ARCHITECTURE 4.8). The functional codes (`WVkf`, `WAkf`) are not used, even where one reads well (`WVkfVkfEve` "Kosten evenementen en bijeenkomsten"), because mixing them breaks the categorial totals.
 - **Same RGS code on more accounts:** allowed by RGS (own numbering and descriptions, the reference code is the link). The list does it where the vereniging wants a separate line the RGS tree does not split (4300 Drukwerk and 4310 Almanak; 4600 Bankkosten and 4610 Mollie-kosten; 7000 to 7020 inkoop).
-- **On by default:** the column Standaard aan says whether a new vereniging starts with the account (`ja`) or enables it with one click (`nee`). 85 rows, 72 on.
+- **On by default:** the column Standaard aan says whether a new vereniging starts with the account (`ja`) or enables it with one click (`nee`). 86 rows, 73 on.
 - **Visibility:** the column Voorwaarde says when an account that is on shows: `altijd`, `btw-plichtig` (btw status from 4.7), `vpb-plichtig`, `voorraad` (the vereniging keeps stock), `boekverkoop` (the vereniging sells books; enabling it turns 7020 and 8430 on). 64 accounts show to a vereniging without btw, vpb or stock.
 
 ### Selections in RGS 3.9: none for verenigingen
@@ -66,7 +66,7 @@ The verloopoverzicht of eigen vermogen in the jaarrekening is the sum per level-
 | 0590 | Resultaat boekjaar | Result for the year | BEivOreRvh | 0506020 | Resultaat van het boekjaar | B | C | altijd | ja | Holds the closed year's result until the ALV approves the resultaatbestemming |
 | 0600 | Voorziening groot onderhoud | Provision for major maintenance | BVrzOvzVvg | 0703010 | Voorziening voor groot onderhoud | B | C | altijd | nee | BW 2:374 lid 1 second sentence; dotatie on 4710; a lustrum is never a voorziening |
 
-### Rubriek 1: kas, bank, vorderingen en schulden (20, 17 on)
+### Rubriek 1: kas, bank, vorderingen en schulden (21, 18 on)
 
 | Nummer | Naam (NL) | Name (EN) | RGS code | RGS referentienummer | RGS omschrijving | B/W | D/C | Voorwaarde | Standaard aan | Toelichting |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -84,6 +84,7 @@ The verloopoverzicht of eigen vermogen in the jaarrekening is the sum per level-
 | 1400 | Crediteuren | Trade payables | BSchCreHac | 1203010 | Handelscrediteuren nominaal | B | C | altijd | ja | Supplier invoices |
 | 1410 | Te betalen declaraties | Expense claims payable | BSchOvsLed | 1209145 | Ledenrekeningen | B | C | altijd | ja | Approved declaraties of leden awaiting payment (ARCHITECTURE 4.5) |
 | 1420 | Vooruitontvangen contributie | Contributions received in advance | BSchOpaNbi | 1210100 | Nog te betalen  / vooruitontvangen bijdragen | B | C | altijd | ja | Contributie for a later boekjaar; matches the September to August year (4.9) |
+| 1425 | Vooruitontvangen deelnemersbijdragen | Participant fees received in advance | BSchOpaNbi | 1210100 | Nog te betalen  / vooruitontvangen bijdragen | B | C | altijd | ja | Inleg for an activity in a later boekjaar (ARCHITECTURE 4.5) |
 | 1430 | Vooruitontvangen subsidies | Subsidies received in advance | BSchOpaVsu | 1210300 | Vooruitontvangen subsidies | B | C | altijd | ja | Subsidy received for a later period or not yet spent |
 | 1440 | Nog te betalen kosten | Accrued expenses | BSchOpaNtb | 1210020 | Nog te betalen andere kosten | B | C | altijd | ja | Costs of this year invoiced next year |
 | 1450 | Ontvangen borg | Deposits received | BSchOvsWaa | 1209135 | Waarborgsommen | B | C | altijd | ja | Borg received from leden or renters (keys, materiaal) |
@@ -249,6 +250,7 @@ PASS 1260 BVorOvrRcb      off; 5 level-5 child codes (mutaties or detail); level
 PASS 1400 BSchCreHac      on; level 4; in MKB sheet; flags: Basis,Uitgebr,EZ/VOF,ZZP,WoCo,Zorg,Afrek syst
 PASS 1410 BSchOvsLed      on; level 4; not in MKB sheet; flags: WoCo,WoCo
 PASS 1420 BSchOpaNbi      on; level 4; in MKB sheet; flags: Basis,Uitgebr,EZ/VOF,WoCo,Zorg
+PASS 1425 BSchOpaNbi      on; level 4; in MKB sheet; flags: Basis,Uitgebr,EZ/VOF,WoCo,Zorg
 PASS 1430 BSchOpaVsu      on; level 4; not in MKB sheet; flags: Zorg,Zorg
 PASS 1440 BSchOpaNtb      on; level 4; in MKB sheet; flags: Basis,Uitgebr,EZ/VOF,WoCo,Zorg
 PASS 1450 BSchOvsWaa      on; level 4; in MKB sheet; flags: Basis,Uitgebr,EZ/VOF,WoCo,Zorg
@@ -312,10 +314,10 @@ PASS 9000 WFbeRlmRlm      on; level 4; in MKB sheet; flags: Basis,Uitgebr,EZ/VOF
 PASS 9010 WFbeRlmOdr      off; level 4; in MKB sheet; flags: Basis,Uitgebr,EZ/VOF,WoCo,Zorg
 PASS 9200 WBelBgrBgr      on; level 4; in MKB sheet; flags: Basis,Uitgebr,WoCo,Zorg,BV
 
-accounts per rubriek: 0: 9, 1: 20, 2: 4, 3: 2, 4: 30, 7: 4, 8: 13, 9: 3
-rows 85; on by default 72 (target 50 to 80): PASS
-on by default for a vereniging without btw, vpb or stock: 64
+accounts per rubriek: 0: 9, 1: 21, 2: 4, 3: 2, 4: 30, 7: 4, 8: 13, 9: 3
+rows 86; on by default 73 (target 50 to 80): PASS
+on by default for a vereniging without btw, vpb or stock: 65
 selection columns in the workbook: Basis, Uitgebr, EZ/VOF, ZZP, WoCo, Zorg, Inactief, BB, Agro, WKR, EZ/VOF, BV, WoCo, Zorg, Bank, OZW-Coop-Sticht-FWO, Afrek syst, Nivo5, Uitbr5, Stichting, OZW, FWO, Coop
 vereniging selection column: none
-result: 85 pass, 0 fail
+result: 86 pass, 0 fail
 ```

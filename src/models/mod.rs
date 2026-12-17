@@ -8,6 +8,7 @@ mod boekjaar;
 mod journal_entry;
 mod passkey;
 mod role;
+mod subkostenplaats;
 mod user;
 mod vereniging;
 
@@ -20,6 +21,7 @@ pub use boekjaar::{
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use passkey::{Passkey, PasskeyChange, PasskeyChangedMail, PasskeyError, PasskeyNotice, backed_up};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
+pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Invitation, InvitationMail, Person, User, UserId, Users};
 pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId};
 
