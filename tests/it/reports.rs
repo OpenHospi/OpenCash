@@ -516,3 +516,127 @@ async fn another_vereniging_gets_nothing_of_the_reports(app: Application) -> lar
 
     Ok(())
 }
+
+// NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-15): each report goes to Excel, CSV and PDF.
+#[laravel::test]
+async fn a_report_exports_the_figures_it_shows_as_csv_excel_and_pdf(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let year = books.first;
+
+    let csv = get(
+        &app,
+        &format!("/rapporten/saldibalans?boekjaar={year}&formaat=csv"),
+        a,
+        &pen,
+    )
+    .await;
+    csv.assert_ok().assert_download("Saldibalans 2026-2027.csv");
+    assert_eq!(
+        csv.text(),
+        "Rekening,Soort,Debet,Credit\n\
+         0100 Inventaris,Bezitting,600.00,0.00\n\
+         0110 Afschrijving inventaris,Bezitting,0.00,60.00\n\
+         0500 Algemene reserve,Eigen vermogen,0.00,1000.00\n\
+         1100 Bank,Bezitting,750.00,0.00\n\
+         4010 Eten en drinken,Lasten,150.00,0.00\n\
+         4300 Drukwerk,Lasten,60.00,0.00\n\
+         8000 Contributie,Baten,0.00,500.00\n\
+         Totaal,,1560.00,1560.00\n"
+    );
+    let staat = get(
+        &app,
+        &format!("/rapporten/staat-van-baten-en-lasten?boekjaar={year}&formaat=csv"),
+        a,
+        &pen,
+    )
+    .await;
+    assert!(staat.text().ends_with("Resultaat,,290.00\n"), "{}", staat.text());
+
+    let xlsx = get(
+        &app,
+        &format!("/rapporten/kostenplaatsen?boekjaar={year}&formaat=xlsx"),
+        a,
+        &pen,
+    )
+    .await;
+    xlsx.assert_ok().assert_download("Kostenplaatsen 2026-2027.xlsx");
+    assert!(xlsx.bytes().starts_with(b"PK"), "an Office Open XML package is a zip");
+    let pdf = get(
+        &app,
+        &format!("/rapporten/kostenplaatsen/{}?boekjaar={year}&formaat=pdf", books.borrel),
+        a,
+        &pen,
+    )
+    .await;
+    pdf.assert_ok()
+        .assert_download("Kostenplaatsen 210 Borrel 2026-2027.pdf");
+    assert!(pdf.bytes().starts_with(b"%PDF"));
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 1.2.10: a field that starts with =, +, -, @, a tab or a null gets a quote first.
+#[laravel::test]
+async fn an_export_neutralises_text_that_starts_a_formula(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let bank = a
+        .scope(async || {
+            post(
+                &pen,
+                date(2026, 10, 20),
+                "=HYPERLINK(\"https://example.test\")",
+                vec![
+                    line("4010", Side::Debit, 100, None, None).await?,
+                    line("1100", Side::Credit, 100, None, None).await?,
+                ],
+            )
+            .await?;
+            account("1100").await
+        })
+        .await?;
+
+    let csv = get(
+        &app,
+        &format!("/rapporten/grootboek/{bank}?boekjaar={}&formaat=csv", books.first),
+        a,
+        &pen,
+    )
+    .await
+    .text();
+    assert!(csv.contains("\"'=HYPERLINK(\"\"https://example.test\"\")\""), "{csv}");
+    assert!(!csv.contains("\n=HYPERLINK"), "{csv}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_export_has_the_scope_of_its_page(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let (bank, kas, lid) = a
+        .scope(async || {
+            let kas = member("kas").await?;
+            Role::grant(
+                &pen,
+                kas.id,
+                Grant::Kascommissie {
+                    appointed_on: date(2026, 10, 1),
+                },
+            )
+            .await?;
+            Ok((account("1100").await?, kas, member("lid").await?))
+        })
+        .await?;
+    let (b, other) = vereniging(&app, "B").await?;
+
+    for path in pages(&books, bank) {
+        let export = format!("{path}&formaat=csv");
+        get(&app, &export, a, &kas).await.assert_ok();
+        get(&app, &export, a, &lid).await.assert_forbidden();
+        get(&app, &export, b, &other).await.assert_not_found();
+    }
+
+    Ok(())
+}

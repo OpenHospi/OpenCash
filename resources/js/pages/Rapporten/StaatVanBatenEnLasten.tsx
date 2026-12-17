@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { AccountLink } from '@/components/account-link';
+import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -74,6 +75,7 @@ export default function StaatVanBatenEnLasten({ boekjaren, baten, lasten, totals
         <Page
             title={t.navigation.resultaat}
             crumbs={[{ label: t.navigation.rapporten }]}
+            action={<ExportMenu href={`/rapporten/staat-van-baten-en-lasten?boekjaar=${boekjaren.shown}`} />}
             filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/staat-van-baten-en-lasten" />}
         >
             <div className="grid gap-6 xl:grid-cols-2">

@@ -1,0 +1,33 @@
+{
+    "grootboek": "General ledger",
+    "saldibalans": "Trial balance",
+    "staatVanBatenEnLasten": "Income and expenditure",
+    "kostenplaatsen": "Cost centres",
+    "boekjaar": "Financial year",
+    "account": "Account",
+    "kind": "Kind",
+    "debit": "Debit",
+    "credit": "Credit",
+    "saldo": "Balance",
+    "eindsaldo": "Closing balance",
+    "beginsaldo": "Opening balance",
+    "date": "Date",
+    "entry": "Entry",
+    "description": "Description",
+    "kostenplaats": "Cost centre",
+    "subkostenplaats": "Sub cost centre",
+    "without": "No sub cost centre",
+    "amount": "Amount",
+    "baten": "Income",
+    "lasten": "Expenses",
+    "result": "Result",
+    "total": "Total",
+    "earlierResult": "Result of earlier financial years",
+    "kinds": {
+        "bezitting": "Asset",
+        "schuld": "Liability",
+        "eigenVermogen": "Equity",
+        "baten": "Income",
+        "lasten": "Expense"
+    }
+}

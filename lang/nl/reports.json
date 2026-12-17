@@ -1,0 +1,33 @@
+{
+    "grootboek": "Grootboek",
+    "saldibalans": "Saldibalans",
+    "staatVanBatenEnLasten": "Staat van baten en lasten",
+    "kostenplaatsen": "Kostenplaatsen",
+    "boekjaar": "Boekjaar",
+    "account": "Rekening",
+    "kind": "Soort",
+    "debit": "Debet",
+    "credit": "Credit",
+    "saldo": "Saldo",
+    "eindsaldo": "Eindsaldo",
+    "beginsaldo": "Beginsaldo",
+    "date": "Datum",
+    "entry": "Boeking",
+    "description": "Omschrijving",
+    "kostenplaats": "Kostenplaats",
+    "subkostenplaats": "Subkostenplaats",
+    "without": "Zonder subkostenplaats",
+    "amount": "Bedrag",
+    "baten": "Baten",
+    "lasten": "Lasten",
+    "result": "Resultaat",
+    "total": "Totaal",
+    "earlierResult": "Resultaat eerdere boekjaren",
+    "kinds": {
+        "bezitting": "Bezitting",
+        "schuld": "Schuld",
+        "eigenVermogen": "Eigen vermogen",
+        "baten": "Baten",
+        "lasten": "Lasten"
+    }
+}

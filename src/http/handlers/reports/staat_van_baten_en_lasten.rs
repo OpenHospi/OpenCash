@@ -4,10 +4,12 @@
 //! The Staat van baten en lasten: the baten and the lasten of the boekjaar and their result.
 
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::inertia::{self, Page, props};
+use laravel::http::IntoResponse;
+use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde_json::json;
 
+use super::export::{Cell, Table};
 use super::{Boekjaren, ReportQuery, account_name};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
@@ -22,12 +24,42 @@ pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<ReportQuery>,
     request: Request,
-) -> laravel::Result<Page> {
+) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
     let saldi = report::saldi(boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?;
     let locale = Locale::of(&request);
+    if let Some(format) = query.formaat {
+        let mut table = Table::new(locale, "staatVanBatenEnLasten", boekjaren.shown().label())?
+            .columns(&["account", "kind", "amount"])?;
+        for kind in [AccountKind::Baten, AccountKind::Lasten] {
+            let word = table.kind(kind)?;
+            for saldo in saldi.iter().filter(|saldo| saldo.kind() == kind) {
+                table.rows.push(vec![
+                    Cell::Text(format!(
+                        "{} {}",
+                        saldo.number,
+                        account_name(locale, &saldo.name, &saldo.name_en)
+                    )),
+                    Cell::Text(word.clone()),
+                    Cell::Cents(if kind.debit_side() { saldo.cents } else { -saldo.cents }),
+                ]);
+            }
+        }
+        for (key, cents) in [
+            ("baten", result.baten),
+            ("lasten", result.lasten),
+            ("result", result.saldo),
+        ] {
+            let label = format!("{} {}", table.text("total")?, table.text(key)?.to_lowercase());
+            let label = if key == "result" { table.text(key)? } else { label };
+            table
+                .rows
+                .push(vec![Cell::Text(label), Cell::Empty, Cell::Cents(cents)]);
+        }
+        return Ok(table.download(format)?.into_response());
+    }
     let side = |kind: AccountKind| {
         saldi
             .iter()
@@ -52,5 +84,6 @@ pub async fn show(
             lasten => side(AccountKind::Lasten),
             totals => json!({ "baten": result.baten, "lasten": result.lasten, "result": result.saldo }),
         },
-    ))
+    )
+    .into_response())
 }
