@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The beginbalans of the vereniging's first boekjaar: entered once by the penningmeester as one
+//! opening entry, read by every role (docs/ARCHITECTURE.md 4.12).
+
+use laravel::auth::{Authenticated, Authorizable};
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use opencash_money::Side;
+use serde_json::{Value, json};
+
+use crate::http::handlers::home;
+use crate::http::handlers::language::Locale;
+use crate::models::beginbalans::{self, Beginbalans};
+use crate::models::{BoekjaarState, JournalEntry, LedgerPolicy, User};
+
+/// Shows the beginbalans: the form while the first boekjaar has none, its saldi once posted.
+pub async fn show(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
+    user.authorize(LedgerPolicy::view, ()).await?;
+    let boekjaar = beginbalans::first_boekjaar(user.vereniging_id).await?;
+    let entry = beginbalans::opening_entry(&boekjaar).await?;
+    let english = matches!(Locale::of(&request), Locale::En);
+    let can_enter =
+        entry.is_none() && boekjaar.state == BoekjaarState::Open && user.can(LedgerPolicy::configure, ()).await?;
+    let saldi: Vec<Value> = if entry.is_none() && !can_enter {
+        Vec::new()
+    } else {
+        beginbalans::saldi(&boekjaar, entry.as_ref())
+            .await?
+            .into_iter()
+            .map(|saldo| {
+                json!({
+                    "account": saldo.account,
+                    "number": saldo.number,
+                    "name": if english { saldo.name_en } else { saldo.name },
+                    "kind": saldo.kind,
+                    "credit": saldo.side == Side::Credit,
+                    "cents": saldo.cents,
+                })
+            })
+            .collect()
+    };
+
+    Ok(inertia::render(
+        "Beginbalans/Show",
+        props! {
+            shell => home::shell(&user).await?,
+            boekjaar => json!({ "id": boekjaar.id, "label": boekjaar.label(), "date": boekjaar.starts_on }),
+            entry => entry.map(|entry: JournalEntry| json!({ "id": entry.id, "number": boekjaar.entry_number(entry.number) })),
+            canEnter => can_enter,
+            saldi,
+        },
+    ))
+}
+
+/// Posts the beginbalans as the opening entry of the first boekjaar, dated its first day.
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    session: Session,
+    Valid(form): Valid<Beginbalans>,
+) -> laravel::Result<Redirect> {
+    user.authorize(LedgerPolicy::configure, ()).await?;
+    let boekjaar = beginbalans::first_boekjaar(user.vereniging_id).await?;
+    let word = match session.get("locale").unwrap_or_default() {
+        Locale::En => "Opening balance",
+        Locale::Nl => "Beginbalans",
+    };
+    let entry = form.entry(&boekjaar, format!("{word} {}", boekjaar.label())).await?;
+    JournalEntry::post(&user, "POST /beginbalans", entry).await?;
+
+    Ok(redirect!(show))
+}

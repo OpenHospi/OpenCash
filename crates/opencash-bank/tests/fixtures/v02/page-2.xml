@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Synthetic camt.053.001.02 file; every IBAN and text is made up. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>MSG-SYNTH-0302</MsgId>
+      <CreDtTm>2026-03-03T06:00:00Z</CreDtTm>
+      <MsgPgntn>
+        <PgNb>2</PgNb>
+        <LastPgInd>true</LastPgInd>
+      </MsgPgntn>
+    </GrpHdr>
+    <Stmt>
+      <Id>STMT-SYNTH-0301</Id>
+      <CreDtTm>2026-03-03T06:00:00</CreDtTm>
+      <Acct>
+        <Id>
+          <IBAN>NL69TEST0000000001</IBAN>
+        </Id>
+      </Acct>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>PRCD</Cd>
+          </CdOrPrtry>
+          <SubTp>
+            <Cd>INTM</Cd>
+          </SubTp>
+        </Tp>
+        <Amt Ccy="EUR">90.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-03-02</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>CLBD</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy="EUR">110.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-03-02</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>CLAV</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy="EUR">110.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-03-02</Dt>
+        </Dt>
+      </Bal>
+      <Ntry>
+        <Amt Ccy="EUR">20.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2026-03-02</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2026-03-02</Dt>
+        </ValDt>
+        <BkTxCd>
+          <Prtry>
+            <Cd>0001</Cd>
+            <Issr>TRIODOS</Issr>
+          </Prtry>
+        </BkTxCd>
+        <AddtlNtryInf>Storting</AddtlNtryInf>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>

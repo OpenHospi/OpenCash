@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 pub mod account_passkeys;
+pub mod beginbalans;
 pub mod booking_rights;
 pub mod btw_statuses;
 pub mod concepts;
