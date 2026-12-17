@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+# Uptime: fetches https://opencash.nl/up from outside the server every 15
+# minutes. A failure opens the issue "opencash.nl is down" unless it is open
+# already, and the first success after it closes that issue; GitHub mails the
+# issue to the repository's watchers. It runs once the repository variable
+# UPTIME_CHECK is `on` (deploy/hetzner/README.md, step 15).
+# No specification governs this: our own design. GitHub may start a scheduled
+# run some minutes late (GitHub Docs, "Events that trigger workflows", schedule).
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    name: check
+    if: vars.UPTIME_CHECK == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # open and close the outage issue
+    steps:
+      - name: Fetch /up and record the outcome on the outage issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          URL: https://opencash.nl/up
+          TITLE: opencash.nl is down
+        run: |
+          set -euo pipefail
+          # Three tries a minute apart, so one lost packet opens no issue.
+          status=000
+          for try in 1 2 3; do
+            status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$URL" || true)"
+            [[ "$status" == 200 ]] && break
+            [[ $try == 3 ]] || sleep 60
+          done
+          open="$(gh issue list --state open --label deploy --limit 100 --json number,title --jq \
+            "map(select(.title == \"$TITLE\")) | .[0].number // empty")"
+          now="$(date -u '+%Y-%m-%d %H:%M UTC')"
+          if [[ "$status" == 200 ]]; then
+            if [[ -n "$open" ]]; then
+              gh issue close "$open" --comment "$URL answers 200 again at $now."
+            fi
+            echo "$URL answers 200"
+            exit 0
+          fi
+          message="$URL answered ${status} at $now (curl status 000 means no answer)."
+          if [[ -z "$open" ]]; then
+            gh issue create --title "$TITLE" --label deploy \
+              --body "$message Check the server: \`systemctl --failed\` and \`journalctl -u opencash-web\`."
+          fi
+          echo "::error::$message"
+          exit 1
