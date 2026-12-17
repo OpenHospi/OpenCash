@@ -3,7 +3,7 @@
 
 # Verwerkersovereenkomst OpenCash
 
-> **Eerste concept, 15 december 2026. Geen jurist heeft deze tekst nagekeken en niemand kan hem al accepteren.**
+> **Concept, nog niet vastgesteld.** Versie van 17 december 2026. Geen jurist heeft deze tekst nagekeken en niemand kan hem al accepteren.
 > Wat tussen `[IN TE VULLEN: ...]` staat, vult Stichting OpenHospi nog in. De tekst beschrijft OpenCash zoals het bij de start van de proef moet zijn. Werkt een maatregel dan nog niet, dan gaat hij uit de tekst voordat een vereniging accepteert.
 
 In OpenCash staan gegevens van mensen: leden, leveranciers, vrijwilligers. De privacywet (AVG) vraagt dat jullie daarover afspraken maken met wie die gegevens voor jullie bewaart. Dat zijn deze afspraken.
@@ -203,6 +203,7 @@ Dit schema is jullie opdracht aan ons.
 **Wat jullie moeten weten:**
 
 - Bedragen, datums, boekjaren, nummers van rekeningen in het rekeningschema en van kostenplaatsen, en de status van een boeking zijn niet met jullie eigen sleutel versleuteld. De database rekent ermee.
+- Ook de namen van de rekeningen in het rekeningschema en de naam van jullie vereniging zijn niet met jullie eigen sleutel versleuteld. Zet daarom geen naam van een persoon in de naam van een rekening.
 - Eén persoon van het team beheert de server met de sleutels. Die persoon kan technisch bij de sleutels en dus bij jullie gegevens. De software kan dat niet verhinderen. Die persoon heeft een geheimhoudingsverklaring getekend en mag dit alleen doen als de wet ons ertoe verplicht.
 - Gaan die server en alle kopieën van de sleutel waarmee die server opstart verloren, dan is wat versleuteld is voorgoed onleesbaar. Maak daarom regelmatig een export.
 
@@ -211,8 +212,8 @@ Dit schema is jullie opdracht aan ons.
 | Bedrijf | Waarvoor en hoelang | Waar | Buiten Europa? |
 |---|---|---|---|
 | Hetzner Online GmbH, Industriestraße 25, 91710 Gunzenhausen, Duitsland, met Hetzner Finland Oy, Huurrekuja 10, 04360 Tuusula, Finland | servers, database, sleutels, documenten en back-ups, zolang jullie OpenCash gebruiken en tot de back-ups weg zijn | Duitsland en Finland | Nee |
-| Google Cloud EMEA Limited, Ierland (Google Workspace) | e-mail van OpenCash: namen, e-mailadressen en de tekst van berichten. `[IN TE VULLEN: hoelang verzonden e-mail bewaard blijft]` | Google kiest zelf de plek, ook buiten Europa | Ja. Google is aangesloten bij het EU-US Data Privacy Framework. Waar dat niet geldt, gelden de standaardbepalingen van de Europese Commissie. |
-| Functional Software, Inc. (Sentry), Verenigde Staten | foutmeldingen. Er horen geen gegevens uit jullie boekhouding in te staan; wij noemen Sentry voor de zekerheid. `[IN TE VULLEN: hoelang foutmeldingen bewaard blijven]` | opslag in de EU | Mogelijk, want het is een Amerikaans bedrijf. Sentry is aangesloten bij het EU-US Data Privacy Framework. Vervalt dat, dan gelden de standaardbepalingen van de Europese Commissie. |
+| Google Cloud EMEA Limited, Ierland (Google Workspace) | e-mail van OpenCash: namen, e-mailadressen en de tekst van berichten. `[IN TE VULLEN: hoelang verzonden e-mail bewaard blijft]` | Google kiest zelf de plek, ook buiten Europa | Ja. Google is aangesloten bij het EU-US Data Privacy Framework, waarvoor de Europese Commissie een adequaatheidsbesluit nam (Uitvoeringsbesluit (EU) 2023/1795). Waar dat niet geldt, gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). |
+| Functional Software, Inc. (Sentry), Verenigde Staten | foutmeldingen. Er horen geen gegevens uit jullie boekhouding in te staan; wij noemen Sentry voor de zekerheid. `[IN TE VULLEN: hoelang foutmeldingen bewaard blijven]` | opslag in de EU | Mogelijk, want het is een Amerikaans bedrijf. Sentry is aangesloten bij het EU-US Data Privacy Framework (Uitvoeringsbesluit (EU) 2023/1795). Vervalt dat, dan gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). |
 
 Mollie, Congressus en jullie bank horen hier niet bij. Met hen hebben jullie zelf een overeenkomst.
 
@@ -228,6 +229,8 @@ De export is een ZIP-bestand per boekjaar. Jullie kunnen het zonder OpenCash lez
 - een lijst die elk document aan zijn boeking koppelt, een controlelijst en een leesmij-bestand.
 
 Adressen en rekeningnummers zitten erin. Bewaar de export dus veilig.
+
+Welke kolommen elk bestand heeft en welke formaten en normen de export volgt, staat op `[IN TE VULLEN: adres van de pagina op opencash.nl]` (Data Act art. 26 onder b).
 
 Niet in de export zitten de sleutels, de wachtwoorden van koppelingen, de inloggegevens van gebruikers en de technische logs van onze servers. Die horen bij de werking van OpenCash.
 
@@ -245,6 +248,6 @@ Niet in de export zitten de sleutels, de wachtwoorden van koppelingen, de inlogg
 | onder g: verwijderen of teruggeven | artikel 15 tot en met 17 |
 | onder h: informatie en controle; slot: waarschuwen bij een verboden opdracht | artikel 13; artikel 5 lid 3 |
 | AVG art. 28 lid 9: schriftelijk of elektronisch | artikel 2 |
-| Data Act art. 25, 28 en 29: overstappen | artikel 15 en 16, bijlage IV en V |
+| Data Act art. 25, 26, 28 en 29: overstappen | artikel 15 en 16, bijlage IV en V |
 
 De standaardbepalingen van de Europese Commissie (Besluit (EU) 2021/915) waren het voorbeeld voor deze tekst. Eén onderdeel staat er bewust niet in: het recht om onze leveranciers rechtstreeks aan te spreken als OpenCash wegvalt (bepaling 7.7 onder e). Hetzner spreekt dat niet af. Daarom kunnen jullie op elk moment alles exporteren, en geldt artikel 18.
