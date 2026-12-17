@@ -1,0 +1,19 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { useMessages } from '@/lang';
+
+/**
+ * The sections of the vereniging's settings, in the order of the side nav. Who may not view
+ * Gebruikers en rollen (the kascommissie) sees Kostenplaatsen only.
+ */
+export function useVerenigingSections(canViewUsers = true) {
+    const sections = useMessages().settings.vereniging.sections;
+    const all = [
+        { href: '/settings/users', label: sections.gebruikers, staff: true },
+        { href: '/settings/kostenplaatsen', label: sections.kostenplaatsen, staff: false },
+        { href: '/settings/btw', label: sections.btw, staff: true },
+    ];
+
+    return all.filter((section) => canViewUsers || !section.staff).map(({ href, label }) => ({ href, label }));
+}

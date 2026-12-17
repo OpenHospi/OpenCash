@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+mod account_postings;
 mod accounts;
 mod api;
 mod audit;
@@ -23,5 +24,6 @@ mod sign_in;
 mod subkostenplaatsen;
 mod tls;
 mod traces;
+mod trial_balance;
 mod verenigingen;
 mod welcome;
