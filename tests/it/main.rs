@@ -18,5 +18,6 @@ mod roles;
 mod sentry;
 mod sign_in;
 mod tls;
+mod traces;
 mod verenigingen;
 mod welcome;

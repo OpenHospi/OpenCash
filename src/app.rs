@@ -15,7 +15,7 @@ use crate::config::proxies::TrustedProxies;
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging};
 use crate::mail::{SmtpRelay, SmtpTransport};
 use crate::models::Users;
-use crate::routes;
+use crate::{routes, telemetry};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -62,6 +62,12 @@ pub fn configure() -> ApplicationBuilder {
             errors.capture_backtraces(true).report_all(|error| {
                 sentry::capture_event(failure_event(error));
             });
+        })
+        .with_logging(|logging, config| {
+            let provider = telemetry::tracer_provider(config).expect("the OTEL_* exporter settings are valid");
+            if let Some(provider) = provider {
+                logging.tracer_provider(provider);
+            }
         })
         .with_middleware(|middleware, config| {
             // NOTE: laravel-rust 0.4 middleware.md, "Trusting proxies": `*` trusts whoever calls the
