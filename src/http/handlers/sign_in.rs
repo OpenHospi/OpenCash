@@ -16,7 +16,9 @@ use crate::models::User;
 pub async fn show(webauthn: Inject<Webauthn>, session: Session) -> laravel::Result<Page> {
     let options = passkey_sign_in::challenge(&webauthn, &session, None)?;
 
-    Ok(inertia::render("Auth/SignIn", props! { options => options }))
+    // NOTE: ASVS 5.0 14.3.1: every session that ends lands here, by a sign-out, a timeout or a role
+    // change, so the back button can no longer decrypt a page of it.
+    Ok(inertia::render("Auth/SignIn", props! { options => options }).clear_history())
 }
 
 #[laravel::input]

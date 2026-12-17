@@ -55,8 +55,11 @@ async fn every_role_change_writes_a_record(app: Application) -> laravel::Result<
                 (by(&pen), AuditAction::BookingAllowed, role_one),
                 (by(&pen), AuditAction::BookingWithdrawn, role_one),
                 (by(&two), AuditAction::PenningmeesterProposed, role_one),
+                (by(&pen), AuditAction::SessionsEnded, one.id.into()),
                 (by(&pen), AuditAction::PenningmeesterConfirmed, penningmeester),
+                (by(&pen), AuditAction::SessionsEnded, two.id.into()),
                 (by(&pen), AuditAction::RoleChanged, aspirant),
+                (by(&pen), AuditAction::SessionsEnded, two.id.into()),
                 (by(&pen), AuditAction::RoleRevoked, aspirant),
             ]
         );
