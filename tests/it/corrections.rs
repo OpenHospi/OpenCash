@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 use app::http::middleware::SignedIn;
+use app::models::report::btw_figures;
 use app::models::{
-    Account, AuditAction, AuditRecord, Grant, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, User,
-    VerenigingId,
+    Account, AuditAction, AuditRecord, BtwPlicht, BtwStatus, Grant, JournalEntry, JournalEntryId, JournalLine,
+    Kostenplaats, User, VerenigingId,
 };
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
@@ -303,6 +304,137 @@ async fn every_ledger_role_reads_an_entry_and_only_who_books_corrects_it(app: Ap
     .await?;
     b.scope(async || {
         assert_eq!(JournalEntry::query().count().await?, 0);
+        Ok(())
+    })
+    .await
+}
+
+/// The btw per rubriek of the fourth quarter of 2026, as the aangifte shows it.
+async fn btw_per_rubriek(a: VerenigingId) -> laravel::Result<Vec<(String, i64)>> {
+    let mut figures: Vec<_> = a
+        .scope(async || btw_figures(a, date(2026, 10, 1), date(2026, 12, 31)).await)
+        .await?
+        .into_iter()
+        .map(|figure| (figure.rubriek, figure.btw))
+        .collect();
+    figures.sort();
+    Ok(figures)
+}
+
+// NOTE: Wet OB 1968 art. 15 lid 1 and GSP OB aangifte & Suppletie 2025_3 rubriek 5b: the
+// voorbelasting of the tijdvak is the btw of the invoices booked in it, so a correction takes the
+// original's btw out with its reversal and books the corrected btw in the same rubriek.
+#[laravel::test]
+async fn corrigeren_keeps_the_btw_rubriek_of_the_lines_it_corrects(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, print, btw) = a
+        .scope(async || {
+            BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            Ok((account("1100").await?, account("4300").await?, account("1610").await?))
+        })
+        .await?;
+    app.post("/boekingen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({
+            "kind": "uit", "date": "2026-10-01", "description": "Drukwerk almanak", "from": bank,
+            "lines": [{ "account": print, "cents": "24200", "btw": "hoog" }],
+        }))
+        .await
+        .assert_redirect_to("/boekingen");
+    let original = a
+        .scope(async || Ok(JournalEntry::query().first_or_fail().await?.id))
+        .await?;
+    assert_eq!(btw_per_rubriek(a).await?, [("5b".to_owned(), 4_200)]);
+
+    app.get(format!("/boekingen/{original}/correctie"))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("correction.form.lines.0.debit", 20_000)
+        .equals("correction.form.lines.0.rubriek", "5b")
+        .equals("correction.form.lines.1.debit", 4_200)
+        .equals("correction.form.lines.1.rubriek", "5b")
+        .equals("correction.form.lines.2.credit", 24_200)
+        .equals("correction.form.lines.2.rubriek", Value::Null);
+    app.post(format!("/boekingen/{original}/correctie"))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({
+            "reason": "Bedrag van de factuur", "date": "2026-10-03", "description": "Drukwerk almanak",
+            "lines": [
+                { "account": print, "debit": "30000", "rubriek": "5b" },
+                { "account": btw, "debit": "6300", "rubriek": "5b" },
+                { "account": bank, "credit": "36300" },
+            ],
+        }))
+        .await
+        .assert_redirect();
+
+    a.scope(async || {
+        let reversal = JournalEntry::query()
+            .filter(JournalEntry::reverses.eq(original))
+            .first_or_fail()
+            .await?;
+        let codes: Vec<_> = JournalLine::query()
+            .filter(JournalLine::journal_entry_id.eq(reversal.id))
+            .order_by(JournalLine::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|line| line.btw_code)
+            .collect();
+        assert_eq!(codes, [Some("5b".to_owned()), Some("5b".to_owned()), None]);
+        Ok(())
+    })
+    .await?;
+    assert_eq!(
+        btw_per_rubriek(a).await?,
+        [("5b".to_owned(), 6_300)],
+        "the tijdvak holds the corrected btw, not nothing"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_corrected_line_takes_only_a_rubriek_of_the_aangifte_while_btw_plichtig(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (original, bank, print) = drukwerk(&app, a, &pen).await?;
+    let path = format!("/boekingen/{original}/correctie");
+    let with_rubriek = |rubriek: &str| {
+        json!({
+            "reason": "Bedrag", "date": "2026-10-03", "description": "Drukwerk almanak",
+            "lines": [
+                { "account": print, "debit": "25400", "rubriek": rubriek },
+                { "account": bank, "credit": "25400" },
+            ],
+        })
+    };
+
+    app.post(&path)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(with_rubriek("5b"))
+        .await
+        .assert_invalid(&["lines.0.rubriek"]);
+    a.scope(async || BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await)
+        .await?;
+    // 5a is the sum of 1a to 4b, so no line counts in it.
+    for rubriek in ["5a", "6a", "1"] {
+        app.post(&path)
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(with_rubriek(rubriek))
+            .await
+            .assert_invalid(&["lines.0.rubriek"]);
+    }
+
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 1, "nothing posted");
         Ok(())
     })
     .await
