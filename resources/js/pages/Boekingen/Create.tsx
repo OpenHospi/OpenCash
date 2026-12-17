@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, Link, useForm } from '@inertiajs/react';
+import { Form, Link, router, useForm } from '@inertiajs/react';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from 'lucide-react';
 import { type KeyboardEvent, useId, useRef, useState } from 'react';
 
@@ -25,6 +25,27 @@ import { cn } from 'cn';
 type Kind = keyof Messages['newBooking']['kinds'];
 type Errors = Partial<Record<string, string>>;
 
+/** A line of a saved concept; every field may still be empty. */
+interface DraftLine {
+    account: number | null;
+    kostenplaats: number | null;
+    subkostenplaats: number | null;
+    cents: number | null;
+    debit: number | null;
+    credit: number | null;
+}
+
+/** The form a concept saved, as the server decrypted it. */
+interface Draft {
+    kind: Kind;
+    date: string | null;
+    description: string | null;
+    from: number | null;
+    to: number | null;
+    cents: number | null;
+    lines: DraftLine[];
+}
+
 interface Props {
     /** The enabled accounts by number. */
     accounts: Account[];
@@ -34,18 +55,26 @@ interface Props {
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen;
     today: string;
+    /** The own concept the form goes on with. */
+    concept: { id: number; form: Draft } | null;
 }
 
 const BOEKINGEN = '/boekingen';
+const CONCEPTEN = '/boekingen/concepten';
+
+/** Turns an id of the server into the value a select submits. */
+const field = (id: number | null | undefined) => (id === null || id === undefined ? undefined : String(id));
 
 /** Books money out, money in, a transfer between own accounts, or a memoriaal (docs/ARCHITECTURE.md 4.12). */
 export default function Create(props: Props) {
     const t = useMessages();
     const n = t.newBooking;
-    const [kind, setKind] = useState<Kind>('uit');
+    const { concept } = props;
+    const [kind, setKind] = useState<Kind>(concept?.form.kind ?? 'uit');
     const [adding, setAdding] = useState<string | null>(null);
     const kinds = Object.keys(n.kinds) as Kind[];
     const withNew = { ...props, onNewSubkostenplaats: setAdding };
+    const startOf = (option: Kind) => (concept?.form.kind === option ? concept.form : null);
 
     return (
         <Page title={n.title} crumbs={[{ label: t.navigation.boekingen, href: BOEKINGEN }]}>
@@ -74,16 +103,27 @@ export default function Create(props: Props) {
                             {({ errors, processing }) => (
                                 <>
                                     <input type="hidden" name="kind" value={option} />
+                                    {concept && <input type="hidden" name="concept" value={concept.id} />}
                                     {option === 'memoriaal' ? (
-                                        <Memoriaal {...withNew} errors={errors} processing={processing} />
+                                        <Memoriaal
+                                            {...withNew}
+                                            start={startOf(option)}
+                                            errors={errors}
+                                            processing={processing}
+                                        />
                                     ) : (
                                         <>
                                             {option === 'overboeking' ? (
-                                                <Overboeking {...props} errors={errors} />
+                                                <Overboeking {...props} start={startOf(option)} errors={errors} />
                                             ) : (
-                                                <Money {...withNew} kind={option} errors={errors} />
+                                                <Money
+                                                    {...withNew}
+                                                    kind={option}
+                                                    start={startOf(option)}
+                                                    errors={errors}
+                                                />
                                             )}
-                                            <Actions disabled={processing} />
+                                            <Actions concept={concept?.id} disabled={processing} />
                                         </>
                                     )}
                                 </>
@@ -103,6 +143,8 @@ export default function Create(props: Props) {
 }
 
 interface FormProps extends Props {
+    /** The concept's form when it was saved on this tab. */
+    start: Draft | null;
     errors: Errors;
     onNewSubkostenplaats: (kostenplaats: string) => void;
 }
@@ -116,12 +158,32 @@ function useError(errors: Errors) {
     };
 }
 
-function Actions({ disabled }: { disabled: boolean }) {
+/** Boeken, Bewaren als concept and Annuleren; a concept keeps whatever the form holds, filled in or not. */
+function Actions({ concept, disabled }: { concept?: number; disabled: boolean }) {
     const t = useMessages();
+    const [saving, setSaving] = useState(false);
+    const save = (form: HTMLFormElement | null) => {
+        if (!form) return;
+        const data = new FormData(form);
+        const options = { preserveScroll: true, onStart: () => setSaving(true), onFinish: () => setSaving(false) };
+        if (concept === undefined) {
+            router.post(CONCEPTEN, data, options);
+        } else {
+            router.put(`${CONCEPTEN}/${concept}`, data, options);
+        }
+    };
     return (
         <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={disabled}>
+            <Button type="submit" disabled={disabled || saving}>
                 {t.newBooking.book}
+            </Button>
+            <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                onClick={(event) => save(event.currentTarget.form)}
+            >
+                {t.boekingen.saveConcept}
             </Button>
             <Button variant="ghost" nativeButton={false} render={<Link href={BOEKINGEN} />}>
                 {t.common.cancel}
@@ -130,7 +192,7 @@ function Actions({ disabled }: { disabled: boolean }) {
     );
 }
 
-function Description({ error }: { error?: string }) {
+function Description({ error, defaultValue }: { error?: string; defaultValue?: string | null }) {
     const t = useMessages();
     return (
         <Field data-invalid={error ? true : undefined}>
@@ -138,6 +200,7 @@ function Description({ error }: { error?: string }) {
             <Input
                 id="description"
                 name="description"
+                defaultValue={defaultValue ?? undefined}
                 maxLength={500}
                 required
                 aria-invalid={error ? true : undefined}
@@ -151,8 +214,13 @@ interface MoneyRow {
     key: number;
     account: string;
     kostenplaats: string;
+    subkostenplaats?: string;
     cents: number | null;
 }
+
+/** The number of the account an id names, for the account picker. */
+const numberOf = (accounts: Account[], id: number | null) =>
+    accounts.find((account) => account.value === id)?.number ?? '';
 
 function Money({
     kind,
@@ -161,6 +229,7 @@ function Money({
     kostenplaatsen,
     subkostenplaatsen,
     today,
+    start,
     errors,
     onNewSubkostenplaats,
 }: FormProps & { kind: 'uit' | 'in' }) {
@@ -171,8 +240,18 @@ function Money({
     const id = useId();
     const categories = accounts.filter((account) => account.kind === (kind === 'in' ? 'baten' : 'lasten'));
     const first = kostenplaatsen[0]?.value ?? '';
-    const [rows, setRows] = useState<MoneyRow[]>([{ key: 0, account: '', kostenplaats: first, cents: null }]);
-    const next = useRef(1);
+    const [rows, setRows] = useState<MoneyRow[]>(() =>
+        start && start.lines.length > 0
+            ? start.lines.map((line, key) => ({
+                  key,
+                  account: numberOf(accounts, line.account),
+                  kostenplaats: field(line.kostenplaats) ?? first,
+                  subkostenplaats: field(line.subkostenplaats),
+                  cents: line.cents,
+              }))
+            : [{ key: 0, account: '', kostenplaats: first, cents: null }],
+    );
+    const next = useRef(rows.length);
     // NOTE: no specification governs this: our own design. The total only guides the form in whole
     // cents; the server adds the lines again before it posts (docs/ARCHITECTURE.md 4.12).
     const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
@@ -196,12 +275,18 @@ function Money({
     return (
         <FieldGroup>
             <div className="grid gap-6 sm:grid-cols-2">
-                <DatePicker name="date" label={t.common.date} defaultValue={today} error={error('date')} />
+                <DatePicker
+                    name="date"
+                    label={t.common.date}
+                    defaultValue={start?.date ?? today}
+                    error={error('date')}
+                />
                 <SimpleSelect
                     id={`${id}-from`}
                     name="from"
                     label={kind === 'in' ? n.receivedOn : n.paidFrom}
                     items={items}
+                    defaultValue={field(start?.from)}
                     error={error('from')}
                 />
             </div>
@@ -220,7 +305,7 @@ function Money({
                 {rows.map((row, index) => {
                     const rowId = `${id}-line-${row.key}`;
                     const named = (column: string) => `${id}-${column} ${rowId}-name`;
-                    const field = (name: string) => `lines.${index}.${name}`;
+                    const path = (name: string) => `lines.${index}.${name}`;
                     return (
                         <LineRow
                             key={row.key}
@@ -239,7 +324,8 @@ function Money({
                                 labelClassName="@3xl:sr-only"
                                 labelledBy={named('category')}
                                 accounts={categories}
-                                error={error(field('account'))}
+                                defaultNumber={row.account || undefined}
+                                error={error(path('account'))}
                                 onAccount={(account) => update(row.key, { account: account?.number ?? '' })}
                             />
                             <NumberedSelect
@@ -259,6 +345,7 @@ function Money({
                                     name={`lines[${index}][subkostenplaats]`}
                                     kostenplaats={row.kostenplaats}
                                     subkostenplaatsen={subkostenplaatsen}
+                                    defaultValue={row.subkostenplaats}
                                     labelClassName="@3xl:sr-only"
                                     labelledBy={named('subkostenplaats')}
                                     onNew={() => onNewSubkostenplaats(row.kostenplaats)}
@@ -266,13 +353,14 @@ function Money({
                             )}
                             <AmountInput
                                 name={`lines[${index}][cents]`}
+                                defaultCents={row.cents ?? undefined}
                                 label={t.common.amount}
                                 labelClassName="@3xl:sr-only"
                                 labelledBy={named('amount')}
                                 error={
-                                    error(field('cents')) ??
-                                    error(field('kostenplaats')) ??
-                                    error(field('subkostenplaats'))
+                                    error(path('cents')) ??
+                                    error(path('kostenplaats')) ??
+                                    error(path('subkostenplaats'))
                                 }
                                 onCents={(cents) => update(row.key, { cents })}
                             />
@@ -287,12 +375,12 @@ function Money({
                     {error('lines') && <p className="text-sm text-destructive">{error('lines')}</p>}
                 </LineFooter>
             </fieldset>
-            <Description error={error('description')} />
+            <Description error={error('description')} defaultValue={start?.description} />
         </FieldGroup>
     );
 }
 
-function Overboeking({ moneyAccounts, today, errors }: Props & { errors: Errors }) {
+function Overboeking({ moneyAccounts, today, start, errors }: Props & { start: Draft | null; errors: Errors }) {
     const t = useMessages();
     const n = t.newBooking;
     const error = useError(errors);
@@ -301,21 +389,38 @@ function Overboeking({ moneyAccounts, today, errors }: Props & { errors: Errors 
     return (
         <FieldGroup>
             <div className="grid gap-6 sm:grid-cols-2">
-                <SimpleSelect id="from" name="from" label={n.from} items={items} error={error('from')} />
+                <SimpleSelect
+                    id="from"
+                    name="from"
+                    label={n.from}
+                    items={items}
+                    defaultValue={field(start?.from)}
+                    error={error('from')}
+                />
                 <SimpleSelect
                     id="to"
                     name="to"
                     label={n.to}
                     items={items}
-                    defaultValue={items[1]?.value}
+                    defaultValue={field(start?.to) ?? items[1]?.value}
                     error={error('to')}
                 />
             </div>
             <div className="grid gap-6 sm:grid-cols-2">
-                <DatePicker name="date" label={t.common.date} defaultValue={today} error={error('date')} />
-                <AmountInput name="cents" label={t.common.amount} error={error('cents')} />
+                <DatePicker
+                    name="date"
+                    label={t.common.date}
+                    defaultValue={start?.date ?? today}
+                    error={error('date')}
+                />
+                <AmountInput
+                    name="cents"
+                    label={t.common.amount}
+                    defaultCents={start?.cents ?? undefined}
+                    error={error('cents')}
+                />
             </div>
-            <Description error={error('description')} />
+            <Description error={error('description')} defaultValue={start?.description} />
         </FieldGroup>
     );
 }
@@ -325,6 +430,7 @@ interface Row {
     account: string;
     kind?: Account['kind'];
     kostenplaats: string;
+    subkostenplaats?: string;
     debit: number;
     credit: number;
 }
@@ -334,6 +440,8 @@ function Memoriaal({
     kostenplaatsen,
     subkostenplaatsen,
     today,
+    start,
+    concept,
     errors,
     processing,
     onNewSubkostenplaats,
@@ -344,7 +452,22 @@ function Memoriaal({
     const error = useError(errors);
     const first = kostenplaatsen[0]?.value ?? '';
     const empty = (key: number): Row => ({ key, account: '', kostenplaats: first, debit: 0, credit: 0 });
-    const [rows, setRows] = useState<Row[]>([empty(0), empty(1)]);
+    const [rows, setRows] = useState<Row[]>(() =>
+        start && start.lines.length > 0
+            ? start.lines.map((line, key) => {
+                  const account = accounts.find((item) => item.value === line.account);
+                  return {
+                      key,
+                      account: account?.number ?? '',
+                      kind: account?.kind,
+                      kostenplaats: field(line.kostenplaats) ?? first,
+                      subkostenplaats: field(line.subkostenplaats),
+                      debit: line.debit ?? 0,
+                      credit: line.credit ?? 0,
+                  };
+              })
+            : [empty(0), empty(1)],
+    );
     const next = useRef(rows.length);
     const tableId = useId();
     // NOTE: no specification governs this: our own design. The difference only guides the form in
@@ -377,8 +500,13 @@ function Memoriaal({
         <>
             <FieldGroup>
                 <div className="grid gap-6 sm:grid-cols-2">
-                    <DatePicker name="date" label={t.common.date} defaultValue={today} error={error('date')} />
-                    <Description error={error('description')} />
+                    <DatePicker
+                        name="date"
+                        label={t.common.date}
+                        defaultValue={start?.date ?? today}
+                        error={error('date')}
+                    />
+                    <Description error={error('description')} defaultValue={start?.description} />
                 </div>
             </FieldGroup>
             <fieldset className="@container flex flex-col gap-4 @3xl:gap-2" onKeyDown={onAmountKey}>
@@ -397,7 +525,7 @@ function Memoriaal({
                 {rows.map((row, index) => {
                     const rowId = `${tableId}-account-${row.key}`;
                     const named = (column: string) => `${tableId}-${column} ${rowId}-name`;
-                    const field = (name: string) => `lines.${index}.${name}`;
+                    const path = (name: string) => `lines.${index}.${name}`;
                     const result = row.kind === 'baten' || row.kind === 'lasten';
                     return (
                         <LineRow
@@ -417,7 +545,8 @@ function Memoriaal({
                                 labelClassName="@3xl:sr-only"
                                 labelledBy={named('account')}
                                 accounts={accounts}
-                                error={error(field('account'))}
+                                defaultNumber={row.account || undefined}
+                                error={error(path('account'))}
                                 onAccount={(account) =>
                                     update(row.key, { account: account?.number ?? '', kind: account?.kind })
                                 }
@@ -441,6 +570,7 @@ function Memoriaal({
                                             name={`lines[${index}][subkostenplaats]`}
                                             kostenplaats={row.kostenplaats}
                                             subkostenplaatsen={subkostenplaatsen}
+                                            defaultValue={row.subkostenplaats}
                                             labelClassName="@3xl:sr-only"
                                             labelledBy={named('subkostenplaats')}
                                             onNew={() => onNewSubkostenplaats(row.kostenplaats)}
@@ -459,10 +589,11 @@ function Memoriaal({
                                 labelClassName="@3xl:sr-only"
                                 labelledBy={named('debit')}
                                 required={false}
+                                defaultCents={row.debit || undefined}
                                 error={
-                                    error(field('debit')) ??
-                                    error(field('kostenplaats')) ??
-                                    error(field('subkostenplaats'))
+                                    error(path('debit')) ??
+                                    error(path('kostenplaats')) ??
+                                    error(path('subkostenplaats'))
                                 }
                                 onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
                             />
@@ -472,7 +603,8 @@ function Memoriaal({
                                 labelClassName="@3xl:sr-only"
                                 labelledBy={named('credit')}
                                 required={false}
-                                error={error(field('credit'))}
+                                defaultCents={row.credit || undefined}
+                                error={error(path('credit'))}
                                 onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
                             />
                         </LineRow>
@@ -496,7 +628,7 @@ function Memoriaal({
                     {error('lines') && <p className="text-sm text-destructive">{error('lines')}</p>}
                 </LineFooter>
             </fieldset>
-            <Actions disabled={!balanced || processing} />
+            <Actions concept={concept?.id} disabled={!balanced || processing} />
         </>
     );
 }
