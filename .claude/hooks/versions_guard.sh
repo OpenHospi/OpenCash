@@ -35,6 +35,7 @@ root="$(checkout_root "$file")"
 findings=""
 
 pkg="$root/package.json"
+[[ "$(basename -- "$file")" == package.json ]] && pkg="$file"
 if [[ -f "$pkg" ]]; then
   if ! jq -e . "$pkg" >/dev/null 2>&1; then
     findings+=$'\n'"  package.json is not valid JSON"

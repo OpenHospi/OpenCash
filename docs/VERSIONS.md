@@ -23,6 +23,7 @@ No specification governs this file: our own design.
 | Rust nightly (fuzzing only) | nightly-2026-12-14 (cargo-fuzz needs the sanitizer flags of a nightly compiler) | `crates/opencash-bank/fuzz/rust-toolchain.toml` |
 | cargo-fuzz | 0.13.2 (the newest release on 2026-12-17), with `libfuzzer-sys` 0.4 in `crates/opencash-bank/fuzz/Cargo.lock` | `.github/workflows/fuzz.yml` |
 | Node.js | 26.15.0 | `.node-version` (`package.json` `engines` keeps the scaffold's range) |
+| VitePress (docs.opencash.nl) | 2.0.0-alpha.21 (2026-10-25, MIT; the 1.6.4 stable release pulls in Vite 5, which carries a critical advisory with no 1.x fix) | `docs-site/package.json`, `docs-site/package-lock.json` |
 | OpenBao (tests and CI) | 2.7.3 (2026-11-19, the newest release on 2026-12-15), `openbao_2.7.3_linux_amd64.tar.gz` sha256 `131df9a21cf3dd2dff47107110b369c9974cbdaa482bcbc723b81b3403c68ecd` | `.github/actions/openbao/action.yml` |
 
 ## Specifications

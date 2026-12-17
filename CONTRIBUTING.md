@@ -175,6 +175,23 @@ A change a user sees adds a fragment under `changelog.d/`
 effect carries the `no-changelog` label. Nobody edits `CHANGELOG.md` in a
 feature pull request.
 
+## Documentation site
+
+docs.opencash.nl is built with VitePress from `docs-site/`, which has its own
+`package.json` and lockfile. The Handleiding lives in `docs-site/handleiding/`
+(Dutch) and `docs-site/en/manual/` (English); describe only what is merged on
+`main`. The Technisch pages render from their own files in the repository: the
+list in `docs-site/.vitepress/config.ts` decides which files are published,
+and `docs/specs/` never is. Screenshots come from the Playwright journeys with
+`OPENCASH_SCREENSHOTS` set, light mode at 1440 px, synthetic data only.
+
+```sh
+cd docs-site
+npm ci
+npm run dev     # http://localhost:5173
+npm run build   # what ci.yml checks and docs.yml publishes
+```
+
 ## No secrets and no real data
 
 Never commit an API key, password, IBAN, member list or real financial
