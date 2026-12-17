@@ -1,0 +1,1 @@
+- Overzicht has the Boekjaar select of the reports, and its figures, commissies and last entries follow the chosen boekjaar; the report tables start with their header row, and the booking type tabs fade out at their end on a narrow screen.

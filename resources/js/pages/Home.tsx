@@ -7,8 +7,8 @@ import type { ReactNode } from 'react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
 import type { Shell } from '@/components/app-sidebar';
+import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Card,
@@ -27,7 +27,6 @@ import { useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
 interface Ledger {
-    boekjaar: string;
     canBook: boolean;
     figures: {
         money: number;
@@ -58,8 +57,6 @@ interface Ledger {
 }
 
 interface Kascommissie {
-    boekjaar: string;
-    boekjaarId: number;
     /** The label of the boekjaar before, when there is one. */
     previous: string | null;
     contributie: { cents: number; href: string } | null;
@@ -78,17 +75,27 @@ interface Kascommissie {
  * The overview the server prepared: the books for whoever reads them, the kascommissie's own
  * read-only view, none for a member without a role.
  */
-export default function Home({ ledger, kascommissie }: { ledger: Ledger | null; kascommissie: Kascommissie | null }) {
+export default function Home({
+    boekjaren,
+    ledger,
+    kascommissie,
+}: {
+    boekjaren: Boekjaren | null;
+    ledger: Ledger | null;
+    kascommissie: Kascommissie | null;
+}) {
     const t = useMessages();
     const { shell } = usePage<{ shell: Shell }>().props;
-    const boekjaar = ledger?.boekjaar ?? kascommissie?.boekjaar;
 
     return (
-        <Page title={t.navigation.overzicht} action={boekjaar && <Badge variant="outline">{boekjaar}</Badge>}>
-            {ledger ? (
-                <Books ledger={ledger} />
-            ) : kascommissie ? (
-                <Audit view={kascommissie} />
+        <Page
+            title={t.navigation.overzicht}
+            filters={boekjaren && <BoekjaarSelect boekjaren={boekjaren} href="/home" />}
+        >
+            {boekjaren && ledger ? (
+                <Books ledger={ledger} boekjaar={boekjaren.shown} />
+            ) : boekjaren && kascommissie ? (
+                <Audit view={kascommissie} boekjaren={boekjaren} />
             ) : (
                 <Card>
                     <CardHeader>
@@ -133,7 +140,7 @@ function Figure({
     );
 }
 
-function Books({ ledger }: { ledger: Ledger }) {
+function Books({ ledger, boekjaar }: { ledger: Ledger; boekjaar: number }) {
     const t = useMessages();
     const { date, money } = useFormat();
     const { figures, todo, commissies, entries } = ledger;
@@ -163,15 +170,27 @@ function Books({ ledger }: { ledger: Ledger }) {
     return (
         <>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <Figure label={t.home.money} value={money(figures.money)} href="/rapporten/grootboek" />
+                <Figure
+                    label={t.home.money}
+                    value={money(figures.money)}
+                    href={`/rapporten/grootboek?boekjaar=${boekjaar}`}
+                />
                 <Figure
                     label={t.home.result}
                     value={money(figures.result)}
-                    href="/rapporten/staat-van-baten-en-lasten"
+                    href={`/rapporten/staat-van-baten-en-lasten?boekjaar=${boekjaar}`}
                 />
-                <Figure label={t.home.receivable} value={money(figures.receivable)} href="/rapporten/saldibalans" />
+                <Figure
+                    label={t.home.receivable}
+                    value={money(figures.receivable)}
+                    href={`/rapporten/saldibalans?boekjaar=${boekjaar}`}
+                />
                 {figures.budget ? (
-                    <Figure label={t.home.budget} value={money(figures.budget.booked)} href="/rapporten/kostenplaatsen">
+                    <Figure
+                        label={t.home.budget}
+                        value={money(figures.budget.booked)}
+                        href={`/rapporten/kostenplaatsen?boekjaar=${boekjaar}`}
+                    >
                         <p className="col-span-full text-sm text-muted-foreground tabular-nums">
                             {t.home.budgetOf(money(figures.budget.total))}
                         </p>
@@ -182,7 +201,11 @@ function Books({ ledger }: { ledger: Ledger }) {
                         />
                     </Figure>
                 ) : (
-                    <Figure label={t.figures.lasten} value={money(figures.lasten)} href="/rapporten/kostenplaatsen" />
+                    <Figure
+                        label={t.figures.lasten}
+                        value={money(figures.lasten)}
+                        href={`/rapporten/kostenplaatsen?boekjaar=${boekjaar}`}
+                    />
                 )}
             </div>
             {commissies.length > 0 && (
@@ -262,7 +285,12 @@ function Books({ ledger }: { ledger: Ledger }) {
                             <h2>{t.home.lastEntries}</h2>
                         </CardTitle>
                         <CardAction>
-                            <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/boekingen" />}>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                nativeButton={false}
+                                render={<Link href={`/boekingen?boekjaar=${boekjaar}`} />}
+                            >
                                 {t.home.allEntries}
                             </Button>
                         </CardAction>
@@ -307,9 +335,10 @@ function Books({ ledger }: { ledger: Ledger }) {
 }
 
 /** The kascommissie's view: the contributie and the saldibalans beside the boekjaar before, without any action. */
-function Audit({ view }: { view: Kascommissie }) {
+function Audit({ view, boekjaren }: { view: Kascommissie; boekjaren: Boekjaren }) {
     const t = useMessages();
     const { money } = useFormat();
+    const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
     const amount = (cents: number) => (cents ? money(cents) : '');
 
     if (view.rows.length === 0) {
@@ -342,7 +371,12 @@ function Audit({ view }: { view: Kascommissie }) {
                         <h2>{t.navigation.saldibalans}</h2>
                     </CardTitle>
                     <CardAction>
-                        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/boekingen" />}>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            nativeButton={false}
+                            render={<Link href={`/boekingen?boekjaar=${boekjaren.shown}`} />}
+                        >
                             {t.home.allEntries}
                         </Button>
                     </CardAction>
@@ -350,7 +384,7 @@ function Audit({ view }: { view: Kascommissie }) {
                 <CardContent>
                     <Table aria-labelledby="saldibalans">
                         <TableCaption className="sr-only">
-                            {t.rapporten.caption(t.navigation.saldibalans, view.boekjaar)}
+                            {t.rapporten.caption(t.navigation.saldibalans, year)}
                         </TableCaption>
                         <TableHeader>
                             <TableRow>
@@ -381,7 +415,7 @@ function Audit({ view }: { view: Kascommissie }) {
                                         <AccountLink
                                             number={row.number}
                                             name={row.name}
-                                            href={`/rapporten/grootboek/${row.id}?boekjaar=${view.boekjaarId}`}
+                                            href={`/rapporten/grootboek/${row.id}?boekjaar=${boekjaren.shown}`}
                                         />
                                     </TableHead>
                                     <TableCell className="hidden sm:table-cell">

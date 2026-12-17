@@ -68,87 +68,79 @@ export function BudgetReport({ data, versions, year }: { data: BudgetData; versi
 
     return (
         <div className="flex flex-col gap-6">
-            <Card>
-                <CardContent>
-                    <Table stickyColumn>
-                        <TableCaption className="sr-only">{b.caption(year)}</TableCaption>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead rowSpan={2} scope="col">
-                                    {t.common.kostenplaats}
+            <div className="overflow-hidden rounded-lg border">
+                <Table stickyColumn>
+                    <TableCaption className="sr-only">{b.caption(year)}</TableCaption>
+                    <TableHeader className="bg-muted">
+                        <TableRow>
+                            <TableHead rowSpan={2} scope="col">
+                                {t.common.kostenplaats}
+                            </TableHead>
+                            {versions.map((version) => (
+                                <TableHead key={version.key} colSpan={2} scope="colgroup" className="text-center">
+                                    {version.name}
                                 </TableHead>
-                                {versions.map((version) => (
-                                    <TableHead key={version.key} colSpan={2} scope="colgroup" className="text-center">
-                                        {version.name}
+                            ))}
+                            <TableHead colSpan={2} scope="colgroup" className="text-center">
+                                {b.realisatie}
+                            </TableHead>
+                            <TableHead rowSpan={2} scope="col" className="text-right">
+                                {versions.length > 0 ? b.verschil : b.saldo}
+                            </TableHead>
+                        </TableRow>
+                        <TableRow>
+                            {[...versions.map((version) => version.key), 'realisatie'].map((group) => (
+                                <Fragment key={group}>
+                                    <TableHead scope="col" className="text-right">
+                                        {b.baten}
                                     </TableHead>
-                                ))}
-                                <TableHead colSpan={2} scope="colgroup" className="text-center">
-                                    {b.realisatie}
-                                </TableHead>
-                                <TableHead rowSpan={2} scope="col" className="text-right">
-                                    {versions.length > 0 ? b.verschil : b.saldo}
-                                </TableHead>
-                            </TableRow>
-                            <TableRow>
-                                {[...versions.map((version) => version.key), 'realisatie'].map((group) => (
-                                    <Fragment key={group}>
-                                        <TableHead scope="col" className="text-right">
-                                            {b.baten}
-                                        </TableHead>
-                                        <TableHead scope="col" className="text-right">
-                                            {b.lasten}
-                                        </TableHead>
-                                    </Fragment>
-                                ))}
-                            </TableRow>
-                        </TableHeader>
+                                    <TableHead scope="col" className="text-right">
+                                        {b.lasten}
+                                    </TableHead>
+                                </Fragment>
+                            ))}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow className="bg-muted/50 font-medium">
+                            <TableHead scope="row">{t.common.total}</TableHead>
+                            <Cells figures={data.total} versions={versions} />
+                        </TableRow>
+                    </TableBody>
+                    {data.rows.map((row, index) => {
+                        const heading =
+                            row.group !== null && row.group !== data.rows[index - 1]?.group ? row.group : null;
+                        const [number, ...name] = heading?.split(' ') ?? [];
+                        return (
+                            <Fragment key={row.number}>
+                                {heading && (
+                                    <TableBody>
+                                        <TableRow className="hover:bg-transparent">
+                                            <TableHead colSpan={columns} scope="colgroup" className="pt-6 font-medium">
+                                                <span className="sticky left-2 inline-block">
+                                                    <span className="text-muted-foreground tabular-nums">{number}</span>
+                                                    {name.length > 0 && ` ${name.join(' ')}`}
+                                                </span>
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableBody>
+                                )}
+                                <BudgetRow row={row} versions={versions} columns={columns} />
+                            </Fragment>
+                        );
+                    })}
+                    {data.onvoorzien && (
                         <TableBody>
-                            <TableRow className="bg-muted/50 font-medium">
-                                <TableHead scope="row">{t.common.total}</TableHead>
-                                <Cells figures={data.total} versions={versions} />
+                            <TableRow>
+                                <TableHead scope="row" className="pl-11 font-normal">
+                                    {b.onvoorzien}
+                                </TableHead>
+                                <Cells figures={data.onvoorzien} versions={versions} />
                             </TableRow>
                         </TableBody>
-                        {data.rows.map((row, index) => {
-                            const heading =
-                                row.group !== null && row.group !== data.rows[index - 1]?.group ? row.group : null;
-                            const [number, ...name] = heading?.split(' ') ?? [];
-                            return (
-                                <Fragment key={row.number}>
-                                    {heading && (
-                                        <TableBody>
-                                            <TableRow className="hover:bg-transparent">
-                                                <TableHead
-                                                    colSpan={columns}
-                                                    scope="colgroup"
-                                                    className="pt-6 font-medium"
-                                                >
-                                                    <span className="sticky left-2 inline-block">
-                                                        <span className="text-muted-foreground tabular-nums">
-                                                            {number}
-                                                        </span>
-                                                        {name.length > 0 && ` ${name.join(' ')}`}
-                                                    </span>
-                                                </TableHead>
-                                            </TableRow>
-                                        </TableBody>
-                                    )}
-                                    <BudgetRow row={row} versions={versions} columns={columns} />
-                                </Fragment>
-                            );
-                        })}
-                        {data.onvoorzien && (
-                            <TableBody>
-                                <TableRow>
-                                    <TableHead scope="row" className="pl-11 font-normal">
-                                        {b.onvoorzien}
-                                    </TableHead>
-                                    <Cells figures={data.onvoorzien} versions={versions} />
-                                </TableRow>
-                            </TableBody>
-                        )}
-                    </Table>
-                </CardContent>
-            </Card>
+                    )}
+                </Table>
+            </div>
             {data.reserveringen && (
                 <Card>
                     <CardHeader>
