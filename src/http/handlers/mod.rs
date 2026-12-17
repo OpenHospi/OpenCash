@@ -9,6 +9,7 @@ pub mod fiscal_status;
 pub mod fixtures;
 pub mod home;
 pub mod invitations;
+pub mod journal_entries;
 pub mod kostenplaatsen;
 pub mod kostenplaatsgroepen;
 pub mod language;
