@@ -371,20 +371,23 @@ fn read_batch(el: El<'_>, entry: BankAmount, payments: &[Payment]) -> Result<Bat
         }
         None => None,
     };
-    let reported = u64::try_from(payments.len()).unwrap_or(u64::MAX);
-    if !payments.is_empty() && count.is_some_and(|count| count != reported) {
-        return Err(el.error(ErrorKind::BatchMismatch));
-    }
+    // NOTE: Rabobank CAMT.053 v1.5.4 item 2.142 reports a batch booking with one
+    // TxDtls about the batch, without an amount; only payments that carry an
+    // amount are counted and summed against the batch.
     let amounts = payments
         .iter()
         .map(|payment| payment.amount)
         .collect::<Option<Vec<_>>>();
-    if let (Some(total), Some(amounts)) = (total, amounts.filter(|amounts| !amounts.is_empty())) {
+    if let Some(amounts) = amounts.filter(|amounts| !amounts.is_empty()) {
+        let reported = u64::try_from(amounts.len()).unwrap_or(u64::MAX);
+        if count.is_some_and(|count| count != reported) {
+            return Err(el.error(ErrorKind::BatchMismatch));
+        }
         let sum = amounts
             .iter()
             .try_fold(Cents::ZERO, |sum, amount| sum.checked_add(amount.cents()))
             .map_err(|_| el.error(ErrorKind::Overflow))?;
-        if sum != total.cents() {
+        if total.is_some_and(|total| sum != total.cents()) {
             return Err(el.error(ErrorKind::BatchMismatch));
         }
     }

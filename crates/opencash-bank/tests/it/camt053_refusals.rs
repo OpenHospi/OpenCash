@@ -171,6 +171,8 @@ fn refuses_inconsistent_balances() {
     refused_at(&no_opening, ErrorKind::Balances, "Stmt");
     let two_closings = edit(DAILY, "<Cd>CLAV</Cd>", "<Cd>CLBD</Cd>");
     refused_at(&two_closings, ErrorKind::Balances, "Stmt");
+    let two_openings = edit(DAILY, "<Cd>FWAV</Cd>", "<Cd>OPBD</Cd>");
+    refused_at(&two_openings, ErrorKind::Balances, "Stmt");
 }
 
 #[test]

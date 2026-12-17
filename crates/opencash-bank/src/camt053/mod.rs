@@ -303,15 +303,25 @@ fn check_balances(
     transactions: &[BankTransaction],
     page: Option<Page>,
 ) -> Result<(), ReadError> {
-    let only = |wanted: &dyn Fn(&BalanceKind) -> bool| {
-        let mut matching = balances.iter().filter(|balance| wanted(&balance.kind));
-        match (matching.next(), matching.next()) {
-            (Some(balance), None) => Ok(balance),
-            _ => Err(el.error(ErrorKind::Balances)),
-        }
+    let mut openings = balances.iter().filter(|balance| {
+        matches!(
+            balance.kind,
+            BalanceKind::OpeningBooked | BalanceKind::PreviouslyClosedBooked
+        )
+    });
+    let opening = openings.next().ok_or_else(|| el.error(ErrorKind::Balances))?;
+    // NOTE: Rabobank CAMT.053 v1.5.4 item 2.26 reports PRCD next to OPBD, with
+    // the same balance.
+    if openings.any(|other| other.amount != opening.amount || other.is_interim() != opening.is_interim()) {
+        return Err(el.error(ErrorKind::Balances));
+    }
+    let mut closings = balances
+        .iter()
+        .filter(|balance| balance.kind == BalanceKind::ClosingBooked);
+    let closing = match (closings.next(), closings.next()) {
+        (Some(closing), None) => closing,
+        _ => return Err(el.error(ErrorKind::Balances)),
     };
-    let opening = only(&|kind| matches!(kind, BalanceKind::OpeningBooked | BalanceKind::PreviouslyClosedBooked))?;
-    let closing = only(&|kind| matches!(kind, BalanceKind::ClosingBooked))?;
     // NOTE: ABN AMRO addendum v1.5 item 2.23: a page break closes with CLBD
     // INTM and the next page opens with PRCD INTM; CLAV and FWAV are never summed.
     if let Some(page) = page

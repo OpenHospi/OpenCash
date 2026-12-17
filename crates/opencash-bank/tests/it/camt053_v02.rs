@@ -202,3 +202,41 @@ fn chains_a_statement_split_over_pages_with_interim_balances() {
     assert!(first.balances[1].is_interim() && second.balances[0].is_interim());
     assert_eq!(first.balances[1].amount, second.balances[0].amount);
 }
+
+#[test]
+fn reads_a_batch_with_one_detail_about_the_batch() {
+    // NOTE: Rabobank CAMT.053 v1.5.4 item 2.142: a batch booking carries one
+    // TxDtls without an amount, whatever NbOfTxs says.
+    let xml = crate::edit(DAILY, "<NbOfTxs>5</NbOfTxs>", "<NbOfTxs>6</NbOfTxs>");
+    let xml = crate::edit(
+        &xml,
+        "</Btch>\r\n        </NtryDtls>",
+        "</Btch><TxDtls><Refs><PmtInfId>BATCH-SYNTH-0004</PmtInfId></Refs></TxDtls></NtryDtls>",
+    );
+    let line = &read(&xml).statements[0].transactions[3];
+    assert_eq!(line.batches[0].count, Some(6));
+    assert_eq!(line.payments.len(), 1);
+    assert_eq!(line.payments[0].amount, None);
+}
+
+#[test]
+fn reads_an_opening_balance_given_as_both_prcd_and_opbd() {
+    // NOTE: Rabobank CAMT.053 v1.5.4 item 2.26: the balance of PRCD is the
+    // balance of OPBD.
+    let xml = crate::edit(DAILY, "<Cd>FWAV</Cd>", "<Cd>OPBD</Cd>");
+    let xml = crate::edit(
+        &xml,
+        r#"<Amt Ccy="EUR">774.75</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-03-03</Dt>"#
+            .replace('\n', "\r\n")
+            .as_str(),
+        &r#"<Amt Ccy="EUR">1000.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-03-03</Dt>"#
+            .replace('\n', "\r\n"),
+    );
+    assert_eq!(read(&xml).statements[0].balances[3].kind, BalanceKind::OpeningBooked);
+}
