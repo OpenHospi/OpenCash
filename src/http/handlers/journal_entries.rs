@@ -396,7 +396,11 @@ async fn subkostenplaats_names(vereniging: VerenigingId) -> laravel::Result<Hash
 }
 
 /// Lists the active kostenplaatsen by number, for the selects.
-async fn kostenplaatsen(vereniging: VerenigingId) -> laravel::Result<Vec<Value>> {
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when a name does not decrypt.
+pub async fn kostenplaatsen(vereniging: VerenigingId) -> laravel::Result<Vec<Value>> {
     let places = Kostenplaats::query()
         .filter(Kostenplaats::vereniging_id.eq(vereniging) & Kostenplaats::active.eq(true))
         .order_by(Kostenplaats::number)
@@ -415,7 +419,11 @@ async fn kostenplaatsen(vereniging: VerenigingId) -> laravel::Result<Vec<Value>>
 }
 
 /// Lists the active subkostenplaatsen per kostenplaats, or null while the layer is off.
-async fn subkostenplaatsen(vereniging: VerenigingId) -> laravel::Result<Value> {
+///
+/// # Errors
+///
+/// Returns the database's error, or a key error when a name does not decrypt.
+pub async fn subkostenplaatsen(vereniging: VerenigingId) -> laravel::Result<Value> {
     if !Vereniging::subkostenplaatsen(vereniging).await? {
         return Ok(Value::Null);
     }

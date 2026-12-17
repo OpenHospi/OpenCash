@@ -13,7 +13,9 @@ use serde_json::Value;
 
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
-use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User, UserId, Vereniging, VerenigingId};
+use crate::models::{
+    AuditAction, AuditRecord, BankError, BankLine, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+};
 
 super::id! {
     /// Identifies a boekjaar.
@@ -137,13 +139,23 @@ impl Boekjaar {
         Self::find_or_fail(id).await
     }
 
-    /// Closes an open boekjaar.
+    /// Closes an open boekjaar, once no bank line of it waits in Te verwerken.
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` is not the penningmeester, and a `404` when the boekjaar is
-    /// not open.
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` when the boekjaar is not
+    /// open, and [`BankError::LinesWaiting`] while a bank line up to its last day waits.
+    // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): a boekjaar closes only when Te verwerken is
+    // empty, so the balans always agrees with the bank statement.
     pub async fn close(actor: &User, id: BoekjaarId) -> laravel::Result<()> {
+        actor.authorize(BoekjaarPolicy::manage, ()).await?;
+        let boekjaar = Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id))
+            .first_or_fail()
+            .await?;
+        if BankLine::waiting_until(actor.vereniging_id, boekjaar.ends_on).await? > 0 {
+            return Err(BankError::LinesWaiting.into());
+        }
         Self::change(actor, id, BoekjaarState::Open, BoekjaarState::Afgesloten, None).await
     }
 
