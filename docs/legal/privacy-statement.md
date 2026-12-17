@@ -40,7 +40,7 @@ The stichting has no data protection officer.
 
 ### 2. What this statement covers, and what it does not
 
-This statement covers the data the stichting itself is responsible for: signups of verenigingen, accounts and sign-in, security logs, error reports, e-mail and the website.
+This statement covers the data the stichting itself is responsible for: signups of verenigingen, accounts and sign-in, security logs, error reports, e-mail, the website, the confidentiality statements of our team, and demands from the police, the public prosecutor or another authority.
 
 A vereniging's bookkeeping is not covered here. The vereniging is responsible for it, and OpenCash processes it on the vereniging's behalf under the processing agreement (GDPR art. 28). If you want to know what a vereniging holds about you in its bookkeeping, ask that vereniging. If we receive such a request, we forward it to the vereniging within 5 working days.
 
@@ -58,6 +58,13 @@ The legal basis for everything in this table is our legitimate interest (GDPR ar
 | **Error reports and measurements** | for an error, the kind of error, the status code and the place in the code; for a measurement of a request, the route, such as `/v/{slug}`, the status code and the duration. We send no names, e-mail addresses, users' IP addresses, amounts or request contents. | from our servers | to find and fix errors | 90 days |
 | **E-mail and help** | your name, e-mail address and the text of messages we send or that you send to <support@opencash.nl> | from you and from us | to invite you, send messages about your vereniging, and answer your questions | messages to and from support: 2 years after the last message; the log of sent e-mail: 90 days |
 
+Two processings have a different legal basis:
+
+| What | Which data | Where it comes from | Legal basis | How long |
+|---|---|---|---|---|
+| **Confidentiality statements of our team** | of every volunteer in the OpenCash team: name, task in the team, date and place, signature | from the volunteer | a legal obligation (GDPR art. 6(1)(c)): as a processor we must ensure that everyone who can reach a vereniging's data has committed to confidentiality (GDPR art. 28(3)(b)) | as long as the volunteer has access, and 5 years after that (BW 3:310(1)) |
+| **Demands from the police, the public prosecutor or another authority** | the demand, what we gave and every preservation order with its end date; for an oral demand, who called and when | from the authority that makes the demand | a legal obligation (GDPR art. 6(1)(c)): the law the demand names obliges us to cooperate | 7 years |
+
 We do not ask for your date of birth, a copy of your identity document or a trade register extract. We store your name and e-mail address encrypted, with your vereniging's key.
 
 ### 4. The website
@@ -71,16 +78,16 @@ We do not sell your data and do not use it for advertising. These companies proc
 | Company | For what | Where |
 |---|---|---|
 | Hetzner Online GmbH | servers, database, keys and backups | Germany |
-| Google Cloud EMEA Limited (Google Workspace) | OpenCash's e-mail | Google chooses the location, also outside the European Economic Area (EEA) |
+| Google Cloud EMEA Limited (Google Workspace) | OpenCash's e-mail; a shared Google Drive folder that only the stichting's board can open, for demands | Google chooses the location, also outside the European Economic Area (EEA) |
 | Functional Software, Inc. (Sentry) | error reports and measurements, without personal data (see above) | storage in Frankfurt, Germany; Sentry is a US company |
 
 The board members and the treasurer of your vereniging also see your name, e-mail address and role in OpenCash. If you sign in through your vereniging's sign-in system, that system knows you signed in to OpenCash.
 
-If the law obliges us, we give data to the police, the public prosecutor or another authority. We first check whether we must, and never give more than may be demanded.
+If the law obliges us, we give data to the police, the public prosecutor or another authority. We first check whether we must, and never give more than may be demanded. Sometimes the law forbids us to tell you about it.
 
 ### 6. Data outside the EEA
 
-E-mail through Google can end up outside the EEA, and Sentry is a US company. For the United States, the European Commission has decided that protection is adequate for companies that participate in the EU-US Data Privacy Framework (Implementing Decision (EU) 2023/1795). Google and Sentry participate. For another country without such a decision, the European Commission's standard contractual clauses apply (Implementing Decision (EU) 2021/914). Both decisions are on <https://eur-lex.europa.eu/>; you can get a copy of the clauses from us on request.
+E-mail and files in Google Drive can end up outside the EEA, and Sentry is a US company. For the United States, the European Commission has decided that protection is adequate for companies that participate in the EU-US Data Privacy Framework (Implementing Decision (EU) 2023/1795). Google and Sentry participate. For another country without such a decision, the European Commission's standard contractual clauses apply (Implementing Decision (EU) 2021/914). Both decisions are on <https://eur-lex.europa.eu/>; you can get a copy of the clauses from us on request.
 
 ### 7. No decisions by a computer
 

@@ -25,12 +25,15 @@ De gegevens hieronder komen uit de bijlagen van de verwerkersovereenkomst. Veran
 
 ## 2. De verenigingen voor wie de stichting werkt (lid 2 onder a)
 
-Elke vereniging die de verwerkersovereenkomst accepteerde, is een verwerkingsverantwoordelijke in dit register. Per vereniging houdt de stichting bij wat bijlage I van de verwerkersovereenkomst vastlegt:
+Elke vereniging die de verwerkersovereenkomst accepteerde, is een verwerkingsverantwoordelijke in dit register. De lijst van verenigingen komt uit de metadata van het beheerscherm van OpenCash, die het team kan lezen zonder de sleutel van een vereniging. Per vereniging staat daar wat bijlage I van de verwerkersovereenkomst vastlegt:
 
 - de naam van de vereniging;
 - het KvK-nummer, of "geen";
-- het algemene e-mailadres van de vereniging, het contact over privacy en datalekken;
+- het algemene e-mailadres dat de vereniging bij de aanmelding gaf, het contact over privacy en datalekken;
+- de functionaris gegevensbescherming van de vereniging, als zij die in bijlage I invulde;
 - dat bestuursleden accepteerden zoals artikel 2 vraagt, met de datum waarop de stichting dat met het handelsregister vergeleek.
+
+Het e-mailadres van een rol binnen de vereniging staat versleuteld met haar sleutel. Dit register heeft het niet nodig, en de stichting leest het er nooit voor.
 
 Een vertegenwoordiger in de zin van art. 27 heeft geen vereniging nodig: OpenCash is alleen voor verenigingen die in Nederland gevestigd zijn (verwerkersovereenkomst artikel 1 lid 4).
 
