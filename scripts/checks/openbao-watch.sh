@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Runs opencash-bao-watch, as deploy/hetzner/cloud-init.yaml writes it, on
+# synthetic OpenBao audit lines: the app's and the backup's own requests
+# pass; a refusal, a root or unknown token, generate-root and any other sys/
+# path fail the run. It also checks that a second run reports nothing new,
+# that a line written later is read once, that a half-written line waits for
+# its newline, and that a rotated log is read from its start. The lines have
+# the shape of OpenBao 2.7.3's file audit device (each line a JSON object
+# whose `type` is `request` or `response`; OpenBao docs, "Audit Devices",
+# "Format"), cut to the fields the watch reads.
+# No specification governs the rest: our own design.
+#
+# Usage: scripts/checks/openbao-watch.sh [cloud-init file]
+# Requires: yq (mikefarah, v4), jq.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+file="${1:-$root/deploy/hetzner/cloud-init.yaml}"
+failures=0
+fail() {
+  printf 'openbao-watch: %s\n' "$*" >&2
+  failures=$((failures + 1))
+}
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+watch="$tmp/opencash-bao-watch"
+yq '.write_files[] | select(.path == "/usr/local/sbin/opencash-bao-watch") | .content' "$file" >"$watch"
+[[ -s $watch && "$(head -n 1 "$watch")" == "#!/bin/bash" ]] || {
+  fail "$file writes no /usr/local/sbin/opencash-bao-watch"
+  exit 1
+}
+chmod +x "$watch"
+export AUDIT_LOG="$tmp/audit.log" STATE_FILE="$tmp/seen"
+
+# Prints one audit line: type, token policies (a JSON array, or null for a
+# request without a token), operation, path and error.
+line() {
+  jq -cn --arg type "$1" --argjson policies "$2" --arg operation "$3" --arg path "$4" --arg error "${5:-}" '
+    {time: "2026-12-17T12:00:00Z", type: $type,
+     auth: (if $policies == null then {token_type: "default"}
+            else {client_token: "hmac-sha256:synthetic", accessor: "hmac-sha256:synthetic",
+                  display_name: "token", policies: $policies, token_policies: $policies,
+                  token_type: "service"} end),
+     request: {id: "synthetic", operation: $operation, path: $path}}
+    + (if $error == "" then {} else {error: $error} end)'
+}
+# Writes both the request and the response line of one request.
+both() {
+  line request "$@"
+  line response "$@"
+}
+
+# Runs the watch; checks its exit status and that its report holds each
+# expected reason and path, and nothing else.
+expect() {
+  local name="$1" status="$2" report got
+  shift 2
+  set +e
+  report="$("$watch" 2>&1)"
+  got=$?
+  set -e
+  [[ $got == "$status" ]] || fail "$name: exit $got, expected $status; reported: $report"
+  for want in "$@"; do
+    grep -qxF -- "$want" <<<"$report" || fail "$name: no line '$want' in: $report"
+  done
+  [[ $(grep -c . <<<"$report") == "$#" ]] || fail "$name: reported $(grep -c . <<<"$report") lines, expected $#: $report"
+}
+
+app='["opencash-app"]'
+backup='["opencash-backup"]'
+denied=$'1 error occurred:\n\t* permission denied\n\n'
+
+{
+  both "$app" update transit/keys/vereniging-7
+  both "$app" update transit/datakey/wrapped/vereniging-7
+  both "$app" update transit/decrypt/vereniging-7
+  both "$app" update transit/rewrap/vereniging-7
+  both "$app" update auth/token/renew-self
+  both "$app" update transit/decrypt/vereniging-7 $'1 error occurred:\n\t* invalid request\n\n'
+  both "$backup" update auth/token/renew-self
+  both "$backup" read sys/storage/raft/snapshot
+} >"$AUDIT_LOG"
+expect "the app and the backup" 0
+
+{
+  both "$app" read transit/keys/vereniging-7 "$denied"
+  both null update transit/decrypt/vereniging-7 "$denied"
+  both '["root"]' list transit/keys/
+  both '["root"]' update sys/generate-root-token/attempt
+  both '["opencash-key-delete"]' delete transit/keys/vereniging-7
+  both "$app" update sys/mounts/transit
+  both "$backup" read sys/raw/core
+} >>"$AUDIT_LOG"
+expect "unusual use" 1 \
+  "refused: transit/keys/vereniging-7 [opencash-app]" \
+  "refused, unknown token: transit/decrypt/vereniging-7 []" \
+  "unknown token: transit/keys/ [root]" \
+  "unknown token, sys/ path: sys/generate-root-token/attempt [root]" \
+  "unknown token: transit/keys/vereniging-7 [opencash-key-delete]" \
+  "sys/ path: sys/mounts/transit [opencash-app]" \
+  "sys/ path: sys/raw/core [opencash-backup]"
+expect "a second run" 0
+
+both "$app" update transit/decrypt/vereniging-7 >>"$AUDIT_LOG"
+expect "the app's later request" 0
+
+line request '["root"]' update auth/token/create >>"$AUDIT_LOG"
+line response '["root"]' update auth/token/create | tr -d '\n' >>"$AUDIT_LOG"
+expect "a half-written line" 0
+printf '\n' >>"$AUDIT_LOG"
+expect "the line once written" 1 "unknown token: auth/token/create [root]"
+
+mv "$AUDIT_LOG" "$tmp/audit.log.1"
+both '["root"]' read sys/policies/acl/opencash-app >"$AUDIT_LOG"
+expect "a rotated log" 1 "unknown token, sys/ path: sys/policies/acl/opencash-app [root]"
+
+printf 'not json\n' >>"$AUDIT_LOG"
+# jq's own parse error goes to the journal too, so this case checks only the watch's line.
+if report="$("$watch" 2>&1)"; then
+  fail "a line that is not JSON: the run passed"
+elif ! grep -qxF "$AUDIT_LOG: a line is not JSON" <<<"$report"; then
+  fail "a line that is not JSON: reported $report"
+fi
+expect "after the line that is not JSON" 0
+
+rm "$AUDIT_LOG"
+expect "no log yet" 0
+
+((failures == 0)) || exit 1
+echo "openbao-watch: every case passes"

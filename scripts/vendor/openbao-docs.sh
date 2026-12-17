@@ -5,13 +5,14 @@
 # scripts/vendor/openbao-docs.sh
 #
 # Vendors the OpenBao documentation pages the key-service design cites (the
-# seal concepts, the seal configuration with its static and PKCS#11 seals,
-# and the post-quantum RFC) into docs/specs/openbao-docs/, verbatim from the
+# audit devices, generate-root, policies, the seal concepts, the seal
+# configuration with its static and PKCS#11 seals, and the post-quantum RFC)
+# into docs/specs/openbao-docs/, verbatim from the
 # repository commit the "OpenBao documentation source" row of
 # docs/VERSIONS.md pins: the commit of the release tag the OpenBao row of
 # the toolchain table pins, so the docs match the server OpenCash runs. The
 # files come one by one from raw.githubusercontent.com at that commit; the
-# whole repository is too large to fetch for six files.
+# whole repository is too large to fetch for ten files.
 #
 # Usage:
 #   scripts/vendor/openbao-docs.sh          fetch and stamp
@@ -34,6 +35,10 @@ cd "$root"
 dest="docs/specs/openbao-docs"
 paths=(
   LICENSE
+  website/content/docs/audit/index.mdx
+  website/content/docs/audit/file.mdx
+  website/content/docs/commands/operator/generate-root.mdx
+  website/content/docs/concepts/policies.mdx
   website/content/docs/concepts/seal.mdx
   website/content/docs/configuration/seal/index.mdx
   website/content/docs/configuration/seal/static.mdx
@@ -94,7 +99,7 @@ cat > "$dest/PROVENANCE.md" << PROV
 <!-- This file describes vendored third-party material; the bytes beside it
      keep their upstream licence, not the licence of this repository. -->
 
-# Provenance: OpenBao documentation (seals and post-quantum)
+# Provenance: OpenBao documentation (audit, policies, seals and post-quantum)
 
 Vendored verbatim by \`scripts/vendor/openbao-docs.sh\`. Never edit a file
 here: change the pin in docs/VERSIONS.md and re-run the script.

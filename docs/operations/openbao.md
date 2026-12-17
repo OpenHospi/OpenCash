@@ -23,13 +23,18 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
   the directories and 600 for the files, so the app's user cannot read them.
 - **Localhost only.** The listener binds `127.0.0.1`; the firewall has no
   rule for 8200 or 8201. The app reaches it at `https://127.0.0.1:8200`.
+  The app refuses to start when `OPENBAO_ADDR` is plain `http`, unless the
+  host is a loopback address under `APP_ENV=local` or `testing`, where the
+  dev-mode OpenBao of the tests runs (ASVS 5.0 12.3.1, 12.3.3).
 - **Static seal.** The server unseals itself after a restart with a 32-byte
   AES-256-GCM key in a file on that server only
   (<https://openbao.org/docs/configuration/seal/static/>). The key never goes
   into a backup.
-- **Two offline copies** of the unseal key, kept by the owner in two
-  different places. The places are recorded by the owner outside this
-  repository; a public repository never names where a key lies.
+- **Two offline copies** of the unseal key and the recovery key, both in
+  the owner's password manager, in two separate places (two vaults that do
+  not share a sign-in or a recovery path), so losing one place leaves the
+  other. Which vaults these are is recorded by the owner outside this
+  repository. See "The unseal key" for a lost copy and a second holder.
 - **A daily snapshot** (`bao operator raft snapshot save`) goes to the
   encrypted backups: a short-lived copy on the server's own disk in
   Falkenstein (FSN1) for a fast restore, and the only off-host copy in a
@@ -45,10 +50,28 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
   this server: while it holds the database, the OpenBao storage and the
   unseal key, one such image would hold all three. The database goes to the
   backups as its own encrypted dump; OpenBao only as the raft snapshot.
-- **An audit device** logs every request; OpenBao HMACs the tokens and the
-  values in each entry. OpenBao 2.7 refuses to enable an audit device
-  through the API ("cannot enable audit device via API"), so it is declared
-  in the server configuration.
+- **An audit device** logs every request to `/var/log/openbao/audit.log`;
+  OpenBao HMACs the tokens and the values in each entry. OpenBao 2.7
+  refuses to enable an audit device through the API ("cannot enable audit
+  device via API"), so it is declared in the server configuration.
+- **An alert on unusual use.** `openbao-watch.timer` runs
+  `opencash-bao-watch` every five minutes as `openbao`. It reads the
+  response lines (one JSON object per line; OpenBao docs, "Audit Devices",
+  "Format") added to the audit log since its last run and fails,
+  which mails `ALERT_TO` through `alert@.service`, on any of these:
+  - a refusal (`permission denied`), whether a bad token or a path the
+    token may not use;
+  - a token whose policies are not exactly `opencash-app` or
+    `opencash-backup`, a root token included;
+  - a `sys/` path other than the backup's `sys/storage/raft/snapshot`, so
+    `generate-root`, policy, mount and audit changes all alert.
+
+  The mail names the unit only; `journalctl -u openbao-watch.service` shows
+  each finding as its reasons, the path and the token's policies, never a
+  token or a value. The watch keeps its place in
+  `/var/lib/openbao-watch/seen` and starts again at the top of a rotated
+  log. `scripts/checks/openbao-watch.sh` runs it on sample lines in CI.
+  This is the control the ASVS 13.3.3 deviation records.
 
 ### Server configuration
 
@@ -215,23 +238,41 @@ records with the job id as the source.
 ### Deleting a key at exit
 
 The key of a vereniging goes first when it leaves (`docs/ARCHITECTURE.md`
-4.11). The app never holds this right. The person who starts the deletion
-asks the owner for a short-lived token that allows two requests:
+4.11). The app's token can never delete a key: its policy has no `delete`,
+and `allowed_parameters` refuses `deletion_allowed` on `config` (checked
+in the drill: 403 on both). The person who starts the deletion makes a
+separate token for this one key and throws it away after:
 
-```hcl
-path "transit/keys/vereniging-*" {
-  capabilities = ["update", "delete"]
-  allowed_parameters = {
-    "deletion_allowed" = ["true"]
-  }
-}
-```
+1. **Make a root token with the recovery key.** On the server, with
+   `BAO_ADDR` and `BAO_CACERT` as in `opencash-backup`:
+   `bao operator generate-root -init`, then
+   `bao operator generate-root -nonce=<nonce>` with the recovery key, then
+   `bao operator generate-root -decode=<encoded> -otp=<otp>`.
+2. **Write the policy for this vereniging only.** Copy
+   `deploy/hetzner/opencash-key-delete.hcl` to the server, then, as root:
 
-```sh
-bao token create -policy=opencash-delete-key -no-default-policy -orphan -ttl=15m -use-limit=2
-bao write transit/keys/vereniging-<id>/config deletion_allowed=true
-bao delete transit/keys/vereniging-<id>
-```
+   ```sh
+   id=<vereniging id>
+   sed "s/VERENIGING_ID/$id/g" opencash-key-delete.hcl | bao policy write "opencash-key-delete-$id" -
+   bao token create -policy="opencash-key-delete-$id" -no-default-policy -orphan -ttl=15m -use-limit=2
+   bao token revoke -self
+   ```
+
+   The policy names the exact key, with no glob: `update` on its `config`
+   with `deletion_allowed=true` only, and `delete` on the key.
+3. **Delete with that token.**
+
+   ```sh
+   BAO_TOKEN=<token> bao write "transit/keys/vereniging-$id/config" deletion_allowed=true
+   BAO_TOKEN=<token> bao delete "transit/keys/vereniging-$id"
+   ```
+
+   A third request is refused; so is any other key, `exportable` and
+   `rotate` (each checked against OpenBao 2.7.3).
+4. **Expect the alert and record it.** The root token, `generate-root` and
+   the deletion token each raise the audit alert. Write the date, the
+   vereniging's id and the alert on the tracker issue of the exit. The
+   policy stays; it names a key that no longer exists.
 
 The key stays in the snapshots until the last one expires, within 35 days.
 
@@ -298,9 +339,15 @@ is open (owner question on #96).
 - **Both copies and the server lost:** every encrypted field of every
   vereniging is unreadable for good (`docs/ARCHITECTURE.md` 4.1). Each
   vereniging keeps its own export (4.11).
-- **A second key holder:** the owner chooses the person and hands over
-  one of the two offline copies, or a third copy, in person, never over a
-  network. Root on the server is a separate grant. Who holds a copy is
+- **One password-manager place lost** (a vault locked out, deleted or
+  possibly read by someone else): treat it as a lost copy above. Rotate the
+  unseal key, make a new recovery key with `bao operator rekey -target=recovery`
+  (with the current recovery key from the other place), and store both new
+  keys in the remaining place and in a new second place before the old
+  copies are destroyed.
+- **A second key holder:** the owner chooses the person and shares the
+  entry with them in a password manager place of their own, or hands over a
+  copy in person; never in chat, mail or a repository. Root on the server is a separate grant. Who holds a copy is
   recorded on the owner's offline list, never in this repository. Whether
   a second holder also holds the recovery key is open (owner question on
   #96).

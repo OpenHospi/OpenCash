@@ -48,6 +48,7 @@ packages:
   - openssl
   - awscli
   - gnupg
+  - jq
   - postgresql-18
   - ufw
   - unattended-upgrades
@@ -395,6 +396,47 @@ write_files:
         curl -4 -sS --ssl-reqd --max-time 60 --url smtp://smtp-relay.gmail.com:587/opencash.nl \
           --mail-from meldingen@opencash.nl --mail-rcpt "$ALERT_TO" --upload-file -
 
+  - path: /etc/systemd/system/openbao-watch.service
+    content: |
+      [Unit]
+      Description=Check the OpenBao audit log
+      OnFailure=alert@%n.service
+      [Service]
+      Type=oneshot
+      User=openbao
+      StateDirectory=openbao-watch
+      ProtectSystem=strict
+      ExecStart=/usr/local/sbin/opencash-bao-watch
+  - path: /etc/systemd/system/openbao-watch.timer
+    content: |
+      [Timer]
+      OnCalendar=*:0/5
+      [Install]
+      WantedBy=timers.target
+  - path: /usr/local/sbin/opencash-bao-watch
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Fails, and so alerts, on unusual use in new OpenBao audit lines.
+      set -euo pipefail
+      log="${AUDIT_LOG:-/var/log/openbao/audit.log}"
+      state="${STATE_FILE:-/var/lib/openbao-watch/seen}"
+      [[ -f $log ]] || exit 0
+      read -r inode _ < <(ls -i "$log")
+      read -r seen upto 2>/dev/null <"$state" || seen=
+      lines=$(($(wc -l <"$log")))
+      [[ $seen == "$inode" ]] && ((upto <= lines)) || upto=0
+      ((lines > upto)) || exit 0
+      found="$(sed -n "$((upto + 1)),${lines}p" "$log" | jq -r 'select(.type == "response")
+        | (.auth.token_policies // []) as $p | .request.path as $path
+        | [if (.error // "") | test("permission denied") then "refused" else empty end,
+          if $p != ["opencash-app"] and $p != ["opencash-backup"] then "unknown token" else empty end,
+          if ($path | startswith("sys/")) and [$p, $path] != [["opencash-backup"], "sys/storage/raft/snapshot"]
+          then "sys/ path" else empty end] | select(. != [])
+        | "\(join(", ")): \($path) [\($p | join(","))]"')" || found="$log: a line is not JSON"
+      printf '%s %s\n' "$inode" "$lines" >"$state"
+      [[ -z $found ]] || { printf '%s\n' "$found" >&2; exit 1; }
+
   - path: /usr/local/sbin/opencash-backup-check
     permissions: "0755"
     content: |
@@ -592,7 +634,8 @@ write_files:
       ufw --force enable
 
       systemctl enable opencash-web.service opencash-queue.service \
-        opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer
+        opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer \
+        openbao-watch.timer
       systemctl restart ssh
 
   - path: /usr/local/sbin/opencash-enable-https

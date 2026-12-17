@@ -13,6 +13,7 @@ use sentry::protocol::{Event, Exception, Frame, Level, Stacktrace};
 use sentry::{ClientInitGuard, ClientOptions};
 
 use crate::config::proxies::TrustedProxies;
+use crate::config::services::OpenBao;
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging};
 use crate::mail::{SmtpRelay, SmtpTransport};
 use crate::models::Users;
@@ -36,6 +37,12 @@ pub fn configure() -> ApplicationBuilder {
                 "APP_CIPHER must be AES-256-GCM"
             );
             config.app.cipher = Cipher::Aes256Gcm;
+            if let Some(address) = env.get::<String>("OPENBAO_ADDR") {
+                assert!(
+                    OpenBao::reachable_safely(&address, &config.app.env),
+                    "OPENBAO_ADDR must be https, or plain http to a loopback address under APP_ENV=local or testing"
+                );
+            }
             if config.mail.default == "smtp" {
                 let relay = MailerConfig::custom("smtp").settings(SmtpRelay::from_env(env));
                 config.mail.add_mailer("smtp", relay);

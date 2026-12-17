@@ -1,0 +1,1 @@
+- The server checks the OpenBao audit log every five minutes and mails `ALERT_TO` on a refused request, a token other than the app's or the backup's, or a `sys/` path the backup does not use (`openbao-watch.timer`).

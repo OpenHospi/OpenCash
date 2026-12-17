@@ -72,7 +72,7 @@ async fn outbound_tls_still_connects_to_a_classical_server(_app: Application) {
 }
 
 const OPENBAO: [(&str, &str); 2] = [
-    ("OPENBAO_ADDR", "http://openbao.example.test:8200"),
+    ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
     ("OPENBAO_TOKEN", "t"),
 ];
 

@@ -1,0 +1,1 @@
+- The app refuses to start when `OPENBAO_ADDR` is plain http, except to a loopback address under `APP_ENV=local` or `testing` (ASVS 5.0 12.3.1); set an `https://` address on every server.

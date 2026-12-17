@@ -1,7 +1,7 @@
 <!-- This file describes vendored third-party material; the bytes beside it
      keep their upstream licence, not the licence of this repository. -->
 
-# Provenance: OpenBao documentation (seals and post-quantum)
+# Provenance: OpenBao documentation (audit, policies, seals and post-quantum)
 
 Vendored verbatim by `scripts/vendor/openbao-docs.sh`. Never edit a file
 here: change the pin in docs/VERSIONS.md and re-run the script.
@@ -9,14 +9,14 @@ here: change the pin in docs/VERSIONS.md and re-run the script.
 - Source: <https://github.com/openbao/openbao>, published at <https://openbao.org/docs/>
 - Pin: tag `v2.7.3`, commit `0439ef5812538733afb277b4445a54706edc1db7` (committed 2026-11-19T19:06:41Z), the release
   OpenCash runs
-- Fetched: 2026-12-16
+- Fetched: 2026-12-17
 - Licence: Mozilla Public License 2.0, the repository's `LICENSE`,
   vendored beside this file ("Copyright (c) 2015 HashiCorp, Inc.",
   "Mozilla Public License, version 2.0"). The files are unmodified.
 - Layout: the upstream paths, unchanged
-- Files: 6
+- Files: 10
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `9650dab84ff6989e97254e10879fd47ee143fc0ee7a33e82af107952b8b9f400`
+  `PROVENANCE.md` excluded): `2a1c31f534eab48e719024df3057657b454524afcf649110ac654edd7315a3b4`
 
 ## What is here
 
@@ -24,6 +24,10 @@ The pages `docs/ARCHITECTURE.md` 4.1, `docs/operations/openbao.md` and
 `docs/research/tenant-data-protection.md` cite:
 
 - `LICENSE`
+- `website/content/docs/audit/index.mdx`
+- `website/content/docs/audit/file.mdx`
+- `website/content/docs/commands/operator/generate-root.mdx`
+- `website/content/docs/concepts/policies.mdx`
 - `website/content/docs/concepts/seal.mdx`
 - `website/content/docs/configuration/seal/index.mdx`
 - `website/content/docs/configuration/seal/static.mdx`
