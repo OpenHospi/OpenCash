@@ -243,19 +243,21 @@ async fn ibans_counterparties_and_line_keys_are_stored_encrypted(app: Applicatio
         .await?;
     assert_eq!(rows.len(), 2);
     for row in rows {
-        for plaintext in [
-            iban(1).as_str(),
-            &iban(2),
-            "Synthetisch Lid",
-            "Contributie",
-            "REF-0001",
-            "svcr:",
-        ] {
+        let plaintexts = [
+            iban(1),
+            iban(2),
+            "Synthetisch Lid".to_owned(),
+            "Contributie".to_owned(),
+            "REF-0001".to_owned(),
+        ];
+        // The message names the value by its place only, so no IBAN reaches the test's output.
+        for (place, plaintext) in plaintexts.iter().enumerate() {
             assert!(
-                !row.contains(plaintext),
-                "{plaintext} is stored encrypted or as an index"
+                !row.contains(plaintext.as_str()),
+                "value {place} is stored encrypted or as an index"
             );
         }
+        assert!(!row.contains("svcr:"), "the line key is stored as an index");
     }
     let details = lines(a).await?[0].decrypt_details().await?;
     assert_eq!(details.counterparty.as_deref(), Some("Synthetisch Lid"));
