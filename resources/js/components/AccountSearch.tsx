@@ -25,7 +25,7 @@ export interface Account {
     value: number;
     number: string;
     name: string;
-    kostenplaats?: string;
+    kostenplaats?: string | null;
     kind?: AccountKind;
 }
 

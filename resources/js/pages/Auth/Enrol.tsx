@@ -4,16 +4,10 @@
 import { AuthFrame } from '@/components/auth-frame';
 import { PasskeyCard } from '@/components/passkey-card';
 import { useMessages } from '@/lang';
-import { createPasskey } from '@/passkey';
+import { type CreationOptions, createPasskey } from '@/passkey';
 
 /** Enrols the first passkey of an invited user, after the invitation link confirmed the address. */
-export default function Enrol({
-    vereniging,
-    options,
-}: {
-    vereniging: string;
-    options: { publicKey: PublicKeyCredentialCreationOptionsJSON };
-}) {
+export default function Enrol({ vereniging, options }: { vereniging: string; options: CreationOptions }) {
     const t = useMessages();
 
     return (
