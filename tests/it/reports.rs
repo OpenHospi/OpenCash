@@ -1321,6 +1321,10 @@ async fn the_export_page_names_the_columns_of_every_report(app: Application) -> 
             assert!(row.contains(&header), "{locale} {path}: {header:?} is not in {row:?}");
         }
     }
+
+    Ok(())
+}
+
 /// The lines of the groups of a side as (number, this year, the prior year).
 fn compared(groups: &Value) -> Vec<(String, i64, Option<i64>)> {
     groups
