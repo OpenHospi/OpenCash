@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
 import { Page, PageHeader, type Crumb } from '@/components/page';
 import { buttonVariants } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { useMessages } from '@/lang';
 
@@ -24,34 +25,57 @@ interface Props {
 }
 
 // The settings layout of shadcn/ui's forms example: the sections in a side nav, the current one
-// with its title over a separator. On a phone the nav sits above the content and scrolls sideways.
+// with its title over a separator. On a phone more than one section is a select above the content.
 export function SettingsLayout({ title, crumbs, sections, current, action, wide = false, children }: Props) {
     const t = useMessages();
     const section = sections.find((item) => item.href === current);
+    const several = sections.length > 1;
 
     return (
         <Page title={title} crumbs={crumbs}>
             <Separator />
             <div className="flex flex-col gap-8 lg:flex-row lg:gap-12">
-                <aside className="-mx-4 overflow-x-auto px-4 lg:w-1/5 lg:px-0">
-                    <nav aria-label={t.settings.sectionsLabel} className="flex gap-2 lg:flex-col lg:gap-1">
-                        {sections.map((item) => (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                aria-current={item.href === current ? 'page' : undefined}
-                                className={cn(
-                                    buttonVariants({ variant: 'ghost' }),
-                                    // The ghost hover takes half the tint in dark; a nav item takes most of it.
-                                    item.href === current
-                                        ? 'bg-muted font-medium hover:bg-muted dark:hover:bg-muted'
-                                        : 'dark:hover:bg-muted/70',
-                                    'shrink-0 justify-start',
-                                )}
+                <aside className="lg:w-1/5">
+                    <nav aria-label={t.settings.sectionsLabel}>
+                        {several && (
+                            <Select
+                                items={sections.map((item) => ({ value: item.href, label: item.label }))}
+                                value={current}
+                                onValueChange={(href) => href && href !== current && router.visit(href)}
                             >
-                                {item.label}
-                            </Link>
-                        ))}
+                                <SelectTrigger aria-label={t.settings.sectionsLabel} className="w-full sm:hidden">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {sections.map((item) => (
+                                        <SelectItem key={item.href} value={item.href}>
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+                        <div
+                            className={cn('flex-wrap gap-2 lg:flex-col lg:gap-1', several ? 'hidden sm:flex' : 'flex')}
+                        >
+                            {sections.map((item) => (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    aria-current={item.href === current ? 'page' : undefined}
+                                    className={cn(
+                                        buttonVariants({ variant: 'ghost' }),
+                                        // The ghost hover takes half the tint in dark; a nav item takes most of it.
+                                        item.href === current
+                                            ? 'bg-muted font-medium hover:bg-muted dark:hover:bg-muted'
+                                            : 'dark:hover:bg-muted/70',
+                                        'justify-start',
+                                    )}
+                                >
+                                    {item.label}
+                                </Link>
+                            ))}
+                        </div>
                     </nav>
                 </aside>
                 <div className={cn('flex min-w-0 flex-1 flex-col gap-6', !wide && 'lg:max-w-2xl')}>
