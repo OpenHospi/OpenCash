@@ -1,0 +1,42 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Fails, and so alerts, on unusual use in new OpenBao audit lines, and marks a new
+# vereniging key, so openbao-snapshot.path starts a backup that holds it. After a
+# rotation it reads the rest of audit.log.1, the file it read last time, first.
+set -euo pipefail
+log="${AUDIT_LOG:-/var/log/openbao/audit.log}"
+state="${STATE_FILE:-/var/lib/openbao-watch/seen}"
+marker="${NEW_KEY_FILE:-/var/lib/openbao-watch/new-key}"
+[[ -f $log ]] || exit 0
+inode() {
+  local inode _
+  read -r inode _ < <(ls -i "$1")
+  printf '%s' "$inode"
+}
+inode="$(inode "$log")"
+read -r seen upto 2>/dev/null <"$state" || seen=
+fresh=
+if [[ $seen != "$inode" ]]; then
+  if [[ -n $seen && -f $log.1 && $(inode "$log.1") == "$seen" ]]; then
+    fresh="$(sed -n "$((upto + 1)),\$p" "$log.1")"
+  fi
+  upto=0
+fi
+lines=$(($(wc -l <"$log")))
+((upto <= lines)) || upto=0
+((lines == upto)) || fresh+="${fresh:+$'\n'}$(sed -n "$((upto + 1)),${lines}p" "$log")"
+printf '%s %s\n' "$inode" "$lines" >"$state"
+[[ -n $fresh ]] || exit 0
+keys="$(jq -rR 'fromjson? | select(.type == "response" and (.error // "") == ""
+    and (.request.operation | IN("create", "update")))
+  | .request.path | select(startswith("transit/keys/vereniging-"))' <<<"$fresh")"
+[[ -z $keys ]] || : >"$marker"
+found="$(jq -r 'select(.type == "response")
+  | (.auth.token_policies // []) as $p | .request.path as $path
+  | [if (.error // "") | test("permission denied") then "refused" else empty end,
+    if $p != ["opencash-app"] and $p != ["opencash-backup"] then "unknown token" else empty end,
+    if ($path | startswith("sys/")) and [$p, $path] != [["opencash-backup"], "sys/storage/raft/snapshot"]
+    then "sys/ path" else empty end] | select(. != [])
+  | "\(join(", ")): \($path) [\($p | join(","))]"' <<<"$fresh")" || found="$log: a line is not JSON"
+[[ -z $found ]] || { printf '%s\n' "$found" >&2; exit 1; }

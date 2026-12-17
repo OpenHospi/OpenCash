@@ -1,0 +1,1 @@
+- A new server built from `deploy/hetzner/cloud-init.yaml` now has `opencash_owner` as the owner of the database, migrates as that user, starts its backup, scheduler and certificate timers at first boot, and checks the deployed version through nginx's host name.

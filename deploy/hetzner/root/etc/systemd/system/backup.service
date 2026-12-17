@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up the OpenCash database and the OpenBao storage
+After=postgresql.service openbao.service
+OnFailure=alert@%n.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/opencash/backup/backup.env
+ExecStart=/usr/local/sbin/opencash-backup

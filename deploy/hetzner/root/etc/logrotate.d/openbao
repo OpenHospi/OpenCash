@@ -1,0 +1,13 @@
+# OpenBao's file audit device reopens its file on SIGHUP, which the reload sends (OpenBao docs, "File audit device").
+/var/log/openbao/audit.log {
+    daily
+    rotate 90
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0600 openbao openbao
+    postrotate
+        systemctl reload openbao.service
+    endscript
+}

@@ -69,8 +69,16 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
   The mail names the unit only; `journalctl -u openbao-watch.service` shows
   each finding as its reasons, the path and the token's policies, never a
   token or a value. The watch keeps its place in
-  `/var/lib/openbao-watch/seen` and starts again at the top of a rotated
-  log. `scripts/checks/openbao-watch.sh` runs it on sample lines in CI.
+  `/var/lib/openbao-watch/seen`; after a rotation it reads the rest of
+  `audit.log.1` and then the new log from its top. logrotate rotates the log
+  every day, keeps 90 days and reloads OpenBao, whose SIGHUP makes the file
+  audit device reopen its file (OpenBao docs, "File audit device").
+  `scripts/checks/openbao-watch.sh` runs it on sample lines in CI.
+- **A snapshot right after each new vereniging key.** When the watch sees a
+  successful create of `transit/keys/vereniging-*`, it leaves
+  `/var/lib/openbao-watch/new-key`; `openbao-snapshot.path` then starts
+  `backup.service`, which removes the mark before its snapshot, so a key
+  made during that run starts one more.
   This is the control the ASVS 13.3.3 deviation records.
 
 ### Server configuration
@@ -311,9 +319,21 @@ back, the app answers 503 on every page that reads encrypted fields.
 
 A request made after the snapshot was taken is lost: a vereniging created
 after it has a wrapped data key in the database whose Transit key is not in
-OpenBao. List those verenigingen (`data_keys` rows newer than the snapshot):
-their encrypted fields cannot be read. What OpenCash then tells each bestuur
-is open (owner question on #96).
+OpenBao. The snapshot after each new key keeps that window short: up to
+five minutes until the watch runs, plus the backup's own run, about a
+minute. A failed backup alerts and leaves the window open until the next
+one succeeds; start it by hand with `systemctl start backup.service`. List
+the verenigingen in the window (`data_keys` rows newer than the snapshot):
+their encrypted fields cannot be read. The OpenCash team mails each of
+their bestuur the same day:
+
+- their administration was made on `<date>` at `<time>`, minutes before a
+  server failure that OpenCash restored from its backup;
+- the key that protects its encrypted fields was made after that backup and
+  is lost, so the names, descriptions and IBANs entered in those minutes
+  cannot be read again; amounts, dates and accounts are intact;
+- they sign up again with the same KvK number, after the team removed the
+  unreadable administration, and nothing else of theirs is affected.
 
 ## The unseal key
 

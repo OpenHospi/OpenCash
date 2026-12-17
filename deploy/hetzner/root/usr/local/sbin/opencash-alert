@@ -1,0 +1,12 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Mails ALERT_TO through the Google Workspace relay that a unit failed:
+# the unit and the time only, never a log line, which could hold data.
+set -euo pipefail
+unit="${1:?usage: opencash-alert <unit>}"
+[[ -n ${ALERT_TO:-} ]] || { echo "opencash-alert: ALERT_TO is empty in /etc/opencash/alert.env" >&2; exit 1; }
+printf 'From: OpenCash server <meldingen@opencash.nl>\r\nTo: %s\r\nSubject: [OpenCash] %s failed\r\n\r\n%s failed at %s.\r\nRead it on the server: journalctl -u %s\r\n' \
+  "$ALERT_TO" "$unit" "$unit" "$(date -u '+%Y-%m-%d %H:%M UTC')" "$unit" |
+  curl -4 -sS --ssl-reqd --max-time 60 --url smtp://smtp-relay.gmail.com:587/opencash.nl \
+    --mail-from meldingen@opencash.nl --mail-rcpt "$ALERT_TO" --upload-file -

@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
-# Runs opencash-bao-watch, as deploy/hetzner/cloud-init.yaml writes it, on
-# synthetic OpenBao audit lines: the app's and the backup's own requests
-# pass; a refusal, a root or unknown token, generate-root and any other sys/
-# path fail the run. It also checks that a second run reports nothing new,
-# that a line written later is read once, that a half-written line waits for
-# its newline, and that a rotated log is read from its start. The lines have
+# Runs opencash-bao-watch from deploy/hetzner/root/ on synthetic OpenBao audit
+# lines: the app's and the backup's own requests pass; a refusal, a root or
+# unknown token, generate-root and any other sys/ path fail the run; a new
+# vereniging key, and nothing else, leaves the marker that starts a backup.
+# It also checks that a second run reports nothing new, that a line written
+# later is read once, that a half-written line waits for its newline, and
+# that after a rotation the rest of the old log and the new log are both
+# read. The lines have
 # the shape of OpenBao 2.7.3's file audit device (each line a JSON object
 # whose `type` is `request` or `response`; OpenBao docs, "Audit Devices",
 # "Format"), cut to the fields the watch reads.
 # No specification governs the rest: our own design.
 #
-# Usage: scripts/checks/openbao-watch.sh [cloud-init file]
-# Requires: yq (mikefarah, v4), jq.
+# Usage: scripts/checks/openbao-watch.sh
+# Requires: jq.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-file="${1:-$root/deploy/hetzner/cloud-init.yaml}"
 failures=0
 fail() {
   printf 'openbao-watch: %s\n' "$*" >&2
@@ -26,14 +27,8 @@ fail() {
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-watch="$tmp/opencash-bao-watch"
-yq '.write_files[] | select(.path == "/usr/local/sbin/opencash-bao-watch") | .content' "$file" >"$watch"
-[[ -s $watch && "$(head -n 1 "$watch")" == "#!/bin/bash" ]] || {
-  fail "$file writes no /usr/local/sbin/opencash-bao-watch"
-  exit 1
-}
-chmod +x "$watch"
-export AUDIT_LOG="$tmp/audit.log" STATE_FILE="$tmp/seen"
+watch="$root/deploy/hetzner/root/usr/local/sbin/opencash-bao-watch"
+export AUDIT_LOG="$tmp/audit.log" STATE_FILE="$tmp/seen" NEW_KEY_FILE="$tmp/new-key"
 
 # Prints one audit line: type, token policies (a JSON array, or null for a
 # request without a token), operation, path and error.
@@ -84,6 +79,8 @@ denied=$'1 error occurred:\n\t* permission denied\n\n'
   both "$backup" read sys/storage/raft/snapshot
 } >"$AUDIT_LOG"
 expect "the app and the backup" 0
+[[ -f $NEW_KEY_FILE ]] || fail "a new vereniging key left no marker"
+rm -f "$NEW_KEY_FILE"
 
 {
   both "$app" read transit/keys/vereniging-7 "$denied"
@@ -102,10 +99,14 @@ expect "unusual use" 1 \
   "unknown token: transit/keys/vereniging-7 [opencash-key-delete]" \
   "sys/ path: sys/mounts/transit [opencash-app]" \
   "sys/ path: sys/raw/core [opencash-backup]"
+[[ ! -f $NEW_KEY_FILE ]] || fail "a deleted or read key left the marker"
 expect "a second run" 0
 
 both "$app" update transit/decrypt/vereniging-7 >>"$AUDIT_LOG"
 expect "the app's later request" 0
+both "$app" update transit/keys/vereniging-8 "$denied" >>"$AUDIT_LOG"
+expect "a refused key" 1 "refused: transit/keys/vereniging-8 [opencash-app]"
+[[ ! -f $NEW_KEY_FILE ]] || fail "a refused key left the marker"
 
 line request '["root"]' update auth/token/create >>"$AUDIT_LOG"
 line response '["root"]' update auth/token/create | tr -d '\n' >>"$AUDIT_LOG"
@@ -113,9 +114,13 @@ expect "a half-written line" 0
 printf '\n' >>"$AUDIT_LOG"
 expect "the line once written" 1 "unknown token: auth/token/create [root]"
 
+both "$app" update transit/keys/vereniging-9 >>"$AUDIT_LOG"
 mv "$AUDIT_LOG" "$tmp/audit.log.1"
 both '["root"]' read sys/policies/acl/opencash-app >"$AUDIT_LOG"
 expect "a rotated log" 1 "unknown token, sys/ path: sys/policies/acl/opencash-app [root]"
+[[ -f $NEW_KEY_FILE ]] || fail "a key written to the log just before its rotation left no marker"
+rm -f "$NEW_KEY_FILE"
+expect "after the rotation" 0
 
 printf 'not json\n' >>"$AUDIT_LOG"
 # jq's own parse error goes to the journal too, so this case checks only the watch's line.

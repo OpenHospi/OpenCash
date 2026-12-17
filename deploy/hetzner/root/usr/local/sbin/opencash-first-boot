@@ -1,0 +1,150 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+# Runs once, from cloud-init, after it unpacked deploy/hetzner/root/: installs
+# OpenBao and the GitHub CLI, sets up PostgreSQL, OpenBao, nginx, the backups
+# and the firewall, and writes the app's environment with passwords and
+# APP_KEY made here.
+set -euo pipefail
+umask 077
+grep -qx 'VERSION_ID="26.04"' /etc/os-release ||
+  { echo "opencash-first-boot: needs Ubuntu 26.04 for OpenSSL 3.5 and PostgreSQL 18" >&2; exit 1; }
+
+fetch() {
+  curl -fsSL --proto =https --tlsv1.2 --retry 3 -o "$3" "$1"
+  printf '%s  %s\n' "$2" "$3" | sha256sum -c --strict --quiet -
+}
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+chmod 755 "$work"
+fetch https://github.com/openbao/openbao/releases/download/v2.7.3/openbao_2.7.3_linux_arm64.deb \
+  5b9f980245e083a6eaf88e7fce1e7d77a75bb1befd2b824e550fe6edd3e28d27 "$work/openbao.deb"
+fetch https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_linux_arm64.deb \
+  5006962696f01e1624b3fcf1f9d8e1a11547f24bf067dd2a0371b7b421945237 "$work/gh.deb"
+DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold \
+  "$work/openbao.deb" "$work/gh.deb"
+# The package's own self-signed certificate and data directory stay unused.
+rm -rf /opt/openbao
+
+/usr/local/sbin/opencash-local-tls
+ca=/usr/local/share/ca-certificates/opencash-local-ca.crt
+
+# PostgreSQL, with the roles of database/roles.sql.
+install -m 644 -o postgres -g postgres /etc/opencash/postgres/opencash.conf \
+  /etc/postgresql/18/main/conf.d/opencash.conf
+install -m 640 -o postgres -g postgres /etc/opencash/postgres/pg_hba.conf \
+  /etc/postgresql/18/main/pg_hba.conf
+systemctl restart postgresql
+app_password="$(openssl rand -hex 32)"
+rekey_password="$(openssl rand -hex 32)"
+owner_password="$(openssl rand -hex 32)"
+# opencash_owner owns the database and runs the migrations; the app's opencash only reads and
+# writes rows, so it needs CONNECT granted like the others once PUBLIC loses it.
+runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 <<SQL
+CREATE ROLE opencash LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$app_password';
+CREATE ROLE opencash_owner LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$owner_password';
+GRANT opencash TO opencash_owner;
+CREATE ROLE opencash_admin LOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE opencash_rekey LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$rekey_password';
+CREATE DATABASE opencash OWNER opencash_owner;
+REVOKE ALL ON DATABASE opencash FROM PUBLIC;
+GRANT CONNECT ON DATABASE opencash TO opencash, opencash_admin, opencash_rekey;
+SQL
+
+# The app's environment; the owner fills the empty values (README).
+url() { printf 'postgres://%s:%s@127.0.0.1/opencash?sslmode=verify-full&sslrootcert=%s' "$1" "$2" "$ca"; }
+install -d -m 750 -o root -g opencash /etc/opencash
+install -d -m 750 -o opencash -g opencash /var/lib/opencash /var/lib/opencash/storage
+cat >/etc/opencash/app.env <<ENV
+APP_NAME=OpenCash
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://opencash.nl
+APP_KEY=base64:$(openssl rand -base64 32)
+APP_CIPHER=AES-256-GCM
+LOG_CHANNEL=stderr
+LOG_LEVEL=info
+SERVER_HOST=127.0.0.1
+SERVER_PORT=8000
+TRUSTED_PROXIES=127.0.0.1
+DATABASE_URL=$(url opencash "$app_password")
+DB_REKEY_URL=$(url opencash_rekey "$rekey_password")
+SESSION_DRIVER=database
+CACHE_STORE=database
+QUEUE_CONNECTION=database
+OPENBAO_ADDR=https://127.0.0.1:8200
+OPENBAO_TOKEN=
+SENTRY_DSN=
+MAIL_MAILER=smtp
+MAIL_HOST=smtp-relay.gmail.com
+MAIL_PORT=587
+MAIL_FROM_ADDRESS=meldingen@opencash.nl
+MAIL_REPLY_TO_ADDRESS=support@opencash.nl
+MAIL_LOGO_URL=https://opencash.nl/mail/opencash-lockup.png
+OPENCASH_LEGAL_NAME="Stichting OpenHospi"
+OPENCASH_KVK=42025113
+OPENCASH_ADDRESS=Groningen
+OPENCASH_EMAIL=support@opencash.nl
+FILESYSTEM_DISK=
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_DEFAULT_REGION=
+AWS_BUCKET=
+AWS_ENDPOINT=
+ENV
+# Only the deploy step's migration reads the owner's connection (docs/operations/database.md).
+printf 'DB_MIGRATIONS_URL=%s\n' "$(url opencash_owner "$owner_password")" >/etc/opencash/migrate.env
+chown root:opencash /etc/opencash/app.env
+chmod 640 /etc/opencash/app.env
+chmod 600 /etc/opencash/migrate.env
+install -d -m 755 /opt/opencash /opt/opencash/releases
+
+# OpenBao: its own user, localhost only, unsealed by a key made here.
+install -d -m 750 -o root -g openbao /etc/openbao/policies
+install -m 640 -o root -g openbao /etc/opencash/openbao/openbao.hcl /etc/openbao/openbao.hcl
+install -m 640 -o root -g openbao /etc/opencash/openbao/opencash-*.hcl /etc/openbao/policies/
+install -d -m 700 -o openbao -g openbao /etc/openbao/unseal /var/lib/openbao /var/lib/openbao/data /var/log/openbao
+if [[ ! -s /etc/openbao/unseal/unseal-1.key ]]; then
+  openssl rand -out /etc/openbao/unseal/unseal-1.key 32
+fi
+chown openbao:openbao /etc/openbao/unseal/unseal-1.key
+chmod 600 /etc/openbao/unseal/unseal-1.key
+systemctl daemon-reload
+systemctl enable --now openbao
+
+# The backups: the passphrase is made here and leaves the server only as
+# the owner's offline copies.
+install -d -m 700 /etc/opencash/backup /var/backups/opencash
+if [[ ! -s /etc/opencash/backup/passphrase ]]; then
+  openssl rand -base64 48 >/etc/opencash/backup/passphrase
+fi
+cat >/etc/opencash/backup/backup.env <<ENV
+BACKUP_BUCKET=opencash-backups
+AWS_ENDPOINT_URL=https://nbg1.your-objectstorage.com
+AWS_DEFAULT_REGION=nbg1
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+BAO_TOKEN=
+ENV
+printf 'ALERT_TO=ops@opencash.nl\n' >/etc/opencash/alert.env
+
+# nginx: port 80 until opencash-enable-https has a certificate.
+install -d -m 755 /var/www/acme /etc/nginx/opencash-https
+rm -f /etc/nginx/sites-enabled/default
+install -m 644 /etc/opencash/nginx/http.conf /etc/nginx/sites-available/opencash
+ln -sf /etc/nginx/sites-available/opencash /etc/nginx/sites-enabled/opencash
+nginx -t
+systemctl reload nginx
+
+ufw default deny incoming
+ufw default allow outgoing
+ufw limit 22/tcp
+ufw allow 80/tcp
+ufw allow 443/tcp
+ufw --force enable
+
+# Enabled during boot, a timer would wait for the next boot to start; --now starts it now.
+systemctl enable opencash-web.service opencash-queue.service
+systemctl enable --now opencash-schedule.timer localhost-tls.timer backup.timer backup-check.timer \
+  openbao-watch.timer openbao-snapshot.path
+systemctl restart ssh

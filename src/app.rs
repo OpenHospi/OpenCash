@@ -14,7 +14,7 @@ use sentry::{ClientInitGuard, ClientOptions};
 
 use crate::config::proxies::TrustedProxies;
 use crate::config::services::OpenBao;
-use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging};
+use crate::http::middleware::{ContentSecurityPolicy, HandleInertiaRequests, scope_to_vereniging};
 use crate::mail::{SmtpRelay, SmtpTransport};
 use crate::models::Users;
 use crate::{routes, telemetry};
@@ -94,6 +94,13 @@ pub fn configure() -> ApplicationBuilder {
                 "TRUSTED_PROXIES must name the proxy's addresses, never *"
             );
             middleware.trust_proxies(proxies);
+            middleware.append(ContentSecurityPolicy {
+                header: if config.app.debug {
+                    "content-security-policy-report-only"
+                } else {
+                    "content-security-policy"
+                },
+            });
             middleware.web(|web| {
                 web.append(scope_to_vereniging)
                     .append(inertia::middleware(HandleInertiaRequests));

@@ -1,0 +1,6 @@
+[Unit]
+Description=Mail the team that %i failed
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/opencash/alert.env
+ExecStart=/usr/local/sbin/opencash-alert %i

@@ -1,0 +1,10 @@
+[Unit]
+Description=OpenCash web server
+[Service]
+ExecStart=/opt/opencash/current/opencash
+Restart=always
+RestartSec=2
+# Longer than the server's own SERVER_SHUTDOWN_TIMEOUT of 20 seconds.
+TimeoutStopSec=30
+[Install]
+WantedBy=multi-user.target
