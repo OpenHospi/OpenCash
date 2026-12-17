@@ -8,6 +8,7 @@ mod boekjaren;
 mod bookings;
 mod btw_rubrieken;
 mod concepts;
+mod corrections;
 mod database;
 mod encryption;
 mod fiscal_status;

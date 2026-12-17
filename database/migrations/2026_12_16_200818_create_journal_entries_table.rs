@@ -129,10 +129,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.date("booked_on");
             table.binary("description");
             table.foreign_id("posted_by");
+            table.timestamp_tz("posted_at").use_current();
             table.foreign_id("reverses").nullable();
+            // A correction is the reversal and the corrected entry, posted together with one
+            // reason; the corrected entry names the original it corrects.
+            table.foreign_id("corrects").nullable();
+            table.binary("reason").nullable();
             table.integer("line_count");
             table.unique(["vereniging_id", "id"]);
             table.unique(["boekjaar_id", "number"]);
+            table.unique(["vereniging_id", "corrects"]);
             table
                 .foreign(["vereniging_id", "boekjaar_id"])
                 .references("boekjaren", ["vereniging_id", "id"]);
@@ -145,6 +151,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("length(description) > 29 AND get_byte(description, 0) = 1"),
             );
             table.check("journal_entries_line_count_check", db::raw!("line_count >= 2"));
+            table.check(
+                "journal_entries_reason_check",
+                db::raw!("(reason IS NULL OR (length(reason) > 29 AND get_byte(reason, 0) = 1)) AND (corrects IS NULL OR reason IS NOT NULL)"),
+            );
         })
         .await?;
     // A foreign key inside `create` comes before the unique key it refers to.
@@ -152,6 +162,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .alter("journal_entries", |table| {
             table
                 .foreign(["vereniging_id", "reverses"])
+                .references("journal_entries", ["vereniging_id", "id"]);
+            table
+                .foreign(["vereniging_id", "corrects"])
                 .references("journal_entries", ["vereniging_id", "id"]);
         })
         .await?;

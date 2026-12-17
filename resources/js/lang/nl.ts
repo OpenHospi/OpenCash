@@ -37,6 +37,7 @@ const nl = {
         debitOrCredit: 'Vul debet of credit in, niet allebei.',
         kostenplaats: 'Kies een actieve kostenplaats, alleen bij baten of lasten.',
         subkostenplaats: 'Kies een actieve subkostenplaats van deze kostenplaats.',
+        reason: 'Geef een reden voor de correctie.',
         unbalanced: 'Debet en credit zijn niet gelijk.',
         language: 'Kies Nederlands of English.',
         email: 'Vul je e-mailadres in, zoals naam@voorbeeld.nl.',
