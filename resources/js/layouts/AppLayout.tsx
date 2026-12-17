@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { AppSidebar, type Shell } from '@/components/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { useSessionWatch } from '@/hooks/use-session-watch';
 import { useMessages } from '@/lang';
 
 /**
@@ -17,6 +18,7 @@ import { useMessages } from '@/lang';
 export function AppLayout({ children }: { children: ReactNode }) {
     const t = useMessages();
     const { shell } = usePage<{ shell: Shell }>().props;
+    useSessionWatch();
 
     return (
         <TooltipProvider>

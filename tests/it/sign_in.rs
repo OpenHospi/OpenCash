@@ -697,6 +697,79 @@ async fn a_session_ends_after_the_idle_and_the_absolute_timeout(app: Application
     Ok(())
 }
 
+// NOTE: ASVS 5.0 7.3.1: asking whether the session holds is no activity, so it never renews it.
+#[laravel::test]
+async fn the_session_check_answers_without_data_and_never_renews_the_session(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (session, _) = enrolled(&app, &link).await;
+    app.get("/session").await.assert_unauthorized();
+
+    app.travel(29.minutes());
+    let answer = app.get("/session").with_cookies_from(&session).await;
+    answer.assert_no_content();
+    app.travel(2.minutes());
+    app.get("/session")
+        .with_cookies_from(&answer)
+        .await
+        .assert_unauthorized()
+        .assert_guest();
+    app.get("/home")
+        .with_cookies_from(&answer)
+        .await
+        .assert_redirect_to("/sign-in");
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 7.4.1: a page in a tab whose session another device ended learns it on focus.
+#[laravel::test]
+async fn the_session_check_sees_a_session_ended_on_another_device(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (phone, mut passkey) = enrolled(&app, &link).await;
+    passkey.counter = 2;
+    let laptop = signed_in(&app, "/v/synthetica", &passkey, UP | UV).await;
+    app.get("/session").with_cookies_from(&phone).await.assert_no_content();
+
+    app.travel(1.seconds());
+    app.delete("/sessions").with_cookies_from(&laptop).await.assert_guest();
+    app.get("/session")
+        .with_cookies_from(&phone)
+        .await
+        .assert_unauthorized();
+    app.get("/session")
+        .with_cookies_from(&laptop)
+        .await
+        .assert_unauthorized();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn every_page_tells_the_browser_how_long_its_session_has_left(app: Application) -> laravel::Result<()> {
+    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (mut session, _) = enrolled(&app, &link).await;
+    app.get("/sign-in")
+        .await
+        .assert_inertia()
+        .equals("sessionEndsIn", Value::Null);
+
+    // The idle timeout leads until the absolute one comes closer: 16 pages, 29 minutes apart, leave
+    // 16 of the 480 minutes.
+    for _ in 0..15 {
+        app.travel(29.minutes());
+        session = app.get("/home").with_cookies_from(&session).await;
+        session.assert_inertia().equals("sessionEndsIn", 30 * 60);
+    }
+    app.travel(29.minutes());
+    app.get("/home")
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("sessionEndsIn", 16 * 60);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn passkeys_and_recovery_codes_stay_in_their_vereniging(app: Application) -> laravel::Result<()> {
     let (a, link) = invited(&app, "A", "a").await?;

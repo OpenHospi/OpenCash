@@ -1,0 +1,1 @@
+- The backup bucket answers only the server's own IPv4 address and IPv6 /64, through a bucket policy the owner applies from the server; restoring on another host starts with resetting that policy.

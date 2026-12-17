@@ -42,6 +42,7 @@ path = [
   "resources/js/lib/bank-transaction-codes.ts",
   "lang/*/*.json",
   "deploy/hetzner/backup-lifecycle.json",
+  "deploy/hetzner/bucket-policy.json",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
