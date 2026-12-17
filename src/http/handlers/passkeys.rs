@@ -11,7 +11,7 @@ use crate::http::handlers::invitations::{ENROLMENT, Enrolment};
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
 use crate::http::middleware::SignedIn;
-use crate::models::{Invitation, Passkey, User};
+use crate::models::{DEVICE_COOKIE, Invitation, KnownDevice, Notice, Passkey, User};
 
 /// Stores the first passkey of an invited user under the name proposed from the device, which
 /// accepts the invitation and its role, signs the user in and shows the recovery codes.
@@ -44,8 +44,9 @@ pub async fn store(
             auth.login(&user).await?;
             SignedIn::start(&session, user.vereniging_id);
             session.put(RECOVERY_CODES, codes);
+            let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Skip).await?;
 
-            Ok(redirect!(recovery_codes::show))
+            Ok(redirect!(recovery_codes::show).with_cookie(device))
         }
         Err(error) if error.status() == 422 => laravel::validation::invalid!(credential => "passkey"),
         Err(error) => Err(error),

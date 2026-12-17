@@ -53,5 +53,12 @@
         "valid": "Valid for :minutes minutes.",
         "ignore": "Did not ask for it? Someone knows your e-mail address and a recovery code. Contact the board right away.",
         "why": "You get this e-mail because someone with your e-mail address and one of your recovery codes wants to recover your account."
+    },
+    "unknown_device": {
+        "subject": "New sign-in to :vereniging in OpenCash",
+        "title": "Signed in on a new device",
+        "body": "At :time (Dutch time), someone signed in to your account at :vereniging from a device or browser you have not signed in from in the last 90 days.",
+        "unexpected": "Wasn't you? Remove any passkey you don't recognise under My account right away, and contact the board.",
+        "why": "You get this e-mail because someone signed in to your account at :vereniging."
     }
 }
