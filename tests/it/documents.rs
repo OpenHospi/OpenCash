@@ -20,13 +20,13 @@ use serde_json::{Value, json};
 use super::database::check_now;
 use super::verenigingen::{member, vereniging};
 
-fn session(vereniging: VerenigingId) -> Value {
+pub(crate) fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
     json!({ "signed_in": SignedIn { vereniging, at: now, seen: now } })
 }
 
 /// A synthetic photo of a receipt, larger than OpenCash keeps it.
-fn photo() -> Vec<u8> {
+pub(crate) fn photo() -> Vec<u8> {
     let image = RgbImage::from_fn(3000, 1500, |x, y| {
         if (x / 40 + y / 40) % 2 == 0 {
             Rgb([250, 250, 245])
@@ -69,7 +69,7 @@ fn pdf() -> Vec<u8> {
 }
 
 /// Every file on the disk, as bytes.
-async fn stored(disk: &FakeDisk) -> laravel::Result<Vec<Vec<u8>>> {
+pub(crate) async fn stored(disk: &FakeDisk) -> laravel::Result<Vec<Vec<u8>>> {
     let paths: Vec<String> = disk.all_files("").try_collect().await?;
     let mut files = Vec::with_capacity(paths.len());
     for path in paths {

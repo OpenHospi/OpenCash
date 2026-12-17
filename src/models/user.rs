@@ -101,8 +101,8 @@ impl User {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and a unique violation when
-    /// the e-mail address is taken in the vereniging.
+    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and a unique violation (or a
+    /// `409` while a data key replacement runs) when the e-mail address is taken in the vereniging.
     pub async fn register(vereniging: VerenigingId, name: &str, email: &str) -> laravel::Result<Self> {
         // The id comes first, because it is bound into the ciphertext.
         let id = db::query!("SELECT nextval('users_id_seq')")
@@ -110,12 +110,24 @@ impl User {
             .await?
             .or_abort(500)?;
 
+        // NOTE: while a data key replacement runs, a row not yet reindexed holds the index under the
+        // retiring key, which the unique index cannot compare with a new one.
+        let lower = email.to_lowercase();
+        if let Some(old) = encryption::retiring_blind_index(vereniging, "users.email", lower.as_bytes()).await? {
+            let taken = Self::query()
+                .filter(Self::vereniging_id.eq(vereniging))
+                .filter(Self::email_index.eq(old))
+                .exists()
+                .await?;
+            (!taken).then_some(()).or_abort(409)?;
+        }
+
         create!(User {
             id,
             vereniging_id: vereniging,
             name: encryption::encrypt(vereniging, &format!("users/{id}/name"), name.as_bytes()).await?,
             email: encryption::encrypt(vereniging, &format!("users/{id}/email"), email.as_bytes()).await?,
-            email_index: Self::index_of_email(vereniging, email).await?,
+            email_index: encryption::blind_index(vereniging, "users.email", lower.as_bytes()).await?,
         })
         .await
     }

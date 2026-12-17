@@ -232,6 +232,30 @@ impl Document {
         Ok((bytes, media_type))
     }
 
+    /// Moves the stored file and preview pages to the vereniging's current data key, during a data
+    /// key replacement, and returns how many moved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] for a file neither data key opens, and the storage's error.
+    pub(crate) async fn reencrypt_files(&self) -> laravel::Result<u64> {
+        let limit = (MAX_KILOBYTES + 1) * 1024;
+        let mut moved = 0;
+        for file in std::iter::once("original".to_owned()).chain((1..=self.pages).map(|page| page.to_string())) {
+            let path = self.path(&file);
+            let sealed = match storage::get_with_limit(&path, limit).await {
+                Err(error) if error.is::<NotFound>() => continue,
+                sealed => sealed?,
+            };
+            if let Some(resealed) = encryption::reseal(self.vereniging_id, &record(self.id, &file), &sealed).await? {
+                storage::put(&path, resealed).await?;
+                moved += 1;
+            }
+        }
+
+        Ok(moved)
+    }
+
     async fn put(&self, file: &str, plaintext: &[u8]) -> laravel::Result<()> {
         let sealed = encryption::encrypt(self.vereniging_id, &record(self.id, file), plaintext).await?;
 

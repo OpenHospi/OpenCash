@@ -15,7 +15,7 @@ const PEN: &str = "Pien Penvoerder";
 
 /// Creates a vereniging through the console command, with a fresh id so its Transit key is its
 /// own in the OpenBao that every test database shares.
-async fn vereniging(app: &Application, name: &str, email: &str) -> laravel::Result<(VerenigingId, User)> {
+pub(crate) async fn vereniging(app: &Application, name: &str, email: &str) -> laravel::Result<(VerenigingId, User)> {
     db::query!("SELECT setval('verenigingen_id_seq', (random() * 1e12)::bigint)")
         .statement()
         .await?;
@@ -32,7 +32,7 @@ async fn vereniging(app: &Application, name: &str, email: &str) -> laravel::Resu
 }
 
 /// Sends a request to OpenBao with the test server's root token.
-async fn bao(method: &str, path: &str, body: Value) -> laravel::Result<client::Response> {
+pub(crate) async fn bao(method: &str, path: &str, body: Value) -> laravel::Result<client::Response> {
     let config = laravel::config();
     let bao = config.section::<OpenBao>();
     let url = format!("{}/v1/{path}", bao.address);

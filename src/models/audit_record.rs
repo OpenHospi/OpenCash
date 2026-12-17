@@ -84,6 +84,21 @@ pub enum AuditAction {
     SignedIn,
     /// A user ended every own session; the subject is the user.
     SessionsEnded,
+    /// The vereniging's Transit key got a new version, which rewrapped its data key; the subject is
+    /// the vereniging.
+    TransitKeyRotated,
+    /// A new data key became current and the old one began to retire; the subject is the
+    /// vereniging.
+    DataKeyReplacementStarted,
+    /// A batch of encrypted fields or blind indexes moved to the current data key; the subject is
+    /// the vereniging.
+    FieldsReencrypted,
+    /// The description and reason of a posted entry moved to the current data key, their plaintext
+    /// unchanged; the subject is the entry.
+    EntryReencrypted,
+    /// Every field was under the new data key and the old one was dropped; the subject is the
+    /// vereniging.
+    DataKeyReplaced,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and
