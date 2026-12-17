@@ -8,9 +8,9 @@ Vendored verbatim by `scripts/vendor/rfcs.sh` from the RFC Editor
 change the pin in docs/VERSIONS.md and re-run the script.
 
 - Fetched: 2026-12-17
-- Files: 30
+- Files: 31
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `5ad6d2ae222dd45f45538510c6b7d6d052b7778f78d13b32edacc2f83f6ddae1`
+  `PROVENANCE.md` excluded): `8e7b369a206d46d3aba6f3d4366f5f01cee145c649179c57b10a9db3600cb43e`
 - Licence: an RFC published from 2009-12-28 is "Copyright (c) <year> IETF
   Trust and the persons identified as the document authors. All rights
   reserved." and "subject to BCP 78 and the IETF Trust's Legal Provisions
@@ -27,7 +27,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
   RFC 5869, RFC 6177, RFC 6749, RFC 6750 and RFC 7009, published before, under TLP 4.0, effective
   2009-12-28 (<https://trustee.ietf.org/license-info/IETF-TLP-4.htm>), whose
   section 3.c.i grants the same in the same words.
-  RFC 3207, RFC 3986, RFC 4291 and RFC 5321, published before 2008-11-10, carry "Copyright (C) The Internet
+  RFC 3207, RFC 3986, RFC 4180, RFC 4291 and RFC 5321, published before 2008-11-10, carry "Copyright (C) The Internet
   Society" (or "The IETF Trust (2008)") and are "subject to the rights,
   licenses and restrictions contained in BCP 78", as their Full Copyright
   Statement says (one from before BCP 78 instead says it "may be copied and
@@ -45,6 +45,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
 |---|---|---|---|---|---|
 | RFC 3207 | SMTP Service Extension for Secure SMTP over Transport Layer Security | February 2002 | PROPOSED STANDARD | RFC7817 | `b004a203791a1ca664d39a49d73369f88f5f3870486a6639e3f833df2118e4ac` |
 | RFC 3986 | Uniform Resource Identifier (URI): Generic Syntax | January 2005 | INTERNET STANDARD | RFC7320, RFC8820 | `3102dae4b68cebe40337730312fcb612297b8928547267e8b3d1ee6002b2d683` |
+| RFC 4180 | Common Format and MIME Type for Comma-Separated Values (CSV) Files | October 2005 | INFORMATIONAL | RFC7111 | `5d9ec035aa40c0108362cb767c9e2d08c30f7225cb2a4715f484cb13c29b5f21` |
 | RFC 4291 | IP Version 6 Addressing Architecture | February 2006 | DRAFT STANDARD | RFC5952, RFC6052, RFC7136, RFC7346, RFC7371, RFC8064 | `4d58dff6b432d5d524bf3a3b7f0337a4177fa65f92ed72f2a92e97b471de48b2` |
 | RFC 5321 | Simple Mail Transfer Protocol | October 2008 | DRAFT STANDARD | RFC7504 | `7d560eddff1b213c17d4e1e5f95005728b2f05bc2b3947f0fcc91717c6707634` |
 | RFC 5869 | HMAC-based Extract-and-Expand Key Derivation Function (HKDF) | May 2010 | INFORMATIONAL | none | `7a40eb3835b35fc947eb12a2ed614db079d43b26e50dbc537c31fba16397089c` |

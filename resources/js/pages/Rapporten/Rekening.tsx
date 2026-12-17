@@ -4,6 +4,7 @@
 import { Link } from '@inertiajs/react';
 
 import { KindBadge, type AccountKind } from '@/components/account-link';
+import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
@@ -66,6 +67,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines }: Prop
                 { label: t.navigation.grootboek, href: `/rapporten/grootboek?boekjaar=${boekjaren.shown}` },
             ]}
             line={<KindBadge kind={account.kind} />}
+            action={<ExportMenu href={`/rapporten/grootboek/${account.id}?boekjaar=${boekjaren.shown}`} />}
             filters={<BoekjaarSelect boekjaren={boekjaren} href={`/rapporten/grootboek/${account.id}`} />}
         >
             <div className="overflow-x-auto rounded-lg border">

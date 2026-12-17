@@ -24,6 +24,13 @@ test('the penningmeester opens every report under Rapporten', async ({ page }, t
         await screenshot(page, testInfo, `rapporten-${name}`);
     }
 
+    // Exporteren hands the report to the browser as a file the server built.
+    await page.getByRole('button', { name: 'Exporteren' }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'CSV' }).click();
+    expect((await downloading).suggestedFilename()).toMatch(/^Kostenplaatsen \d{4}-\d{4}\.csv$/);
+    await page.keyboard.press('Escape');
+
     await page.getByRole('link', { name: '100 Algemeen' }).click();
     await expect(page.getByRole('heading', { level: 1, name: '100 Algemeen' })).toBeVisible();
     await expect(page.getByText('Geen boekingen in dit boekjaar.')).toBeVisible();
