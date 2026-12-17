@@ -18,7 +18,7 @@ use crate::models::report;
 use crate::models::{AccountKind, LedgerPolicy, User};
 
 /// Shows the baten (credit positive) and the lasten (debit positive) of the boekjaar per account,
-/// their totals and the result.
+/// grouped under their RGS category, their totals and the result.
 // NOTE: BW 2:362 lid 1 and 2:377: the staat van baten en lasten shows the baten and lasten of the
 // boekjaar and its result; RGS 3.9 decides which side each account is on.
 pub async fn show(
@@ -31,21 +31,48 @@ pub async fn show(
     let saldi = report::saldi(boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?;
     let locale = Locale::of(&request);
+    // Each side's accounts per category, in the order of the categories; an account whose code
+    // has no category comes last under its own code.
+    let groups = |kind: AccountKind| {
+        let mut groups: Vec<(Option<usize>, String, Vec<&report::AccountSaldo>)> = Vec::new();
+        for saldo in saldi.iter().filter(|saldo| saldo.kind() == kind) {
+            let place = report::category(&saldo.rgs_code);
+            let heading = place.map_or_else(
+                || saldo.rgs_code.get(..4).unwrap_or(&saldo.rgs_code).to_owned(),
+                |place| {
+                    let (_, nl, en) = report::CATEGORIES[place];
+                    match locale {
+                        Locale::Nl => nl.to_owned(),
+                        Locale::En => en.to_owned(),
+                    }
+                },
+            );
+            match groups.iter_mut().find(|group| group.1 == heading) {
+                Some(group) => group.2.push(saldo),
+                None => groups.push((place, heading, vec![saldo])),
+            }
+        }
+        groups.sort_by_key(|group| group.0.unwrap_or(usize::MAX));
+        groups
+    };
     if let Some(format) = query.formaat {
         let mut table = Table::new(locale, "staatVanBatenEnLasten", boekjaren.shown().label())?
             .columns(&["account", "kind", "amount"])?;
         for kind in [AccountKind::Baten, AccountKind::Lasten] {
             let word = table.kind(kind)?;
-            for saldo in saldi.iter().filter(|saldo| saldo.kind() == kind) {
-                table.rows.push(vec![
-                    Cell::Text(format!(
-                        "{} {}",
-                        saldo.number,
-                        account_name(locale, &saldo.name, &saldo.name_en)
-                    )),
-                    Cell::Text(word.clone()),
-                    Cell::Cents(if kind.debit_side() { saldo.cents } else { -saldo.cents }),
-                ]);
+            for (_, heading, members) in groups(kind) {
+                table.rows.push(vec![Cell::Text(heading), Cell::Empty, Cell::Empty]);
+                for saldo in members {
+                    table.rows.push(vec![
+                        Cell::Text(format!(
+                            "{} {}",
+                            saldo.number,
+                            account_name(locale, &saldo.name, &saldo.name_en)
+                        )),
+                        Cell::Text(word.clone()),
+                        Cell::Cents(if kind.debit_side() { saldo.cents } else { -saldo.cents }),
+                    ]);
+                }
             }
         }
         for (key, cents) in [
@@ -62,16 +89,21 @@ pub async fn show(
         return Ok(table.download(format)?.into_response());
     }
     let side = |kind: AccountKind| {
-        saldi
-            .iter()
-            .filter(|saldo| saldo.kind() == kind)
-            .map(|saldo| {
-                json!({
-                    "id": saldo.account_id,
-                    "number": saldo.number,
-                    "name": account_name(locale, &saldo.name, &saldo.name_en),
-                    "cents": if kind.debit_side() { saldo.cents } else { -saldo.cents },
-                })
+        groups(kind)
+            .into_iter()
+            .map(|(_, heading, members)| {
+                let lines: Vec<_> = members
+                    .into_iter()
+                    .map(|saldo| {
+                        json!({
+                            "id": saldo.account_id,
+                            "number": saldo.number,
+                            "name": account_name(locale, &saldo.name, &saldo.name_en),
+                            "cents": if kind.debit_side() { saldo.cents } else { -saldo.cents },
+                        })
+                    })
+                    .collect();
+                json!({ "heading": heading, "lines": lines })
             })
             .collect::<Vec<_>>()
     };

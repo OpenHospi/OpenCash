@@ -7,10 +7,12 @@
 use app::http::middleware::SignedIn;
 use std::collections::BTreeMap;
 
+use app::models::report;
 use app::models::{
     Account, AccountId, Boekjaar, BoekjaarId, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Kostenplaatsgroep,
     Length, NewEntry, NewLine, Role, Subkostenplaats, SubkostenplaatsId, User, VerenigingId,
 };
+use laravel::db;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
@@ -303,9 +305,21 @@ async fn the_staat_van_baten_en_lasten_and_the_grootboek_show_each_side_positive
     )
     .await;
     staat.assert_inertia().component("Rapporten/StaatVanBatenEnLasten");
-    assert_eq!(pairs(&prop(&staat, "baten"), "cents"), owned(&[("8000", 50_000)]));
+    // NOTE: owner, 2026-12-17 on #329: the accounts group under their level-2 RGS code with our own
+    // heading; 8000 is WOvb, 4010 and 4300 are WBed.
+    let baten = prop(&staat, "baten");
     assert_eq!(
-        pairs(&prop(&staat, "lasten"), "cents"),
+        (baten.as_array().map(Vec::len), &baten[0]["heading"]),
+        (Some(1), &json!("Overige baten"))
+    );
+    assert_eq!(pairs(&baten[0]["lines"], "cents"), owned(&[("8000", 50_000)]));
+    let lasten = prop(&staat, "lasten");
+    assert_eq!(
+        (lasten.as_array().map(Vec::len), &lasten[0]["heading"]),
+        (Some(1), &json!("Bedrijfskosten"))
+    );
+    assert_eq!(
+        pairs(&lasten[0]["lines"], "cents"),
         owned(&[("4010", 15_000), ("4300", 6_000)])
     );
     assert_eq!(
@@ -800,6 +814,38 @@ async fn the_kostenplaatsen_report_shows_the_named_ranges_as_headings(app: Appli
     assert_eq!(groups(&named), [json!("100"), json!("200 Commissies")]);
     let csv = get(&app, &format!("{path}&formaat=csv"), a, &pen).await.text();
     assert!(csv.contains("\n200 Commissies,,,\n210 Borrel,"), "{csv}");
+
+    Ok(())
+}
+
+// NOTE: owner, 2026-12-17 on #329: every level-2 W code of the RGS versions the database holds has
+// a heading of our own, so no account of the Staat lands under a bare code.
+#[laravel::test]
+async fn every_rgs_category_of_the_staat_has_a_heading(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+    let codes = a
+        .scope(async || {
+            db::query!("SELECT code FROM rgs_codes WHERE level = 2 AND code LIKE 'W%' ORDER BY code")
+                .select_as::<String>()
+                .await
+        })
+        .await?;
+    assert!(!codes.is_empty());
+    let missing: Vec<&String> = codes.iter().filter(|code| report::category(code).is_none()).collect();
+    assert!(missing.is_empty(), "no heading for {missing:?}");
+    let accounts = a
+        .scope(async || {
+            db::query!("SELECT rgs_code FROM accounts WHERE rgs_code LIKE 'W%'")
+                .select_as::<String>()
+                .await
+        })
+        .await?;
+    assert!(accounts.iter().all(|code| report::category(code).is_some()));
+    assert_eq!(
+        report::CATEGORIES.len(),
+        codes.len(),
+        "a heading for a code RGS does not have"
+    );
 
     Ok(())
 }

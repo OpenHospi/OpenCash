@@ -485,3 +485,63 @@ pub async fn latest_entries(boekjaar: &Boekjaar, count: i64) -> laravel::Result<
     .select_as::<EntrySummary>()
     .await
 }
+
+/// The categories the staat van baten en lasten groups its accounts under: a level-2 RGS W code
+/// (the first four characters of an account's code) with OpenCash's own Dutch and English
+/// heading, in the order of the RGS workbook.
+// NOTE: the codes are those of level 2 in RGS 3.9; the headings are our own words, so no RGS text
+// is redistributed (owner, 2026-12-17 on #329). tests/it/reports.rs checks every code has one.
+pub const CATEGORIES: [(&str, &str, &str); 30] = [
+    ("WOmz", "Opbrengsten", "Revenue"),
+    ("WBat", "Baten uit zorg", "Care income"),
+    ("WRev", "Resultaat vastgoedexploitatie", "Result of property operations"),
+    (
+        "WRvi",
+        "Verkoop vastgoed in ontwikkeling",
+        "Sale of property in development",
+    ),
+    ("WRgr", "Verkoop vastgoed", "Sale of property"),
+    ("WRgn", "Opbrengst nieuwbouw", "New-build proceeds"),
+    ("WWvv", "Waardeverandering vastgoed", "Change in property value"),
+    ("WNoa", "Overige activiteiten", "Other activities"),
+    ("WOok", "Sectorheffingen", "Sector levies"),
+    ("WKol", "Leefbaarheid", "Liveability"),
+    ("WVkf", "Verkoopkosten", "Selling costs"),
+    ("WAkf", "Beheerskosten", "Administrative costs"),
+    ("WWiv", "Voorraadmutatie", "Change in stock"),
+    ("WKpr", "Kostprijs van de omzet", "Cost of sales"),
+    ("WOvb", "Overige baten", "Other income"),
+    ("WPer", "Personeelskosten", "Staff costs"),
+    ("WAfs", "Afschrijvingen", "Depreciation"),
+    (
+        "WWvi",
+        "Waardeverandering vaste activa",
+        "Change in value of fixed assets",
+    ),
+    ("WBwv", "Overige waardeveranderingen", "Other changes in value"),
+    ("WBed", "Bedrijfskosten", "Operating costs"),
+    (
+        "WOvt",
+        "Opbrengst financiële vaste activa",
+        "Income from financial fixed assets",
+    ),
+    ("WVhe", "Vrijgevallen herwaardering", "Released revaluation"),
+    (
+        "WWfa",
+        "Waardeverandering financiële activa",
+        "Change in value of financial assets",
+    ),
+    ("WFbe", "Financiële baten en lasten", "Financial income and expenses"),
+    ("WBel", "Belastingen", "Taxes"),
+    ("WRed", "Resultaat deelnemingen", "Result of participations"),
+    ("WLbe", "Ledenbetalingen", "Member payments"),
+    ("WAad", "Minderheidsbelang", "Minority interest"),
+    ("WNer", "Nettoresultaat", "Net result"),
+    ("WMfo", "Oudedagsreserve", "Old-age reserve"),
+];
+
+/// Returns the place of the category of a W code in [`CATEGORIES`], or none for a code outside it.
+pub fn category(rgs_code: &str) -> Option<usize> {
+    let level2 = rgs_code.get(..4)?;
+    CATEGORIES.iter().position(|(code, ..)| *code == level2)
+}
