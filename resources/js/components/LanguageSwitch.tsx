@@ -18,7 +18,7 @@ import { isLocale, locales, useMessages, validationMessage } from '@/lang';
  * Stores the chosen language in the session. The new page's server head is applied with a client
  * visit, because Inertia takes a new head only on a visit to another URL (#392).
  */
-function choose(locale: string) {
+export function chooseLanguage(locale: string) {
     if (!isLocale(locale)) {
         return;
     }
@@ -37,7 +37,7 @@ export function LanguageRadioGroup() {
     const { locale } = usePage().props;
 
     return (
-        <DropdownMenuRadioGroup value={locale} onValueChange={(value: string) => choose(value)}>
+        <DropdownMenuRadioGroup value={locale} onValueChange={(value: string) => chooseLanguage(value)}>
             {locales.map(({ code, name }) => (
                 <DropdownMenuRadioItem key={code} value={code} lang={code} closeOnClick>
                     {name}

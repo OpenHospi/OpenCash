@@ -14,12 +14,13 @@ import {
 } from 'lucide-react';
 
 // The screenshots of the manual (docs.opencash.nl), taken by the browser journeys of the synthetic
-// proefvereniging in light mode at 1440 by 900 pixels.
+// proefvereniging in light mode.
 import begroting from '../../../../docs-site/public/screenshots/begroting.png';
 import begrotingRapport from '../../../../docs-site/public/screenshots/begroting-rapport.png';
 import documenten from '../../../../docs-site/public/screenshots/documenten.png';
 import gebruikers from '../../../../docs-site/public/screenshots/gebruikers-en-rollen-uitgenodigd.png';
 import nieuweBoeking from '../../../../docs-site/public/screenshots/nieuwe-boeking-btw.png';
+import teVerwerken from '../../../../docs-site/public/screenshots/te-verwerken.png';
 import { IconTile, PageTitle, SiteLayout, Soon, type Publisher } from '@/components/site';
 import { useMessages } from '@/lang';
 
@@ -27,20 +28,21 @@ import { useMessages } from '@/lang';
 export default function Features({ publisher }: { publisher: Publisher }) {
     const t = useMessages().site;
     const page = t.featuresPage;
-    const groups: { key: keyof typeof page.groups; icon: LucideIcon; image: string | null; height: number }[] = [
-        { key: 'boeken', icon: BookOpenIcon, image: nieuweBoeking, height: 1044 },
-        { key: 'kostenplaatsen', icon: LayersIcon, image: begroting, height: 900 },
-        { key: 'rapporten', icon: ChartColumnIcon, image: begrotingRapport, height: 900 },
-        { key: 'rollen', icon: UsersIcon, image: gebruikers, height: 900 },
-        { key: 'documenten', icon: FileTextIcon, image: documenten, height: 900 },
-        { key: 'bank', icon: LandmarkIcon, image: null, height: 0 },
-    ];
+    const groups: { key: keyof typeof page.groups; icon: LucideIcon; image: string; width: number; height: number }[] =
+        [
+            { key: 'boeken', icon: BookOpenIcon, image: nieuweBoeking, width: 1440, height: 1044 },
+            { key: 'kostenplaatsen', icon: LayersIcon, image: begroting, width: 1440, height: 900 },
+            { key: 'rapporten', icon: ChartColumnIcon, image: begrotingRapport, width: 1440, height: 900 },
+            { key: 'rollen', icon: UsersIcon, image: gebruikers, width: 1440, height: 900 },
+            { key: 'documenten', icon: FileTextIcon, image: documenten, width: 1440, height: 900 },
+            { key: 'bank', icon: LandmarkIcon, image: teVerwerken, width: 1280, height: 720 },
+        ];
 
     return (
         <SiteLayout publisher={publisher}>
             <PageTitle title={t.pages.features} lead={page.lead} />
             <div className="mx-auto flex max-w-6xl flex-col gap-20 px-6 py-16 lg:gap-28 lg:py-24">
-                {groups.map(({ key, icon, image, height }) => {
+                {groups.map(({ key, icon, image, width, height }) => {
                     const group = page.groups[key];
                     return (
                         <section
@@ -55,7 +57,6 @@ export default function Features({ publisher }: { publisher: Publisher }) {
                                     className="flex flex-wrap items-center gap-3 text-3xl font-extrabold tracking-tight"
                                 >
                                     {group.title}
-                                    {image === null && <Soon />}
                                 </h2>
                                 <p className="text-lg text-muted-foreground">{group.body}</p>
                                 <ul className="flex flex-col gap-2.5">
@@ -70,16 +71,14 @@ export default function Features({ publisher }: { publisher: Publisher }) {
                                     ))}
                                 </ul>
                             </div>
-                            {image && (
-                                <img
-                                    src={image}
-                                    alt={group.image}
-                                    width={1440}
-                                    height={height}
-                                    loading="lazy"
-                                    className="h-auto w-full rounded-xl border shadow-sm"
-                                />
-                            )}
+                            <img
+                                src={image}
+                                alt={group.image}
+                                width={width}
+                                height={height}
+                                loading="lazy"
+                                className="h-auto w-full rounded-xl border shadow-sm"
+                            />
                         </section>
                     );
                 })}

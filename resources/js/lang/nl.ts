@@ -133,9 +133,13 @@ const nl = {
                 },
                 bank: {
                     title: 'Bank',
-                    body: 'Bankafschriften uploaden en de regels verwerken.',
-                    points: ['camt.053 van elke bank, MT940 van bunq'],
-                    image: '',
+                    body: 'Bankafschriften uploaden en elke regel boeken vanuit Te verwerken.',
+                    points: [
+                        'camt.053 van je bank; elke regel komt één keer binnen',
+                        'Een voorstel op basis van de vorige regel van dezelfde tegenpartij',
+                        'Saldo bank naast saldo grootboek',
+                    ],
+                    image: 'De pagina Te verwerken met twee open regels',
                 },
             },
             planned: {
@@ -146,6 +150,7 @@ const nl = {
                     'Inloggen via het inlogsysteem van je vereniging',
                     'Koppeling met Congressus',
                     'Betalingen via Mollie',
+                    'Bankafschriften in MT940 van bunq',
                     'Vereniging aanmelden',
                 ],
             },
@@ -1220,7 +1225,6 @@ const nl = {
         newCodesTitle: 'Nieuwe herstelcodes maken?',
         newCodesLine: 'Je oude codes werken daarna niet meer.',
         language: 'Taal',
-        languages: { nl: 'Nederlands', en: 'English' },
         theme: 'Thema',
         themes: { system: 'Systeem', light: 'Licht', dark: 'Donker' },
         endAllLine: 'Log uit op elk apparaat, ook hier.',

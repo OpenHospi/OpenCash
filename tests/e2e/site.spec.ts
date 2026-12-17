@@ -85,13 +85,17 @@ test('the menu marks the current page and the footer names the stichting', async
 
 test('planned work is marked as coming, never as built', async ({ page }) => {
     await page.goto('/functies');
-    await expect(page.getByRole('heading', { level: 2, name: /^Bank/ })).toContainText('Binnenkort');
+    await expect(page.getByRole('heading', { level: 2, name: 'Bank' })).not.toContainText('Binnenkort');
     const planned = page.getByRole('region', { name: 'Wat er nog komt' }).getByRole('listitem');
-    await expect(planned).toHaveCount(6);
+    await expect(planned).toHaveCount(7);
     for (const item of await planned.all()) {
         await expect(item).toContainText('Binnenkort');
     }
-    for (const name of ['Een nieuwe boeking Geld uit met btw', 'De pagina Documenten']) {
+    for (const name of [
+        'Een nieuwe boeking Geld uit met btw',
+        'De pagina Documenten',
+        'De pagina Te verwerken met twee open regels',
+    ]) {
         await expect(page.getByRole('img', { name })).toBeVisible();
     }
 });

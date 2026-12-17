@@ -132,9 +132,13 @@ const en: Messages = {
                 },
                 bank: {
                     title: 'Bank',
-                    body: 'Upload bank statements and process their lines.',
-                    points: ['camt.053 from every bank, MT940 from bunq'],
-                    image: '',
+                    body: 'Upload bank statements and book each line from Te verwerken.',
+                    points: [
+                        'camt.053 from your bank; every line comes in once',
+                        'A proposal from the last line of the same counterparty',
+                        'Bank balance next to the ledger balance',
+                    ],
+                    image: 'The Te verwerken page with two open lines',
                 },
             },
             planned: {
@@ -145,6 +149,7 @@ const en: Messages = {
                     "Sign-in through your association's own sign-in system",
                     'Link with Congressus',
                     'Payments through Mollie',
+                    'Bank statements in MT940 from bunq',
                     'Sign up your association',
                 ],
             },
@@ -1235,7 +1240,6 @@ const en: Messages = {
         newCodesTitle: 'Create new recovery codes?',
         newCodesLine: 'Your old codes stop working.',
         language: 'Language',
-        languages: { nl: 'Nederlands', en: 'English' },
         theme: 'Theme',
         themes: { system: 'System', light: 'Light', dark: 'Dark' },
         endAllLine: 'Sign out on every device, this one included.',

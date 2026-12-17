@@ -55,3 +55,15 @@ test('a refused language shows the server message in the page language', async (
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
     await expectNoAxeViolations(page);
 });
+
+test('Mijn account › Weergave chooses the language from the same list', async ({ page }) => {
+    await page.goto('/_fixtures/account/weergave');
+    const group = page.getByRole('radiogroup', { name: 'Taal' });
+    await expect(group.getByRole('radio', { name: 'Nederlands' })).toBeChecked();
+    await group.getByRole('radio', { name: 'English' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(
+        page.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: 'English' }),
+    ).toBeChecked();
+    await expectNoAxeViolations(page);
+});
