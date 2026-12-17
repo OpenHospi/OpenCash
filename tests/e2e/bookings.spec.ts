@@ -177,7 +177,8 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await page.locator('[data-today]').getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
     await page.getByRole('button', { name: 'Status vastleggen' }).click();
-    await expect(page.getByRole('cell', { name: 'Btw-plichtig' })).toBeVisible();
+    // Exact: before the save, the history's "Niet btw-plichtig" also holds the words.
+    await expect(page.getByRole('cell', { name: 'Btw-plichtig', exact: true })).toBeVisible();
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
     await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
