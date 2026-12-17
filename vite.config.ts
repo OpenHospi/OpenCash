@@ -67,6 +67,8 @@ export default defineConfig({
             '.agents/**',
             '.idea/**',
             '.github/**',
+            // The server's cloud-init must stay under Hetzner's 32 KiB of user data.
+            'deploy/**',
             '.mcp.json',
             'public/**',
             'storage/**',

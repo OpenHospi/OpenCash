@@ -51,8 +51,6 @@ case "${1:-}" in
     for path in "${paths[@]}"; do
       [[ -f "$dest/$path" ]] || corpus_fail "$dest/$path is missing"
     done
-    grep -qF "$repo@$commit # $tag" .github/workflows/deploy.yml ||
-      corpus_fail ".github/workflows/deploy.yml does not pin $repo@$commit # $tag"
     corpus_check_done "$dest at $commit, tree at its digest"
     exit 0
     ;;

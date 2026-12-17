@@ -572,8 +572,9 @@ write_files:
       ln -sf /etc/opencash/nginx/https.conf /etc/nginx/opencash-https/opencash.conf
       nginx -t
       systemctl reload nginx
-      if ! openssl s_client -connect "$domain:443" -servername "$domain" -tls1_3 \
-        -groups X25519MLKEM768 </dev/null 2>/dev/null | grep -q 'group: X25519MLKEM768'; then
+      handshake="$(openssl s_client -connect "$domain:443" -servername "$domain" -tls1_3 \
+        -groups X25519MLKEM768 </dev/null 2>/dev/null || true)"
+      if [[ $handshake != *"group: X25519MLKEM768"* ]]; then
         echo "opencash-enable-https: $domain did not negotiate X25519MLKEM768" >&2
         exit 1
       fi
