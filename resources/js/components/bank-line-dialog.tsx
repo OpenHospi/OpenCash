@@ -6,14 +6,18 @@ import { TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
+import { AmountInput } from '@/components/AmountInput';
+import { SimpleSelect } from '@/components/booking-lines';
 import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
 import type { RowDialog } from '@/components/row-actions';
 import { SubkostenplaatsSelect, type Subkostenplaatsen } from '@/components/subkostenplaats-select';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { btwIn } from '@/money';
 
 /** A bank line that waits in Te verwerken, as the server describes it. */
 export interface BankLine {
@@ -27,7 +31,11 @@ export interface BankLine {
     cents: number;
     /** The booking of the last line from the same counterparty. */
     proposal: { account: number; kostenplaats: number | null; subkostenplaats: number | null } | null;
+    /** The percent of each btw tariff on the line's date, or null while the vereniging is not btw-plichtig then. */
+    tarieven: { hoog: number | null; laag: number | null } | null;
 }
+
+type BtwCode = 'geen' | 'hoog' | 'laag';
 
 /** An account a bank line may book against; `parked` marks Nog te verwerken. */
 export type LedgerAccount = Account & { parked: boolean };
@@ -107,6 +115,7 @@ function Form({
         kostenplaats: proposal?.kostenplaats ? String(proposal.kostenplaats) : '',
         subkostenplaats: proposal?.subkostenplaats ? String(proposal.subkostenplaats) : '',
         description: [line.counterparty, line.description].filter(Boolean).join(' ').slice(0, 500),
+        reason: '',
     });
     const chosen = ledgerAccounts.find((account) => String(account.value) === form.data.account);
     const errors: Partial<Record<string, string>> = form.errors;
@@ -115,6 +124,24 @@ function Form({
         return key && validationMessage(t, key);
     };
     const result = chosen?.kind === 'baten' || chosen?.kind === 'lasten';
+    const n = t.newBooking;
+    const [btw, setBtw] = useState<{ code: BtwCode; cents: number | null; typed: boolean; version: number }>({
+        code: 'geen',
+        cents: null,
+        typed: false,
+        version: 0,
+    });
+    const tarieven = line.tarieven;
+    // Geld uit splits a cost, Geld in an income, as the booking form does.
+    const taxable = tarieven !== null && chosen?.kind === (line.cents < 0 ? 'lasten' : 'baten');
+    const btwItems = (['geen', 'hoog', 'laag'] as const)
+        .filter((code) => code === 'geen' || tarieven?.[code] != null)
+        .map((code) => ({ value: code, label: n.btwCodes[code] }));
+    const percent = taxable && btw.code !== 'geen' ? (tarieven?.[btw.code] ?? null) : null;
+    const proposed = percent === null ? null : btwIn(Math.abs(line.cents), percent);
+    // NOTE: no specification governs this: our own design. The warning only guides the form; the
+    // server compares the typed amount with its own and asks for the reason again.
+    const differs = btw.typed && btw.cents !== null && proposed !== null && Math.abs(btw.cents - proposed) > 1;
 
     return (
         <FormDialog
@@ -128,6 +155,9 @@ function Form({
                     kostenplaats: data.kostenplaats || null,
                     subkostenplaats: data.subkostenplaats || null,
                     document: document ?? null,
+                    btw: percent === null ? null : btw.code,
+                    btw_cents: percent !== null && btw.typed ? btw.cents : null,
+                    reason: differs ? data.reason : null,
                 }));
                 form.post(`/te-verwerken/${line.id}/boeking`, {
                     preserveScroll: true,
@@ -176,6 +206,58 @@ function Form({
                         />
                     )}
                 </>
+            )}
+            {taxable && (
+                <div className="grid grid-cols-2 gap-3">
+                    <SimpleSelect
+                        id={`btw-${line.id}`}
+                        label={n.btw}
+                        items={btwItems}
+                        defaultValue={btw.code}
+                        error={error('btw')}
+                        onValue={(code) =>
+                            setBtw((current) => ({
+                                code: code as BtwCode,
+                                cents: null,
+                                typed: false,
+                                version: current.version + 1,
+                            }))
+                        }
+                    />
+                    {proposed !== null && (
+                        <AmountInput
+                            key={btw.version}
+                            label={n.btwAmount}
+                            defaultCents={proposed}
+                            required={false}
+                            error={error('btw_cents')}
+                            onCents={(cents) => setBtw((current) => ({ ...current, cents, typed: true }))}
+                        />
+                    )}
+                </div>
+            )}
+            {differs && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertTitle>{n.btwDiffers}</AlertTitle>
+                    <AlertDescription className="tabular-nums">
+                        {format.money(Math.abs((btw.cents ?? 0) - (proposed ?? 0)))}
+                    </AlertDescription>
+                </Alert>
+            )}
+            {(differs || errors.reason !== undefined) && (
+                <Field data-invalid={error('reason') ? true : undefined}>
+                    <FieldLabel htmlFor={`reason-${line.id}`}>{n.btwReason}</FieldLabel>
+                    <Textarea
+                        id={`reason-${line.id}`}
+                        value={form.data.reason}
+                        maxLength={500}
+                        required
+                        aria-invalid={error('reason') ? true : undefined}
+                        onChange={(event) => form.setData('reason', event.currentTarget.value)}
+                    />
+                    <FieldError>{error('reason')}</FieldError>
+                </Field>
             )}
             <Field data-invalid={error('description') ? true : undefined}>
                 <FieldLabel htmlFor={`description-${line.id}`}>{t.common.description}</FieldLabel>

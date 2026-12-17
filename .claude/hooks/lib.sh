@@ -190,7 +190,16 @@ simple_commands() {
         heredocs=() readers=()
       fi
       ;;
-    '>') flush_word ;;
+    '>')
+      # The file descriptors of a redirection (2>&1) are no words; its target
+      # file stays one, so a guard still sees the file written.
+      if [[ "$word" =~ ^[0-9]+$ ]]; then word="" inword=0; else flush_word; fi
+      while [[ "${s:i:1}" == [\>\|] ]]; do i=$((i + 1)); done
+      if [[ "${s:i:1}" == '&' ]]; then
+        i=$((i + 1))
+        while [[ "${s:i:1}" == [0-9-] ]]; do i=$((i + 1)); done
+      fi
+      ;;
     *)
       word+="$c"
       inword=1

@@ -18,6 +18,12 @@ impl inertia::Middleware for HandleInertiaRequests {
         })
     }
 
+    // NOTE: ASVS 5.0 14.3.1: the back button shows no page of a session that ended, because every
+    // sign-out clears the history key (laravel-rust 0.4 inertia.md, "History encryption").
+    fn configure(&self, config: inertia::Config) -> inertia::Config {
+        config.encrypt_history(true)
+    }
+
     fn error_page(&self) -> Option<&str> {
         Some("Error")
     }

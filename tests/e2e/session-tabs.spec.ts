@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, screenshot } from './session';
+import { authenticator, invite, screenshot, seedCast } from './session';
 
 /** Enrols a new vereniging's penningmeester in `page` and returns the passkey. */
 async function enrol(page: Page, testInfo: Parameters<typeof invite>[0]) {
@@ -74,4 +74,59 @@ test('a tab notices on focus that its session ended without telling it', async (
     await expect(page).toHaveURL(/\/sign-in$/);
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'sessie-beeindigd-bij-focus');
+});
+
+test('after "Uitloggen" the back button shows no page of the session', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await enrol(page, testInfo);
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Gebruikers en rollen' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Sam Proef sam@example\.test/ }).click();
+    await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+    await expect(page.getByText('Gebruikers en rollen')).toHaveCount(0);
+    await expect(page.getByText('Sam Proef')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+});
+
+test("a revoked role sends its holder's open tab to the sign-in page", async ({ page, browser }, testInfo) => {
+    test.setTimeout(180_000);
+    const { invitations } = seedCast();
+    const link = (role: string) => invitations.find((invitation) => invitation.role === role)?.link ?? '';
+
+    /** Enrols the seeded user of `role` in `tab` through the invitation. */
+    const enrolAs = async (tab: Page, role: string) => {
+        const key = await authenticator(tab, { transport: 'internal' });
+        await tab.goto(link(role));
+        await tab.getByRole('button', { name: 'Passkey aanmaken' }).click();
+        await tab.getByRole('button', { name: 'Downloaden' }).click();
+        await tab.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+        await expect(tab.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+        await key.verifies(false);
+    };
+
+    await enrolAs(page, 'penningmeester');
+    // Bo signs in to the bestuur in a browser of her own and keeps the overview open.
+    const bo = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
+    await enrolAs(bo, 'bestuur');
+
+    await page.goto('/settings/users');
+    const row = page.getByRole('row', { name: /Bo Bestuur/ });
+    await row.getByRole('button', { name: 'Acties voor Bo Bestuur' }).click();
+    await page.getByRole('menuitem', { name: 'Rol intrekken' }).click();
+    await page.getByRole('button', { name: 'Rol intrekken' }).click();
+    await expect(row.getByText('Declaratie-indiener').filter({ visible: true })).toBeVisible();
+
+    // Her tab learns it on the next focus, without a click.
+    await bo.bringToFront();
+    await bo.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(bo.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+    await expect(bo).toHaveURL(/\/sign-in$/);
+    await expect(bo.getByText('Studievereniging Proef')).toHaveCount(0);
+    await expectNoAxeViolations(bo);
+    await screenshot(bo, testInfo, 'rol-ingetrokken-andere-browser');
 });

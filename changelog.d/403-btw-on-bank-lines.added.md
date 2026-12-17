@@ -1,0 +1,1 @@
+- Te verwerken books the btw of a bank line: a btw-plichtige vereniging picks the tariff, or types the btw amount from the invoice, when it books a bank line on a cost or income account, as Geld uit and Geld in do.

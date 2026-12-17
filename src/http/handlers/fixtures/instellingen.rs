@@ -83,8 +83,8 @@ pub async fn vereniging(
         ] }),
         "btw" => json!({ "liable": true, "period": "kwartaal" }),
         "rekeningen" => json!({ "accounts": [
-            { "name": "Bank", "iban": "NL91 ABNA 0417 1643 00", "ledger": "1100", "kostenplaats": null, "statement": "2026-09-30" },
-            { "name": "Bank Almanakcommissie", "iban": "NL20 INGB 0001 2345 67", "ledger": "1101", "kostenplaats": "Almanakcommissie", "statement": "2026-09-30" },
+            { "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "ledger": "1100", "kostenplaats": null, "statement": "2026-09-30" },
+            { "name": "Bank Almanakcommissie", "iban": "NL61 TEST 0001 2345 67", "ledger": "1101", "kostenplaats": "Almanakcommissie", "statement": "2026-09-30" },
             { "name": "Kas", "iban": null, "ledger": "1000", "kostenplaats": null, "statement": null },
         ] }),
         "inloggen" => json!({

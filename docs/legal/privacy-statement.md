@@ -95,7 +95,7 @@ No law obliges you. Without a name and e-mail address we cannot create an accoun
 - You may access your data (GDPR art. 15) and have it corrected (art. 16).
 - You may ask us to erase it (art. 17) or to restrict its use (art. 18).
 - **You may object** to the use of your data, on grounds relating to your situation (art. 21(1)). We then stop, unless we have compelling grounds that prevail, such as an ongoing investigation of misuse.
-- The right to take your data to another service (art. 20) does not apply here, because we do not use your data on the basis of consent or a contract with you (art. 20(1)(a)).
+- The right to take your data to another service (art. 20) does not apply here, because we do not use your data on the basis of consent or a contract with you (art. 20(1)(a)). What a vereniging can export from OpenCash is on <https://opencash.nl/juridisch/export>.
 
 Send your request to <privacy@opencash.nl>. We answer within one month (art. 12(3)). We may ask who you are, so that we do not give your data to someone else.
 
