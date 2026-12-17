@@ -1,1 +1,1 @@
-Cookies and sessions are always encrypted with AES-256-GCM, and the app refuses to start when `APP_CIPHER` names another cipher. Existing sessions made under AES-256-CBC end once, so everyone signs in again.
+- Cookies and sessions are always encrypted with AES-256-GCM, and the app refuses to start when `APP_CIPHER` names another cipher. Existing sessions made under AES-256-CBC end once, so everyone signs in again.
