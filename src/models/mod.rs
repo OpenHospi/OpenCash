@@ -16,6 +16,7 @@ mod fiscal_status;
 mod invitation;
 mod journal_entry;
 mod kostenplaats;
+mod leaving;
 mod passkey;
 pub mod report;
 mod role;
@@ -44,6 +45,7 @@ pub use invitation::{
 };
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
+pub use leaving::{LIQUIDATION_DAYS, LeaveError, LeavePolicy, READ_ONLY_DAYS, TENANT_TABLES};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{Check, Passkey, PasskeyError, Recovered, Recovery, RecoveryCodeMail, backed_up};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};

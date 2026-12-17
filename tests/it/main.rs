@@ -28,6 +28,7 @@ mod journal;
 mod key_rotation;
 mod kostenplaatsen;
 mod language;
+mod leaving;
 mod log;
 mod mail;
 mod mailables;
