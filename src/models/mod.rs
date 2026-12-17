@@ -28,7 +28,7 @@ pub use bank::{
     BankAccount, BankAccountId, BankError, BankLine, BankLineId, BankStatement, Imported, LineDetails, Processing,
     Proposal, Registration,
 };
-pub use begroting::{Begroting, BegrotingId, BudgetLine};
+pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
     Length, ReopenedMail, ReopenedNotice, Reopening, ReopeningId, today,

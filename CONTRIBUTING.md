@@ -43,12 +43,17 @@ OpenBao. The quick start is in the [README](README.md#quick-start). The app
 connects to PostgreSQL only over TLS with the server verified
 (`sslmode=verify-full`); `scripts/dev/postgres-tls.sh` makes a development CA
 and a certificate for your local server, and its header says how to start
-PostgreSQL with them. The feature tests create a database per test, so the
-`opencash` role needs `CREATEDB` on your local server, once:
+PostgreSQL with them. The app connects as `opencash`, which owns nothing;
+`opencash_owner` runs the migrations and builds the feature tests' databases,
+so it needs `CREATEDB` on your local server, once:
 
 ```sh
-psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash CREATEDB"
+psql -U postgres -f database/roles.sql -c "ALTER ROLE opencash_owner CREATEDB"
 ```
+
+Run every migration command on the owner's connection, which `DATABASE_URL`
+with the user `opencash_owner` gives you locally:
+`laravel migrate --database migrations`.
 
 Every command, `laravel make:*` and `migrate` included, refuses to start
 without an OpenBao that has the Transit engine. Run one in dev mode, which
@@ -71,7 +76,7 @@ export APP_ENV=local SESSION_DRIVER=database
 ```
 
 Before the first release, a pull request may rewrite a migration in place;
-rebuild your local database with `laravel migrate:fresh` after you pull one.
+rebuild your local database with `laravel migrate:fresh --database migrations` after you pull one.
 
 Run the gate before you open a pull request:
 
@@ -174,6 +179,23 @@ A change a user sees adds a fragment under `changelog.d/`
 ([changelog.d/README.md](changelog.d/README.md)); a change with no such
 effect carries the `no-changelog` label. Nobody edits `CHANGELOG.md` in a
 feature pull request.
+
+## Documentation site
+
+docs.opencash.nl is built with VitePress from `docs-site/`, which has its own
+`package.json` and lockfile. The Handleiding lives in `docs-site/handleiding/`
+(Dutch) and `docs-site/en/manual/` (English); describe only what is merged on
+`main`. The Technisch pages render from their own files in the repository: the
+list in `docs-site/.vitepress/config.ts` decides which files are published,
+and `docs/specs/` never is. Screenshots come from the Playwright journeys with
+`OPENCASH_SCREENSHOTS` set, light mode at 1440 px, synthetic data only.
+
+```sh
+cd docs-site
+npm ci
+npm run dev     # http://localhost:5173
+npm run build   # what ci.yml checks and docs.yml publishes
+```
 
 ## No secrets and no real data
 

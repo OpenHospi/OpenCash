@@ -21,7 +21,7 @@ use crate::models::{AuditAction, AuditRecord, BankAccount, BankLine, Document, L
 /// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
 /// values they index (`users.email`, `bank_accounts.iban`, the line key and counterparty IBAN in
 /// `bank_lines.details`), and the files of each document in storage move too.
-pub const ENCRYPTED: [(&str, &str); 16] = [
+pub const ENCRYPTED: [(&str, &str); 18] = [
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
@@ -30,6 +30,8 @@ pub const ENCRYPTED: [(&str, &str); 16] = [
     ("kostenplaatsen", "name"),
     ("kostenplaatsgroepen", "name"),
     ("subkostenplaatsen", "name"),
+    ("accounts", "name"),
+    ("accounts", "name_en"),
     ("begrotingen", "name"),
     ("journal_entries", "description"),
     ("journal_entries", "reason"),

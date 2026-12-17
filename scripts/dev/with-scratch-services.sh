@@ -63,7 +63,7 @@ echo "include '$run/tls/tls.conf'" >>"$run/pgdata/postgresql.conf"
 pg_port="$(free_port)"
 pg_ctl -D "$run/pgdata" -o "-p $pg_port -k ''" -l "$run/postgres.log" -w start >/dev/null
 admin="host=localhost port=$pg_port user=postgres dbname=postgres sslmode=verify-full sslrootcert=$run/tls/ca.crt"
-psql "$admin" -q -v ON_ERROR_STOP=1 -f "$root/database/roles.sql" -c "ALTER ROLE opencash CREATEDB" -c "CREATE DATABASE opencash OWNER opencash"
+psql "$admin" -q -v ON_ERROR_STOP=1 -f "$root/database/roles.sql" -c "ALTER ROLE opencash_owner CREATEDB" -c "CREATE DATABASE opencash OWNER opencash_owner"
 
 bao_port="$(free_port)"
 token="$(openssl rand -hex 24)"

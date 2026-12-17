@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
-    BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, Concept, Document, JournalEntry, JournalEntryId,
-    Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging, today,
+    BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BudgetWarning, BudgetWarnings, Concept, Document,
+    JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -185,8 +185,9 @@ async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
         })
         .collect::<laravel::Result<Vec<_>>>()?;
 
-    // The lasten booked against the begrote lasten of the latest version, Onvoorzien included.
-    let budget = match Begroting::versions(boekjaar).await?.last() {
+    // The lasten booked against the begrote lasten of the current version, Onvoorzien included,
+    // and how many kostenplaatsen are near or over their budget.
+    let budget = match Begroting::current(boekjaar).await? {
         Some(version) => {
             let total = version
                 .lines()
@@ -201,7 +202,21 @@ async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
             } else {
                 0
             };
-            Some(json!({ "booked": result.lasten, "total": total, "percent": percent }))
+            let warnings = BudgetWarnings::of(boekjaar).await?;
+            let count = |wanted: BudgetWarning| {
+                warnings
+                    .lasten
+                    .keys()
+                    .filter(|&&id| warnings.of_kostenplaats(id) == Some(wanted))
+                    .count()
+            };
+            Some(json!({
+                "booked": result.lasten,
+                "total": total,
+                "percent": percent,
+                "near": count(BudgetWarning::Near),
+                "over": count(BudgetWarning::Over),
+            }))
         }
         None => None,
     };

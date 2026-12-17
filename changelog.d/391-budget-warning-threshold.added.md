@@ -1,0 +1,1 @@
+- OpenCash warns when a kostenplaats has booked the share of its begrote lasten that the penningmeester sets under Instellingen, Begroting (80% by default), and marks it over budget above 100%. The warning shows in the Kostenplaatsen report, on the kostenplaats page, on the Overzicht card and as a note under the booking form, and it never blocks a booking.

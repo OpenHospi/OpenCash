@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 
 # Automated dependency updates for three ecosystems: the Rust crates
-# (Cargo.lock), the npm packages (package-lock.json), and the GitHub Actions
+# (Cargo.lock), the npm packages (package-lock.json and
+# docs-site/package-lock.json), and the GitHub Actions
 # the workflows and the composite actions pin.
 #
 # Every entry waits out a cooldown between a release and the pull request that
@@ -68,6 +69,25 @@ updates:
       npm-minor-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  # The documentation site (docs-site/) has its own lockfile; VitePress and Vue
+  # move together.
+  - package-ecosystem: "npm"
+    directory: "/docs-site"
+    labels:
+      - "dependencies"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      docs-site:
+        patterns: ["*"]
     commit-message:
       prefix: "build"
       include: "scope"

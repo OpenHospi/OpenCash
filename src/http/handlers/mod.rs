@@ -10,6 +10,7 @@ pub mod beginbalans;
 pub mod begrotingen;
 pub mod booking_rights;
 pub mod btw_statuses;
+pub mod budget_warning;
 pub mod concepts;
 pub mod corrections;
 pub mod document_files;

@@ -8,18 +8,19 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_passkeys, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights,
-    btw_statuses, concepts, corrections, document_files, document_pages, documents, entry_documents, fiscal_status,
-    home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in,
-    passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in,
-    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in, welcome,
+    btw_statuses, budget_warning, concepts, corrections, document_files, document_pages, documents, entry_documents,
+    fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language, other_sessions,
+    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions,
+    sign_in, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
 pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
     route.put("/language", language::update);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/", welcome::show);
         route.get("/sign-in", sign_in::show);
         route.post("/sign-in", sign_in::store).middleware(throttle_sign_in);
         route.get("/sign-in/passkey", passkey_sign_in::show);
@@ -109,6 +110,7 @@ pub fn routes(route: &mut Router) {
         route.patch("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::update);
         route.delete("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::destroy);
         route.get("/settings/begroting", begrotingen::index);
+        route.put("/settings/begroting/drempel", budget_warning::update);
         route.post("/begrotingen", begrotingen::store);
         route.put("/begrotingen/{begroting}", begrotingen::update);
         route.put("/begrotingen/{begroting}/vaststelling", begrotingen::adopt);

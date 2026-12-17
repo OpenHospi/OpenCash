@@ -7,7 +7,7 @@ use laravel::db::{self, Transaction};
 // so it is never deleted and only gets its entry once; a data key replacement rewrites its
 // ciphertext and blind indexes as the rekey user only (docs/ARCHITECTURE.md 4.1).
 const RULES: &str = "
-CREATE FUNCTION bank_lines_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION bank_lines_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
         AND (NEW.id, NEW.vereniging_id, NEW.bank_account_id, NEW.bank_statement_id, NEW.line_key, NEW.booked_on,
@@ -28,7 +28,7 @@ BEGIN
 END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON bank_lines
     FOR EACH ROW EXECUTE FUNCTION bank_lines_kept();
-CREATE FUNCTION bank_lines_not_truncated() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION bank_lines_not_truncated() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION 'bank lines are kept' USING ERRCODE = 'integrity_constraint_violation';
 END $$;
@@ -36,7 +36,7 @@ CREATE TRIGGER kept_whole BEFORE TRUNCATE ON bank_lines
     FOR EACH STATEMENT EXECUTE FUNCTION bank_lines_not_truncated();
 
 -- NOTE: RGS 3.9: BLimBan holds the bank accounts, so only such an account takes a bank account.
-CREATE FUNCTION bank_account_ledger() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION bank_account_ledger() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF NOT EXISTS (SELECT FROM accounts WHERE vereniging_id = NEW.vereniging_id AND id = NEW.account_id
                      AND rgs_code LIKE 'BLimBan%') THEN

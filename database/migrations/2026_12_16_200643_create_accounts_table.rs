@@ -8,7 +8,7 @@ use laravel::db::{self, Transaction};
 // when no open boekjaar shows a balance on it (`account_holds_balance`); a merge is a transfer
 // entry.
 const RULES: &str = "
-CREATE FUNCTION account_postings_kept() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION account_postings_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
     posted boolean := EXISTS (SELECT FROM journal_lines WHERE vereniging_id = OLD.vereniging_id AND account_id = OLD.id);
 BEGIN
@@ -57,8 +57,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table
                 .small_integer("number_length")
                 .default(db::raw!("current_account_number_length()"));
-            table.text("name");
-            table.text("name_en");
+            // Both encrypted under the vereniging's key, as records `accounts/<id>/name` and
+            // `accounts/<id>/name_en`.
+            table.binary("name");
+            table.binary("name_en");
             table.text("rgs_version").default("3.9");
             table.text("rgs_code");
             table.boolean("rgs_bookable").default(true);

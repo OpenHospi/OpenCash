@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
-import { ChevronRightIcon, CircleAlertIcon } from 'lucide-react';
+import { ChevronRightIcon, CircleAlertIcon, TriangleAlertIcon } from 'lucide-react';
 import { Fragment } from 'react';
 
 import { type Subkostenplaats, SubkostenplaatsenTable } from '@/components/subkostenplaatsen-table';
@@ -29,7 +29,8 @@ interface Figures {
     saldo: number;
     /** The realised saldo less the begrote saldo of the last version shown; null without a version. */
     verschil: number | null;
-    over: boolean;
+    /** The warning on the lasten of a kostenplaats: past the threshold, or over budget above 100%. */
+    warning: 'near' | 'over' | null;
 }
 
 interface Row extends Figures {
@@ -189,7 +190,6 @@ export function BudgetReport({ data, versions, year }: { data: BudgetData; versi
 
 /** The budget, realisatie and difference cells of one row; the difference carries its sign and, when short, an icon with text for a screen reader. */
 function Cells({ figures, versions }: { figures: Figures; versions: BudgetVersion[] }) {
-    const b = useMessages().begroting;
     const { money, signed } = useFormat();
 
     return (
@@ -211,12 +211,7 @@ function Cells({ figures, versions }: { figures: Figures; versions: BudgetVersio
                     money(figures.saldo)
                 ) : (
                     <span className="inline-flex items-center justify-end gap-1">
-                        {figures.over && (
-                            <>
-                                <CircleAlertIcon className="size-4" aria-hidden />
-                                <span className="sr-only">{b.over}</span>
-                            </>
-                        )}
+                        {figures.warning && <BudgetWarningMark warning={figures.warning} />}
                         {signed(figures.verschil)}
                     </span>
                 )}
@@ -314,5 +309,29 @@ export function VersionSelect({
                 </SelectContent>
             </Select>
         </Field>
+    );
+}
+
+/**
+ * The icon of a budget warning, a triangle near the budget and a circle over it, with its text
+ * for a screen reader only, shown, or left out where the text beside it says it already.
+ */
+export function BudgetWarningMark({
+    warning,
+    text = 'sr-only',
+}: {
+    warning: 'near' | 'over';
+    text?: 'sr-only' | 'visible' | 'none';
+}) {
+    const b = useMessages().begroting;
+    const Icon = warning === 'over' ? CircleAlertIcon : TriangleAlertIcon;
+
+    return (
+        <>
+            <Icon className="size-4 shrink-0" aria-hidden />
+            {text !== 'none' && (
+                <span className={text === 'sr-only' ? 'sr-only' : undefined}>{b.warnings[warning]}</span>
+            )}
+        </>
     );
 }

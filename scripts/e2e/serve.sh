@@ -4,7 +4,7 @@
 # Serves OpenCash for the Playwright journeys (playwright.config.ts): the
 # frontend build with the Fixtures pages (`--mode e2e`), the APP_KEY and APP_URL
 # the journeys share (playwright.config.ts) or a fresh key, database sessions,
-# the migrations (a fresh schema outside CI), then the server on SERVER_PORT. DATABASE_URL names a
+# the migrations as opencash_owner (a fresh schema outside CI), then the server on SERVER_PORT. DATABASE_URL names a
 # throwaway database: in CI the job's, locally the one of
 # `scripts/dev/with-scratch-services.sh <dir> -- npm run test:e2e`.
 set -euo pipefail
@@ -19,8 +19,8 @@ export APP_KEY
 # Locally the scratch database is rebuilt, because an unreleased migration may have been edited in
 # place since the last run; CI starts from an empty database of its own.
 if [[ -n "${CI:-}" ]]; then
-  cargo run --locked --quiet -- migrate
+  cargo run --locked --quiet -- migrate --database migrations
 else
-  cargo run --locked --quiet -- migrate:fresh
+  cargo run --locked --quiet -- migrate:fresh --database migrations
 fi
 exec cargo run --locked --quiet

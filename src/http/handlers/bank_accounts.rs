@@ -34,6 +34,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     let mut accounts = Vec::with_capacity(banks.len());
     for bank in &banks {
         let account = ledger.get(&bank.account_id).or_abort(500)?;
+        let (name, name_en) = account.names().await?;
         let statement = BankStatement::query()
             .filter(BankStatement::vereniging_id.eq(vereniging) & BankStatement::bank_account_id.eq(bank.id))
             .order_by(BankStatement::closing_on.desc())
@@ -41,7 +42,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             .await?;
         accounts.push(json!({
             "id": bank.id,
-            "name": if english { &account.name_en } else { &account.name },
+            "name": if english { name_en } else { name },
             "iban": te_verwerken::grouped(&bank.decrypt_iban().await?),
             "ledger": account.number,
             "kostenplaats": account.kostenplaats_id.and_then(|id| names.get(&id)),

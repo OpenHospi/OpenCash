@@ -47,7 +47,8 @@ function productionSources(): Plugin {
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**'],
+        // docs-site/ has its own dependencies and type check (ci.yml, docs).
+        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**', 'docs-site/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     // The Playwright journeys under tests/e2e run apart, with `npm run test:e2e`.
@@ -67,6 +68,8 @@ export default defineConfig({
             '.agents/**',
             '.idea/**',
             '.github/**',
+            // The server's cloud-init must stay under Hetzner's 32 KiB of user data.
+            'deploy/**',
             '.mcp.json',
             'public/**',
             'storage/**',

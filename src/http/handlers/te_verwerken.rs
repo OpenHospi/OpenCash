@@ -34,14 +34,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         .into_iter()
         .map(|account| (account.id, account))
         .collect();
-    let name = |id: AccountId| -> laravel::Result<String> {
-        let account = ledger.get(&id).or_abort(500)?;
-        Ok(format!(
-            "{} {}",
-            account.number,
-            if english { &account.name_en } else { &account.name }
-        ))
-    };
     let waiting = BankLine::waiting(vereniging).await?;
     let mut accounts = Vec::new();
     let mut names: HashMap<BankAccountId, String> = HashMap::new();
@@ -52,7 +44,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             .order_by(BankStatement::id.desc())
             .first()
             .await?;
-        let label = name(bank.account_id)?;
+        let account = ledger.get(&bank.account_id).or_abort(500)?;
+        let (name, name_en) = account.names().await?;
+        let label = format!("{} {}", account.number, if english { name_en } else { name });
         let figures = match &statement {
             Some(statement) => {
                 let booked = bank.ledger_on(statement.closing_on).await?;

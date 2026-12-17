@@ -4,9 +4,53 @@
 import type { Messages } from './nl';
 
 const en: Messages = {
-    welcome: {
-        tagline: 'Free bookkeeping for associations.',
+    landing: {
+        home: 'OpenCash, to the home page',
+        signIn: 'Sign in',
+        signUp: 'Sign up your association',
+        soon: 'Coming soon',
         motto: 'By students, for students.',
+        lead: 'Free bookkeeping for associations with committees.',
+        features: {
+            title: 'What OpenCash does',
+            items: {
+                boekhouding: ['Double-entry bookkeeping', 'Entries in one general ledger, with the receipt attached.'],
+                kostenplaatsen: ['Cost centres', 'A cost centre per committee, with a budget per financial year.'],
+                rapporten: ['Reports', 'General ledger, trial balance, income and expenditure, and per cost centre.'],
+                btw: [
+                    'Btw overview',
+                    'The figures for your btw return. You file the return with the Belastingdienst yourself.',
+                ],
+            },
+        },
+        audience: {
+            title: 'For associations',
+            lead: 'Mainly study and student associations, in the Netherlands.',
+            yes: 'Yes',
+            no: 'No',
+            fits: ['Study associations', 'Student associations', 'Other associations, also without KvK registration'],
+            excluded: ['Stichtingen (foundations)', 'BVs and other legal forms', 'Freelancers and sole traders'],
+        },
+        privacy: {
+            title: 'Privacy and security',
+            items: {
+                encryption: ['A key of its own', 'Every association has its own key for its data.'],
+                hosting: ['In the EU', 'OpenCash runs at Hetzner, in the EU.'],
+                access: ['No one looks in', 'The OpenCash team has no access to your bookkeeping.'],
+                signIn: ['No passwords', 'You sign in with your e-mail address and a passkey.'],
+            },
+            issuer: "Sign-in through your association's own sign-in system",
+        },
+        free: {
+            title: 'Free, forever',
+            body: 'No subscription and no paid version. OpenCash runs on donations through Open Collective.',
+            donate: 'Donate',
+        },
+        openSource: {
+            title: 'Open source',
+            body: 'The code is public, under the MIT licence.',
+            github: 'View the code on GitHub',
+        },
     },
     language: {
         other: 'nl',
@@ -55,6 +99,7 @@ const en: Messages = {
         subkostenplaatsInUse: 'Booking lines use this sub cost centre. Make it inactive instead.',
         kostenplaatsNumber: 'Choose a number from 100 to 999.',
         kostenplaatsInUse: 'Booking lines use this cost centre. Make it inactive instead.',
+        budgetWarningPercent: 'Enter a percentage from 1 to 100.',
         budgetAmount: 'Enter an amount of € 0.00 or more.',
         kostenplaatsUnknown: 'This cost centre does not belong to the association.',
         begrotingVoorlopig: 'The previous version is still provisional. Change it, or adopt it first.',
@@ -135,6 +180,9 @@ const en: Messages = {
         lasten: 'Expense',
     },
     newBooking: {
+        budgetNote: 'Budget',
+        budgetNear: (kostenplaats: string) => `${kostenplaats} passes the warning threshold with this booking.`,
+        budgetOver: (kostenplaats: string) => `${kostenplaats} goes over budget with this booking.`,
         title: 'New entry',
         kinds: { uit: 'Money out', in: 'Money in', overboeking: 'Transfer', memoriaal: 'Journal' },
         memoriaalInfo:
@@ -719,13 +767,15 @@ const en: Messages = {
         booked: 'Booked',
         bookedIn: (year: string) => `Booked ${year}`,
         left: 'Left',
-        over: 'Over budget',
         used: (percent: number) => `${percent}% used`,
         baten: 'Income',
         lasten: 'Expenses',
         realisatie: 'Actual',
         verschil: 'Difference from budget',
         version: 'Version',
+        warnings: { near: 'Nearly used', over: 'Over budget' },
+        warningPercent: 'Warn from',
+        warningPercentHint: 'Of the budgeted costs per cost centre. Above 100% a cost centre is over budget.',
         compare: 'Budget beside revised budget',
         voorlopigName: (name: string) => `${name} (provisional)`,
         adopt: 'Adopt',
@@ -1093,6 +1143,10 @@ const en: Messages = {
         money: 'Bank and cash balance',
         result: 'Result for the year',
         budget: 'Costs against budget',
+        budgetWarnings: {
+            over: (n: number) => (n === 1 ? '1 cost centre over budget' : `${n} cost centres over budget`),
+            near: (n: number) => (n === 1 ? '1 cost centre nearly used' : `${n} cost centres nearly used`),
+        },
         budgetOf: (total: string) => `of ${total} budgeted`,
         todo: 'To do',
         todoKinds: {

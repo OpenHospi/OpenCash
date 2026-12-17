@@ -203,7 +203,7 @@ Dit schema is jullie opdracht aan ons.
 **Wat jullie moeten weten:**
 
 - Bedragen, datums, boekjaren, nummers van rekeningen in het rekeningschema en van kostenplaatsen, en de status van een boeking zijn niet met jullie eigen sleutel versleuteld. De database rekent ermee.
-- Ook de namen van de rekeningen in het rekeningschema en de naam van jullie vereniging zijn niet met jullie eigen sleutel versleuteld. Zet daarom geen naam van een persoon in de naam van een rekening.
+- Ook de naam van jullie vereniging is niet met jullie eigen sleutel versleuteld. De namen van rekeningen en kostenplaatsen zijn dat wel.
 - Eén persoon van het team beheert de server met de sleutels. Die persoon kan technisch bij de sleutels en dus bij jullie gegevens. De software kan dat niet verhinderen. Die persoon heeft een geheimhoudingsverklaring getekend en mag dit alleen doen als de wet ons ertoe verplicht.
 - Gaan die server en alle kopieën van de sleutel waarmee die server opstart verloren, dan is wat versleuteld is voorgoed onleesbaar. Maak daarom regelmatig een export.
 
@@ -211,7 +211,7 @@ Dit schema is jullie opdracht aan ons.
 
 | Bedrijf | Waarvoor en hoelang | Waar | Buiten Europa? |
 |---|---|---|---|
-| Hetzner Online GmbH, Industriestraße 25, 91710 Gunzenhausen, Duitsland, met Hetzner Finland Oy, Huurrekuja 10, 04360 Tuusula, Finland | servers, database, sleutels, documenten en back-ups, zolang jullie OpenCash gebruiken en tot de back-ups weg zijn | Duitsland en Finland | Nee |
+| Hetzner Online GmbH, Industriestraße 25, 91710 Gunzenhausen, Duitsland | servers, database, sleutels, documenten en back-ups, zolang jullie OpenCash gebruiken en tot de back-ups weg zijn | Duitsland (Falkenstein en Neurenberg) | Nee |
 | Google Cloud EMEA Limited, Ierland (Google Workspace) | e-mail van OpenCash: namen, e-mailadressen en de tekst van berichten. `[IN TE VULLEN: hoelang verzonden e-mail bewaard blijft]` | Google kiest zelf de plek, ook buiten Europa | Ja. Google is aangesloten bij het EU-US Data Privacy Framework, waarvoor de Europese Commissie een adequaatheidsbesluit nam (Uitvoeringsbesluit (EU) 2023/1795). Waar dat niet geldt, gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). |
 | Functional Software, Inc. (Sentry), Verenigde Staten | foutmeldingen. Er horen geen gegevens uit jullie boekhouding in te staan; wij noemen Sentry voor de zekerheid. `[IN TE VULLEN: hoelang foutmeldingen bewaard blijven]` | opslag in de EU | Mogelijk, want het is een Amerikaans bedrijf. Sentry is aangesloten bij het EU-US Data Privacy Framework (Uitvoeringsbesluit (EU) 2023/1795). Vervalt dat, dan gelden de standaardbepalingen van de Europese Commissie (Uitvoeringsbesluit (EU) 2021/914). |
 

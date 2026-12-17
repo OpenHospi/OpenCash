@@ -25,6 +25,11 @@ path = [
   "crates/opencash-bank/fuzz/Cargo.lock",
   "package-lock.json",
   "package.json",
+  "docs-site/package-lock.json",
+  "docs-site/package.json",
+  "docs-site/tsconfig.json",
+  "docs-site/public/CNAME",
+  "docs-site/public/screenshots/*.png",
   "tsconfig.json",
   ".node-version",
   ".mcp.json",
@@ -36,6 +41,7 @@ path = [
   "resources/js/lib/btw-rubrieken.ts",
   "resources/js/lib/bank-transaction-codes.ts",
   "lang/*/*.json",
+  "deploy/hetzner/backup-lifecycle.json",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
@@ -209,6 +215,12 @@ precedence = "override"
 SPDX-FileCopyrightText = "HashiCorp, Inc. and the OpenBao contributors"
 SPDX-License-Identifier = "MPL-2.0"
 
+[[annotations]]
+path = "docs/specs/hetzner-deploy-action/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Vernum Projecten B.V."
+SPDX-License-Identifier = "Apache-2.0"
+
 # The PROVENANCE.md files again, after the tree globs above that also match
 # them: the last matching table wins.
 [[annotations]]
@@ -221,6 +233,7 @@ path = [
   "docs/specs/belastingdienst/PROVENANCE.md",
   "docs/specs/wetten-overheid/PROVENANCE.md",
   "docs/specs/openbao-docs/PROVENANCE.md",
+  "docs/specs/hetzner-deploy-action/PROVENANCE.md",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "OpenHospi"

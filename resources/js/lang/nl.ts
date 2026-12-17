@@ -5,9 +5,53 @@ import type { BankTransactionFamily } from '@/lib/bank-transaction-codes';
 import { rubrieken, sections } from '@/lib/btw-rubrieken';
 
 const nl = {
-    welcome: {
-        tagline: 'Gratis boekhouding voor verenigingen.',
+    landing: {
+        home: 'OpenCash, naar de beginpagina',
+        signIn: 'Inloggen',
+        signUp: 'Vereniging aanmelden',
+        soon: 'Binnenkort',
         motto: 'Voor studenten, door studenten.',
+        lead: 'Gratis boekhouding voor verenigingen met commissies.',
+        features: {
+            title: 'Wat OpenCash doet',
+            items: {
+                boekhouding: ['Dubbel boekhouden', 'Journaalposten in één grootboek, met de bon erbij.'],
+                kostenplaatsen: ['Kostenplaatsen', 'Een kostenplaats per commissie, met een begroting per boekjaar.'],
+                rapporten: ['Rapporten', 'Grootboek, saldibalans, staat van baten en lasten en per kostenplaats.'],
+                btw: [
+                    'Btw-overzicht',
+                    'De cijfers voor je btw-aangifte. De aangifte zelf doe je bij de Belastingdienst.',
+                ],
+            },
+        },
+        audience: {
+            title: 'Voor verenigingen',
+            lead: 'Vooral studie- en studentenverenigingen, in Nederland.',
+            yes: 'Wel',
+            no: 'Niet',
+            fits: ['Studieverenigingen', 'Studentenverenigingen', 'Andere verenigingen, ook zonder KvK-inschrijving'],
+            excluded: ['Stichtingen', "Bv's en andere rechtsvormen", "Zzp'ers en eenmanszaken"],
+        },
+        privacy: {
+            title: 'Privacy en veiligheid',
+            items: {
+                encryption: ['Eigen sleutel', 'Elke vereniging heeft een eigen sleutel voor haar gegevens.'],
+                hosting: ['In de EU', 'OpenCash draait bij Hetzner, in de EU.'],
+                access: ['Niemand kijkt mee', 'Het OpenCash-team heeft geen toegang tot je boekhouding.'],
+                signIn: ['Geen wachtwoorden', 'Je logt in met je e-mailadres en een passkey.'],
+            },
+            issuer: 'Inloggen via het inlogsysteem van je vereniging',
+        },
+        free: {
+            title: 'Gratis, voor altijd',
+            body: 'Geen abonnement en geen betaalde versie. OpenCash draait op donaties via Open Collective.',
+            donate: 'Doneren',
+        },
+        openSource: {
+            title: 'Open source',
+            body: 'De code is openbaar, onder de MIT-licentie.',
+            github: 'Bekijk de code op GitHub',
+        },
     },
     language: {
         other: 'en',
@@ -56,6 +100,7 @@ const nl = {
         subkostenplaatsInUse: 'Boekingsregels gebruiken deze subkostenplaats. Zet haar op inactief.',
         kostenplaatsNumber: 'Kies een nummer van 100 tot en met 999.',
         kostenplaatsInUse: 'Boekingsregels gebruiken deze kostenplaats. Zet haar op inactief.',
+        budgetWarningPercent: 'Vul een percentage van 1 tot en met 100 in.',
         budgetAmount: 'Vul een bedrag van € 0,00 of meer in.',
         kostenplaatsUnknown: 'Deze kostenplaats hoort niet bij de vereniging.',
         begrotingVoorlopig: 'De vorige versie is nog voorlopig. Wijzig die, of stel haar eerst vast.',
@@ -136,6 +181,9 @@ const nl = {
         lasten: 'Lasten',
     },
     newBooking: {
+        budgetNote: 'Begroting',
+        budgetNear: (kostenplaats: string) => `${kostenplaats} komt met deze boeking over de waarschuwingsgrens.`,
+        budgetOver: (kostenplaats: string) => `${kostenplaats} gaat met deze boeking over budget.`,
         title: 'Nieuwe boeking',
         kinds: { uit: 'Geld uit', in: 'Geld in', overboeking: 'Overboeking', memoriaal: 'Memoriaal' },
         memoriaalInfo:
@@ -720,13 +768,15 @@ const nl = {
         booked: 'Geboekt',
         bookedIn: (year: string) => `Geboekt ${year}`,
         left: 'Over',
-        over: 'Over budget',
         used: (percent: number) => `${percent}% gebruikt`,
         baten: 'Baten',
         lasten: 'Lasten',
         realisatie: 'Realisatie',
         verschil: 'Verschil t.o.v. begroting',
         version: 'Versie',
+        warnings: { near: 'Bijna op', over: 'Over budget' },
+        warningPercent: 'Waarschuwen vanaf',
+        warningPercentHint: 'Van de begrote lasten per kostenplaats. Boven 100% is een kostenplaats over budget.',
         compare: 'Begroting naast herbegroting',
         voorlopigName: (name: string) => `${name} (voorlopig)`,
         adopt: 'Vaststellen',
@@ -1075,6 +1125,10 @@ const nl = {
         money: 'Saldo bank en kas',
         result: 'Resultaat boekjaar',
         budget: 'Lasten t.o.v. begroting',
+        budgetWarnings: {
+            over: (n: number) => (n === 1 ? '1 kostenplaats over budget' : `${n} kostenplaatsen over budget`),
+            near: (n: number) => (n === 1 ? '1 kostenplaats bijna op' : `${n} kostenplaatsen bijna op`),
+        },
         budgetOf: (total: string) => `van ${total} begroot`,
         todo: 'Te doen',
         todoKinds: {

@@ -318,20 +318,26 @@ async fn posted_entries_and_lines_never_change(app: Application) -> laravel::Res
     })
     .await?;
 
-    for statement in [
-        "UPDATE journal_entries SET booked_on = booked_on + 1",
-        "DELETE FROM journal_entries",
-        "TRUNCATE journal_entries CASCADE",
-        "UPDATE journal_lines SET amount = amount * 2",
-        "UPDATE journal_lines SET kostenplaats_id = NULL",
-        "DELETE FROM journal_lines",
-        "TRUNCATE journal_lines",
+    // The app's user may not truncate at all; the trigger refuses its owner too.
+    for (statement, refusal) in [
+        ("UPDATE journal_entries SET booked_on = booked_on + 1", "never change"),
+        ("DELETE FROM journal_entries", "never change"),
+        ("TRUNCATE journal_entries CASCADE", "permission denied"),
+        (
+            "SET LOCAL ROLE opencash_owner; TRUNCATE journal_entries CASCADE",
+            "never change",
+        ),
+        ("UPDATE journal_lines SET amount = amount * 2", "never change"),
+        ("UPDATE journal_lines SET kostenplaats_id = NULL", "never change"),
+        ("DELETE FROM journal_lines", "never change"),
+        ("TRUNCATE journal_lines", "permission denied"),
+        ("SET LOCAL ROLE opencash_owner; TRUNCATE journal_lines", "never change"),
     ] {
         let refused = a
             .scope(async || db::transaction(async |tx| tx.query(statement).unprepared().await.map(drop)).await)
             .await;
         let refused = refused.unwrap_err().to_string();
-        assert!(refused.contains("never change"), "{statement}: {refused}");
+        assert!(refused.contains(refusal), "{statement}: {refused}");
     }
     a.scope(async || {
         assert_eq!((count("journal_entries").await?, count("journal_lines").await?), (1, 2));
@@ -506,7 +512,7 @@ async fn a_result_line_always_carries_a_kostenplaats(app: Application) -> larave
             })
             .await?;
             Boekjaar::open_first(date(2026, 9, 1), Length::TwelveMonths).await?;
-            Account::create_default().await?;
+            Account::create_default(c).await?;
             JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
         })
         .await;
