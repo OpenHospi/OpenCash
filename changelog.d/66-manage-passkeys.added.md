@@ -1,1 +1,0 @@
-- Under "Mijn account" you see your passkeys and can add another one or remove one. Each change asks you to sign in with a passkey first, and you and the penningmeester get an e-mail about it.

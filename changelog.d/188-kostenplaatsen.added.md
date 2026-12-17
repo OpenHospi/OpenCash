@@ -1,1 +1,0 @@
-- Every booking line on a result account carries a kostenplaats (cost centre), and a kostenplaats can be marked "Is een commissie". The mark only groups commissies in the overview: it gives nobody a role, access or rights, and the roles stay penningmeester, bestuur and kascommissie, one per person.

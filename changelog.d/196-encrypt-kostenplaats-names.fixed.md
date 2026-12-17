@@ -1,1 +1,0 @@
-- Kostenplaats names are encrypted under the vereniging's own key, and existing names are encrypted when you migrate. The standard kostenplaats Algemeen can no longer be deleted.

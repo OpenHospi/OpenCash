@@ -1,1 +1,0 @@
-- Overzicht shows Te ontvangen, the open saldo of the debiteuren on today's date, and gives the kascommissie its own read-only view: the saldibalans beside the boekjaar before and the contributie booked.

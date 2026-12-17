@@ -1,1 +1,0 @@
-- The draft privacy statement and verwerkersovereenkomst on opencash.nl name Stichting OpenHospi's KvK number, place and contact addresses (privacy@opencash.nl, support@opencash.nl) and state how long each kind of data is kept.

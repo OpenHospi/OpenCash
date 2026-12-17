@@ -1,1 +1,0 @@
-- The penningmeester and every bestuurslid invite someone by e-mail under Gebruikers en rollen, into the bestuur, the kascommissie (with the date of the ALV), as aspirant-penningmeester or as a member who only submits declaraties, and send an open invitation again, which voids the earlier link.

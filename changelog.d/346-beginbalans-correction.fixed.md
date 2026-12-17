@@ -1,1 +1,0 @@
-- A correction of the beginbalans keeps the RGS mutatie code Beg on its reversal and its new lines, and the Grootboek opens each account with the corrected beginsaldo instead of showing the correction as a movement in the year.

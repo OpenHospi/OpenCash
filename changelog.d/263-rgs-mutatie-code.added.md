@@ -1,1 +1,0 @@
-- A line on a balans account can carry its RGS mutatie code (such as a toevoeging or onttrekking of a reserve, or an investering in inventaris), so the verloop of the reserves and the vaste activa can be read from the lines. The database refuses a code that does not belong under the account's RGS code, and a reversal keeps the code.

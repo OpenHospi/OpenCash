@@ -1,1 +1,0 @@
-- The settings pages fit a phone: the sections become a select, and Gebruikers en rollen stacks the role under the name so every row action stays in reach. The btw form starts from the current status, and a vereniging without one reads "Vanaf het begin".

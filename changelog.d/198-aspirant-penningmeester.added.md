@@ -1,1 +1,0 @@
-- A new read-only role, aspirant-penningmeester (treasurer-elect), reads the whole bookkeeping of the vereniging and changes nothing; the database refuses that it books, and it needs the same second factor as the other full-ledger roles.

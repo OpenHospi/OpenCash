@@ -1,1 +1,0 @@
-- An invited person gets the role when their first passkey accepts the invitation, the first penningmeester included; sending and resending invitations is limited to 20 per user per hour and 100 per vereniging per day (`INVITATION_LIMIT_PER_USER`, `INVITATION_LIMIT_PER_VERENIGING`), and a pending vereniging may send its one invitation again.

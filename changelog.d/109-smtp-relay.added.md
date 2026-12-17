@@ -1,1 +1,0 @@
-- OpenCash sends mail through Google Workspace's SMTP relay with `MAIL_MAILER=smtp`, over STARTTLS on IPv4 only, with `Reply-To: support@opencash.nl` on every message; set `MAIL_HOST`, `MAIL_PORT` and `MAIL_REPLY_TO_ADDRESS`, and `RESEND_API_KEY` is gone.

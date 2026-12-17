@@ -1,1 +1,0 @@
-- The e-mail that tells the bestuur a boekjaar was reopened now waits on the queue with ids and the encrypted reason only; the names and e-mail addresses are decrypted when it is sent.
