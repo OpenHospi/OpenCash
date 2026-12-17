@@ -20,6 +20,7 @@ mod database;
 mod document_bank_lines;
 mod documents;
 mod encryption;
+mod exports;
 mod fiscal_status;
 mod fixtures;
 mod invitations;

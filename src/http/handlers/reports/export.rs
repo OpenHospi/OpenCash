@@ -103,18 +103,24 @@ impl Table {
         let (extension, contents) = match format {
             Format::Csv => ("csv", self.csv()?),
             Format::Xlsx => ("xlsx", self.xlsx()?),
-            Format::Pdf => (
-                "pdf",
-                self.pdf([self.text("signatures")?, self.text("signature")?, self.text("date")?]),
-            ),
+            Format::Pdf => ("pdf", self.pdf_file()?),
         };
         let name = format!("{} {}.{extension}", self.title, self.boekjaar);
 
         Ok(Download::new(name, contents))
     }
 
+    /// Writes the table as a PDF, with the signing lines labelled in its language.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `500` when the strings lack a label.
+    pub(crate) fn pdf_file(&self) -> laravel::Result<Vec<u8>> {
+        Ok(self.pdf([self.text("signatures")?, self.text("signature")?, self.text("date")?]))
+    }
+
     /// The title line above the table: the report and its boekjaar.
-    fn heading(&self) -> String {
+    pub(crate) fn heading(&self) -> String {
         format!("{} {}", self.title, self.boekjaar)
     }
 
@@ -313,7 +319,7 @@ impl Table {
 /// Puts a quote before text that a spreadsheet would read as a formula.
 // NOTE: ASVS 5.0 1.2.10 and the OWASP CSV Injection page: a field that starts with =, +, -, @,
 // a tab, a carriage return or a null is escaped with a single quote. Amounts are numbers we write.
-fn neutralised(text: &str) -> Cow<'_, str> {
+pub(crate) fn neutralised(text: &str) -> Cow<'_, str> {
     if text.starts_with(['=', '+', '-', '@', '\t', '\r', '\0']) {
         Cow::Owned(format!("'{text}"))
     } else {
@@ -322,7 +328,7 @@ fn neutralised(text: &str) -> Cow<'_, str> {
 }
 
 /// Writes cents as decimal euros with a point: "-1234.05".
-fn decimal(cents: i64) -> String {
+pub(crate) fn decimal(cents: i64) -> String {
     let sign = if cents < 0 { "-" } else { "" };
     let cents = cents.unsigned_abs();
     format!("{sign}{}.{:02}", cents / 100, cents % 100)
