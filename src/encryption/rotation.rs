@@ -15,12 +15,13 @@ use serde_json::json;
 use super::{KeyError, Keys, StoredKeys, Wrapped, data, keys, new_data_key, transit};
 use crate::config::database::REKEY_CONNECTION;
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, Document, User, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, BankAccount, BankLine, Document, LineDetails, User, VerenigingId};
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
-/// record is `<table>/<id>/<column>`, as the models bind it. The one blind index, `users.email_index`,
-/// is rebuilt from `users.email`, and the files of each document in storage move too.
-pub const ENCRYPTED: [(&str, &str); 14] = [
+/// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
+/// values they index (`users.email`, `bank_accounts.iban`, the line key and counterparty IBAN in
+/// `bank_lines.details`), and the files of each document in storage move too.
+pub const ENCRYPTED: [(&str, &str); 16] = [
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
@@ -35,6 +36,8 @@ pub const ENCRYPTED: [(&str, &str); 14] = [
     ("concepts", "form"),
     ("documents", "name"),
     ("boekjaar_reopenings", "reason"),
+    ("bank_accounts", "iban"),
+    ("bank_lines", "details"),
 ];
 
 /// The rows one transaction re-encrypts.
@@ -137,6 +140,8 @@ impl ReplaceDataKey {
             changed += reencrypt(vereniging, table, column, attempt).await?;
         }
         changed += reindex_emails(vereniging, &keys, attempt).await?;
+        changed += reindex_bank_accounts(vereniging, &keys, attempt).await?;
+        changed += reindex_bank_lines(vereniging, &keys, attempt).await?;
         changed += reencrypt_documents(vereniging, attempt).await?;
 
         // NOTE: the old key goes only after a clean pass, at least SETTLE after the swap this run
@@ -203,6 +208,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
         "documents" => Some(AuditAction::DocumentReencrypted),
         _ => None,
     };
+    let rekey = per_row.is_some() || table == "bank_lines";
     loop {
         let batch = vereniging.scope(async || {
             let rows = db::table(table)
@@ -235,9 +241,9 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
 
             Ok((rows.last().map(|(id, _)| *id), count))
         });
-        // NOTE: the triggers that keep posted entries and linked documents let only the rekey
-        // user rewrite their ciphertext (database/roles.sql), so their batches run as that user.
-        let (last, count) = if per_row.is_some() {
+        // NOTE: the triggers that keep posted entries, linked documents and bank lines let only the
+        // rekey user rewrite their ciphertext (database/roles.sql), so their batches run as that user.
+        let (last, count) = if rekey {
             db::using_connection(REKEY_CONNECTION, batch).await?
         } else {
             batch.await?
@@ -292,6 +298,105 @@ async fn reindex_emails(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt
         changed += count;
         match last {
             Some(id) => after = id.into(),
+            None => return Ok(changed),
+        }
+    }
+}
+
+/// Rebuilds the blind index of every bank account's IBAN under the current index key, a batch per
+/// transaction, and returns how many changed.
+async fn reindex_bank_accounts(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
+    let mut after = 0_i64;
+    let mut changed = 0;
+    loop {
+        let (last, count) = vereniging
+            .scope(async || {
+                let accounts = BankAccount::query()
+                    .filter(BankAccount::vereniging_id.eq(vereniging))
+                    .filter(col("id").gt(after))
+                    .order_by(BankAccount::id)
+                    .limit(BATCH)
+                    .lock_for_update()
+                    .get()
+                    .await?;
+                let mut count = 0;
+                for account in &accounts {
+                    let record = format!("bank_accounts/{}/iban", account.id);
+                    let iban = String::from_utf8(keys.open(vereniging, &record, &account.iban)?)
+                        .map_err(|_| KeyError::Undecryptable)?;
+                    let index = BankAccount::index_of_iban(vereniging, &iban).await?;
+                    if index != account.iban_index {
+                        db::query!(
+                            "UPDATE bank_accounts SET iban_index = {index}
+                             WHERE vereniging_id = {vereniging} AND id = {account.id}"
+                        )
+                        .update()
+                        .await?;
+                        count += 1;
+                    }
+                }
+                if count > 0 {
+                    audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+                }
+
+                Ok((accounts.last().map(|account| account.id), count))
+            })
+            .await?;
+        changed += count;
+        match last {
+            Some(id) => after = id.into(),
+            None => return Ok(changed),
+        }
+    }
+}
+
+/// Rebuilds the blind indexes of every bank line, its line key and its counterparty's IBAN, from
+/// its details, as the rekey user, a batch per transaction, and returns how many changed.
+async fn reindex_bank_lines(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
+    let mut after = 0_i64;
+    let mut changed = 0;
+    loop {
+        let batch = vereniging.scope(async || {
+            let lines = db::table("bank_lines")
+                .select(["id", "details", "line_key", "counterparty_index"])
+                .filter(col("vereniging_id").eq(vereniging) & col("id").gt(after))
+                .order_by("id")
+                .limit(BATCH)
+                .lock_for_update()
+                .get::<(i64, Vec<u8>, Vec<u8>, Option<Vec<u8>>)>()
+                .await?;
+            let mut count = 0;
+            for (id, details, key, counterparty) in &lines {
+                let record = format!("bank_lines/{id}/details");
+                let details: LineDetails = serde_json::from_slice(&keys.open(vereniging, &record, details)?)
+                    .map_err(|_| KeyError::Undecryptable)?;
+                let new_key = BankLine::index_of_key(vereniging, &details.key).await?;
+                let new_counterparty = match &details.iban {
+                    Some(iban) => Some(BankLine::index_of_counterparty(vereniging, iban).await?),
+                    None => None,
+                };
+                if new_key != *key || new_counterparty != *counterparty {
+                    db::table("bank_lines")
+                        .filter(col("vereniging_id").eq(vereniging) & col("id").eq(*id))
+                        .update(
+                            Values::new()
+                                .set("line_key", new_key)
+                                .set("counterparty_index", new_counterparty),
+                        )
+                        .await?;
+                    count += 1;
+                }
+            }
+            if count > 0 {
+                audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+            }
+
+            Ok((lines.last().map(|(id, ..)| *id), count))
+        });
+        let (last, count) = db::using_connection(REKEY_CONNECTION, batch).await?;
+        changed += count;
+        match last {
+            Some(id) => after = id,
             None => return Ok(changed),
         }
     }

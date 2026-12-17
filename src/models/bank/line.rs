@@ -1,0 +1,327 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use std::collections::HashMap;
+
+use laravel::auth::Authorizable;
+use laravel::db;
+use laravel::model::{model, update};
+use laravel::time::civil::Date;
+use opencash_bank::{AccountNumber, BankTransaction};
+use opencash_money::Cents;
+use serde::{Deserialize, Serialize};
+
+use super::{BankAccount, BankAccountId, BankError};
+use crate::encryption::{self, KeyError};
+use crate::models::{
+    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, JournalEntry, JournalEntryId,
+    KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId, User, VerenigingId,
+};
+
+super::super::id! {
+    /// Identifies a bank line.
+    BankLineId
+}
+
+/// The field of the blind index on a line key.
+pub(super) const KEY_INDEX: &str = "bank_lines.line_key";
+/// The field of the blind index on a counterparty's IBAN.
+const COUNTERPARTY_INDEX: &str = "bank_lines.counterparty";
+
+/// A line of an imported statement. It waits in Te verwerken until the penningmeester books it,
+/// which gives it its entry.
+#[model(table = "bank_lines")]
+pub struct BankLine {
+    pub id: BankLineId,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub bank_account_id: BankAccountId,
+    pub bank_statement_id: i64,
+    /// The blind index of the line key.
+    pub line_key: Vec<u8>,
+    pub booked_on: Date,
+    /// Cents, credit positive: money in on the bank account.
+    pub cents: i64,
+    /// [`LineDetails`] as JSON, encrypted as record `bank_lines/<id>/details`.
+    pub details: Vec<u8>,
+    /// The blind index of the counterparty's IBAN.
+    pub counterparty_index: Option<Vec<u8>>,
+    pub journal_entry_id: Option<JournalEntryId>,
+}
+
+/// What a bank line says beyond its date and amount, kept encrypted as one record.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct LineDetails {
+    /// The line key as `LineKey::to_stored` writes it, so its blind index can be rebuilt.
+    pub key: String,
+    pub counterparty: Option<String>,
+    /// The counterparty's IBAN.
+    pub iban: Option<String>,
+    pub description: String,
+    /// The ISO 20022 family code (`BkTxCd/Domn/Fmly/Cd`), or the bank's own code without one.
+    pub code: Option<String>,
+}
+
+/// How the penningmeester books a bank line: the account against the bank, with its kostenplaats.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Processing {
+    #[validate(required.message("required"))]
+    pub account: AccountId,
+    pub kostenplaats: Option<KostenplaatsId>,
+    pub subkostenplaats: Option<SubkostenplaatsId>,
+    #[validate(required.message("required"), max_length(500).message("descriptionLength"))]
+    pub description: String,
+}
+
+/// The booking OpenCash proposes for a bank line: the way the last line from the same
+/// counterparty was booked.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Proposal {
+    pub account: AccountId,
+    pub kostenplaats: Option<KostenplaatsId>,
+    pub subkostenplaats: Option<SubkostenplaatsId>,
+}
+
+#[derive(db::FromRow)]
+struct Booked {
+    counterparty_index: Vec<u8>,
+    account_id: AccountId,
+    kostenplaats_id: Option<KostenplaatsId>,
+    subkostenplaats_id: Option<SubkostenplaatsId>,
+}
+
+impl LineDetails {
+    /// Reads the details of a transaction: the counterparty of its first payment, and the
+    /// remittance and additional texts as its description.
+    pub(super) fn of(key: String, transaction: &BankTransaction) -> Self {
+        let payment = transaction.payments.first();
+        let party =
+            payment.and_then(|payment| payment.counterparty(transaction.amount.direction, transaction.reversal));
+        let iban = party
+            .and_then(|party| party.account.as_ref())
+            .and_then(|account| match account {
+                AccountNumber::Iban(iban) => Some(iban.as_str().to_owned()),
+                AccountNumber::Other { .. } => None,
+            });
+        let mut texts: Vec<&str> = Vec::new();
+        for payment in &transaction.payments {
+            texts.extend(payment.remittance.unstructured.iter().map(String::as_str));
+            texts.extend(
+                payment
+                    .remittance
+                    .structured
+                    .iter()
+                    .map(|reference| reference.reference.as_str()),
+            );
+            texts.extend(payment.additional_info.as_deref());
+        }
+        texts.extend(transaction.additional_info.as_deref());
+        let code = match (&transaction.code.domain, &transaction.code.proprietary) {
+            (Some(domain), _) => Some(domain.family.clone()),
+            (None, Some(own)) => Some(own.code.clone()),
+            (None, None) => None,
+        };
+
+        Self {
+            key,
+            counterparty: party.and_then(|party| party.name.clone()),
+            iban,
+            description: texts.join(" "),
+            code,
+        }
+    }
+
+    pub(super) async fn seal(&self, vereniging: VerenigingId, id: BankLineId) -> laravel::Result<Vec<u8>> {
+        encryption::encrypt(vereniging, &record(id), &serde_json::to_vec(self)?).await
+    }
+}
+
+impl BankLine {
+    /// Lists the lines of `vereniging` that wait in Te verwerken, by date.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn waiting(vereniging: VerenigingId) -> laravel::Result<Vec<Self>> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.is_null())
+            .order_by(Self::booked_on)
+            .order_by(Self::id)
+            .get()
+            .await
+    }
+
+    /// Counts the lines of `vereniging` that wait in Te verwerken.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn count_waiting(vereniging: VerenigingId) -> laravel::Result<u64> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.is_null())
+            .count()
+            .await
+    }
+
+    /// Counts the lines of `vereniging` booked on or before `until` that wait in Te verwerken.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn waiting_until(vereniging: VerenigingId, until: Date) -> laravel::Result<u64> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.is_null() & Self::booked_on.le(until))
+            .count()
+            .await
+    }
+
+    /// Decrypts the details.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the details do not decrypt for this line.
+    pub async fn decrypt_details(&self) -> laravel::Result<LineDetails> {
+        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id), &self.details).await?;
+
+        serde_json::from_slice(&plaintext).map_err(|_| KeyError::Undecryptable.into())
+    }
+
+    /// Proposes a booking for each counterparty IBAN index: the account, kostenplaats and
+    /// subkostenplaats of the last booked line from it, other than the bank account's own line.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn proposals(vereniging: VerenigingId) -> laravel::Result<HashMap<Vec<u8>, Proposal>> {
+        let rows = db::query!(
+            "SELECT DISTINCT ON (b.counterparty_index) b.counterparty_index, l.account_id, l.kostenplaats_id,
+                    l.subkostenplaats_id
+               FROM bank_lines b
+               JOIN bank_accounts a ON a.vereniging_id = b.vereniging_id AND a.id = b.bank_account_id
+               JOIN journal_lines l ON l.vereniging_id = b.vereniging_id AND l.journal_entry_id = b.journal_entry_id
+                                   AND l.account_id <> a.account_id
+              WHERE b.vereniging_id = {vereniging} AND b.counterparty_index IS NOT NULL
+              ORDER BY b.counterparty_index, b.id DESC, l.id"
+        )
+        .select_as::<Booked>()
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| {
+                (
+                    row.counterparty_index,
+                    Proposal {
+                        account: row.account_id,
+                        kostenplaats: row.kostenplaats_id,
+                        subkostenplaats: row.subkostenplaats_id,
+                    },
+                )
+            })
+            .collect())
+    }
+
+    /// Books a waiting line of `actor`'s vereniging as one entry on its date: the bank's ledger
+    /// account against `form.account`, and links the line to it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` for a line of another
+    /// vereniging, [`BankError::Processed`] for a line that has its entry, and the validation
+    /// errors of the booking form on `lines.0.*` and `date`.
+    // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): an imported line is booked only when the
+    // penningmeester processes it, as a balanced memoriaal of the booking forms.
+    pub async fn process(
+        actor: &User,
+        source: &str,
+        id: BankLineId,
+        form: Processing,
+    ) -> laravel::Result<JournalEntry> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mut line = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        if line.journal_entry_id.is_some() {
+            return Err(BankError::Processed.into());
+        }
+        let bank = BankAccount::query()
+            .filter(BankAccount::vereniging_id.eq(vereniging) & BankAccount::id.eq(line.bank_account_id))
+            .first_or_fail()
+            .await?;
+        let amount = Cents::new(line.cents).map_err(PostingError::from)?.magnitude().get();
+        // Money in is a debit on the bank's ledger account.
+        let (debit, credit) = if line.cents > 0 {
+            (Some(amount), None)
+        } else {
+            (None, Some(amount))
+        };
+        let booking = Booking {
+            kind: BookingKind::Memoriaal,
+            date: line.booked_on,
+            description: form.description,
+            from: None,
+            to: None,
+            cents: None,
+            lines: vec![
+                BookingLine {
+                    account: form.account,
+                    kostenplaats: form.kostenplaats,
+                    subkostenplaats: form.subkostenplaats,
+                    cents: None,
+                    debit: credit,
+                    credit: debit,
+                    btw: None,
+                    btw_cents: None,
+                },
+                BookingLine {
+                    account: bank.account_id,
+                    kostenplaats: None,
+                    subkostenplaats: None,
+                    cents: None,
+                    debit,
+                    credit,
+                    btw: None,
+                    btw_cents: None,
+                },
+            ],
+            concept: None,
+            reason: None,
+            document: None,
+            files: None,
+        };
+        let posted = JournalEntry::post(actor, source, booking.entry(vereniging).await?).await?;
+        update!(line {
+            journal_entry_id: Some(posted.id)
+        })
+        .await?;
+        AuditRecord::write(Some(actor.id), AuditAction::BankLineProcessed, id.into(), Some(source)).await?;
+
+        Ok(posted)
+    }
+
+    /// Returns the blind index of a line key under the vereniging's current key.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`].
+    pub(crate) async fn index_of_key(vereniging: VerenigingId, key: &str) -> laravel::Result<Vec<u8>> {
+        encryption::blind_index(vereniging, KEY_INDEX, key.as_bytes()).await
+    }
+
+    /// Returns the blind index of a counterparty's IBAN under the vereniging's current key.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`].
+    pub(crate) async fn index_of_counterparty(vereniging: VerenigingId, iban: &str) -> laravel::Result<Vec<u8>> {
+        encryption::blind_index(vereniging, COUNTERPARTY_INDEX, iban.as_bytes()).await
+    }
+}
+
+fn record(id: BankLineId) -> String {
+    format!("bank_lines/{id}/details")
+}

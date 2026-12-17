@@ -82,6 +82,12 @@ pub enum AuditAction {
     DocumentUploaded,
     /// A document was linked to a posted entry; the subject is the document.
     DocumentLinked,
+    /// The penningmeester registered a bank account; the subject is the bank account.
+    BankAccountRegistered,
+    /// A bank statement was imported; the subject is the statement.
+    BankStatementImported,
+    /// A bank line was booked from Te verwerken; the subject is the line.
+    BankLineProcessed,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.

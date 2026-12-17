@@ -1,0 +1,83 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { expect, test } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+import { screenshot, signInAsPenningmeester } from './session';
+
+/** A synthetic Dutch IBAN with the non-existent bank code TEST and valid check digits. */
+function iban(number: number) {
+    const bban = `TEST${String(number).padStart(10, '0')}`;
+    const digits = `${bban}NL00`.replace(/[A-Z]/g, (letter) => parseInt(letter, 36).toString());
+    const remainder = digits.split('').reduce((rest, digit) => (rest * 10 + Number(digit)) % 97, 0);
+    return `NL${String(98 - remainder).padStart(2, '0')}${bban}`;
+}
+
+/** A synthetic camt.053.001.02 day statement of `account` with two booked lines. */
+function statement(account: string) {
+    const entry = (cents: number, reference: string, party: string, name: string, number: number, text: string) =>
+        `<Ntry><Amt Ccy="EUR">${(Math.abs(cents) / 100).toFixed(2)}</Amt><CdtDbtInd>${cents < 0 ? 'DBIT' : 'CRDT'}</CdtDbtInd>` +
+        `<Sts>BOOK</Sts><BookgDt><Dt>2026-10-01</Dt></BookgDt><ValDt><Dt>2026-10-01</Dt></ValDt>` +
+        `<AcctSvcrRef>${reference}</AcctSvcrRef><BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>` +
+        `<NtryDtls><TxDtls><RltdPties><${party}><Nm>${name}</Nm></${party}><${party}Acct><Id><IBAN>${iban(number)}</IBAN></Id></${party}Acct></RltdPties>` +
+        `<RmtInf><Ustrd>${text}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>`;
+    const balance = (code: string, cents: number, date: string) =>
+        `<Bal><Tp><CdOrPrtry><Cd>${code}</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">${(cents / 100).toFixed(2)}</Amt>` +
+        `<CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>${date}</Dt></Dt></Bal>`;
+    return (
+        `<?xml version="1.0" encoding="UTF-8"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>` +
+        `<GrpHdr><MsgId>MSG-E2E</MsgId><CreDtTm>2026-10-02T06:00:00</CreDtTm></GrpHdr>` +
+        `<Stmt><Id>STMT-E2E</Id><CreDtTm>2026-10-02T06:00:00</CreDtTm><Acct><Id><IBAN>${account}</IBAN></Id><Ccy>EUR</Ccy></Acct>` +
+        balance('OPBD', 100000, '2026-09-30') +
+        balance('CLBD', 108450, '2026-10-01') +
+        entry(12500, 'E2E-0001', 'Dbtr', 'Synthetisch Lid', 2, 'Contributie 2026') +
+        entry(-4050, 'E2E-0002', 'Cdtr', 'Synthetische Drukkerij', 3, 'Factuur 2026-017') +
+        `</Stmt></BkToCstmrStmt></Document>`
+    );
+}
+
+test('the penningmeester registers the bank account, uploads a statement and books a line', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+    const account = iban(1);
+
+    await page.goto('/settings/bankrekeningen');
+    await expect(page.getByText('Nog geen bankrekeningen.')).toBeVisible();
+    await page.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Grootboekrekening' }).fill('1100');
+    await page.getByRole('option', { name: /1100/ }).click();
+    await dialog.getByLabel('IBAN').fill(account);
+    await dialog.getByRole('checkbox', { name: /op naam van de vereniging/ }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'bankrekening-toevoegen');
+    await dialog.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    await expect(page.getByText(account.match(/.{1,4}/g)?.join(' ') ?? account)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'bankrekeningen');
+
+    await page.goto('/te-verwerken');
+    await expect(page.getByRole('heading', { level: 1, name: 'Te verwerken' })).toBeVisible();
+    await page.getByRole('button', { name: 'Afschrift uploaden' }).click();
+    await page
+        .getByLabel('Bestand')
+        .setInputFiles({ name: 'afschrift.xml', mimeType: 'application/xml', buffer: Buffer.from(statement(account)) });
+    await page.getByRole('dialog').getByRole('button', { name: 'Afschrift uploaden' }).click();
+    await expect(page.getByText('Synthetische Drukkerij')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'te-verwerken');
+
+    await page.getByRole('button', { name: /Synthetisch Lid/ }).click();
+    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    const book = page.getByRole('dialog');
+    await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('8000');
+    await page.getByRole('option', { name: /8000/ }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'te-verwerken-boeken');
+    await book.getByRole('button', { name: 'Boeken' }).click();
+    await expect(page.getByText('Synthetisch Lid')).toHaveCount(0);
+    await expect(page.getByText('1 open regel')).toBeVisible();
+});

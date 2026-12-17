@@ -1,0 +1,685 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use app::encryption::rotation::ReplaceDataKey;
+use app::models::{
+    Account, AccountId, AuditAction, AuditRecord, BankAccount, BankLine, Boekjaar, Grant, JournalEntry, JournalLine,
+    Role, User, VerenigingId,
+};
+use laravel::db;
+use laravel::http::client::Attachment;
+use laravel::queue;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use super::database::{check_now, with_own_database};
+use super::documents::session;
+use super::verenigingen::{give_role, member, vereniging};
+
+/// A synthetic Dutch IBAN with the non-existent bank code TEST and valid check digits.
+fn iban(number: u64) -> String {
+    let bban = format!("TEST{number:010}");
+    // ISO 13616: the BBAN, then the country and 00, letters as numbers (A = 10), modulo 97.
+    let digits: String = format!("{bban}NL00")
+        .chars()
+        .map(|c| c.to_digit(36).expect("alphanumeric").to_string())
+        .collect();
+    let remainder = digits.chars().fold(0_u32, |rest, digit| {
+        (rest * 10 + digit.to_digit(10).expect("digit")) % 97
+    });
+    format!("NL{:02}{bban}", 98 - remainder)
+}
+
+/// A booked line of a synthetic statement: cents (credit positive), the bank's reference, the
+/// counterparty's name and IBAN number, and the remittance text.
+#[derive(Clone, Copy)]
+struct Line<'a>(i64, &'a str, &'a str, u64, &'a str);
+
+fn euros(cents: i64) -> String {
+    format!("{}.{:02}", cents.abs() / 100, cents.abs() % 100)
+}
+
+fn side(cents: i64) -> &'static str {
+    if cents < 0 { "DBIT" } else { "CRDT" }
+}
+
+/// A synthetic camt.053.001.02 file with one statement of `account`, from `opening` cents on
+/// `opened` to the closing balance on `closed`, in `currency`.
+fn camt(account: &str, opening: i64, opened: &str, closed: &str, lines: &[Line<'_>], currency: &str) -> Vec<u8> {
+    let closing = opening + lines.iter().map(|line| line.0).sum::<i64>();
+    let balance = |code: &str, cents: i64, date: &str| {
+        format!(
+            "<Bal><Tp><CdOrPrtry><Cd>{code}</Cd></CdOrPrtry></Tp><Amt Ccy=\"EUR\">{}</Amt>\
+             <CdtDbtInd>{}</CdtDbtInd><Dt><Dt>{date}</Dt></Dt></Bal>",
+            euros(cents),
+            side(cents)
+        )
+    };
+    let entries: String = lines
+        .iter()
+        .map(|Line(cents, reference, name, number, text)| {
+            let party = if *cents < 0 { "Cdtr" } else { "Dbtr" };
+            format!(
+                "<Ntry><Amt Ccy=\"{currency}\">{}</Amt><CdtDbtInd>{}</CdtDbtInd><Sts>BOOK</Sts>\
+                 <BookgDt><Dt>{closed}</Dt></BookgDt><ValDt><Dt>{closed}</Dt></ValDt>\
+                 <AcctSvcrRef>{reference}</AcctSvcrRef>\
+                 <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>\
+                 <NtryDtls><TxDtls><RltdPties><{party}><Nm>{name}</Nm></{party}>\
+                 <{party}Acct><Id><IBAN>{}</IBAN></Id></{party}Acct></RltdPties>\
+                 <RmtInf><Ustrd>{text}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>",
+                euros(*cents),
+                side(*cents),
+                iban(*number)
+            )
+        })
+        .collect();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+         <Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:camt.053.001.02\"><BkToCstmrStmt>\
+         <GrpHdr><MsgId>MSG-{closed}</MsgId><CreDtTm>{closed}T06:00:00</CreDtTm></GrpHdr>\
+         <Stmt><Id>STMT-{closed}</Id><CreDtTm>{closed}T06:00:00</CreDtTm>\
+         <Acct><Id>{account}</Id><Ccy>EUR</Ccy></Acct>{}{}{entries}</Stmt></BkToCstmrStmt></Document>",
+        balance("OPBD", opening, opened),
+        balance("CLBD", closing, closed),
+    )
+    .into_bytes()
+}
+
+fn by_iban(account: &str) -> String {
+    format!("<IBAN>{account}</IBAN>")
+}
+
+const LINES: [Line<'static>; 2] = [
+    Line(12_500, "REF-0001", "Synthetisch Lid", 2, "Contributie 2026"),
+    Line(-4_050, "REF-0002", "Synthetische Drukkerij", 3, "Factuur 2026-017"),
+];
+
+async fn number(vereniging: VerenigingId, number: &str) -> laravel::Result<AccountId> {
+    vereniging
+        .scope(async || {
+            Ok(Account::query()
+                .filter(Account::number.eq(number))
+                .first_or_fail()
+                .await?
+                .id)
+        })
+        .await
+}
+
+async fn register(app: &Application, vereniging: VerenigingId, pen: &User, account: u64) -> TestResponse {
+    let bank = number(vereniging, "1100").await.expect("the default chart has 1100");
+    app.post("/settings/bankrekeningen")
+        .acting_as(pen)
+        .with_session(session(vereniging))
+        .json(json!({ "account": bank, "iban": iban(account), "own": true }))
+        .await
+}
+
+async fn upload(app: &Application, vereniging: VerenigingId, user: &User, file: Vec<u8>) -> TestResponse {
+    app.post("/te-verwerken")
+        .acting_as(user)
+        .with_session(session(vereniging))
+        .attach("file", Attachment::from_data(file, "afschrift.xml"))
+        .await
+}
+
+async fn lines(vereniging: VerenigingId) -> laravel::Result<Vec<BankLine>> {
+    vereniging
+        .scope(async || BankLine::query().order_by(BankLine::id).get().await)
+        .await
+}
+
+/// A vereniging with its bank account registered and one statement of two lines imported.
+async fn imported(app: &Application, name: &str, account: u64) -> laravel::Result<(VerenigingId, User)> {
+    let (a, pen) = vereniging(app, name).await?;
+    register_and_import(app, a, &pen, account).await;
+    Ok((a, pen))
+}
+
+async fn register_and_import(app: &Application, a: VerenigingId, pen: &User, account: u64) {
+    register(app, a, pen, account).await.assert_redirect();
+    upload(
+        app,
+        a,
+        pen,
+        camt(
+            &by_iban(&iban(account)),
+            100_000,
+            "2026-09-30",
+            "2026-10-01",
+            &LINES,
+            "EUR",
+        ),
+    )
+    .await
+    .assert_redirect();
+}
+
+// NOTE: docs/ARCHITECTURE.md 5 (#21): a line is stored once per account under its key, so the same
+// statement again adds nothing and an overlapping one adds only its new lines.
+#[laravel::test]
+async fn a_statement_imported_twice_or_overlapping_stores_each_line_once(app: Application) -> laravel::Result<()> {
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let account = by_iban(&iban(1));
+    assert_eq!(lines(a).await?.len(), 2);
+
+    upload(
+        &app,
+        a,
+        &pen,
+        camt(&account, 100_000, "2026-09-30", "2026-10-01", &LINES, "EUR"),
+    )
+    .await
+    .assert_redirect();
+    assert_eq!(lines(a).await?.len(), 2, "the same statement adds no line");
+
+    let mut longer = LINES.to_vec();
+    longer.push(Line(-1_875, "REF-0003", "Synthetische Catering", 4, "Borrel"));
+    upload(
+        &app,
+        a,
+        &pen,
+        camt(&account, 100_000, "2026-09-30", "2026-10-01", &longer, "EUR"),
+    )
+    .await
+    .assert_redirect();
+    let stored = lines(a).await?;
+    assert_eq!(stored.len(), 3, "an overlapping statement adds only its new line");
+    assert_eq!(
+        stored.iter().map(|line| line.cents).collect::<Vec<_>>(),
+        [12_500, -4_050, -1_875]
+    );
+    assert!(
+        stored.iter().all(|line| line.journal_entry_id.is_none()),
+        "nothing is booked at import"
+    );
+
+    a.scope(async || {
+        let imports = AuditRecord::query()
+            .filter(AuditRecord::action.eq(AuditAction::BankStatementImported))
+            .count()
+            .await?;
+        assert_eq!(imports, 2, "the first and the overlapping statement are audited");
+        Ok(())
+    })
+    .await?;
+    // The refused insert ends the test's transaction, so it comes last.
+    let duplicate = a
+        .scope(async || {
+            let line = BankLine::query().first_or_fail().await?;
+            db::query!(
+                "INSERT INTO bank_lines (bank_account_id, bank_statement_id, line_key, booked_on, cents, details)
+                 VALUES ({line.bank_account_id}, {line.bank_statement_id}, {line.line_key}, {line.booked_on}, 1,
+                         {line.details})"
+            )
+            .insert()
+            .await
+        })
+        .await;
+    assert!(
+        duplicate.is_err_and(|error| error.to_string().contains("line_key_unique")),
+        "the unique key refuses a second line under one key"
+    );
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.1 and 5: the IBANs, counterparties and texts are encrypted, and the
+// line key is kept as a blind index only.
+#[laravel::test]
+async fn ibans_counterparties_and_line_keys_are_stored_encrypted(app: Application) -> laravel::Result<()> {
+    let (a, _) = imported(&app, "A", 1).await?;
+    let rows = a
+        .scope(async || {
+            db::query!(
+                "SELECT encode(b.iban, 'escape') || encode(b.iban_index, 'escape') || encode(l.details, 'escape')
+                        || encode(l.line_key, 'escape') || coalesce(encode(l.counterparty_index, 'escape'), '')
+                   FROM bank_lines l JOIN bank_accounts b ON b.id = l.bank_account_id"
+            )
+            .select_as::<String>()
+            .await
+        })
+        .await?;
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        for plaintext in [
+            iban(1).as_str(),
+            &iban(2),
+            "Synthetisch Lid",
+            "Contributie",
+            "REF-0001",
+            "svcr:",
+        ] {
+            assert!(
+                !row.contains(plaintext),
+                "{plaintext} is stored encrypted or as an index"
+            );
+        }
+    }
+    let details = lines(a).await?[0].decrypt_details().await?;
+    assert_eq!(details.counterparty.as_deref(), Some("Synthetisch Lid"));
+    assert_eq!(details.iban, Some(iban(2)));
+    assert_eq!(details.description, "Contributie 2026");
+    assert_eq!(details.code.as_deref(), Some("RCDT"));
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.12: a gap between uploads, found by the opening balance against the
+// last closing balance, is a warning.
+#[laravel::test]
+async fn a_gap_between_statements_is_a_warning(app: Application) -> laravel::Result<()> {
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let account = by_iban(&iban(1));
+    let next = [Line(1_000, "REF-0010", "Synthetisch Lid", 2, "Lustrum")];
+    // The first statement closed at 1084.50; this one opens at 1100.00.
+    upload(
+        &app,
+        a,
+        &pen,
+        camt(&account, 110_000, "2026-10-01", "2026-10-02", &next, "EUR"),
+    )
+    .await
+    .assert_redirect();
+    app.get("/te-verwerken")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .component("TeVerwerken/Index")
+        .equals("accounts.0.figures.gap", true)
+        .equals("accounts.0.figures.bank", 111_000);
+
+    let after = [Line(500, "REF-0011", "Synthetisch Lid", 2, "Lustrum")];
+    upload(
+        &app,
+        a,
+        &pen,
+        camt(&account, 111_000, "2026-10-02", "2026-10-03", &after, "EUR"),
+    )
+    .await
+    .assert_redirect();
+    app.get("/te-verwerken")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("accounts.0.figures.gap", false)
+        .equals("accounts.0.open", 4);
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 5 (owner, 2026-12-15): the account is checked per statement, an
+// account without an IBAN is refused, and the message shows the last four characters only.
+#[laravel::test]
+async fn a_statement_of_another_account_is_refused_whole(app: Application) -> laravel::Result<()> {
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let stranger = iban(9);
+    upload(
+        &app,
+        a,
+        &pen,
+        camt(&by_iban(&stranger), 0, "2026-09-30", "2026-10-01", &LINES, "EUR"),
+    )
+    .await
+    .assert_invalid_messages(&[(
+        "file",
+        &format!("bankUnknownAccount|…{}", &stranger[stranger.len() - 4..]),
+    )]);
+    let other = "<Othr><Id>0123456789</Id><SchmeNm><Cd>BBAN</Cd></SchmeNm></Othr>";
+    upload(&app, a, &pen, camt(other, 0, "2026-09-30", "2026-10-01", &LINES, "EUR"))
+        .await
+        .assert_invalid_messages(&[("file", "bankNoIban")]);
+    upload(&app, a, &pen, b"<html>no statement</html>".to_vec())
+        .await
+        .assert_invalid_messages(&[("file", "bankUnreadable")]);
+    assert_eq!(lines(a).await?.len(), 2, "a refused file stores nothing");
+
+    Ok(())
+}
+
+// NOTE: .claude/rules/reliability.md, "Currency is EUR": a foreign-currency entry is refused.
+#[laravel::test]
+async fn a_non_euro_entry_is_refused_by_name(app: Application) -> laravel::Result<()> {
+    let (a, pen) = imported(&app, "A", 1).await?;
+    upload(
+        &app,
+        a,
+        &pen,
+        camt(&by_iban(&iban(1)), 100_000, "2026-10-01", "2026-10-02", &LINES, "USD"),
+    )
+    .await
+    .assert_invalid_messages(&[("file", "bankNotEuro")]);
+    assert_eq!(lines(a).await?.len(), 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn registering_needs_the_statement_a_valid_iban_and_a_bank_account(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let bank = number(a, "1100").await?;
+    let food = number(a, "4010").await?;
+    let post = |body: Value| {
+        app.post("/settings/bankrekeningen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(body)
+    };
+    post(json!({ "account": bank, "iban": iban(1), "own": false }))
+        .await
+        .assert_invalid(&["own"]);
+    post(json!({ "account": bank, "iban": "NL00TEST0000000001", "own": true }))
+        .await
+        .assert_invalid(&["iban"]);
+    post(json!({ "account": food, "iban": iban(1), "own": true }))
+        .await
+        .assert_invalid(&["account"]);
+    post(json!({ "account": bank, "iban": iban(1).to_lowercase(), "own": true }))
+        .await
+        .assert_redirect();
+    let savings = number(a, "1110").await?;
+    post(json!({ "account": savings, "iban": iban(1), "own": true }))
+        .await
+        .assert_invalid(&["iban"]);
+    a.scope(async || {
+        let bank = BankAccount::query().first_or_fail().await?;
+        assert_eq!(bank.decrypt_iban().await?, iban(1));
+        assert_eq!(bank.declared_by, pen.id);
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 6: the penningmeester confirms or changes the booking, which posts one
+// balanced entry on the line's date; the line then leaves Te verwerken and is booked once.
+#[laravel::test]
+async fn processing_a_line_posts_one_balanced_entry_and_proposes_it_next_time(app: Application) -> laravel::Result<()> {
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let contributie = number(a, "8000").await?;
+    let bank = number(a, "1100").await?;
+    let line = lines(a).await?[0].id;
+    let book = |body: Value| {
+        app.post(format!("/te-verwerken/{line}/boeking"))
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(body)
+    };
+
+    book(json!({ "account": contributie, "description": "Contributie lid" }))
+        .await
+        .assert_redirect();
+    a.scope(async || {
+        check_now().await?;
+        let stored = BankLine::query().filter(BankLine::id.eq(line)).first_or_fail().await?;
+        let entry = stored.journal_entry_id.expect("the line has its entry");
+        let posted = JournalEntry::find_or_fail(entry).await?;
+        assert_eq!(posted.booked_on.to_string(), "2026-10-01");
+        let booked: Vec<(AccountId, i64)> = JournalLine::query()
+            .filter(JournalLine::journal_entry_id.eq(entry))
+            .order_by(JournalLine::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|line| (line.account_id, line.amount))
+            .collect();
+        assert_eq!(booked, [(contributie, -12_500), (bank, 12_500)]);
+        let audited = AuditRecord::query()
+            .filter(AuditRecord::action.eq(AuditAction::BankLineProcessed))
+            .filter(AuditRecord::subject_id.eq(i64::from(line)))
+            .count()
+            .await?;
+        assert_eq!(audited, 1);
+        Ok(())
+    })
+    .await?;
+    book(json!({ "account": contributie, "description": "Nog eens" }))
+        .await
+        .assert_invalid_messages(&[("account", "bankLineProcessed")]);
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 1, "a line is booked once");
+        Ok(())
+    })
+    .await?;
+
+    // The next line from the same counterparty gets the same booking as a proposal.
+    let next = [Line(2_500, "REF-0020", "Synthetisch Lid", 2, "Contributie 2027")];
+    upload(
+        &app,
+        a,
+        &pen,
+        camt(&by_iban(&iban(1)), 108_450, "2026-10-01", "2026-10-02", &next, "EUR"),
+    )
+    .await
+    .assert_redirect();
+    app.get("/te-verwerken")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .has_count("lines", 2)
+        .equals("lines.0.proposal", Value::Null)
+        .equals("lines.1.proposal.account", json!(contributie))
+        .equals("accounts.0.figures.bank", 110_950)
+        .equals("accounts.0.figures.ledger", 12_500)
+        .equals("accounts.0.figures.difference", 98_450);
+    // The refused delete ends the test's transaction, so it comes last.
+    let deleted = a
+        .scope(async || db::query!("DELETE FROM bank_lines").update().await)
+        .await;
+    assert!(
+        deleted.is_err_and(|error| error.to_string().contains("a bank line is kept")),
+        "a bank line is kept"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_line_books_only_on_an_open_account_and_a_kostenplaats_of_a_result(app: Application) -> laravel::Result<()> {
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let savings = number(a, "1110").await?;
+    let algemeen = a
+        .scope(async || Ok(app::models::Kostenplaats::query().first_or_fail().await?.id))
+        .await?;
+    let line = lines(a).await?[1].id;
+    app.post(format!("/te-verwerken/{line}/boeking"))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({ "account": savings, "kostenplaats": algemeen, "description": "Sparen" }))
+        .await
+        .assert_invalid(&["lines.0.kostenplaats"]);
+    assert!(lines(a).await?.iter().all(|line| line.journal_entry_id.is_none()));
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 6: a boekjaar closes only when Te verwerken is empty.
+#[laravel::test]
+async fn a_boekjaar_does_not_close_while_a_line_waits(app: Application) -> laravel::Result<()> {
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let first = a
+        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+    let refused = a.scope(async || Boekjaar::close(&pen, first).await).await;
+    assert_eq!(refused.unwrap_err().status().as_u16(), 422);
+
+    let suspense = number(a, "2100").await?;
+    for line in lines(a).await? {
+        app.post(format!("/te-verwerken/{}/boeking", line.id))
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(json!({ "account": suspense, "description": "Nog uitzoeken" }))
+            .await
+            .assert_redirect();
+    }
+    app.get("/te-verwerken")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .has_count("lines", 0)
+        .equals("parked", -8_450);
+    a.scope(async || Boekjaar::close(&pen, first).await).await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5: only the penningmeester imports and processes; every role reads
+// Te verwerken, and a member without a role reaches none of it.
+#[laravel::test]
+async fn only_the_penningmeester_imports_registers_and_books(app: Application) -> laravel::Result<()> {
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let contributie = number(a, "8000").await?;
+    let line = lines(a).await?[0].id;
+    let (readers, outsider) = a
+        .scope(async || {
+            let bestuurslid = member("bestuurslid").await?;
+            give_role(&pen, bestuurslid.id, Grant::Bestuur).await?;
+            Role::set_may_book(&pen, bestuurslid.id, true).await?;
+            let kas = member("kas").await?;
+            give_role(
+                &pen,
+                kas.id,
+                Grant::Kascommissie {
+                    appointed_on: laravel::time::civil::date(2026, 10, 1),
+                },
+            )
+            .await?;
+            let aspirant = member("aspirant").await?;
+            give_role(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
+            Ok((vec![bestuurslid, kas, aspirant], member("lid").await?))
+        })
+        .await?;
+    let statement = camt(&by_iban(&iban(1)), 108_450, "2026-10-01", "2026-10-02", &LINES, "EUR");
+
+    for user in readers.iter().chain([&outsider]) {
+        upload(&app, a, user, statement.clone()).await.assert_forbidden();
+        register(&app, a, user, 5).await.assert_forbidden();
+        app.post(format!("/te-verwerken/{line}/boeking"))
+            .acting_as(user)
+            .with_session(session(a))
+            .json(json!({ "account": contributie, "description": "Contributie" }))
+            .await
+            .assert_forbidden();
+    }
+    for reader in &readers {
+        app.get("/te-verwerken")
+            .acting_as(reader)
+            .with_session(session(a))
+            .await
+            .assert_inertia()
+            .has_count("lines", 2)
+            .equals("canBook", false);
+    }
+    app.get("/te-verwerken")
+        .acting_as(&outsider)
+        .with_session(session(a))
+        .await
+        .assert_forbidden();
+    assert_eq!(lines(a).await?.len(), 2);
+    assert!(lines(a).await?.iter().all(|line| line.journal_entry_id.is_none()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_vereniging_reaches_no_bank_account_or_line(app: Application) -> laravel::Result<()> {
+    let (a, _) = imported(&app, "A", 1).await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    register(&app, b, &pen_b, 7).await.assert_redirect();
+    let line = lines(a).await?[0].id;
+    let contributie = number(b, "8000").await?;
+
+    upload(
+        &app,
+        b,
+        &pen_b,
+        camt(&by_iban(&iban(1)), 100_000, "2026-09-30", "2026-10-01", &LINES, "EUR"),
+    )
+    .await
+    .assert_invalid(&["file"]);
+    app.post(format!("/te-verwerken/{line}/boeking"))
+        .acting_as(&pen_b)
+        .with_session(session(b))
+        .json(json!({ "account": contributie, "description": "Contributie" }))
+        .await
+        .assert_not_found();
+    app.get("/te-verwerken")
+        .acting_as(&pen_b)
+        .with_session(session(b))
+        .await
+        .assert_inertia()
+        .has_count("lines", 0)
+        .has_count("accounts", 1);
+    assert_eq!(lines(b).await?.len(), 0);
+    assert!(lines(a).await?.iter().all(|line| line.journal_entry_id.is_none()));
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.1 (#150): a new data key re-encrypts every field and rebuilds every
+// blind index, so a statement imported before stays stored once afterwards.
+#[laravel::test]
+async fn a_new_data_key_keeps_each_line_once_and_readable(app: Application) -> laravel::Result<()> {
+    // The rekey user works on its own connection, so this test commits its rows.
+    with_own_database(&app, "a_new_data_key_keeps_each_line_once_and_", 4, &[], async |app| {
+        let (a, pen) = super::encryption::vereniging(app, "A", "pen@example.test").await?;
+        register_and_import(app, a, &pen, 1).await;
+        let before = lines(a).await?;
+        // A run queues the finishing run, which the test runs itself.
+        let _queue = queue::fake();
+        app.job(ReplaceDataKey {
+            vereniging: a,
+            finish: false,
+        })
+        .await
+        .assert_succeeded();
+        app.travel(16.minutes());
+        app.job(ReplaceDataKey {
+            vereniging: a,
+            finish: true,
+        })
+        .await
+        .assert_succeeded();
+
+        let after = lines(a).await?;
+        for (old, new) in before.iter().zip(&after) {
+            assert_ne!(old.details, new.details, "the details are re-encrypted");
+            assert_ne!(old.line_key, new.line_key, "the line key index is rebuilt");
+        }
+        upload(
+            app,
+            a,
+            &pen,
+            camt(&by_iban(&iban(1)), 100_000, "2026-09-30", "2026-10-01", &LINES, "EUR"),
+        )
+        .await
+        .assert_redirect();
+        assert_eq!(lines(a).await?.len(), 2, "the statement adds no line under the new key");
+        // The user as stored now, with its fields under the new key.
+        let pen = a
+            .scope(async || User::query().filter(User::id.eq(pen.id)).first_or_fail().await)
+            .await?;
+        app.get("/te-verwerken")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .await
+            .assert_inertia()
+            .equals("lines.0.counterparty", "Synthetisch Lid")
+            .equals("accounts.0.iban", grouped(&iban(1)));
+
+        Ok(())
+    })
+    .await
+}
+
+/// An IBAN in groups of four, as the page shows it.
+fn grouped(iban: &str) -> String {
+    let chars: Vec<char> = iban.chars().collect();
+    chars
+        .chunks(4)
+        .map(|chunk| chunk.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join(" ")
+}

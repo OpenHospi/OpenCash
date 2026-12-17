@@ -1,0 +1,142 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! Te verwerken: the imported bank lines that wait for a booking, under each bank account's bank
+//! and ledger balance (docs/ARCHITECTURE.md 6).
+
+use std::collections::HashMap;
+
+use laravel::auth::{Authenticated, Authorizable};
+use laravel::db;
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+use serde_json::{Value, json};
+
+use crate::http::handlers::language::Locale;
+use crate::http::handlers::{home, journal_entries};
+use crate::models::{
+    Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, LedgerPolicy, User, VerenigingId, today,
+};
+
+/// The RGS code of Nog te verwerken, Tussenrekening vraagposten.
+// NOTE: RGS 3.9: BVorTusTovTvp (1106020) holds the items that cannot be placed yet.
+pub const NOG_TE_VERWERKEN: &str = "BVorTusTovTvp";
+
+/// Shows every bank account with its last statement and the waiting lines with their proposals.
+pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
+    user.authorize(LedgerPolicy::view, ()).await?;
+    let vereniging = user.vereniging_id;
+    let english = matches!(Locale::of(&request), Locale::En);
+    let ledger: HashMap<AccountId, Account> = Account::query()
+        .filter(Account::vereniging_id.eq(vereniging))
+        .get()
+        .await?
+        .into_iter()
+        .map(|account| (account.id, account))
+        .collect();
+    let name = |id: AccountId| -> laravel::Result<String> {
+        let account = ledger.get(&id).or_abort(500)?;
+        Ok(format!(
+            "{} {}",
+            account.number,
+            if english { &account.name_en } else { &account.name }
+        ))
+    };
+    let waiting = BankLine::waiting(vereniging).await?;
+    let mut accounts = Vec::new();
+    let mut names: HashMap<BankAccountId, String> = HashMap::new();
+    for bank in BankAccount::of(vereniging).await? {
+        let statement = BankStatement::query()
+            .filter(BankStatement::vereniging_id.eq(vereniging) & BankStatement::bank_account_id.eq(bank.id))
+            .order_by(BankStatement::closing_on.desc())
+            .order_by(BankStatement::id.desc())
+            .first()
+            .await?;
+        let label = name(bank.account_id)?;
+        let figures = match &statement {
+            Some(statement) => {
+                let booked = bank.ledger_on(statement.closing_on).await?;
+                json!({
+                    "statement": statement.closing_on,
+                    "bank": statement.closing_cents,
+                    "ledger": booked,
+                    "difference": statement.closing_cents.checked_sub(booked).or_abort(500)?,
+                    "gap": statement.gap,
+                })
+            }
+            None => Value::Null,
+        };
+        accounts.push(json!({
+            "id": bank.id,
+            "name": label,
+            "iban": grouped(&bank.decrypt_iban().await?),
+            "open": waiting.iter().filter(|line| line.bank_account_id == bank.id).count(),
+            "figures": figures,
+        }));
+        names.insert(bank.id, label);
+    }
+    let proposals = BankLine::proposals(vereniging).await?;
+    let mut lines = Vec::with_capacity(waiting.len());
+    for line in &waiting {
+        let details = line.decrypt_details().await?;
+        let proposal = line.counterparty_index.as_ref().and_then(|index| proposals.get(index));
+        lines.push(json!({
+            "id": line.id,
+            "account": names.get(&line.bank_account_id),
+            "date": line.booked_on,
+            "counterparty": details.counterparty,
+            "iban": details.iban.as_deref().map(grouped),
+            "description": details.description,
+            "code": details.code,
+            "cents": line.cents,
+            "proposal": proposal,
+        }));
+    }
+    let mut choices = Vec::new();
+    for account in Account::bookable(vereniging, today()?).await? {
+        choices.push(json!({
+            "value": account.id,
+            "number": account.number,
+            "name": if english { account.name_en } else { account.name },
+            "kind": account.kind,
+            "parked": account.rgs_code == NOG_TE_VERWERKEN,
+        }));
+    }
+
+    Ok(inertia::render(
+        "TeVerwerken/Index",
+        props! {
+            shell => home::shell(&user).await?,
+            canBook => user.can(LedgerPolicy::configure, ()).await?,
+            accounts,
+            lines,
+            parked => parked(vereniging).await?,
+            ledgerAccounts => choices,
+            kostenplaatsen => journal_entries::kostenplaatsen(vereniging).await?,
+            subkostenplaatsen => journal_entries::subkostenplaatsen(vereniging).await?,
+        },
+    ))
+}
+
+/// Returns the balance on Nog te verwerken, debit positive, which shows as a warning while it is not
+/// zero.
+async fn parked(vereniging: VerenigingId) -> laravel::Result<i64> {
+    db::query!(
+        "SELECT coalesce(sum(l.amount), 0)::bigint FROM journal_lines l
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+          WHERE l.vereniging_id = {vereniging} AND a.rgs_code = {NOG_TE_VERWERKEN}"
+    )
+    .scalar::<i64>()
+    .await?
+    .or_abort(500)
+}
+
+/// Writes an IBAN in groups of four, as a statement prints it.
+pub fn grouped(iban: &str) -> String {
+    let chars: Vec<char> = iban.chars().collect();
+    chars
+        .chunks(4)
+        .map(|chunk| chunk.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
