@@ -33,6 +33,11 @@ pub enum AuditAction {
     BoekjaarVastgesteld,
     /// The penningmeester set a row of the btw aangifteschema; the subject is the vereniging.
     AangifteschemaChanged,
+    /// The penningmeester set a row of the btw status; the subject is the vereniging.
+    BtwStatusChanged,
+    /// The penningmeester set the vpb, voorraad and boekverkoop switches; the subject is the
+    /// vereniging.
+    FiscalSwitchesChanged,
     /// An account was added to the chart; the subject is the account.
     AccountAdded,
     /// An account was renamed, renumbered, moved, linked, enabled or disabled; the subject is the

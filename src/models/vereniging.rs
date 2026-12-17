@@ -26,6 +26,15 @@ pub struct Vereniging {
     pub name: String,
     /// The name in the vereniging's own sign-in link, `/v/<slug>`.
     pub slug: String,
+    /// Whether it owes vpb for an onderneming it runs.
+    #[default]
+    pub vpb_plichtig: bool,
+    /// Whether it keeps stock, which shows the voorraad accounts.
+    #[default]
+    pub voorraad: bool,
+    /// Whether it sells study books, which shows the boekverkoop accounts.
+    #[default]
+    pub boekverkoop: bool,
 }
 
 impl Vereniging {
