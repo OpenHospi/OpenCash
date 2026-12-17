@@ -41,6 +41,7 @@ async fn line(
         kostenplaats,
         subkostenplaats,
         btw_code: None,
+        rgs_mutatie: None,
     })
 }
 
