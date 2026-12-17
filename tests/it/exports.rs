@@ -231,8 +231,8 @@ async fn the_export_holds_the_tables_documents_reports_and_a_manifest(app: Appli
     assert!(readme.contains("Dutch Civil Code 2:10(4), AWR art. 52(5)"));
     assert_eq!(
         files.keys().filter(|name| name.starts_with("rapporten/")).count(),
-        4,
-        "the grootboek, saldibalans, staat van baten en lasten and kostenplaatsen"
+        5,
+        "the balans, staat van baten en lasten, grootboek, saldibalans and kostenplaatsen"
     );
 
     let doc_ref = format!("D{}", document.id);

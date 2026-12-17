@@ -78,6 +78,20 @@ impl Cast {
             .await
     }
 
+    /// Tells for each user whether their sessions were ended.
+    async fn ended(&self, users: &[&User]) -> laravel::Result<Vec<bool>> {
+        self.id
+            .scope(async || {
+                let mut ended = Vec::with_capacity(users.len());
+                for user in users {
+                    let row = User::find(user.id).await?.expect("the user");
+                    ended.push(row.sessions_ended_at.is_some());
+                }
+                Ok(ended)
+            })
+            .await
+    }
+
     /// Every row the user ever held, current or ended.
     async fn rows(&self, user: &User) -> laravel::Result<Vec<Role>> {
         self.id
@@ -459,6 +473,84 @@ async fn a_penningmeester_reaches_no_role_of_another_vereniging(app: Application
             people.iter().all(|person| person["id"] != json!(a.bestuurslid.id))
         });
     assert_eq!(a.rows(&a.bestuurslid).await?.len(), 1);
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 8.3.2, 7.4.1: a revoked or changed role ends every session of its holder at once,
+// and only theirs; a refused change ends none (#414). `sign_in.rs` shows that an ended session
+// opens no page and that the session check answers 401.
+#[laravel::test]
+async fn a_revoked_or_changed_role_ends_every_session_of_its_holder(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+
+    as_user(app.delete(role_of(cast.kascommissie.id)), cast.id, &cast.bestuurslid)
+        .await
+        .assert_forbidden();
+    as_user(app.delete(role_of(cast.pen.id)), cast.id, &cast.pen)
+        .await
+        .assert_redirect_back_with_errors(&["role"]);
+    assert_eq!(
+        cast.ended(&[&cast.pen, &cast.bestuurslid, &cast.kascommissie, &cast.aspirant])
+            .await?,
+        [false; 4]
+    );
+
+    as_user(
+        app.put(role_of(cast.bestuurslid.id))
+            .form([("kind", "kascommissie"), ("appointed_on", "2026-10-01")]),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect_to(USERS);
+    as_user(app.delete(role_of(cast.kascommissie.id)), cast.id, &cast.pen)
+        .await
+        .assert_redirect_to(USERS);
+    assert_eq!(
+        cast.ended(&[&cast.bestuurslid, &cast.kascommissie, &cast.pen, &cast.aspirant])
+            .await?,
+        [true, true, false, false]
+    );
+
+    cast.id
+        .scope(async || {
+            let ended = AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::SessionsEnded))
+                .order_by(AuditRecord::id)
+                .get()
+                .await?
+                .into_iter()
+                .map(|record| (record.actor_id, record.subject_id))
+                .collect::<Vec<_>>();
+            let by = Some(cast.pen.id);
+            assert_eq!(
+                ended,
+                [(by, cast.bestuurslid.id.into()), (by, cast.kascommissie.id.into())]
+            );
+            Ok(())
+        })
+        .await
+}
+
+// NOTE: ASVS 5.0 8.3.2: a new penningmeester signs in afresh to read with the new role (#414).
+#[laravel::test]
+async fn a_confirmed_penningmeester_signs_in_afresh(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let proposal = format!("{USERS}/{}/penningmeester-proposal", cast.aspirant.id);
+    let appointment = format!("{USERS}/{}/penningmeester", cast.aspirant.id);
+
+    as_user(app.post(&proposal), cast.id, &cast.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+    assert_eq!(cast.ended(&[&cast.aspirant]).await?, [false]);
+    as_user(app.post(&appointment), cast.id, &cast.pen)
+        .await
+        .assert_redirect_to(USERS);
+    assert_eq!(
+        cast.ended(&[&cast.aspirant, &cast.bestuurslid, &cast.pen]).await?,
+        [true, false, false]
+    );
 
     Ok(())
 }

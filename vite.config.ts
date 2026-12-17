@@ -85,9 +85,12 @@ export default defineConfig({
             // The Rust server uses HTTP by default.
             detectTls: false,
         }),
-        inertia(),
+        // The SSR server answers the app on the same host only (deploy/hetzner, opencash-ssr.service).
+        inertia({ ssr: { host: '127.0.0.1', sourcemap: false } }),
         react(),
         productionSources(),
+        // One self-contained SSR bundle: the server runs `node bootstrap/ssr/app.js` without node_modules.
+        { name: 'opencash:ssr-bundle', config: () => ({ ssr: { noExternal: true } }) },
         tailwindcss(),
     ]),
     server: {

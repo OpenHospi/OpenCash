@@ -9,11 +9,11 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_passkeys, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights,
-    btw_statuses, budget_warning, concepts, corrections, current_session, document_details, document_files,
-    document_pages, documents, entry_documents, exports, fiscal_status, home, invitations, journal_entries,
-    kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals,
-    penningmeesters, recovery_codes, reports, roles, sessions, sign_in, site, subkostenplaatsen,
-    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    btw_statuses, budget_warning, buffer_floor, concepts, corrections, current_session, document_details,
+    document_files, document_pages, documents, entry_documents, exports, fiscal_status, home, invitations,
+    journal_entries, kostenplaatsen, kostenplaatsgroepen, language, other_sessions, passkey_sign_in, passkeys,
+    penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in, site,
+    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -112,6 +112,8 @@ pub fn routes(route: &mut Router) {
         route.get("/rapporten/grootboek", reports::grootboek::index);
         route.get("/rapporten/grootboek/{account}", reports::grootboek::show);
         route.get("/rapporten/saldibalans", reports::saldibalans::show);
+        route.get("/rapporten/balans", reports::balans::show);
+        route.get("/rapporten/btw", reports::btw::show);
         route.get(
             "/rapporten/staat-van-baten-en-lasten",
             reports::staat_van_baten_en_lasten::show,
@@ -132,6 +134,7 @@ pub fn routes(route: &mut Router) {
         route.delete("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::destroy);
         route.get("/settings/begroting", begrotingen::index);
         route.put("/settings/begroting/drempel", budget_warning::update);
+        route.put("/settings/begroting/buffer", buffer_floor::update);
         route.post("/begrotingen", begrotingen::store);
         route.put("/begrotingen/{begroting}", begrotingen::update);
         route.put("/begrotingen/{begroting}/vaststelling", begrotingen::adopt);

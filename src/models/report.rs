@@ -27,6 +27,8 @@ pub struct AccountSaldo {
     pub rgs_code: String,
     pub debit_credit: Option<String>,
     pub rubriek_debit_credit: Option<String>,
+    /// Where the account shows when its saldo lies on the other side of its RGS code.
+    pub omslag: Option<Nature>,
     pub cents: i64,
 }
 
@@ -39,6 +41,9 @@ struct SaldoRow {
     rgs_code: String,
     debit_credit: Option<String>,
     rubriek_debit_credit: Option<String>,
+    omslagcode: Option<String>,
+    omslag_debit_credit: Option<String>,
+    omslag_rubriek_debit_credit: Option<String>,
     cents: i64,
 }
 
@@ -50,6 +55,23 @@ impl AccountSaldo {
             self.debit_credit.as_deref(),
             self.rubriek_debit_credit.as_deref(),
         )
+    }
+
+    /// Returns the RGS code and the kind the balans and the staat show the account under: its
+    /// omslagcode while its saldo lies on the other side of its own code, else its own.
+    // NOTE: RGS 3.9, the omslagcode column of the workbook: a code whose balance changes side
+    // reports on its omslagcode, such as a bank account in overdraft on BSchSakRba; BW 2:363 lid 2
+    // forbids netting it against the activa.
+    pub fn shown(&self) -> (&str, AccountKind) {
+        let flipped = match self.debit_credit.as_deref() {
+            Some("D") => self.cents < 0,
+            Some("C") => self.cents > 0,
+            _ => false,
+        };
+        match &self.omslag {
+            Some(omslag) if flipped => (&omslag.rgs_code, omslag.kind()),
+            _ => (&self.rgs_code, self.kind()),
+        }
     }
 }
 
@@ -162,7 +184,9 @@ pub async fn saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSaldo>> {
     let target = carrier(boekjaar).await?;
     let rows = db::query!(
         "SELECT a.id AS account_id, a.number, a.name, a.name_en, a.rgs_code, r.debit_credit,
-                rubriek.debit_credit AS rubriek_debit_credit, sum(m.amount)::bigint AS cents
+                rubriek.debit_credit AS rubriek_debit_credit, r.omslagcode,
+                o.debit_credit AS omslag_debit_credit, orubriek.debit_credit AS omslag_rubriek_debit_credit,
+                sum(m.amount)::bigint AS cents
            FROM (SELECT CASE WHEN y.id = {id} OR a.rgs_code LIKE 'B%' THEN l.account_id ELSE {target} END
                             AS account_id,
                         l.amount
@@ -174,7 +198,9 @@ pub async fn saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSaldo>> {
            JOIN accounts a ON a.vereniging_id = {vereniging} AND a.id = m.account_id
            JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
            JOIN rgs_codes rubriek ON rubriek.version = a.rgs_version AND rubriek.code = left(a.rgs_code, 4)
-          GROUP BY a.id, r.debit_credit, rubriek.debit_credit
+           LEFT JOIN rgs_codes o ON o.version = r.version AND o.code = r.omslagcode
+           LEFT JOIN rgs_codes orubriek ON orubriek.version = r.version AND orubriek.code = left(r.omslagcode, 4)
+          GROUP BY a.id, r.debit_credit, rubriek.debit_credit, r.omslagcode, o.debit_credit, orubriek.debit_credit
           ORDER BY a.number"
     )
     .select_as::<SaldoRow>()
@@ -191,6 +217,11 @@ pub async fn saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSaldo>> {
             rgs_code: row.rgs_code,
             debit_credit: row.debit_credit,
             rubriek_debit_credit: row.rubriek_debit_credit,
+            omslag: row.omslagcode.map(|rgs_code| Nature {
+                rgs_code,
+                debit_credit: row.omslag_debit_credit,
+                rubriek_debit_credit: row.omslag_rubriek_debit_credit,
+            }),
             cents: row.cents,
         });
     }
@@ -661,10 +692,228 @@ pub const CATEGORIES: [(&str, &str, &str); 30] = [
     ("WMfo", "Oudedagsreserve", "Old-age reserve"),
 ];
 
-/// Returns the place of the category of a W code in [`CATEGORIES`], or none for a code outside it.
-pub fn category(rgs_code: &str) -> Option<usize> {
+/// Returns the place of the category of a code in `categories`, such as [`CATEGORIES`], or none
+/// for a code outside it.
+pub fn category(categories: &[(&str, &str, &str)], rgs_code: &str) -> Option<usize> {
     let level2 = rgs_code.get(..4)?;
-    CATEGORIES.iter().position(|(code, ..)| *code == level2)
+    categories.iter().position(|(code, ..)| *code == level2)
+}
+
+/// The groups of the balans: a level-2 RGS B code with OpenCash's own Dutch and English heading, in
+/// the order of BW 2:364. A code outside the list shows under its own code.
+// NOTE: BW 2:364 lid 1 to 4: vaste activa (immateriële, materiële, financiële), vlottende activa
+// (voorraden, vorderingen, effecten, liquide middelen), then eigen vermogen, voorzieningen and
+// schulden; BW 2:374 lid 4 and 2:375 lid 2 split the schulden by term. The codes are those of
+// level 2 in RGS 3.9; the headings are our own words, as for [`CATEGORIES`].
+pub const BALANS_CATEGORIES: [(&str, &str, &str); 13] = [
+    ("BIva", "Immateriële vaste activa", "Intangible fixed assets"),
+    ("BMva", "Materiële vaste activa", "Tangible fixed assets"),
+    ("BVas", "Vastgoedbeleggingen", "Investment property"),
+    ("BFva", "Financiële vaste activa", "Financial fixed assets"),
+    ("BVrd", "Voorraden", "Inventories"),
+    ("BPro", "Onderhanden projecten", "Work in progress"),
+    ("BVor", "Vorderingen", "Receivables"),
+    ("BEff", "Effecten", "Securities"),
+    ("BLim", "Liquide middelen", "Cash"),
+    ("BEiv", "Eigen vermogen", "Equity"),
+    ("BVrz", "Voorzieningen", "Provisions"),
+    ("BLas", "Langlopende schulden", "Long-term liabilities"),
+    ("BSch", "Kortlopende schulden", "Current liabilities"),
+];
+
+/// What the entries of a boekjaar against the account of the result moved onto one other equity
+/// account: an addition to a reserve positive, a withdrawal negative.
+#[derive(Debug)]
+pub struct Bestemming {
+    pub account_id: AccountId,
+    pub number: String,
+    pub name: String,
+    pub name_en: String,
+    pub cents: i64,
+}
+
+#[derive(db::FromRow)]
+struct BestemmingRow {
+    account_id: AccountId,
+    number: String,
+    name: Vec<u8>,
+    name_en: Vec<u8>,
+    cents: i64,
+}
+
+/// Lists the resultaatbestemming booked in `boekjaar`: per equity account, what the entries with a
+/// line on the account of the result (RGS `BEivOreRvh`) moved onto it, by number. The beginbalans
+/// stays out.
+///
+/// # Errors
+///
+/// Returns the database's error, and a [`KeyError`](crate::encryption::KeyError) when a name does
+/// not decrypt.
+// NOTE: BW 2:373 lid 1 onder g: the result of the boekjaar shows apart "voor zover de bestemming
+// daarvan niet in de balans is verwerkt"; a bestemmingsreserve is eigen vermogen (BW 2:373 lid 1,
+// docs/ARCHITECTURE.md 4.8), so its addition is shown under the result and never as a cost.
+pub async fn resultaatbestemming(boekjaar: &Boekjaar) -> laravel::Result<Vec<Bestemming>> {
+    let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
+    let rows = db::query!(
+        "SELECT a.id AS account_id, a.number, a.name, a.name_en, (-sum(l.amount))::bigint AS cents
+           FROM journal_lines l
+           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+          WHERE l.vereniging_id = {vereniging} AND e.boekjaar_id = {id} AND NOT opens(e)
+            AND a.rgs_code LIKE 'BEiv%' AND a.rgs_code <> 'BEivOreRvh'
+            AND EXISTS (SELECT FROM journal_lines r
+                          JOIN accounts ra ON ra.vereniging_id = r.vereniging_id AND ra.id = r.account_id
+                         WHERE r.vereniging_id = e.vereniging_id AND r.journal_entry_id = e.id
+                           AND ra.rgs_code = 'BEivOreRvh')
+          GROUP BY a.id
+         HAVING sum(l.amount) <> 0
+          ORDER BY a.number"
+    )
+    .select_as::<BestemmingRow>()
+    .await?;
+
+    let mut shown = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (name, name_en) = decrypt_names(vereniging, row.account_id, &row.name, &row.name_en).await?;
+        shown.push(Bestemming {
+            account_id: row.account_id,
+            number: row.number,
+            name,
+            name_en,
+            cents: row.cents,
+        });
+    }
+
+    Ok(shown)
+}
+
+/// The omzet and the btw of one rubriek of the aangifte in a tijdvak, in cents.
+#[derive(Debug, db::FromRow)]
+pub struct BtwFigure {
+    pub rubriek: String,
+    pub omzet: i64,
+    pub btw: i64,
+}
+
+/// Sums the lines with a btw-code dated from `from` to `to` per rubriek. A line on the account of
+/// the btw owed (RGS `BSchBepBtw`) or of the voorbelasting (`BSchBepBoo`) counts as btw, any other
+/// line as omzet. Sales (rubriek 1 and 3) and the btw owed count credit positive; purchases
+/// (rubriek 2 and 4) and the voorbelasting (5b) debit positive.
+///
+/// # Errors
+///
+/// Returns the database's error.
+// NOTE: GSP OB aangifte & Suppletie 2025_3: rubrieken 1a to 4b hold the omzet and the btw owed on
+// it, 5b the voorbelasting; Wet OB 1968 art. 12 lid 2 makes the btw of rubriek 2a and 4 owed by
+// the buyer, who deducts it again under art. 15 lid 1.
+pub async fn btw_figures(vereniging: VerenigingId, from: Date, to: Date) -> laravel::Result<Vec<BtwFigure>> {
+    db::query!(
+        "SELECT c.rubriek,
+                coalesce(sum(CASE WHEN left(c.rubriek, 1) IN ('2', '4') THEN l.amount ELSE -l.amount END)
+                         FILTER (WHERE a.rgs_code NOT IN ('BSchBepBtw', 'BSchBepBoo')), 0)::bigint AS omzet,
+                coalesce(sum(CASE WHEN c.rubriek = '5b' THEN l.amount ELSE -l.amount END)
+                         FILTER (WHERE a.rgs_code IN ('BSchBepBtw', 'BSchBepBoo')), 0)::bigint AS btw
+           FROM journal_lines l
+           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+           JOIN btw_codes c ON c.code = l.btw_code
+          WHERE l.vereniging_id = {vereniging} AND e.booked_on BETWEEN {from} AND {to}
+          GROUP BY c.rubriek"
+    )
+    .select_as::<BtwFigure>()
+    .await
+}
+
+/// A line behind a btw figure: its entry, the account and its omzet or btw as [`btw_figures`]
+/// counts it.
+#[derive(Debug)]
+pub struct BtwLine {
+    pub journal_entry_id: JournalEntryId,
+    pub number: i64,
+    pub booked_on: Date,
+    pub account_number: String,
+    pub account_name: String,
+    pub account_name_en: String,
+    pub omzet: i64,
+    pub btw: i64,
+}
+
+#[derive(db::FromRow)]
+struct BtwLineRow {
+    journal_entry_id: JournalEntryId,
+    number: i64,
+    booked_on: Date,
+    account_id: AccountId,
+    account_number: String,
+    account_name: Vec<u8>,
+    account_name_en: Vec<u8>,
+    omzet: i64,
+    btw: i64,
+}
+
+/// Lists the lines of one rubriek dated from `from` to `to`, by date and entry number.
+///
+/// # Errors
+///
+/// Returns the database's error, and a [`KeyError`](crate::encryption::KeyError) when a name does
+/// not decrypt.
+pub async fn btw_lines(vereniging: VerenigingId, rubriek: &str, from: Date, to: Date) -> laravel::Result<Vec<BtwLine>> {
+    let rows = db::query!(
+        "SELECT e.id AS journal_entry_id, e.number, e.booked_on, a.id AS account_id, a.number AS account_number,
+                a.name AS account_name, a.name_en AS account_name_en,
+                CASE WHEN a.rgs_code IN ('BSchBepBtw', 'BSchBepBoo') THEN 0
+                     WHEN left(c.rubriek, 1) IN ('2', '4') THEN l.amount ELSE -l.amount END::bigint AS omzet,
+                CASE WHEN a.rgs_code NOT IN ('BSchBepBtw', 'BSchBepBoo') THEN 0
+                     WHEN c.rubriek = '5b' THEN l.amount ELSE -l.amount END::bigint AS btw
+           FROM journal_lines l
+           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+           JOIN btw_codes c ON c.code = l.btw_code
+          WHERE l.vereniging_id = {vereniging} AND c.rubriek = {rubriek}
+            AND e.booked_on BETWEEN {from} AND {to}
+          ORDER BY e.booked_on, e.number, l.id"
+    )
+    .select_as::<BtwLineRow>()
+    .await?;
+
+    let mut shown = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (account_name, account_name_en) =
+            decrypt_names(vereniging, row.account_id, &row.account_name, &row.account_name_en).await?;
+        shown.push(BtwLine {
+            journal_entry_id: row.journal_entry_id,
+            number: row.number,
+            booked_on: row.booked_on,
+            account_number: row.account_number,
+            account_name,
+            account_name_en,
+            omzet: row.omzet,
+            btw: row.btw,
+        });
+    }
+
+    Ok(shown)
+}
+
+/// The btw tijdvakken of the vereniging from `from` to `to`, each as its first and its last day.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn btw_tijdvakken(from: Date, to: Date) -> laravel::Result<Vec<(Date, Date)>> {
+    #[derive(db::FromRow)]
+    struct Tijdvak {
+        starts_on: Date,
+        ends_on: Date,
+    }
+    let rows = db::query!(
+        "SELECT lower(t)::date AS starts_on, (upper(t) - 1)::date AS ends_on
+           FROM btw_tijdvakken({from}, {to}) t"
+    )
+    .select_as::<Tijdvak>()
+    .await?;
+
+    Ok(rows.into_iter().map(|row| (row.starts_on, row.ends_on)).collect())
 }
 
 /// The saldo of one account at the start of a boekjaar, in cents, debit positive.

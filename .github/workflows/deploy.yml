@@ -10,7 +10,8 @@
 # with gh (the job's token reaches it on stdin and expires with the job),
 # migrates, swaps the release and restarts the units. The action then fetches
 # https://opencash.nl/api/version from the runner and requires the deployed
-# version there. Run it by hand with an earlier version to go back to it.
+# version there, and the last step requires the landing page's motto in the
+# server-rendered HTML. Run it by hand with an earlier version to go back to it.
 # No specification governs this: our own design, on the inputs of
 # Vernum-Projecten/hetzner-deploy-action v1.1.0 (docs/specs/hetzner-deploy-action/).
 name: Deploy
@@ -71,3 +72,12 @@ jobs:
           verify-url: https://opencash.nl/api/version
           verify-contains: '{"version":"${{ steps.version.outputs.version }}"}'
           verify-timeout: "180"
+      # Without the SSR server the app still answers, rendering on the client, so this fails the run
+      # but leaves the release in place. Releases before v0.2.0 carry no SSR bundle.
+      - name: Require the server-rendered landing page at https://opencash.nl/
+        run: |
+          set -euo pipefail
+          if ! curl -fsS --max-time 20 https://opencash.nl/ | grep -q 'id="motto"'; then
+            echo "::error::https://opencash.nl/ has no server-rendered body; check opencash-ssr.service on the server"
+            exit 1
+          fi

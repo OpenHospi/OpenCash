@@ -12,7 +12,7 @@ use laravel::time::Timestamp;
 
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
-use crate::models::{PasskeyError, Role, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, PasskeyError, Role, VerenigingId};
 
 super::id! {
     /// Identifies a user.
@@ -179,6 +179,22 @@ impl User {
         let locale = Some(encryption::encrypt(self.vereniging_id, &record, &serde_json::to_vec(&chosen)?).await?);
 
         update!(self { locale }).await.map(drop)
+    }
+
+    /// Ends every session of `user` in `actor`'s vereniging: a session signed in before now is
+    /// over at its next request.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: ASVS 5.0 7.4.1: `scope_to_vereniging` refuses a session signed in before `sessions_ended_at`.
+    pub async fn end_sessions(actor: &User, user: UserId) -> laravel::Result<()> {
+        update!(Self::query().filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(user)) {
+            sessions_ended_at: laravel::now().timestamp(),
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::SessionsEnded, user.into(), None).await
     }
 
     /// Returns the role the user holds in the vereniging, if any.

@@ -18,7 +18,7 @@ use zip::CompressionMethod;
 use zip::write::{SimpleFileOptions, ZipWriter};
 
 use super::super::reports::export::{decimal, neutralised};
-use super::super::reports::{grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
+use super::super::reports::{balans, grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
@@ -161,12 +161,13 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Vec<u
     people(&mut archive, vereniging).await?;
     audit_log(&mut archive, vereniging).await?;
     for table in [
+        balans::table(boekjaar, locale).await?,
+        staat_van_baten_en_lasten::table(boekjaar, locale).await?,
         grootboek::table(boekjaar, locale).await?,
         saldibalans::table(boekjaar, locale).await?,
-        staat_van_baten_en_lasten::table(boekjaar, locale).await?,
         kostenplaatsen::table(boekjaar, locale).await?,
     ] {
-        archive.add(&format!("rapporten/{}.pdf", table.heading()), &table.pdf(), true)?;
+        archive.add(&format!("rapporten/{}.pdf", table.heading()), &table.pdf_file()?, true)?;
     }
 
     archive.finish()

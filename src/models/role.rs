@@ -157,6 +157,7 @@ impl Role {
             ended_at: laravel::now().timestamp()
         })
         .await?;
+        User::end_sessions(actor, user).await?;
         let role = create!(Role {
             vereniging_id: actor.vereniging_id,
             user_id: user,
@@ -204,6 +205,9 @@ impl Role {
             ended_at: laravel::now().timestamp()
         })
         .await?;
+        // NOTE: ASVS 5.0 8.3.2: a change to a role applies at once, so no open tab keeps showing
+        // what the old role could read; the next sign-in gets the new role (#414).
+        User::end_sessions(actor, user).await?;
 
         Ok(role)
     }

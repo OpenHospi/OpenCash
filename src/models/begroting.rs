@@ -177,6 +177,37 @@ impl Vereniging {
 
         AuditRecord::write(Some(actor.id), AuditAction::BudgetWarningSet, id.into(), None).await
     }
+
+    /// Returns the floor of the algemene reserve in cents, below which the balans warns.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn buffer_floor(id: VerenigingId) -> laravel::Result<Option<i64>> {
+        db::query!("SELECT buffer_floor FROM verenigingen WHERE id = {id}")
+            .scalar::<Option<i64>>()
+            .await
+            .map(Option::flatten)
+    }
+
+    /// Sets the floor of the algemene reserve, or clears it with `None`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and a validation error on a negative
+    /// floor, which the database refuses as well.
+    pub async fn set_buffer_floor(actor: &User, cents: Option<i64>) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        if cents.is_some_and(|cents| cents < 0) {
+            invalid!(cents => "bufferFloor");
+        }
+        let id = actor.vereniging_id;
+        db::query!("UPDATE verenigingen SET buffer_floor = {cents} WHERE id = {id}")
+            .update()
+            .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::BufferFloorSet, id.into(), None).await
+    }
 }
 
 impl Begroting {

@@ -74,6 +74,20 @@ impl BtwStatus {
 
         Ok(status.is_some_and(|status| status.status == BtwPlicht::BtwPlichtig))
     }
+
+    /// Returns the first day `vereniging` was btw-plichtig, or none when it never was.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn plichtig_since(vereniging: VerenigingId) -> laravel::Result<Option<Date>> {
+        Ok(Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::status.eq(BtwPlicht::BtwPlichtig))
+            .order_by(Self::ingangsdatum)
+            .first()
+            .await?
+            .map(|status| status.ingangsdatum))
+    }
 }
 
 /// The switches that show the vpb, voorraad and boekverkoop accounts.

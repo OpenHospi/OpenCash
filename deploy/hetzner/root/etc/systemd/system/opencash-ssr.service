@@ -1,0 +1,12 @@
+[Unit]
+Description=OpenCash Inertia SSR server
+ConditionPathExists=/opt/opencash/current/bootstrap/ssr/app.js
+Before=opencash-web.service
+[Service]
+# Listens on 127.0.0.1:13714, where the app's Inertia gateway renders (laravel-rust 0.4 inertia.md,
+# "Server-side rendering").
+ExecStart=/usr/bin/node bootstrap/ssr/app.js
+Restart=always
+RestartSec=2
+[Install]
+WantedBy=multi-user.target
