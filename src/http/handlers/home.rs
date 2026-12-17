@@ -9,10 +9,10 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::reports::{Boekjaren, kostenplaats_names};
 use crate::models::report;
 use crate::models::{
-    Boekjaar, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging,
+    Boekjaar, Boekjaren, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User,
+    Vereniging, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -152,7 +152,7 @@ async fn ledger(user: &User) -> laravel::Result<Value> {
     for entry in &found {
         descriptions.insert(entry.id, entry.decrypt_description().await?);
     }
-    let names = kostenplaats_names(vereniging).await?;
+    let names = Kostenplaats::labels(vereniging).await?;
     let entries = latest
         .iter()
         .map(|entry| {
@@ -172,7 +172,7 @@ async fn ledger(user: &User) -> laravel::Result<Value> {
         "canBook": can_book,
         "figures": {
             "money": report::money(boekjaar).await?,
-            "receivable": report::receivable(boekjaar, laravel::now().in_tz("Europe/Amsterdam")?.date()).await?,
+            "receivable": report::receivable(boekjaar, today()?).await?,
             "result": result.saldo,
             "lasten": result.lasten,
         },

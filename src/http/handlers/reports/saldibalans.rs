@@ -10,15 +10,17 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use super::export::{Cell, Table};
-use super::{Boekjaren, ReportQuery, account_name};
+use super::export::{Cell, Table, money};
+use super::{ReportQuery, account_name};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
+use crate::models::Boekjaren;
 use crate::models::report;
-use crate::models::{AccountKind, LedgerPolicy, User};
+use crate::models::{LedgerPolicy, User};
 
 /// Shows the saldibalans of the boekjaar. The result of earlier boekjaren that no
-/// resultaatbestemming has booked yet is a row of its own, so both sides add up to the same.
+/// resultaatbestemming has booked yet counts on the account of the result of the boekjaar, which
+/// says how much of it is not yet appropriated.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<ReportQuery>,
@@ -28,30 +30,25 @@ pub async fn show(
     let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
     let saldi = report::saldi(boekjaren.shown()).await?;
     let earlier = report::earlier_result(boekjaren.shown()).await?;
+    let carrier = report::result_account(user.vereniging_id).await?;
+    // Credit positive, as a result reads: a profit not yet appropriated is positive.
+    let unappropriated =
+        |saldo: &report::AccountSaldo| (earlier != 0 && Some(saldo.account_id) == carrier).then_some(-earlier);
     let totals = report::saldibalans_totals(boekjaren.shown()).await?;
     let locale = Locale::of(&request);
     if let Some(format) = query.formaat {
         let mut table = Table::new(locale, "saldibalans", boekjaren.shown().label())?
             .columns(&["account", "kind", "debit", "credit"])?;
         for saldo in &saldi {
+            let mut name = format!("{} {}", saldo.number, account_name(locale, &saldo.name, &saldo.name_en));
+            if let Some(cents) = unappropriated(saldo) {
+                name = format!("{name} ({} {})", table.text("unappropriated")?, money(cents, locale));
+            }
             let row = vec![
-                Cell::Text(format!(
-                    "{} {}",
-                    saldo.number,
-                    account_name(locale, &saldo.name, &saldo.name_en)
-                )),
+                Cell::Text(name),
                 Cell::Text(table.kind(saldo.kind())?),
                 Cell::Cents(saldo.cents.max(0)),
                 Cell::Cents((-saldo.cents).max(0)),
-            ];
-            table.rows.push(row);
-        }
-        if earlier != 0 {
-            let row = vec![
-                Cell::Text(table.text("earlierResult")?),
-                Cell::Text(table.kind(AccountKind::EigenVermogen)?),
-                Cell::Cents(earlier.max(0)),
-                Cell::Cents((-earlier).max(0)),
             ];
             table.rows.push(row);
         }
@@ -74,6 +71,7 @@ pub async fn show(
                 "kind": saldo.kind(),
                 "debit": saldo.cents.max(0),
                 "credit": (-saldo.cents).max(0),
+                "unappropriated": unappropriated(saldo),
             })
         })
         .collect();
@@ -84,7 +82,6 @@ pub async fn show(
             shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             rows,
-            earlierResult => (earlier != 0).then(|| json!({ "debit": earlier.max(0), "credit": (-earlier).max(0) })),
             total => json!({ "debit": totals.debit, "credit": totals.credit }),
         },
     )

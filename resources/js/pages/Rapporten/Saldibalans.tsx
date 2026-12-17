@@ -20,14 +20,21 @@ import { useFormat, useMessages } from '@/lang';
 
 interface Props {
     boekjaren: Boekjaren;
-    rows: { id: number; number: string; name: string; kind: AccountKind; debit: number; credit: number }[];
-    /** The result of earlier boekjaren that no resultaatbestemming booked yet. */
-    earlierResult: { debit: number; credit: number } | null;
+    rows: {
+        id: number;
+        number: string;
+        name: string;
+        kind: AccountKind;
+        debit: number;
+        credit: number;
+        /** On the account of the result: the earlier result no resultaatbestemming booked yet, a profit positive. */
+        unappropriated: number | null;
+    }[];
     total: { debit: number; credit: number };
 }
 
 /** The saldo of every account at the end of the boekjaar, with the totals the server computed. */
-export default function Saldibalans({ boekjaren, rows, earlierResult, total }: Props) {
+export default function Saldibalans({ boekjaren, rows, total }: Props) {
     const t = useMessages();
     const { money } = useFormat();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
@@ -66,6 +73,11 @@ export default function Saldibalans({ boekjaren, rows, earlierResult, total }: P
                                             name={row.name}
                                             href={`/rapporten/grootboek/${row.id}?boekjaar=${boekjaren.shown}`}
                                         />
+                                        {row.unappropriated !== null && (
+                                            <div className="text-xs text-muted-foreground">
+                                                {t.rapporten.unappropriated(money(row.unappropriated))}
+                                            </div>
+                                        )}
                                     </TableHead>
                                     <TableCell className="hidden sm:table-cell">
                                         <KindBadge kind={row.kind} />
@@ -74,22 +86,6 @@ export default function Saldibalans({ boekjaren, rows, earlierResult, total }: P
                                     <TableCell className="text-right tabular-nums">{amount(row.credit)}</TableCell>
                                 </TableRow>
                             ))}
-                            {earlierResult && (
-                                <TableRow>
-                                    <TableHead scope="row" className="font-normal whitespace-normal">
-                                        {t.rapporten.earlierResult}
-                                    </TableHead>
-                                    <TableCell className="hidden sm:table-cell">
-                                        <KindBadge kind="eigenVermogen" />
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {amount(earlierResult.debit)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {amount(earlierResult.credit)}
-                                    </TableCell>
-                                </TableRow>
-                            )}
                         </TableBody>
                         <TableFooter>
                             <TableRow>

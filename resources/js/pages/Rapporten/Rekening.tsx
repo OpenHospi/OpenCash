@@ -1,13 +1,17 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 
 import { KindBadge, type AccountKind } from '@/components/account-link';
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
+import type { Numbered } from '@/components/numbered-select';
 import { Badge } from '@/components/ui/badge';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import {
     Table,
     TableBody,
@@ -40,13 +44,68 @@ interface Props {
     begin: { date: string; saldo: number };
     end: { date: string; saldo: number };
     lines: Line[];
+    /** The months of the boekjaar, as `2026-09`. */
+    periods: string[];
+    kostenplaatsen: Numbered[];
+    /** What the lines are narrowed to; the saldi follow the selection. */
+    filters: { period: string | null; kostenplaats: number | null; hideCorrected: boolean };
 }
 
+const ALL = 'all';
+
 /** Shows one account in the boekjaar: beginsaldo, every line with the saldo the server computed, and eindsaldo. */
-export default function Rekening({ account, boekjaren, begin, end, lines }: Props) {
+export default function Rekening({ account, boekjaren, begin, end, lines, periods, kostenplaatsen, filters }: Props) {
     const t = useMessages();
     const r = t.rekening;
     const { date, money } = useFormat();
+    const { locale } = usePage<{ locale: string }>().props;
+    const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const href = `/rapporten/grootboek/${account.id}`;
+    const query = {
+        boekjaar: boekjaren.shown,
+        ...(filters.period ? { periode: filters.period } : {}),
+        ...(filters.kostenplaats ? { kostenplaats: filters.kostenplaats } : {}),
+        ...(filters.hideCorrected ? { verberg: true } : {}),
+    };
+    const narrow = (change: Record<string, string | boolean | undefined>) =>
+        router.get(href, { ...query, ...change }, { preserveScroll: true });
+    const periodItems = [
+        { value: ALL, label: r.periods.all },
+        ...periods.map((value) => ({ value, label: month.format(new Date(`${value}-01T00:00:00Z`)) })),
+    ];
+    const kostenplaatsItems = [
+        { value: ALL, label: r.allKostenplaatsen },
+        ...kostenplaatsen.map(({ value, number, name }) => ({ value, label: `${number} ${name}` })),
+    ];
+    const filter = (
+        label: string,
+        id: string,
+        value: string,
+        items: { value: string; label: string }[],
+        onChange: (value: string | undefined) => void,
+    ) => (
+        <Field className="w-auto">
+            <FieldLabel htmlFor={id} className="sr-only">
+                {label}
+            </FieldLabel>
+            <Select
+                value={value}
+                items={items}
+                onValueChange={(chosen: string | null) => chosen && onChange(chosen === ALL ? undefined : chosen)}
+            >
+                <SelectTrigger id={id} className="w-full sm:w-44">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {items.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </Field>
+    );
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
     const title = `${account.number} ${account.name}`;
     const entry = (line: Line) => (
@@ -67,9 +126,33 @@ export default function Rekening({ account, boekjaren, begin, end, lines }: Prop
                 { label: t.navigation.grootboek, href: `/rapporten/grootboek?boekjaar=${boekjaren.shown}` },
             ]}
             line={<KindBadge kind={account.kind} />}
-            action={<ExportMenu href={`/rapporten/grootboek/${account.id}?boekjaar=${boekjaren.shown}`} />}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href={`/rapporten/grootboek/${account.id}`} />}
+            action={
+                <ExportMenu
+                    href={`${href}?${new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]))}`}
+                />
+            }
+            filters={<BoekjaarSelect boekjaren={boekjaren} href={href} />}
         >
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                {filter(r.period, 'period', filters.period ?? ALL, periodItems, (periode) => narrow({ periode }))}
+                {filter(
+                    t.common.kostenplaats,
+                    'kostenplaats',
+                    filters.kostenplaats ? String(filters.kostenplaats) : ALL,
+                    kostenplaatsItems,
+                    (kostenplaats) => narrow({ kostenplaats }),
+                )}
+                <Field orientation="horizontal" className="w-auto sm:ml-auto">
+                    <Switch
+                        id="hide-corrected"
+                        checked={filters.hideCorrected}
+                        onCheckedChange={(checked) => narrow({ verberg: checked || undefined })}
+                    />
+                    <FieldLabel htmlFor="hide-corrected" className="font-normal">
+                        {r.showCorrected}
+                    </FieldLabel>
+                </Field>
+            </div>
             <div className="overflow-x-auto rounded-lg border">
                 <Table>
                     <TableCaption className="sr-only">{r.caption(title, year)}</TableCaption>

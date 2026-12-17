@@ -12,8 +12,8 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use super::account_name;
 use super::export::{Cell, Format, Table};
-use super::{Boekjaren, account_name};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, Lines};
@@ -21,6 +21,7 @@ use crate::models::{
     BoekjaarId, JournalEntry, JournalEntryId, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats,
     SubkostenplaatsId, User,
 };
+use crate::models::{Boekjaren, Kostenplaatsgroep};
 
 /// Lists every kostenplaats, inactive ones included, with its baten, lasten and saldo.
 pub async fn index(
@@ -52,6 +53,17 @@ pub async fn index(
         ));
     }
     let total = report::result(boekjaren.shown()).await?;
+    // NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-16): a named range of a hundred is a heading;
+    // without any names the list stands on number alone.
+    let names = Kostenplaatsgroep::names(vereniging).await?;
+    let heading = |number: i32| -> Option<String> {
+        if names.is_empty() {
+            return None;
+        }
+        let start = number / 100 * 100;
+        let name = i16::try_from(start).ok().and_then(|start| names.get(&start));
+        Some(name.map_or_else(|| start.to_string(), |name| format!("{start} {name}")))
+    };
     if let Some(format) = query.formaat {
         let mut table = Table::new(Locale::of(&request), "kostenplaatsen", boekjaren.shown().label())?.columns(&[
             "kostenplaats",
@@ -59,7 +71,17 @@ pub async fn index(
             "lasten",
             "saldo",
         ])?;
+        let mut shown = None;
         for (place, name, (baten, lasten, saldo)) in &named {
+            let group = heading(place.number);
+            if let Some(text) = &group
+                && group != shown
+            {
+                table
+                    .rows
+                    .push(vec![Cell::Text(text.clone()), Cell::Empty, Cell::Empty, Cell::Empty]);
+                shown = group;
+            }
             table.rows.push(vec![
                 Cell::Text(format!("{:03} {name}", place.number)),
                 Cell::Cents(*baten),
@@ -80,6 +102,7 @@ pub async fn index(
         .iter()
         .map(|(place, name, (baten, lasten, saldo))| {
             json!({
+                "group": heading(place.number),
                 "id": place.id,
                 "number": format!("{:03}", place.number),
                 "name": name,
