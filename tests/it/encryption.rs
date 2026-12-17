@@ -277,3 +277,54 @@ async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::R
 
     Ok(())
 }
+
+/// A periodic orphan token of `policies` alone, as the server's tokens are made.
+async fn periodic_token(policies: &[&str]) -> laravel::Result<OpenBao> {
+    let created = bao(
+        "POST",
+        "auth/token/create-orphan",
+        json!({ "policies": policies, "no_default_policy": true, "period": "768h" }),
+    )
+    .await?;
+    assert!(created.successful(), "{}", created.status());
+    let reply: Value = created.json()?;
+    let config = laravel::config();
+
+    Ok(OpenBao {
+        address: config.section::<OpenBao>().address.clone(),
+        token: reply["auth"]["client_token"].as_str().expect("a token").to_owned(),
+    })
+}
+
+// NOTE: OpenBao 2.7 Token auth API, POST /auth/token/renew-self; without the default policy a
+// token renews only where its own policy grants `update` on that path.
+#[laravel::test]
+async fn the_app_renews_its_periodic_token(_app: Application) -> laravel::Result<()> {
+    let policy = r#"path "auth/token/renew-self" { capabilities = ["update"] }"#;
+    let written = bao("POST", "sys/policies/acl/opencash-renew", json!({ "policy": policy })).await?;
+    assert!(written.successful(), "{}", written.status());
+    let bao_config = periodic_token(&["opencash-renew"]).await?;
+
+    encryption::renew_token(&bao_config).await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_refused_renewal_fails_loud(_app: Application) -> laravel::Result<()> {
+    // An empty policy list would inherit the creating root token's policies.
+    let policy = r#"path "transit/keys/vereniging-none" { capabilities = ["read"] }"#;
+    let written = bao(
+        "POST",
+        "sys/policies/acl/opencash-no-renew",
+        json!({ "policy": policy }),
+    )
+    .await?;
+    assert!(written.successful(), "{}", written.status());
+    let bao_config = periodic_token(&["opencash-no-renew"]).await?;
+
+    let error = encryption::renew_token(&bao_config).await.unwrap_err();
+
+    assert!(matches!(key_error(&error), Some(KeyError::Refused(403))), "{error:?}");
+    Ok(())
+}

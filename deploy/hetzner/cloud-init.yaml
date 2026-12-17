@@ -156,10 +156,16 @@ write_files:
           "ciphertext" = []
         }
       }
+      path "auth/token/renew-self" {
+        capabilities = ["update"]
+      }
   - path: /etc/opencash/openbao/opencash-backup.hcl
     content: |
       path "sys/storage/raft/snapshot" {
         capabilities = ["read"]
+      }
+      path "auth/token/renew-self" {
+        capabilities = ["update"]
       }
   - path: /etc/systemd/system/openbao.service.d/opencash.conf
     content: |
@@ -596,6 +602,8 @@ write_files:
         { echo "opencash-backup: fill /etc/opencash/backup/backup.env and run it as backup.service" >&2; exit 1; }
       export BAO_ADDR=https://127.0.0.1:8200
       export BAO_CACERT=/usr/local/share/ca-certificates/opencash-local-ca.crt
+      # The token is periodic: each run renews it, and a refused renewal fails the run.
+      bao token renew >/dev/null
       # Content-MD5 alone lets the bucket check the bytes of each upload.
       export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
       root=/var/backups/opencash

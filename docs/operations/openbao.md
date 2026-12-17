@@ -130,7 +130,28 @@ path "transit/rewrap/vereniging-*" {
     "ciphertext" = []
   }
 }
+path "auth/token/renew-self" {
+  capabilities = ["update"]
+}
 ```
+
+### Renewing the tokens
+
+The app's and the backup's tokens are periodic orphan tokens with a period
+of 768 hours. Each renewal resets the TTL to the period, and a token that
+goes a whole period without one expires (OpenBao docs, "Tokens", "Periodic
+tokens"; API `POST /auth/token/renew-self`). Both are made with
+`-no-default-policy`, so each policy grants `update` on
+`auth/token/renew-self` and nothing more of the token store.
+
+- The app's scheduler calls `renew-self` once a day (`src/console/mod.rs`).
+  A refused renewal fails `schedule:run`, so `opencash-schedule.service`
+  fails and mails `ALERT_TO`.
+- `opencash-backup` runs `bao token renew` before the snapshot, every night;
+  a refused renewal fails `backup.service`, which mails `ALERT_TO`.
+
+A policy written before the renewal path was added lets no token renew:
+write it again (`bao policy write …`) before the token's period ends.
 
 A token made before the rewrap path was added cannot rotate: write the
 policy again (`bao policy write opencash-app opencash-app.hcl`); the token

@@ -5,3 +5,18 @@
 mod create_vereniging;
 mod keys;
 mod verify_audit_chain;
+
+use laravel::config::Section;
+use laravel::schedule::{self, Schedule};
+
+use crate::config::services::OpenBao;
+use crate::encryption::renew_token;
+
+// The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
+// days, and a refused one fails `schedule:run`, whose unit mails the team.
+#[schedule::tasks]
+fn schedule(schedule: &mut Schedule) {
+    schedule
+        .call(async |bao: Section<OpenBao>| renew_token(&bao).await)
+        .daily();
+}
