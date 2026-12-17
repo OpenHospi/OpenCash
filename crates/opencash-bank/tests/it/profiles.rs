@@ -56,9 +56,10 @@ fn abn_amro_reads_every_case_of_its_sample_list() {
 }
 
 #[test]
-fn abn_amro_reads_a_file_that_is_one_line() {
+fn abn_amro_reads_a_message_that_is_one_line() {
     // NOTE: ABN AMRO addendum v1.5 section 1.4: no carriage returns or line feeds.
-    assert!(!ABN_DAILY.contains('\n'));
+    let message = &ABN_DAILY[ABN_DAILY.find("<Document").unwrap()..];
+    assert!(!message.contains('\n') && !message.contains('\r'));
     assert_eq!(read(ABN_DAILY).statements[0].transactions.len(), 14);
 }
 
