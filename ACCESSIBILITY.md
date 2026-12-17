@@ -12,9 +12,11 @@ holds for the people who build OpenCash.
 This document says what OpenCash aims for, what contributors check, how to
 report a barrier and what happens after you do.
 
-OpenCash is in its requirements phase. The application has no screens beyond
-the framework's starting pages yet, so nothing below describes a tested
-product. It describes the rules every screen is built to.
+OpenCash runs at <https://opencash.nl>: the public site and the application
+for the penningmeester (booking, kostenplaatsen and begroting, bank
+statements, documents, reports, users and roles). Every screen is built to the
+rules below and checked by the automated tests this document describes. No
+evaluation by a person outside the project has been done.
 
 ## Priorities
 
@@ -56,8 +58,10 @@ In short:
 - Every page gets an automated axe check for WCAG 2.2 A and AA in the
   end-to-end suite. A violation is fixed, never excluded from the check.
 
-The end-to-end suite with the axe checks is built together with the first
-real screens; until then the checks above are done in review.
+The end-to-end suite (`tests/e2e/`, Playwright) runs every journey in the
+light and the dark theme and scans each screen it reaches with axe. The
+public pages are also scanned at 1440 and 390 pixels wide and checked for
+reflow at 320 pixels.
 
 A pull request that changes the interface says in its description how it was
 checked: with the keyboard alone, and with a screen reader where it changes
@@ -73,8 +77,10 @@ browser and device, and any assistive technology you use. A screenshot or
 recording is welcome but never required, and you never need to tell us about
 a disability.
 
-Opening an issue needs a GitHub account. A way to report without one is not
-set up yet; until it is, this is a known gap in how OpenCash takes reports.
+No GitHub account? E-mail <support@opencash.nl>, in Dutch or English, with
+the same two answers. The maintainer files your report as an issue with the
+Accessibility barrier form, without your name or e-mail address, and answers
+you by e-mail.
 
 Do not include real member names, amounts tied to a person, IBANs or
 passwords; blur them in a screenshot.
@@ -114,8 +120,9 @@ interface. When maintainership changes, this responsibility moves with it.
 
 ## Supported environments
 
-Nothing has been tested yet, because there are no screens to test. The plan
-is to test each release, once the first screens exist, with:
+Each release is tested automatically in Chromium (Playwright's Desktop Chrome
+profile), in the light and the dark theme, with axe for WCAG 2.2 A and AA. The
+plan is to also test each release by hand with:
 
 - the current versions of Firefox, Chrome, Edge and Safari on desktop, and
   Safari on iOS and Chrome on Android;
@@ -124,12 +131,14 @@ is to test each release, once the first screens exist, with:
   TalkBack with Chrome on Android;
 - browser zoom at 200 % and 400 %.
 
-This section will list what was tested, with versions, once it has been.
+This section will list what was tested by hand, with versions, once it has
+been.
 
 ## Known limitations
 
-None documented yet. That does not mean OpenCash has no barriers: no
-evaluation has been done, because the application has no real screens yet.
+None documented yet. That does not mean OpenCash has no barriers: the
+automated checks find only part of them, and no evaluation by hand has been
+done.
 Open barriers are listed under the
 [`accessibility` label](https://github.com/OpenHospi/OpenCash/issues?q=is%3Aissue+is%3Aopen+label%3Aaccessibility).
 
