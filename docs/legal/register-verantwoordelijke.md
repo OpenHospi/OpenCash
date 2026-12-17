@@ -26,7 +26,7 @@ De gegevens hieronder komen uit de [privacyverklaring](privacyverklaring.md), de
 
 ## 2. De verwerkingen (lid 1 onder b, c, d en f)
 
-Voor de verwerkingen 2.1 tot en met 2.7 is de grondslag het gerechtvaardigd belang van de stichting (AVG art. 6 lid 1 onder f); de afweging staat in de belangenafweging. De ontvangers die in elke verwerking terugkomen, staan in hoofdstuk 3.
+Voor de verwerkingen 2.1 tot en met 2.7 is de grondslag het gerechtvaardigd belang van de stichting (AVG art. 6 lid 1 onder f); de afweging staat in de belangenafweging. Voor 2.8 en 2.9 is de grondslag een wettelijke plicht (art. 6 lid 1 onder c): voor 2.8 art. 28 lid 3 onder b, voor 2.9 de wet die de vordering noemt. De ontvangers die in elke verwerking terugkomen, staan in hoofdstuk 3.
 
 ### 2.1 Aanmelden van een vereniging
 
