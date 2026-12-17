@@ -32,6 +32,15 @@ pub enum BookingKind {
 
 // NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message is a key of
 // the frontend's `validation` messages, translated in the user's language.
+/// Which result accounts take a line of Geld uit or Geld in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Categories {
+    /// Costs for Geld uit and income for Geld in, as the booking form offers them.
+    OfKind,
+    /// Costs and income both, so a bank line also books a credit note received or a refund paid.
+    Either,
+}
+
 /// A filled-in booking form, before it becomes an entry.
 #[laravel::input]
 #[validate(authenticated)]
@@ -139,7 +148,7 @@ struct Choices {
 
 impl Booking {
     /// Turns the form into a balanced entry of `vereniging`. Geld uit and Geld in get the kas or
-    /// bank line that balances their categories.
+    /// bank line that balances their categories, which `categories` limits.
     ///
     /// # Errors
     ///
@@ -147,8 +156,8 @@ impl Booking {
     /// inactive kostenplaats or subkostenplaats, a date outside an open boekjaar, a memoriaal that
     /// does not balance, amounts too large to add up, a typed btw amount not below its line's
     /// amount, or one that differs from its tariff by more than a cent without a reason.
-    pub async fn entry(self, vereniging: VerenigingId) -> laravel::Result<NewEntry> {
-        self.build(vereniging, None).await
+    pub async fn entry(self, vereniging: VerenigingId, categories: Categories) -> laravel::Result<NewEntry> {
+        self.build(vereniging, categories, None).await
     }
 
     /// Turns a Geld uit form into a balanced entry of `vereniging` whose total goes to `counter`, an
@@ -159,10 +168,15 @@ impl Booking {
     /// Returns the errors of [`Booking::entry`], and a validation error on `account` when
     /// `counter` is no enabled account.
     pub async fn entry_against(self, vereniging: VerenigingId, counter: AccountId) -> laravel::Result<NewEntry> {
-        self.build(vereniging, Some(counter)).await
+        self.build(vereniging, Categories::OfKind, Some(counter)).await
     }
 
-    async fn build(self, vereniging: VerenigingId, counter: Option<AccountId>) -> laravel::Result<NewEntry> {
+    async fn build(
+        self,
+        vereniging: VerenigingId,
+        categories: Categories,
+        counter: Option<AccountId>,
+    ) -> laravel::Result<NewEntry> {
         let open = Boekjaar::query()
             .filter(
                 Boekjaar::vereniging_id.eq(vereniging)
@@ -183,7 +197,7 @@ impl Booking {
                     Some(_) => invalid!(account => "account"),
                     None => choices.money(self.from, "from")?,
                 };
-                self.money_lines(&choices, total)?
+                self.money_lines(&choices, categories, total)?
             }
             BookingKind::Overboeking => (self.transfer_lines(&choices)?, false),
             BookingKind::Memoriaal => (self.memoriaal_lines(&choices)?, false),
@@ -207,8 +221,13 @@ impl Booking {
 
     /// Books each category on its side and the total against `money`, the kas or bank account. Also
     /// says whether a typed btw amount differs from its tariff by more than a cent.
-    fn money_lines(&self, choices: &Choices, money: AccountId) -> laravel::Result<(Vec<NewLine>, bool)> {
-        let (side, kind) = if self.kind == BookingKind::Uit {
+    fn money_lines(
+        &self,
+        choices: &Choices,
+        categories: Categories,
+        money: AccountId,
+    ) -> laravel::Result<(Vec<NewLine>, bool)> {
+        let (side, own) = if self.kind == BookingKind::Uit {
             (Side::Debit, AccountKind::Lasten)
         } else {
             (Side::Credit, AccountKind::Baten)
@@ -220,9 +239,11 @@ impl Booking {
         let mut balance = Balance::ZERO;
         let mut differs = false;
         for (index, line) in self.lines.iter().enumerate() {
-            if choices.accounts.get(&line.account).map(|account| account.kind) != Some(kind) {
-                invalid!(format!("lines.{index}.account") => "category");
-            }
+            let kind = match choices.accounts.get(&line.account).map(|account| account.kind) {
+                Some(kind) if kind == own => kind,
+                Some(kind @ (AccountKind::Lasten | AccountKind::Baten)) if categories == Categories::Either => kind,
+                _ => invalid!(format!("lines.{index}.account") => "category"),
+            };
             let Some(amount) = line.cents.and_then(|cents| Amount::new(cents).ok()) else {
                 invalid!(format!("lines.{index}.cents") => "required");
             };
@@ -235,7 +256,7 @@ impl Booking {
                 lines.push(choices.line(index, line, booking)?);
                 continue;
             };
-            let (rubriek, btw_account) = choices.btw(index, self.kind, tarief, self.date)?;
+            let (rubriek, btw_account) = choices.btw(index, kind, tarief, self.date)?;
             let computed = BtwTarief::on(tarief, self.date)
                 .or_abort(500)?
                 .btw_in(amount)
@@ -368,13 +389,17 @@ impl Choices {
     }
 
     /// Finds the rubriek of a line with btw and the account its btw goes to: Te vorderen btw
-    /// (rubriek 5b) for Geld uit, Te betalen btw (1a or 1b by tariff) for Geld in.
+    /// (rubriek 5b) for a cost, Te betalen btw (1a or 1b by tariff) for an income. Money in on a
+    /// cost or out on an income books on the other side, so it lowers that rubriek.
     // NOTE: Wet OB 1968 art. 15 (voorbelasting, rubriek 5b) and art. 9 (the tariffs of rubrieken 1a
-    // and 1b); the rubrieken come from the ODB form of the booking's date.
+    // and 1b); the rubrieken come from the ODB form of the booking's date. A credit note is an
+    // invoice (art. 34f) and lowers the voorbelasting of the period it comes in (art. 15 lid 1
+    // onder a; Belastingdienst, Stichting en Vereniging Loket, "Aftrek voorbelasting"); a refund
+    // lowers the maatstaf of heffing in the period it is fixed (art. 29 lid 1, 2 and 4).
     fn btw(
         &self,
         index: usize,
-        kind: BookingKind,
+        kind: AccountKind,
         tarief: BtwTariefKind,
         date: Date,
     ) -> laravel::Result<(&'static str, AccountId)> {
@@ -383,7 +408,7 @@ impl Choices {
             invalid!(field.clone() => "btw");
         }
         let (code, rgs) = match (kind, tarief) {
-            (BookingKind::Uit, _) => ("5b", "BSchBepBoo"),
+            (AccountKind::Lasten, _) => ("5b", "BSchBepBoo"),
             (_, BtwTariefKind::Hoog) => ("1a", "BSchBepBtw"),
             (_, BtwTariefKind::Laag) => ("1b", "BSchBepBtw"),
         };

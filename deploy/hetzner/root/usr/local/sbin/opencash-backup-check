@@ -3,6 +3,11 @@
 # SPDX-License-Identifier: MIT
 # Fails, and so alerts, when no backup finished in the last 26 hours:
 # opencash-backup moves a run into its folder only once every step passed.
+# It also fails when no restore test passed in the last 35 days, so a
+# monthly run that never started alerts too.
 set -euo pipefail
 recent="$(find /var/backups/opencash -mindepth 1 -maxdepth 1 -type d -name '20*' -mmin -$((26 * 60)) -print -quit)"
 [[ -n $recent ]] || { echo "opencash-backup-check: no backup finished in the last 26 hours" >&2; exit 1; }
+passed=/var/lib/opencash-restore-test/passed
+[[ -n $(find "$passed" -mmin -$((35 * 24 * 60)) -print 2>/dev/null) ]] ||
+  { echo "opencash-backup-check: no restore test passed in the last 35 days" >&2; exit 1; }

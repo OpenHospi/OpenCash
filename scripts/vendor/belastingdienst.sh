@@ -6,14 +6,15 @@
 #
 # Vendors the Belastingdienst sources into docs/specs/belastingdienst/:
 #
-#   pages/  the guidance pages of belastingdienst.nl listed below (btw and
+#   pages/  the guidance pages of belastingdienst.nl and its Stichting en
+#           Vereniging Loket listed below (btw and
 #           vpb for stichtingen and verenigingen, tarieven, vrijstellingen,
 #           KOR, aangiftetijdvak, btw-id and ob-nummer, bewaarplicht, ANBI),
 #           each pinned here by URL and sha256 and, as a set, by the tree
 #           digest of the "Belastingdienst guidance pages" row of
 #           docs/VERSIONS.md. A page has no dated URL, so the sha256 is the
 #           pin: an edited page fails the run and is read before re-pinning.
-#           The WordPress pages of odb.belastingdienst.nl carry a nonce that
+#           The WordPress pages of odb.belastingdienst.nl and the Loket carry a nonce that
 #           rotates every few hours, so every pin and the tree digest hash
 #           the page with that nonce blanked (page_normalize); the file
 #           itself stays verbatim as served.
@@ -104,7 +105,9 @@ btw-aangifte-corrigeren a8bc36a05082119992f80701055ae9f473b53abe7210041f5dadccc9
 administratie-bewaren 8ef5505ac4c63ed8d3cc5e7ea6e301b7f5b37a953af8e7d6eae0741377502d95 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/hoelang-moet-u-gegevens-bewaren
 administratie-opzetten 4c5784b0df4044ff022def0c9e3d796357386804c92d497cffee1beaf8fc33c9 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/een_administratie_opzetten
 anbi-voorwaarden f2c7d5a1daf45cb9060fac505359b1e48800b2dbcd4c9103c461a47e51e14077 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/goede_doelen/algemeen_nut_beogende_instellingen/aan_welke_voorwaarden_moet_een_anbi_voldoen/
-odb-copyright fc935e3d20c07d45b8ec4d453003770bf55bf8ca64aaa724f3f7d59b7bd97710 https://odb.belastingdienst.nl/copyright/
+sv-copyright 6bc811fb764a6163cd8156e9c951b8106b58b02e0d3ee72c5535866a9eb2de65 https://stichtingenvereniging.belastingdienst.nl/copyright/
+sv-aftrek-voorbelasting 30d5aa6753c4c89d567fe0c3bfdbe916252600767bb66bf903c1ac257ecb174c https://stichtingenvereniging.belastingdienst.nl/aangifte/aangifte-omzetbelasting/aftrek-voorbelasting/
+odb-copyright 06ff10cdc9707a31258b76fc802b040ec13ba1be286e6be4c710ea1e5b4cd9c0 https://odb.belastingdienst.nl/copyright/
 PAGES
 }
 
@@ -256,14 +259,15 @@ fetch() {
 Vendored verbatim by \`scripts/vendor/belastingdienst.sh\`. Never edit a file
 here: change the pin and re-run the script.
 
-- Source: <https://www.belastingdienst.nl/> (guidance pages) and
-  <https://odb.belastingdienst.nl/> (Ondersteuning Digitaal Berichtenverkeer,
+- Source: <https://www.belastingdienst.nl/> and
+  <https://stichtingenvereniging.belastingdienst.nl/> (the Stichting en
+  Vereniging Loket; guidance pages) and <https://odb.belastingdienst.nl/> (Ondersteuning Digitaal Berichtenverkeer,
   the documentation for software that files through Digipoort)
 - Fetched: $fetched
 - Pages: $(corpus_file_count "$dest/pages"), each pinned by URL and sha256 in
   the script; their tree digest is the "$pages_item" row. Each sha256 and
   the tree digest hash the page with the value of its WordPress nonce
-  (\`"nonce":"..."\`) blanked, because odb.belastingdienst.nl rotates that
+  (\`"nonce":"..."\`) blanked, because the WordPress sites rotate that
   nonce between fetches of the same text; the files are the bytes as
   served on the fetch date
 - Licence: CC0 1.0 for text. The Belastingdienst copyright page
@@ -278,8 +282,10 @@ here: change the pin and re-run the script.
   (vendored as \`pages/odb-copyright.html\`): "Op de tekst van deze website
   is de Creative Commons Zero verklaring (CC0 Public Domain) van
   toepassing. Dit betekent dat wij elke vorm van hergebruik van de tekst
-  toestaan, tenzij bij een bepaald onderdeel anders staat vermeld." No
-  vendored member states other terms; the PDFs of the XAF package state
+  toestaan, tenzij bij een bepaald onderdeel anders staat vermeld." The
+  Stichting en Vereniging Loket's copyright page (vendored as
+  \`pages/sv-copyright.html\`), read on 2026-12-17, states the same
+  sentence for its own text. No vendored member states other terms; the PDFs of the XAF package state
   "© XML Platform" and stay cache only like every PDF. The HTML pages only reference images
   (the logo, screenshots) and none is vendored; the ODB PDFs embed images,
   so the PDFs and the nested ZIPs stay in \`$cache/\` and are never

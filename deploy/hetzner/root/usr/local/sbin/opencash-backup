@@ -1,9 +1,9 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: OpenHospi
 # SPDX-License-Identifier: MIT
-# Backs up the database (pg_dump) and the OpenBao storage (a raft
-# snapshot, which holds no unseal key), each encrypted with AES-256 in
-# OCB mode under the passphrase, to Object Storage in Nuremberg, the only
+# Backs up the database (pg_dump), the OpenBao storage (a raft snapshot,
+# which holds no unseal key) and the restore test's canary, the first two
+# encrypted with AES-256 in OCB mode under the passphrase, to Object Storage in Nuremberg, the only
 # copy off the server, whose lifecycle rule removes it after 35 days, and
 # to this disk for 7 days. It never deletes from the bucket. It fails,
 # and so alerts, when the disk is fuller than 80%. It runs every night and
@@ -33,12 +33,18 @@ encrypt() {
 }
 # The local socket as postgres: no network, so no TLS to need.
 runuser -u postgres -- pg_dump --format=custom opencash | encrypt "$work/opencash.dump.gpg"
+# A synthetic canary under the transit key restore-canary, which no vereniging uses, encrypted
+# before the snapshot; opencash-restore-test decrypts it from the restored OpenBao.
+canary="opencash restore canary $stamp"
+ciphertext="$(bao write -field=ciphertext transit/encrypt/restore-canary \
+  plaintext="$(printf '%s' "$canary" | base64 -w0)")"
+printf '%s\n%s\n' "$canary" "$ciphertext" >"$work/canary.txt"
 bao operator raft snapshot save "$work/openbao.snap"
 encrypt "$work/openbao.snap.gpg" <"$work/openbao.snap"
 rm -f "$work/openbao.snap"
 rm -r -f "$work/gnupg"
-(cd "$work" && sha256sum opencash.dump.gpg openbao.snap.gpg >SHA256SUMS)
-for file in opencash.dump.gpg openbao.snap.gpg SHA256SUMS; do
+(cd "$work" && sha256sum opencash.dump.gpg openbao.snap.gpg canary.txt >SHA256SUMS)
+for file in opencash.dump.gpg openbao.snap.gpg canary.txt SHA256SUMS; do
   aws s3api put-object --bucket "$BACKUP_BUCKET" --key "opencash/$stamp/$file" \
     --body "$work/$file" --content-md5 "$(openssl md5 -binary "$work/$file" | base64)" >/dev/null
 done

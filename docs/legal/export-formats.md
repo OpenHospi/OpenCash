@@ -14,8 +14,8 @@ Under Reports you download every report of a financial year as Excel, CSV or PDF
 | General ledger | Account, Kind, Closing balance |
 | General ledger of one account | Description, Date, Entry, Cost centre, Debit, Credit, Balance |
 | Trial balance | Account, Kind, Debit, Credit |
-| Balance sheet | Account, Amount |
-| Income and expenditure | Account, Kind, Amount |
+| Balance sheet | Account, Amount, Prior year |
+| Income and expenditure | Account, Kind, Amount, Prior year |
 | Cost centres | Cost centre, Actual Income, Actual Expenses, Balance. With a budget, Income and Expenses of every budget shown come first, and Difference from budget replaces Balance. |
 | One cost centre | Sub cost centre, Income, Expenses, Balance |
 | VAT overview | Box, Turnover, VAT |

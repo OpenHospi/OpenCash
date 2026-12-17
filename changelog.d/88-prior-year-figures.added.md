@@ -1,0 +1,1 @@
+- The balans and the staat van baten en lasten show the figure of the prior boekjaar beside each line and total, on screen and in the Excel, CSV and PDF exports. A first boekjaar compares its balans with its beginbalans; without a prior year the column stays empty with a note.

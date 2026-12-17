@@ -1,0 +1,8 @@
+[Unit]
+Description=Restore the newest backup into a throwaway database and OpenBao and check it
+After=postgresql.service openbao.service backup.service
+OnFailure=alert@%n.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/opencash/backup/backup.env
+ExecStart=/usr/local/sbin/opencash-restore-test

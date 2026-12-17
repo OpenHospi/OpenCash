@@ -192,6 +192,21 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
     await book.getByRole('button', { name: 'Boeken' }).click();
     await expect(page.getByText('Synthetische Drukkerij')).toHaveCount(0);
 
+    // Money in on a cost account is a credit note: its btw lowers the voorbelasting.
+    await page.getByRole('button', { name: /Synthetisch Lid/ }).click();
+    await page.getByRole('menuitem', { name: 'Boeken' }).click();
+    await book.getByRole('combobox', { name: 'Tegenrekening' }).fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    await book.getByRole('combobox', { name: 'Btw' }).click();
+    await page.getByRole('option', { name: '21%' }).click();
+    // 125,00 incl. 21% holds 21,69 btw.
+    await expect(btwAmount).toHaveValue('21,69');
+    await book.getByLabel('Omschrijving').fill('Creditnota drukwerk');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'te-verwerken-creditnota');
+    await book.getByRole('button', { name: 'Boeken' }).click();
+    await expect(page.getByText('Synthetisch Lid')).toHaveCount(0);
+
     await page.goto('/boekingen');
     await page
         .getByRole('link', { name: /Boeking 2026-0001 openen/ })

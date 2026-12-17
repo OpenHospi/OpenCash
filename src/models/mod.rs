@@ -34,7 +34,7 @@ pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
     Length, ReopenedMail, ReopenedNotice, Reopening, ReopeningId, today,
 };
-pub use booking::{Booking, BookingKind, BookingLine, Draft, DraftLine};
+pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use concept::{Concept, ConceptId};
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
