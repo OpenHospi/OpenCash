@@ -1,0 +1,204 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { Link } from '@inertiajs/react';
+import { FileTextIcon, InfoIcon, Undo2Icon } from 'lucide-react';
+
+import { Page } from '@/components/page';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import {
+    Table,
+    TableBody,
+    TableCaption,
+    TableCell,
+    TableFooter,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useFormat, useMessages } from '@/lang';
+
+/** Another entry this one is tied to, by its number in its boekjaar. */
+interface Linked {
+    id: number;
+    number: string;
+}
+
+interface Entry {
+    id: number;
+    number: string;
+    date: string;
+    description: string;
+    postedBy: string;
+    postedAt: string;
+    /** Why it was corrected, on the reversal and the corrected entry. */
+    reason: string | null;
+    reverses: Linked | null;
+    reversedBy: Linked | null;
+    corrects: Linked | null;
+    correctedBy: Linked | null;
+    lines: {
+        id: number;
+        number: string;
+        name: string;
+        kostenplaats: string | null;
+        subkostenplaats: string | null;
+        debit: number;
+        credit: number;
+    }[];
+    /** The total of either side, in cents. */
+    total: number;
+}
+
+const BOEKINGEN = '/boekingen';
+
+/** Shows one posted entry: who posted it and when, its lines, and its correction links (docs/ARCHITECTURE.md 4.12). */
+export default function Show({ canCorrect, entry }: { canCorrect: boolean; entry: Entry }) {
+    const t = useMessages();
+    const { date, dateTime, money } = useFormat();
+    const b = t.boeking;
+    const links: [string, Linked | null][] = [
+        [b.reverses, entry.reverses],
+        [b.reversedBy, entry.reversedBy],
+        [b.corrects, entry.corrects],
+        [b.correctedBy, entry.correctedBy],
+    ];
+
+    return (
+        <Page
+            title={b.title(entry.number)}
+            crumbs={[{ label: t.navigation.boekingen, href: BOEKINGEN }]}
+            line={`${date(entry.date)} · ${entry.description}`}
+            action={
+                canCorrect && (
+                    <Button nativeButton={false} render={<Link href={`${BOEKINGEN}/${entry.id}/correctie`} />}>
+                        <Undo2Icon data-icon="inline-start" />
+                        {t.boekingen.correct}
+                    </Button>
+                )
+            }
+        >
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <div className="flex flex-col gap-6">
+                    <dl className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+                        <div>
+                            <dt className="text-sm text-muted-foreground">{b.who}</dt>
+                            <dd>{entry.postedBy}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-sm text-muted-foreground">{b.when}</dt>
+                            <dd className="tabular-nums">{dateTime(entry.postedAt)}</dd>
+                        </div>
+                        {entry.reason && (
+                            <div className="sm:col-span-2">
+                                <dt className="text-sm text-muted-foreground">{t.boekingen.reason}</dt>
+                                <dd>{entry.reason}</dd>
+                            </div>
+                        )}
+                        {links.map(
+                            ([label, linked]) =>
+                                linked && (
+                                    <div key={label}>
+                                        <dt className="text-sm text-muted-foreground">{label}</dt>
+                                        <dd>
+                                            <Link
+                                                href={`${BOEKINGEN}/${linked.id}`}
+                                                className="font-medium underline underline-offset-4"
+                                            >
+                                                {linked.number}
+                                            </Link>
+                                        </dd>
+                                    </div>
+                                ),
+                        )}
+                    </dl>
+                    <div className="overflow-x-auto rounded-lg border">
+                        <Table>
+                            <TableCaption className="sr-only">{b.caption}</TableCaption>
+                            <TableHeader className="bg-muted">
+                                <TableRow>
+                                    <TableHead scope="col">{t.rapporten.account}</TableHead>
+                                    <TableHead scope="col" className="hidden sm:table-cell">
+                                        {t.common.kostenplaats}
+                                    </TableHead>
+                                    <TableHead scope="col" className="text-right">
+                                        <span className="inline-flex items-center gap-1">
+                                            {t.rapporten.debit}
+                                            <Tooltip>
+                                                <TooltipTrigger
+                                                    render={
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon-xs"
+                                                            aria-label={b.debitWhy}
+                                                        />
+                                                    }
+                                                >
+                                                    <InfoIcon />
+                                                </TooltipTrigger>
+                                                <TooltipContent>{b.debitWhy}</TooltipContent>
+                                            </Tooltip>
+                                        </span>
+                                    </TableHead>
+                                    <TableHead scope="col" className="text-right">
+                                        {t.rapporten.credit}
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {entry.lines.map((line) => (
+                                    <TableRow key={line.id}>
+                                        <TableHead scope="row" className="font-normal whitespace-normal">
+                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                {line.number}
+                                            </span>{' '}
+                                            {line.name}
+                                        </TableHead>
+                                        <TableCell className="hidden whitespace-normal sm:table-cell">
+                                            {line.kostenplaats ?? ''}
+                                            {line.subkostenplaats && (
+                                                <div className="text-muted-foreground">{line.subkostenplaats}</div>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {line.debit ? money(line.debit) : ''}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {line.credit ? money(line.credit) : ''}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                            <TableFooter>
+                                <TableRow>
+                                    <TableHead scope="row">{t.common.total}</TableHead>
+                                    <TableCell className="hidden sm:table-cell" />
+                                    <TableCell className="text-right tabular-nums">{money(entry.total)}</TableCell>
+                                    <TableCell className="text-right tabular-nums">{money(entry.total)}</TableCell>
+                                </TableRow>
+                            </TableFooter>
+                        </Table>
+                    </div>
+                </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{b.document}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <Empty>
+                            <EmptyHeader>
+                                <EmptyMedia variant="icon">
+                                    <FileTextIcon />
+                                </EmptyMedia>
+                                <EmptyTitle>{t.boekingen.noDocument}</EmptyTitle>
+                            </EmptyHeader>
+                        </Empty>
+                    </CardContent>
+                </Card>
+            </div>
+        </Page>
+    );
+}

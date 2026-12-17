@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, Link, router, useForm } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from 'lucide-react';
-import { type KeyboardEvent, useId, useRef, useState } from 'react';
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, Undo2Icon } from 'lucide-react';
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
 import { AmountInput } from '@/components/AmountInput';
@@ -13,10 +13,12 @@ import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { type Subkostenplaatsen, SubkostenplaatsSelect } from '@/components/subkostenplaats-select';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { type Messages } from '@/lang/nl';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -57,6 +59,8 @@ interface Props {
     today: string;
     /** The own concept the form goes on with. */
     concept: { id: number; form: Draft } | null;
+    /** The entry being corrected, with its lines as a memoriaal. */
+    correction: { id: number; number: string; form: Draft } | null;
 }
 
 const BOEKINGEN = '/boekingen';
@@ -75,6 +79,48 @@ export default function Create(props: Props) {
     const kinds = Object.keys(n.kinds) as Kind[];
     const withNew = { ...props, onNewSubkostenplaats: setAdding };
     const startOf = (option: Kind) => (concept?.form.kind === option ? concept.form : null);
+    const { correction } = props;
+
+    if (correction) {
+        return (
+            <Page
+                title={t.boekingen.correctTitle(correction.number)}
+                crumbs={[
+                    { label: t.navigation.boekingen, href: BOEKINGEN },
+                    { label: t.boeking.title(correction.number), href: `${BOEKINGEN}/${correction.id}` },
+                ]}
+            >
+                <Form
+                    action={`${BOEKINGEN}/${correction.id}/correctie`}
+                    method="post"
+                    className="flex max-w-5xl flex-col gap-6 text-base"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <Alert>
+                                <Undo2Icon />
+                                <AlertTitle>{n.correcting(correction.number)}</AlertTitle>
+                                <AlertDescription>{t.boekingen.correctLine}</AlertDescription>
+                            </Alert>
+                            <Memoriaal
+                                {...withNew}
+                                start={correction.form}
+                                errors={errors}
+                                processing={processing}
+                                reason={<Reason error={messageOf(t, errors.reason)} />}
+                            />
+                        </>
+                    )}
+                </Form>
+                {adding !== null && (
+                    <NewSubkostenplaats
+                        kostenplaats={props.kostenplaatsen.find((item) => item.value === adding)}
+                        onClose={() => setAdding(null)}
+                    />
+                )}
+            </Page>
+        );
+    }
 
     return (
         <Page title={n.title} crumbs={[{ label: t.navigation.boekingen, href: BOEKINGEN }]}>
@@ -149,17 +195,48 @@ interface FormProps extends Props {
     onNewSubkostenplaats: (kostenplaats: string) => void;
 }
 
+/** Turns a message key of the server into its text in the page's language. */
+const messageOf = (t: Messages, key: string | undefined) => (key === undefined ? undefined : validationMessage(t, key));
+
 /** The message of the server for a field, in the page's language. */
 function useError(errors: Errors) {
     const t = useMessages();
-    return (field: string) => {
-        const key = errors[field];
-        return key === undefined ? undefined : validationMessage(t, key);
-    };
+    return (field: string) => messageOf(t, errors[field]);
 }
 
-/** Boeken, Bewaren als concept and Annuleren; a concept keeps whatever the form holds, filled in or not. */
-function Actions({ concept, disabled }: { concept?: number; disabled: boolean }) {
+/** The required reason of a correction, kept with the reversal and the corrected entry. */
+function Reason({ error }: { error?: string }) {
+    const t = useMessages();
+    return (
+        <Field data-invalid={error ? true : undefined}>
+            <FieldLabel htmlFor="reason">{t.boekingen.reason}</FieldLabel>
+            <Textarea
+                id="reason"
+                name="reason"
+                maxLength={500}
+                required
+                aria-invalid={error ? true : undefined}
+                aria-describedby="reason-hint"
+            />
+            <FieldDescription id="reason-hint">{t.newBooking.reasonRequired}</FieldDescription>
+            <FieldError>{error}</FieldError>
+        </Field>
+    );
+}
+
+/**
+ * Boeken, Bewaren als concept and Annuleren; a concept keeps whatever the form holds, filled in or
+ * not. A correction is posted at once, never saved as a concept.
+ */
+function Actions({
+    concept,
+    disabled,
+    correcting = false,
+}: {
+    concept?: number;
+    disabled: boolean;
+    correcting?: boolean;
+}) {
     const t = useMessages();
     const [saving, setSaving] = useState(false);
     const save = (form: HTMLFormElement | null) => {
@@ -175,16 +252,18 @@ function Actions({ concept, disabled }: { concept?: number; disabled: boolean })
     return (
         <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={disabled || saving}>
-                {t.newBooking.book}
+                {correcting ? t.boekingen.correctSubmit : t.newBooking.book}
             </Button>
-            <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={(event) => save(event.currentTarget.form)}
-            >
-                {t.boekingen.saveConcept}
-            </Button>
+            {!correcting && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={(event) => save(event.currentTarget.form)}
+                >
+                    {t.boekingen.saveConcept}
+                </Button>
+            )}
             <Button variant="ghost" nativeButton={false} render={<Link href={BOEKINGEN} />}>
                 {t.common.cancel}
             </Button>
@@ -445,7 +524,8 @@ function Memoriaal({
     errors,
     processing,
     onNewSubkostenplaats,
-}: FormProps & { processing: boolean }) {
+    reason,
+}: FormProps & { processing: boolean; reason?: ReactNode }) {
     const t = useMessages();
     const n = t.newBooking;
     const { money } = useFormat();
@@ -628,7 +708,8 @@ function Memoriaal({
                     {error('lines') && <p className="text-sm text-destructive">{error('lines')}</p>}
                 </LineFooter>
             </fieldset>
-            <Actions concept={concept?.id} disabled={!balanced || processing} />
+            {reason}
+            <Actions concept={concept?.id} disabled={!balanced || processing} correcting={reason !== undefined} />
         </>
     );
 }
