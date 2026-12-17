@@ -37,27 +37,14 @@ pub async fn index(
 ) -> laravel::Result<Response> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
-    let saldi = report::saldi(boekjaren.shown()).await?;
     let locale = Locale::of(&request);
     if let Some(format) = query.formaat {
-        let mut table =
-            Table::new(locale, "grootboek", boekjaren.shown().label())?.columns(&["account", "kind", "eindsaldo"])?;
-        for kind in KINDS {
-            let word = table.kind(kind)?;
-            for saldo in saldi.iter().filter(|saldo| saldo.kind() == kind) {
-                table.rows.push(vec![
-                    Cell::Text(format!(
-                        "{} {}",
-                        saldo.number,
-                        account_name(locale, &saldo.name, &saldo.name_en)
-                    )),
-                    Cell::Text(word.clone()),
-                    Cell::Cents(if kind.debit_side() { saldo.cents } else { -saldo.cents }),
-                ]);
-            }
-        }
-        return Ok(table.download(format)?.into_response());
+        return Ok(table(boekjaren.shown(), locale)
+            .await?
+            .download(format)?
+            .into_response());
     }
+    let saldi = report::saldi(boekjaren.shown()).await?;
     let groups: Vec<_> = KINDS
         .iter()
         .map(|&kind| {
@@ -264,4 +251,31 @@ fn kostenplaats_options(labels: &HashMap<KostenplaatsId, String>) -> Vec<Value> 
             json!({ "value": id.to_string(), "number": number, "name": name })
         })
         .collect()
+}
+
+/// Writes the grootboek of `boekjaar`, every account with its eindsaldo by kind, as a table to
+/// export.
+///
+/// # Errors
+///
+/// Returns the database's error and a `500` when the strings lack a key.
+pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Table> {
+    let saldi = report::saldi(boekjaar).await?;
+    let mut table = Table::new(locale, "grootboek", boekjaar.label())?.columns(&["account", "kind", "eindsaldo"])?;
+    for kind in KINDS {
+        let word = table.kind(kind)?;
+        for saldo in saldi.iter().filter(|saldo| saldo.kind() == kind) {
+            table.rows.push(vec![
+                Cell::Text(format!(
+                    "{} {}",
+                    saldo.number,
+                    account_name(locale, &saldo.name, &saldo.name_en)
+                )),
+                Cell::Text(word.clone()),
+                Cell::Cents(if kind.debit_side() { saldo.cents } else { -saldo.cents }),
+            ]);
+        }
+    }
+
+    Ok(table)
 }

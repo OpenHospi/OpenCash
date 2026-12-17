@@ -19,6 +19,7 @@ pub mod document_files;
 pub mod document_pages;
 pub mod documents;
 pub mod entry_documents;
+pub mod exports;
 pub mod fiscal_status;
 pub mod fixtures;
 pub mod home;

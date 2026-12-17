@@ -666,3 +666,39 @@ pub fn category(rgs_code: &str) -> Option<usize> {
     let level2 = rgs_code.get(..4)?;
     CATEGORIES.iter().position(|(code, ..)| *code == level2)
 }
+
+/// The saldo of one account at the start of a boekjaar, in cents, debit positive.
+#[derive(Debug, db::FromRow)]
+pub struct OpeningSaldo {
+    pub number: String,
+    pub cents: i64,
+}
+
+/// Returns the beginbalans of `boekjaar` per account: the saldi carried from the boekjaren before
+/// it, the result of those on the account of the result of the boekjaar, and the opening entry of
+/// the first boekjaar. With the lines of the boekjaar outside its opening entry they make the
+/// saldibalans.
+///
+/// # Errors
+///
+/// Returns [`ReportError::NoResultAccount`] and the database's error.
+pub async fn opening_saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<OpeningSaldo>> {
+    let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
+    let target = carrier(boekjaar).await?;
+    db::query!(
+        "SELECT a.number, sum(m.amount)::bigint AS cents
+           FROM (SELECT CASE WHEN y.id = {id} OR a.rgs_code LIKE 'B%' THEN l.account_id ELSE {target} END
+                            AS account_id,
+                        l.amount
+                   FROM journal_lines l
+                   JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+                   JOIN boekjaren y ON y.vereniging_id = e.vereniging_id AND y.id = e.boekjaar_id
+                   JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+                  WHERE l.vereniging_id = {vereniging} AND (y.starts_on < {starts_on} OR (y.id = {id} AND e.opening))) m
+           JOIN accounts a ON a.vereniging_id = {vereniging} AND a.id = m.account_id
+          GROUP BY a.number
+          ORDER BY a.number"
+    )
+    .select_as::<OpeningSaldo>()
+    .await
+}

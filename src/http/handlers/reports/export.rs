@@ -108,7 +108,7 @@ impl Table {
     }
 
     /// The title line above the table: the report and its boekjaar.
-    fn heading(&self) -> String {
+    pub(crate) fn heading(&self) -> String {
         format!("{} {}", self.title, self.boekjaar)
     }
 
@@ -162,7 +162,7 @@ impl Table {
     /// Lays the table out on A4 pages in Helvetica, the amounts right-aligned in Courier.
     // NOTE: ISO 32000-1 9.6.2.2: the 14 standard fonts need no embedding; Courier's glyphs are all
     // 600 units wide, which right-aligns an amount without font metrics.
-    fn pdf(&self) -> Vec<u8> {
+    pub(crate) fn pdf(&self) -> Vec<u8> {
         const SHORT: f32 = 210.0;
         const LONG: f32 = 297.0;
         const MARGIN: f32 = 15.0;
@@ -273,7 +273,7 @@ impl Table {
 /// Puts a quote before text that a spreadsheet would read as a formula.
 // NOTE: ASVS 5.0 1.2.10 and the OWASP CSV Injection page: a field that starts with =, +, -, @,
 // a tab, a carriage return or a null is escaped with a single quote. Amounts are numbers we write.
-fn neutralised(text: &str) -> Cow<'_, str> {
+pub(crate) fn neutralised(text: &str) -> Cow<'_, str> {
     if text.starts_with(['=', '+', '-', '@', '\t', '\r', '\0']) {
         Cow::Owned(format!("'{text}"))
     } else {
@@ -282,7 +282,7 @@ fn neutralised(text: &str) -> Cow<'_, str> {
 }
 
 /// Writes cents as decimal euros with a point: "-1234.05".
-fn decimal(cents: i64) -> String {
+pub(crate) fn decimal(cents: i64) -> String {
     let sign = if cents < 0 { "-" } else { "" };
     let cents = cents.unsigned_abs();
     format!("{sign}{}.{:02}", cents / 100, cents % 100)

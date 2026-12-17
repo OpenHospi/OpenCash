@@ -1,0 +1,362 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The full export of a boekjaar as a ZIP (docs/ARCHITECTURE.md 4.11): what it holds, who may take
+//! it, and that it holds nothing of another vereniging.
+
+use std::collections::BTreeMap;
+use std::io::{Cursor, Read};
+
+use app::models::report;
+use app::models::{
+    Account, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, Grant, JournalEntry, Length, NewEntry, NewLine,
+    User, VerenigingId,
+};
+use aws_lc_rs::digest::{SHA256, digest};
+use laravel::http::client::Attachment;
+use laravel::storage;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use laravel::time::civil::{Date, date};
+use opencash_money::{Amount, Side, Signed};
+use zip::ZipArchive;
+
+use super::documents::{pdf, session};
+use super::verenigingen::{give_role, member, vereniging};
+
+async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> {
+    Ok(NewLine {
+        account: Account::query()
+            .filter(Account::number.eq(number))
+            .first_or_fail()
+            .await?
+            .id,
+        booking: Signed::new(side, Amount::new(cents).expect("a positive amount")),
+        kostenplaats: None,
+        subkostenplaats: None,
+        btw_code: None,
+        rgs_mutatie: None,
+    })
+}
+
+async fn post(
+    pen: &User,
+    on: Date,
+    description: &str,
+    debit: &str,
+    credit: &str,
+    cents: i64,
+) -> laravel::Result<JournalEntry> {
+    let lines = vec![
+        line(debit, Side::Debit, cents).await?,
+        line(credit, Side::Credit, cents).await?,
+    ];
+    JournalEntry::post(pen, "exports-test", NewEntry::new(on, description.to_owned(), lines)?).await
+}
+
+/// Posts four entries over two boekjaren and returns both: 2026-2027 holds the beginvermogen, a
+/// contributie and a borrel; 2027-2028 a second contributie.
+async fn books(pen: &User, vereniging: VerenigingId) -> laravel::Result<(BoekjaarId, BoekjaarId, JournalEntry)> {
+    vereniging
+        .scope(async || {
+            let first = Boekjaar::query().first_or_fail().await?.id;
+            let second = Boekjaar::open_next(pen, Length::TwelveMonths).await?.id;
+            post(pen, date(2026, 9, 5), "Beginvermogen", "1100", "0500", 100_000).await?;
+            post(pen, date(2026, 10, 1), "Contributie oktober", "1100", "8000", 50_000).await?;
+            let borrel = post(pen, date(2026, 10, 10), "=Borrel", "4010", "1100", 12_000).await?;
+            post(pen, date(2027, 9, 10), "Contributie september", "1100", "8000", 20_000).await?;
+            Ok((first, second, borrel))
+        })
+        .await
+}
+
+async fn export(app: &Application, vereniging: VerenigingId, user: &User, boekjaar: BoekjaarId) -> TestResponse {
+    app.get(format!("/exports/{boekjaar}"))
+        .acting_as(user)
+        .with_session(session(vereniging))
+        .await
+}
+
+/// Every file of the ZIP by its path.
+fn files(response: &TestResponse) -> BTreeMap<String, Vec<u8>> {
+    let mut zip = ZipArchive::new(Cursor::new(response.bytes().to_vec())).expect("the export is a ZIP");
+    let mut files = BTreeMap::new();
+    for index in 0..zip.len() {
+        let mut file = zip.by_index(index).expect("a file of the ZIP");
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).expect("the file reads");
+        files.insert(file.name().expect("a UTF-8 name").into_owned(), bytes);
+    }
+    files
+}
+
+/// The rows of a CSV file of the export, each a map from column to field.
+fn table(files: &BTreeMap<String, Vec<u8>>, name: &str) -> Vec<BTreeMap<String, String>> {
+    let mut reader = csv::Reader::from_reader(files.get(name).map(Vec::as_slice).unwrap_or_default());
+    let header = reader.headers().expect("a header").clone();
+    reader
+        .records()
+        .map(|record| {
+            let record = record.expect("a row");
+            header
+                .iter()
+                .zip(record.iter())
+                .map(|(column, field)| (column.to_owned(), field.to_owned()))
+                .collect()
+        })
+        .collect()
+}
+
+/// Reads a decimal euro amount with a point back into cents.
+fn cents(field: &str) -> i64 {
+    let (euros, cents) = field.split_once('.').expect("an amount with two decimals");
+    let sign = if euros.starts_with('-') { -1 } else { 1 };
+    sign * (euros.trim_start_matches('-').parse::<i64>().expect("euros") * 100 + cents.parse::<i64>().expect("cents"))
+}
+
+/// The saldo per account that beginbalans.csv and the lines outside the opening entry add up to.
+fn trial_balance(files: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, i64> {
+    let mut saldi: BTreeMap<String, i64> = BTreeMap::new();
+    for row in table(files, "beginbalans.csv") {
+        *saldi.entry(row["rekening"].clone()).or_default() += cents(&row["debet"]) - cents(&row["credit"]);
+    }
+    for row in table(files, "boekingsregels.csv")
+        .into_iter()
+        .filter(|row| row["beginbalans"] == "false")
+    {
+        *saldi.entry(row["rekening"].clone()).or_default() += cents(&row["debet"]) - cents(&row["credit"]);
+    }
+    saldi.retain(|_, cents| *cents != 0);
+    saldi
+}
+
+#[laravel::test]
+async fn the_csv_tables_read_back_give_the_saldibalans_of_each_boekjaar(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (first, second, _) = books(&pen, a).await?;
+
+    for boekjaar in [first, second] {
+        let response = export(&app, a, &pen, boekjaar).await;
+        response.assert_ok();
+        let files = files(&response);
+        let expected: BTreeMap<String, i64> = a
+            .scope(async || {
+                let boekjaar = Boekjaar::query()
+                    .filter(Boekjaar::id.eq(boekjaar))
+                    .first_or_fail()
+                    .await?;
+                report::saldi(&boekjaar).await
+            })
+            .await?
+            .into_iter()
+            .filter(|saldo| saldo.cents != 0)
+            .map(|saldo| (saldo.number, saldo.cents))
+            .collect();
+        assert_eq!(trial_balance(&files), expected);
+    }
+
+    // NOTE: settled on #272: the result of 2026-2027 (38000 credit) carries on 0590 into 2027-2028.
+    let files = files(&export(&app, a, &pen, second).await);
+    let opening: BTreeMap<String, i64> = table(&files, "beginbalans.csv")
+        .into_iter()
+        .map(|row| (row["rekening"].clone(), cents(&row["debet"]) - cents(&row["credit"])))
+        .collect();
+    assert_eq!(
+        opening,
+        BTreeMap::from([
+            ("0500".to_owned(), -100_000),
+            ("0590".to_owned(), -38_000),
+            ("1100".to_owned(), 138_000)
+        ])
+    );
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.11 (owner, 2026-12-15): the export is complete, with the documents
+// decrypted, the reports as PDF, index.csv and MANIFEST.sha256; BW 2:10 lid 4 keeps the paper balans.
+#[laravel::test]
+async fn the_export_holds_the_tables_documents_reports_and_a_manifest(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (first, _, borrel) = books(&pen, a).await?;
+    let original = pdf();
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(original.clone(), "bon-borrel.pdf"))
+        .await
+        .assert_redirect();
+    let document = a.scope(async || Document::query().first_or_fail().await).await?;
+    a.scope(async || Document::link(&pen, document.id, borrel.id).await)
+        .await?;
+
+    let response = export(&app, a, &pen, first).await;
+    response
+        .assert_ok()
+        .assert_header("content-disposition", "attachment; filename=\"OpenCash 2026-2027.zip\"");
+    let files = files(&response);
+
+    for name in [
+        "LEESMIJ.txt",
+        "boekjaar.csv",
+        "perioden.csv",
+        "rekeningen.csv",
+        "rgs-koppeling.csv",
+        "beginbalans.csv",
+        "boekingsregels.csv",
+        "totalen.csv",
+        "btw-codes.csv",
+        "kostenplaatsen.csv",
+        "kostenplaatsgroepen.csv",
+        "subkostenplaatsen.csv",
+        "begrotingen.csv",
+        "begrotingsregels.csv",
+        "bankrekeningen.csv",
+        "bankafschriften.csv",
+        "bankregels.csv",
+        "gebruikers.csv",
+        "rollen.csv",
+        "auditlog.csv",
+        "index.csv",
+        "MANIFEST.sha256",
+    ] {
+        assert!(files.contains_key(name), "the export holds {name}");
+    }
+    let readme = String::from_utf8(files["LEESMIJ.txt"].clone()).expect("LEESMIJ is text");
+    assert!(readme.contains("BW 2:10 lid 4, AWR art. 52 lid 5"));
+    assert!(readme.contains("Dutch Civil Code 2:10(4), AWR art. 52(5)"));
+    assert_eq!(
+        files.keys().filter(|name| name.starts_with("rapporten/")).count(),
+        4,
+        "the grootboek, saldibalans, staat van baten en lasten and kostenplaatsen"
+    );
+
+    let doc_ref = format!("D{}", document.id);
+    assert_eq!(
+        files[&format!("documenten/{doc_ref}.pdf")],
+        original,
+        "the document as uploaded"
+    );
+    let index = table(&files, "index.csv");
+    assert_eq!(
+        (
+            index[0]["docref"].as_str(),
+            index[0]["naam"].as_str(),
+            index[0]["boeking"].as_str()
+        ),
+        (doc_ref.as_str(), "bon-borrel.pdf", borrel.number.to_string().as_str())
+    );
+    let lines = table(&files, "boekingsregels.csv");
+    let borrel_lines: Vec<_> = lines.iter().filter(|row| row["docref"] == doc_ref).collect();
+    assert_eq!(borrel_lines.len(), 2);
+    // NOTE: ASVS 5.0 1.2.10: text a spreadsheet would run as a formula gets a quote first.
+    assert_eq!(borrel_lines[0]["omschrijving"], "'=Borrel");
+    let users = table(&files, "gebruikers.csv");
+    assert_eq!(
+        (users[0]["naam"].as_str(), users[0]["e-mailadres"].as_str()),
+        ("Pen", "pen@example.test")
+    );
+
+    let manifest = String::from_utf8(files["MANIFEST.sha256"].clone()).expect("the manifest is text");
+    assert_eq!(manifest.lines().count(), files.len() - 1, "every other file has a line");
+    for entry in manifest.lines() {
+        let (hash, name) = entry.split_once("  ").expect("hash and path");
+        let expected: String = digest(&SHA256, &files[name])
+            .as_ref()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(hash, expected, "{name}");
+    }
+
+    let audit = a
+        .scope(async || {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::BoekjaarExported))
+                .get()
+                .await
+        })
+        .await?;
+    assert_eq!(
+        audit
+            .iter()
+            .map(|record| (record.actor_id, record.subject_id))
+            .collect::<Vec<_>>(),
+        vec![(Some(pen.id), i64::from(first))]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_penningmeester_and_the_bestuur_export(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (first, _, _) = books(&pen, a).await?;
+    let (bestuur, kascommissie, aspirant, plain) = a
+        .scope(async || {
+            let bestuur = member("Bestuurslid").await?;
+            give_role(&pen, bestuur.id, Grant::Bestuur).await?;
+            let kascommissie = member("Kascommissielid").await?;
+            give_role(
+                &pen,
+                kascommissie.id,
+                Grant::Kascommissie {
+                    appointed_on: date(2026, 10, 1),
+                },
+            )
+            .await?;
+            let aspirant = member("Aspirant").await?;
+            give_role(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
+            let plain = member("Lid").await?;
+            Ok((bestuur, kascommissie, aspirant, plain))
+        })
+        .await?;
+
+    export(&app, a, &bestuur, first).await.assert_ok();
+    for user in [&kascommissie, &aspirant, &plain] {
+        export(&app, a, user, first).await.assert_forbidden();
+    }
+    let page = app
+        .get("/settings/export")
+        .acting_as(&aspirant)
+        .with_session(session(a))
+        .await;
+    page.assert_ok().assert_inertia().component("Settings/Export");
+    assert_eq!(page.assert_inertia().prop("canExport"), Some(&serde_json::json!(false)));
+    app.get("/settings/export")
+        .acting_as(&kascommissie)
+        .with_session(session(a))
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_export_holds_nothing_of_another_vereniging(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen_a) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let (first_a, _, _) = books(&pen_a, a).await?;
+    let first_b = b
+        .scope(async || {
+            post(&pen_b, date(2026, 10, 3), "Geheim van B", "1100", "8000", 77_700).await?;
+            Ok(Boekjaar::query().first_or_fail().await?.id)
+        })
+        .await?;
+
+    export(&app, a, &pen_a, first_b).await.assert_not_found();
+    let files = files(&export(&app, a, &pen_a, first_a).await);
+    for (name, bytes) in &files {
+        let text = String::from_utf8_lossy(bytes);
+        assert!(!text.contains("Geheim van B"), "{name} holds nothing of B");
+        assert!(!text.contains("777.00"), "{name} holds no amount of B");
+    }
+    let users = table(&files, "gebruikers.csv");
+    assert_eq!(users.len(), 1, "only the users of A");
+
+    Ok(())
+}

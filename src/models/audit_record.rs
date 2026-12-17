@@ -94,6 +94,8 @@ pub enum AuditAction {
     BankStatementImported,
     /// A bank line was booked from Te verwerken; the subject is the line.
     BankLineProcessed,
+    /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
+    BoekjaarExported,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.

@@ -3810,6 +3810,7 @@ dependencies = [
  "tracing-subscriber",
  "webauthn-rs",
  "webauthn-rs-proto",
+ "zip",
 ]
 
 [[package]]
