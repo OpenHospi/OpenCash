@@ -1,1 +1,0 @@
-- The penningmeester enters the beginbalans of the first boekjaar under Boekingen, one saldo per balans account, posted as one opening entry on the boekjaar's first day once debit equals credit; every role reads it, and the Grootboek opens each account with it.

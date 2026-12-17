@@ -1,1 +1,0 @@
-- Outbound TLS connections (PostgreSQL, Redis, Sentry and the HTTP client) offer the post-quantum hybrid key exchange X25519MLKEM768 (RFC 10024) first and still connect to a server that only supports X25519.

@@ -1,1 +1,0 @@
-- Each vereniging's names and e-mail addresses are stored encrypted with AES-256-GCM under its own data key, which OpenBao wraps; operators set `OPENBAO_ADDR` and `OPENBAO_TOKEN`, and the app refuses to start without them.

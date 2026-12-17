@@ -1,1 +1,0 @@
-- A booking line with btw takes the btw amount from the invoice: the field starts at the amount the tariff gives, and a typed amount more than a cent away from it asks for a reason, which stays with the booking.

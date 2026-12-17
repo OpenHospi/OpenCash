@@ -1,1 +1,0 @@
-- The Grootboek page of an account narrows to a month, one kostenplaats or uncorrected entries, and its saldi follow the choice. The kostenplaatsen report shows the named groups per hundred as headings. The Saldibalans shows an earlier boekjaar's result that is not yet appropriated on 0590 Resultaat boekjaar instead of on a row of its own.

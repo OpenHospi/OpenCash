@@ -1,1 +1,0 @@
-- `/api/version` reports the version of OpenCash as `{"version":"…"}` and no longer the framework's version.

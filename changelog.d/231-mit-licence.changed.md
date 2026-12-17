@@ -1,1 +1,0 @@
-- OpenCash is now licensed under the MIT License instead of the GNU Affero General Public License, version 3. OpenHospi remains the copyright holder. Contributions come in under the Developer Certificate of Origin 1.1 instead of a Contributor License Agreement: every commit carries a `Signed-off-by:` line (`git commit -s`).

@@ -1,1 +1,0 @@
-- Boekingen lists the entries of a boekjaar, and the penningmeester books Geld uit, Geld in, an Overboeking or a Memoriaal there: the account picker finds an enabled account by number or name, a line takes an active kostenplaats and subkostenplaats, Geld in and Geld uit get their kas or bank line from OpenCash, and Boeken waits until a memoriaal balances.

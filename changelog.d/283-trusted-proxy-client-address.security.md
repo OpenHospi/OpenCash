@@ -1,1 +1,0 @@
-- Behind the reverse proxy, the sign-in limit per client address counts each client again instead of all of them together. Set `TRUSTED_PROXIES` to the proxy's addresses or networks; a forwarded address from any other sender is ignored, and `*` is refused at startup.

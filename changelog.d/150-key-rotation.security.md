@@ -1,1 +1,0 @@
-- Operators rotate a vereniging's Transit key (`keys:rotate`) and replace its data key with every encrypted field re-encrypted in batches (`keys:replace`), while the app keeps working.

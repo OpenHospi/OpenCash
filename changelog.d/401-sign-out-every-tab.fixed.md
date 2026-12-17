@@ -1,1 +1,0 @@
-- Signing out in one tab sends every other tab of the browser to the sign-in page at once, and a tab whose session ended by a timeout or "Overal uitloggen" leaves when it comes back into view or when its time runs out.

@@ -1,1 +1,0 @@
-- Request traces sent over OTLP no longer carry `code.file.path`, the source path on the machine that built OpenCash; the module name and line number still place the code.

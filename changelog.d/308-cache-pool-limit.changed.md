@@ -1,1 +1,0 @@
-- The database cache pool has its own size, `DB_CACHE_MAX_CONNECTIONS` (default 4), apart from `DB_MAX_CONNECTIONS`. `docs/operations/database.md` shows how to keep every process within PostgreSQL's `max_connections`.

@@ -1,1 +1,0 @@
-- The Staat van baten en lasten groups its accounts under their RGS category, with headings such as Opbrengsten, Bedrijfskosten and Financiële baten en lasten, on the page and in the export.

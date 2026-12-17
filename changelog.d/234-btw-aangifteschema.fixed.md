@@ -1,1 +1,0 @@
-- The btw tijdvakken come from an aangifteschema per vereniging: calendar quarters, or boekjaarkwartalen for a twelve-month boekjaar that is not the calendar year, and from an ingangsdatum on a month or a quarter as the aangiftebrief lists it. A tijdvak always holds whole calendar months and runs on past the end of a boekjaar, so a boekjaar now starts on the first day of a month.

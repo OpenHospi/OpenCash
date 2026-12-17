@@ -1,1 +1,0 @@
-- `vereniging:create` builds the default sign-in link from the name without accents: "Café Noir" gets `/v/cafe-noir`.

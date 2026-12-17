@@ -1,1 +1,0 @@
-- The hourly demo task of the scaffold no longer runs on the server.

@@ -1,1 +1,0 @@
-- Rapporten shows the Grootboek with a page per account (beginsaldo, every line with its running saldo, eindsaldo), the Saldibalans, the Staat van baten en lasten and the kostenplaatsen with baten, lasten and saldo, per subkostenplaats on the page of each kostenplaats, for the boekjaar you pick. Every role reads them.

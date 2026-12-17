@@ -1,1 +1,0 @@
-- A member who already has a passkey accepts a role invitation through its link by signing in with that passkey; the link works once.

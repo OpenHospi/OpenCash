@@ -1,1 +1,0 @@
-- The Handleiding for verenigingen, in Dutch and English, and the technical documentation are published at docs.opencash.nl.

@@ -1,1 +1,0 @@
-- The penningmeester records the btw status with its ingangsdatum (btw-plichtig, KOR or niet btw-plichtig) and switches vpb, voorraad and boekverkoop under Instellingen, Btw en vpb. The btw, vpb, voorraad and boekverkoop accounts show only when the status asks for them, and turning on boekverkoop enables its accounts.
