@@ -1170,9 +1170,11 @@ const nl = {
         invited: 'Uitgenodigd',
         reset: 'Passkeys resetten',
         resetTitle: (name: string) => `Passkeys van ${name} resetten?`,
-        resetLine: 'Alle passkeys en herstelcodes vervallen en alle sessies eindigen. Diegene krijgt een nieuwe uitnodiging en houdt de rol.',
+        resetLine:
+            'Alle passkeys en herstelcodes vervallen en alle sessies eindigen. Diegene krijgt een nieuwe uitnodiging en houdt de rol.',
         proposeReset: 'Reset van passkeys voorstellen',
-        proposeResetLine: 'Een tweede bestuurslid bevestigt de reset. Daarna vervallen alle passkeys en herstelcodes, eindigen alle sessies en volgt een nieuwe uitnodiging.',
+        proposeResetLine:
+            'Een tweede bestuurslid bevestigt de reset. Daarna vervallen alle passkeys en herstelcodes, eindigen alle sessies en volgt een nieuwe uitnodiging.',
         confirmReset: 'Reset van passkeys bevestigen',
         resetProposed: 'Reset voorgesteld',
         resend: 'Uitnodiging opnieuw sturen',

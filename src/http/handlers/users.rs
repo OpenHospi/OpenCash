@@ -16,8 +16,8 @@ use serde::Serialize;
 
 use crate::http::handlers::home;
 use crate::models::{
-    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person, Role,
-    RoleKind, RolePolicy, User, UserId,
+    Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person, Role, RoleKind,
+    RolePolicy, User, UserId,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -82,13 +82,12 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .into_iter()
         .map(|invitation| (invitation.user_id, invitation))
         .collect();
-    let enrolled: HashSet<UserId> = db::query!(
-        "SELECT DISTINCT user_id FROM passkeys WHERE vereniging_id = {user.vereniging_id}"
-    )
-    .select_as::<UserId>()
-    .await?
-    .into_iter()
-    .collect();
+    let enrolled: HashSet<UserId> =
+        db::query!("SELECT DISTINCT user_id FROM passkeys WHERE vereniging_id = {user.vereniging_id}")
+            .select_as::<UserId>()
+            .await?
+            .into_iter()
+            .collect();
     let resets: HashMap<UserId, UserId> = PasskeyReset::query()
         .filter(PasskeyReset::vereniging_id.eq(user.vereniging_id))
         .filter(PasskeyReset::confirmed_at.is_null())

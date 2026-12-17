@@ -1186,9 +1186,11 @@ const en: Messages = {
         invited: 'Invited',
         reset: 'Reset passkeys',
         resetTitle: (name: string) => `Reset the passkeys of ${name}?`,
-        resetLine: 'Every passkey and recovery code stops working and every session ends. They get a new invitation and keep their role.',
+        resetLine:
+            'Every passkey and recovery code stops working and every session ends. They get a new invitation and keep their role.',
         proposeReset: 'Propose a passkey reset',
-        proposeResetLine: 'A second board member confirms the reset. Then every passkey and recovery code stops working, every session ends and a new invitation follows.',
+        proposeResetLine:
+            'A second board member confirms the reset. Then every passkey and recovery code stops working, every session ends and a new invitation follows.',
         confirmReset: 'Confirm the passkey reset',
         resetProposed: 'Reset proposed',
         resend: 'Send the invitation again',
