@@ -4,16 +4,19 @@
 use app::http::middleware::SignedIn;
 use app::models::report::{self, Selection};
 use app::models::{
-    AuditAction, AuditRecord, Boekjaar, Grant, JournalEntry, JournalLine, Length, NewEntry, PostingError, Role, User,
-    VerenigingId,
+    AuditAction, AuditRecord, Boekjaar, Document, Grant, JournalEntry, JournalLine, Length, NewEntry, PostingError,
+    Role, User, VerenigingId,
 };
 use laravel::db;
+use laravel::http::client::Attachment;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use opencash_money::Side;
 use serde_json::{Value, json};
 
 use super::database::check_now;
+use super::documents::pdf;
 use super::journal::{SOURCE, account, line};
 use super::verenigingen::{member, vereniging};
 
@@ -439,6 +442,110 @@ async fn another_vereniging_neither_sees_nor_books_on_the_beginbalans(app: Appli
         Ok(())
     })
     .await
+}
+
+// NOTE: owner decision on #224 and #340: the penningmeester attaches the source document of the
+// beginbalans; every role reads it, and a linked document is kept (BW 2:10 lid 3).
+#[laravel::test]
+async fn the_penningmeester_attaches_the_source_document_and_every_role_reads_it(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let entry = a
+        .scope(async || JournalEntry::post(&pen, SOURCE, opening("1000", "0500").await?).await)
+        .await?;
+    let (kas, aspirant, booker, nobody) = a
+        .scope(async || {
+            let kas = with_role(
+                &pen,
+                "kas",
+                Grant::Kascommissie {
+                    appointed_on: date(2026, 10, 1),
+                },
+            )
+            .await?;
+            let aspirant = with_role(&pen, "aspirant", Grant::AspirantPenningmeester).await?;
+            let booker = with_role(&pen, "booker", Grant::Bestuur).await?;
+            Role::set_may_book(&pen, booker.id, true).await?;
+            Ok((kas, aspirant, booker, member("nobody").await?))
+        })
+        .await?;
+    let path = format!("/boekingen/{}/documenten", entry.id);
+
+    app.post(&path)
+        .acting_as(&booker)
+        .with_session(session(a))
+        .attach("files", Attachment::from_data(pdf(), "balans-2025.pdf"))
+        .await
+        .assert_forbidden();
+    app.get("/beginbalans")
+        .acting_as(&booker)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("canAddDocument", false);
+    app.post(&path)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files", Attachment::from_data(pdf(), "balans-2025.pdf"))
+        .await
+        .assert_redirect();
+    let document = a.scope(async || Document::query().first_or_fail().await).await?;
+    assert_eq!(document.journal_entry_id, Some(entry.id));
+    app.get("/beginbalans")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("canAddDocument", true)
+        .has_count("documents", 1)
+        .equals("documents.0.name", "balans-2025.pdf");
+
+    for reader in [&kas, &aspirant] {
+        app.get("/beginbalans")
+            .acting_as(reader)
+            .with_session(session(a))
+            .await
+            .assert_inertia()
+            .equals("canAddDocument", false)
+            .has_count("documents", 1);
+        app.get(format!("/boekingen/{}", entry.id))
+            .acting_as(reader)
+            .with_session(session(a))
+            .await
+            .assert_inertia()
+            .equals("canAddDocument", false)
+            .has_count("documents", 1);
+        app.get(format!("/documenten/{}/pagina/1", document.id))
+            .acting_as(reader)
+            .with_session(session(a))
+            .await
+            .assert_ok();
+        app.get(format!("/documenten/{}/bestand", document.id))
+            .acting_as(reader)
+            .with_session(session(a))
+            .await
+            .assert_ok();
+    }
+    app.get(format!("/documenten/{}/bestand", document.id))
+        .acting_as(&nobody)
+        .with_session(session(a))
+        .await
+        .assert_forbidden();
+    app.get(format!("/documenten/{}/bestand", document.id))
+        .acting_as(&pen_b)
+        .with_session(session(b))
+        .await
+        .assert_not_found();
+
+    let deleted = a
+        .scope(async || Document::query().filter(Document::id.eq(document.id)).delete().await)
+        .await;
+    assert!(deleted.is_err(), "the database keeps the document of the opening entry");
+
+    Ok(())
 }
 
 /// The lines of an entry as (account number, signed cents, RGS mutatie code).
