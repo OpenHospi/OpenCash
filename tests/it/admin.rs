@@ -244,8 +244,13 @@ async fn a_local_server_serves_the_dashboard_under_admin(app: Application) {
         .await
         .assert_redirect_to("/admin/sign-in");
     app.get("/admin/documenten").await.assert_not_found();
-    // Without the OAuth client, sign-in is off and says so.
-    app.get("/admin/auth/google/redirect").await.assert_not_found();
+    // Without the Workspace settings, sign-in is off: both ends lead back to the page that says so.
+    app.get("/admin/auth/google/redirect")
+        .await
+        .assert_redirect_to("/admin/sign-in");
+    app.get("/auth/google/callback?state=s&code=c")
+        .await
+        .assert_redirect_to("/admin/sign-in");
     // The dashboard's pages are only under /admin; the app's own pages stay where they are.
     app.get("/auth/google/redirect").await.assert_not_found();
     app.get("/sign-in")

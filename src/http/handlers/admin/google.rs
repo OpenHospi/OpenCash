@@ -10,9 +10,12 @@ use crate::google_workspace::{self, Callback, SignInError};
 use crate::http::handlers::admin::{sign_in, verenigingen};
 use crate::models::{Admin, AdminAction, AdminAuditRecord};
 
-/// Sends the person to Google to sign in with their Workspace account.
+/// Sends the person to Google to sign in with their Workspace account, or back to the sign-in
+/// page, which says so, while admin sign-in is off.
 pub async fn redirect(dashboard: Section<AdminDashboard>, session: Session) -> laravel::Result<Redirect> {
-    let workspace = dashboard.workspace().or_abort(404)?;
+    let Some(workspace) = dashboard.workspace() else {
+        return Ok(redirect!(sign_in::show));
+    };
     let callback = route!(callback)?;
     let url = google_workspace::start(&session, &workspace, &callback).map_err(|_| laravel::abort(500))?;
 
@@ -29,7 +32,9 @@ pub async fn callback(
     session: Session,
     inertia: Inertia,
 ) -> laravel::Result<Redirect> {
-    let workspace = dashboard.workspace().or_abort(404)?;
+    let Some(workspace) = dashboard.workspace() else {
+        return Ok(redirect!(sign_in::show));
+    };
     let callback = route!(callback)?;
     match google_workspace::finish(&session, &answer, &workspace, &callback).await {
         Ok(identity) => {
