@@ -12,6 +12,7 @@ mod fiscal_status;
 mod fixtures;
 mod journal;
 mod language;
+mod log;
 mod mail;
 mod mailables;
 mod passkeys;

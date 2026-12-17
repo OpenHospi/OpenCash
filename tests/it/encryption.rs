@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use std::io::Write;
-use std::sync::{Arc, LazyLock, Mutex};
-
 use app::config::services::OpenBao;
 use app::encryption::{self, KeyError};
 use app::models::{Person, User, VerenigingId};
@@ -11,9 +8,8 @@ use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::{db, mail};
 use serde_json::{Value, json};
-use tracing::Dispatch;
-use tracing::instrument::WithSubscriber;
-use tracing::subscriber::NoSubscriber;
+
+use crate::log::capture;
 
 const PEN: &str = "Pien Penvoerder";
 
@@ -228,20 +224,6 @@ async fn an_unreachable_key_service_fails_loud(_app: Application) -> laravel::Re
     Ok(())
 }
 
-#[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().expect("the log lock").extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 // NOTE: ASVS 5.0 16.2.5: no key, token or personal data in a log; reported errors are what an
 // error tracker such as Sentry receives.
 #[laravel::test]
@@ -249,21 +231,7 @@ async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::R
     // NOTE: the log mailer writes each whole message to the log by design, so the invitation
     // goes to the fake; this test covers what OpenCash itself logs.
     let _mail = mail::fake();
-    // NOTE: tracing-core 0.1.37 callsite.rs, `Dispatchers::rebuilder`: while one dispatcher is
-    // registered, a log line another test reaches first is switched off for every thread; with a
-    // second one registered, each line asks every dispatcher, this test's included.
-    static SECOND: LazyLock<Dispatch> = LazyLock::new(|| Dispatch::new(NoSubscriber::default()));
-    LazyLock::force(&SECOND);
-    let log = Log::default();
-    let writer = log.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::TRACE)
-        .with_writer(move || writer.clone())
-        .finish();
-    let dispatch = tracing::Dispatch::new(subscriber);
-    let _default = tracing::dispatcher::set_default(&dispatch);
-    // The run carries the subscriber on whichever thread polls it, so other tests' lines stay out.
-    let data_key = async {
+    let (log, data_key) = capture(async {
         let (a, pen) = vereniging(&app, "A", "secret.person@example.test").await?;
         let wrapped = a
             .scope(async || db::query!("SELECT wrapped FROM data_keys").scalar::<String>().await)
@@ -281,11 +249,9 @@ async fn no_key_plaintext_or_token_reaches_a_log(app: Application) -> laravel::R
         laravel::report(moved);
 
         Ok::<_, laravel::Error>(reply["data"]["plaintext"].as_str().expect("a data key").to_owned())
-    }
-    .with_subscriber(dispatch.clone())
-    .await?;
-
-    let log = String::from_utf8(log.0.lock().expect("the log lock").clone()).expect("UTF-8");
+    })
+    .await;
+    let data_key = data_key?;
     let config = laravel::config();
     let token = &config.section::<OpenBao>().token;
     assert!(
