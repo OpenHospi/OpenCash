@@ -103,7 +103,7 @@ If you disagree with us, you can lodge a complaint with the Autoriteit Persoonsg
 
 ### 10. Security
 
-Every vereniging has its own key (AES-256-GCM). The keys are on a separate server at Hetzner. Our team has no access to a vereniging's bookkeeping, not even to help. OpenCash has no passwords: you sign in with a passkey or through your vereniging's sign-in system. Annex III of the processing agreement says more.
+Every vereniging has its own key (AES-256-GCM). The keys are in a separate key service at Hetzner. Our team has no access to a vereniging's bookkeeping, not even to help. OpenCash has no passwords: you sign in with a passkey or through your vereniging's sign-in system. Annex III of the processing agreement says more.
 
 ### 11. Changes
 

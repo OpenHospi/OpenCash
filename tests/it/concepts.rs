@@ -8,7 +8,7 @@ use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 use super::database::check_now;
-use super::verenigingen::{member, vereniging};
+use super::verenigingen::{give_role, member, vereniging};
 
 fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -31,7 +31,7 @@ fn half_done(food: &str) -> Value {
 
 async fn booker(pen: &User, name: &str) -> laravel::Result<User> {
     let holder = member(name).await?;
-    Role::grant(pen, holder.id, Grant::Bestuur).await?;
+    give_role(pen, holder.id, Grant::Bestuur).await?;
     Role::set_may_book(pen, holder.id, true).await?;
 
     Ok(holder)
@@ -154,7 +154,7 @@ async fn nobody_else_sees_or_changes_a_concept(app: Application) -> laravel::Res
     let (other, kas, bank, food) = a
         .scope(async || {
             let kas = member("kas").await?;
-            Role::grant(
+            give_role(
                 &pen,
                 kas.id,
                 Grant::Kascommissie {

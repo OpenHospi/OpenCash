@@ -14,7 +14,7 @@ use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 
 use super::database::{check_now, with_own_database};
-use super::verenigingen::{assert_forbidden, member, vereniging};
+use super::verenigingen::{assert_forbidden, give_role, member, vereniging};
 
 /// A day in the first boekjaar, which runs from 2026-09-01 to 2027-08-31.
 pub(crate) const ON: Date = date(2026, 10, 1);
@@ -603,7 +603,7 @@ async fn only_who_may_book_posts_and_reverses(app: Application) -> laravel::Resu
             ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(name).await?;
-            Role::grant(&pen, holder.id, grant).await?;
+            give_role(&pen, holder.id, grant).await?;
             assert_forbidden(JournalEntry::post(&holder, SOURCE, zaalhuur(ON, 1_000).await?).await);
             assert_forbidden(JournalEntry::reverse(&holder, SOURCE, posted.id, ON, "x".to_owned()).await);
         }
@@ -696,16 +696,11 @@ async fn posting_and_reversing_write_an_audit_record_with_their_source(app: Appl
         [
             (
                 None,
-                AuditAction::RoleGranted,
+                AuditAction::InvitationSent,
                 records[0].2,
                 Some("vereniging:create".to_owned())
             ),
-            (
-                None,
-                AuditAction::InvitationSent,
-                records[1].2,
-                Some("vereniging:create".to_owned())
-            ),
+            (None, AuditAction::RoleGranted, records[1].2, None),
             (
                 Some(pen.id),
                 AuditAction::JournalEntryPosted,

@@ -12,7 +12,7 @@ use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 use serde_json::json;
 
-use crate::verenigingen::{assert_forbidden, member, vereniging};
+use crate::verenigingen::{assert_forbidden, give_role, member, vereniging};
 
 const BTW: &str = "/settings/btw";
 
@@ -231,7 +231,7 @@ async fn only_the_penningmeester_changes_the_status(app: Application) -> laravel
             ] {
                 let user = member(name).await?;
                 if let Some(grant) = grant {
-                    Role::grant(&pen, user.id, grant).await?;
+                    give_role(&pen, user.id, grant).await?;
                 }
                 holders.push(user);
             }
@@ -307,11 +307,11 @@ async fn the_section_shows_the_status_to_who_sees_the_settings(app: Application)
             BtwStatus::set(&pen, date(2027, 1, 1), BtwPlicht::BtwPlichtig).await?;
             BtwStatus::set(&pen, date(2027, 7, 1), BtwPlicht::Kor).await?;
             let bestuurslid = member("bestuurslid").await?;
-            Role::grant(&pen, bestuurslid.id, Grant::Bestuur).await?;
+            give_role(&pen, bestuurslid.id, Grant::Bestuur).await?;
             let aspirant = member("aspirant").await?;
-            Role::grant(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
+            give_role(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
             let kas = member("kas").await?;
-            Role::grant(
+            give_role(
                 &pen,
                 kas.id,
                 Grant::Kascommissie {

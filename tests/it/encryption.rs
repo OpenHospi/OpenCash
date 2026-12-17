@@ -10,6 +10,7 @@ use laravel::{db, mail};
 use serde_json::{Value, json};
 
 use crate::log::capture;
+use crate::verenigingen::accepted;
 
 const PEN: &str = "Pien Penvoerder";
 
@@ -31,7 +32,14 @@ pub(crate) async fn vereniging(app: &Application, name: &str, email: &str) -> la
         .scalar::<VerenigingId>()
         .await?
         .expect("a sequence has a value");
-    let user = id.scope(async || User::query().first_or_fail().await).await?;
+    // The first passkey accepts the invitation that makes the user penningmeester.
+    let user = id
+        .scope(async || {
+            let user = User::query().first_or_fail().await?;
+            accepted(user.id).await?;
+            Ok(user)
+        })
+        .await?;
 
     Ok((id, user))
 }

@@ -3,7 +3,7 @@
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, Grant, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, Role, User,
+    Account, AuditAction, AuditRecord, Grant, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, User,
     VerenigingId,
 };
 use laravel::testing::prelude::*;
@@ -11,7 +11,7 @@ use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 use super::database::check_now;
-use super::verenigingen::{member, vereniging};
+use super::verenigingen::{give_role, member, vereniging};
 
 fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -229,7 +229,7 @@ async fn every_ledger_role_reads_an_entry_and_only_who_books_corrects_it(app: Ap
     let (kas, aspirant, bestuur, nobody) = a
         .scope(async || {
             let kas = member("kas").await?;
-            Role::grant(
+            give_role(
                 &pen,
                 kas.id,
                 Grant::Kascommissie {
@@ -238,9 +238,9 @@ async fn every_ledger_role_reads_an_entry_and_only_who_books_corrects_it(app: Ap
             )
             .await?;
             let aspirant = member("aspirant").await?;
-            Role::grant(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
+            give_role(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
             let bestuur = member("bestuur").await?;
-            Role::grant(&pen, bestuur.id, Grant::Bestuur).await?;
+            give_role(&pen, bestuur.id, Grant::Bestuur).await?;
             Ok((kas, aspirant, bestuur, member("nobody").await?))
         })
         .await?;

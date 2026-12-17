@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use app::models::report;
 use app::models::{
     Account, AccountId, Boekjaar, BoekjaarId, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Kostenplaatsgroep,
-    Length, NewEntry, NewLine, Role, Subkostenplaats, SubkostenplaatsId, User, VerenigingId,
+    Length, NewEntry, NewLine, Subkostenplaats, SubkostenplaatsId, User, VerenigingId,
 };
 use laravel::db;
 use laravel::testing::TestResponse;
@@ -19,7 +19,7 @@ use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
-use super::verenigingen::{member, vereniging};
+use super::verenigingen::{give_role, member, vereniging};
 
 const SOURCE: &str = "reports-test";
 
@@ -504,7 +504,7 @@ async fn every_role_reads_the_reports_and_a_member_without_a_role_does_not(app: 
                 ("aspirant", Grant::AspirantPenningmeester),
             ] {
                 let user = member(name).await?;
-                Role::grant(&pen, user.id, grant).await?;
+                give_role(&pen, user.id, grant).await?;
                 readers.push(user);
             }
             Ok((account("1100").await?, readers, member("lid").await?))
@@ -651,7 +651,7 @@ async fn an_export_has_the_scope_of_its_page(app: Application) -> laravel::Resul
     let (bank, kas, lid) = a
         .scope(async || {
             let kas = member("kas").await?;
-            Role::grant(
+            give_role(
                 &pen,
                 kas.id,
                 Grant::Kascommissie {

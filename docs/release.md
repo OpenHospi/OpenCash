@@ -67,14 +67,18 @@ next patch version (`.claude/memory/never-delete-tags.md`).
 The tag starts `.github/workflows/release.yml`. It refuses a tag whose
 version differs from `Cargo.toml`, that is not on `main`, that has no
 `CHANGELOG.md` section, or whose milestone is missing or not empty. Then it builds the assets and the binary with
-`--locked` and no cache, packs
-`opencash-X.Y.Z-x86_64-unknown-linux-gnu.tar.gz` (the binary, `public/`,
-`resources/views/`, `LICENSE`, `NOTICE`, `CHANGELOG.md`), writes the SPDX
+`--locked` and no cache for two targets, each on a native runner, and packs
+`opencash-X.Y.Z-<target>.tar.gz` (the binary, `public/`,
+`resources/views/`, `LICENSE`, `NOTICE`, `CHANGELOG.md`). The production
+server is Arm (a Hetzner CAX), so it runs
+`aarch64-unknown-linux-gnu`; `x86_64-unknown-linux-gnu` is built too,
+because the runners of a public repository cost nothing. It writes the SPDX
 SBOM `opencash-X.Y.Z.spdx.json` and `SHA256SUMS`, attests build provenance
 and the SBOM with `actions/attest`, creates the release with the
 `CHANGELOG.md` section as its notes, and closes the milestone. Release immutability is on for the
-repository, so the published tag and assets cannot change. The binary needs
-glibc 2.39 or newer (Ubuntu 24.04, the build image).
+repository, so the published tag and assets cannot change. Both binaries
+need glibc 2.39 or newer (Ubuntu 24.04, the build image on both
+architectures).
 
 ```sh
 gh run watch "$(gh run list --workflow release.yml -L 1 --json databaseId --jq '.[0].databaseId')"
@@ -85,8 +89,8 @@ gh run watch "$(gh run list --workflow release.yml -L 1 --json databaseId --jq '
 ```sh
 gh release download vX.Y.Z --dir /tmp/opencash-vX.Y.Z
 cd /tmp/opencash-vX.Y.Z && sha256sum -c SHA256SUMS
-gh attestation verify opencash-X.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo OpenHospi/OpenCash
-gh attestation verify opencash-X.Y.Z-x86_64-unknown-linux-gnu.tar.gz --repo OpenHospi/OpenCash \
+gh attestation verify opencash-X.Y.Z-aarch64-unknown-linux-gnu.tar.gz --repo OpenHospi/OpenCash
+gh attestation verify opencash-X.Y.Z-aarch64-unknown-linux-gnu.tar.gz --repo OpenHospi/OpenCash \
   --predicate-type https://spdx.dev/Document/v2.3
 gh release view vX.Y.Z --json isImmutable --jq .isImmutable
 ```

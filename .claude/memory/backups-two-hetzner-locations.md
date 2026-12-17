@@ -1,6 +1,6 @@
 ---
 name: backups-two-hetzner-locations
-description: Encrypted database backups go to two Hetzner locations, Germany and Helsinki (Finland); what is kept follows OpenCash's own retention schedule, and a deleted tenant's backups age out within 35 days after its key is destroyed (owner 2026-12-14, 2026-12-15)
+description: Encrypted backups go to two Hetzner locations, Falkenstein (FSN1) and Helsinki (HEL1) Object Storage, per part (database dump, OpenBao storage without the unseal key), never as a whole-server backup or snapshot; retention follows OpenCash's own schedule, and a deleted tenant's backups age out within 35 days after its key is destroyed (owner 2026-12-14, 2026-12-15, 2026-12-17)
 metadata:
   type: project
 ---
@@ -8,8 +8,13 @@ metadata:
 <!-- SPDX-FileCopyrightText: OpenHospi -->
 <!-- SPDX-License-Identifier: MIT -->
 
-OpenCash's database backups are encrypted and kept in two Hetzner locations:
-Germany and Helsinki (Finland). How long tenant data is kept follows
+OpenCash's backups are encrypted and kept in two Hetzner locations: one
+copy in Falkenstein (FSN1) and one in a Hetzner Object Storage bucket in
+Helsinki (HEL1). They are made per part, an
+encrypted database dump and the OpenBao storage without the unseal key.
+Hetzner's whole-server Backups and snapshots stay off, because while the
+app, PostgreSQL and OpenBao share one server such a copy holds the database,
+the OpenBao storage and the unseal key together (owner, 2026-12-17). How long tenant data is kept follows
 OpenCash's own retention schedule ([[retention-and-exit]]), not the
 vereniging's bewaarplicht, which stays with the vereniging. When a tenant
 is deleted, its key is destroyed first, so its encrypted fields in the

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::config::app::Environment;
-use laravel::config::database::{ConnectionConfig, Database, Source, SslMode};
+use laravel::config::database::{ConnectionConfig, Database, Host, Source, SslMode};
 use laravel::config::{self, Env};
 
 // NOTE: PostgreSQL 18 documentation, 5.9 "Row Security Policies": a superuser or a role with
@@ -102,10 +102,22 @@ fn database(env: &Env) -> Database {
     }
 
     // NOTE: laravel-rust-database 0.4.0 `src/db/driver/tls.rs` accepts any server certificate for
-    // `prefer` and `require`, so only `verify-full` checks whom the connection talks to.
+    // `prefer` and `require`, so only `verify-full` checks whom the connection talks to. A writer or
+    // replica given as a host keeps the source's options; one given as a URL brings its own.
     let local = environment.is_local();
     for (name, connection) in &database.connections {
-        if let Source::Url(url) = &connection.source {
+        let source = match &connection.source {
+            Source::Url(url) => Some(url),
+            _ => None,
+        };
+        let endpoints = [&connection.write, &connection.read].into_iter().flatten();
+        let urls = endpoints
+            .flat_map(|endpoint| &endpoint.hosts)
+            .filter_map(|host| match host {
+                Host::Url(url) => Some(url),
+                Host::Address(_) => None,
+            });
+        for url in source.into_iter().chain(urls) {
             assert!(
                 local || verifies_the_server(url),
                 "the database connection `{name}` must use sslmode=verify-full outside APP_ENV=local"
