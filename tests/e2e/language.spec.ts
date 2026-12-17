@@ -5,16 +5,16 @@ import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 
-test('the welcome page is Dutch by default and switches to English', async ({ page }) => {
+test('the landing page is Dutch by default and switches to English', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
-    await expect(page.getByText('Gratis boekhouding voor verenigingen.')).toBeVisible();
+    await expect(page.getByText('Gratis boekhouding voor verenigingen met commissies.')).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.getByRole('button', { name: 'English' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.getByText('Free bookkeeping for associations.')).toBeVisible();
+    await expect(page.getByText('Free bookkeeping for associations with committees.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nederlands' })).toBeFocused();
     await expectNoAxeViolations(page);
 

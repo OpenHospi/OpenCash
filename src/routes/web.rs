@@ -16,10 +16,10 @@ use crate::http::handlers::{
 use crate::http::middleware::throttle_sign_in;
 
 pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
     route.put("/language", language::update);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/", welcome::show);
         route.get("/sign-in", sign_in::show);
         route.post("/sign-in", sign_in::store).middleware(throttle_sign_in);
         route.get("/sign-in/passkey", passkey_sign_in::show);

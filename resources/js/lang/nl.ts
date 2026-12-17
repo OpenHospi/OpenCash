@@ -5,9 +5,53 @@ import type { BankTransactionFamily } from '@/lib/bank-transaction-codes';
 import { rubrieken, sections } from '@/lib/btw-rubrieken';
 
 const nl = {
-    welcome: {
-        tagline: 'Gratis boekhouding voor verenigingen.',
+    landing: {
+        home: 'OpenCash, naar de beginpagina',
+        signIn: 'Inloggen',
+        signUp: 'Vereniging aanmelden',
+        soon: 'Binnenkort',
         motto: 'Voor studenten, door studenten.',
+        lead: 'Gratis boekhouding voor verenigingen met commissies.',
+        features: {
+            title: 'Wat OpenCash doet',
+            items: {
+                boekhouding: ['Dubbel boekhouden', 'Journaalposten in één grootboek, met de bon erbij.'],
+                kostenplaatsen: ['Kostenplaatsen', 'Een kostenplaats per commissie, met een begroting per boekjaar.'],
+                rapporten: ['Rapporten', 'Grootboek, saldibalans, staat van baten en lasten en per kostenplaats.'],
+                btw: [
+                    'Btw-overzicht',
+                    'De cijfers voor je btw-aangifte. De aangifte zelf doe je bij de Belastingdienst.',
+                ],
+            },
+        },
+        audience: {
+            title: 'Voor verenigingen',
+            lead: 'Vooral studie- en studentenverenigingen, in Nederland.',
+            yes: 'Wel',
+            no: 'Niet',
+            fits: ['Studieverenigingen', 'Studentenverenigingen', 'Andere verenigingen, ook zonder KvK-inschrijving'],
+            excluded: ['Stichtingen', "Bv's en andere rechtsvormen", "Zzp'ers en eenmanszaken"],
+        },
+        privacy: {
+            title: 'Privacy en veiligheid',
+            items: {
+                encryption: ['Eigen sleutel', 'Elke vereniging heeft een eigen sleutel voor haar gegevens.'],
+                hosting: ['In de EU', 'OpenCash draait bij Hetzner, in de EU.'],
+                access: ['Niemand kijkt mee', 'Het OpenCash-team heeft geen toegang tot je boekhouding.'],
+                signIn: ['Geen wachtwoorden', 'Je logt in met je e-mailadres en een passkey.'],
+            },
+            issuer: 'Inloggen via het inlogsysteem van je vereniging',
+        },
+        free: {
+            title: 'Gratis, voor altijd',
+            body: 'Geen abonnement en geen betaalde versie. OpenCash draait op donaties via Open Collective.',
+            donate: 'Doneren',
+        },
+        openSource: {
+            title: 'Open source',
+            body: 'De code is openbaar, onder de MIT-licentie.',
+            github: 'Bekijk de code op GitHub',
+        },
     },
     language: {
         other: 'en',
