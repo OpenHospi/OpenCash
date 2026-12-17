@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use app::encryption;
 use app::models::{
-    Account, Boekjaar, Grant, Kostenplaats, Kostenplaatsgroep, LedgerPolicy, Length, Role, RoleKind, User, UserId,
-    Vereniging, VerenigingId,
+    Account, Boekjaar, Grant, Invitation, InvitationError, Kostenplaats, Kostenplaatsgroep, LedgerPolicy, Length,
+    Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
 };
 use laravel::auth::Authorizable;
 use laravel::config::database::{ConnectionConfig, Source};
@@ -31,9 +31,35 @@ pub(crate) async fn vereniging(app: &Application, name: &str) -> laravel::Result
         .scalar::<VerenigingId>()
         .await?
         .expect("a sequence has a value");
-    let user = id.scope(async || User::query().first_or_fail().await).await?;
+    let user = id
+        .scope(async || {
+            let user = User::query().first_or_fail().await?;
+            accepted(user.id).await?;
+            Ok(user)
+        })
+        .await?;
 
     Ok((id, user))
+}
+
+/// Accepts the latest invitation of `user` as the first passkey does, in the current vereniging.
+pub(crate) async fn accepted(user: UserId) -> laravel::Result<Option<Role>> {
+    Invitation::query()
+        .filter(Invitation::user_id.eq(user))
+        .order_by(Invitation::id.desc())
+        .first_or_fail()
+        .await?
+        .accept()
+        .await
+}
+
+/// Gives a member of the current vereniging a role the way the app does: `actor` invites the
+/// address into it, and the member accepts.
+pub(crate) async fn give_role(actor: &User, user: UserId, grant: Grant) -> laravel::Result<Role> {
+    let person = User::find_or_fail(user).await?.person().await?;
+    Invitation::send(actor, &person, Some(grant)).await?;
+
+    accepted(user).await?.or_abort(500)
 }
 
 /// Registers a user in the current vereniging.
@@ -104,7 +130,14 @@ async fn a_vereniging_cannot_read_or_change_another(app: Application) -> laravel
             0
         );
         assert!(pen_b.role().await?.is_none());
-        assert_forbidden(Role::grant(&pen_b, pen_b.id, Grant::Bestuur).await);
+        // B's vereniging is not found from A, so B's penningmeester invites nobody here.
+        let person = Person {
+            name: "Noor".to_owned(),
+            email: "noor@example.test".to_owned(),
+        };
+        let invited = Invitation::send(&pen_b, &person, Some(Grant::Bestuur)).await;
+        assert_eq!(invited.unwrap_err().status(), 404);
+        assert_eq!(Invitation::query().count().await?, 1, "only A's own first invitation");
 
         Ok(())
     })
@@ -415,9 +448,32 @@ async fn a_role_cannot_point_into_another_vereniging(app: Application) -> larave
     let (_, pen_b) = vereniging(&app, "B").await?;
 
     let granted = a
-        .scope(async || Role::grant(&pen_a, pen_b.id, Grant::Bestuur).await)
+        .scope(async || {
+            create!(Role {
+                user_id: pen_b.id,
+                kind: RoleKind::Bestuur,
+                may_book: true
+            })
+            .await
+        })
         .await;
     assert!(db::is_foreign_key_violation(&granted.unwrap_err()));
+    let invited = a
+        .scope(async || {
+            create!(Invitation {
+                user_id: pen_b.id,
+                sent_by: pen_a.id,
+                kind: None,
+                appointed_on: None
+            })
+            .await
+        })
+        .await;
+    assert!(db::is_foreign_key_violation(&invited.unwrap_err()));
+    let through_the_app = a
+        .scope(async || give_role(&pen_a, pen_b.id, Grant::Bestuur).await)
+        .await;
+    assert_eq!(through_the_app.unwrap_err().status(), 404);
 
     Ok(())
 }
@@ -638,7 +694,7 @@ async fn only_the_bestuur_gives_roles(app: Application) -> laravel::Result<()> {
 
     a.scope(async || {
         let bestuurslid = member("bestuurslid").await?;
-        Role::grant(&pen, bestuurslid.id, Grant::Bestuur).await?;
+        give_role(&pen, bestuurslid.id, Grant::Bestuur).await?;
         let newcomer = member("newcomer").await?;
 
         for (name, grant) in [
@@ -646,14 +702,14 @@ async fn only_the_bestuur_gives_roles(app: Application) -> laravel::Result<()> {
             ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(name).await?;
-            Role::grant(&bestuurslid, holder.id, grant).await?;
-            assert_forbidden(Role::grant(&holder, newcomer.id, Grant::Bestuur).await);
+            give_role(&bestuurslid, holder.id, grant).await?;
+            assert_forbidden(give_role(&holder, newcomer.id, Grant::Bestuur).await);
             assert_forbidden(Role::propose_penningmeester(&holder, bestuurslid.id).await);
             assert_forbidden(Role::set_may_book(&holder, bestuurslid.id, true).await);
             assert_forbidden(Role::confirm_penningmeester(&holder, bestuurslid.id).await);
-            assert_forbidden(Role::grant(&holder, newcomer.id, Grant::AspirantPenningmeester).await);
+            assert_forbidden(give_role(&holder, newcomer.id, Grant::AspirantPenningmeester).await);
         }
-        assert_forbidden(Role::grant(&newcomer, newcomer.id, Grant::Bestuur).await);
+        assert_forbidden(give_role(&newcomer, newcomer.id, Grant::Bestuur).await);
 
         Ok(())
     })
@@ -671,7 +727,7 @@ async fn the_bestuur_and_the_kascommissie_read_everything(app: Application) -> l
             ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(name).await?;
-            let role = Role::grant(&pen, holder.id, grant).await?;
+            let role = give_role(&pen, holder.id, grant).await?;
             assert!(holder.can(LedgerPolicy::view, ()).await?, "{name}");
             assert!(!holder.can(LedgerPolicy::book, ()).await?, "{name}");
             assert_eq!(role.appointed_on.is_some(), role.kind == RoleKind::Kascommissie);
@@ -691,19 +747,35 @@ async fn a_bestuurslid_cannot_join_the_kascommissie(app: Application) -> laravel
     let (bestuurslid, controller) = a
         .scope(async || {
             let (one, two) = (member("one").await?, member("two").await?);
-            Role::grant(&pen, one.id, Grant::Bestuur).await?;
-            Role::grant(&pen, two.id, kascommissie).await?;
+            give_role(&pen, one.id, Grant::Bestuur).await?;
+            give_role(&pen, two.id, kascommissie).await?;
 
             Ok((one.id, two.id))
         })
         .await?;
 
-    for (user, grant) in [
-        (pen.id, kascommissie),
-        (bestuurslid, kascommissie),
-        (controller, Grant::Bestuur),
+    for (user, grant, refusal) in [
+        (pen.id, kascommissie, InvitationError::Bestuurslid),
+        (bestuurslid, kascommissie, InvitationError::Bestuurslid),
+        (controller, Grant::Bestuur, InvitationError::Taken),
     ] {
-        let granted = a.scope(async || Role::grant(&pen, user, grant).await).await;
+        let invited = a.scope(async || give_role(&pen, user, grant).await).await;
+        let error = invited.unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<InvitationError>().map(ToString::to_string),
+            Some(refusal.to_string())
+        );
+        // The database refuses a second role of its own accord.
+        let granted = a
+            .scope(async || {
+                create!(Role {
+                    user_id: user,
+                    kind: grant.kind(),
+                    appointed_on: (grant.kind() == RoleKind::Kascommissie).then_some(ALV)
+                })
+                .await
+            })
+            .await;
         assert!(db::is_unique_violation(&granted.unwrap_err()));
     }
 
@@ -717,7 +789,7 @@ async fn the_aspirant_penningmeester_reads_and_never_books(app: Application) -> 
     let (aspirant, mut role) = a
         .scope(async || {
             let aspirant = member("aspirant").await?;
-            let role = Role::grant(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
+            let role = give_role(&pen, aspirant.id, Grant::AspirantPenningmeester).await?;
             assert_eq!(role.kind, RoleKind::AspirantPenningmeester);
             assert!(aspirant.can(LedgerPolicy::view, ()).await?);
             assert!(!aspirant.can(LedgerPolicy::book, ()).await?);
@@ -730,9 +802,7 @@ async fn the_aspirant_penningmeester_reads_and_never_books(app: Application) -> 
             Ok((aspirant, role))
         })
         .await?;
-    let twice = a
-        .scope(async || Role::grant(&pen, aspirant.id, Grant::Bestuur).await)
-        .await;
+    let twice = a.scope(async || accepted(aspirant.id).await).await;
     assert!(db::is_unique_violation(&twice.unwrap_err()));
     let booking = a.scope(async || update!(role { may_book: true }).await).await;
     assert!(db::is_check_violation(&booking.unwrap_err()));
@@ -751,8 +821,8 @@ async fn who_may_book_decides_who_else_may(app: Application) -> laravel::Result<
 
     a.scope(async || {
         let (one, two) = (member("one").await?, member("two").await?);
-        Role::grant(&pen, one.id, Grant::Bestuur).await?;
-        Role::grant(&pen, two.id, Grant::Kascommissie { appointed_on: ALV }).await?;
+        give_role(&pen, one.id, Grant::Bestuur).await?;
+        give_role(&pen, two.id, Grant::Kascommissie { appointed_on: ALV }).await?;
 
         assert_forbidden(Role::set_may_book(&one, one.id, true).await);
         assert_eq!(Role::set_may_book(&pen, two.id, true).await.unwrap_err().status(), 404);
@@ -772,8 +842,8 @@ async fn a_second_bestuurslid_confirms_a_new_penningmeester(app: Application) ->
 
     a.scope(async || {
         let (one, two) = (member("one").await?, member("two").await?);
-        Role::grant(&pen, one.id, Grant::Bestuur).await?;
-        Role::grant(&pen, two.id, Grant::Bestuur).await?;
+        give_role(&pen, one.id, Grant::Bestuur).await?;
+        give_role(&pen, two.id, Grant::Bestuur).await?;
         let confirm = async |actor: &User, user: UserId| {
             Role::confirm_penningmeester(actor, user)
                 .await

@@ -7,9 +7,12 @@ use laravel::mail::{self, Mailable};
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
+use laravel::rate_limit::{self, Limit};
+use laravel::time::civil::Date;
 use laravel::url;
 use serde_json::Value;
 
+use crate::config::invitations::InvitationLimits;
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{invitations, vereniging_sign_in};
 use crate::models::{
@@ -22,8 +25,8 @@ super::id! {
     InvitationId
 }
 
-/// One e-mail with an invitation link. Only the user's latest invitation opens enrolment, so
-/// sending again voids the earlier link.
+/// One e-mail with an invitation link, and the role it offers. Only the user's latest invitation
+/// opens enrolment, so sending again voids the earlier link; the first passkey accepts it.
 #[model]
 pub struct Invitation {
     pub id: InvitationId,
@@ -32,13 +35,46 @@ pub struct Invitation {
     pub user_id: UserId,
     /// Who sent it: `None` for the OpenCash team at the console.
     pub sent_by: Option<UserId>,
+    /// The role it offers; `None` for a member who only submits declaraties.
+    pub kind: Option<RoleKind>,
+    /// The date the ALV appointed an invited kascommissie member.
+    pub appointed_on: Option<Date>,
+}
+
+/// What the OpenCash team invites someone as at the console.
+#[derive(Clone, Copy, Debug)]
+pub enum Offer {
+    /// The first penningmeester of a vereniging the team founds.
+    Penningmeester,
+    /// A role one person can give another.
+    Role(Grant),
+    /// A member who only submits declaraties.
+    Member,
+}
+
+impl Offer {
+    fn columns(self) -> (Option<RoleKind>, Option<Date>) {
+        match self {
+            Self::Penningmeester => (Some(RoleKind::Penningmeester), None),
+            Self::Role(Grant::Kascommissie { appointed_on }) => (Some(RoleKind::Kascommissie), Some(appointed_on)),
+            Self::Role(grant) => (Some(grant.kind()), None),
+            Self::Member => (None, None),
+        }
+    }
+}
+
+/// Whom an invitation is for: the role it offers, and the user it goes to again, if any.
+#[derive(Clone, Copy, Debug)]
+pub struct Invitee {
+    pub kind: Option<RoleKind>,
+    pub user: Option<UserId>,
 }
 
 /// Why an invitation cannot be sent or opened.
 #[derive(Debug, thiserror::Error, Status)]
 pub enum InvitationError {
-    /// The address belongs to a user of the vereniging already.
-    #[error("the address belongs to a user of the vereniging")]
+    /// The address belongs to a user with a role.
+    #[error("the address belongs to a user with a role")]
     #[status(422)]
     Taken,
     /// The address belongs to a bestuurslid, who cannot be in the kascommissie.
@@ -57,26 +93,30 @@ pub enum InvitationError {
 
 impl Invitation {
     /// Invites a person into the actor's vereniging with one role, or none for a member who only
-    /// submits declaraties. A member without a role whose address it is gets the role, and an
-    /// invitation only while without a passkey.
+    /// submits declaraties. The role becomes the person's when the first passkey accepts it. An
+    /// address with an open invitation gets a new one, which voids the earlier link.
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not invite into the role, [`InvitationError::Bestuurslid`]
-    /// when a kascommissie invitation names a bestuurslid, [`InvitationError::Taken`] when the
-    /// address is a user's with a role or with nothing to add, and a key error when the data key
-    /// cannot be unwrapped.
+    /// Returns a `429` past the limits, a `403` when `actor` may not invite into the role,
+    /// [`InvitationError::Bestuurslid`] when a kascommissie invitation names a bestuurslid,
+    /// [`InvitationError::Taken`] when the address is a role holder's,
+    /// [`InvitationError::Enrolled`] when it is a member's with a passkey, and a key error when the
+    /// data key cannot be unwrapped.
     pub async fn send(actor: &User, person: &Person, grant: Option<Grant>) -> laravel::Result<()> {
         lock_vereniging(actor.vereniging_id).await?;
-        actor
-            .authorize(InvitationPolicy::create, &grant.map(Grant::kind))
-            .await?;
+        throttle(actor).await?;
         let index = User::index_of_email(actor.vereniging_id, &person.email).await?;
         let existing = User::query()
             .filter(User::vereniging_id.eq(actor.vereniging_id))
             .filter(User::email_index.eq(index))
             .first()
             .await?;
+        let invitee = Invitee {
+            kind: grant.map(Grant::kind),
+            user: existing.as_ref().map(|user| user.id),
+        };
+        actor.authorize(InvitationPolicy::create, &invitee).await?;
         let user = match existing {
             Some(existing) => {
                 let role = existing.role().await?.map(|role| role.kind);
@@ -85,52 +125,55 @@ impl Invitation {
                 if bestuur && matches!(grant, Some(Grant::Kascommissie { .. })) {
                     return Err(InvitationError::Bestuurslid.into());
                 }
-                if role.is_some() || grant.is_none() {
+                if role.is_some() {
                     return Err(InvitationError::Taken.into());
                 }
+                refuse_enrolled(existing.id).await?;
                 existing
             }
             None => User::register(actor.vereniging_id, &person.name, &person.email).await?,
         };
-        if let Some(grant) = grant {
-            Role::grant(actor, user.id, grant).await?;
-        }
-        if Passkey::query().filter(Passkey::user_id.eq(user.id)).exists().await? {
-            return Ok(());
-        }
+        let offer = grant.map_or(Offer::Member, Offer::Role);
 
-        Self::issue(Some(actor.id), user.id, None).await.map(drop)
+        Self::issue(Some(actor.id), user.id, offer.columns(), None)
+            .await
+            .map(drop)
     }
 
-    /// Sends a user who has no passkey yet a new invitation, which voids the earlier link.
+    /// Sends a user who has no passkey yet the latest invitation again, which voids the earlier
+    /// link.
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not invite into the user's role, a `404` when the user is
-    /// not in the vereniging, and [`InvitationError::Enrolled`] when the user has a passkey.
+    /// Returns a `429` past the limits, a `403` when `actor` may not invite into the role, a `404`
+    /// when the user is not in the vereniging or was never invited, and
+    /// [`InvitationError::Enrolled`] when the user has a passkey.
     pub async fn resend(actor: &User, user: UserId) -> laravel::Result<Self> {
         lock_vereniging(actor.vereniging_id).await?;
-        let user = User::query()
-            .filter(User::vereniging_id.eq(actor.vereniging_id) & User::id.eq(user))
+        throttle(actor).await?;
+        let latest = Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::user_id.eq(user))
+            .order_by(Self::id.desc())
             .first_or_fail()
             .await?;
-        let kind = user.role().await?.map(|role| role.kind);
-        actor.authorize(InvitationPolicy::create, &kind).await?;
-        if Passkey::query().filter(Passkey::user_id.eq(user.id)).exists().await? {
-            return Err(InvitationError::Enrolled.into());
-        }
+        let invitee = Invitee {
+            kind: latest.kind,
+            user: Some(user),
+        };
+        actor.authorize(InvitationPolicy::create, &invitee).await?;
+        refuse_enrolled(user).await?;
 
-        Self::issue(Some(actor.id), user.id, None).await
+        Self::issue(Some(actor.id), user, (latest.kind, latest.appointed_on), None).await
     }
 
-    /// Invites the first penningmeester of a vereniging that the OpenCash team founds; `source`
-    /// names the command or seeder in the audit record.
+    /// Invites a user for the OpenCash team, without a policy or a limit; `source` names the
+    /// command or seeder in the audit record.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn first(user: &User, source: &str) -> laravel::Result<Self> {
-        Self::issue(None, user.id, Some(source)).await
+    pub async fn from_console(user: &User, offer: Offer, source: &str) -> laravel::Result<Self> {
+        Self::issue(None, user.id, offer.columns(), Some(source)).await
     }
 
     /// Finds the invitation of a link, which must be the user's latest.
@@ -167,8 +210,42 @@ impl Invitation {
         Ok(latest.id == self.id)
     }
 
-    async fn issue(sent_by: Option<UserId>, user: UserId, source: Option<&str>) -> laravel::Result<Self> {
-        let invitation = create!(Invitation { user_id: user, sent_by }).await?;
+    /// Gives the user the role the invitation offers; the first passkey accepts it. The sender
+    /// is the actor of the audit record.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's refusal of a second role or of a bestuurslid in the kascommissie.
+    pub async fn accept(&self) -> laravel::Result<Option<Role>> {
+        let Some(kind) = self.kind else {
+            return Ok(None);
+        };
+        let role = create!(Role {
+            vereniging_id: self.vereniging_id,
+            user_id: self.user_id,
+            kind,
+            appointed_on: self.appointed_on,
+            may_book: kind == RoleKind::Penningmeester,
+        })
+        .await?;
+        AuditRecord::write(self.sent_by, AuditAction::RoleGranted, role.id, None).await?;
+
+        Ok(Some(role))
+    }
+
+    async fn issue(
+        sent_by: Option<UserId>,
+        user: UserId,
+        (kind, appointed_on): (Option<RoleKind>, Option<Date>),
+        source: Option<&str>,
+    ) -> laravel::Result<Self> {
+        let invitation = create!(Invitation {
+            user_id: user,
+            sent_by,
+            kind,
+            appointed_on,
+        })
+        .await?;
         AuditRecord::write(sent_by, AuditAction::InvitationSent, invitation.id.into(), source).await?;
         SendInvitation {
             vereniging: invitation.vereniging_id,
@@ -191,22 +268,51 @@ async fn lock_vereniging(id: VerenigingId) -> laravel::Result<()> {
         .map(drop)
 }
 
+/// Counts an invitation against the limits of its sender and its vereniging, before anything
+/// about the address is looked up, so every address gets the same refusal.
+// NOTE: ASVS 5.0 2.4.1: anti-automation on a function that sends e-mail from the OpenCash domain.
+// The count lives on the cache's own connection, so a refused request still counts.
+async fn throttle(actor: &User) -> laravel::Result<()> {
+    let config = laravel::config();
+    let limits = config.section::<InvitationLimits>();
+    rate_limit::attempt(
+        &format!("invitations|user:{}", actor.id),
+        Limit::per_hour(limits.per_user),
+    )
+    .await??;
+    rate_limit::attempt(
+        &format!("invitations|vereniging:{}", actor.vereniging_id),
+        Limit::per_day(limits.per_vereniging),
+    )
+    .await??;
+
+    Ok(())
+}
+
+async fn refuse_enrolled(user: UserId) -> laravel::Result<()> {
+    if Passkey::query().filter(Passkey::user_id.eq(user)).exists().await? {
+        Err(InvitationError::Enrolled.into())
+    } else {
+        Ok(())
+    }
+}
+
 /// Who may invite whom.
 pub struct InvitationPolicy;
 
 #[policy]
 impl InvitationPolicy {
     /// Allows the penningmeester and every bestuurslid to invite into a role below the
-    /// penningmeester's, or none (owner, 2026-12-16). A pending vereniging sends one invitation,
-    /// for a second bestuurslid; a rejected or suspended one sends none.
+    /// penningmeester's, or none (owner, 2026-12-16). A pending vereniging invites one person, a
+    /// second bestuurslid, who may get the invitation again; a rejected or suspended one none.
     // NOTE: docs/ARCHITECTURE.md 4.3 and 4.5: the bestuur grants the aspirant-penningmeester and
     // invites the kascommissie; appointing a penningmeester takes two bestuursleden.
-    pub async fn create(user: &User, kind: &Option<RoleKind>) -> laravel::Result<bool> {
+    pub async fn create(user: &User, invitee: &Invitee) -> laravel::Result<bool> {
         let inviter = user
             .role()
             .await?
             .is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur));
-        if !inviter || *kind == Some(RoleKind::Penningmeester) {
+        if !inviter || invitee.kind == Some(RoleKind::Penningmeester) {
             return Ok(false);
         }
         let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
@@ -214,12 +320,14 @@ impl InvitationPolicy {
         Ok(match vereniging.status {
             VerenigingStatus::Active => true,
             VerenigingStatus::Pending => {
-                *kind == Some(RoleKind::Bestuur)
-                    && !Invitation::query()
-                        .filter(Invitation::vereniging_id.eq(user.vereniging_id))
-                        .filter(Invitation::sent_by.is_not_null())
-                        .exists()
-                        .await?
+                let others = Invitation::query()
+                    .filter(Invitation::vereniging_id.eq(user.vereniging_id))
+                    .filter(Invitation::sent_by.is_not_null());
+                let others = match invitee.user {
+                    Some(again) => others.filter(Invitation::user_id.ne(again)),
+                    None => others,
+                };
+                invitee.kind == Some(RoleKind::Bestuur) && !others.exists().await?
             }
             VerenigingStatus::Rejected | VerenigingStatus::Suspended => false,
         })

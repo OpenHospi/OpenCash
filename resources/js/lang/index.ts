@@ -44,3 +44,12 @@ export function useFormat() {
         dateTime: (iso: string) => moment.format(new Date(iso)),
     };
 }
+
+/**
+ * Returns OpenCash's label of an ISO 20022 bank transaction family code, or the code itself for a
+ * code the external code set does not list.
+ */
+export function bankTransactionFamilyLabel(t: Messages, code: string): string {
+    const byCode: Partial<Record<string, string>> = t.bankTransactionFamily;
+    return byCode[code] ?? code;
+}

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 use app::models::{
-    Account, AccountChange, AuditAction, AuditRecord, Grant, Kostenplaats, NewAccount, Role, ShowWhen, Vereniging,
+    Account, AccountChange, AuditAction, AuditRecord, Grant, Kostenplaats, NewAccount, ShowWhen, Vereniging,
 };
 use laravel::db;
 use laravel::testing::prelude::*;
@@ -10,7 +10,7 @@ use laravel::validation::Sometimes;
 use serde::Deserialize;
 
 use crate::database::check_now;
-use crate::verenigingen::{assert_forbidden, member, vereniging};
+use crate::verenigingen::{assert_forbidden, give_role, member, vereniging};
 
 #[derive(Deserialize)]
 struct DefaultRow {
@@ -409,7 +409,7 @@ async fn only_who_may_book_changes_the_chart(app: Application) -> laravel::Resul
             ("aspirant", Grant::AspirantPenningmeester),
         ] {
             let holder = member(name).await?;
-            Role::grant(&pen, holder.id, grant).await?;
+            give_role(&pen, holder.id, grant).await?;
             assert_forbidden(Account::add(&holder, new_account("1010", "BLimKasKas")).await);
             assert_forbidden(Account::change(&holder, &mut kas, AccountChange::default()).await);
             assert_forbidden(Vereniging::lengthen_account_numbers(&holder, 5).await);

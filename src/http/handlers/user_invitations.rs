@@ -5,6 +5,7 @@
 
 use laravel::auth::Authenticated;
 use laravel::prelude::*;
+use laravel::rate_limit::TooManyAttempts;
 use laravel::validation::invalid;
 
 use crate::http::handlers::users;
@@ -18,6 +19,7 @@ pub async fn store(
     match Invitation::resend(&actor, user).await {
         Ok(_) => Ok(redirect!(users::index)),
         Err(error) if matches!(error.downcast_ref(), Some(InvitationError::Enrolled)) => invalid!(role => "enrolled"),
+        Err(error) if error.downcast_ref::<TooManyAttempts>().is_some() => invalid!(role => "tooManyInvitations"),
         Err(error) => Err(error),
     }
 }
