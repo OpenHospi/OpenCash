@@ -5,7 +5,6 @@ import { AccountLink, type AccountKind, KindBadge } from '@/components/account-l
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
-import { Card, CardContent } from '@/components/ui/card';
 import {
     Table,
     TableBody,
@@ -47,57 +46,55 @@ export default function Saldibalans({ boekjaren, rows, total }: Props) {
             action={<ExportMenu href={`/rapporten/saldibalans?boekjaar=${boekjaren.shown}`} />}
             filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/saldibalans" />}
         >
-            <Card>
-                <CardContent>
-                    <Table>
-                        <TableCaption className="sr-only">
-                            {t.rapporten.caption(t.navigation.saldibalans, year)}
-                        </TableCaption>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>{t.rapporten.account}</TableHead>
-                                <TableHead className="hidden sm:table-cell">{t.rapporten.kind}</TableHead>
-                                <TableHead className="text-right">{t.rapporten.debit}</TableHead>
-                                <TableHead className="text-right">{t.rapporten.credit}</TableHead>
+            <div className="overflow-hidden rounded-lg border">
+                <Table>
+                    <TableCaption className="sr-only">
+                        {t.rapporten.caption(t.navigation.saldibalans, year)}
+                    </TableCaption>
+                    <TableHeader className="bg-muted">
+                        <TableRow>
+                            <TableHead>{t.rapporten.account}</TableHead>
+                            <TableHead className="hidden sm:table-cell">{t.rapporten.kind}</TableHead>
+                            <TableHead className="text-right">{t.rapporten.debit}</TableHead>
+                            <TableHead className="text-right">{t.rapporten.credit}</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {rows.map((row) => (
+                            <TableRow key={row.id}>
+                                <TableHead
+                                    scope="row"
+                                    className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                >
+                                    <AccountLink
+                                        number={row.number}
+                                        name={row.name}
+                                        href={`/rapporten/grootboek/${row.id}?boekjaar=${boekjaren.shown}`}
+                                    />
+                                    {row.unappropriated !== null && (
+                                        <div className="text-xs text-muted-foreground">
+                                            {t.rapporten.unappropriated(money(row.unappropriated))}
+                                        </div>
+                                    )}
+                                </TableHead>
+                                <TableCell className="hidden sm:table-cell">
+                                    <KindBadge kind={row.kind} />
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">{amount(row.debit)}</TableCell>
+                                <TableCell className="text-right tabular-nums">{amount(row.credit)}</TableCell>
                             </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {rows.map((row) => (
-                                <TableRow key={row.id}>
-                                    <TableHead
-                                        scope="row"
-                                        className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
-                                    >
-                                        <AccountLink
-                                            number={row.number}
-                                            name={row.name}
-                                            href={`/rapporten/grootboek/${row.id}?boekjaar=${boekjaren.shown}`}
-                                        />
-                                        {row.unappropriated !== null && (
-                                            <div className="text-xs text-muted-foreground">
-                                                {t.rapporten.unappropriated(money(row.unappropriated))}
-                                            </div>
-                                        )}
-                                    </TableHead>
-                                    <TableCell className="hidden sm:table-cell">
-                                        <KindBadge kind={row.kind} />
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">{amount(row.debit)}</TableCell>
-                                    <TableCell className="text-right tabular-nums">{amount(row.credit)}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                        <TableFooter>
-                            <TableRow>
-                                <TableHead scope="row">{t.common.total}</TableHead>
-                                <TableCell className="hidden sm:table-cell" />
-                                <TableCell className="text-right tabular-nums">{money(total.debit)}</TableCell>
-                                <TableCell className="text-right tabular-nums">{money(total.credit)}</TableCell>
-                            </TableRow>
-                        </TableFooter>
-                    </Table>
-                </CardContent>
-            </Card>
+                        ))}
+                    </TableBody>
+                    <TableFooter>
+                        <TableRow>
+                            <TableHead scope="row">{t.common.total}</TableHead>
+                            <TableCell className="hidden sm:table-cell" />
+                            <TableCell className="text-right tabular-nums">{money(total.debit)}</TableCell>
+                            <TableCell className="text-right tabular-nums">{money(total.credit)}</TableCell>
+                        </TableRow>
+                    </TableFooter>
+                </Table>
+            </div>
         </Page>
     );
 }

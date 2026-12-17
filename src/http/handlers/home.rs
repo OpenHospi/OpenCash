@@ -11,43 +11,55 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
-    Boekjaar, Boekjaren, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User,
-    Vereniging, today,
+    Boekjaar, BoekjaarId, Boekjaren, Concept, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind,
+    RolePolicy, User, Vereniging, today,
 };
 
 /// How many of the last entries the overview lists.
 const LATEST: u64 = 5;
 
-/// Shows the overview of the signed-in user. Whoever reads the books gets the figures of the
-/// boekjaar that holds today, the commissies, the last entries and, when they book, their work
-/// waiting; the kascommissie gets the saldibalans beside the boekjaar before and the contributie;
-/// a member without a role gets none of the books.
+/// Picks the boekjaar the overview shows, without one the boekjaar that holds today.
+#[laravel::query]
+pub struct HomeQuery {
+    boekjaar: Option<BoekjaarId>,
+}
+
+/// Shows the overview of the signed-in user for the chosen boekjaar. Whoever reads the books gets
+/// its figures, the commissies, the last entries and, when they book, their work waiting; the
+/// kascommissie gets the saldibalans beside the boekjaar before and the contributie; a member
+/// without a role gets none of the books.
 #[laravel::auth::page(home)]
-pub async fn show(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
-    let (mut ledger, mut kascommissie) = (None, None);
-    if user
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<HomeQuery>,
+    request: Request,
+) -> laravel::Result<Page> {
+    let auditor = user
         .role()
         .await?
-        .is_some_and(|role| role.kind == RoleKind::Kascommissie)
-    {
-        kascommissie = Some(audit(&user, Locale::of(&request)).await?);
-    } else if user.can(LedgerPolicy::view, ()).await? {
-        ledger = Some(self::ledger(&user).await?);
+        .is_some_and(|role| role.kind == RoleKind::Kascommissie);
+    let (mut boekjaren, mut ledger, mut kascommissie) = (None, None, None);
+    if auditor || user.can(LedgerPolicy::view, ()).await? {
+        let years = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
+        if auditor {
+            kascommissie = Some(audit(years.shown(), Locale::of(&request)).await?);
+        } else {
+            ledger = Some(self::ledger(&user, years.shown()).await?);
+        }
+        boekjaren = Some(years.props());
     }
 
     Ok(inertia::render(
         "Home",
-        props! { shell => shell(&user).await?, ledger, kascommissie },
+        props! { shell => shell(&user).await?, boekjaren, ledger, kascommissie },
     ))
 }
 
 /// The kascommissie's view: the saldibalans of the boekjaar beside the one before, and the
 /// contributie booked, all read-only.
-async fn audit(user: &User, locale: Locale) -> laravel::Result<Value> {
-    let boekjaren = Boekjaren::of(user.vereniging_id, None).await?;
-    let boekjaar = boekjaren.shown();
+async fn audit(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Value> {
     let before = Boekjaar::query()
-        .filter(Boekjaar::vereniging_id.eq(user.vereniging_id) & Boekjaar::ends_on.lt(boekjaar.starts_on))
+        .filter(Boekjaar::vereniging_id.eq(boekjaar.vereniging_id) & Boekjaar::ends_on.lt(boekjaar.starts_on))
         .order_by(Boekjaar::starts_on.desc())
         .first()
         .await?;
@@ -90,8 +102,6 @@ async fn audit(user: &User, locale: Locale) -> laravel::Result<Value> {
     });
 
     Ok(json!({
-        "boekjaar": boekjaar.label(),
-        "boekjaarId": boekjaar.id,
         "previous": before.as_ref().map(Boekjaar::label),
         "contributie": contributie,
         "rows": rows,
@@ -99,10 +109,8 @@ async fn audit(user: &User, locale: Locale) -> laravel::Result<Value> {
 }
 
 /// The figures, the commissies, the last entries and the work waiting, all computed here.
-async fn ledger(user: &User) -> laravel::Result<Value> {
+async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
     let vereniging = user.vereniging_id;
-    let boekjaren = Boekjaren::of(vereniging, None).await?;
-    let boekjaar = boekjaren.shown();
     let result = report::result(boekjaar).await?;
     let can_book = user.can(LedgerPolicy::book, ()).await?;
     let mut todo = Vec::new();
@@ -168,7 +176,6 @@ async fn ledger(user: &User) -> laravel::Result<Value> {
         .collect::<laravel::Result<Vec<_>>>()?;
 
     Ok(json!({
-        "boekjaar": boekjaar.label(),
         "canBook": can_book,
         "figures": {
             "money": report::money(boekjaar).await?,

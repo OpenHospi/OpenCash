@@ -7,7 +7,7 @@ import { AccountLink } from '@/components/account-link';
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Table,
     TableBody,
@@ -41,51 +41,49 @@ export default function StaatVanBatenEnLasten({ boekjaren, baten, lasten, totals
     const { money } = useFormat();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
     const side = (title: string, groups: Group[], total: number) => (
-        <Card>
-            <CardContent>
-                <Table>
-                    <TableCaption className="sr-only">{t.rapporten.caption(title, year)}</TableCaption>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>{title}</TableHead>
-                            <TableHead className="text-right">{year}</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {groups.map((group) => (
-                            <Fragment key={group.heading}>
-                                <TableRow className="bg-muted/50 hover:bg-muted/50">
-                                    <TableHead scope="colgroup" colSpan={2} className="font-semibold">
-                                        {group.heading}
+        <div className="overflow-hidden rounded-lg border">
+            <Table>
+                <TableCaption className="sr-only">{t.rapporten.caption(title, year)}</TableCaption>
+                <TableHeader className="bg-muted">
+                    <TableRow>
+                        <TableHead>{title}</TableHead>
+                        <TableHead className="text-right">{year}</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {groups.map((group) => (
+                        <Fragment key={group.heading}>
+                            <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                <TableHead scope="colgroup" colSpan={2} className="font-semibold">
+                                    {group.heading}
+                                </TableHead>
+                            </TableRow>
+                            {group.lines.map((line) => (
+                                <TableRow key={line.id}>
+                                    <TableHead
+                                        scope="row"
+                                        className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                    >
+                                        <AccountLink
+                                            number={line.number}
+                                            name={line.name}
+                                            href={`/rapporten/grootboek/${line.id}?boekjaar=${boekjaren.shown}`}
+                                        />
                                     </TableHead>
+                                    <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
                                 </TableRow>
-                                {group.lines.map((line) => (
-                                    <TableRow key={line.id}>
-                                        <TableHead
-                                            scope="row"
-                                            className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
-                                        >
-                                            <AccountLink
-                                                number={line.number}
-                                                name={line.name}
-                                                href={`/rapporten/grootboek/${line.id}?boekjaar=${boekjaren.shown}`}
-                                            />
-                                        </TableHead>
-                                        <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </Fragment>
-                        ))}
-                    </TableBody>
-                    <TableFooter>
-                        <TableRow>
-                            <TableHead scope="row">{t.common.total}</TableHead>
-                            <TableCell className="text-right tabular-nums">{money(total)}</TableCell>
-                        </TableRow>
-                    </TableFooter>
-                </Table>
-            </CardContent>
-        </Card>
+                            ))}
+                        </Fragment>
+                    ))}
+                </TableBody>
+                <TableFooter>
+                    <TableRow>
+                        <TableHead scope="row">{t.common.total}</TableHead>
+                        <TableCell className="text-right tabular-nums">{money(total)}</TableCell>
+                    </TableRow>
+                </TableFooter>
+            </Table>
+        </div>
     );
 
     return (
