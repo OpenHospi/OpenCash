@@ -948,6 +948,8 @@ const en: Messages = {
         theme: 'Theme',
         themes: { system: 'System', light: 'Light', dark: 'Dark' },
         endAllLine: 'Sign out on every device, this one included.',
+        endOthers: 'End other sessions',
+        endOthersLine: 'Your passkeys changed. Sign out on your other devices too.',
     },
     amount: {
         invalid: 'Enter an amount in euros, such as 12.50 or 1,250.00.',

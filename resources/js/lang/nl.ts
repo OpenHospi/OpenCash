@@ -929,6 +929,8 @@ const nl = {
         theme: 'Thema',
         themes: { system: 'Systeem', light: 'Licht', dark: 'Donker' },
         endAllLine: 'Log uit op elk apparaat, ook hier.',
+        endOthers: 'Andere sessies beëindigen',
+        endOthersLine: 'Je passkeys zijn gewijzigd. Log ook uit op je andere apparaten.',
     },
     amount: {
         invalid: 'Vul een bedrag in euro in, zoals 12,50 of 1.250,00.',
