@@ -220,6 +220,7 @@ async fn concurrent_writers_of_a_vereniging_make_one_chain(app: Application) -> 
         &app,
         "concurrent_writers_of_a_vereniging_make_one_chain",
         4,
+        &[],
         async |own| {
             let before = a.scope(async || db::table("audit_records").count().await).await?;
             // Each writer holds its transaction open, so the others insert while it runs.

@@ -182,6 +182,7 @@ impl Booking {
             kostenplaats: None,
             subkostenplaats: None,
             btw_code: None,
+            rgs_mutatie: None,
         });
 
         Ok(lines)
@@ -203,6 +204,7 @@ impl Booking {
             kostenplaats: None,
             subkostenplaats: None,
             btw_code: None,
+            rgs_mutatie: None,
         };
 
         Ok(vec![line(to, Side::Debit), line(from, Side::Credit)])
@@ -300,6 +302,7 @@ impl Choices {
             kostenplaats: line.kostenplaats,
             subkostenplaats: line.subkostenplaats,
             btw_code: None,
+            rgs_mutatie: None,
         })
     }
 }

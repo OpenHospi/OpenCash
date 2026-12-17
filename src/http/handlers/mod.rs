@@ -13,6 +13,7 @@ pub mod invitations;
 pub mod journal_entries;
 pub mod kostenplaatsen;
 pub mod language;
+pub mod other_sessions;
 pub mod passkey_sign_in;
 pub mod passkeys;
 pub mod penningmeester_proposals;

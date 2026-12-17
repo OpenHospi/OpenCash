@@ -2,8 +2,10 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+mod cache;
 mod cors;
 mod database;
+mod logging;
 pub mod proxies;
 pub mod services;
 pub mod sign_in;

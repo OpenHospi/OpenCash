@@ -26,6 +26,7 @@ pub(crate) async fn with_own_database(
     app: &Application,
     test_name: &str,
     connections: u32,
+    envs: &[(&str, &str)],
     test: impl AsyncFnOnce(&Application) -> laravel::Result<()>,
 ) -> laravel::Result<()> {
     let Source::Url(url) = &app.config().database.connections["postgres"].source else {
@@ -65,6 +66,7 @@ pub(crate) async fn with_own_database(
             ("DATABASE_URL", on(&name)),
             ("DB_MAX_CONNECTIONS", connections.to_string()),
         ])
+        .with_envs(envs.iter().map(|&(key, value)| (key, value.to_owned())))
         .create();
     own.command("migrate:fresh").await.assert_successful();
     own.scope(async || {

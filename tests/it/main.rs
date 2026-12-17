@@ -17,6 +17,7 @@ mod language;
 mod mail;
 mod mailables;
 mod passkeys;
+mod rgs_mutatie;
 mod roles;
 mod sentry;
 mod sign_in;

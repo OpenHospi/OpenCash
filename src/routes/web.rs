@@ -8,8 +8,9 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_passkeys, booking_rights, btw_statuses, concepts, fiscal_status, home, invitations, journal_entries,
-    kostenplaatsen, language, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
-    roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer, users, vereniging_sign_in, welcome,
+    kostenplaatsen, language, other_sessions, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
+    recovery_codes, roles, sessions, sign_in, subkostenplaatsen, subkostenplaatsen_layer, users, vereniging_sign_in,
+    welcome,
 };
 use crate::http::middleware::throttle_sign_in;
 
@@ -50,6 +51,7 @@ pub fn routes(route: &mut Router) {
             .middleware(throttle_sign_in);
         route.delete("/sign-in", sign_in::destroy);
         route.delete("/sessions", sessions::destroy);
+        route.delete("/sessions/others", other_sessions::destroy);
         route.get("/settings/users", users::index);
         route.put("/settings/users/{user}/role", roles::update);
         route.delete("/settings/users/{user}/role", roles::destroy);
