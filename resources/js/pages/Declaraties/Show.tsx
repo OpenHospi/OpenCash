@@ -49,6 +49,8 @@ interface Declaratie {
     kind: Kind | null;
     /** Whoever reads every declaratie sees that the submitter used this IBAN for the first time. */
     newIban: boolean;
+    /** Why the member handed it in past the deadline; null when it came on time. */
+    lateReason: string | null;
     /** The IBAN in full with its holder for whoever reads every declaratie, else only its last digits. */
     iban: { shown: string; holder: string } | { shown: string; end: string } | null;
     lines: { category: string; kostenplaats: string | null; cents: number }[];
@@ -297,6 +299,15 @@ export default function DeclaratiePage({ review, declaratie }: { review: Review 
         >
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <div className="flex flex-col gap-6">
+                    {declaratie.lateReason && (
+                        <Alert>
+                            <TriangleAlertIcon />
+                            <AlertTitle>{d.late}</AlertTitle>
+                            <AlertDescription>
+                                {d.reason}: {declaratie.lateReason}
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     {declaratie.newIban && (
                         <Alert>
                             <TriangleAlertIcon />

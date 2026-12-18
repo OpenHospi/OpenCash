@@ -760,6 +760,7 @@ async fn replacing_the_data_key_rebuilds_the_declaratie_iban_index(app: Applicat
                 ("description", "Boodschappen borrel"),
                 ("iban", iban.as_str()),
                 ("holder", "Pen"),
+                ("late_reason", "Bon pas later gevonden"),
             ])
             .attach("receipt", Attachment::from_data(photo(), "bon.png"))
             .await
@@ -778,6 +779,7 @@ async fn replacing_the_data_key_rebuilds_the_declaratie_iban_index(app: Applicat
                 ("description", "Taart"),
                 ("iban", iban.as_str()),
                 ("holder", "Lid"),
+                ("late_reason", "Bon pas later gevonden"),
             ])
             .attach("receipt", Attachment::from_data(photo(), "bon.png"))
             .await
