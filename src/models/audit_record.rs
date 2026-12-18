@@ -35,6 +35,8 @@ pub enum AuditAction {
     AangifteschemaChanged,
     /// The penningmeester set a row of the btw status; the subject is the vereniging.
     BtwStatusChanged,
+    /// The penningmeester entered, changed or removed the btw-id; the subject is the vereniging.
+    BtwIdChanged,
     /// The penningmeester marked a btw tijdvak as aangegeven; the subject is the vereniging.
     BtwTijdvakAangegeven,
     /// The penningmeester took the mark off a btw tijdvak; the subject is the vereniging.

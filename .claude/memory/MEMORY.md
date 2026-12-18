@@ -82,6 +82,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [no-ai-tells-in-prose](no-ai-tells-in-prose.md): Issues, PR bodies, comments and pages are written the way a person writes to a colleague; the AI words, transitions, hedges and padding in writing-style.md are banned
 - [no-compat-shims](no-compat-shims.md): Refactors break internal APIs freely and leave nothing of the old shape: no deprecated aliases, shims, stubs or legacy modules; a removal aid lives one release only
 - [no-half-solutions](no-half-solutions.md): Build every issue the proper way it asks for; validate the need against its consumer first; never shape a design to dodge a version bump
+- [production-from-the-start](production-from-the-start.md): Never a proof of concept or pilot build: every design is built as for production now; "no data yet" or "the pilot runs in parallel" never justifies a shortcut (owner 2026-12-18)
 - [no-lint-suppressions-in-source](no-lint-suppressions-in-source.md): Never silence a lint with #[allow] or #[expect] in production code; fix the code; suppressions are for test files only, with a reason
 - [no-personal-data-in-requests](no-personal-data-in-requests.md): No session or worker sends the owner's name, e-mail or other personal contact to an external service, User-Agent included; use a neutral agent string such as opencash-check
 - [no-stacked-prs](no-stacked-prs.md): Never stack a PR on another open PR's branch; land one at a time, or let the top PR carry the stack and close every issue it delivers

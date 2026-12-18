@@ -75,8 +75,8 @@ async fn replace(app: &Application, vereniging: VerenigingId, finish: bool) {
     app.job(ReplaceDataKey { vereniging, finish }).await.assert_succeeded();
 }
 
-/// A vereniging with a member who chose a language, the kostenplaats Algemeen, a posted entry and
-/// a receipt linked to it, whose files sit in the returned fake storage.
+/// A vereniging with a btw-id, a member who chose a language, the kostenplaats Algemeen, a posted
+/// entry and a receipt linked to it, whose files sit in the returned fake storage.
 async fn with_data(app: &Application) -> laravel::Result<(VerenigingId, User, FakeDisk)> {
     let disk = storage::fake("local")?;
     let (a, pen) = vereniging(app, "A", "pen@example.test").await?;
@@ -86,6 +86,7 @@ async fn with_data(app: &Application) -> laravel::Result<(VerenigingId, User, Fa
             // An adopted begroting, whose name a new key still re-encrypts.
             let boekjaar = Boekjaar::query().first_or_fail().await?.id;
             Begroting::add(&pen, boekjaar, "Begroting", Some(ON)).await?;
+            Vereniging::set_btw_id(&pen, Some("NL123456789B01")).await?;
             JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
         })
         .await?;
@@ -170,6 +171,18 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
     with_own_database(&app, "replacing_the_data_key_reencrypts_every_", 4, &[], async |app| {
         let (a, pen, disk) = with_data(app).await?;
         let (b, pen_b) = vereniging(app, "B", "pen@example.test").await?;
+        app.scope(async || {
+            let sealed =
+                encryption::encrypt(a, &format!("verenigingen/{a}/role_address"), b"bestuur@example.test").await?;
+            a.scope(async || {
+                db::query!("UPDATE verenigingen SET role_address = {sealed} WHERE id = {a}")
+                    .update()
+                    .await
+                    .map(drop)
+            })
+            .await
+        })
+        .await?;
         let before = values(a).await?;
         let files_before = files(&disk).await?;
         let receipt = a.scope(async || Document::query().first_or_fail().await).await?;
@@ -191,18 +204,6 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
             })
             .await
         };
-        app.scope(async || {
-            let sealed =
-                encryption::encrypt(a, &format!("verenigingen/{a}/role_address"), b"bestuur@example.test").await?;
-            a.scope(async || {
-                db::query!("UPDATE verenigingen SET role_address = {sealed} WHERE id = {a}")
-                    .update()
-                    .await
-                    .map(drop)
-            })
-            .await
-        })
-        .await?;
         let address_before = role_address().await?;
 
         let queue = queue::fake();
@@ -450,7 +451,6 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("users", "email_index"),
         ("users", "issuer_subject_index"),
         // Re-encrypted on its own, as the vereniging's row has no vereniging_id.
-        ("verenigingen", "role_address"),
     ];
     let columns = db::query!(
         "SELECT table_name::text, column_name::text FROM information_schema.columns

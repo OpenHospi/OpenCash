@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The settings section Btw en vpb: the btw status with its ingangsdatum, and the switches that
-//! show the vpb, voorraad and boekverkoop accounts.
+//! The settings section Btw en vpb: the btw status with its ingangsdatum, the btw-id, and the
+//! switches that show the vpb, voorraad and boekverkoop accounts.
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
@@ -20,8 +20,8 @@ pub struct Switches {
     boekverkoop: bool,
 }
 
-/// Shows the btw status, newest first, the btw tijdvakken with their aangegeven mark, and the
-/// switches.
+/// Shows the btw status, newest first, the btw tijdvakken with their aangegeven mark, the btw-id of
+/// a vereniging that is or was btw-plichtig, and the switches.
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
     let statuses = BtwStatus::query()
@@ -56,6 +56,8 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
                 "voorraad": vereniging.voorraad,
                 "boekverkoop": vereniging.boekverkoop,
             }),
+            btwId => vereniging.decrypt_btw_id().await?,
+            plichtig => BtwStatus::plichtig_since(user.vereniging_id).await?.is_some(),
             canEdit => user.can(BoekjaarPolicy::manage, ()).await?,
         },
     ))
