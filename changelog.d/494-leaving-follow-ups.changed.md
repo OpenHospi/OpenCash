@@ -1,0 +1,2 @@
+- Leaving OpenCash takes two bestuursleden: one proposes the end date and a second confirms it, and the bestuur withdraws it until that day. When the backups of a deleted vereniging have expired, the bestuur of the day the end date was set and the address of the signup get a confirmation by e-mail. The deletion also removes the vereniging's sessions and the reasons of its suspensions.
+- The full export streams file by file, holds the btw overview of each tijdvak for a vereniging that pays btw, and the aspirant-penningmeester may download it.

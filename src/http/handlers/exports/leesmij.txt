@@ -25,7 +25,8 @@ Inhoud:
 - bankbestanden/: de afschriften zoals de bank ze leverde; bankbestanden.csv zegt wie ze inlas.
 - gebruikers.csv, rollen.csv: wie in OpenCash werkte; de id's in de andere tabellen verwijzen hiernaar.
 - auditlog.csv: elke wijziging, met de hash van de keten.
-- rapporten/: de rapporten als PDF.
+- rapporten/: de rapporten als PDF, bij een btw-plichtige vereniging ook het btw-overzicht van
+  elk tijdvak.
 - documenten/: de bonnen en facturen, met hun docref als naam; index.csv koppelt elk document
   aan zijn boeking.
 - MANIFEST.sha256: een SHA-256-controlegetal per bestand (controleer met "sha256sum -c").
@@ -43,7 +44,8 @@ Note: this export does not replace the balance sheet and the statement of income
 on paper. The board keeps those on paper itself (Dutch Civil Code 2:10(4), AWR art. 52(5)). The
 vereniging keeps its records for 7 years itself (Dutch Civil Code 2:10(3), AWR art. 52(4)).
 
-Contents: the CSV tables listed above in Dutch, the reports in rapporten/, the documents in
+Contents: the CSV tables listed above in Dutch, the reports in rapporten/ (with the btw
+overview of each tijdvak for a vereniging that pays btw), the documents in
 documenten/ under their docref with index.csv linking each to its entry, the statement files as
 the bank wrote them in bankbestanden/, and MANIFEST.sha256 with
 a SHA-256 checksum per file (check with "sha256sum -c"). The opening entry is marked "beginbalans"

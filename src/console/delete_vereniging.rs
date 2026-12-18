@@ -6,12 +6,13 @@
 
 use laravel::console::{Console, command};
 use laravel::db;
+use laravel::mail;
 use laravel::prelude::*;
 use laravel::storage;
 use laravel::time::civil::Date;
 
 use crate::config::database::MIGRATIONS_CONNECTION;
-use crate::encryption;
+use crate::encryption::{self, KeyError};
 use crate::models::{AdminAction, AdminAuditRecord, Vereniging, VerenigingId, today};
 
 /// Record the day the vereffening of a dissolved vereniging ended; the 90 days of its export start
@@ -35,8 +36,12 @@ async fn liquidated(
     Ok(())
 }
 
-/// Delete a vereniging that left: its key first, then every row and document. Run it again after
-/// restoring a backup made before the deletion.
+/// The days until the last backup that holds a deleted vereniging expires.
+const BACKUP_DAYS: i64 = 35;
+
+/// Delete a vereniging that left: its key first, then every row, session and document, and queue
+/// the confirmation for when its backups expire. Run it again after restoring a backup made before
+/// the deletion.
 #[command("vereniging:delete")]
 async fn delete_vereniging(
     /// The id of the vereniging.
@@ -93,6 +98,16 @@ async fn delete_vereniging(
         .required(true)
         .await?;
 
+    // A run after a restored backup finds the key gone, and with it the addresses.
+    let recipients = match vereniging.scope(async || found.deletion_recipients().await).await {
+        Ok(recipients) => recipients,
+        Err(error) if error.is::<KeyError>() => {
+            console.warn("The key is gone, so the addresses no longer decrypt and this run queues no confirmation.");
+            Vec::new()
+        }
+        Err(error) => return Err(error),
+    };
+
     // NOTE: verwerkersovereenkomst art. 16 lid 2: the key goes first, so whatever a later step
     // leaves behind no longer decrypts.
     encryption::delete_key(vereniging, &token).await?;
@@ -105,9 +120,15 @@ async fn delete_vereniging(
         storage::delete_directory(&format!("{folder}/{vereniging}")).await?;
     }
 
-    let backups_gone = today.checked_add(35.days())?;
+    // NOTE: docs/ARCHITECTURE.md 4.11 and AVG art. 28 lid 3 onder g: deleted means the last backup
+    // expired too, 35 days on; the queue keeps each mail encrypted with the application key.
+    let told = recipients.len();
+    for (person, mail) in recipients {
+        mail::to(&person).queue(mail).delay(BACKUP_DAYS.days()).await?;
+    }
+    let backups_gone = today.checked_add(BACKUP_DAYS.days())?;
     console.success(format!(
-        "Vereniging `{vereniging}` is deleted. Its backups expire by {backups_gone}: send the confirmation after that, and run this command again if a backup is restored before then."
+        "Vereniging `{vereniging}` is deleted. Its backups expire by {backups_gone}, when {told} people get the confirmation; run this command again if a backup is restored before then."
     ));
 
     Ok(0)

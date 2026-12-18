@@ -5,7 +5,7 @@
 //! Workspace against recorded synthetic Google answers, its roles, and its database user, which
 //! reads metadata only (docs/ARCHITECTURE.md 4.1 and 4.4).
 
-mod database_user;
+pub(crate) mod database_user;
 mod decisions;
 mod sign_in;
 

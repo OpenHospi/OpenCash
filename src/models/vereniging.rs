@@ -71,7 +71,8 @@ impl Vereniging {
             .or_abort(500)
     }
 
-    /// Founds vereniging `id`, which must be the current one: its data key, the account of its first
+    /// Founds vereniging `id`, which must be the current one and whose Transit key
+    /// [`encryption::create_key`] made: its data key, the account of its first
     /// penningmeester with the invitation that makes them penningmeester, its first boekjaar, the
     /// default chart of accounts and its kostenplaats Algemeen. `source` names the command or
     /// seeder in the audit record. Returns the penningmeester.
@@ -97,7 +98,7 @@ impl Vereniging {
             status: VerenigingStatus::Active
         })
         .await?;
-        encryption::create_data_key(id).await?;
+        encryption::store_data_key(id).await?;
         let user = User::register(id, &penningmeester.name, &penningmeester.email).await?;
         Boekjaar::open_first(boekjaar_start, length).await?;
         Account::create_default(id).await?;

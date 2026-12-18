@@ -5,6 +5,7 @@ use laravel::console::{Console, command};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
+use crate::encryption;
 use crate::models::{Length, Person, Vereniging};
 
 /// Create a vereniging with the account of its first penningmeester, its first boekjaar and its
@@ -37,24 +38,45 @@ async fn create_vereniging(
         statuten_on: boekjaar_start,
     });
 
-    id.scope(async || {
-        let penningmeester = Person {
-            name: penningmeester,
-            email,
-        };
-        Vereniging::found(
-            id,
-            name,
-            slug,
-            &penningmeester,
-            boekjaar_start,
-            length,
-            "vereniging:create",
-        )
-        .await
-        .map(drop)
-    })
-    .await?;
+    encryption::create_key(id).await?;
+    let founded = id
+        .scope(async || {
+            let penningmeester = Person {
+                name: penningmeester,
+                email,
+            };
+            Vereniging::found(
+                id,
+                name,
+                slug,
+                &penningmeester,
+                boekjaar_start,
+                length,
+                "vereniging:create",
+            )
+            .await
+            .map(drop)
+        })
+        .await;
+    if let Err(error) = founded {
+        console.error(format!("Vereniging `{id}` was not created: {error}"));
+        // NOTE: deploy/hetzner/opencash-key-delete.hcl: the app's token never deletes a key, so the
+        // person who ran this gives a one-off token for the key of the id that failed; unattended,
+        // nobody can, and the founding error stays the one to report.
+        match console
+            .password(format!(
+                "The one-off OpenBao token that may delete the key `vereniging-{id}`"
+            ))
+            .required(true)
+            .await
+        {
+            Ok(token) => encryption::delete_key(id, &token).await?,
+            Err(_) => console.warn(format!(
+                "The key `vereniging-{id}` stays in OpenBao until a one-off token deletes it."
+            )),
+        }
+        return Err(error);
+    }
     console.success(format!("Vereniging `{id}` created."));
 
     Ok(())
