@@ -43,7 +43,7 @@ De code van OpenCash is open source onder de MIT-licentie en staat op <https://g
 
 ## 7. Wijzigingen
 
-Veranderen deze voorwaarden, dan gaat dat zoals bij de verwerkersovereenkomst (artikel 19): wij mailen de nieuwe tekst met wat er anders is, en zij geldt pas als jullie haar accepteren.
+Veranderen deze voorwaarden, dan mailen wij de nieuwe tekst aan het bestuur en het algemene adres van jullie vereniging, met wat er anders is en waarom. De nieuwe tekst geldt 30 dagen na die mail; jullie hoeven niets opnieuw te accepteren. Zijn jullie het er niet mee eens, dan kunnen jullie voor die datum vertrekken, of ons binnen die 30 dagen mailen: dan blijft de oude tekst gelden tot jullie vertrokken zijn. Een wijziging die de wet ons oplegt, of die alleen in jullie voordeel is, kan eerder gelden. Dit gaat net zo als bij de verwerkersovereenkomst (artikel 19).
 
 ## 8. Schade, stoppen en recht
 
