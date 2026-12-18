@@ -367,6 +367,7 @@ const nl = {
         bankUnknownAccount: (last: string) =>
             `Rekening ${last} is geen bankrekening van de vereniging. Voeg haar toe bij Instellingen.`,
         bankLineProcessed: 'Deze bankregel is al geboekt.',
+        bankLineDecided: 'Over deze bankregel is al beslist.',
         bankOwn: 'Verklaar dat de rekening van de vereniging is.',
         bankLedger: 'Kies een ingeschakelde bankrekening uit het rekeningschema.',
         bankLedgerTaken: 'Deze grootboekrekening heeft al een bankrekening.',
@@ -1311,6 +1312,11 @@ const nl = {
         counterparty: 'Tegenpartij',
         proposal: 'Voorstel',
         noProposal: 'Geen voorstel',
+        possibleDuplicate: 'Mogelijk dubbel',
+        possibleDuplicateWhy:
+            'Een regel met dezelfde datum, hetzelfde bedrag en dezelfde tegenpartij is al ingelezen. Kies of deze regel dezelfde is of een eigen regel.',
+        confirmDuplicate: 'Is dubbel',
+        keepBoth: 'Beide houden',
         book: 'Boeken',
         bookTitle: (who: string) => `Boeken: ${who}`,
         account: 'Tegenrekening',

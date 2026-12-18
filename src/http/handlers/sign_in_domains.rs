@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::http::handlers::sign_in_settings;
-use crate::models::{Dns, DomainError, IssuerPolicy, SignInDomain, User};
+use crate::models::{Dns, DomainError, IntegrationPolicy, SignInDomain, User};
 
 /// A mail domain the vereniging wants to route to its issuer.
 #[laravel::input]
@@ -23,7 +23,7 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<DomainForm>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(IssuerPolicy::connect, ()).await?;
+    user.authorize(IntegrationPolicy::connect, ()).await?;
     match SignInDomain::add(&user, &form.domain).await {
         Ok(_) => Ok(redirect!(sign_in_settings::index)),
         Err(error) => match error.downcast_ref::<DomainError>() {
@@ -40,7 +40,7 @@ pub async fn update(
     Params(domain): Params<i64>,
     dns: Inject<dyn Dns>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(IssuerPolicy::connect, ()).await?;
+    user.authorize(IntegrationPolicy::connect, ()).await?;
     match SignInDomain::verify(&user, domain, &*dns).await {
         Ok(_) => Ok(redirect!(sign_in_settings::index)),
         Err(error) => match error.downcast_ref::<DomainError>() {
@@ -56,7 +56,7 @@ pub async fn destroy(
     Authenticated(user): Authenticated<User>,
     Params(domain): Params<i64>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(IssuerPolicy::connect, ()).await?;
+    user.authorize(IntegrationPolicy::connect, ()).await?;
     SignInDomain::remove(&user, domain).await?;
 
     Ok(redirect!(sign_in_settings::index))

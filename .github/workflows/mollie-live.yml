@@ -1,0 +1,122 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+# Mollie live: the ignored tests against Mollie in test mode
+# (tests/it/mollie_live.rs), with the repository's Mollie secrets, on every
+# pull request, every day at 05:17 UTC and on demand. It is not part of CI's
+# `conclusion`, so an outage at Mollie blocks no merge. A failed daily run opens
+# the issue "The live Mollie tests fail" unless it is open already, and the next
+# passing daily run closes it. A fork's pull request has no secrets, so the job
+# says it skipped and passes. No specification governs this: our own design.
+#
+# GitHub disables a scheduled workflow of a public repository after 60 days
+# without activity (GitHub Docs, "Disabling and enabling a workflow"); every
+# Monday the keep-alive job enables this one again, as uptime.yml does.
+name: Mollie live
+
+on:
+  pull_request:
+    branches: [main, "release/**"]
+    types: [opened, synchronize, reopened]
+  schedule:
+    - cron: "17 5 * * *"
+    - cron: "11 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: mollie-live-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_BUILD_BUILD_DIR: "{workspace-root}/target"
+
+jobs:
+  keep-alive:
+    name: keep-alive
+    if: github.event.schedule == '11 4 * * 1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # enable this workflow again
+    steps:
+      - name: Enable the Mollie live workflow again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh api --method PUT "repos/$GH_REPO/actions/workflows/mollie-live.yml/enable"
+
+  mollie-live:
+    name: mollie-live
+    if: github.event.schedule != '11 4 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Find the Mollie secrets
+        id: secrets
+        env:
+          MOLLIE_CLIENT_ID: ${{ secrets.MOLLIE_CLIENT_ID }}
+          MOLLIE_CLIENT_SECRET: ${{ secrets.MOLLIE_CLIENT_SECRET }}
+          MOLLIE_TEST_API_KEY: ${{ secrets.MOLLIE_TEST_API_KEY }}
+        run: |
+          if [[ -n "$MOLLIE_CLIENT_ID" && -n "$MOLLIE_CLIENT_SECRET" && -n "$MOLLIE_TEST_API_KEY" ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The Mollie secrets are not available to this run, so the live Mollie tests are skipped."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.secrets.outputs.present == 'true'
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/postgres-tls
+        if: steps.secrets.outputs.present == 'true'
+      - uses: ./.github/actions/openbao
+        if: steps.secrets.outputs.present == 'true'
+      - uses: ./.github/actions/setup-rust
+        if: steps.secrets.outputs.present == 'true'
+        with:
+          cache-save-if: "false"
+      - name: cargo test (live Mollie test mode)
+        if: steps.secrets.outputs.present == 'true'
+        env:
+          MOLLIE_CLIENT_ID: ${{ secrets.MOLLIE_CLIENT_ID }}
+          MOLLIE_CLIENT_SECRET: ${{ secrets.MOLLIE_CLIENT_SECRET }}
+          MOLLIE_TEST_API_KEY: ${{ secrets.MOLLIE_TEST_API_KEY }}
+        run: cargo test --locked --test it -- --ignored mollie_live
+
+  report:
+    name: report
+    needs: mollie-live
+    if: ${{ always() && github.event_name == 'schedule' && github.event.schedule == '17 5 * * *' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # open and close the failure issue
+    steps:
+      - name: Record the outcome on the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.mollie-live.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: The live Mollie tests fail
+        run: |
+          set -euo pipefail
+          open="$(gh issue list --state open --label integration:mollie --limit 100 --json number,title --jq \
+            "map(select(.title == \"$TITLE\")) | .[0].number // empty")"
+          if [[ "$RESULT" == success ]]; then
+            if [[ -n "$open" ]]; then
+              gh issue close "$open" --comment "The daily run passes again: $RUN"
+            fi
+            exit 0
+          fi
+          if [[ -z "$open" ]]; then
+            gh issue create --title "$TITLE" --label integration:mollie \
+              --body "The daily run of the live Mollie tests ended with \`$RESULT\`: $RUN. Check the Mollie status page, the Connect app and the repository secrets."
+          fi

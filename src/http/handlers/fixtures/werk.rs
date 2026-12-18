@@ -200,7 +200,7 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
             "canBook" => writes(&variant.role),
             boekjaar => json!({ "year": "2025-2026", "end": "2026-08-31", "deadline": "2027-02-28" }),
             checks => json!([
-                { "key": "teVerwerken", "done": false, "count": 4, "href": "/_fixtures/te-verwerken" },
+                { "key": "teVerwerken", "done": false, "count": 5, "href": "/_fixtures/te-verwerken" },
                 { "key": "kas", "done": true, "href": "/_fixtures/kas" },
                 { "key": "voorraad", "done": false, "href": null },
                 { "key": "debiteuren", "done": false, "count": 2, "href": "/_fixtures/rekening?nummer=1200" },
