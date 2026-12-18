@@ -1,6 +1,6 @@
 ---
 name: verwerkersovereenkomst-and-processors
-description: Own verwerkersovereenkomst in docs/legal/, modelled on Decision (EU) 2021/915, Dutch only, no lawyer for now; two bestuursleden accept with a register check; sub-processors Hetzner, Google Workspace and Sentry, accounts in the stichting's name; no liability cap, 3 months to accept a new version, restrict to read and export on misuse, no named court (owner 2026-12-15, 2026-12-18)
+description: Own verwerkersovereenkomst in docs/legal/, modelled on Decision (EU) 2021/915, Dutch only, no lawyer for now; two bestuursleden accept with a register check; sub-processors Hetzner, Google Workspace and Sentry, accounts in the stichting's name; no liability cap, a new version applies 30 days after the mail with a free exit, restrict to read and export on misuse, no named court (owner 2026-12-15, 2026-12-18)
 metadata:
   type: project
 ---
@@ -25,14 +25,17 @@ processor. Terms: 14 days notice of a new sub-processor of OpenCash itself, whil
 sub-processor's own new subcontractor is passed on as soon as OpenCash hears
 (Hetzner DPA §7 lid 3 and 4 may shorten its 14 days), breach notice
 within 24 hours, data-subject requests forwarded within 5 working days, a
-yearly security summary, audits at no charge from OpenCash, acceptance and
-re-acceptance by two bestuursleden checked once against the handelsregister
+yearly security summary, audits at no charge from OpenCash, first acceptance by two bestuursleden checked once against the handelsregister
 with a confirmation mail. The stichting's own basis for signups, accounts,
 review and security logs is legitimate interest (AVG art. 6 lid 1 onder f).
 
 Owner choices of 2026-12-18 (#742): no liability cap (artikel 20 lid 1); a
-new version not accepted within 3 months lets the stichting end the
-agreement (artikel 15 lid 7, 19 lid 3); on misuse such as spam the
+new version of the agreement or the gebruiksvoorwaarden applies by itself
+30 days after it is mailed to the bestuur and the rol-adres with what
+changed and why, without re-acceptance; a vereniging that disagrees leaves
+before that date, and an objection by mail keeps the old text until it has
+left; a change the law requires or one only in the vereniging's favour may
+apply sooner (artikel 19; BW 6:233 onder a); on misuse such as spam the
 stichting may restrict the service at once to reading and exporting and
 says why directly (artikel 15 lid 8, built in #745); a dormant
 administratie wakes up when a role holder signs in (#690); no named court,

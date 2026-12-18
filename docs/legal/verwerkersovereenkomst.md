@@ -113,8 +113,7 @@ Wij verwerken de gegevens alleen om jullie boekhouding en de accounts van jullie
 7. Wij kunnen deze overeenkomst alleen beëindigen:
    1. als wij jullie aanmelding afwijzen, omdat jullie geen vereniging zijn die in Nederland gevestigd is, of omdat de gegevens van de aanmelding niet kloppen (lid 6);
    2. als jullie je er ernstig niet aan houden, of blijven vragen om iets dat de wet verbiedt;
-   3. als jullie een nieuwe versie niet binnen 3 maanden accepteren (artikel 19);
-   4. als OpenCash stopt (artikel 18).
+   3. als OpenCash stopt (artikel 18).
 
    Behalve bij misbruik krijgen jullie altijd minstens 30 dagen om de export te downloaden.
 8. Bij misbruik, zoals spam vanuit OpenCash, mogen wij de dienst meteen beperken tot alleen lezen en exporteren. Wij laten jullie direct weten waarom.
@@ -139,9 +138,10 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 
 ## 19. Wijzigingen
 
-1. Verandert deze overeenkomst, dan mailen wij de nieuwe tekst met wat er anders is. Zij geldt pas als jullie haar accepteren zoals in artikel 2. Tot die tijd geldt de oude.
-2. Een nieuwe subverwerker gaat volgens artikel 10, en een betere beveiliging volgens artikel 8. Daarvoor hoeven jullie niets opnieuw te accepteren.
-3. Accepteren jullie een nieuwe versie niet binnen 3 maanden, dan kunnen wij deze overeenkomst beëindigen volgens artikel 15 lid 7. Een wijziging die de wet ons oplegt, mailen wij zo vroeg als kan.
+1. Verandert deze overeenkomst, dan mailen wij de nieuwe tekst aan het bestuur en het algemene adres van jullie vereniging, met wat er anders is en waarom. De nieuwe versie geldt 30 dagen na die mail. Jullie hoeven niets opnieuw te accepteren.
+2. Zijn jullie het er niet mee eens, dan kunnen jullie vertrekken (artikel 15), met de volledige export en 30 dagen om alles te bekijken. Mailen jullie ons binnen die 30 dagen dat jullie het er niet mee eens zijn, dan blijft de oude tekst voor jullie gelden tot jullie vertrokken zijn.
+3. Een wijziging die de wet ons oplegt, of die alleen in jullie voordeel is, kan eerder gelden. Dat staat dan in de mail.
+4. Een nieuwe subverwerker gaat volgens artikel 10, en een betere beveiliging volgens artikel 8.
 
 ## 20. Schade, recht en voorrang
 
