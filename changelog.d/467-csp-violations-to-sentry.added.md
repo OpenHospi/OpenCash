@@ -1,1 +1,0 @@
-- A Content-Security-Policy violation now also reaches Sentry as a summary that holds only the directive and the blocked origin.

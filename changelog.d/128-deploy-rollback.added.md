@@ -1,1 +1,0 @@
-- Going back to an earlier release is the same one-command Deploy run with the older version. The deploy refuses a release older than a migration the database already ran, and the server keeps running the current version; going back across a migration means restoring a backup (deploy/hetzner/README.md, "Deploying and going back").

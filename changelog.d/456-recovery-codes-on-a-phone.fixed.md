@@ -1,1 +1,0 @@
-- The recovery codes fit their card on a phone, without scrolling the page sideways.

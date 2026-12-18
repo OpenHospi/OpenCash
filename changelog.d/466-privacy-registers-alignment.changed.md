@@ -1,1 +1,0 @@
-- The privacyverklaring and the privacy statement now name the team's confidentiality statements and the record of demands from authorities, with their legal basis and retention, and Google Workspace for Drive as well as e-mail. Bijlage I of the verwerkersovereenkomst has an optional field for the vereniging's functionaris gegevensbescherming.
