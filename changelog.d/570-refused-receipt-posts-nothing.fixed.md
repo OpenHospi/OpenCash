@@ -1,0 +1,1 @@
+- Booking from a document that was booked in the meantime now shows "Dit document is al gekoppeld." beside the form and keeps what you typed, instead of an error page. A booking whose receipt is refused posts nothing.

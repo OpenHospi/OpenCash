@@ -41,6 +41,8 @@ pub struct BankLine {
     pub bank_statement_id: i64,
     /// The blind index of the line key.
     pub line_key: Vec<u8>,
+    /// The version of the derived key the line was stored under (`opencash_bank::LINE_KEY_VERSION`).
+    pub line_key_version: i16,
     pub booked_on: Date,
     /// Cents, credit positive: money in on the bank account.
     pub cents: i64,

@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use app::models::{AuditAction, AuditRecord, BankLine, Document, DocumentId, Grant, Role, User, VerenigingId};
+use app::models::{
+    AuditAction, AuditRecord, BankLine, Document, DocumentId, Grant, JournalEntry, Role, User, VerenigingId,
+};
 use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -149,6 +151,11 @@ async fn linking_books_the_line_and_links_the_document_once(app: Application) ->
         lines(a).await?[0].journal_entry_id,
         None,
         "the other line stays unbooked when its document is linked already"
+    );
+    assert_eq!(
+        a.scope(async || JournalEntry::query().count().await).await?,
+        1,
+        "the refused line posts no entry"
     );
 
     // The archive finds the document by the bank line's counterparty.

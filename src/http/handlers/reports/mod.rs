@@ -69,11 +69,13 @@ struct Group {
 }
 
 /// What the column of the prior year holds: the boekjaar before, or for a first boekjaar its
-/// beginbalans; none when OpenCash has neither.
+/// beginbalans or the boekjaar of its read-in XAF; none when OpenCash has neither.
 #[derive(Clone, Copy, Debug)]
 enum Prior<'a> {
     Boekjaar(&'a Boekjaar),
     Beginbalans,
+    /// The `fiscalYear` of the XAF the beginbalans was read from.
+    Imported(&'a str),
 }
 
 impl Prior<'_> {
@@ -82,6 +84,7 @@ impl Prior<'_> {
         match prior {
             Some(Self::Boekjaar(boekjaar)) => serde_json::json!({ "label": boekjaar.label() }),
             Some(Self::Beginbalans) => serde_json::json!({ "beginbalans": true }),
+            Some(Self::Imported(label)) => serde_json::json!({ "label": label }),
             None => serde_json::Value::Null,
         }
     }

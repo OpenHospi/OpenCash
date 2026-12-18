@@ -15,7 +15,8 @@ use super::{Prior, ReportQuery, account_name, bestuurders, groups, prior_boekjaa
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::Boekjaren;
-use crate::models::report;
+use crate::models::report::{self, AccountSaldo, Resultaat};
+use crate::models::xaf_import::{self, PriorYear};
 use crate::models::{AccountKind, LedgerPolicy, User};
 
 /// Shows the baten (credit positive) and the lasten (debit positive) of the boekjaar per account,
@@ -39,16 +40,8 @@ pub async fn show(
     let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?;
     let bestemming = report::resultaatbestemming(boekjaren.shown()).await?;
-    // A first boekjaar has no prior year in OpenCash, so its column stays empty.
-    let prior = prior_boekjaar(&boekjaren);
-    let (previous, previous_result) = match prior {
-        Some(boekjaar) => (
-            Some(report::saldi(boekjaar, boekjaren.shown()).await?),
-            Some(report::result(boekjaar).await?),
-        ),
-        None => (None, None),
-    };
-    let prior = prior.map(Prior::Boekjaar);
+    let mut imported = xaf_import::prior_year(boekjaren.shown()).await?;
+    let (prior, previous, previous_result) = prior(&boekjaren, imported.as_mut()).await?;
     let locale = Locale::of(&request);
     let side = |kind| groups(&saldi, previous.as_deref(), &report::CATEGORIES, locale, &[kind]);
     let (baten, lasten) = (side(AccountKind::Baten), side(AccountKind::Lasten));
@@ -87,6 +80,31 @@ pub async fn show(
     .into_response())
 }
 
+/// Returns the prior year of the boekjaar `boekjaren` shows, with its saldi and result: the boekjaar
+/// before, or for a first boekjaar the boekjaar of its read-in XAF; none when OpenCash has neither.
+async fn prior<'a>(
+    boekjaren: &'a Boekjaren,
+    imported: Option<&'a mut PriorYear>,
+) -> laravel::Result<(Option<Prior<'a>>, Option<Vec<AccountSaldo>>, Option<Resultaat>)> {
+    if let Some(boekjaar) = prior_boekjaar(boekjaren) {
+        return Ok((
+            Some(Prior::Boekjaar(boekjaar)),
+            Some(report::saldi(boekjaar, boekjaren.shown()).await?),
+            Some(report::result(boekjaar).await?),
+        ));
+    }
+    // NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-18 on #107): the boekjaar of a read-in XAF is
+    // the prior year of the first one.
+    Ok(match imported {
+        Some(year) => (
+            Some(Prior::Imported(&year.label)),
+            Some(std::mem::take(&mut year.saldi)),
+            Some(year.result),
+        ),
+        None => (None, None, None),
+    })
+}
+
 /// Writes the staat van baten en lasten of the boekjaar `boekjaren` shows, beside the prior one, with a line per
 /// bestuurder to sign, as a table to export.
 ///
@@ -98,15 +116,8 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
     let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?;
     let bestemming = report::resultaatbestemming(boekjaren.shown()).await?;
-    // A first boekjaar has no prior year in OpenCash, so its column stays empty.
-    let prior = prior_boekjaar(boekjaren);
-    let (previous, previous_result) = match prior {
-        Some(boekjaar) => (
-            Some(report::saldi(boekjaar, boekjaren.shown()).await?),
-            Some(report::result(boekjaar).await?),
-        ),
-        None => (None, None),
-    };
+    let mut imported = xaf_import::prior_year(boekjaren.shown()).await?;
+    let (_, previous, previous_result) = prior(boekjaren, imported.as_mut()).await?;
     let side = |kind| groups(&saldi, previous.as_deref(), &report::CATEGORIES, locale, &[kind]);
     let (baten, lasten) = (side(AccountKind::Baten), side(AccountKind::Lasten));
     let mut table = Table::new(locale, "staatVanBatenEnLasten", boekjaren.shown().label())?

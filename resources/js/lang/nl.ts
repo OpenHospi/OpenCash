@@ -317,6 +317,26 @@ const nl = {
         bankKind: 'Kies een camt.053-bestand (.xml) of een ZIP-bestand met camt.053-bestanden.',
         bankSize: 'Een afschrift is hoogstens 10 MB.',
         bankUnreadable: 'Dit is geen camt.053-afschrift dat OpenCash kan lezen.',
+        xafKind: 'Kies een XAF-bestand (.xaf of .xml).',
+        xafSize: 'Een XAF-bestand is hoogstens 32 MB.',
+        xafInvalid: (place: string) => {
+            const [line, path] = place.split(/:(.*)/s);
+            return `Dit is geen geldig XAF 4.0-bestand: regel ${line}, ${path || 'het bestand'}.`;
+        },
+        xafUnbalanced: (place: string) => {
+            const [line, path] = place.split(/:(.*)/s);
+            return `Debet en credit zijn niet gelijk: regel ${line}, ${path}.`;
+        },
+        xafYear: (date: string) => `Het boekjaar in dit bestand moet eindigen op de dag vóór ${date}.`,
+        xafNumberLong: (number: string) => `Rekening ${number} heeft meer dan 6 cijfers.`,
+        xafNumberDigits: (number: string) => `Rekening ${number} is geen nummer van alleen cijfers.`,
+        xafStarted: 'Er staat al een boeking in het eerste boekjaar. Voer de beginbalans met de hand in.',
+        xafRows: 'Koppel elke rekening uit het bestand één keer.',
+        xafAccount: 'Kies een rekening aan dezelfde kant van de balans.',
+        xafKostenplaats: 'Alleen een resultaatrekening krijgt een kostenplaats.',
+        xafNumberFree: 'Er is geen vrij rekeningnummer meer na dit nummer.',
+        xafResultAccount: 'Zet een rekening met RGS-code BEivOreRvh (Resultaat boekjaar) aan voor het resultaat.',
+        xafEmpty: 'Het bestand heeft geen saldo om te boeken.',
         bankEntryUnreadable: (name: string) =>
             `${name} in het ZIP-bestand is geen camt.053-afschrift dat OpenCash kan lezen.`,
         bankZipDamaged: 'Dit ZIP-bestand is beschadigd of kan OpenCash niet uitpakken.',
@@ -542,6 +562,22 @@ const nl = {
         import: 'XAF inlezen',
         none: 'Nog geen beginbalans.',
         entry: (number: string) => `Boeking ${number}`,
+        xaf: {
+            title: (year: string) => `XAF ${year} koppelen`,
+            line: (date: string, result: string) =>
+                `Eindsaldi per ${date}. Het resultaat van ${result} komt op Resultaat boekjaar.`,
+            file: 'XAF-bestand',
+            read: 'Inlezen',
+            fileAccount: 'Rekening in het bestand',
+            closing: 'Eindsaldo',
+            account: 'OpenCash-rekening',
+            newAccount: (number: string) => `Nieuwe rekening ${number}`,
+            rgs: 'RGS-code',
+            kostenplaats: 'Kostenplaats',
+            confirm: 'Koppeling bevestigen en boeken',
+            discard: 'Bestand verwijderen',
+            history: (year: string) => `Auditfile ${year}`,
+        },
     },
     jaarafsluiting: {
         title: (year: string) => `Jaarafsluiting ${year}`,
