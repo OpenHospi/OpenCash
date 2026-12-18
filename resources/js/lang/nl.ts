@@ -412,6 +412,11 @@ const nl = {
         tooManyInvitations: 'Je hebt veel uitnodigingen verstuurd. Probeer het later opnieuw.',
         ingangsdatum: 'Kies een ingangsdatum.',
         btwId: 'Vul het btw-id in als NL, 9 cijfers, B en 2 cijfers, zoals NL123456789B01.',
+        omzetbelastingnummer: 'Vul het omzetbelastingnummer in als 9 cijfers, B en 2 cijfers, zoals 123456782B01.',
+        omzetbelastingnummerZeros: 'Een omzetbelastingnummer begint niet met 000.',
+        omzetbelastingnummerSubnummer: 'Het subnummer na de B is niet 00.',
+        omzetbelastingnummerElfproef:
+            'Dit omzetbelastingnummer klopt niet: de 9 cijfers voor de B halen de elfproef niet.',
         btwStatus: 'Kies btw-plichtig, KOR of niet btw-plichtig.',
         tooManySaldi: 'Een beginbalans heeft hoogstens 1.000 regels.',
         beginbalansPosted: 'Dit boekjaar heeft al een beginbalans. Corrigeer de boeking.',
@@ -1664,6 +1669,12 @@ const nl = {
         unmarkFor: (tijdvak: string) => `Markering weghalen van ${tijdvak}`,
         btwId: 'Btw-id',
         btwIdSave: 'Btw-id opslaan',
+        omzetbelastingnummer: 'Omzetbelastingnummer',
+        omzetbelastingnummerSave: 'Omzetbelastingnummer opslaan',
+        vies: {
+            invalid: 'VIES kent dit btw-id niet. Het is wel opgeslagen; controleer het nummer.',
+            unreachable: 'VIES is niet bereikbaar. Het btw-id is opgeslagen.',
+        },
         btwIdShown: (btwId: string) => `Btw-id ${btwId}`,
     },
     bankrekeningen: {

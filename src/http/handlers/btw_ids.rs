@@ -1,13 +1,17 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The btw-id of the vereniging, which the btw overview and the XAF name.
+//! The btw-id of the vereniging, which the btw overview and the XAF name, checked at VIES.
 
 use laravel::auth::Authenticated;
+use laravel::config::Section;
+use laravel::inertia::Inertia;
 use laravel::prelude::*;
 
+use crate::config::services::Vies;
 use crate::http::handlers::fiscal_status;
 use crate::models::{BoekjaarPolicy, User, Vereniging};
+use crate::vies;
 
 /// The btw-id, or none to remove it.
 // NOTE: Belastingdienst, "Btw-identificatienummer en omzetbelastingnummer"
@@ -20,12 +24,18 @@ pub struct BtwId {
     btw_id: Option<String>,
 }
 
-/// Sets or removes the btw-id.
+/// Sets or removes the btw-id, and tells the page what VIES said of a new one.
+// NOTE: docs/ARCHITECTURE.md 4.7 (owner, 2026-12-14): the VIES check warns and never blocks.
 pub async fn update(
     Authenticated(actor): Authenticated<User>,
+    inertia: Inertia,
+    vies: Section<Vies>,
     Valid(input): Valid<BtwId>,
 ) -> laravel::Result<Redirect> {
     Vereniging::set_btw_id(&actor, input.btw_id.as_deref()).await?;
+    if let Some(btw_id) = &input.btw_id {
+        inertia.flash("vies", vies::check(&vies, btw_id).await);
+    }
 
     Ok(redirect!(fiscal_status::show))
 }

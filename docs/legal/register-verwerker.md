@@ -5,7 +5,7 @@
 
 > **Concept, nog niet vastgesteld.** Versie van 17 december 2026. Geen jurist heeft deze tekst nagekeken. Voor het bestuur van Stichting OpenHospi; de stichting geeft het register aan de Autoriteit Persoonsgegevens als die erom vraagt (AVG art. 30 lid 4).
 
-Dit is het register van de verwerkingen die de stichting met OpenCash voor verenigingen doet (AVG art. 30 lid 2). Elke vereniging is verwerkingsverantwoordelijke voor haar eigen boekhouding, en de [verwerkersovereenkomst](verwerkersovereenkomst.md) is haar opdracht aan de stichting. Wat de stichting zelf bepaalt, zoals aanmeldingen, accounts en beveiligingslogs, staat in het [register als verwerkingsverantwoordelijke](register-verantwoordelijke.md).
+Dit is het register van de verwerkingen die de stichting met OpenCash voor verenigingen doet (AVG art. 30 lid 2). Elke vereniging is verwerkingsverantwoordelijke voor haar eigen boekhouding, en de [verwerkersovereenkomst](verwerkersovereenkomst.md) is haar opdracht aan de stichting. Wat de stichting zelf bepaalt, zoals de controle van aanmeldingen en beveiligingslogs, staat in het [register als verwerkingsverantwoordelijke](register-verantwoordelijke.md).
 
 De uitzondering van art. 30 lid 5 voor organisaties met minder dan 250 mensen in dienst geldt niet, want OpenCash verwerkt deze gegevens doorlopend en niet incidenteel.
 
@@ -41,8 +41,8 @@ Een vertegenwoordiger in de zin van art. 27 heeft geen vereniging nodig: OpenCas
 
 Voor elke vereniging doet de stichting dezelfde verwerkingen, zoals bijlage II van de verwerkersovereenkomst ze beschrijft.
 
-- **Doel:** de boekhouding van de vereniging bijhouden. Daar horen declaraties, betalingen, het budget per kostenplaats, de controle door de kascommissie, de cijfers voor btw, vennootschapsbelasting en jaarrekening, en de export bij.
-- **Handelingen:** opslaan, ordenen, bankregels bij boekingen zoeken, tonen aan wie de vereniging toegang geeft, overzichten en exports maken, berichten mailen en verwijderen.
+- **Doel:** de boekhouding van de vereniging bijhouden. Daar horen declaraties, betalingen, het budget per kostenplaats, de controle door de kascommissie, de cijfers voor btw, vennootschapsbelasting en jaarrekening, en de export bij. Ook de accounts waarmee haar gebruikers inloggen, en de uitnodigingen en berichten aan hen.
+- **Handelingen:** opslaan, ordenen, bankregels bij boekingen zoeken, tonen aan wie de vereniging toegang geeft, mensen uitnodigen, overzichten en exports maken, berichten mailen en verwijderen.
 - **Betrokkenen:** leden en oud-leden, bestuursleden en commissieleden, vrijwilligers, donateurs, en mensen die iets aan de vereniging leveren, betalen of van haar krijgen.
 - **Gegevens:**
   - naam, e-mailadres, adres en lidnummer;
@@ -51,8 +51,9 @@ Voor elke vereniging doet de stichting dezelfde verwerkingen, zoals bijlage II v
   - bankafschriften, bonnen, facturen en andere documenten, met alles wat daarop staat;
   - vergoedingen aan vrijwilligers en andere betalingen aan personen;
   - de rol van gebruikers en wie wanneer wat deed in de boekhouding;
+  - van gebruikers: taal, passkeys, herstelcodes als hash, sessies met IP-adres en browser, en bij inloggen via het inlogsysteem van de vereniging een kenmerk van het account daar;
   - een geboortedatum, alleen als de Belastingdienst die van de vereniging vraagt voor een betaling aan iemand.
-- **Bijzondere gegevens:** OpenCash vraagt er niet om, maar ze kunnen op een document staan. Bij een vereniging met een religieus, politiek of vakbondsdoel verraadt een contributiebetaling al iets over een lid (verwerkersovereenkomst artikel 9).
+- **Bijzondere gegevens:** OpenCash vraagt er niet om, maar ze kunnen op een document staan. Bij een vereniging met een religieus, politiek of vakbondsdoel verraadt al een account, een uitnodiging of een contributiebetaling iets over een lid. De vereniging beslist of zij ze verwerkt en draagt zelf de grond van AVG art. 9 lid 2 (verwerkersovereenkomst artikel 9).
 - **Bewaren en wissen:** volgens het bewaarschema in bijlage II van de verwerkersovereenkomst. Een boekjaar met zijn documenten blijft 7 jaar na het einde van het boekjaar en daarna nog 1 jaar alleen als export. Vertrekt een vereniging, dan wist de stichting alles 30 dagen na de einddatum (artikel 15 en 16); bestaat zij niet meer, 90 dagen na de vereffening (artikel 17). Back-ups blijven hoogstens 35 dagen.
 
 ## 4. Subverwerkers

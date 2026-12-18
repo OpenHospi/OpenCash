@@ -66,6 +66,7 @@ pub mod leave_confirmations;
 pub mod leaving;
 pub mod mollie_authorizations;
 pub mod mollie_connections;
+pub mod omzetbelastingnummers;
 pub mod ontvanger_gegevens;
 pub mod ontvangers;
 pub mod other_sessions;
