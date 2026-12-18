@@ -17,11 +17,10 @@ In OpenCash staan gegevens van mensen: leden, leveranciers, vrijwilligers. De AV
 
 ## 2. Accepteren
 
-1. Twee bestuursleden accepteren deze overeenkomst voordat jullie iets in de boekhouding zetten. Tot dan staan in OpenCash alleen die twee bestuursleden: hun accounts en de uitnodiging aan de tweede. Die verwerken wij ook nu al volgens deze overeenkomst. Vragen jullie statuten om meer bestuursleden, dan accepteren al die bestuursleden.
-2. Dat kan in de app, na opnieuw inloggen, of door deze tekst te ondertekenen en naar ons te sturen.
-3. Ieder vermeldt naam, functie en of die persoon de vereniging alleen of samen met anderen mag vertegenwoordigen, en verklaart dat het bestuur heeft besloten deze overeenkomst aan te gaan. Wij vergelijken dat één keer met het handelsregister. Staan jullie daar niet in, dan vragen wij wie het bestuur vormt.
-4. Daarna mailen wij een bevestiging met deze overeenkomst aan beide bestuursleden en aan het algemene adres van jullie vereniging. Bewaar die mail. Klopt er iets niet, laat het ons dan meteen weten.
-5. De overeenkomst geldt voor de vereniging en blijft dus gelden als er een nieuw bestuur komt. Geef haar door bij de overdracht.
+1. Een bestuurslid accepteert deze overeenkomst bij de aanmelding, in de app. Wat jullie daarvoor al in OpenCash zetten, verwerken wij ook volgens deze overeenkomst.
+2. Dat bestuurslid vermeldt naam en functie en verklaart: "Ik ben bevoegd de vereniging hierin te vertegenwoordigen."
+3. Daarna mailen wij een bevestiging met deze overeenkomst aan dat bestuurslid en aan het algemene adres van jullie vereniging. Bewaar die mail. Klopt er iets niet, laat het ons dan meteen weten.
+4. De overeenkomst geldt voor de vereniging en blijft dus gelden als er een nieuw bestuur komt. Geef haar door bij de overdracht.
 
 ## 3. Waar het over gaat
 
@@ -46,7 +45,7 @@ Wij verwerken de gegevens alleen om jullie boekhouding en de accounts van jullie
 1. De wet verplicht jullie bestuur om de administratie zeven jaar te bewaren, en stukken over een gebouw of grond soms langer (BW 2:10 lid 3, AWR art. 52 lid 4, Wet OB 1968 art. 34a). Die plicht ligt niet bij OpenCash.
 2. Zolang jullie OpenCash gebruiken, helpt het bewaarschema in bijlage II daarbij. Vertrekken jullie, dan is de export jullie administratie.
 3. Bewaar de ondertekende balans en staat van baten en lasten op papier. De export vervangt die niet (BW 2:10 lid 2 en 4, 2:48 lid 1).
-4. Doen jullie mee aan de proef, dan houden jullie tijdens de proef ook jullie huidige boekhouding bij.
+4. Wij raden aan elke maand en na elke jaarafsluiting een volledige export te bewaren.
 
 ## 7. Gegevens die echt weg moeten
 
@@ -91,22 +90,21 @@ Wij verwerken de gegevens alleen om jullie boekhouding en de accounts van jullie
 ## 13. Hulp en controle
 
 1. Wij geven jullie de informatie die jullie nodig hebben om aan de AVG te voldoen. Dat geldt ook als jullie de privacyrisico's onderzoeken (een DPIA) of de AP om advies vragen.
-2. Elk jaar sturen wij alle verenigingen een korte samenvatting van de beveiliging: wat er veranderd is, wat er misging en wat wij testten.
-3. Jullie mogen controleren of wij ons aan deze afspraken houden, of dat door iemand laten doen. Maak daarvoor een afspraak. Eén keer per jaar kan altijd, en vaker als er een reden voor is, zoals een datalek.
-4. Jullie betalen de controleur die jullie inhuren. Wij rekenen niets voor onze hulp. Gegevens van andere verenigingen laten wij niet zien, en voor een bezoek aan een datacenter gelden de regels van Hetzner.
+2. Jullie mogen controleren of wij ons aan deze afspraken houden, of dat door iemand laten doen. Eerst geven wij de documentatie en beantwoorden wij jullie vragen schriftelijk. Is dat niet genoeg, of was er een datalek, dan kan een controle bij ons, op afspraak (AVG art. 28 lid 3 onder h).
+3. Jullie betalen de controleur die jullie inhuren. Wij rekenen niets voor onze hulp. Gegevens van andere verenigingen laten wij niet zien, en voor een bezoek aan een datacenter gelden de regels van Hetzner.
 
 ## 14. Als politie, justitie of de Belastingdienst iets vraagt
 
 1. Wij controleren eerst of wij verplicht zijn om mee te werken. Wij geven nooit meer dan moet.
 2. Wij vertellen het jullie vooraf, tenzij de wet dat verbiedt. Bij een strafrechtelijk onderzoek is dat vaak zo.
 3. De Belastingdienst mag gegevens uit jullie administratie ook bij ons opvragen (AWR art. 48 lid 1). De inspecteur moet jullie dat tegelijk laten weten (lid 2). Wij vertellen het jullie ook en vragen jullie om de export zelf te geven. Wil de inspecteur de gegevens toch van ons, dan moeten wij meewerken.
-4. Voor elke vereniging geldt: **Verwijderen start iemand van ons met de hand. Een wettelijke plicht kan dat uitstellen. Wij mogen jullie dan soms niet vertellen waarom. Jullie gegevens zijn pas verwijderd als jullie onze bevestiging hebben.**
+4. Voor elke vereniging geldt: **Een wettelijke plicht kan het verwijderen uitstellen. Wij mogen jullie dan soms niet vertellen waarom. Jullie gegevens zijn pas verwijderd als jullie onze bevestiging hebben.**
 
 ## 15. Vertrekken of overstappen
 
 1. Jullie kunnen altijd vertrekken, zonder reden en zonder kosten. Er is geen opzegtermijn.
-2. Het bestuur kiest zelf de einddatum: vandaag of later. Tot die dag blijft alles werken. Jullie mogen de datum verzetten zolang hij niet voorbij is.
-3. Bij het vertrek bevestigt het bestuur dat de vereniging de administratie zelf bewaart (artikel 6).
+2. Een bestuurslid kiest de einddatum: vandaag of later, en bevestigt dat de vereniging de administratie zelf bewaart (artikel 6). Wij mailen dat aan het bestuur en aan het algemene adres van jullie vereniging. Tot die dag blijft alles werken, en elk bestuurslid kan het vertrek tot die dag intrekken of de datum verzetten.
+3. Download de export voor de einddatum of in de 30 dagen daarna.
 4. Na de einddatum kunnen jullie nog 30 dagen alles bekijken en de export downloaden, maar niets meer wijzigen. Wat er in de export zit, staat in bijlage V. Wij helpen met vragen, ook van wie jullie helpt met overstappen.
 5. Daarna verwijderen wij alles (artikel 16).
 6. Wijzen wij jullie aanmelding af, dan krijgen jullie ook 30 dagen om de export te downloaden. Zolang jullie bezwaar loopt, verwijderen wij niets.
@@ -120,10 +118,10 @@ Wij verwerken de gegevens alleen om jullie boekhouding en de accounts van jullie
 
 ## 16. Verwijderen
 
-1. Na de laatste dag voor de export start iemand van ons het verwijderen, zo snel als kan.
+1. Na de laatste dag voor de export verwijdert OpenCash alles vanzelf, tenzij een wettelijke plicht dat uitstelt (artikel 14 lid 4).
 2. Eerst vernietigen wij de sleutel van jullie vereniging. Daarna verwijderen wij de administratie en de documenten.
 3. In back-ups blijven nog resten staan. Die verdwijnen binnen 35 dagen na het verwijderen. Tot die tijd zijn bedragen, datums en nummers daarin leesbaar, en zit ook de sleutel nog in een versleutelde back-up. Wij gebruiken deze back-ups alleen als er een storing is. Zetten wij er dan een terug, dan verwijderen wij jullie gegevens opnieuw.
-4. Pas als ook de back-ups weg zijn, mailen wij dat alles verwijderd is. Wij bewaren niets van jullie boekhouding, ook geen totalen.
+4. Is de sleutel vernietigd, dan mailen wij dat alles verwijderd is en dat de back-ups binnen 35 dagen verlopen. Wij bewaren niets van jullie boekhouding, ook geen totalen.
 
 ## 17. Als jullie vereniging ophoudt te bestaan
 
@@ -134,7 +132,7 @@ Wij verwerken de gegevens alleen om jullie boekhouding en de accounts van jullie
 
 ## 18. Als OpenCash stopt
 
-Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minstens 3 maanden van tevoren. Tot die dag blijft alles werken. Daarna gelden artikel 15 lid 4 en artikel 16. Een volledige export kunnen jullie ook nu al op elk moment maken; wij raden aan dat minstens elk jaar te doen.
+Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minstens 3 maanden van tevoren. Tot die dag blijft alles werken. Daarna gelden artikel 15 lid 4 en artikel 16. Een volledige export kunnen jullie ook nu al op elk moment maken (artikel 6 lid 4).
 
 ## 19. Wijzigingen
 
@@ -159,7 +157,7 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 | Adres | Groningen. Het volledige adres staat in het handelsregister onder KvK-nummer 42025113. | vullen jullie in |
 | KvK-nummer | 42025113 | vullen jullie in, of "geen" |
 | Contact over privacy en datalekken | <privacy@opencash.nl>; telefoon: geen | het algemene e-mailadres van de vereniging, dat jullie bij de aanmelding gaven |
-| Namens de partij | Ruben Talstra, voorzitter | twee bestuursleden: naam, functie, alleen of samen bevoegd, datum |
+| Namens de partij | Ruben Talstra, voorzitter | een bestuurslid: naam, functie, de verklaring dat die bevoegd is, datum |
 | Functionaris gegevensbescherming | geen | als jullie er een hebben: naam en e-mailadres (niet verplicht) |
 
 ## Bijlage II: de gegevens en hoelang ze blijven
@@ -186,12 +184,12 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 
 | Wat | Hoelang |
 |---|---|
-| Een boekjaar met de documenten | 7 jaar na het einde van het boekjaar, daarna nog 1 jaar alleen als export. Dan verwijderen wij het. Het bestuur krijgt 3 maanden, 1 maand en 1 week vooraf bericht. |
+| Een boekjaar met de documenten | 7 jaar na het einde van het boekjaar, daarna nog 1 jaar. Dan verwijderen wij het. 3 maanden vooraf krijgt het bestuur bericht dat het op of na een datum verwijderd wordt. |
 | Een document dat nog nodig is, zoals een lopend contract of een openstaande factuur | 7 jaar na het einde van het boekjaar waarin het afliep, daarna nog 1 jaar als export |
 | Documenten over een gebouw of grond, als jullie btw-ondernemer zijn | tot 9 jaar na het jaar waarin jullie het gingen gebruiken, als dat later is dan hierboven; daarna nog 1 jaar als export |
 | Een account | zolang het bestaat; een gesloten account 30 dagen na het sluiten |
 | Een afgewezen declaratie | de bon en het rekeningnummer 12 maanden, de beslissing 7 jaar |
-| Jullie gebruiken OpenCash lang niet | Logt 12 en 18 maanden niemand met een rol in, dan mailen wij jullie. Na 24 maanden is de administratie slapend: alleen lezen en exporteren, koppelingen uit, en elk jaar een bericht. Logt iemand met een rol weer in, dan is zij weer actief; de koppelingen zetten jullie dan zelf weer aan. Wij verwijderen daarom niets eerder. |
+| Jullie gebruiken OpenCash lang niet | Logt 24 maanden niemand met een rol in, dan mailen wij jullie en zetten wij de koppelingen met Mollie en Congressus uit. Alles blijft verder werken, en jullie zetten de koppelingen zelf weer aan. Wij verwijderen daarom niets eerder. |
 | Jullie vertrekken | 30 dagen na de einddatum, dan verwijderen (artikel 15 en 16) |
 | De vereniging bestaat niet meer | 90 dagen na de vereffening, dan verwijderen (artikel 17) |
 | Back-ups | hoogstens 35 dagen |

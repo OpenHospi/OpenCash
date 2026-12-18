@@ -31,7 +31,7 @@ Elke vereniging die de verwerkersovereenkomst accepteerde, is een verwerkingsver
 - het KvK-nummer, of "geen";
 - het algemene e-mailadres dat de vereniging bij de aanmelding gaf, het contact over privacy en datalekken;
 - de functionaris gegevensbescherming van de vereniging, als zij die in bijlage I invulde;
-- dat bestuursleden accepteerden zoals artikel 2 vraagt, met de datum waarop de stichting dat met het handelsregister vergeleek.
+- welk bestuurslid accepteerde zoals artikel 2 vraagt, met de datum.
 
 Het e-mailadres van een rol binnen de vereniging staat versleuteld met haar sleutel. Dit register heeft het niet nodig, en de stichting leest het er nooit voor.
 
