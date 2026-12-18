@@ -313,6 +313,26 @@ const en: Messages = {
         bankKind: 'Choose a camt.053 file (.xml) or a ZIP file of camt.053 files.',
         bankSize: 'A statement is at most 10 MB.',
         bankUnreadable: 'This is no camt.053 statement OpenCash can read.',
+        xafKind: 'Choose an XAF file (.xaf or .xml).',
+        xafSize: 'An XAF file is at most 32 MB.',
+        xafInvalid: (place: string) => {
+            const [line, path] = place.split(/:(.*)/s);
+            return `This is no valid XAF 4.0 file: line ${line}, ${path || 'the file'}.`;
+        },
+        xafUnbalanced: (place: string) => {
+            const [line, path] = place.split(/:(.*)/s);
+            return `Debit and credit differ: line ${line}, ${path}.`;
+        },
+        xafYear: (date: string) => `The financial year in this file must end the day before ${date}.`,
+        xafNumberLong: (number: string) => `Account ${number} has more than 6 digits.`,
+        xafNumberDigits: (number: string) => `Account ${number} is no number of digits only.`,
+        xafStarted: 'The first financial year holds an entry already. Enter the opening balance by hand.',
+        xafRows: 'Map every account of the file once.',
+        xafAccount: 'Choose an account on the same side of the balance sheet.',
+        xafKostenplaats: 'Only an income or expense account takes a cost centre.',
+        xafNumberFree: 'No account number after this one is free.',
+        xafResultAccount: 'Enable an account with RGS code BEivOreRvh (result of the year) for the result.',
+        xafEmpty: 'The file has no balance to book.',
         bankEntryUnreadable: (name: string) => `${name} in the ZIP file is no camt.053 statement OpenCash can read.`,
         bankZipDamaged: 'This ZIP file is damaged or OpenCash cannot unpack it.',
         bankZipEntries: 'This ZIP file holds too many files. Upload the statements in smaller parts.',
@@ -542,6 +562,22 @@ const en: Messages = {
         import: 'Read XAF',
         none: 'No opening balance yet.',
         entry: (number: string) => `Entry ${number}`,
+        xaf: {
+            title: (year: string) => `Map XAF ${year}`,
+            line: (date: string, result: string) =>
+                `Closing balances at ${date}. The result of ${result} goes to the result of the year.`,
+            file: 'XAF file',
+            read: 'Read',
+            fileAccount: 'Account in the file',
+            closing: 'Closing balance',
+            account: 'OpenCash account',
+            newAccount: (number: string) => `New account ${number}`,
+            rgs: 'RGS code',
+            kostenplaats: 'Cost centre',
+            confirm: 'Confirm mapping and book',
+            discard: 'Remove file',
+            history: (year: string) => `Audit file ${year}`,
+        },
     },
     jaarafsluiting: {
         title: (year: string) => `Year end ${year}`,

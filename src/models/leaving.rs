@@ -350,6 +350,8 @@ impl Vereniging {
 /// is not here.
 pub const TENANT_TABLES: [&str; 42] = [
     "signups",
+    "xaf_import_accounts",
+    "xaf_imports",
     "betalingen_aan_personen",
     "ontvanger_jaren",
     "ontvangers",
