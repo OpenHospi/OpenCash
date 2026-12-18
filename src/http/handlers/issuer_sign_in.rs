@@ -13,8 +13,8 @@ use crate::http::handlers::second_factor;
 use crate::http::handlers::{account_passkeys, home, sign_in};
 use crate::http::middleware::SignedIn;
 use crate::models::{
-    AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, KnownDevice, Notice, Passkey, SecondFactor, User,
-    UserId, VerenigingId,
+    AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, IssuerGrant, KnownDevice, Notice, Passkey,
+    SecondFactor, User, UserId, VerenigingId,
 };
 use crate::oidc::{self, Binding, Client, Expected, IdToken, OidcError, Tokens};
 
@@ -320,6 +320,9 @@ async fn complete(callback: &Callback, pending: &Pending, source: &str) -> larav
     let (issuer, tokens, token) = answer(callback, pending).await?;
     let info = oidc::userinfo(&issuer.userinfo_endpoint, &tokens.access_token, &token.subject).await?;
     let (user, notice) = issuer.account(&token, &info).await?;
+    if let Some(refresh_token) = &tokens.refresh_token {
+        IssuerGrant::keep(&user, refresh_token).await?;
+    }
     let one_factor = !oidc::multi_factor(&token.amr);
     // NOTE: ASVS 5.0 6.1.3 and 6.3.4 (ARCHITECTURE 4.4): the strength the `amr` proved is recorded per
     // sign-in.

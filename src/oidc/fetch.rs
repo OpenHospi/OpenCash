@@ -46,14 +46,22 @@ pub(super) fn post(url: &str) -> PendingRequest {
 
 /// Sends the request and reads a JSON answer of a successful status, within the size cap.
 pub(super) async fn json<T: DeserializeOwned>(request: PendingRequest) -> Result<T, OidcError> {
+    let (status, body) = answer(request).await?;
+    if !(200..300).contains(&status) {
+        tracing::info!(status, "an issuer answered with an error");
+        return Err(OidcError::Unreachable);
+    }
+
+    serde_json::from_slice(&body).map_err(|_| OidcError::Unreachable)
+}
+
+/// Sends the request and reads the status and body of the answer, within the size cap.
+pub(super) async fn answer(request: PendingRequest) -> Result<(u16, Vec<u8>), OidcError> {
     let response = request.accept_json().stream().await.map_err(|error| {
         tracing::info!(error = %error, "an issuer could not be reached");
         OidcError::Unreachable
     })?;
-    if !response.successful() {
-        tracing::info!(status = response.status().as_u16(), "an issuer answered with an error");
-        return Err(OidcError::Unreachable);
-    }
+    let status = response.status().as_u16();
     let mut body = Vec::new();
     let mut chunks = response.chunks();
     while let Some(chunk) = chunks.next().await {
@@ -64,7 +72,7 @@ pub(super) async fn json<T: DeserializeOwned>(request: PendingRequest) -> Result
         body.extend_from_slice(&chunk);
     }
 
-    serde_json::from_slice(&body).map_err(|_| OidcError::Unreachable)
+    Ok((status, body))
 }
 
 /// Resolves a host name and refuses it when any of its addresses is not public.
