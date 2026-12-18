@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
+use crate::http::middleware::ONE_FACTOR;
 use crate::models::{AuditAction, AuditRecord, PasskeyError, Role, VerenigingId};
 
 super::id! {
@@ -35,6 +36,10 @@ pub struct User {
     pub sessions_ended_at: Option<Timestamp>,
     /// The language the user last chose in the interface, encrypted; without one, Dutch.
     pub locale: Option<Vec<u8>>,
+    /// The issuer and `sub` the user signs in as, encrypted as record `users/<id>/issuer_subject`.
+    pub issuer_subject: Option<Vec<u8>>,
+    /// The blind index of `issuer_subject`, for sign-in and uniqueness.
+    pub issuer_subject_index: Option<Vec<u8>>,
 }
 
 /// The decrypted person fields of a [`User`].
@@ -213,12 +218,18 @@ impl User {
         AuditRecord::write(Some(actor.id), AuditAction::SessionsEnded, user.into(), None).await
     }
 
-    /// Returns the role the user holds in the vereniging, if any.
+    /// Returns the role the user holds in the vereniging, if any; none while the user's own
+    /// sign-in proved one factor only.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
     pub async fn role(&self) -> laravel::Result<Option<Role>> {
+        // NOTE: ASVS 5.0 6.8.4 (ARCHITECTURE 4.4): every role-based check reads the role here, so a
+        // one-factor sign-in denies them all, as for a member without a role.
+        if laravel::context::get_hidden::<UserId>(ONE_FACTOR) == Some(self.id) {
+            return Ok(None);
+        }
         Role::current()
             .filter(Role::vereniging_id.eq(self.vereniging_id))
             .filter(Role::user_id.eq(self.id))

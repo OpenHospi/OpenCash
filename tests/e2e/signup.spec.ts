@@ -74,7 +74,11 @@ test('a new vereniging signs up and waits for the review', async ({ page }, test
     await expect(page.getByRole('heading', { level: 1, name: 'Boekjaar en adres' })).toBeVisible();
     const date = page.getByRole('button', { name: 'Begin van het boekjaar' });
     await date.click();
-    await page.getByRole('grid').getByRole('button', { name: /^\D*1\b/ }).first().click();
+    await page
+        .getByRole('grid')
+        .getByRole('button', { name: /^\D*1\b/ })
+        .first()
+        .click();
     await expect(date).not.toHaveText('Kies een datum');
     await page.getByLabel('Rol-adres voor meldingen').fill('bestuur@example.test');
     await expectNoAxeViolations(page);

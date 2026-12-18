@@ -417,6 +417,48 @@ async fn a_statement_of_another_account_is_refused_whole(app: Application) -> la
     Ok(())
 }
 
+// NOTE: docs/ARCHITECTURE.md 5 (owner, 2026-12-15) and the SNS camt.053 description 8.4735.00, item
+// 2.1: a de Volksbank file holds one statement per account, and each is checked against the
+// vereniging's bank accounts.
+#[laravel::test]
+async fn each_statement_of_a_de_volksbank_file_is_checked_against_the_accounts(
+    app: Application,
+) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let sns = include_bytes!("../../crates/opencash-bank/tests/fixtures/profiles/volksbank/sns-multi-account.xml");
+    let (a, pen) = vereniging(&app, "A").await?;
+    let register = |ledger: &'static str, iban: &'static str| {
+        let (app, pen) = (&app, &pen);
+        async move {
+            let account = number(a, ledger).await.expect("the default chart has the account");
+            app.post("/settings/bankrekeningen")
+                .acting_as(pen)
+                .with_session(session(a))
+                .json(json!({ "account": account, "iban": iban, "own": true }))
+                .await
+                .assert_redirect();
+        }
+    };
+    register("1100", "NL68SNSB0000000001").await;
+    upload(&app, a, &pen, sns.to_vec())
+        .await
+        .assert_invalid_messages(&[("file", "bankUnknownAccount|…0002")]);
+    assert!(lines(a).await?.is_empty(), "one unknown account refuses the whole file");
+
+    register("1110", "NL41SNSB0000000002").await;
+    upload(&app, a, &pen, sns.to_vec()).await.assert_redirect();
+    upload(&app, a, &pen, sns.to_vec()).await.assert_redirect();
+    let stored = lines(a).await?;
+    assert_eq!(
+        stored.iter().map(|line| line.cents).collect::<Vec<_>>(),
+        [30_000, -275],
+        "each account gets its own line, once"
+    );
+    assert_ne!(stored[0].bank_account_id, stored[1].bank_account_id);
+
+    Ok(())
+}
+
 // NOTE: .claude/rules/reliability.md, "Currency is EUR": a foreign-currency entry is refused.
 #[laravel::test]
 async fn a_non_euro_entry_is_refused_by_name(app: Application) -> laravel::Result<()> {

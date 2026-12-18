@@ -1,0 +1,270 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::auth::policy;
+use laravel::db::{self, Json};
+use laravel::errors::Status;
+use laravel::model::{create, model, update};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::encryption::{self, KeyError};
+use crate::models::{
+    AuditAction, AuditRecord, Notice, RoleKind, SignInDomain, User, Vereniging, VerenigingId, VerenigingStatus,
+};
+use crate::oidc::{Discovery, IdToken, SigningAlg, UserInfo};
+
+/// What kind of issuer a vereniging signs in with; the kind decides who may make an account.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum IssuerKind {
+    /// The vereniging's own Congressus website, where every account is a member.
+    Congressus,
+    /// Any other OpenID Connect issuer, such as Google Workspace or Microsoft Entra ID.
+    Generic,
+}
+
+/// The OpenID Connect issuer a vereniging signs in with, as its discovery document gave it.
+#[model]
+pub struct Issuer {
+    pub id: i64,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub kind: IssuerKind,
+    pub issuer: String,
+    pub authorization_endpoint: String,
+    pub token_endpoint: String,
+    pub userinfo_endpoint: String,
+    pub jwks_uri: String,
+    pub algorithms: Json<Vec<SigningAlg>>,
+    #[default]
+    pub sends_iss: bool,
+    pub client_id: String,
+    /// Encrypted under the vereniging's key as record `issuers/<id>/client_secret`; never shown.
+    pub client_secret: Vec<u8>,
+    #[default]
+    pub prefill_iban: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// Why a sign-in through the issuer made no session. The callback answers each with a message.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum IssuerError {
+    #[error("the issuer gave no e-mail address")]
+    #[status(403)]
+    NoEmail,
+    #[error("the e-mail address belongs to an account that signs in with a passkey")]
+    #[status(403)]
+    EmailTaken,
+    #[error("the issuer's account is not one of the vereniging's domains")]
+    #[status(403)]
+    NotAdmitted,
+    #[error("a new connection needs its client secret")]
+    #[status(422)]
+    SecretMissing,
+}
+
+/// How a penningmeester connects an issuer: what the discovery gave and what they typed.
+pub struct Connection<'a> {
+    pub kind: IssuerKind,
+    pub discovery: Discovery,
+    pub client_id: &'a str,
+    /// `None` keeps the stored secret.
+    pub client_secret: Option<&'a str>,
+}
+
+impl Issuer {
+    /// Returns the issuer of the current vereniging, if it has one.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn of(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
+        Self::query().filter(Self::vereniging_id.eq(vereniging)).first().await
+    }
+
+    /// Stores the issuer of the actor's vereniging, or replaces it, with an audit record.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IssuerError::SecretMissing`] for a first connection without a secret, a
+    /// [`KeyError`] when the data key cannot be unwrapped, and the database's error.
+    pub async fn connect(actor: &User, connection: Connection<'_>) -> laravel::Result<Self> {
+        let vereniging = actor.vereniging_id;
+        let Connection {
+            kind,
+            discovery,
+            client_id,
+            client_secret,
+        } = connection;
+        let existing = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .lock_for_update()
+            .first()
+            .await?;
+        let issuer = match existing {
+            Some(mut existing) => {
+                let client_secret = match client_secret {
+                    Some(secret) => seal(vereniging, existing.id, secret).await?,
+                    None => existing.client_secret.clone(),
+                };
+                update!(existing {
+                    kind,
+                    issuer: discovery.issuer,
+                    authorization_endpoint: discovery.authorization_endpoint,
+                    token_endpoint: discovery.token_endpoint,
+                    userinfo_endpoint: discovery.userinfo_endpoint,
+                    jwks_uri: discovery.jwks_uri,
+                    algorithms: discovery.algorithms,
+                    sends_iss: discovery.sends_iss,
+                    client_id,
+                    client_secret,
+                })
+                .await?;
+                existing
+            }
+            None => {
+                let secret = client_secret.ok_or(IssuerError::SecretMissing)?;
+                // The id comes first, because it is bound into the ciphertext.
+                let id = db::query!("SELECT nextval('issuers_id_seq')")
+                    .scalar::<i64>()
+                    .await?
+                    .or_abort(500)?;
+                create!(Issuer {
+                    id,
+                    vereniging_id: vereniging,
+                    kind,
+                    issuer: discovery.issuer,
+                    authorization_endpoint: discovery.authorization_endpoint,
+                    token_endpoint: discovery.token_endpoint,
+                    userinfo_endpoint: discovery.userinfo_endpoint,
+                    jwks_uri: discovery.jwks_uri,
+                    algorithms: discovery.algorithms,
+                    sends_iss: discovery.sends_iss,
+                    client_id,
+                    client_secret: seal(vereniging, id, secret).await?,
+                })
+                .await?
+            }
+        };
+        AuditRecord::write(Some(actor.id), AuditAction::IssuerConnected, issuer.id, None).await?;
+
+        Ok(issuer)
+    }
+
+    /// Removes the issuer of the actor's vereniging, with an audit record; its accounts keep their
+    /// passkeys.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` without an issuer, and the database's error.
+    pub async fn disconnect(actor: &User) -> laravel::Result<()> {
+        let issuer = Self::of(actor.vereniging_id).await?.or_abort(404)?;
+        let id = issuer.id;
+        issuer.delete().await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::IssuerDisconnected, id, None).await
+    }
+
+    /// Returns the client secret.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when it does not decrypt.
+    pub async fn secret(&self) -> laravel::Result<String> {
+        let record = format!("issuers/{}/client_secret", self.id);
+        let plain = encryption::decrypt(self.vereniging_id, &record, &self.client_secret).await?;
+
+        String::from_utf8(plain).map_err(|_| KeyError::Undecryptable.into())
+    }
+
+    /// Returns the scopes a sign-in asks.
+    // NOTE: ASVS 5.0 10.2.3 and AVG art. 5 lid 1 onder c: `openid email profile`, plus Congressus's
+    // `bank` only while the vereniging prefills the IBAN (Congressus kennisbank 2637210).
+    pub fn scopes(&self) -> &'static str {
+        if self.kind == IssuerKind::Congressus && self.prefill_iban {
+            "openid email profile bank"
+        } else {
+            "openid email profile"
+        }
+    }
+
+    /// Returns the user the issuer's subject signs in as, and makes an account for a first sign-in
+    /// that the issuer's kind admits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IssuerError`] for an account the vereniging cannot admit, a [`KeyError`] when
+    /// the data key cannot be unwrapped, and the database's error.
+    // NOTE: ASVS 5.0 6.8.1 and OIDC Core 1.0 section 5.7: an account is keyed by issuer plus `sub`; an
+    // e-mail address links nothing, so an address that already has an account is refused.
+    pub async fn account(&self, token: &IdToken, info: &UserInfo) -> laravel::Result<(User, Notice)> {
+        let vereniging = self.vereniging_id;
+        let subject = format!("{}\n{}", self.issuer, token.subject);
+        let index = encryption::blind_index(vereniging, "users.issuer_subject", subject.as_bytes()).await?;
+        let retiring = encryption::retiring_blind_index(vereniging, "users.issuer_subject", subject.as_bytes()).await?;
+        let indexes: Vec<Vec<u8>> = std::iter::once(index.clone()).chain(retiring).collect();
+        if let Some(user) = User::query()
+            .filter(User::vereniging_id.eq(vereniging))
+            .filter(User::issuer_subject_index.is_in(&indexes))
+            .first()
+            .await?
+        {
+            return Ok((user, Notice::Send));
+        }
+
+        let email = info.email.as_deref().ok_or(IssuerError::NoEmail)?;
+        if self.kind == IssuerKind::Generic && !(info.email_verified && SignInDomain::admits(vereniging, email).await?)
+        {
+            return Err(IssuerError::NotAdmitted.into());
+        }
+        let email_index = User::index_of_email(vereniging, email).await?;
+        let taken = User::query()
+            .filter(User::vereniging_id.eq(vereniging))
+            .filter(User::email_index.eq(email_index))
+            .exists()
+            .await?;
+        if taken {
+            return Err(IssuerError::EmailTaken.into());
+        }
+        let name = info.name.as_deref().or(token.name.as_deref()).unwrap_or(email);
+        let mut user = User::register(vereniging, name, email).await?;
+        let record = format!("users/{}/issuer_subject", user.id);
+        let sealed = encryption::encrypt(vereniging, &record, subject.as_bytes()).await?;
+        update!(user {
+            issuer_subject: Some(sealed),
+            issuer_subject_index: Some(index),
+        })
+        .await?;
+        AuditRecord::write(Some(user.id), AuditAction::IssuerAccountCreated, user.id.into(), None).await?;
+
+        Ok((user, Notice::Skip))
+    }
+}
+
+async fn seal(vereniging: VerenigingId, id: i64, secret: &str) -> laravel::Result<Vec<u8>> {
+    encryption::encrypt(vereniging, &format!("issuers/{id}/client_secret"), secret.as_bytes()).await
+}
+
+/// Who may connect the issuer and its domains.
+pub struct IssuerPolicy;
+
+#[policy]
+impl IssuerPolicy {
+    /// Allows the penningmeester of an active vereniging; a pending one waits for the review before
+    /// it connects an integration (ARCHITECTURE 4.3).
+    pub async fn connect(user: &User) -> laravel::Result<bool> {
+        let penningmeester = user
+            .role()
+            .await?
+            .is_some_and(|role| role.kind == RoleKind::Penningmeester);
+        if !penningmeester {
+            return Ok(false);
+        }
+        let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
+
+        Ok(vereniging.status == VerenigingStatus::Active)
+    }
+}
