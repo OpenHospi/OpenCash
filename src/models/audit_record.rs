@@ -170,6 +170,9 @@ pub enum AuditAction {
     IssuerConnected,
     /// The penningmeester removed the vereniging's issuer; the subject is the issuer.
     IssuerDisconnected,
+    /// The vereniging's issuer refused a signed-in user's grant, which ended every session of the
+    /// user; the subject is the user.
+    IssuerRevoked,
     /// A sign-in domain was proved by its DNS TXT record; the subject is the domain.
     SignInDomainVerified,
     /// A sign-in domain was removed; the subject is the domain.
