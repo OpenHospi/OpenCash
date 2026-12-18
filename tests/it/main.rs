@@ -54,6 +54,7 @@ mod roles;
 mod seeders;
 mod sentry;
 mod sign_in;
+mod signup;
 mod site;
 mod subkostenplaatsen;
 mod tls;

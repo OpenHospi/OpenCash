@@ -31,6 +31,8 @@ process.env.MOLLIE_CLIENT_SECRET = 'synthetic-e2e-secret';
 // would count a parallel run as one client and answer 429; each worker gets that limit, and the
 // limit per session stays as it is.
 process.env.SIGN_IN_LIMIT_PER_ADDRESS = String(60 * availableParallelism());
+// Every signup journey founds a vereniging from 127.0.0.1 too.
+process.env.SIGNUP_LIMIT_PER_ADDRESS = '1000';
 
 export default defineConfig({
     testDir: 'tests/e2e',

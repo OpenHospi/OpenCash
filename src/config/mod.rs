@@ -13,4 +13,5 @@ pub mod mollie;
 pub mod proxies;
 pub mod services;
 pub mod sign_in;
+pub mod signup;
 pub mod site;

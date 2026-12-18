@@ -79,7 +79,7 @@ impl Passkey {
     ) -> laravel::Result<(CreationChallengeResponse, PasskeyRegistration)> {
         let held = held.iter().map(|credential| credential.cred_id().clone()).collect();
 
-        registration(webauthn, user, Some(held)).await
+        registration(webauthn, user.vereniging_id, user.id, &user.person().await?, Some(held))
     }
 
     /// Stores another passkey of a signed-in user and queues the notice of it.

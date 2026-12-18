@@ -19,9 +19,10 @@ use crate::models::{
     AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Document, LineDetails, User, VerenigingId,
 };
 
-/// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
-/// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
-/// values they index (`users.email`, `users.issuer_subject`, `bank_accounts.iban`, the line key and counterparty IBAN in
+/// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts, besides the
+/// vereniging's own role address. A value's record is `<table>/<id>/<column>`, as the models bind it.
+/// The blind indexes are rebuilt from the values they index (`users.email`, `users.issuer_subject`,
+/// `bank_accounts.iban`, the line key and counterparty IBAN in
 /// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
 /// bank statement file in storage move too.
 pub const ENCRYPTED: [(&str, &str); 30] = [
@@ -156,6 +157,7 @@ impl ReplaceDataKey {
         for (table, column) in ENCRYPTED {
             changed += reencrypt(vereniging, table, column, attempt).await?;
         }
+        changed += reencrypt_role_address(vereniging, attempt).await?;
         changed += reindex_users(vereniging, &keys, attempt).await?;
         changed += reindex_bank_accounts(vereniging, &keys, attempt).await?;
         changed += reindex_bank_lines(vereniging, &keys, attempt).await?;
@@ -273,6 +275,29 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
             None => return Ok(changed),
         }
     }
+}
+
+/// Moves the role address of the signup to the current data key, and returns whether it changed.
+async fn reencrypt_role_address(vereniging: VerenigingId, attempt: &Attempt) -> laravel::Result<u64> {
+    vereniging
+        .scope(async || {
+            let value = db::query!("SELECT role_address FROM verenigingen WHERE id = {vereniging} FOR UPDATE")
+                .scalar::<Option<Vec<u8>>>()
+                .await?
+                .flatten();
+            let Some(value) = value else { return Ok(0) };
+            let record = format!("verenigingen/{vereniging}/role_address");
+            let Some(sealed) = encryption::reseal(vereniging, &record, &value).await? else {
+                return Ok(0);
+            };
+            db::query!("UPDATE verenigingen SET role_address = {sealed} WHERE id = {vereniging}")
+                .update()
+                .await?;
+            audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+
+            Ok(1)
+        })
+        .await
 }
 
 /// Rebuilds the blind indexes of every user's e-mail address and issuer subject under the current
