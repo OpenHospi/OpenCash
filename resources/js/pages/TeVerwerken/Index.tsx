@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
 import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
 import { FormDialog } from '@/components/form-dialog';
+import { type MollieDay, MollieDays } from '@/components/mollie-days';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { PossibleDuplicate } from '@/components/possible-duplicate';
@@ -45,6 +46,8 @@ interface Props {
     canBook: boolean;
     /** The recurring bookings whose date has come, for the penningmeester to book or skip. */
     due: Recurring[];
+    /** The days of Mollie payments that wait for their proposal. */
+    mollie: MollieDay[];
     accounts: BankAccount[];
     lines: BankLine[];
     parked: number;
@@ -66,6 +69,7 @@ export default function TeVerwerken({
     accounts,
     lines,
     parked,
+    mollie,
     invoices,
     receivables,
     ...choices
@@ -88,6 +92,7 @@ export default function TeVerwerken({
                 </Alert>
             )}
             {due.length > 0 && <Due due={due} />}
+            {mollie.length > 0 && <MollieDays days={mollie} canBook={canBook} {...choices} />}
             {invoices.length > 0 && (
                 <CongressusInvoices invoices={invoices} receivables={receivables} canBook={canBook} {...choices} />
             )}

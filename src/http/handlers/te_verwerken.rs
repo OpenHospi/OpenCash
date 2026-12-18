@@ -17,7 +17,7 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, recurring_bookings};
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, BtwStatus, Declaratie, InvoiceProposal,
-    LedgerPolicy, RecurringBooking, User, VerenigingId, receivables, today,
+    LedgerPolicy, MollieTransaction, RecurringBooking, User, VerenigingId, receivables, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -79,12 +79,27 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             due.push(recurring_bookings::summary(&template).await?);
         }
     }
+    let mut mollie = Vec::new();
+    for day in MollieTransaction::waiting_days(vereniging).await? {
+        let percent = |kind| BtwTarief::on(kind, day.on).map(|tarief| tarief.percent);
+        let tarieven = BtwStatus::plichtig_on(vereniging, day.on)
+            .await?
+            .then(|| json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }));
+        mollie.push(json!({
+            "tarieven": tarieven,
+            "on": day.on,
+            "count": day.count,
+            "cents": day.cents,
+            "rows": MollieTransaction::proposal(vereniging, day.on).await?,
+        }));
+    }
     Ok(inertia::render(
         "TeVerwerken/Index",
         props! {
             shell => home::shell(&user).await?,
             canBook => can_book,
             due,
+            mollie,
             accounts,
             lines => lines(vereniging, &waiting, &names).await?,
             parked => parked(vereniging).await?,

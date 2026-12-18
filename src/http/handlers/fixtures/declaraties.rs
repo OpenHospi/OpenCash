@@ -83,6 +83,56 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
     ))
 }
 
+/// The real Te verwerken with two days of Mollie payments waiting: the first with a payment link
+/// remembered, the last choice and one without a proposal, the second with a refund of a booked
+/// payment.
+pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let mut ledger = accounts(4)?;
+    let id = |number: &str| {
+        ledger
+            .iter()
+            .find(|account| account["number"] == number)
+            .map_or(Value::Null, |account| account["value"].clone())
+    };
+    let coding = |number: &str, btw: Option<&str>| json!({ "account": id(number), "kostenplaats": null, "subkostenplaats": null, "btw": btw });
+    let gala = coding("8100", None);
+    let days = json!([
+        {
+            "on": "2026-09-15", "count": 3, "cents": 8_500, "tarieven": { "hoog": 21, "laag": 9 },
+            "rows": [
+                { "id": 1, "kind": "payment", "cents": 2_500, "description": "Ticket gala", "coding": gala.clone(), "origin": "rule", "fixed": false },
+                { "id": 2, "kind": "payment", "cents": 3_500, "description": "Ticket gala", "coding": gala.clone(), "origin": "last", "fixed": false },
+                { "id": 3, "kind": "payment", "cents": 2_500, "description": "Contributie 2026-2027", "coding": null, "origin": null, "fixed": false },
+            ],
+        },
+        {
+            "on": "2026-09-16", "count": 1, "cents": -2_500, "tarieven": { "hoog": 21, "laag": 9 },
+            "rows": [
+                { "id": 4, "kind": "refund", "cents": -2_500, "description": "Ticket gala", "coding": gala.clone(), "origin": "original", "fixed": true },
+            ],
+        },
+    ]);
+    for account in &mut ledger {
+        account["parked"] = json!(false);
+    }
+
+    Ok(inertia::render(
+        "TeVerwerken/Index",
+        props! {
+            shell => shell(&variant),
+            "canBook" => writes(&variant.role),
+            due => json!([]),
+            mollie => days,
+            accounts => json!([]),
+            lines => json!([]),
+            parked => 0,
+            ledgerAccounts => ledger,
+            kostenplaatsen => kostenplaatsen(),
+            subkostenplaatsen => subkostenplaatsen(&variant),
+        },
+    ))
+}
+
 /// Lists the signed-in member's own declaraties, with the form to submit one; each row opens its page.
 pub async fn index(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let role = if variant.role.is_empty() {

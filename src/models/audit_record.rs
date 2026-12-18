@@ -297,6 +297,11 @@ pub enum AuditAction {
     /// The penningmeester remembered a revenue account for an invoice type and btw percentage; the
     /// subject is the account.
     CongressusRevenueAccountRemembered,
+    /// The penningmeester confirmed a day's proposal of Mollie payments; the subject is the entry.
+    MollieDayBooked,
+    /// The penningmeester kept the coding of a Mollie recognition key with Onthouden; the subject
+    /// is the coding.
+    MollieCodingRemembered,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.
