@@ -286,6 +286,9 @@ pub enum AuditAction {
     /// The penningmeester posted the entry that brings the Mollie-saldo account to Mollie's
     /// balance at the start; the subject is the connection.
     MollieOpeningPosted,
+    /// Mollie's balance at the start agreed with the books, so no opening entry is due; the
+    /// subject is the connection.
+    MollieOpeningAgreed,
     /// The penningmeester confirmed a day's proposal of Mollie payments; the subject is the entry.
     MollieDayBooked,
     /// The penningmeester kept the coding of a Mollie recognition key with Onthouden; the subject

@@ -173,5 +173,10 @@
         },
         "button": "View signup",
         "why": "You get this e-mail because this address receives the signups for the OpenCash team."
+    },
+    "notice": {
+        "subject": "Notice from OpenCash",
+        "intro": "The foundation behind OpenCash sends this notice to the board of :vereniging.",
+        "why": "You get this notice because you hold a board role at :vereniging in OpenCash, or because this is the general address of :vereniging."
     }
 }
