@@ -204,6 +204,12 @@ pub enum AuditAction {
     /// The vereniging recorded its ground for the vrijwilligersregeling or whether it is
     /// inhoudingsplichtig in a calendar year; the subject is the year.
     RegelingJaarSet,
+    /// The penningmeester connected the vereniging's Mollie account, or connected it again; the
+    /// subject is the connection.
+    MollieConnected,
+    /// The Mollie connection ended and its token was revoked: by the penningmeester, or because the
+    /// vereniging left; the subject is the connection.
+    MollieDisconnected,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

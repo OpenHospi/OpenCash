@@ -10,6 +10,7 @@ pub mod google_workspace;
 pub mod http;
 pub mod mail;
 pub mod models;
+pub mod mollie;
 pub mod oidc;
 pub mod routes;
 pub mod rules;

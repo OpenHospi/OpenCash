@@ -1463,6 +1463,21 @@ const en: Messages = {
         notConnected: 'Not connected',
         connect: 'Connect',
         manage: 'Manage',
+        mollieLine: 'Payments and settlements of your Mollie account.',
+        mollieConnect: 'Connect with Mollie',
+        connectedTo: (organization: string, date: string) => `Connected to ${organization} since ${date}`,
+        disconnect: 'Disconnect',
+        disconnectConfirm:
+            'OpenCash revokes its access at Mollie and reads no more payments and settlements. What is booked stays.',
+        unavailable: 'Mollie is not set up on this server.',
+        outcomes: {
+            connected: 'Mollie is connected.',
+            denied: 'The connection was declined at Mollie.',
+            invalid: 'This answer from Mollie belongs to no connection of this session. Try again.',
+            scopes: 'Mollie granted fewer permissions than OpenCash needs. Connect again and grant all of them.',
+            refused: 'Mollie refused the connection. Try again.',
+            unreachable: 'Mollie cannot be reached. Try again later.',
+        } as Record<string, string>,
     },
     exportAndLeave: {
         export: 'Export',

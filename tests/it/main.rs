@@ -38,6 +38,8 @@ mod kostenplaatsen;
 mod language;
 mod leaving;
 mod log;
+mod mollie;
+mod mollie_live;
 mod mail;
 mod mailables;
 mod overview;
