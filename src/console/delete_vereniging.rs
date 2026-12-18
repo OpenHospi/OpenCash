@@ -13,7 +13,7 @@ use laravel::time::civil::Date;
 
 use crate::config::database::MIGRATIONS_CONNECTION;
 use crate::encryption::{self, KeyError};
-use crate::models::{AdminAction, AdminAuditRecord, Vereniging, VerenigingId, today};
+use crate::models::{AdminAction, AdminAuditRecord, MollieConnection, Vereniging, VerenigingId, today};
 
 /// Record the day the vereffening of a dissolved vereniging ended; the 90 days of its export start
 /// the day after.
@@ -124,6 +124,17 @@ async fn delete_vereniging(
         Err(error) => return Err(error),
     };
 
+    // NOTE: docs/ARCHITECTURE.md 5.1: OpenCash's access to the vereniging's Mollie account ends
+    // with it; the refresh token decrypts only while the key exists.
+    let ended = vereniging
+        .scope(async || MollieConnection::end_for_exit(vereniging, "vereniging:delete").await)
+        .await;
+    match ended {
+        Err(error) if error.is::<KeyError>() => console.warn(
+            "The key is gone, so the Mollie token no longer decrypts: the vereniging revokes OpenCash in its Mollie dashboard.",
+        ),
+        ended => ended?,
+    }
     // NOTE: verwerkersovereenkomst art. 16 lid 2: the key goes first, so whatever a later step
     // leaves behind no longer decrypts.
     encryption::delete_key(vereniging, &token).await?;

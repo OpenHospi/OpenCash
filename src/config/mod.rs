@@ -9,6 +9,7 @@ pub mod database;
 pub mod declaraties;
 pub mod invitations;
 mod logging;
+pub mod mollie;
 pub mod proxies;
 pub mod services;
 pub mod sign_in;
