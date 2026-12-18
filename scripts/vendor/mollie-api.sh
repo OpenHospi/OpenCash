@@ -56,6 +56,12 @@ pages=(
   docs/connect-onboard-merchants
   docs/connect-go-live
   docs/permissions
+  docs/balance
+  docs/payouts
+  docs/settlement-report
+  docs/balance-report
+  docs/payment-links
+  docs/odoo-mollie-settlements-module
   reference/oauth-api
   reference/oauth-generate-tokens
   reference/oauth-revoke-tokens
@@ -166,7 +172,7 @@ cat > docs/specs/mollie-docs/PROVENANCE.md << PROV
 <!-- This file describes third-party material that is cache only: no copy
      of it is committed. It keeps its upstream licence. -->
 
-# Provenance: Mollie documentation pages (Connect, webhooks, idempotency, rate limits)
+# Provenance: Mollie documentation pages (Connect, webhooks, idempotency, rate limits, balance and settlements)
 
 Fetched verbatim by \`scripts/vendor/mollie-api.sh\` into the git-ignored
 \`.vendor-cache/mollie-docs/\`. Never commit a copy and never edit it.

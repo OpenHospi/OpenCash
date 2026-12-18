@@ -5,6 +5,7 @@
 //! about and what happened (#661).
 
 use app::http::handlers::language::Locale;
+use app::models::retention::{RetentionMail, RetentionMailing};
 use app::models::{
     Boekjaar, DeclaratieMail, DeclaratieNotice, FailedSecondFactorMail, FailedSecondFactorNotice, HardwareKeyMail,
     HardwareKeyNotice, Invitation, InvitationMail, PasskeyChange, PasskeyChangedMail, PasskeyNotice, Person,
@@ -56,7 +57,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
     submit(&app, a, &lid, 4321, 1).await.assert_redirect();
     let declaratie = last(a).await?;
     let queue = queue::fake();
-    let invitation = a
+    let (invitation, boekjaar) = a
         .scope(async || {
             Invitation::send(&pen, &lid.person().await?, None).await?;
             let invitation = Invitation::query()
@@ -67,7 +68,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
             let id = Boekjaar::query().first_or_fail().await?.id;
             Boekjaar::close(&pen, id).await?;
             Boekjaar::reopen(&pen, id, REASON).await?;
-            Ok(invitation.id)
+            Ok((invitation.id, id))
         })
         .await?;
     let reopened = queue.pushed::<ReopenedNotice>();
@@ -123,6 +124,12 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
     .await
     .assert_succeeded();
 
+    app.job(RetentionMailing {
+        vereniging: a,
+        boekjaar,
+    })
+    .await
+    .assert_succeeded();
     app.job(FailedSecondFactorNotice {
         vereniging: a,
         user: lid.id,
@@ -149,6 +156,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         HardwareKeyMail => 2, [VERENIGING];
         UnknownDeviceMail => 1, [VERENIGING];
         FailedSecondFactorMail => 1, [VERENIGING];
+        RetentionMail => 1, [VERENIGING, "2026-09-01", "2027-08-31", "2035-09-01", "/settings/export"];
     );
     assert!(
         mail.sent::<InvitationMail>()[0].subject().contains(VERENIGING),

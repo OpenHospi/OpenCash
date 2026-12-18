@@ -57,6 +57,7 @@ pub const ENCRYPTED: [(&str, &str); 40] = [
     ("declaraties", "iban"),
     ("declaraties", "holder"),
     ("declaraties", "reason"),
+    ("assets", "name"),
     ("ontvangers", "name"),
     ("ontvangers", "address"),
     ("ontvangers", "birth_date"),
@@ -237,7 +238,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
         "documents" => Some(AuditAction::DocumentReencrypted),
         _ => None,
     };
-    let rekey = per_row.is_some() || matches!(table, "bank_lines" | "declaraties");
+    let rekey = per_row.is_some() || matches!(table, "bank_lines" | "declaraties" | "assets");
     // The vereniging's own row is the one whose id is the vereniging.
     let owner = if table == "verenigingen" { "id" } else { "vereniging_id" };
     loop {

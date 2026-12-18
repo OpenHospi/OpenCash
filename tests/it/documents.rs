@@ -1175,22 +1175,25 @@ async fn a_slow_receipt_holds_no_lock_another_booking_waits_on(app: Application)
         };
 
         let slow = async {
-            book("Taart")
+            let response = book("Taart")
                 .attach("files", Attachment::from_data(slow_pdf(), "zwaar.pdf"))
-                .await
+                .await;
+            (response, Instant::now())
         };
         let quick = async {
             laravel::task::sleep(Duration::from_secs(1)).await;
-            let started = Instant::now();
             let response = book("Koffie").await;
-            (response, started.elapsed())
+            (response, Instant::now())
         };
-        let (slow, (quick, took)) = laravel::task::join!(slow, quick);
+        let ((slow, slow_done), (quick, quick_done)) = laravel::task::join!(slow, quick);
         slow.assert_invalid_messages(&[("files", "documentSlow")]);
         quick.assert_redirect_to("/boekingen");
+        // The slow request reads for MAX_READ_TIME; a booking that waited on its lock or connection
+        // would end after it, however loaded the machine is.
         assert!(
-            took < Duration::from_secs(6),
-            "the booking on a pool of one waited {took:?} on the request that reads a slow receipt"
+            quick_done < slow_done,
+            "the booking on a pool of one ended {:?} after the request that reads a slow receipt",
+            quick_done - slow_done
         );
         a.scope(async || {
             assert_eq!(
