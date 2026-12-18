@@ -1125,7 +1125,6 @@ const en: Messages = {
         verenigingenCaption: 'All associations',
         queueEmpty: 'No pending sign-ups.',
         others: 'Other associations',
-        slug: 'Sign-in link',
         status: 'Status',
         users: 'Users',
         entries: 'Entries',

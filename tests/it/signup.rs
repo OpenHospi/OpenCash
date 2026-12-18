@@ -11,6 +11,7 @@ use app::models::{
     BoardRole, BtwStatus, Role, RoleKind, Signup, SignupCodeMail, SignupSignIn, User, Vereniging, VerenigingKind,
     VerenigingStatus, fast_lane, names_another_legal_form,
 };
+use laravel::db;
 use laravel::http::client;
 use laravel::mail;
 use laravel::rate_limit::TooManyAttempts;
@@ -201,9 +202,23 @@ async fn signed_up_without_kvk(app: &Application, name: &str, email: &str, ip: i
     applicant.enrol().await
 }
 
+/// Reads the vereniging of `slug`, through the row policy the signup's check of a free slug uses.
+async fn by_slug(slug: &str) -> laravel::Result<Vereniging> {
+    db::transaction(async |_| {
+        db::query!("SELECT set_config('opencash.slug', {slug}, true)")
+            .statement()
+            .await?;
+        Vereniging::query()
+            .filter(Vereniging::slug.eq(slug))
+            .first_or_fail()
+            .await
+    })
+    .await
+}
+
 /// Reads the vereniging of `slug` with its signup.
 async fn founded(slug: &str) -> laravel::Result<(Vereniging, Signup)> {
-    let vereniging = Vereniging::by_slug(slug).await?;
+    let vereniging = by_slug(slug).await?;
     let signup = vereniging
         .id
         .scope(async || Signup::find_or_fail(vereniging.id).await)
@@ -763,7 +778,7 @@ async fn a_number_taken_during_the_signup_makes_nothing(app: Application) -> lar
         .await
         .assert_redirect_to("/aanmelden/in-gebruik")
         .assert_guest();
-    assert!(Vereniging::by_slug("synthetica-nieuw").await.is_err());
+    assert!(by_slug("synthetica-nieuw").await.is_err());
 
     Ok(())
 }

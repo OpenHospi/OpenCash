@@ -267,7 +267,10 @@ async fn the_invitation_carries_ids_only_and_links_to_enrolment_and_the_sign_in_
 ) -> laravel::Result<()> {
     let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
 
-    assert!(link.starts_with("/v/synthetica/invitations/"), "{link}");
+    assert!(
+        link.starts_with("/invitations/") && link.contains("vereniging="),
+        "{link}"
+    );
     assert!(link.contains("signature=") && link.contains("expires="), "{link}");
 
     Ok(())
@@ -669,7 +672,7 @@ async fn a_vereniging_has_no_sign_in_page_and_a_forged_handle_is_refused(app: Ap
     let (_, mut passkey) = enrolled(&app, &link).await;
 
     app.get("/v/a").await.assert_not_found();
-    app.get("/v/unknown").await.assert_not_found();
+    app.get("/v/a/invitations/1").await.assert_not_found();
 
     // A forged user handle names the other vereniging; its passkeys do not hold this credential.
     passkey.counter = 2;

@@ -6,7 +6,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::invitations::Link;
 use crate::http::handlers::issuer_sign_in;
-use crate::models::{Invitation, Invited, UserId, Vereniging};
+use crate::models::{Invitation, Invited, UserId};
 
 /// Sends the browser of an open invitation to the vereniging's issuer, whose answer links the
 /// issuer's account to the invited user and accepts the invitation.
@@ -18,21 +18,20 @@ use crate::models::{Invitation, Invited, UserId, Vereniging};
 // POST with the session's CSRF token, so another site cannot link its own account to a visitor's
 // invitation (ASVS 5.0 3.5.1).
 pub async fn store(
-    Params((slug, user)): Params<(String, UserId)>,
+    Params(user): Params<UserId>,
     Query(link): Query<Link>,
     session: Session,
     inertia: Inertia,
 ) -> laravel::Result<HttpResponse> {
-    let vereniging = Vereniging::by_slug(&slug).await?;
+    let vereniging = link.vereniging;
     vereniging
-        .id
         .scope(async || {
             let invitation = Invitation::open(user, link.invitation).await?;
             let invited = Invited {
                 user,
                 invitation: invitation.id,
             };
-            issuer_sign_in::accept(vereniging.id, invited, &session, &inertia)
+            issuer_sign_in::accept(vereniging, invited, &session, &inertia)
                 .await?
                 .or_abort(404)
         })

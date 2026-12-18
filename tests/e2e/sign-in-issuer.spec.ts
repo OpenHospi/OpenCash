@@ -241,11 +241,11 @@ test('the issuer settings name the refresh token step and warn when the issuer g
 test('an invitation offers the issuer next to the passkey, and an uninvited sign-in is told to ask', async ({
     page,
 }, testInfo) => {
-    const { slug, link } = invite(testInfo);
+    const { link } = invite(testInfo);
     await authenticator(page, { transport: 'internal' });
     // The journeys have no issuer to sign in at, so the page carries the button a connected issuer gives.
-    await withProps(page, `/v/${slug}/invitations/**`, {
-        issuer: { kind: 'congressus', action: `/v/${slug}/invitations/0/issuer` },
+    await withProps(page, '/invitations/**', {
+        issuer: { kind: 'congressus', action: '/invitations/0/issuer' },
     });
     await page.goto(link);
     await expect(page.getByRole('button', { name: 'Passkey aanmaken' })).toBeVisible();

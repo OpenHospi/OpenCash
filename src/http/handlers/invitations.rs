@@ -31,9 +31,10 @@ pub(crate) struct Enrolment {
     pub state: PasskeyRegistration,
 }
 
-/// The invitation a link carries, covered by its signature.
+/// The vereniging and the invitation a link carries, covered by its signature.
 #[laravel::query]
 pub struct Link {
+    pub(crate) vereniging: VerenigingId,
     pub(crate) invitation: InvitationId,
 }
 
@@ -63,16 +64,16 @@ pub(crate) struct Acceptance {
 /// The route checks the signature and its expiry; a link that a later invitation voided or that a
 /// passkey accepted gets a `410`.
 pub async fn show(
-    Params((slug, user)): Params<(String, UserId)>,
+    Params(user): Params<UserId>,
     Query(link): Query<Link>,
     webauthn: Inject<Webauthn>,
     session: Session,
     request: Request,
 ) -> laravel::Result<Page> {
-    let vereniging = Vereniging::by_slug(&slug).await?;
-    let page = vereniging
-        .id
+    let page = link
+        .vereniging
         .scope(async || {
+            let vereniging = Vereniging::find_or_fail(link.vereniging).await?;
             let invitation = Invitation::open(user, link.invitation).await?;
             let user = User::find_or_fail(user).await?;
             let issuer = match Issuer::of(vereniging.id).await? {
@@ -82,8 +83,8 @@ pub async fn show(
                         invitation_issuer::store,
                         ISSUER_BUTTON_LIFETIME.minutes(),
                         [
-                            ("slug", vereniging.slug.clone()),
                             ("user", user.id.to_string()),
+                            ("vereniging", vereniging.id.to_string()),
                             ("invitation", invitation.id.to_string()),
                         ],
                     )?,

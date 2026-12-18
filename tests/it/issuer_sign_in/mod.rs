@@ -249,9 +249,15 @@ pub(crate) async fn callback(app: &Application, start: &TestResponse, query: &st
         .await
 }
 
-/// Starts a sign-in at the vereniging's link and comes back with `id_token` and `info`.
+/// Starts a sign-in on the sign-in page with the address of an account that signs in through the
+/// issuer, which sends the browser there.
+pub(crate) async fn start(app: &Application, email: &str) -> TestResponse {
+    app.post("/sign-in").form([("email", email)]).await
+}
+
+/// Signs in with `email` on the sign-in page and comes back from the issuer as `sub`.
 pub(crate) async fn sign_in(app: &Application, idp: &Idp, sub: &str, email: &str) -> TestResponse {
-    let start = app.get("/v/a").await;
+    let start = start(app, email).await;
     let request = authorization(&start);
     idp.answer(idp.sign(&claims(sub, &request["nonce"])), info(sub, email));
     callback(app, &start, &format!("code=c1&state={}", request["state"])).await

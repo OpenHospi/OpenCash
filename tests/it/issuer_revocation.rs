@@ -225,6 +225,7 @@ async fn connect_generic(app: &Application, vereniging: VerenigingId, pen: &User
 #[laravel::test]
 async fn a_generic_issuer_is_asked_offline_access_when_it_lists_it(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
+    let (_, link) = invite(&app, a, "lid@example.test").await?;
     let mut listed = discovery();
     listed["scopes_supported"] = json!(["openid", "profile", "email", "offline_access"]);
     let unlisted = discovery();
@@ -240,7 +241,11 @@ async fn a_generic_issuer_is_asked_offline_access_when_it_lists_it(app: Applicat
         } else {
             connect(&app, a, &pen).await;
         }
-        assert_eq!(authorization(&app.get("/v/a").await)["scope"], scope, "{kind}");
+        assert_eq!(
+            authorization(&accept_through_issuer(&app, &link).await)["scope"],
+            scope,
+            "{kind}"
+        );
     }
 
     Ok(())

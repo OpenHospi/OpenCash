@@ -13,7 +13,6 @@ import type { Messages } from '@/lang/nl';
 export interface AdminVereniging {
     id: number;
     name: string;
-    slug: string;
     status: keyof Messages['admin']['statuses'];
     users: number;
     journal_entries: number;
@@ -103,7 +102,6 @@ function Overview({ caption, base, verenigingen }: { caption: string; base: stri
                                 >
                                     {vereniging.name}
                                 </Link>
-                                <div className="text-muted-foreground">/v/{vereniging.slug}</div>
                                 {vereniging.kvk_check && (
                                     <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                                         {a.kvkChecks[vereniging.kvk_check]}

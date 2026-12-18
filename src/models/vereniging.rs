@@ -38,7 +38,7 @@ pub enum VerenigingStatus {
 pub struct Vereniging {
     pub id: VerenigingId,
     pub name: String,
-    /// The name in the vereniging's own sign-in link, `/v/<slug>`.
+    /// A unique handle made from the name at signup.
     pub slug: String,
     #[default]
     pub status: VerenigingStatus,
@@ -164,22 +164,6 @@ impl Vereniging {
                 .await?;
 
             Ok(taken)
-        })
-        .await
-    }
-
-    /// Finds the vereniging of a sign-in link, before anyone is signed in.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `404` when no vereniging has the slug, and the database's error.
-    pub async fn by_slug(slug: &str) -> laravel::Result<Self> {
-        // The policy `sign_in` shows the row whose slug the transaction names, and no other.
-        db::transaction(async |_| {
-            db::query!("SELECT set_config('opencash.slug', {slug}, true)")
-                .statement()
-                .await?;
-            Self::query().filter(Self::slug.eq(slug)).first_or_fail().await
         })
         .await
     }

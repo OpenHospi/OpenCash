@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::database::check_now;
 use crate::declaraties::{account, last, post, submit};
-use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, join, sign_in};
+use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, join, sign_in, start};
 use crate::sign_in::{Authenticator, UP, UV};
 use crate::verenigingen::{give_role, member, vereniging};
 
@@ -248,7 +248,7 @@ async fn only_a_one_factor_role_holder_with_a_passkey_is_asked(app: Application)
     assert!(!audited(a.0, AuditAction::SecondFactorPassed).await?);
 
     // RFC 8176: an `amr` of `mfa` needs no passkey.
-    let start = app.get("/v/a").await;
+    let start = start(&app, "7@example.test").await;
     let request = authorization(&start);
     let mut strong = claims("7", &request["nonce"]);
     strong["amr"] = json!(["pwd", "mfa"]);

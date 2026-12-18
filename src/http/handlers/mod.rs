@@ -98,7 +98,6 @@ pub mod subkostenplaatsen_layer;
 pub mod te_verwerken;
 pub mod user_invitations;
 pub mod users;
-pub mod vereniging_sign_in;
 pub mod vrijwilligersregeling_jaren;
 pub mod xaf_import_confirmations;
 pub mod xaf_imports;

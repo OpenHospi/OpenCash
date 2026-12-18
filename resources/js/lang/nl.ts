@@ -1130,7 +1130,6 @@ const nl = {
         verenigingenCaption: 'Alle verenigingen',
         queueEmpty: 'Geen aanmeldingen in afwachting.',
         others: 'Overige verenigingen',
-        slug: 'Inloglink',
         status: 'Status',
         users: 'Gebruikers',
         entries: 'Boekingen',
