@@ -12,7 +12,7 @@ use opencash_money::Cents;
 use crate::error::{ErrorKind, XafError};
 use crate::model::{AccountKind, LedgerAccount, OpeningLine};
 use crate::schema::{Number, Schema};
-use crate::tree::{El, Tree};
+use crate::tree::{self, El, XafElement};
 
 /// What an audit file brings to OpenCash: its boekjaar, its chart of accounts and its beginbalans.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,7 +41,7 @@ pub struct Imported {
 /// functional specification on the accounts or the opening balance, or an administration in
 /// another currency than the euro.
 pub fn read(input: &[u8]) -> Result<Imported, XafError> {
-    let tree = Tree::parse(input)?;
+    let tree = tree::parse(input)?;
     Schema::xaf()
         .map_err(|error| XafError {
             location: crate::Location::default(),
