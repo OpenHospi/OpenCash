@@ -18,7 +18,9 @@ use sentry::{ClientInitGuard, ClientOptions};
 use crate::config::admin::AdminDashboard;
 use crate::config::proxies::TrustedProxies;
 use crate::config::services::OpenBao;
-use crate::http::middleware::{ContentSecurityPolicy, HandleInertiaRequests, keep_admin_apart, scope_to_vereniging};
+use crate::http::middleware::{
+    ContentSecurityPolicy, HandleInertiaRequests, keep_admin_apart, read_uploads, scope_to_vereniging,
+};
 use crate::mail::{SmtpRelay, SmtpTransport};
 use crate::models::{Dns, SystemDns, Users};
 use crate::{routes, telemetry};
@@ -137,7 +139,8 @@ pub fn configure() -> ApplicationBuilder {
             });
             middleware.web(|web| {
                 web.append(keep_admin_apart)
-                .append(scope_to_vereniging)
+                    .append(read_uploads)
+                    .append(scope_to_vereniging)
                     .append(inertia::middleware(HandleInertiaRequests));
             });
             middleware.api(|api| {

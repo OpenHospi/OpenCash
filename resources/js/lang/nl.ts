@@ -231,6 +231,7 @@ const nl = {
     validation: {
         endsBeforeStart: 'Kies een einddatum die niet voor de eerste boeking valt.',
         recurringMismatch: 'Deze bankregel past niet bij de terugkerende boeking.',
+        startItem: 'Kies een stap van Aan de slag.',
         months: 'Kies een eerste maand die niet na de laatste valt.',
         member: 'Kies een lid uit de lijst.',
         minutes: 'Vul een aantal uren van meer dan 0 in.',
@@ -1742,6 +1743,29 @@ const nl = {
         due: 'Terugkerende boekingen',
         skip: 'Overslaan',
         bookAs: (description: string) => `Boeken als ${description}`,
+    },
+    aanDeSlag: {
+        title: 'Aan de slag',
+        skip: 'Overslaan',
+        skipItem: (item: string) => `${item} overslaan`,
+        done: 'Klaar',
+        skipped: 'Overgeslagen',
+        showAgain: 'Opnieuw tonen',
+        items: {
+            beginbalans: 'Boekjaar en beginbalans nakijken',
+            congressus: 'Congressus koppelen',
+            mollie: 'Mollie koppelen',
+            bank: 'Eerste bankafschrift uploaden',
+            bestuur: 'Bestuursleden uitnodigen',
+        },
+        hints: {
+            beginbalans:
+                'Klopt het begin van het boekjaar? Vul de beginbalans in of lees de XAF van je vorige pakket in.',
+            congressus: 'Leden loggen dan in via jullie Congressus-site.',
+            mollie: 'Ontvang betalingen van leden op jullie eigen Mollie-account.',
+            bank: 'Upload een camt.053- of MT940-bestand uit je bankomgeving.',
+            bestuur: 'Geef minstens één ander bestuurslid toegang.',
+        },
     },
     home: {
         openFigure: (label: string) => `${label} openen`,

@@ -13,7 +13,7 @@ use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
-    RecurringBooking, RoleKind, RolePolicy, User, Vereniging, VerenigingStatus, today,
+    RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging, VerenigingStatus, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -65,8 +65,48 @@ pub async fn show(
 
     Ok(inertia::render(
         "Home",
-        props! { shell => shell(&user).await?, boekjaren, ledger, kascommissie, declaraties },
+        props! {
+            shell => shell(&user).await?,
+            aanDeSlag => start(&user).await?,
+            boekjaren,
+            ledger,
+            kascommissie,
+            declaraties,
+        },
     ))
+}
+
+/// The "Aan de slag" list for the penningmeester and the aspirant-penningmeester, until every item
+/// is done or skipped.
+async fn start(user: &User) -> laravel::Result<Option<Value>> {
+    if !user.can(StartPolicy::view, ()).await? {
+        return Ok(None);
+    }
+    let steps = Vereniging::find_or_fail(user.vereniging_id)
+        .await?
+        .start_steps()
+        .await?;
+    if steps.iter().all(|step| step.done || step.skipped) {
+        return Ok(None);
+    }
+    let items: Vec<Value> = steps
+        .iter()
+        .map(|step| {
+            let href = match step.item {
+                StartItem::Beginbalans => "/beginbalans",
+                StartItem::Congressus => "/settings/sign-in",
+                StartItem::Mollie => "/settings/koppelingen",
+                StartItem::Bank => "/te-verwerken",
+                StartItem::Bestuur => "/settings/users",
+            };
+            json!({ "item": step.item, "href": href, "done": step.done, "skipped": step.skipped })
+        })
+        .collect();
+
+    Ok(Some(json!({
+        "items": items,
+        "canSkip": user.can(LedgerPolicy::configure, ()).await?,
+    })))
 }
 
 /// The kascommissie's view: the saldibalans of the boekjaar beside the one before, and the
