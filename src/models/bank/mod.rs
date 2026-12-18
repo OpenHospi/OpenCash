@@ -170,6 +170,58 @@ impl BankAccount {
         Ok(bank)
     }
 
+    /// Makes `kostenplaats` the owner of the bank account's ledger account, or unlinks it with
+    /// `None`, through [`Kostenplaats::own_accounts`] of the old and the new owner.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a validation error on
+    /// `kostenplaats` for one of another vereniging, and the errors of
+    /// [`Kostenplaats::own_accounts`].
+    pub async fn set_kostenplaats(&self, actor: &User, kostenplaats: Option<KostenplaatsId>) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let vereniging = self.vereniging_id;
+        let account = Account::query()
+            .filter(Account::vereniging_id.eq(vereniging) & Account::id.eq(self.account_id))
+            .first_or_fail()
+            .await?;
+        if account.kostenplaats_id == kostenplaats {
+            return Ok(());
+        }
+        let owned = |place: KostenplaatsId| async move {
+            Account::query()
+                .filter(Account::vereniging_id.eq(vereniging) & Account::kostenplaats_id.eq(Some(place)))
+                .get()
+                .await
+                .map(|accounts| accounts.into_iter().map(|account| account.id).collect::<Vec<_>>())
+        };
+        let new = match kostenplaats {
+            Some(place) => {
+                let found = Kostenplaats::query()
+                    .filter(Kostenplaats::vereniging_id.eq(vereniging) & Kostenplaats::id.eq(place))
+                    .first()
+                    .await?;
+                let Some(found) = found else {
+                    invalid!(kostenplaats => "kostenplaats");
+                };
+                Some(found)
+            }
+            None => None,
+        };
+        if let Some(old) = account.kostenplaats_id {
+            let mut keep = owned(old).await?;
+            keep.retain(|id| *id != account.id);
+            Kostenplaats::of(actor, old).await?.own_accounts(actor, &keep).await?;
+        }
+        if let Some(new) = new {
+            let mut accounts = owned(new.id).await?;
+            accounts.push(account.id);
+            new.own_accounts(actor, &accounts).await?;
+        }
+
+        Ok(())
+    }
+
     /// Lists the bank accounts of `vereniging`, the first registered first.
     ///
     /// # Errors

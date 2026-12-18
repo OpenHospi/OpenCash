@@ -81,6 +81,7 @@ test('the penningmeester names a group and adds, changes and removes kostenplaat
     await expect(page.getByRole('menuitem', { name: 'Verwijderen' })).toBeDisabled();
     await expect(page.getByRole('menuitemcheckbox', { name: 'Actief' })).toBeDisabled();
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
     await page.getByRole('menuitem', { name: 'Eigen rekeningen' }).click();

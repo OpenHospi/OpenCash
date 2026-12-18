@@ -1364,6 +1364,8 @@ const en: Messages = {
         kostenplaats: 'Cost centre (optional)',
         own: "This account is in the association's name.",
         none: 'No bank accounts yet.',
+        changeKostenplaats: 'Change cost centre',
+        kostenplaatsOf: (name: string) => `Cost centre of ${name}`,
     },
     inloggen: {
         issuer: 'Congressus issuer',
