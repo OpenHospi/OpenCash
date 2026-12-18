@@ -178,5 +178,10 @@
         "city": "Plaats",
         "button": "Aanmelding bekijken",
         "why": "Je krijgt deze e-mail omdat dit adres de aanmeldingen voor het OpenCash-team ontvangt."
+    },
+    "notice": {
+        "subject": "Bericht van OpenCash",
+        "intro": "De stichting achter OpenCash stuurt dit bericht aan het bestuur van :vereniging.",
+        "why": "Je krijgt dit bericht omdat je een bestuursrol hebt bij :vereniging in OpenCash, of omdat dit het algemene adres van :vereniging is."
     }
 }

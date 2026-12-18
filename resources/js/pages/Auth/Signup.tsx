@@ -509,6 +509,13 @@ function AccountStep({ account }: { account: { name: string; email: string; boar
                                 className="text-foreground underline underline-offset-4"
                             >
                                 {s.privacyMore}
+                            </a>{' '}
+                            ·{' '}
+                            <a
+                                href="/juridisch/gebruiksvoorwaarden"
+                                className="text-foreground underline underline-offset-4"
+                            >
+                                {s.terms}
                             </a>
                         </p>
                     </CardContent>
