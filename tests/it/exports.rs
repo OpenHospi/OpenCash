@@ -9,8 +9,8 @@ use std::io::{Cursor, Read};
 
 use app::models::report;
 use app::models::{
-    Account, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, Grant, JournalEntry, Length, NewEntry, NewLine,
-    User, VerenigingId,
+    Account, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BtwPlicht, BtwStatus, Document, Grant, JournalEntry,
+    Length, NewEntry, NewLine, User, VerenigingId,
 };
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::http::client::Attachment;
@@ -194,9 +194,12 @@ async fn the_export_holds_the_tables_documents_reports_and_a_manifest(app: Appli
         .await?;
 
     let response = export(&app, a, &pen, first).await;
+    // Streamed file by file, so the response has no length up front.
     response
         .assert_ok()
-        .assert_header("content-disposition", "attachment; filename=\"OpenCash 2026-2027.zip\"");
+        .assert_header("content-type", "application/zip")
+        .assert_header("content-disposition", "attachment; filename=\"OpenCash 2026-2027.zip\"")
+        .assert_header_missing("content-length");
     let files = files(&response);
 
     for name in [
@@ -292,8 +295,10 @@ async fn the_export_holds_the_tables_documents_reports_and_a_manifest(app: Appli
     Ok(())
 }
 
+// NOTE: decision on #104 (2026-12-18): the aspirant-penningmeester reads what the penningmeester
+// reads, so it exports too; the kascommissie and a member without a role do not.
 #[laravel::test]
-async fn only_the_penningmeester_and_the_bestuur_export(app: Application) -> laravel::Result<()> {
+async fn the_penningmeester_the_bestuur_and_the_aspirant_export(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
     let (a, pen) = vereniging(&app, "A").await?;
     let (first, _, _) = books(&pen, a).await?;
@@ -317,8 +322,12 @@ async fn only_the_penningmeester_and_the_bestuur_export(app: Application) -> lar
         })
         .await?;
 
-    export(&app, a, &bestuur, first).await.assert_ok();
-    for user in [&kascommissie, &aspirant, &plain] {
+    for user in [&bestuur, &aspirant] {
+        let response = export(&app, a, user, first).await;
+        response.assert_ok();
+        assert!(files(&response).contains_key("MANIFEST.sha256"), "a whole ZIP");
+    }
+    for user in [&kascommissie, &plain] {
         export(&app, a, user, first).await.assert_forbidden();
     }
     let page = app
@@ -327,12 +336,42 @@ async fn only_the_penningmeester_and_the_bestuur_export(app: Application) -> lar
         .with_session(session(a))
         .await;
     page.assert_ok().assert_inertia().component("Settings/Export");
-    assert_eq!(page.assert_inertia().prop("canExport"), Some(&serde_json::json!(false)));
+    assert_eq!(page.assert_inertia().prop("canExport"), Some(&serde_json::json!(true)));
     app.get("/settings/export")
         .acting_as(&kascommissie)
         .with_session(session(a))
         .await
         .assert_forbidden();
+
+    Ok(())
+}
+
+// NOTE: AWR art. 52 lid 1 and 4: the btw overview of every tijdvak of the boekjaar goes along; a
+// boekjaar from 1 September has boekjaarkwartalen (Uitvoeringsregeling AWR 1994 art. 25 lid 2).
+#[laravel::test]
+async fn the_export_of_a_btw_plichtige_vereniging_holds_the_btw_overview_of_each_tijdvak(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (first, _, _) = books(&pen, a).await?;
+    a.scope(async || BtwStatus::set(&pen, date(2027, 3, 1), BtwPlicht::BtwPlichtig).await)
+        .await?;
+
+    let zip = files(&export(&app, a, &pen, first).await);
+    let btw: Vec<&String> = zip
+        .keys()
+        .filter(|name| name.starts_with("rapporten/Btw-overzicht"))
+        .collect();
+    assert_eq!(
+        btw,
+        vec![
+            "rapporten/Btw-overzicht 2027-03-01 – 2027-05-31.pdf",
+            "rapporten/Btw-overzicht 2027-06-01 – 2027-08-31.pdf",
+        ],
+        "only the tijdvakken since the vereniging became btw-plichtig"
+    );
+    assert!(zip[btw[0].as_str()].starts_with(b"%PDF"));
 
     Ok(())
 }

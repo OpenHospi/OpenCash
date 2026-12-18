@@ -9,38 +9,81 @@
 //! request of a bestuurslid of that vereniging.
 
 use std::collections::HashMap;
-use std::io::{Cursor, Write};
+use std::io::{self, Write};
+use std::sync::{Arc, Mutex};
 
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::db;
+use laravel::http::Sender;
 use laravel::prelude::*;
 use zip::CompressionMethod;
-use zip::write::{SimpleFileOptions, ZipWriter};
+use zip::write::{SimpleFileOptions, StreamWriter, ZipWriter};
 
 use super::super::reports::export::{decimal, neutralised};
-use super::super::reports::{balans, grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
+use super::super::reports::{balans, btw, grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
-use crate::models::{BankFile, Boekjaar, Boekjaren, Document, DocumentId, LineDetails, User, VerenigingId};
+use crate::models::{BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, VerenigingId};
+use crate::rules::BtwForm;
 use crate::rules::btw_tarieven::TARIEVEN;
 
-/// The ZIP being written, with the SHA-256 of every file in it for `MANIFEST.sha256`.
+/// The bytes the ZIP wrote that have not gone to the client yet.
+#[derive(Clone, Default)]
+struct Pending(Arc<Mutex<Vec<u8>>>);
+
+impl Pending {
+    /// Takes the bytes written so far.
+    fn take(&self) -> io::Result<Vec<u8>> {
+        let mut bytes = self
+            .0
+            .lock()
+            .map_err(|_| io::Error::other("the ZIP buffer is poisoned"))?;
+
+        Ok(std::mem::take(&mut *bytes))
+    }
+}
+
+impl Write for Pending {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0
+            .lock()
+            .map_err(|_| io::Error::other("the ZIP buffer is poisoned"))?
+            .extend_from_slice(buf);
+
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The ZIP being sent, with the SHA-256 of every file in it for `MANIFEST.sha256`. Each file goes
+/// to the client once it is written, so the server holds one file at a time, never the whole ZIP.
+// NOTE: APPNOTE.TXT 6.3.10 section 4.3.9: without seeking, each entry carries its sizes and CRC in
+// a data descriptor after its data, which the zip crate's stream writer writes.
 struct Archive {
-    zip: ZipWriter<Cursor<Vec<u8>>>,
+    zip: ZipWriter<StreamWriter<Pending>>,
+    pending: Pending,
+    sender: Sender,
     manifest: Vec<(String, String)>,
 }
 
 impl Archive {
-    fn new() -> Self {
+    fn new(sender: Sender) -> Self {
+        let pending = Pending::default();
         Self {
-            zip: ZipWriter::new(Cursor::new(Vec::new())),
+            zip: ZipWriter::new_stream(pending.clone()),
+            pending,
+            sender,
             manifest: Vec::new(),
         }
     }
 
-    /// Adds a file; a PDF or photo is stored as it is, since deflating it again gains nothing.
-    fn add(&mut self, path: &str, bytes: &[u8], deflate: bool) -> laravel::Result<()> {
+    /// Adds a file and sends what the ZIP wrote; a PDF or photo is stored as it is, since deflating
+    /// it again gains nothing.
+    async fn add(&mut self, path: &str, bytes: &[u8], deflate: bool) -> laravel::Result<()> {
         let method = if deflate {
             CompressionMethod::Deflated
         } else {
@@ -52,13 +95,23 @@ impl Archive {
         self.manifest
             .push((hex(digest(&SHA256, bytes).as_ref()), path.to_owned()));
 
-        Ok(())
+        self.send().await
+    }
+
+    /// Sends the bytes the ZIP wrote since the last time.
+    async fn send(&self) -> laravel::Result<()> {
+        let bytes = self.pending.take()?;
+        if bytes.is_empty() {
+            return Ok(());
+        }
+
+        self.sender.send(bytes).await
     }
 
     /// Adds a CSV table under `header`.
     // NOTE: RFC 4180 section 2, written by the csv crate; text is neutralised against formulas as
     // every export of OpenCash does (ASVS 5.0 1.2.10), which LEESMIJ explains; a plain number is none.
-    fn csv(&mut self, path: &str, header: &[&str], rows: &[Vec<String>]) -> laravel::Result<()> {
+    async fn csv(&mut self, path: &str, header: &[&str], rows: &[Vec<String>]) -> laravel::Result<()> {
         let mut writer = csv::Writer::from_writer(Vec::new());
         writer.write_record(header)?;
         for row in rows {
@@ -75,11 +128,12 @@ impl Archive {
             .into_inner()
             .map_err(|error| laravel::Error::from(error.into_error()))?;
 
-        self.add(path, &bytes, true)
+        self.add(path, &bytes, true).await
     }
 
-    /// Writes `MANIFEST.sha256` in the format of `sha256sum --check` and closes the ZIP.
-    fn finish(mut self) -> laravel::Result<Vec<u8>> {
+    /// Writes `MANIFEST.sha256` in the format of `sha256sum --check`, closes the ZIP and sends the
+    /// rest.
+    async fn finish(mut self) -> laravel::Result<()> {
         let manifest: String = self
             .manifest
             .iter()
@@ -87,74 +141,84 @@ impl Archive {
             .collect();
         self.zip.start_file("MANIFEST.sha256", SimpleFileOptions::default())?;
         self.zip.write_all(manifest.as_bytes())?;
+        self.zip.finish()?;
+        let rest = self.pending.take()?;
 
-        Ok(self.zip.finish()?.into_inner())
+        self.sender.send(rest).await
     }
 }
 
-/// Writes the export of `boekjaar`, its reports in the language of `locale`.
+/// Writes the export of `boekjaar` to `sender`, its reports in the language of `locale`.
 ///
 /// # Errors
 ///
 /// Returns a [`KeyError`] when a field or document does not decrypt, the error of the file
 /// storage, and the database's error.
-pub async fn write(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Vec<u8>> {
+pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> laravel::Result<()> {
     let vereniging = boekjaar.vereniging_id;
-    let mut archive = Archive::new();
-    archive.add("LEESMIJ.txt", readme(boekjaar).as_bytes(), true)?;
-    archive.csv(
-        "boekjaar.csv",
-        &["begin", "einde", "status", "vastgesteld_op", "rgs_versie"],
-        &[vec![
-            boekjaar.starts_on.to_string(),
-            boekjaar.ends_on.to_string(),
-            serde_json::to_value(boekjaar.state)?
-                .as_str()
-                .unwrap_or_default()
-                .to_owned(),
-            boekjaar.vastgesteld_on.map(|on| on.to_string()).unwrap_or_default(),
-            boekjaar.rgs_version.clone(),
-        ]],
-    )?;
-    archive.csv("perioden.csv", &["periode", "van", "tot_en_met"], &periods(boekjaar))?;
+    let mut archive = Archive::new(sender);
+    archive.add("LEESMIJ.txt", readme(boekjaar).as_bytes(), true).await?;
+    archive
+        .csv(
+            "boekjaar.csv",
+            &["begin", "einde", "status", "vastgesteld_op", "rgs_versie"],
+            &[vec![
+                boekjaar.starts_on.to_string(),
+                boekjaar.ends_on.to_string(),
+                serde_json::to_value(boekjaar.state)?
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+                boekjaar.vastgesteld_on.map(|on| on.to_string()).unwrap_or_default(),
+                boekjaar.rgs_version.clone(),
+            ]],
+        )
+        .await?;
+    archive
+        .csv("perioden.csv", &["periode", "van", "tot_en_met"], &periods(boekjaar))
+        .await?;
     accounts(&mut archive, boekjaar).await?;
-    archive.csv(
-        "beginbalans.csv",
-        &["rekening", "debet", "credit"],
-        &report::opening_saldi(boekjaar)
-            .await?
-            .into_iter()
-            .map(|saldo| {
-                vec![
-                    saldo.number,
-                    decimal(saldo.cents.max(0)),
-                    decimal((-saldo.cents).max(0)),
-                ]
-            })
-            .collect::<Vec<_>>(),
-    )?;
+    archive
+        .csv(
+            "beginbalans.csv",
+            &["rekening", "debet", "credit"],
+            &report::opening_saldi(boekjaar)
+                .await?
+                .into_iter()
+                .map(|saldo| {
+                    vec![
+                        saldo.number,
+                        decimal(saldo.cents.max(0)),
+                        decimal((-saldo.cents).max(0)),
+                    ]
+                })
+                .collect::<Vec<_>>(),
+        )
+        .await?;
     let doc_refs = documents(&mut archive, boekjaar).await?;
     lines(&mut archive, boekjaar, &doc_refs).await?;
     totals(&mut archive, boekjaar).await?;
-    archive.csv(
-        "btw-codes.csv",
-        &["code", "procent", "geldig_van", "geldig_tot", "bron"],
-        &TARIEVEN
-            .iter()
-            .map(|tarief| {
-                vec![
-                    serde_json::to_value(tarief.kind)
-                        .ok()
-                        .and_then(|kind| kind.as_str().map(str::to_owned))
-                        .unwrap_or_default(),
-                    tarief.percent.to_string(),
-                    tarief.valid_from.to_string(),
-                    tarief.valid_until.map(|on| on.to_string()).unwrap_or_default(),
-                    tarief.source.to_owned(),
-                ]
-            })
-            .collect::<Vec<_>>(),
-    )?;
+    archive
+        .csv(
+            "btw-codes.csv",
+            &["code", "procent", "geldig_van", "geldig_tot", "bron"],
+            &TARIEVEN
+                .iter()
+                .map(|tarief| {
+                    vec![
+                        serde_json::to_value(tarief.kind)
+                            .ok()
+                            .and_then(|kind| kind.as_str().map(str::to_owned))
+                            .unwrap_or_default(),
+                        tarief.percent.to_string(),
+                        tarief.valid_from.to_string(),
+                        tarief.valid_until.map(|on| on.to_string()).unwrap_or_default(),
+                        tarief.source.to_owned(),
+                    ]
+                })
+                .collect::<Vec<_>>(),
+        )
+        .await?;
     kostenplaatsen_and_budgets(&mut archive, boekjaar).await?;
     bank(&mut archive, boekjaar).await?;
     bank_files(&mut archive, boekjaar).await?;
@@ -169,10 +233,26 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Vec<u
         saldibalans::table(boekjaar, locale).await?,
         kostenplaatsen::table(boekjaar, locale).await?,
     ] {
-        archive.add(&format!("rapporten/{}.pdf", table.heading()), &table.pdf_file()?, true)?;
+        archive
+            .add(&format!("rapporten/{}.pdf", table.heading()), &table.pdf_file()?, true)
+            .await?;
+    }
+    // NOTE: AWR art. 52 lid 1 and 4: the vereniging keeps what its aangiften rest on, so the btw
+    // overview of every tijdvak that reaches into the boekjaar goes along, as the page shows it: a
+    // tijdvak whose form the rules do not hold yet has none there either.
+    if let Some(since) = BtwStatus::plichtig_since(vereniging).await?
+        && since <= boekjaar.ends_on
+    {
+        let tijdvakken = report::btw_tijdvakken(since.max(boekjaar.starts_on), boekjaar.ends_on).await?;
+        for tijdvak in tijdvakken.into_iter().filter(|(from, _)| BtwForm::on(*from).is_some()) {
+            let table = btw::table(vereniging, tijdvak, locale).await?;
+            archive
+                .add(&format!("rapporten/{}.pdf", table.heading()), &table.pdf_file()?, true)
+                .await?;
+        }
     }
 
-    archive.finish()
+    archive.finish().await
 }
 
 /// The text that opens the export, in Dutch and in English.
@@ -263,16 +343,20 @@ async fn accounts(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result
             row.debit_credit.unwrap_or_default(),
         ]);
     }
-    archive.csv(
-        "rekeningen.csv",
-        &["nummer", "naam", "naam_en", "actief", "kostenplaats"],
-        &chart,
-    )?;
-    archive.csv(
-        "rgs-koppeling.csv",
-        &["rekening", "rgs_versie", "rgs_code", "debet_credit"],
-        &koppeling,
-    )
+    archive
+        .csv(
+            "rekeningen.csv",
+            &["nummer", "naam", "naam_en", "actief", "kostenplaats"],
+            &chart,
+        )
+        .await?;
+    archive
+        .csv(
+            "rgs-koppeling.csv",
+            &["rekening", "rgs_versie", "rgs_code", "debet_credit"],
+            &koppeling,
+        )
+        .await
 }
 
 #[derive(db::FromRow)]
@@ -371,29 +455,31 @@ async fn lines(
         ]);
     }
 
-    archive.csv(
-        "boekingsregels.csv",
-        &[
-            "boeking",
-            "datum",
-            "omschrijving",
-            "rekening",
-            "kostenplaats",
-            "subkostenplaats",
-            "debet",
-            "credit",
-            "btw_code",
-            "rgs_mutatie",
-            "beginbalans",
-            "keert_terug",
-            "corrigeert",
-            "reden",
-            "geboekt_door",
-            "geboekt_op",
-            "docref",
-        ],
-        &table,
-    )
+    archive
+        .csv(
+            "boekingsregels.csv",
+            &[
+                "boeking",
+                "datum",
+                "omschrijving",
+                "rekening",
+                "kostenplaats",
+                "subkostenplaats",
+                "debet",
+                "credit",
+                "btw_code",
+                "rgs_mutatie",
+                "beginbalans",
+                "keert_terug",
+                "corrigeert",
+                "reden",
+                "geboekt_door",
+                "geboekt_op",
+                "docref",
+            ],
+            &table,
+        )
+        .await
 }
 
 #[derive(db::FromRow)]
@@ -437,11 +523,13 @@ async fn totals(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<(
         })
         .collect();
 
-    archive.csv(
-        "totalen.csv",
-        &["rekening", "kostenplaats", "debet", "credit", "saldo"],
-        &table,
-    )
+    archive
+        .csv(
+            "totalen.csv",
+            &["rekening", "kostenplaats", "debet", "credit", "saldo"],
+            &table,
+        )
+        .await
 }
 
 #[derive(db::FromRow)]
@@ -481,7 +569,7 @@ async fn documents(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Resul
         let doc_ref = format!("D{}", row.id);
         let extension = if media_type == "application/pdf" { "pdf" } else { "jpg" };
         let file = format!("documenten/{doc_ref}.{extension}");
-        archive.add(&file, &bytes, false)?;
+        archive.add(&file, &bytes, false).await?;
         if let Some(entry) = row.entry_id {
             refs.entry(entry).or_default().push(doc_ref.clone());
         }
@@ -498,22 +586,24 @@ async fn documents(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Resul
             document.decrypt_counterparty().await?.unwrap_or_default(),
         ]);
     }
-    archive.csv(
-        "index.csv",
-        &[
-            "docref",
-            "bestand",
-            "boeking",
-            "boekingsdatum",
-            "naam",
-            "geupload_door",
-            "geupload_op",
-            "bedrag",
-            "datum",
-            "tegenpartij",
-        ],
-        &index,
-    )?;
+    archive
+        .csv(
+            "index.csv",
+            &[
+                "docref",
+                "bestand",
+                "boeking",
+                "boekingsdatum",
+                "naam",
+                "geupload_door",
+                "geupload_op",
+                "bedrag",
+                "datum",
+                "tegenpartij",
+            ],
+            &index,
+        )
+        .await?;
 
     Ok(refs)
 }
@@ -579,7 +669,9 @@ async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: &Boekjaar) 
             place.active.to_string(),
         ]);
     }
-    archive.csv("kostenplaatsen.csv", &["nummer", "naam", "commissie", "actief"], &table)?;
+    archive
+        .csv("kostenplaatsen.csv", &["nummer", "naam", "commissie", "actief"], &table)
+        .await?;
 
     let groups =
         db::query!("SELECT id, start, name FROM kostenplaatsgroepen WHERE vereniging_id = {vereniging} ORDER BY start")
@@ -597,7 +689,9 @@ async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: &Boekjaar) 
             .await?,
         ]);
     }
-    archive.csv("kostenplaatsgroepen.csv", &["vanaf", "naam"], &table)?;
+    archive
+        .csv("kostenplaatsgroepen.csv", &["vanaf", "naam"], &table)
+        .await?;
 
     let subs = db::query!(
         "SELECT s.id, k.number AS kostenplaats, s.number, s.name, s.active
@@ -616,7 +710,9 @@ async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: &Boekjaar) 
             sub.active.to_string(),
         ]);
     }
-    archive.csv("subkostenplaatsen.csv", &["nummer", "naam", "actief"], &table)?;
+    archive
+        .csv("subkostenplaatsen.csv", &["nummer", "naam", "actief"], &table)
+        .await?;
 
     let versions = db::query!(
         "SELECT id, version, name, adopted_on::text AS adopted_on, onvoorzien FROM begrotingen
@@ -633,11 +729,13 @@ async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: &Boekjaar) 
             decimal(version.onvoorzien),
         ]);
     }
-    archive.csv(
-        "begrotingen.csv",
-        &["versie", "naam", "vastgesteld_op", "onvoorzien_lasten"],
-        &table,
-    )?;
+    archive
+        .csv(
+            "begrotingen.csv",
+            &["versie", "naam", "vastgesteld_op", "onvoorzien_lasten"],
+            &table,
+        )
+        .await?;
     let budgets = db::query!(
         "SELECT b.version, k.number AS kostenplaats, r.baten, r.lasten
            FROM begroting_regels r
@@ -660,11 +758,13 @@ async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: &Boekjaar) 
         })
         .collect();
 
-    archive.csv(
-        "begrotingsregels.csv",
-        &["versie", "kostenplaats", "baten", "lasten"],
-        &table,
-    )
+    archive
+        .csv(
+            "begrotingsregels.csv",
+            &["versie", "kostenplaats", "baten", "lasten"],
+            &table,
+        )
+        .await
 }
 
 #[derive(db::FromRow)]
@@ -716,7 +816,7 @@ async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<()>
         table.push(vec![iban.clone(), account.account]);
         ibans.insert(account.id, iban);
     }
-    archive.csv("bankrekeningen.csv", &["iban", "rekening"], &table)?;
+    archive.csv("bankrekeningen.csv", &["iban", "rekening"], &table).await?;
 
     let statements = db::query!(
         "SELECT id, bank_account_id, opening_on::text AS opening_on, opening_cents, closing_on::text AS closing_on,
@@ -744,21 +844,23 @@ async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<()>
             ]
         })
         .collect();
-    archive.csv(
-        "bankafschriften.csv",
-        &[
-            "afschrift",
-            "iban",
-            "begindatum",
-            "beginsaldo",
-            "einddatum",
-            "eindsaldo",
-            "aansluiting_ontbreekt",
-            "geimporteerd_door",
-            "geimporteerd_op",
-        ],
-        &table,
-    )?;
+    archive
+        .csv(
+            "bankafschriften.csv",
+            &[
+                "afschrift",
+                "iban",
+                "begindatum",
+                "beginsaldo",
+                "einddatum",
+                "eindsaldo",
+                "aansluiting_ontbreekt",
+                "geimporteerd_door",
+                "geimporteerd_op",
+            ],
+            &table,
+        )
+        .await?;
 
     let lines = db::query!(
         "SELECT b.id, b.bank_account_id, b.bank_statement_id, b.booked_on::text AS booked_on, b.cents, b.details,
@@ -789,21 +891,23 @@ async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<()>
         ]);
     }
 
-    archive.csv(
-        "bankregels.csv",
-        &[
-            "afschrift",
-            "iban",
-            "datum",
-            "bedrag",
-            "tegenpartij",
-            "iban_tegenpartij",
-            "omschrijving",
-            "code",
-            "boeking",
-        ],
-        &table,
-    )
+    archive
+        .csv(
+            "bankregels.csv",
+            &[
+                "afschrift",
+                "iban",
+                "datum",
+                "bedrag",
+                "tegenpartij",
+                "iban_tegenpartij",
+                "omschrijving",
+                "code",
+                "boeking",
+            ],
+            &table,
+        )
+        .await
 }
 
 /// Writes every statement file whose statements reach into the boekjaar, as the bank wrote it, and
@@ -828,7 +932,7 @@ async fn bank_files(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Resu
             "txt"
         };
         let path = format!("bankbestanden/B{}.{extension}", file.id);
-        archive.add(&path, &bytes, true)?;
+        archive.add(&path, &bytes, true).await?;
         table.push(vec![
             path,
             file.starts_on.to_string(),
@@ -838,11 +942,13 @@ async fn bank_files(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Resu
         ]);
     }
 
-    archive.csv(
-        "bankbestanden.csv",
-        &["bestand", "van", "tot_en_met", "geupload_door", "geupload_op"],
-        &table,
-    )
+    archive
+        .csv(
+            "bankbestanden.csv",
+            &["bestand", "van", "tot_en_met", "geupload_door", "geupload_op"],
+            &table,
+        )
+        .await
 }
 
 #[derive(db::FromRow)]
@@ -866,7 +972,9 @@ async fn people(archive: &mut Archive, vereniging: VerenigingId) -> laravel::Res
         let person = user.person().await?;
         table.push(vec![user.id.to_string(), person.name, person.email]);
     }
-    archive.csv("gebruikers.csv", &["id", "naam", "e-mailadres"], &table)?;
+    archive
+        .csv("gebruikers.csv", &["id", "naam", "e-mailadres"], &table)
+        .await?;
 
     let roles = db::query!(
         "SELECT user_id, kind::text AS kind, appointed_on::text AS appointed_on,
@@ -887,11 +995,13 @@ async fn people(archive: &mut Archive, vereniging: VerenigingId) -> laravel::Res
         })
         .collect();
 
-    archive.csv(
-        "rollen.csv",
-        &["gebruiker", "rol", "benoemd_op", "beeindigd_op"],
-        &table,
-    )
+    archive
+        .csv(
+            "rollen.csv",
+            &["gebruiker", "rol", "benoemd_op", "beeindigd_op"],
+            &table,
+        )
+        .await
 }
 
 #[derive(db::FromRow)]
@@ -929,19 +1039,21 @@ async fn audit_log(archive: &mut Archive, vereniging: VerenigingId) -> laravel::
         })
         .collect();
 
-    archive.csv(
-        "auditlog.csv",
-        &[
-            "volgnummer",
-            "tijdstip",
-            "gebruiker",
-            "actie",
-            "onderwerp",
-            "bron",
-            "hash",
-        ],
-        &table,
-    )
+    archive
+        .csv(
+            "auditlog.csv",
+            &[
+                "volgnummer",
+                "tijdstip",
+                "gebruiker",
+                "actie",
+                "onderwerp",
+                "bron",
+                "hash",
+            ],
+            &table,
+        )
+        .await
 }
 
 /// Says whether a field is a plain number such as `-40.50`, which a spreadsheet never runs as a

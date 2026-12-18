@@ -7,9 +7,11 @@
 mod archive;
 
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::Download;
+use laravel::http::{Streamed, header};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::task;
+use tokio::sync::oneshot;
 
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
@@ -52,19 +54,37 @@ pub async fn index(
     ))
 }
 
-/// Sends the full export of a boekjaar of the user's vereniging, and records who took it.
-// NOTE: docs/ARCHITECTURE.md 4.11 ("Wie exporteert"): the penningmeester and the other
-// bestuursleden export, and every export stands in the audit log.
+/// Sends the full export of a boekjaar of the user's vereniging as it is written, and records who
+/// took it.
+// NOTE: docs/ARCHITECTURE.md 4.11 ("Wie exporteert"): the penningmeester, the other bestuursleden
+// and the aspirant-penningmeester export, and every export stands in the audit log.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Params(id): Params<BoekjaarId>,
     request: Request,
-) -> laravel::Result<Download> {
+) -> laravel::Result<Streamed> {
     user.authorize(LedgerPolicy::export, ()).await?;
-    let boekjaren = Boekjaren::of(user.vereniging_id, Some(id)).await?;
-    let boekjaar = boekjaren.shown();
-    let zip = archive::write(boekjaar, Locale::of(&request)).await?;
+    let boekjaar = Boekjaren::of(user.vereniging_id, Some(id)).await?.into_shown();
     AuditRecord::write(Some(user.id), AuditAction::BoekjaarExported, id.into(), None).await?;
+    let locale = Locale::of(&request);
+    let attachment = format!("attachment; filename=\"OpenCash {}.zip\"", boekjaar.label());
 
-    Ok(Download::new(format!("OpenCash {}.zip", boekjaar.label()), zip))
+    Ok(Streamed::channel(move |sender| async move {
+        let (done, written) = oneshot::channel();
+        // The request's transaction is still open while the ZIP goes out, so it is written in a
+        // transaction of its own outside the request.
+        task::background(async move {
+            let result = boekjaar
+                .vereniging_id
+                .scope(async || archive::write(&boekjaar, locale, sender).await)
+                .await;
+            // NOTE: a client that left waits for nothing, so its result goes nowhere.
+            drop(done.send(result));
+            Ok(())
+        })?;
+
+        written.await.map_err(|_| laravel::abort(500))?
+    })
+    .content_type("application/zip")
+    .with_header(header::CONTENT_DISPOSITION, attachment))
 }
