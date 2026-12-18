@@ -1,1 +1,0 @@
-- Deleting a vereniging that left also erases its queued and failed jobs, failed jobs are removed after a week, the stichting's bestuur can start a deletion only for a vereniging that is leaving, and a deletion whose last step failed finishes when it runs again (OWASP ASVS 5.0 14.2.7, 2.3.1).

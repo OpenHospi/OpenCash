@@ -9,6 +9,7 @@ import { authenticator, screenshot, seedCast } from './session';
 const pages = [
     { path: '/settings/users', heading: 'Gebruikers en rollen', shot: 'instellingen-gebruikers' },
     { path: '/settings/kostenplaatsen', heading: 'Kostenplaatsen', shot: 'instellingen-kostenplaatsen' },
+    { path: '/settings/boekjaren', heading: 'Boekjaren', shot: 'instellingen-boekjaren' },
     { path: '/settings/btw', heading: 'Btw en vpb', shot: 'instellingen-btw' },
     { path: '/settings/export', heading: 'Export en opzeggen', shot: 'instellingen-export' },
     { path: '/account/passkeys', heading: 'Passkeys', shot: 'account-passkeys' },
