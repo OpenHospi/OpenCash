@@ -16,7 +16,7 @@ use super::export::{Cell, Format, Table};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, BtwFigure};
-use crate::models::{Boekjaren, BtwStatus, LedgerPolicy, User, VerenigingId, today};
+use crate::models::{Boekjaren, BtwStatus, LedgerPolicy, User, Vereniging, VerenigingId, today};
 use crate::rules::BtwForm;
 
 /// Picks the tijdvak by its first day, the rubriek whose lines show, and the file to export to.
@@ -27,8 +27,8 @@ pub struct BtwQuery {
     formaat: Option<Format>,
 }
 
-/// Shows the btw overview of a tijdvak, by default the one that holds today, else the latest; a
-/// figure with lines behind it opens them. Only a vereniging that is or was btw-plichtig has one.
+/// Shows the btw overview of a tijdvak, by default the one that holds today, else the latest, with
+/// the btw-id; a figure with lines behind it opens them. Only a vereniging that is or was btw-plichtig has one.
 // NOTE: the layout comes from the generated BtwForm of the tijdvak.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
@@ -131,6 +131,7 @@ pub async fn show(
             sections,
             total => overview.total(),
             drill,
+            btwId => Vereniging::find_or_fail(user.vereniging_id).await?.decrypt_btw_id().await?,
         },
     )
     .into_response())
@@ -183,7 +184,8 @@ impl Overview {
     }
 }
 
-/// Writes the btw overview of the tijdvak from `from` to `to` as a table to export.
+/// Writes the btw overview of the tijdvak from `from` to `to` as a table to export, the btw-id on
+/// its first row.
 ///
 /// # Errors
 ///
@@ -197,6 +199,13 @@ pub(crate) async fn table(
     let form = BtwForm::on(from).or_abort(404)?;
     let overview = Overview::of(vereniging, from, to).await?;
     let mut table = Table::new(locale, "btw", format!("{from} – {to}"))?.columns(&["rubriek", "omzet", "btwAmount"])?;
+    if let Some(btw_id) = Vereniging::find_or_fail(vereniging).await?.decrypt_btw_id().await? {
+        table.rows.push(vec![
+            Cell::Text(format!("{} {btw_id}", table.text("btwId")?)),
+            Cell::Empty,
+            Cell::Empty,
+        ]);
+    }
     for rubriek in form.rubrieken() {
         let (omzet, btw) = overview.amounts(rubriek.code);
         table.rows.push(vec![

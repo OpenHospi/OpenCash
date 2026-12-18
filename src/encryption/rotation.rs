@@ -19,13 +19,14 @@ use crate::models::{
     AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Document, LineDetails, User, VerenigingId,
 };
 
-/// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts, besides the
-/// vereniging's own role address. A value's record is `<table>/<id>/<column>`, as the models bind it.
-/// The blind indexes are rebuilt from the values they index (`users.email`, `users.issuer_subject`,
-/// `users.issuer_iban`, `bank_accounts.iban`, the line key and counterparty IBAN in
-/// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
-/// bank statement file in storage move too.
-pub const ENCRYPTED: [(&str, &str); 32] = [
+/// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
+/// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
+/// values they index (`users.email`, `users.issuer_subject`, `users.issuer_iban`, `bank_accounts.iban`, the
+/// line key and counterparty IBAN in `bank_lines.details`, the IBAN of a declaratie), and the files of each
+/// document and each kept bank statement file in storage move too.
+pub const ENCRYPTED: [(&str, &str); 34] = [
+    ("verenigingen", "btw_id"),
+    ("verenigingen", "role_address"),
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
@@ -159,7 +160,6 @@ impl ReplaceDataKey {
         for (table, column) in ENCRYPTED {
             changed += reencrypt(vereniging, table, column, attempt).await?;
         }
-        changed += reencrypt_role_address(vereniging, attempt).await?;
         changed += reindex_users(vereniging, &keys, attempt).await?;
         changed += reindex_bank_accounts(vereniging, &keys, attempt).await?;
         changed += reindex_bank_lines(vereniging, &keys, attempt).await?;
@@ -232,11 +232,13 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
         _ => None,
     };
     let rekey = per_row.is_some() || matches!(table, "bank_lines" | "declaraties");
+    // The vereniging's own row is the one whose id is the vereniging.
+    let owner = if table == "verenigingen" { "id" } else { "vereniging_id" };
     loop {
         let batch = vereniging.scope(async || {
             let rows = db::table(table)
                 .select(["id", column])
-                .filter(col("vereniging_id").eq(vereniging) & col("id").gt(after))
+                .filter(col(owner).eq(vereniging) & col("id").gt(after))
                 .order_by("id")
                 .limit(BATCH)
                 .lock_for_update()
@@ -250,7 +252,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
                     continue;
                 };
                 db::table(table)
-                    .filter(col("vereniging_id").eq(vereniging) & col("id").eq(*id))
+                    .filter(col(owner).eq(vereniging) & col("id").eq(*id))
                     .update(Values::new().set(column, sealed))
                     .await?;
                 if let Some(action) = per_row {
@@ -277,29 +279,6 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
             None => return Ok(changed),
         }
     }
-}
-
-/// Moves the role address of the signup to the current data key, and returns whether it changed.
-async fn reencrypt_role_address(vereniging: VerenigingId, attempt: &Attempt) -> laravel::Result<u64> {
-    vereniging
-        .scope(async || {
-            let value = db::query!("SELECT role_address FROM verenigingen WHERE id = {vereniging} FOR UPDATE")
-                .scalar::<Option<Vec<u8>>>()
-                .await?
-                .flatten();
-            let Some(value) = value else { return Ok(0) };
-            let record = format!("verenigingen/{vereniging}/role_address");
-            let Some(sealed) = encryption::reseal(vereniging, &record, &value).await? else {
-                return Ok(0);
-            };
-            db::query!("UPDATE verenigingen SET role_address = {sealed} WHERE id = {vereniging}")
-                .update()
-                .await?;
-            audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
-
-            Ok(1)
-        })
-        .await
 }
 
 /// Rebuilds the blind indexes of every user's e-mail address, issuer IBAN and issuer subject under

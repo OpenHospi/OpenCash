@@ -34,18 +34,62 @@ async function queuedSignupCode(email: string, since: number) {
     throw new Error('no signup code was e-mailed');
 }
 
-test('a new vereniging signs up and waits for the review', async ({ page }, testInfo) => {
+test('a new vereniging signs up through the wizard and waits for the review', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
     const email = `pen-${testInfo.project.name}-${Date.now()}@example.test`;
     const name = `Dispuut Proef ${testInfo.project.name} ${Date.now()}`;
     await authenticator(page, { transport: 'internal' });
+    const progress = (step: number) => page.getByRole('progressbar', { name: `Stap ${step} van 3` });
 
     await page.goto('/aanmelden');
-    await expect(page.getByRole('heading', { level: 1, name: 'Jouw e-mailadres' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Vind je vereniging' })).toBeVisible();
+    await expect(progress(1)).toBeVisible();
     await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'aanmelden-e-mail');
+    await screenshot(page, testInfo, 'aanmelden-kvk');
+    await page.getByRole('button', { name: 'Verder zonder KvK-nummer' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Over jullie vereniging' })).toBeVisible();
+    await expect(page).toHaveURL(/\/aanmelden\/vereniging$/);
+    await expect(progress(2)).toBeVisible();
+    await page.getByLabel('Naam van de vereniging').fill(name);
+    await page.getByLabel('Plaats').fill('Utrecht');
+    await page.getByLabel('Korte omschrijving').fill('Dispuut van 24 leden.');
+    await page.getByLabel('Openbare link').fill('https://dispuut.example.org');
+    const date = page.getByRole('button', { name: 'Begin van het boekjaar' });
+    await date.click();
+    await page
+        .getByRole('grid')
+        .getByRole('button', { name: /^\D*1\b/ })
+        .first()
+        .click();
+    await expect(date).not.toHaveText('Kies een datum');
+    await page.getByRole('radio', { name: 'Nee' }).click();
+    await page.getByLabel('Rol-adres voor meldingen').fill('bestuur@example.test');
+    // The server names the field that is missing.
+    await page.getByRole('button', { name: 'Volgende' }).click();
+    await expect(page.getByText('Kies de soort vereniging.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('combobox', { name: 'Soort vereniging' }).click();
+    await page.getByRole('option', { name: 'Studentenvereniging' }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'aanmelden-vereniging');
+    await page.getByRole('button', { name: 'Volgende' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Jouw account' })).toBeVisible();
+    await expect(progress(3)).toBeVisible();
+    // Back and forward keep what step 2 holds.
+    await page.goBack();
+    await expect(page.getByLabel('Naam van de vereniging')).toHaveValue(name);
+    const fresh = page.waitForResponse((response) => response.url().endsWith('/aanmelden/account'));
+    await page.goForward();
+    await fresh;
+    await expect(page.getByRole('heading', { level: 1, name: 'Jouw account' })).toBeVisible();
     await page.getByLabel('Naam', { exact: true }).fill('Pen Proef');
     await page.getByLabel('E-mailadres').fill(email);
+    await page.getByRole('combobox', { name: 'Jouw rol in het bestuur' }).click();
+    await page.getByRole('option', { name: 'Penningmeester' }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'aanmelden-account');
     const since = mailLogEnd();
     await page.getByRole('button', { name: 'Volgende' }).click();
 
@@ -57,32 +101,6 @@ test('a new vereniging signs up and waits for the review', async ({ page }, test
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-code');
     await page.getByLabel('Code uit de e-mail').fill(code);
-    await page.getByRole('button', { name: 'Volgende' }).click();
-
-    await expect(page.getByRole('heading', { level: 1, name: 'Vereniging' })).toBeVisible();
-    await page.getByLabel('Naam van de vereniging').fill(name);
-    await page.getByRole('checkbox', { name: 'Geen KvK-nummer' }).click();
-    await page.getByLabel('Korte omschrijving').fill('Dispuut van 24 leden.');
-    await page.getByLabel('Openbare link').fill('https://dispuut.example.org');
-    await page.getByLabel('Plaats').fill('Utrecht');
-    await page.getByRole('combobox', { name: 'Jouw rol in het bestuur' }).click();
-    await page.getByRole('option', { name: 'Penningmeester' }).click();
-    await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'aanmelden-vereniging');
-    await page.getByRole('button', { name: 'Volgende' }).click();
-
-    await expect(page.getByRole('heading', { level: 1, name: 'Boekjaar en adres' })).toBeVisible();
-    const date = page.getByRole('button', { name: 'Begin van het boekjaar' });
-    await date.click();
-    await page
-        .getByRole('grid')
-        .getByRole('button', { name: /^\D*1\b/ })
-        .first()
-        .click();
-    await expect(date).not.toHaveText('Kies een datum');
-    await page.getByLabel('Rol-adres voor meldingen').fill('bestuur@example.test');
-    await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'aanmelden-boekjaar');
     await page.getByRole('button', { name: 'Volgende' }).click();
 
     await expect(page.getByRole('button', { name: 'Passkey aanmaken' })).toBeVisible();
@@ -99,4 +117,24 @@ test('a new vereniging signs up and waits for the review', async ({ page }, test
     await expect(page.getByText(/Jullie aanmelding wordt gecontroleerd/)).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-in-afwachting');
+});
+
+test('a KvK number that is no number stays on step 1', async ({ page }) => {
+    await page.goto('/aanmelden');
+    const field = page.getByLabel('KvK-nummer');
+    await field.fill('1234');
+    // The browser's own check stops a short number first; the server's check is the one under test.
+    await field.evaluate((input) => input.closest('form')?.setAttribute('novalidate', ''));
+    await page.getByRole('button', { name: 'Zoeken' }).click();
+    await expect(page.getByText('Vul een KvK-nummer van 8 cijfers in.')).toBeVisible();
+    await expect(page).toHaveURL(/\/aanmelden$/);
+    await expectNoAxeViolations(page);
+});
+
+test('the in-use page points to the penningmeester and sign-in', async ({ page }, testInfo) => {
+    await page.goto('/aanmelden/in-gebruik');
+    await expect(page.getByRole('heading', { level: 1, name: 'Jullie vereniging gebruikt OpenCash al' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Inloggen' })).toHaveAttribute('href', '/sign-in');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'aanmelden-in-gebruik');
 });

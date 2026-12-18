@@ -60,16 +60,34 @@ pub enum KvkCheck {
     Unexpected,
     /// The source did not answer in time, or answered with an error.
     Unavailable,
-    /// Another administration has the number: the signup is a claim.
+    /// Another administration held the number when the signup was founded.
     InUse,
     /// The vereniging has no KvK number.
     None,
 }
 
+/// What the KvK source knows of a number: the check, and the name and place it lists.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KvkAnswer {
+    pub check: KvkCheck,
+    pub name: Option<String>,
+    pub city: Option<String>,
+}
+
+impl KvkAnswer {
+    fn bare(check: KvkCheck) -> Self {
+        Self {
+            check,
+            name: None,
+            city: None,
+        }
+    }
+}
+
 /// A source of KvK answers, so the check can move to another source (`docs/ARCHITECTURE.md` 4.3).
 pub trait KvkProvider {
-    /// Checks a number. Every failure is an answer that sends the signup to the review.
-    fn check(&self, number: &KvkNumber) -> impl Future<Output = KvkCheck> + Send;
+    /// Looks a number up. Every failure is an answer that sends the signup to the review.
+    fn lookup(&self, number: &KvkNumber) -> impl Future<Output = KvkAnswer> + Send;
 }
 
 /// The free source `free.bedrijfsdata.nl`, which knows the type and the activity of a number but
@@ -82,42 +100,42 @@ const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 impl KvkProvider for Bedrijfsdata {
     // NOTE: docs/ARCHITECTURE.md 4.3: the answer `{status, found, kvk[]}` is known from use only, so
     // any other shape and every outage go to the review, never through as passed.
-    async fn check(&self, number: &KvkNumber) -> KvkCheck {
+    async fn lookup(&self, number: &KvkNumber) -> KvkAnswer {
         let response = client::get("https://free.bedrijfsdata.nl/v1.1/kvk")
             .query([("kvk", number.as_str())])
             .timeout(TIMEOUT)
             .await;
         let Ok(response) = response else {
-            return KvkCheck::Unavailable;
+            return KvkAnswer::bare(KvkCheck::Unavailable);
         };
         if response.server_error() || response.status() == 429 {
-            return KvkCheck::Unavailable;
+            return KvkAnswer::bare(KvkCheck::Unavailable);
         }
         if !response.successful() {
-            return KvkCheck::Unexpected;
+            return KvkAnswer::bare(KvkCheck::Unexpected);
         }
         response
             .json::<Value>()
-            .map_or(KvkCheck::Unexpected, |answer| judge(&answer, number))
+            .map_or(KvkAnswer::bare(KvkCheck::Unexpected), |answer| judge(&answer, number))
     }
 }
 
 /// Reads an answer of `free.bedrijfsdata.nl` for `number`.
-fn judge(answer: &Value, number: &KvkNumber) -> KvkCheck {
+fn judge(answer: &Value, number: &KvkNumber) -> KvkAnswer {
     let found = match &answer["found"] {
         Value::Bool(found) => *found,
         Value::Number(found) => found.as_u64() != Some(0),
-        _ => return KvkCheck::Unexpected,
+        _ => return KvkAnswer::bare(KvkCheck::Unexpected),
     };
     let Some(items) = answer["kvk"].as_array() else {
-        return if found {
+        return KvkAnswer::bare(if found {
             KvkCheck::Unexpected
         } else {
             KvkCheck::NotFound
-        };
+        });
     };
     if !found {
-        return KvkCheck::NotFound;
+        return KvkAnswer::bare(KvkCheck::NotFound);
     }
     let same = |item: &&Value| match &item["coc"] {
         Value::String(coc) => coc == number.as_str(),
@@ -125,17 +143,30 @@ fn judge(answer: &Value, number: &KvkNumber) -> KvkCheck {
         _ => false,
     };
     let Some(item) = items.iter().find(same) else {
-        return KvkCheck::NotFound;
+        return KvkAnswer::bare(KvkCheck::NotFound);
     };
     let active = match &item["active"] {
         Value::Number(active) => active.as_u64() == Some(1),
         Value::Bool(active) => *active,
-        _ => return KvkCheck::Unexpected,
+        _ => return KvkAnswer::bare(KvkCheck::Unexpected),
     };
-    match item["type"].as_str() {
+    let check = match item["type"].as_str() {
         Some("Rechtspersoon") if active => KvkCheck::Passed,
         Some("Rechtspersoon") => KvkCheck::Inactive,
         Some(_) => KvkCheck::OtherType,
         None => KvkCheck::Unexpected,
+    };
+    let text = |field: &str| {
+        item[field]
+            .as_str()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(|text| text.chars().take(200).collect())
+    };
+
+    KvkAnswer {
+        check,
+        name: text("name"),
+        city: text("city"),
     }
 }

@@ -243,8 +243,8 @@ impl Declaratie {
         let Some(file) = &form.receipt else {
             invalid!(receipt => "required");
         };
-        let document = match Document::keep(actor, file, None).await {
-            Ok(document) => document,
+        let document = match Document::read(file).await {
+            Ok(read) => Document::keep(actor, read, None).await?,
             Err(error) => match error.downcast_ref::<crate::models::DocumentError>() {
                 Some(refusal) => invalid!(receipt => refusal.message()),
                 None => return Err(error),
