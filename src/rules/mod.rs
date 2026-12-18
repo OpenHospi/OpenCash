@@ -119,7 +119,9 @@ pub struct VrijwilligersGrenzen {
 impl VrijwilligersGrenzen {
     /// Returns the limits of `year`, or none for a year whose limits are not published.
     pub fn of(year: i16) -> Option<&'static Self> {
-        vrijwilligersregeling::GRENZEN.iter().find(|grenzen| grenzen.year == year)
+        vrijwilligersregeling::GRENZEN
+            .iter()
+            .find(|grenzen| grenzen.year == year)
     }
 }
 

@@ -67,9 +67,9 @@
         "vacatiegeld": "Attendance fee",
         "natura": "In kind",
         "kostenvergoeding": "Expense allowance",
-        "aankoop": "Purchase for the vereniging",
-        "factuur_met_btw": "Invoice with VAT",
-        "factuur_zonder_btw": "Invoice without VAT",
+        "aankoop": "Purchase for the association",
+        "factuur_met_btw": "Invoice with btw",
+        "factuur_zonder_btw": "Invoice without btw",
         "loon": "Wages (external payroll)"
     },
     "statuses": {

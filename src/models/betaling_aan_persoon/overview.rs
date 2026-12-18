@@ -27,7 +27,7 @@ pub struct Line {
 
 /// Something about a person's calendar year the vereniging should look at.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Warning {
     /// No limits are published for the year.
     Unknown,
@@ -41,7 +41,6 @@ pub enum Warning {
     /// A payment by the hour above the norm of the year.
     Hourly {
         paid_on: Date,
-        #[serde(rename = "centsPerHour")]
         cents_per_hour: i64,
         norm: i64,
     },

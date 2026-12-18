@@ -81,7 +81,12 @@ fn a_lump_sum_spreads_over_its_months() {
     assert_eq!(&overview.months[..4], &[20_001, 20_001, 20_000, 0]);
     assert_eq!(overview.total, 60_002);
     assert!(overview.warnings.is_empty(), "{:?}", overview.warnings);
-    let paid_at_once = year_of(&[line(BetalingKind::Vrijwilligersvergoeding, 66_001, month(2026, 1), month(2026, 3))]);
+    let paid_at_once = year_of(&[line(
+        BetalingKind::Vrijwilligersvergoeding,
+        66_001,
+        month(2026, 1),
+        month(2026, 3),
+    )]);
     assert_eq!(
         paid_at_once.warnings,
         [Warning::OverMonth { month: 1 }],
@@ -296,13 +301,13 @@ async fn only_who_books_records_or_removes_a_payment(app: Application) -> larave
     let id = betalingen(a).await?[0].id;
     for refused in [&cast.kascommissie, &cast.aspirant, &cast.lid] {
         let response = app
-            .delete(&format!("{REGISTER}/{id}"))
+            .delete(format!("{REGISTER}/{id}"))
             .acting_as(refused)
             .with_session(session(a))
             .await;
         response.assert_forbidden();
     }
-    app.delete(&format!("{REGISTER}/{id}"))
+    app.delete(format!("{REGISTER}/{id}"))
         .acting_as(&cast.pen)
         .with_session(session(a))
         .from(REGISTER)
@@ -311,10 +316,10 @@ async fn only_who_books_records_or_removes_a_payment(app: Application) -> larave
     assert!(betalingen(a).await?.is_empty());
     let actions = a
         .scope(async || {
-            Ok(AuditRecord::query()
+            AuditRecord::query()
                 .filter(AuditRecord::action.is_in([AuditAction::BetalingRecorded, AuditAction::BetalingRemoved]))
                 .count()
-                .await?)
+                .await
         })
         .await?;
     assert_eq!(actions, 2, "the recording and the removal are both in the audit chain");
@@ -348,7 +353,7 @@ async fn another_vereniging_reaches_nothing_of_the_register(app: Application) ->
     )
     .await
     .assert_not_found();
-    app.delete(&format!("{REGISTER}/{}", betaling.id))
+    app.delete(format!("{REGISTER}/{}", betaling.id))
         .acting_as(&two.pen)
         .with_session(session(two.id))
         .await

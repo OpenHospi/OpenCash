@@ -141,7 +141,7 @@ pub struct RegelingJaar {
 pub struct NewBetaling {
     pub ontvanger: Option<OntvangerId>,
     pub member: Option<UserId>,
-    #[validate(max_length(200).message("nameLength"))]
+    #[validate(max_length(100).message("nameLength"))]
     pub name: Option<String>,
     #[validate(required.message("required"), invalid = "date")]
     pub date: Date,
@@ -515,7 +515,7 @@ impl Register {
                 lines: own,
             });
         }
-        people.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        people.sort_by_cached_key(|person| person.name.to_lowercase());
 
         Ok(Self {
             year,
