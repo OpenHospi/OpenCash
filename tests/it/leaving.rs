@@ -671,3 +671,52 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
     .collect();
     assert_eq!(deleting, allowed, "{routes}");
 }
+
+/// Returns the banner the app shell shows `user` of `vereniging` on the home page.
+async fn banner(app: &Application, vereniging: VerenigingId, user: &User) -> Value {
+    app.get("/home")
+        .acting_as(user)
+        .with_session(session(vereniging))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .prop("shell.banner")
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+// NOTE: verwerkersovereenkomst art. 15 lid 2 and 4: everything works until the end date, then the
+// export downloads for 30 days while nothing changes; every page says which.
+#[laravel::test]
+async fn every_page_says_when_the_vereniging_leaves_and_until_when_it_reads_only(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let bestuur = a.scope(async || bestuurslid(&pen, "Bestuurslid").await).await?;
+    assert_eq!(banner(&app, a, &pen).await, Value::Null);
+
+    let end = later(2);
+    set_end_date(&app, a, &pen, &bestuur, end).await;
+    let leaving = json!({ "kind": "leaving", "date": end.to_string() });
+    assert_eq!(banner(&app, a, &pen).await, leaving);
+    assert_eq!(banner(&app, a, &bestuur).await, leaving);
+    assert_eq!(banner(&app, b, &pen_b).await, Value::Null, "another vereniging stays");
+
+    app.travel(2.days());
+    assert_eq!(banner(&app, a, &pen).await, leaving, "the end date itself still works");
+    app.travel(1.day());
+    let until = end.checked_add(30.days())?.to_string();
+    assert_eq!(
+        banner(&app, a, &pen).await,
+        json!({ "kind": "readonly", "date": until })
+    );
+    app.travel(29.days());
+    assert_eq!(
+        banner(&app, a, &pen).await,
+        json!({ "kind": "readonly", "date": until })
+    );
+    assert_eq!(banner(&app, b, &pen_b).await, Value::Null);
+
+    Ok(())
+}
