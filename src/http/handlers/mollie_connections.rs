@@ -12,7 +12,7 @@ use laravel::url;
 
 use crate::config::mollie::Mollie;
 use crate::http::handlers::{integrations, mollie_authorizations};
-use crate::models::{MollieConnection, MollieConnectionError, MolliePolicy, User};
+use crate::models::{IntegrationPolicy, MollieConnection, MollieConnectionError, User};
 use crate::mollie::{self, MollieError};
 
 /// Sends the penningmeester to Mollie to grant OpenCash access; the answer comes back at
@@ -22,7 +22,7 @@ pub async fn store(
     config: Section<Mollie>,
     session: Session,
 ) -> laravel::Result<HttpResponse> {
-    user.authorize(MolliePolicy::connect, ()).await?;
+    user.authorize(IntegrationPolicy::connect, ()).await?;
     let app = config.app().ok_or(MollieConnectionError::NotConfigured)?;
     let state = laravel::str::random(32);
     let location = mollie::authorization_url(app, &url::route(mollie_authorizations::show, ())?, &state)?;

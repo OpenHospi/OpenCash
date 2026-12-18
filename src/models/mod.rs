@@ -64,7 +64,7 @@ pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,
 };
-pub use issuer::{Connection, Issuer, IssuerError, IssuerKind, IssuerPolicy};
+pub use issuer::{Connection, Issuer, IssuerError, IssuerKind};
 pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
@@ -72,7 +72,7 @@ pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use leaving::{
     DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
 };
-pub use mollie_connection::{MollieConnection, MollieConnectionError, MolliePolicy};
+pub use mollie_connection::{MollieConnection, MollieConnectionError};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
@@ -86,7 +86,7 @@ pub use signup::{
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
-pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
+pub use vereniging::{IntegrationPolicy, Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
 pub use xaf_import::{XafImport, XafImportAccount, XafImportAccountId, XafImportId};
 
 /// Defines the id of a model, so one id never passes for another.

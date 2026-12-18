@@ -12,7 +12,7 @@ use laravel::url;
 
 use crate::config::mollie::Mollie;
 use crate::http::handlers::integrations;
-use crate::models::{MollieConnection, MollieConnectionError, MolliePolicy, User};
+use crate::models::{IntegrationPolicy, MollieConnection, MollieConnectionError, User};
 use crate::mollie::{self, Access, MollieError};
 use crate::oidc;
 
@@ -38,7 +38,7 @@ pub async fn show(
     inertia: Inertia,
     request_id: RequestId,
 ) -> laravel::Result<Redirect> {
-    user.authorize(MolliePolicy::connect, ()).await?;
+    user.authorize(IntegrationPolicy::connect, ()).await?;
     let pending = session.pull::<String>(PENDING);
     // NOTE: RFC 6749 section 10.12: the `state` must match the one this session sent.
     let matches = match (&pending, &callback.state) {

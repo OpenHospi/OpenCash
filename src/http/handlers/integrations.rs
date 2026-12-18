@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::config::mollie::Mollie;
 use crate::http::handlers::home;
-use crate::models::{MollieConnection, MolliePolicy, RolePolicy, User};
+use crate::models::{IntegrationPolicy, MollieConnection, RolePolicy, User};
 
 /// Shows whether Mollie is connected, to which organisation and since when.
 pub async fn index(Authenticated(user): Authenticated<User>, config: Section<Mollie>) -> laravel::Result<Page> {
@@ -29,7 +29,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, config: Section<Mol
             shell => home::shell(&user).await?,
             mollie,
             mollieAvailable => config.app().is_some(),
-            canEdit => user.can(MolliePolicy::connect, ()).await?,
+            canEdit => user.can(IntegrationPolicy::connect, ()).await?,
         },
     ))
 }
