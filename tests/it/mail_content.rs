@@ -6,7 +6,7 @@
 
 use app::http::handlers::language::Locale;
 use app::models::dormancy::{DormancyMail, DormancyMailing};
-use app::models::retention::{RetentionMail, RetentionMailing};
+use app::models::retention::{KeptMail, RetentionMail, RetentionMailing};
 use app::models::{
     Boekjaar, DeclaratieMail, DeclaratieNotice, FailedSecondFactorMail, FailedSecondFactorNotice, HardwareKeyMail,
     HardwareKeyNotice, Invitation, InvitationMail, PasskeyChange, PasskeyChangedMail, PasskeyNotice, Person,
@@ -139,6 +139,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
     app.job(RetentionMailing {
         vereniging: a,
         boekjaar,
+        first: true,
     })
     .await
     .assert_succeeded();
@@ -197,6 +198,15 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         assert_carries("SignupCodeMail", email.html(), email.text(), &["482913"]);
         let email = mail::render(RecoveryCodeMail::new(locale, "482913")?)?;
         assert_carries("RecoveryCodeMail", email.html(), email.text(), &["482913"]);
+        let kept = vec!["2026-0003 (D12, D13)".to_owned()];
+        let email = mail::render(KeptMail::new(locale, VERENIGING, kept, date(2036, 8, 31))?)?;
+        assert!(email.subject().contains(VERENIGING), "{}", email.subject());
+        assert_carries(
+            "KeptMail",
+            email.html(),
+            email.text(),
+            &[VERENIGING, "2026-0003 (D12, D13)", "2036-09-01", "/settings/export"],
+        );
     }
 
     Ok(())

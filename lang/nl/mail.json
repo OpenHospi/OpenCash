@@ -106,8 +106,17 @@
     "boekjaar_retention": {
         "subject": "Een boekjaar van :vereniging wordt op :date uit OpenCash verwijderd",
         "title": "Een boekjaar wordt verwijderd",
-        "body": "Het boekjaar :from tot en met :to van :vereniging is 7 jaar na het einde bewaard en daarna een jaar als export. Op :date verwijdert OpenCash het, met de documenten en bankbestanden ervan.",
+        "body": "Het boekjaar :from tot en met :to van :vereniging is 7 jaar na het einde bewaard en daarna een jaar als export. Op :date verwijdert OpenCash het, met de documenten en bankbestanden ervan. Een document dat nog actueel is, blijft tot zijn eigen datum.",
         "export": "Download de export voor die datum als de vereniging het boekjaar langer wil bewaren.",
+        "button": "Naar de export",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat :vereniging zich met dit adres aanmeldde.",
+        "open": "Deze boekingen hebben een document en staan op debiteuren of crediteuren, en die rekening staat niet op nul. Hoort een ervan bij een vordering of schuld die nog open is? Zet dan bij het document Actueel tot, dan blijft het bewaard."
+    },
+    "kept_retention": {
+        "subject": "Documenten van :vereniging worden op :date uit OpenCash verwijderd",
+        "title": "Documenten worden verwijderd",
+        "body": "OpenCash bewaarde deze boekingen van :vereniging met hun documenten langer dan hun boekjaar, omdat een document nog actueel was. Hun bewaartermijn is voorbij: op :date verwijdert OpenCash ze.",
+        "export": "Download de export voor die datum als de vereniging de documenten langer wil bewaren.",
         "button": "Naar de export",
         "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat :vereniging zich met dit adres aanmeldde."
     },

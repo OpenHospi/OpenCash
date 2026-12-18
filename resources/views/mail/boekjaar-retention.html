@@ -10,5 +10,13 @@
 <h1>{{ m.title }}</h1>
 <p>{{ m.body|replace(":from", starts_on)|replace(":to", ends_on)|replace(":date", deleted_on)|replace(":vereniging", vereniging) }}</p>
 <p>{{ m.export }}</p>
+{%- if open %}
+<p>{{ m.open }}</p>
+<ul>
+{%- for entry in open %}
+    <li>{{ entry }}</li>
+{%- endfor %}
+</ul>
+{%- endif %}
 {{ mail.button(m.button, link) }}
 {% endblock %}
