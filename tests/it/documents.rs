@@ -718,6 +718,26 @@ async fn a_file_over_10_mb_is_refused(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn a_refused_file_takes_the_files_kept_before_it_out_of_the_storage(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(pdf(), "factuur.pdf"))
+        .attach("files[]", Attachment::from_data(locked_pdf(), "slot.pdf"))
+        .await
+        .assert_invalid_messages(&[("files", "documentLocked")]);
+    // The storage is cleared in the background once the rollback ends.
+    let until = Instant::now() + Duration::from_secs(5);
+    while disk.all_files("").try_next().await?.is_some() && Instant::now() < until {
+        laravel::task::sleep(Duration::from_millis(20)).await;
+    }
+    nothing_kept(a, &disk).await
+}
+
+#[laravel::test]
 async fn a_document_still_to_link_is_booked_with_the_entry_and_then_kept(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
     let (a, pen) = vereniging(&app, "A").await?;
@@ -852,9 +872,10 @@ async fn a_receipt_is_added_to_a_posted_entry_once(app: Application) -> laravel:
     app.post(format!("/boekingen/{}/documenten", other.id))
         .acting_as(&pen)
         .with_session(session(a))
+        .from(format!("/boekingen/{}", other.id).as_str())
         .form([("document", document.id.to_string())])
         .await
-        .assert_unprocessable();
+        .assert_invalid_messages(&[("document", "documentLinked")]);
     a.scope(async || {
         let kept = Document::query().first_or_fail().await?;
         assert_eq!(
