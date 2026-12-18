@@ -11,8 +11,9 @@ import { authenticator, screenshot, seedCast } from './session';
 test.use({ viewport: { width: 1440, height: 900 } });
 
 /** A synthetic Dutch IBAN with the non-existent bank code TEST and valid check digits. */
-function iban(number: number) {
-    const bban = `TEST${String(number).padStart(10, '0')}`;
+/** A synthetic Dutch IBAN at the bank `code`; an account number below ten fails the elfproef, so no real account has it. */
+function iban(number: number, code = 'TEST') {
+    const bban = `${code}${String(number).padStart(10, '0')}`;
     const digits = Array.from(`${bban}NL00`, (c) => parseInt(c, 36).toString()).join('');
     const remainder = Array.from(digits, Number).reduce((rest, digit) => (rest * 10 + digit) % 97, 0);
     return `NL${String(98 - remainder).padStart(2, '0')}${bban}`;
@@ -151,24 +152,28 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expect(pen.getByText('Geen declaraties in dit boekjaar.')).toBeVisible();
     await expectNoAxeViolations(pen);
 
-    // Paying it with a SEPA payment file, from a bank account of the vereniging.
+    // Paying it with a SEPA payment file, from an ABN AMRO account of the vereniging.
     await pen.goto('/settings/bankrekeningen');
     await pen.getByRole('button', { name: 'Rekening toevoegen' }).click();
     const register = pen.getByRole('dialog');
     await register.getByRole('combobox', { name: 'Grootboekrekening' }).fill('1100');
     await pen.getByRole('option', { name: /1100/ }).click();
-    await register.getByLabel('IBAN').fill(iban(1));
+    await register.getByLabel('IBAN').fill(iban(1, 'ABNA'));
     await register.getByRole('checkbox', { name: /op naam van de vereniging/ }).click();
     await register.getByRole('button', { name: 'Rekening toevoegen' }).click();
     await expect(register).toHaveCount(0);
-    const payout = pen.getByRole('switch', { name: 'Declaraties uitbetalen met een SEPA-betaalbestand' });
-    await payout.click();
-    await expect(payout).toBeChecked();
-    await expectNoAxeViolations(pen);
-    await screenshot(pen, testInfo, 'bankrekeningen-uitbetalen');
 
     await pen.getByRole('link', { name: 'Uitbetalen' }).click();
     await expect(pen.getByRole('heading', { level: 1, name: 'Uitbetalen' })).toBeVisible();
+    await expect(pen.getByRole('button', { name: 'SEPA-bestand', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await pen.getByRole('button', { name: 'Zelf betalen', exact: true }).click();
+    await expect(pen.getByRole('checkbox', { name: 'Boodschappen borrel kiezen' })).toHaveCount(0);
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'declaraties-zelf-betalen');
+    await pen.getByRole('button', { name: 'SEPA-bestand', exact: true }).click();
     await pen.getByRole('checkbox', { name: 'Boodschappen borrel kiezen' }).click();
     await expect(pen.getByText(/^1 gekozen, €\s34,95$/)).toBeVisible();
     await expectNoAxeViolations(pen);

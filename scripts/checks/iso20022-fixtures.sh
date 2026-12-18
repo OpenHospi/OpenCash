@@ -31,7 +31,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 fixtures="$root/crates/opencash-bank/tests/fixtures"
 # Each version with the vendored source that pins its XSD.
-versions=(camt.053.001.02 camt.053.001.08 pain.001.001.09)
+versions=(camt.053.001.02 camt.053.001.08 pain.001.001.03 pain.001.001.09)
 source_of() {
   case "$1" in
     camt.*) echo bank-formats ;;
@@ -99,9 +99,9 @@ done
 
 failures=0
 while IFS= read -r -d '' fixture; do
-  version="$(grep -oE 'camt\.053\.001\.0[28]|pain\.001\.001\.09' "$fixture" | head -n 1)"
+  version="$(grep -oE 'camt\.053\.001\.0[28]|pain\.001\.001\.0[39]' "$fixture" | head -n 1)"
   if [[ -z "$version" ]]; then
-    echo "iso20022-fixtures: $fixture names no camt.053.001.02, camt.053.001.08 or pain.001.001.09 namespace" >&2
+    echo "iso20022-fixtures: $fixture names no camt.053.001.02, camt.053.001.08, pain.001.001.03 or pain.001.001.09 namespace" >&2
     failures=$((failures + 1))
     continue
   fi

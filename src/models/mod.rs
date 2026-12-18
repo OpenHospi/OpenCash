@@ -35,7 +35,6 @@ mod role;
 mod second_factor;
 mod sign_in_domain;
 mod signup;
-mod special_categories;
 mod subkostenplaats;
 mod user;
 mod vereniging;
@@ -92,9 +91,7 @@ pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
-pub use payment_file::{
-    DeclaratiePayout, PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder,
-};
+pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
@@ -102,7 +99,6 @@ pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
     SignupVereniging, VerenigingKind, fast_lane, names_another_legal_form,
 };
-pub use special_categories::{Art9Ground, SpecialCategories, SpecialCategoriesPolicy};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
 pub use vereniging::{IntegrationPolicy, Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};

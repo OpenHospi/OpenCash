@@ -18,6 +18,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
@@ -36,6 +37,8 @@ interface Issuer {
     issuer: string;
     clientId: string;
     prefillIban: boolean;
+    /** Whether the last sign-in through the issuer gave a refresh token; null before the first. */
+    refreshTokens: boolean | null;
 }
 
 interface Domain {
@@ -109,6 +112,14 @@ function IssuerForm({ issuer, redirectUri, canEdit }: Omit<Props, 'domains'>) {
                 )}
             </div>
             {!canEdit && !issuer && <p className="text-sm text-muted-foreground">{l.none}</p>}
+            {issuer?.refreshTokens === false && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertDescription>
+                        {issuer.kind === 'congressus' ? l.noRefreshTokenCongressus : l.noRefreshToken}
+                    </AlertDescription>
+                </Alert>
+            )}
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
@@ -135,6 +146,9 @@ function IssuerForm({ issuer, redirectUri, canEdit }: Omit<Props, 'domains'>) {
                                 </Field>
                             ))}
                         </RadioGroup>
+                        {form.data.kind === 'congressus' && (
+                            <p className="text-sm text-muted-foreground">{l.congressusRefresh}</p>
+                        )}
                     </FieldSet>
                     <Field data-invalid={error('address') ? true : undefined}>
                         <div className="flex items-center gap-1">
@@ -203,25 +217,32 @@ function IssuerForm({ issuer, redirectUri, canEdit }: Omit<Props, 'domains'>) {
     );
 }
 
-// Congressus's `bank` scope gives the member's IBAN at sign-in, which fills the declaratie form.
+// Congressus's `bank` scope gives the member's IBAN at sign-in, which fills the declaratie form; the
+// vereniging allows the scope in its Congressus app first (kennisbank 2637210).
 function IbanPrefill({ on, canEdit }: { on: boolean; canEdit: boolean }) {
     const l = useMessages().inloggen;
     const id = useId();
 
     return (
-        <div className="flex items-center gap-3">
-            <Switch
-                checked={on}
-                disabled={!canEdit}
-                aria-labelledby={id}
-                onCheckedChange={(checked) =>
-                    router.put(`${SETTINGS}/iban-prefill`, { on: checked }, { preserveScroll: true })
-                }
-            />
-            <h3 id={id} className="font-medium">
-                {l.prefillIban}
-            </h3>
-            <Hint text={l.prefillIbanHint} />
+        <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-3">
+                <Switch
+                    checked={on}
+                    disabled={!canEdit}
+                    aria-labelledby={id}
+                    aria-describedby={`${id}-step`}
+                    onCheckedChange={(checked) =>
+                        router.put(`${SETTINGS}/iban-prefill`, { on: checked }, { preserveScroll: true })
+                    }
+                />
+                <h3 id={id} className="font-medium">
+                    {l.prefillIban}
+                </h3>
+                <Hint text={l.prefillIbanHint} />
+            </div>
+            <p id={`${id}-step`} className="text-sm text-muted-foreground">
+                {l.prefillIbanStep}
+            </p>
         </div>
     );
 }
