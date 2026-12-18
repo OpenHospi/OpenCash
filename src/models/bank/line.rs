@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::model::{model, update};
+use laravel::prelude::Enum;
 use laravel::time::civil::Date;
 use opencash_bank::{AccountNumber, BankTransaction};
 use opencash_money::Cents;
@@ -51,6 +52,21 @@ pub struct BankLine {
     /// The blind index of the counterparty's IBAN.
     pub counterparty_index: Option<Vec<u8>>,
     pub journal_entry_id: Option<JournalEntryId>,
+    /// The stored line this line may repeat, when its key version 1 matched more than one line of
+    /// its day.
+    pub possible_duplicate_of: Option<BankLineId>,
+    /// The penningmeester's decision on a possible duplicate.
+    pub duplicate: Option<Duplicate>,
+}
+
+/// What the penningmeester decided about a possible duplicate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Duplicate {
+    /// The line repeats the stored line; it leaves Te verwerken without an entry.
+    Confirmed,
+    /// The line is a line of its own; it waits in Te verwerken.
+    Kept,
 }
 
 /// What a bank line says beyond its date and amount, kept encrypted as one record.
@@ -162,7 +178,11 @@ impl BankLine {
     /// Returns the database's error.
     pub async fn waiting(vereniging: VerenigingId) -> laravel::Result<Vec<Self>> {
         Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.is_null())
+            .filter(
+                Self::vereniging_id.eq(vereniging)
+                    & Self::journal_entry_id.is_null()
+                    & Self::duplicate.is_distinct_from(Some(Duplicate::Confirmed)),
+            )
             .order_by(Self::booked_on)
             .order_by(Self::id)
             .get()
@@ -176,7 +196,11 @@ impl BankLine {
     /// Returns the database's error.
     pub async fn count_waiting(vereniging: VerenigingId) -> laravel::Result<u64> {
         Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.is_null())
+            .filter(
+                Self::vereniging_id.eq(vereniging)
+                    & Self::journal_entry_id.is_null()
+                    & Self::duplicate.is_distinct_from(Some(Duplicate::Confirmed)),
+            )
             .count()
             .await
     }
@@ -188,7 +212,12 @@ impl BankLine {
     /// Returns the database's error.
     pub async fn waiting_until(vereniging: VerenigingId, until: Date) -> laravel::Result<u64> {
         Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.is_null() & Self::booked_on.le(until))
+            .filter(
+                Self::vereniging_id.eq(vereniging)
+                    & Self::journal_entry_id.is_null()
+                    & Self::duplicate.is_distinct_from(Some(Duplicate::Confirmed))
+                    & Self::booked_on.le(until),
+            )
             .count()
             .await
     }
@@ -266,7 +295,7 @@ impl BankLine {
             .lock_for_update()
             .first_or_fail()
             .await?;
-        if line.journal_entry_id.is_some() {
+        if line.journal_entry_id.is_some() || line.duplicate == Some(Duplicate::Confirmed) {
             return Err(BankError::Processed.into());
         }
         let bank = BankAccount::query()
@@ -367,6 +396,42 @@ impl BankLine {
         AuditRecord::write(Some(actor.id), AuditAction::BankLineProcessed, id.into(), Some(source)).await?;
 
         Ok(posted)
+    }
+
+    /// Records the penningmeester's decision on a possible duplicate that waits in Te verwerken: a
+    /// confirmed duplicate leaves Te verwerken without an entry, a kept line waits to be booked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` for a line of another
+    /// vereniging or a line that is no possible duplicate, and [`BankError::Decided`] for a line
+    /// decided or booked before.
+    // NOTE: #564 (owner, 2026-12-18): people decide, OpenCash reminds; the penningmeester confirms a
+    // possible duplicate or keeps both lines.
+    pub async fn decide(actor: &User, source: &str, id: BankLineId, decision: Duplicate) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let mut line = Self::query()
+            .filter(
+                Self::vereniging_id.eq(actor.vereniging_id)
+                    & Self::id.eq(id)
+                    & Self::possible_duplicate_of.is_not_null(),
+            )
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        if line.duplicate.is_some() || line.journal_entry_id.is_some() {
+            return Err(BankError::Decided.into());
+        }
+        update!(line {
+            duplicate: Some(decision)
+        })
+        .await?;
+        let action = match decision {
+            Duplicate::Confirmed => AuditAction::BankLineDuplicateConfirmed,
+            Duplicate::Kept => AuditAction::BankLineDuplicateKept,
+        };
+
+        AuditRecord::write(Some(actor.id), action, id.into(), Some(source)).await
     }
 
     /// Returns the blind index of a line key under the vereniging's current key.

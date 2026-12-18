@@ -68,7 +68,7 @@ fn shell(variant: &Variant) -> Value {
         if penningmeester {
             boekingen.insert(
                 0,
-                json!({ "href": "/_fixtures/te-verwerken", "page": "teVerwerken", "count": 4 }),
+                json!({ "href": "/_fixtures/te-verwerken", "page": "teVerwerken", "count": 5 }),
             );
         }
         items.push(json!({ "href": "/_fixtures/boekingen", "page": "boekingen", "children": boekingen }));
@@ -296,7 +296,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             "figures": { "money": 1234567, "result": 1140310, "receivable": 45000, "budget": { "booked": 502590, "total": 870000, "percent": 57 } },
             "commissies": kostenplaatsen::commissies(),
             "todo": if variant.role == "bestuur" { json!([]) } else { json!([
-                { "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 4 },
+                { "href": "/_fixtures/te-verwerken", "kind": "bankLines", "count": 5 },
                 { "href": "/_fixtures/declaraties/beoordelen", "kind": "declaraties", "count": 3 },
                 { "href": "/_fixtures/documenten", "kind": "documenten", "count": 2 },
                 { "href": "/_fixtures/boekingen/concepten", "kind": "concepten", "count": 2 },

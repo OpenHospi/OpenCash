@@ -88,8 +88,8 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
 }
 
 /// Describes each waiting line for the screen: its bank account, date, counterparty, texts, amount,
-/// proposed booking, and the percent of each btw tariff on its date while the vereniging is
-/// btw-plichtig then.
+/// proposed booking, the percent of each btw tariff on its date while the vereniging is btw-plichtig
+/// then, and whether it waits for a decision as a possible duplicate.
 ///
 /// # Errors
 ///
@@ -148,6 +148,7 @@ pub async fn lines(
             "cents": line.cents,
             "proposal": proposal,
             "tarieven": tarieven,
+            "possibleDuplicate": line.possible_duplicate_of.is_some() && line.duplicate.is_none(),
         }));
     }
 

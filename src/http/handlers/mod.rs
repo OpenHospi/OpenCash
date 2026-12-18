@@ -11,6 +11,7 @@ pub mod accounts;
 pub mod admin;
 pub mod bank_accounts;
 pub mod bank_line_bookings;
+pub mod bank_line_duplicates;
 pub mod bank_statements;
 pub mod beginbalans;
 pub mod begrotingen;
