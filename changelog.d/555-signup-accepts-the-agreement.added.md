@@ -1,0 +1,1 @@
+- The bestuurslid who signs the vereniging up declares the authority to represent it and accepts the verwerkersovereenkomst and the gebruiksvoorwaarden in the signup. OpenCash records the version and a hash of each text, and mails both texts to that bestuurslid and the role address. The question appears once the texts are no longer a concept.

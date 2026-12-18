@@ -167,5 +167,18 @@
         },
         "button": "View signup",
         "why": "You get this e-mail because this address receives the signups for the OpenCash team."
+    },
+    "agreement_confirmed": {
+        "subject": "Processing agreement and terms of use accepted for :vereniging",
+        "title": "Processing agreement and terms of use accepted",
+        "body": ":name accepted the OpenCash processing agreement (version :agreement) and terms of use (version :terms) for :vereniging, as :function. Both Dutch texts, which are binding, are attached to this e-mail.",
+        "functions": {
+            "voorzitter": "chair",
+            "secretaris": "secretary",
+            "penningmeester": "treasurer",
+            "bestuurslid": "board member"
+        },
+        "keep": "Keep this e-mail and pass it on to a new board at the handover. If anything is wrong, tell us right away.",
+        "why": "You get this e-mail because you signed :vereniging up for OpenCash, or because :vereniging signed up with this address."
     }
 }

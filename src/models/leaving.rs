@@ -387,6 +387,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "ontvangers",
     "vrijwilligersregeling_jaren",
     "leave_recipients",
+    "agreement_acceptances",
     "leave_proposals",
     "payment_file_declaraties",
     "payment_files",
