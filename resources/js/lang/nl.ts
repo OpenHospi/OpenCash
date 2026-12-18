@@ -226,7 +226,7 @@ const nl = {
         other: 'Deze pagina kan niet worden getoond.',
     },
     validation: {
-        liftReason: 'Geef een reden voor het opheffen van de schorsing.',
+        adminReason: 'Geef een reden.',
         preservationOrder: 'Bevestig dat er geen bewaarbevel loopt.',
         boekjaarClosed: 'Deze datum valt niet in een open boekjaar.',
         date: 'Vul een geldige datum in.',
@@ -808,6 +808,7 @@ const nl = {
         deletionTitle: (name: string) => `Verwijderen van ${name} starten?`,
         deletionStarted: (date: string) => `Verwijderen gestart op ${date}.`,
         noPreservationOrder: 'Er loopt geen bevel om gegevens van deze vereniging te bewaren.',
+        reasonPrivacy: 'Zet geen persoonsgegevens in de reden.',
         changed: 'Opgeslagen.',
     },
     koppelingenExtra: {
