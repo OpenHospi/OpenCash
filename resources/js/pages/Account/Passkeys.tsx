@@ -29,6 +29,8 @@ import { type CreationOptions, createPasskey, getPasskey, type PasskeyAnswer, pa
 interface Props {
     passkeys: Passkey[];
     confirm: { publicKey: PublicKeyCredentialRequestOptionsJSON } | null;
+    /** For a user without a passkey who signs in through the issuer: whether they signed in there again. */
+    issuer: { reauthenticated: boolean } | null;
     add: CreationOptions;
     /** The name proposed from the platform the browser reports. */
     proposedName: string;
@@ -38,9 +40,10 @@ interface Props {
 
 /**
  * The user's own passkeys. Adding or removing one asks for a fresh sign-in with a passkey the user
- * holds first (ASVS 5.0 7.5.1); the server checks both answers in one request.
+ * holds first (ASVS 5.0 7.5.1); the server checks both answers in one request. A user without a
+ * passkey signs in again at the issuer before adding the first.
  */
-export default function Passkeys({ passkeys, confirm, add, proposedName, hardwareKeyDue }: Props) {
+export default function Passkeys({ passkeys, confirm, issuer, add, proposedName, hardwareKeyDue }: Props) {
     const t = useMessages();
     const m = t.myAccount;
     const page = usePage<{ errors: Record<string, string> }>();
@@ -49,16 +52,18 @@ export default function Passkeys({ passkeys, confirm, add, proposedName, hardwar
     const [cancelled, setCancelled] = useState(false);
     const [busy, setBusy] = useState(false);
     const href = '/account/passkeys';
-    const supported = passkeysSupported() && confirm !== null;
+    const supported = passkeysSupported() && (confirm !== null || issuer !== null);
     const message = !supported
         ? t.passkey.unsupported
         : cancelled
           ? m.cancelled
-          : page.flash.hardwareKey === true
-            ? validationMessage(t, 'hardwareKey')
-            : errors.credential || errors.name
-              ? validationMessage(t, errors.credential ?? errors.name)
-              : null;
+          : page.flash.issuer !== undefined
+            ? t.signIn.issuer.refused
+            : page.flash.hardwareKey === true
+              ? validationMessage(t, 'hardwareKey')
+              : errors.credential || errors.name
+                ? validationMessage(t, errors.credential ?? errors.name)
+                : null;
 
     /** Runs the ceremonies, then sends their answers; a cancelled prompt changes nothing. */
     async function change(ceremonies: () => Promise<PasskeyAnswer>, send: (payload: PasskeyAnswer) => void) {
@@ -72,18 +77,17 @@ export default function Passkeys({ passkeys, confirm, add, proposedName, hardwar
         }
     }
 
-    /** Signs in afresh first; a user without a passkey has nothing to sign in with. */
-    const confirmed = (ceremony: (confirmation: PasskeyAnswer) => Promise<PasskeyAnswer>) => async () => {
-        if (confirm === null) {
-            throw new Error('no passkey to sign in afresh with');
-        }
-
-        return ceremony(await getPasskey(confirm));
-    };
+    /** Signs in afresh first; a user without a passkey signed in again at the issuer instead. */
+    const confirmed = (ceremony: (confirmation: PasskeyAnswer | null) => Promise<PasskeyAnswer>) => async () =>
+        ceremony(confirm === null ? null : await getPasskey(confirm));
 
     const addPasskey = (name: string) =>
         change(
-            confirmed(async (confirmation) => ({ confirmation, credential: await createPasskey(add), name })),
+            confirmed(async (confirmation) => ({
+                ...(confirmation && { confirmation }),
+                credential: await createPasskey(add),
+                name,
+            })),
             (payload) => router.post(href, payload, { preserveScroll: true, onFinish: () => setBusy(false) }),
         );
 
@@ -98,7 +102,14 @@ export default function Passkeys({ passkeys, confirm, add, proposedName, hardwar
             title={t.settings.myAccount.title}
             sections={[{ href, label: t.settings.myAccount.sections.passkeys }]}
             current={href}
-            action={<AddDialog proposedName={proposedName} disabled={busy || !supported} onAdd={addPasskey} />}
+            action={
+                <AddDialog
+                    proposedName={proposedName}
+                    disabled={busy || !supported}
+                    issuer={issuer}
+                    onAdd={addPasskey}
+                />
+            }
         >
             <div aria-live="polite">
                 {hardwareKeyDue && (
@@ -148,20 +159,42 @@ export default function Passkeys({ passkeys, confirm, add, proposedName, hardwar
     );
 }
 
-/** Asks the name of a new passkey, proposed from the device, before the ceremonies start. */
+/**
+ * Asks the name of a new passkey, proposed from the device, before the ceremonies start. A user who
+ * must sign in again at the issuer goes there first, and the dialog opens again on the way back.
+ */
 function AddDialog({
     proposedName,
     disabled,
+    issuer,
     onAdd,
 }: {
     proposedName: string;
     disabled: boolean;
+    issuer: Props['issuer'];
     onAdd: (name: string) => void;
 }) {
     const t = useMessages();
     const m = t.myAccount;
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(issuer?.reauthenticated === true);
     const [name, setName] = useState(proposedName);
+
+    if (issuer && !issuer.reauthenticated) {
+        return (
+            <FormDialog
+                trigger={
+                    <Button disabled={disabled}>
+                        <PlusIcon data-icon="inline-start" />
+                        {m.addPasskey}
+                    </Button>
+                }
+                title={m.addPasskey}
+                line={m.issuerFirst}
+                submit={m.next}
+                onSubmit={() => router.post('/account/passkeys/issuer')}
+            />
+        );
+    }
 
     return (
         <FormDialog

@@ -314,9 +314,20 @@ const nl = {
         documentSlow: 'Deze PDF kost te veel tijd om te tonen. Sla hem opnieuw op als PDF.',
         documentLinked: 'Dit document is al gekoppeld.',
         counterpartyLength: 'Gebruik hoogstens 200 tekens.',
-        bankKind: 'Kies een camt.053-bestand (.xml).',
+        bankKind: 'Kies een camt.053-bestand (.xml) of een ZIP-bestand met camt.053-bestanden.',
         bankSize: 'Een afschrift is hoogstens 10 MB.',
         bankUnreadable: 'Dit is geen camt.053-afschrift dat OpenCash kan lezen.',
+        bankEntryUnreadable: (name: string) =>
+            `${name} in het ZIP-bestand is geen camt.053-afschrift dat OpenCash kan lezen.`,
+        bankZipDamaged: 'Dit ZIP-bestand is beschadigd of kan OpenCash niet uitpakken.',
+        bankZipEntries: 'Dit ZIP-bestand bevat te veel bestanden. Upload de afschriften in kleinere delen.',
+        bankZipSize: 'De bestanden in dit ZIP-bestand zijn samen te groot. Upload de afschriften in kleinere delen.',
+        bankZipEmpty: 'Dit ZIP-bestand bevat geen afschrift.',
+        bankZipEncrypted: (name: string) =>
+            `${name} in het ZIP-bestand is met een wachtwoord beveiligd. Exporteer de afschriften opnieuw zonder wachtwoord.`,
+        bankZipPath: (name: string) => `${name} in het ZIP-bestand is geen gewoon bestand in het ZIP-bestand.`,
+        bankZipNested: (name: string) => `${name} is een archief in het ZIP-bestand. Pak het eerst uit.`,
+        bankZipNotStatement: (name: string) => `${name} in het ZIP-bestand is geen camt.053-bestand (.xml).`,
         bankNotEuro: 'Het afschrift heeft een bedrag of rekening in een andere valuta dan de euro.',
         bankNoIban: 'Het afschrift noemt de rekening zonder IBAN. Exporteer het opnieuw met IBAN-opmaak.',
         bankUnknownAccount: (last: string) =>
@@ -1125,7 +1136,7 @@ const nl = {
     teVerwerken: {
         upload: 'Afschrift uploaden',
         uploadTitle: 'Afschrift uploaden',
-        uploadLine: 'Het camt.053-bestand van je bank.',
+        uploadLine: 'Het camt.053-bestand van je bank, los of in een ZIP-bestand.',
         bank: 'Saldo bank',
         ledger: 'Saldo grootboek',
         difference: 'Verschil',
@@ -1469,6 +1480,7 @@ const nl = {
         unused: 'Nog niet gebruikt',
         renamePasskey: 'Naam wijzigen',
         next: 'Verder',
+        issuerFirst: 'Log eerst opnieuw in via je vereniging.',
         removeTitle: 'Passkey verwijderen?',
         removeLine: 'Log eerst opnieuw in met een passkey. Daarna werkt deze passkey niet meer voor OpenCash.',
         cancelled: 'Afgebroken. Er is niets veranderd.',

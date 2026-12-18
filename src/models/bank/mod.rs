@@ -12,7 +12,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
-use opencash_bank::{Iban, MaskedIban, ReadError};
+use opencash_bank::{ArchiveError, Iban, MaskedIban, ReadError};
 
 use crate::encryption::{self, KeyError};
 use crate::models::{
@@ -33,6 +33,10 @@ super::id! {
     BankAccountId
 }
 
+/// The largest statement upload, a camt.053 file or a ZIP file of them: a year of daily statements
+/// of a few accounts is well under 1 MB packed.
+pub const MAX_UPLOAD_BYTES: u64 = 10 * 1024 * 1024;
+
 /// The field of the blind index on a bank account's IBAN.
 const IBAN_INDEX: &str = "bank_accounts.iban";
 
@@ -42,6 +46,12 @@ pub enum BankError {
     #[error("the file is no camt.053 statement OpenCash reads: {0}")]
     #[status(422)]
     Unreadable(#[from] ReadError),
+    #[error("the ZIP file is refused: {0}")]
+    #[status(422)]
+    Archive(#[from] ArchiveError),
+    #[error("the entry {0} of the ZIP file is no camt.053 statement OpenCash reads: {1}")]
+    #[status(422)]
+    UnreadableEntry(String, ReadError),
     #[error("a statement names its account without an IBAN")]
     #[status(422)]
     NoIban,
