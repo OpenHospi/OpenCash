@@ -26,6 +26,7 @@ async fn the_fixture_routes_exist_locally(app: Application) {
         .assert_successful()
         .assert_output_contains("_fixtures/home");
     app.get("/_fixtures/mail/code?lang=en").await.assert_ok();
+    app.get("/_fixtures/mail/aanmelding").await.assert_ok();
 }
 
 #[laravel::test]
@@ -76,6 +77,7 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "mail/uitnodiging",
         "mail/boekjaar-heropend",
         "mail/code?lang=en",
+        "mail/aanmelding",
     ] {
         app.get(format!("/_fixtures/{page}")).await.assert_not_found();
     }

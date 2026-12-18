@@ -5,7 +5,8 @@
 
     The framework's `laravel::mail.components` in the OpenCash light theme. Styles stay inline,
     because some mail clients ignore `<style>` blocks; the colours are the values of
-    assets/brand/tokens.css. `mail_text` is true in the render that becomes the plain-text part.
+    assets/brand/tokens.css, and the layout's dark theme restyles the components by class.
+    `mail_text` is true in the render that becomes the plain-text part.
 -#}
 
 {% macro button(label, url, color="primary", align="left") -%}
@@ -15,7 +16,7 @@
 {%- set secondary = color == "secondary" -%}
 <table class="action" align="{{ align }}" cellpadding="0" cellspacing="0" role="presentation" style="margin: 8px 0 24px;">
 <tr>
-<td class="button-cell" align="center" bgcolor="{{ '#f7f8fd' if secondary else '#1838f0' }}" style="border-radius: 8px; background-color: {{ '#f7f8fd' if secondary else '#1838f0' }};{% if secondary %} border: 1px solid #1838f0;{% endif %}">
+<td class="button-cell{% if secondary %} button-cell-secondary{% endif %}" align="center" bgcolor="{{ '#f7f8fd' if secondary else '#1838f0' }}" style="border-radius: 8px; background-color: {{ '#f7f8fd' if secondary else '#1838f0' }};{% if secondary %} border: 1px solid #1838f0;{% endif %}">
 <a href="{{ url }}" class="button button-{{ color }}" target="_blank" rel="noopener" style="display: inline-block; padding: 14px 24px; border-radius: 8px; color: {{ '#0a1033' if secondary else '#ffffff' }}; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 700; line-height: 1; text-decoration: none;">{{ label }}</a>
 </td>
 </tr>
@@ -49,7 +50,11 @@
 <td class="header" style="padding: 0 8px 24px;">
 <a href="{{ url }}" style="color: #0a1033; font-size: 22px; font-weight: 800; letter-spacing: -0.035em; text-decoration: none;">
 {%- if logo -%}
-<img src="{{ logo }}" alt="{{ name }}" height="32" style="display: block; height: 32px; width: auto; border: 0;">
+<img class="logo-light" src="{{ logo }}" alt="{{ name }}" height="32" style="display: block; height: 32px; width: auto; border: 0;">
+{%- if not mail_text -%}
+{#- The dark lockup sits beside MAIL_LOGO_URL's light one (scripts/brand/favicons.sh). -#}
+<img class="logo-dark" src="{{ logo|replace('.png', '-dark.png') }}" alt="{{ name }}" height="32" style="display: none; height: 32px; width: auto; border: 0; mso-hide: all;">
+{%- endif -%}
 {%- else -%}
 {{ name }}
 {%- endif -%}

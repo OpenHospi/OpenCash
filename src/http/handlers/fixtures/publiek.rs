@@ -13,7 +13,8 @@ use serde_json::json;
 
 use super::Variant;
 use crate::http::handlers::language::Locale;
-use crate::models::{InvitationMail, Reopened, ReopenedMail, SignupCodeMail};
+use crate::kvk::KvkCheck;
+use crate::models::{InvitationMail, Reopened, ReopenedMail, SignupCodeMail, TeamSignupMail, VerenigingKind};
 
 /// Picks the step of the signup (`?stap=2`), a vereniging without KvK number (`?kvk=geen`) and a
 /// refused code (`?code=fout`, `verlopen` or `geblokkeerd`).
@@ -82,7 +83,7 @@ pub struct MailQuery {
 }
 
 /// Renders an e-mail as the HTML a mail client receives, with synthetic data: `uitnodiging`,
-/// `boekjaar-heropend` or the signup `code` (#172).
+/// `boekjaar-heropend`, the signup `code` (#172) or the team's notice of an `aanmelding` (#722).
 pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) -> laravel::Result<Email> {
     let (locale, vereniging) = (query.lang, "Studievereniging Voorbeeld");
     match name.as_str() {
@@ -111,6 +112,14 @@ pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) 
                 .at(10, 12, 0, 0)
                 .in_tz("Europe/Amsterdam")?
                 .timestamp(),
+        )?),
+        "aanmelding" => mail::render(TeamSignupMail::new(
+            locale,
+            vereniging,
+            "Utrecht",
+            Some(VerenigingKind::Studievereniging),
+            KvkCheck::Passed,
+            url::to("/admin/verenigingen/3"),
         )?),
         _ => Err(laravel::abort(404)),
     }

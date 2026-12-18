@@ -141,5 +141,31 @@
         "body": "Nobody with a role at :vereniging has signed in to OpenCash since :since. So the books have been read-only since :dormant_on and the Mollie connection has stopped. One sign-in by someone with a role makes them active again; connect Mollie again after that.",
         "retention": "The retention periods run on; OpenCash deletes nothing early.",
         "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "team_signup": {
+        "subject": "New signup: :vereniging",
+        "title": "New signup",
+        "body": ":vereniging signed up and waits for the review.",
+        "city": "City",
+        "kind": "Kind",
+        "kvk_check": "KvK check",
+        "kinds": {
+            "studievereniging": "Study association",
+            "studentenvereniging": "Student association",
+            "sportvereniging": "Sports club",
+            "overig": "Other association"
+        },
+        "kvk_checks": {
+            "passed": "Legal entity, active",
+            "not_found": "Not found",
+            "inactive": "No longer active",
+            "other_type": "Not a legal entity",
+            "unexpected": "Unexpected answer",
+            "unavailable": "Source unreachable",
+            "in_use": "Already in use (claim)",
+            "none": "No KvK number"
+        },
+        "button": "View signup",
+        "why": "You get this e-mail because this address receives the signups for the OpenCash team."
     }
 }
