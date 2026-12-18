@@ -27,9 +27,13 @@ export default defineConfig({
     testDir: 'tests/e2e',
     globalSetup: './tests/e2e/global-setup.ts',
     forbidOnly: Boolean(process.env.CI),
+    // On CI a failed journey runs once more with a trace, which the e2e job uploads; a journey that
+    // passes only on the retry still fails the run.
+    retries: process.env.CI ? 1 : 0,
+    failOnFlakyTests: Boolean(process.env.CI),
     reporter: process.env.CI ? 'github' : 'list',
     // WebAuthn binds a passkey to a host name, never an IP address (WebAuthn Level 3, 5.1.3).
-    use: { baseURL: `http://localhost:${port}` },
+    use: { baseURL: `http://localhost:${port}`, trace: 'on-first-retry' },
     projects: [
         { name: 'light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
         { name: 'dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },
