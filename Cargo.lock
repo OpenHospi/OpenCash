@@ -3792,6 +3792,7 @@ dependencies = [
  "mimalloc",
  "opencash-bank",
  "opencash-money",
+ "opencash-xaf",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
