@@ -8,7 +8,9 @@ use app::models::{
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laravel::db;
+use laravel::http::client;
 
+use crate::database::{unique_id, with_own_database};
 use crate::verenigingen::{accepted, give_role};
 use laravel::mail;
 use laravel::model::{create, update};
@@ -103,20 +105,46 @@ async fn twelve_months_end_the_day_before_the_same_day_a_year_later(app: Applica
 }
 
 // NOTE: ODB OB aangifte rules 1029331 and 1029337: a btw tijdvak runs from the 1st to the last
-// day of a month, so a boekjaar ends with a month and the next one starts on the 1st (#276).
+// day of a month, so setup refuses a first boekjaar that does not end with a month or a next one
+// that would not start on the 1st (#276). Each refusal comes after the key was made, so the person
+// who ran it deletes that key with a one-off token, and no key stays behind.
+#[laravel::test]
+async fn setup_refuses_a_boekjaar_out_of_month_and_leaves_no_key(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "setup_refuses_a_boekjaar_out_of_month", 1, &[], async |own| {
+        let start = unique_id();
+        db::query!("SELECT setval('verenigingen_id_seq', {start})")
+            .statement()
+            .await?;
+        let bao = own.config().section::<app::config::services::OpenBao>().clone();
+        for (failed, args) in (start + 1..).zip([
+            vec!["2027-02-28"],
+            vec!["2026-11-14"],
+            vec!["2026-11-01", "--first-ends-on", "2027-08-15"],
+            vec!["2026-11-14", "--first-ends-on", "2027-08-15"],
+        ]) {
+            let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test"];
+            command.extend_from_slice(&args);
+            own.command_args(command)
+                .expects_password(
+                    format!("The one-off OpenBao token that may delete the key `vereniging-{failed}`"),
+                    &bao.token,
+                )
+                .await
+                .assert_failed();
+            let key = client::get(format!("{}/v1/transit/keys/vereniging-{failed}", bao.address))
+                .token(&bao.token)
+                .await?;
+            assert_eq!(key.status().as_u16(), 404, "{args:?} leaves no key behind");
+        }
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: ODB OB aangifte rules 1029331 and 1029337 (#276), as above.
 #[laravel::test]
 async fn a_later_boekjaar_starts_on_the_first_of_a_month(app: Application) -> laravel::Result<()> {
-    for args in [
-        vec!["2027-02-28"],
-        vec!["2026-11-14"],
-        vec!["2026-11-01", "--first-ends-on", "2027-08-15"],
-        vec!["2026-11-14", "--first-ends-on", "2027-08-15"],
-    ] {
-        let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test"];
-        command.extend_from_slice(&args);
-        app.command_args(command).await.assert_failed();
-    }
-
     let (a, pen) = vereniging(&app, &["2026-09-01"]).await?;
     let short = a
         .scope(async || {

@@ -53,7 +53,8 @@ a wish, so a new rule comes with its check.
   The audit log is append-only and its records are hash-chained, so a
   removed or altered record is detectable. (Tier 2 and 3.)
 - **Retention follows OpenCash's schedule.** The bewaarplicht (BW 2:10
-  lid 3, AWR art. 52 lid 4, Wet OB 1968 art. 34a) rests on the vereniging;
+  lid 3, AWR art. 52 lid 4; for onroerende zaken of a btw-ondernemer Wet
+  OB 1968 art. 34a) rests on the vereniging;
   OpenCash keeps each boekjaar and each document until its retention date
   (`docs/ARCHITECTURE.md` 4.11), so an active vereniging meets the duty in
   OpenCash. A user can never delete posted bookkeeping or its source

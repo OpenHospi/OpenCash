@@ -8,8 +8,8 @@ metadata:
 <!-- SPDX-FileCopyrightText: OpenHospi -->
 <!-- SPDX-License-Identifier: MIT -->
 
-The bewaarplicht (BW 2:10 lid 3, AWR art. 52 lid 4, Wet OB 1968 art. 34a)
-rests on the vereniging; OpenCash as processor deletes or returns at the
+The bewaarplicht (BW 2:10 lid 3, AWR art. 52 lid 4; for onroerende zaken
+of a btw-ondernemer Wet OB 1968 art. 34a) rests on the vereniging; OpenCash as processor deletes or returns at the
 end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
 
 - An active vereniging: each boekjaar is kept 7 years after its end, then 1
