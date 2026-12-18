@@ -522,6 +522,31 @@ async fn a_zip_file_of_statements_reads_each_and_is_kept_whole(app: Application)
     Ok(())
 }
 
+// NOTE: ASN Bank's camt.053 web download is a ZIP file ("Pak het zip-bestand uit", asnbank.nl,
+// read 2026-12-15); its statement reads as the ASN description states it (#38).
+#[laravel::test]
+async fn the_asn_web_download_zip_reads(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let asn = include_bytes!("../../crates/opencash-bank/tests/fixtures/profiles/volksbank/asn-daily.xml");
+    let (a, pen) = vereniging(&app, "A").await?;
+    let bank = number(a, "1100").await?;
+    app.post("/settings/bankrekeningen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({ "account": bank, "iban": "NL16ASNB0000000001", "own": true }))
+        .await
+        .assert_redirect();
+    upload_as(&app, a, &pen, zipped(&[("camt053.xml", asn)]), "camt053.zip")
+        .await
+        .assert_redirect();
+    assert_eq!(
+        lines(a).await?.iter().map(|line| line.cents).collect::<Vec<_>>(),
+        [12_500, -4_050, -3_800]
+    );
+
+    Ok(())
+}
+
 // NOTE: OWASP ASVS 5.0 5.2.2, 5.2.3, 5.2.5 and 5.3.3: an archive is refused whole, naming the entry
 // at fault, and nothing of it is stored or kept.
 #[laravel::test]
