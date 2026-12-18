@@ -84,23 +84,14 @@ pub struct MailQuery {
 /// Renders an e-mail as the HTML a mail client receives, with synthetic data: `uitnodiging`,
 /// `boekjaar-heropend` or the signup `code` (#172).
 pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) -> laravel::Result<Email> {
-    let (locale, vereniging) = (query.lang, "Studievereniging Voorbeeld");
+    let locale = query.lang;
     match name.as_str() {
         "uitnodiging" => mail::render(InvitationMail::new(
             locale,
-            "Noor",
-            vereniging,
             url::to("/v/svvoorbeeld/invitations/1?signature=voorbeeld"),
             url::to("/v/svvoorbeeld"),
         )?),
-        "boekjaar-heropend" => mail::render(ReopenedMail::new(
-            locale,
-            vereniging,
-            date(2025, 9, 1),
-            date(2026, 8, 31),
-            "Sam de Penningmeester",
-            "Late bon van de feestcommissie".to_owned(),
-        )?),
+        "boekjaar-heropend" => mail::render(ReopenedMail::new(locale, url::to("/settings/boekjaren"))?),
         "code" => mail::render(SignupCodeMail::new(
             locale,
             "482913",

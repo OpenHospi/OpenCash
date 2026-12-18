@@ -7,13 +7,13 @@
 use laravel::mail::{self, Mailable};
 use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
+use laravel::url;
 use serde_json::Value;
 use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, RequestChallengeResponse, Webauthn};
 
+use crate::http::handlers::account_passkeys;
 use crate::http::handlers::language::Locale;
-use crate::models::{
-    AuditAction, AuditRecord, Passkey, PasskeyError, Role, User, UserId, Vereniging, VerenigingId, device_bound,
-};
+use crate::models::{AuditAction, AuditRecord, Passkey, PasskeyError, Role, User, UserId, VerenigingId, device_bound};
 
 /// The step that asks a role holder's passkey after a sign-in through the issuer.
 pub struct SecondFactor;
@@ -127,29 +127,29 @@ pub struct FailedSecondFactorMail {
     t: Value,
     why: String,
     locale: Locale,
-    vereniging: String,
     time: String,
+    link: String,
 }
 
 impl FailedSecondFactorMail {
-    /// Writes the notice of a failed second factor at `vereniging` at `at`, in `locale`, with the
-    /// time in the Netherlands and no place.
+    /// Writes the notice of a failed second factor at `at`, with `link` to the own passkeys, in
+    /// `locale`, with the time in the Netherlands and no place.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read, or the time zone database
     /// lacks Europe/Amsterdam.
-    pub fn new(locale: Locale, vereniging: &str, at: Timestamp) -> laravel::Result<Self> {
+    pub fn new(locale: Locale, at: Timestamp, link: String) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "second_factor_failed")?;
-        let why = crate::mail::why(&t, "second_factor_failed")?.replace(":vereniging", vereniging);
+        let why = crate::mail::why(&t, "second_factor_failed")?;
 
         Ok(Self {
-            subject: subject.replace(":vereniging", vereniging),
+            subject,
             t,
             why,
             locale,
-            vereniging: vereniging.to_owned(),
             time: at.in_tz("Europe/Amsterdam")?.strftime("%Y-%m-%d %H:%M").to_string(),
+            link,
         })
     }
 }
@@ -178,8 +178,8 @@ impl FailedSecondFactorNotice {
                     .filter(User::id.eq(self.user))
                     .first_or_fail()
                     .await?;
-                let name = Vereniging::find_or_fail(vereniging).await?.name;
-                let notice = FailedSecondFactorMail::new(user.language().await?, &name, self.at)?;
+                let link = url::route(account_passkeys::index, ())?;
+                let notice = FailedSecondFactorMail::new(user.language().await?, self.at, link)?;
 
                 Ok((user.person().await?, notice))
             })

@@ -3,9 +3,11 @@
     SPDX-License-Identifier: MIT
 
     The base of every OpenCash e-mail. A mail fills `content` and may fill `subcopy`; its data
-    holds `t`, the strings of lang/<locale>/mail.json, and `why`, why the recipient gets it.
+    holds `t`, the strings of lang/<locale>/mail.json, and `why`, why the recipient gets it. A mail
+    with a `link` gets the link as text under its button.
 -#}
 {% extends "laravel::mail.message" %}
 {% import "laravel::mail.components" as mail %}
 
 {% block footer %}{% call mail.footer() %}{{ why }} {{ t.questions }} <a href="mailto:support@opencash.nl">support@opencash.nl</a>{% endcall %}{% endblock %}
+{% block subcopy %}{% if link is defined and not mail_text %}{% call mail.subcopy() %}{{ t.fallback }}<br><a href="{{ link }}">{{ link }}</a>{% endcall %}{% endif %}{% endblock %}

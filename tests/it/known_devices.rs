@@ -116,7 +116,11 @@ async fn a_sign_in_from_another_browser_mails_the_user_the_time_only(app: Applic
     mail.assert_sent_times::<UnknownDeviceMail>(1);
     mail.assert_sent_where::<UnknownDeviceMail>(|sent| {
         let text = sent.text().unwrap_or_default();
-        sent.has_to("pen@example.test") && text.contains(&time) && text.contains("Synthetica")
+        // NOTE: #608: the notice does not name the vereniging.
+        sent.has_to("pen@example.test")
+            && text.contains(&time)
+            && !text.contains("Synthetica")
+            && text.contains("/account/passkeys")
     });
 
     // The new browser is known from now on.

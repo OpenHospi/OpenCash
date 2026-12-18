@@ -556,7 +556,7 @@ async fn the_confirmation_keeps_its_addresses_only_until_it_is_sent(app: Applica
             email: "weg@example.test".to_owned(),
         };
         mail::to(&person)
-            .queue(DeletionConfirmedMail::new(Locale::Nl, "Weg")?)
+            .queue(DeletionConfirmedMail::new(Locale::Nl)?)
             .delay(35.days())
             .await?;
         let payloads = db::query!("SELECT payload FROM jobs").select_as::<String>().await?;
