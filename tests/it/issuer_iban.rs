@@ -197,7 +197,12 @@ async fn the_switch_takes_only_a_boolean(app: Application) -> laravel::Result<()
     connect(&app, a, &pen).await;
 
     // The framework reads "yes", "on" and "1" as true (laravel-rust 0.4 requests.md); anything else is refused.
-    for body in [json!({}), json!({ "on": "maybe" }), json!({ "on": [true] }), json!({ "on": null })] {
+    for body in [
+        json!({}),
+        json!({ "on": "maybe" }),
+        json!({ "on": [true] }),
+        json!({ "on": null }),
+    ] {
         as_user(app.put(SWITCH).json(&body), a, &pen)
             .await
             .assert_invalid(&["on"]);
