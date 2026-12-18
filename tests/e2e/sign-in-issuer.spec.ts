@@ -195,3 +195,38 @@ test('the penningmeester switches the IBAN prefill and a member finds the IBAN i
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'declaratie-iban-uit-congressus');
 });
+
+test('the issuer settings name the refresh token step and warn when the issuer gave none', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    const { link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+
+    await page.goto('/settings/sign-in');
+    await expect(page.getByText('Zet in je Congressus-app Refresh token toestaan aan.')).toBeVisible();
+    await page.getByText('Andere OpenID Connect-uitgever').click();
+    await expect(page.getByText('Zet in je Congressus-app Refresh token toestaan aan.')).toHaveCount(0);
+
+    // The journeys have no issuer to sign in at, so the page is served as after a sign-in without one.
+    await withProps(page, '/settings/sign-in', {
+        issuer: {
+            kind: 'congressus',
+            issuer: 'https://leden.example.test',
+            clientId: 'opencash-app',
+            prefillIban: false,
+            refreshTokens: false,
+        },
+    });
+    await page.goto('/settings/sign-in');
+    await expect(
+        page.getByText('Congressus gaf bij de laatste inlog geen refresh token.', { exact: false }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'inloggen-geen-refresh-token');
+});

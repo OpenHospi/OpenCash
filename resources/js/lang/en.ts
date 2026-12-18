@@ -1641,6 +1641,11 @@ const en: Messages = {
         unverified: 'Not verified',
         addDomain: 'Add domain',
         issuerHeading: 'Issuer',
+        congressusRefresh: 'In your Congressus app, switch on Refresh token toestaan.',
+        noRefreshToken:
+            'Your issuer gave no refresh token at the last sign-in. A member you remove there stays signed in until the session ends.',
+        noRefreshTokenCongressus:
+            'Congressus gave no refresh token at the last sign-in. Switch on Refresh token toestaan in your Congressus app, or a member you remove there stays signed in until the session ends.',
         kind: 'Kind',
         kinds: { congressus: 'Congressus', generic: 'Another OpenID Connect issuer' },
         address: 'Website or issuer URL',

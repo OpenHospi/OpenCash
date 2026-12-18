@@ -18,6 +18,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
@@ -36,6 +37,8 @@ interface Issuer {
     issuer: string;
     clientId: string;
     prefillIban: boolean;
+    /** Whether the last sign-in through the issuer gave a refresh token; null before the first. */
+    refreshTokens: boolean | null;
 }
 
 interface Domain {
@@ -109,6 +112,14 @@ function IssuerForm({ issuer, redirectUri, canEdit }: Omit<Props, 'domains'>) {
                 )}
             </div>
             {!canEdit && !issuer && <p className="text-sm text-muted-foreground">{l.none}</p>}
+            {issuer?.refreshTokens === false && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertDescription>
+                        {issuer.kind === 'congressus' ? l.noRefreshTokenCongressus : l.noRefreshToken}
+                    </AlertDescription>
+                </Alert>
+            )}
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
@@ -135,6 +146,9 @@ function IssuerForm({ issuer, redirectUri, canEdit }: Omit<Props, 'domains'>) {
                                 </Field>
                             ))}
                         </RadioGroup>
+                        {form.data.kind === 'congressus' && (
+                            <p className="text-sm text-muted-foreground">{l.congressusRefresh}</p>
+                        )}
                     </FieldSet>
                     <Field data-invalid={error('address') ? true : undefined}>
                         <div className="flex items-center gap-1">
