@@ -286,7 +286,7 @@ Besloten: **Tenant (vereniging) → Kostenplaatsen**.
   - De VIES-controle geeft een waarschuwing, maar blokkeert niet.
 - **Besloten (eigenaar, 2026-12-15):**
   - Het omzetbelastingnummer (met de elfproef) en het btw-id (met de VIES-waarschuwing) zijn optioneel en staan in de instellingen.
-  - **Zo gebouwd (#554, eigenaar 2026-12-18).** Zodra de vereniging btw-plichtig is of was, vult de penningmeester onder Btw en vpb het btw-id in. OpenCash controleert alleen de vorm: NL, 9 cijfers, B en 2 cijfers (Belastingdienst, btw-id); geen bron geeft een controlegetal. Het btw-id staat versleuteld (4.1), boven het btw-overzicht en zijn export, en in `taxRegIdent` van de XAF (4.11).
+  - **Zo gebouwd (#554, eigenaar 2026-12-18).** Zodra de vereniging ondernemer voor de btw is of was, btw-plichtig of in de KOR (Wet OB 1968 art. 25a lid 1; eigenaar 2026-12-18), vult de penningmeester onder Btw en vpb het btw-id in. OpenCash controleert alleen de vorm: NL, 9 cijfers, B en 2 cijfers (Belastingdienst, btw-id); geen bron geeft een controlegetal. Het btw-id staat versleuteld (4.1), boven het btw-overzicht en zijn export, en in `taxRegIdent` van de XAF (4.11).
   - Elke inkoopregel en elke declaratieregel krijgt een bestemming: belast, vrijgesteld of gemengd, standaard belast (#81). Hoe de aftrek bij gemengd gebruik werkt, staat onder "Aftrek bij gemengd gebruik" hieronder (#82).
   - Een btw-correctie tot € 1.000 gaat mee in de volgende aangifte; daarboven maakt OpenCash het overzicht voor een suppletie binnen 8 weken (#79).
   - Een vereniging zonder btw-plicht krijgt een waarschuwing bij sponsoring met tegenprestatie, baromzet of kaartverkoop boven de drempels.
