@@ -180,5 +180,10 @@
         },
         "keep": "Bewaar deze e-mail en geef hem door bij de overdracht aan een nieuw bestuur. Klopt er iets niet, laat het ons dan meteen weten.",
         "why": "Je krijgt deze e-mail omdat je :vereniging bij OpenCash aanmeldde, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "notice": {
+        "subject": "Bericht van OpenCash",
+        "intro": "De stichting achter OpenCash stuurt dit bericht aan het bestuur van :vereniging.",
+        "why": "Je krijgt dit bericht omdat je een bestuursrol hebt bij :vereniging in OpenCash, of omdat dit het algemene adres van :vereniging is."
     }
 }

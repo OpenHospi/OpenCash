@@ -52,6 +52,9 @@ pub struct MollieConnection {
     /// The entry that brought the Mollie-saldo account to Mollie's balance at the start.
     #[default]
     pub opening_entry_id: Option<JournalEntryId>,
+    /// When Mollie's balance at the start agreed with the books, so no opening entry is due.
+    #[default]
+    pub opening_agreed_at: Option<Timestamp>,
 }
 
 /// Why connecting or disconnecting Mollie did not happen.
@@ -434,7 +437,12 @@ impl MollieConnection {
     /// Returns the errors of [`Self::access`], a [`MollieConnectionError::Mollie`] when the
     /// report cannot be read, and the database's error.
     pub async fn opening(&mut self) -> laravel::Result<Option<MollieOpening>> {
-        let (Some(on), Some(account), None) = (self.pull_from, self.account_id, self.opening_entry_id) else {
+        let (Some(on), Some(account), None, None) = (
+            self.pull_from,
+            self.account_id,
+            self.opening_entry_id,
+            self.opening_agreed_at,
+        ) else {
             return Ok(None);
         };
         let open = Boekjaar::query()
@@ -477,6 +485,23 @@ impl MollieConnection {
     /// errors of [`Self::opening`] and of [`JournalEntry::post`].
     // NOTE: decision of 2026-12-18 on #61: OpenCash proposes the balance of the day before from
     // the balance report; only the difference with the ledger is booked, so nothing counts twice.
+    /// Records that Mollie's balance at the start agreed with the books, so the opening is
+    /// settled and Mollie is no longer asked for it, with an audit record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may connect Mollie, and the database's error.
+    pub async fn settle_opening(&mut self, actor: &User, source: &str) -> laravel::Result<()> {
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
+        let id = self.id;
+        update!(self {
+            opening_agreed_at: Some(laravel::now().timestamp())
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::MollieOpeningAgreed, id, Some(source)).await
+    }
+
     pub async fn post_opening(
         actor: &User,
         form: MollieOpeningAccount,
@@ -494,6 +519,9 @@ impl MollieConnection {
         let mollie_account = connection.account_id.or_abort(404)?;
         if connection.opening_entry_id.is_some() {
             invalid!(account => "mollieOpeningPosted");
+        }
+        if connection.opening_agreed_at.is_some() {
+            invalid!(account => "mollieOpeningNone");
         }
         let counter = Account::bookable(vereniging, today()?)
             .await?

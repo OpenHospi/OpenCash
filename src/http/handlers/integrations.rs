@@ -6,6 +6,7 @@
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::config::Section;
+use laravel::http::RequestId;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
@@ -23,6 +24,7 @@ use crate::models::{
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     config: Section<Mollie>,
+    request_id: RequestId,
     request: Request,
 ) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
@@ -56,7 +58,7 @@ pub async fn index(
                 })
             };
             if can_edit {
-                setup = start_setup(&mut connection, &accounts, english).await?;
+                setup = start_setup(&user, &request_id.to_string(), &mut connection, &accounts, english).await?;
             }
             Some(json!({
                 "organization": connection.organization_name().await?,
@@ -84,8 +86,10 @@ pub async fn index(
 }
 
 /// The choices of the penningmeester: the proposed start and the Mollie-saldo accounts until the
-/// start is chosen, then the opening entry until it is posted.
+/// start is chosen, then the opening entry until it is posted, or settled once the balances agree.
 async fn start_setup(
+    user: &User,
+    source: &str,
     connection: &mut MollieConnection,
     accounts: &[Bookable],
     english: bool,
@@ -110,6 +114,11 @@ async fn start_setup(
         Err(error) => return Err(error),
     };
     let difference = opening.difference()?;
+    // NOTE: Mollie OpenAPI, `get-balance-report`: the balance at the start does not change, so an
+    // opening that agrees is settled once and Mollie is not asked again.
+    if difference == 0 {
+        connection.settle_opening(user, source).await?;
+    }
 
     Ok(json!({
         "opening": {

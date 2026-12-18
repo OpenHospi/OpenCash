@@ -14,7 +14,9 @@ use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
-use crate::models::{CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, dormancy, retention};
+use crate::models::{
+    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, dormancy, notice, retention,
+};
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
 // days, and a refused one fails `schedule:run`, whose unit mails the team.
@@ -37,6 +39,13 @@ fn schedule(schedule: &mut Schedule) {
         .name("mollie-pull")
         .every_fifteen_minutes()
         .without_overlapping_for(30.minutes());
+    // NOTE: verwerkersovereenkomst artikel 12: a breach notice reaches the bestuur within 24 hours;
+    // a minute keeps the notice of the stichting's bestuur close to when it was written.
+    schedule
+        .call(notice::send_due)
+        .name("admin-notices")
+        .every_minute()
+        .without_overlapping_for(10.minutes());
     // NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"): the notices and the dormancy follow the days.
     schedule
         .call(dormancy::run)

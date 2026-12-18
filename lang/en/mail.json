@@ -180,5 +180,10 @@
         },
         "keep": "Keep this e-mail and pass it on to a new board at the handover. If anything is wrong, tell us right away.",
         "why": "You get this e-mail because you signed :vereniging up for OpenCash, or because :vereniging signed up with this address."
+    },
+    "notice": {
+        "subject": "Notice from OpenCash",
+        "intro": "The foundation behind OpenCash sends this notice to the board of :vereniging.",
+        "why": "You get this notice because you hold a board role at :vereniging in OpenCash, or because this is the general address of :vereniging."
     }
 }
