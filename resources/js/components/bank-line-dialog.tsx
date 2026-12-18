@@ -37,6 +37,8 @@ export interface BankLine {
         /** The approved declaratie the line repays, which booking it closes. */
         declaratie?: number;
     } | null;
+    /** The due recurring booking the line pays: same bank account, amount and IBAN, within a week of its date. */
+    recurring: { id: number; description: string | null; due: string } | null;
     /** The percent of each btw tariff on the line's date, or null while the vereniging is not btw-plichtig then. */
     tarieven: { hoog: number | null; laag: number | null } | null;
     /** Whether the line waits for the decision whether it repeats a line read before. */
@@ -160,6 +162,7 @@ function Form({
             onSubmit={() => {
                 form.transform((data) => ({
                     ...data,
+                    account: data.account || null,
                     kostenplaats: data.kostenplaats || null,
                     subkostenplaats: data.subkostenplaats || null,
                     document: document ?? null,

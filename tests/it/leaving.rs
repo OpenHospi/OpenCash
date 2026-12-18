@@ -648,6 +648,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         // A read-in XAF before its confirmation, which books nothing; the database keeps a confirmed one.
         "/beginbalans/xaf",
         "/boekingen/concepten/{concept}",
+        // Stopping a recurring booking, which keeps every entry it was booked as.
+        "/boekingen/terugkerend/{recurring}",
         // The Mollie connection, whose tokens are no bookkeeping.
         "/integrations/mollie",
         "/kostenplaatsen/{kostenplaats}",

@@ -1,8 +1,16 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, Link, router, useForm } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, Undo2Icon, UploadIcon } from 'lucide-react';
+import { Form, Link, router, useForm, usePage } from '@inertiajs/react';
+import {
+    CircleAlertIcon,
+    CircleCheckIcon,
+    InfoIcon,
+    RepeatIcon,
+    TriangleAlertIcon,
+    Undo2Icon,
+    UploadIcon,
+} from 'lucide-react';
 import { type DragEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
@@ -80,6 +88,10 @@ interface Props {
     correction: { id: number; number: string; form: Draft } | null;
     /** The document still to link that the booking is made from, shown beside the form. */
     document: DocumentFile | null;
+    /** The recurring booking whose due booking the form books, dated on its due date. */
+    recurring: { id: number; form: Draft } | null;
+    /** The form of an entry to copy, as a memoriaal dated today. */
+    copy: Draft | null;
 }
 
 const BOEKINGEN = '/boekingen';
@@ -92,12 +104,13 @@ const field = (id: number | null | undefined) => (id === null || id === undefine
 export default function Create(props: Props) {
     const t = useMessages();
     const n = t.newBooking;
-    const { concept } = props;
-    const [kind, setKind] = useState<Kind>(concept?.form.kind ?? 'uit');
+    const { concept, recurring } = props;
+    const start = concept?.form ?? recurring?.form ?? props.copy;
+    const [kind, setKind] = useState<Kind>(start?.kind ?? 'uit');
     const [adding, setAdding] = useState<string | null>(null);
     const kinds = Object.keys(n.kinds) as Kind[];
     const withNew = { ...props, onNewSubkostenplaats: setAdding };
-    const startOf = (option: Kind) => (concept?.form.kind === option ? concept.form : null);
+    const startOf = (option: Kind) => (start?.kind === option ? start : null);
     const { correction } = props;
 
     if (correction) {
@@ -169,6 +182,7 @@ export default function Create(props: Props) {
                             <>
                                 <input type="hidden" name="kind" value={option} />
                                 {concept && <input type="hidden" name="concept" value={concept.id} />}
+                                {recurring && <input type="hidden" name="recurring" value={recurring.id} />}
                                 {props.document ? (
                                     <>
                                         <input type="hidden" name="document" value={props.document.id} />
@@ -191,7 +205,7 @@ export default function Create(props: Props) {
                                         ) : (
                                             <Money {...withNew} kind={option} start={startOf(option)} errors={errors} />
                                         )}
-                                        <Actions concept={concept?.id} disabled={processing} />
+                                        <Actions concept={concept?.id} disabled={processing} repeat={!recurring} />
                                     </>
                                 )}
                             </>
@@ -308,20 +322,24 @@ function Reason({ error }: { error?: string }) {
 }
 
 /**
- * Boeken, Bewaren als concept and Annuleren; a concept keeps whatever the form holds, filled in or
- * not. A correction is posted at once, never saved as a concept.
+ * Boeken, Bewaren als concept, Herhalen and Annuleren; a concept keeps whatever the form holds,
+ * filled in or not. A correction is posted at once, never saved as a concept or repeated.
  */
 function Actions({
     concept,
     disabled,
     correcting = false,
+    repeat = false,
 }: {
     concept?: number;
     disabled: boolean;
     correcting?: boolean;
+    /** Whether Herhalen saves the form as a recurring booking. */
+    repeat?: boolean;
 }) {
     const t = useMessages();
     const [saving, setSaving] = useState(false);
+    const [repeating, setRepeating] = useState<HTMLFormElement | null>(null);
     const save = (form: HTMLFormElement | null) => {
         if (!form) return;
         const data = new FormData(form);
@@ -347,10 +365,82 @@ function Actions({
                     {t.boekingen.saveConcept}
                 </Button>
             )}
+            {repeat && (
+                <Button type="button" variant="outline" onClick={(event) => setRepeating(event.currentTarget.form)}>
+                    <RepeatIcon data-icon="inline-start" />
+                    {t.recurring.repeat}
+                </Button>
+            )}
+            {repeating && <Repeat booking={repeating} onClose={() => setRepeating(null)} />}
             <Button variant="ghost" nativeButton={false} render={<Link href={BOEKINGEN} />}>
                 {t.common.cancel}
             </Button>
         </div>
+    );
+}
+
+/**
+ * Asks how often the booking comes back, until when, and from which IBAN its bank line comes,
+ * then saves the booking form as a recurring booking whose first date is the form's date.
+ */
+function Repeat({ booking, onClose }: { booking: HTMLFormElement; onClose: () => void }) {
+    const t = useMessages();
+    const r = t.recurring;
+    const errors = usePage().props.errors as Errors;
+    const fields = useRef<HTMLDivElement>(null);
+    const [every, setEvery] = useState('monthly');
+    const [processing, setProcessing] = useState(false);
+    const submit = () => {
+        const data = new FormData(booking);
+        const own = fields.current?.closest('form');
+        if (own) {
+            for (const [key, value] of new FormData(own)) {
+                if (value !== '') data.set(key, value);
+            }
+        }
+        data.set('interval', every);
+        router.post('/boekingen/terugkerend', data, {
+            preserveScroll: true,
+            onStart: () => setProcessing(true),
+            onFinish: () => setProcessing(false),
+        });
+    };
+    return (
+        <FormDialog
+            open
+            onOpenChange={(open) => !open && onClose()}
+            title={r.repeatTitle}
+            line={r.repeatLine}
+            submit={r.save}
+            disabled={processing}
+            onSubmit={submit}
+        >
+            <div ref={fields} className="contents">
+                <SimpleSelect
+                    id="recurring-interval"
+                    label={r.interval}
+                    items={(['monthly', 'quarterly', 'yearly'] as const).map((value) => ({
+                        value,
+                        label: r.intervals[value],
+                    }))}
+                    defaultValue={every}
+                    onValue={setEvery}
+                    error={messageOf(t, errors.interval)}
+                />
+                <DatePicker name="ends_on" label={r.endsOn} error={messageOf(t, errors.ends_on)} />
+                <Field data-invalid={errors.iban ? true : undefined}>
+                    <FieldLabel htmlFor="recurring-iban">{r.iban}</FieldLabel>
+                    <Input
+                        id="recurring-iban"
+                        name="iban"
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-invalid={errors.iban ? true : undefined}
+                    />
+                    <FieldError>{messageOf(t, errors.iban)}</FieldError>
+                </Field>
+            </div>
+        </FormDialog>
     );
 }
 
@@ -738,6 +828,7 @@ function Memoriaal({
     today,
     start,
     concept,
+    recurring,
     errors,
     processing,
     onNewSubkostenplaats,
@@ -947,7 +1038,12 @@ function Memoriaal({
                     .map((row) => ({ kostenplaats: row.kostenplaats, cents: row.debit - row.credit }))}
             />
             {reason}
-            <Actions concept={concept?.id} disabled={!balanced || processing} correcting={reason !== undefined} />
+            <Actions
+                concept={concept?.id}
+                disabled={!balanced || processing}
+                correcting={reason !== undefined}
+                repeat={!recurring && reason === undefined}
+            />
         </>
     );
 }

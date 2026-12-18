@@ -28,6 +28,7 @@ mod leaving;
 mod mollie_connection;
 mod passkey;
 mod payment_file;
+mod recurring_booking;
 pub mod report;
 pub mod retention;
 pub mod rgs;
@@ -50,7 +51,7 @@ pub use asset::{
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Duplicate,
-    Imported, LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration,
+    Imported, LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
 pub use betaling_aan_persoon::{
@@ -94,6 +95,7 @@ pub use passkey::{
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
+pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
