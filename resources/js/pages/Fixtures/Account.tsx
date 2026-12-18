@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 import { usePage } from '@inertiajs/react';
-import { CloudIcon, InfoIcon, KeyRoundIcon, MonitorIcon, MoonIcon, PlusIcon, SunIcon, Trash2Icon } from 'lucide-react';
+import { MonitorIcon, MoonIcon, PlusIcon, SunIcon, Trash2Icon } from 'lucide-react';
 
-import { RowActions } from '@/components/row-actions';
+import { type Passkey, PasskeyList } from '@/components/passkey-list';
 import { SettingsLayout } from '@/components/settings-layout';
 import {
     AlertDialog,
@@ -17,27 +17,16 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { chooseLanguage } from '@/components/LanguageSwitch';
 import { isTheme, themes, useTheme } from '@/components/theme-provider';
-import { locales, useFormat, useMessages } from '@/lang';
+import { locales, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
 type Section = keyof Messages['settings']['myAccount']['sections'];
-interface Passkey {
-    id: number;
-    name: string;
-    created: string;
-    used: string | null;
-    backedUp: boolean;
-    deviceBound: boolean;
-}
 
 type Props =
     | { section: 'profiel'; data: { name: string; email: string } }
@@ -76,7 +65,6 @@ function AddPasskey() {
 function Body(props: Props) {
     const t = useMessages();
     const m = t.myAccount;
-    const { date } = useFormat();
 
     switch (props.section) {
         case 'profiel':
@@ -106,50 +94,12 @@ function Body(props: Props) {
             );
         case 'passkeys':
             return (
-                <ItemGroup className="gap-2" aria-label={m.passkeysCaption}>
-                    {props.data.passkeys.map((passkey) => (
-                        <Item key={passkey.id} variant="outline">
-                            <ItemMedia variant="icon">
-                                {passkey.deviceBound ? <KeyRoundIcon /> : <CloudIcon />}
-                            </ItemMedia>
-                            <ItemContent className="min-w-0">
-                                <ItemTitle className="line-clamp-none max-w-full flex-wrap">
-                                    <span className="min-w-0 wrap-anywhere">{passkey.name}</span>
-                                    <Tooltip>
-                                        <TooltipTrigger
-                                            render={<Badge variant="outline" className="font-normal" tabIndex={0} />}
-                                        >
-                                            <InfoIcon />
-                                            {passkey.deviceBound
-                                                ? m.notBackedUp
-                                                : passkey.backedUp
-                                                  ? m.backedUp
-                                                  : m.canBackUp}
-                                        </TooltipTrigger>
-                                        <TooltipContent>{m.backupWhy}</TooltipContent>
-                                    </Tooltip>
-                                </ItemTitle>
-                                <ItemDescription>
-                                    {m.created(date(passkey.created))} ·{' '}
-                                    {passkey.used ? m.used(date(passkey.used)) : m.unused}
-                                </ItemDescription>
-                            </ItemContent>
-                            <ItemActions>
-                                <RowActions
-                                    name={passkey.name}
-                                    actions={[
-                                        {
-                                            label: t.common.remove,
-                                            icon: Trash2Icon,
-                                            destructive: true,
-                                            onSelect: () => undefined,
-                                        },
-                                    ]}
-                                />
-                            </ItemActions>
-                        </Item>
-                    ))}
-                </ItemGroup>
+                <PasskeyList
+                    passkeys={props.data.passkeys}
+                    actions={() => [
+                        { label: t.common.remove, icon: Trash2Icon, destructive: true, onSelect: () => undefined },
+                    ]}
+                />
             );
         case 'herstelcodes':
             return (

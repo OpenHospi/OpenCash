@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 import { router, useForm, usePage } from '@inertiajs/react';
-import { CloudIcon, InfoIcon, KeyRoundIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { KeyRoundIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
-import { RowActions, type RowDialog } from '@/components/row-actions';
+import { type Passkey, PasskeyList } from '@/components/passkey-list';
+import { type RowDialog } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -19,24 +20,11 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useFormat, useMessages, validationMessage } from '@/lang';
+import { useMessages, validationMessage } from '@/lang';
 import { type CreationOptions, createPasskey, getPasskey, type PasskeyAnswer, passkeysSupported } from '@/passkey';
-
-interface Passkey {
-    id: number;
-    name: string;
-    created: string;
-    used: string | null;
-    backedUp: boolean;
-    /** The authenticator can never back it up (WebAuthn Level 3, 6.1, BE = 0). */
-    deviceBound: boolean;
-}
 
 interface Props {
     passkeys: Passkey[];
@@ -55,7 +43,6 @@ interface Props {
 export default function Passkeys({ passkeys, confirm, add, proposedName, hardwareKeyDue }: Props) {
     const t = useMessages();
     const m = t.myAccount;
-    const { date } = useFormat();
     const page = usePage<{ errors: Record<string, string> }>();
     const { errors } = page.props;
     const changed = page.flash.changed === true;
@@ -140,58 +127,23 @@ export default function Passkeys({ passkeys, confirm, add, proposedName, hardwar
                     </Alert>
                 )}
             </div>
-            <ItemGroup className="gap-2" aria-label={m.passkeysCaption}>
-                {passkeys.map((passkey) => (
-                    <Item key={passkey.id} variant="outline">
-                        <ItemMedia variant="icon">{passkey.deviceBound ? <KeyRoundIcon /> : <CloudIcon />}</ItemMedia>
-                        <ItemContent className="min-w-0">
-                            <ItemTitle className="line-clamp-none max-w-full flex-wrap">
-                                <span className="min-w-0 wrap-anywhere">{passkey.name}</span>
-                                <Tooltip>
-                                    <TooltipTrigger
-                                        render={<Badge variant="outline" className="font-normal" tabIndex={0} />}
-                                    >
-                                        <InfoIcon />
-                                        {passkey.deviceBound
-                                            ? m.notBackedUp
-                                            : passkey.backedUp
-                                              ? m.backedUp
-                                              : m.canBackUp}
-                                    </TooltipTrigger>
-                                    <TooltipContent>{m.backupWhy}</TooltipContent>
-                                </Tooltip>
-                            </ItemTitle>
-                            <ItemDescription>
-                                {m.created(date(passkey.created))} ·{' '}
-                                {passkey.used ? m.used(date(passkey.used)) : m.unused}
-                            </ItemDescription>
-                        </ItemContent>
-                        <ItemActions>
-                            <RowActions
-                                name={passkey.name}
-                                actions={[
-                                    {
-                                        label: m.renamePasskey,
-                                        icon: PencilIcon,
-                                        dialog: (dialog) => (
-                                            <RenameDialog {...dialog} id={passkey.id} initial={passkey.name} />
-                                        ),
-                                    },
-                                    {
-                                        label: t.common.remove,
-                                        icon: Trash2Icon,
-                                        destructive: true,
-                                        disabled: busy || !supported,
-                                        dialog: (dialog) => (
-                                            <RemoveDialog {...dialog} onRemove={() => removePasskey(passkey.id)} />
-                                        ),
-                                    },
-                                ]}
-                            />
-                        </ItemActions>
-                    </Item>
-                ))}
-            </ItemGroup>
+            <PasskeyList
+                passkeys={passkeys}
+                actions={(passkey) => [
+                    {
+                        label: m.renamePasskey,
+                        icon: PencilIcon,
+                        dialog: (dialog) => <RenameDialog {...dialog} id={passkey.id} initial={passkey.name} />,
+                    },
+                    {
+                        label: t.common.remove,
+                        icon: Trash2Icon,
+                        destructive: true,
+                        disabled: busy || !supported,
+                        dialog: (dialog) => <RemoveDialog {...dialog} onRemove={() => removePasskey(passkey.id)} />,
+                    },
+                ]}
+            />
         </SettingsLayout>
     );
 }
