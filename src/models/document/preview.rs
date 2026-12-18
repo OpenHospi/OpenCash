@@ -6,9 +6,10 @@
 //! Everything runs on OpenCash's own server; no file goes to an outside service.
 
 use std::io::Cursor;
+use std::time::Instant;
 
 use hayro::hayro_interpret::InterpreterSettings;
-use hayro::hayro_syntax::Pdf;
+use hayro::hayro_syntax::{DecryptionError, LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::vello_cpu::peniko::ImageAlphaType;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
@@ -44,25 +45,39 @@ pub struct Kept {
 #[derive(Debug, thiserror::Error)]
 pub enum Unreadable {
     #[error("the photo does not decode")]
-    Photo(#[from] image::ImageError),
+    Photo(#[source] image::ImageError),
     #[error("the HEIC photo does not decode")]
     Heic(#[from] HeicErrors),
     #[error("the photo is larger than OpenCash decodes")]
     TooLarge,
     #[error("the HEIC photo has a pixel layout OpenCash does not read")]
     HeicLayout,
-    #[error("the PDF does not open, or it is locked with a password")]
+    #[error("the PDF does not open")]
     Pdf,
+    #[error("the PDF is locked with a password")]
+    Locked,
+    #[error("the file takes longer to read than OpenCash allows")]
+    Slow,
     #[error("the PDF has no pages")]
     NoPages,
+}
+
+impl From<image::ImageError> for Unreadable {
+    fn from(error: image::ImageError) -> Self {
+        match error {
+            image::ImageError::Limits(_) => Self::TooLarge,
+            error => Self::Photo(error),
+        }
+    }
 }
 
 /// Re-encodes a photo as a JPEG of at most [`LONGEST_SIDE`] pixels, upright, without its metadata.
 ///
 /// # Errors
 ///
-/// Returns [`Unreadable::Photo`] when the bytes do not decode as an image within the limits, and
-/// [`Unreadable::TooLarge`] for a canvas whose pixels would take more than the memory allowed.
+/// Returns [`Unreadable::Photo`] when the bytes do not decode as an image, and
+/// [`Unreadable::TooLarge`] for a canvas beyond [`MAX_DECODED_SIDE`] or whose pixels would take
+/// more than the memory allowed.
 // NOTE: docs/ARCHITECTURE.md 4.10 (owner, 2026-12-15): a photo is encoded again to about 400 KB;
 // the new file carries no EXIF, so no location or other metadata of the phone stays with it.
 pub fn photo(bytes: &[u8]) -> Result<Kept, Unreadable> {
@@ -94,30 +109,34 @@ pub fn photo(bytes: &[u8]) -> Result<Kept, Unreadable> {
 /// # Errors
 ///
 /// Returns [`Unreadable::Heic`] when the bytes do not decode as a HEIC image, and
-/// [`Unreadable::TooLarge`] for a canvas beyond the limits.
+/// [`Unreadable::TooLarge`] for a canvas beyond the limits of [`photo`].
 // NOTE: zune-heic 0.5.1, `HeifDecoder::decode`: the decoder applies the file's cropping (`clap`),
 // rotation (`irot`) and mirroring (`imir`) itself, so its pixels are upright; the EXIF is dropped.
 pub fn heic(bytes: &[u8]) -> Result<Kept, Unreadable> {
-    let side = usize::try_from(MAX_DECODED_SIDE).map_err(|_| Unreadable::TooLarge)?;
+    // The sides are checked here, after the headers, because zune-heic refuses a side over its own
+    // maximum with an error that does not say so.
     let options = DecoderOptions::default()
         .hvec_set_use_videotoolbox(false)
         .set_hevc_max_mdat_size(bytes.len())
         .set_num_threads(1)
-        .set_max_width(side)
-        .set_max_height(side);
+        .set_max_width(usize::MAX)
+        .set_max_height(usize::MAX);
     let mut decoder = HeifDecoder::new_with_options(ZCursor::new(bytes), options);
     decoder.decode_headers()?;
+    let (width, height) = decoder.width().zip(decoder.height()).ok_or(Unreadable::HeicLayout)?;
+    let (width, height) = (
+        u32::try_from(width).map_err(|_| Unreadable::TooLarge)?,
+        u32::try_from(height).map_err(|_| Unreadable::TooLarge)?,
+    );
+    if width.max(height) > MAX_DECODED_SIDE {
+        return Err(Unreadable::TooLarge);
+    }
     decoder
         .output_buffer_size()
         .and_then(|size| u64::try_from(size).ok())
         .filter(|&size| size <= MAX_DECODED_BYTES)
         .ok_or(Unreadable::TooLarge)?;
     let pixels = decoder.decode()?;
-    let (width, height) = decoder.width().zip(decoder.height()).ok_or(Unreadable::HeicLayout)?;
-    let (width, height) = (
-        u32::try_from(width).map_err(|_| Unreadable::TooLarge)?,
-        u32::try_from(height).map_err(|_| Unreadable::TooLarge)?,
-    );
     let image = match decoder.colorspace() {
         Some(ColorSpace::RGB) => RgbImage::from_raw(width, height, pixels).map(DynamicImage::ImageRgb8),
         Some(ColorSpace::RGBA) => RgbaImage::from_raw(width, height, pixels).map(DynamicImage::ImageRgba8),
@@ -133,16 +152,20 @@ pub fn heic(bytes: &[u8]) -> Result<Kept, Unreadable> {
     })
 }
 
-/// Keeps a PDF as it came and draws its first [`MAX_PAGES`] pages.
+/// Keeps a PDF as it came and draws its first [`MAX_PAGES`] pages, each started before `deadline`.
 ///
 /// # Errors
 ///
-/// Returns [`Unreadable::Pdf`] for a file that does not open or is locked, and
-/// [`Unreadable::NoPages`] for one without pages.
+/// Returns [`Unreadable::Pdf`] for a file that does not open, [`Unreadable::Locked`] for one
+/// locked with a password, [`Unreadable::NoPages`] for one without pages, and
+/// [`Unreadable::Slow`] when a page is still to draw at `deadline`.
 // NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5: the kept document must be a "juiste en volledige
 // weergave", so a PDF is stored byte for byte; only its preview is drawn.
-pub fn pdf(bytes: Vec<u8>) -> Result<Kept, Unreadable> {
-    let pdf = Pdf::new(bytes).map_err(|_| Unreadable::Pdf)?;
+pub fn pdf(bytes: Vec<u8>, deadline: Instant) -> Result<Kept, Unreadable> {
+    let pdf = Pdf::new(bytes).map_err(|error| match error {
+        LoadPdfError::Decryption(DecryptionError::PasswordProtected) => Unreadable::Locked,
+        _ => Unreadable::Pdf,
+    })?;
     let pages = pdf.pages();
     if pages.is_empty() {
         return Err(Unreadable::NoPages);
@@ -152,6 +175,10 @@ pub fn pdf(bytes: Vec<u8>) -> Result<Kept, Unreadable> {
     let render = RenderSettings::default();
     let mut drawn = Vec::with_capacity(pages.len().min(MAX_PAGES));
     for page in pages.iter().take(MAX_PAGES) {
+        // hayro 0.10 cannot stop a page it is drawing, so the deadline is checked between pages.
+        if Instant::now() >= deadline {
+            return Err(Unreadable::Slow);
+        }
         let (width, height) = page.render_dimensions();
         let scale = scale_of(width, height);
         let settings = PixmapSettings {
