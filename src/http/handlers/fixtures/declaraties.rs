@@ -13,7 +13,10 @@ use super::{Variant, accounts, kostenplaatsen, numbered, shell, subkostenplaatse
 /// Shows the bank lines that wait for a booking, with the bank balance against the ledger, and the
 /// Congressus sale invoices that wait as proposals.
 pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let ledger = accounts(4)?;
+    let mut ledger = accounts(4)?;
+    for account in &mut ledger {
+        account["parked"] = json!(false);
+    }
     let id = |number: &str| {
         ledger
             .iter()
@@ -126,6 +129,8 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             accounts => json!([]),
             lines => json!([]),
             parked => 0,
+            invoices => json!([]),
+            receivables => Value::Null,
             ledgerAccounts => ledger,
             kostenplaatsen => kostenplaatsen(),
             subkostenplaatsen => subkostenplaatsen(&variant),
