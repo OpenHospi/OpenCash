@@ -9,9 +9,9 @@ Deze verklaring heeft twee lagen. De korte versie staat bij het aanmeldformulier
 
 ## Korte versie: bij het aanmeldformulier
 
-**Stichting OpenHospi** maakt OpenCash en is verantwoordelijk voor de gegevens die je hier invult. Wij gebruiken je naam, je e-mailadres, je rol in het bestuur en de gegevens van je vereniging om je aanmelding te controleren en je account te maken. Dat doen wij omdat wij OpenCash alleen aan echte verenigingen willen geven en misbruik van OpenCash willen voorkomen (gerechtvaardigd belang, AVG art. 6 lid 1 onder f).
+**Stichting OpenHospi** maakt OpenCash en is verantwoordelijk voor de gegevens die je hier invult. Wij gebruiken je naam, je e-mailadres, je rol in het bestuur en de gegevens van je vereniging om je aanmelding te controleren. Dat doen wij omdat wij OpenCash alleen aan echte verenigingen willen geven en misbruik van OpenCash willen voorkomen (gerechtvaardigd belang, AVG art. 6 lid 1 onder f).
 
-Een mens van ons team beoordeelt elke aanmelding. Wijzen wij haar af, dan verwijderen wij je naam en e-mailadres 30 dagen na de definitieve beslissing, en de beslissing zelf na 12 maanden. Wat je in de boekhouding zet, is van je vereniging; daarover gaat de verwerkersovereenkomst.
+Een mens van ons team beoordeelt elke aanmelding. Wijzen wij haar af, dan verwijderen wij je naam en e-mailadres 30 dagen na de definitieve beslissing, en de beslissing zelf na 12 maanden. Keuren wij haar goed, dan verwerken wij je account in opdracht van je vereniging, net als wat je in de boekhouding zet; daarover gaat de verwerkersovereenkomst.
 
 **Je mag bezwaar maken** tegen dit gebruik van je gegevens. Mail ons op <privacy@opencash.nl>.
 
@@ -19,7 +19,7 @@ Lees de volledige privacyverklaring: <https://opencash.nl/juridisch/privacyverkl
 
 ## Korte versie: in de uitnodigingsmail
 
-Een bestuurslid van `<vereniging>` heeft je naam en e-mailadres aan OpenCash gegeven om je uit te nodigen. Stichting OpenHospi gebruikt ze alleen om je account te maken en je te laten inloggen. Je mag daar bezwaar tegen maken. Meer staat in de privacyverklaring: <https://opencash.nl/juridisch/privacyverklaring>.
+Een bestuurslid van je vereniging heeft je naam en e-mailadres aan OpenCash gegeven om je uit te nodigen. OpenCash gebruikt ze in opdracht van je vereniging, alleen om je account te maken en je te laten inloggen. Vragen over je account stel je aan je vereniging. Meer staat in de privacyverklaring: <https://opencash.nl/juridisch/privacyverklaring>.
 
 ## Volledige versie
 
@@ -39,9 +39,9 @@ De stichting heeft geen functionaris gegevensbescherming.
 
 ### 2. Waar deze verklaring over gaat, en waarover niet
 
-Deze verklaring gaat over de gegevens waarvoor de stichting zelf verantwoordelijk is: aanmeldingen van verenigingen, accounts en inloggen, beveiligingslogs, foutmeldingen, e-mail, de website, de geheimhoudingsverklaringen van ons team en vorderingen van politie, justitie of een andere instantie.
+Deze verklaring gaat over de gegevens waarvoor de stichting zelf verantwoordelijk is: aanmeldingen van verenigingen, beveiligingslogs, foutmeldingen, e-mail over aanmeldingen en hulp, de website, de geheimhoudingsverklaringen van ons team en vorderingen van politie, justitie of een andere instantie.
 
-De boekhouding van een vereniging valt hier niet onder. Daarvoor is de vereniging verantwoordelijk en werkt OpenCash in haar opdracht, volgens de verwerkersovereenkomst (AVG art. 28). Wil je weten wat een vereniging over jou in haar boekhouding heeft, vraag het dan aan die vereniging. Krijgen wij zo'n vraag, dan sturen wij haar binnen 5 werkdagen door naar de vereniging.
+De boekhouding van een vereniging valt hier niet onder, en ook niet de accounts van haar gebruikers, de uitnodigingen en de e-mail die OpenCash namens haar stuurt. Daarvoor is de vereniging verantwoordelijk en werkt OpenCash in haar opdracht, volgens de verwerkersovereenkomst (AVG art. 28). Wil je weten wat een vereniging over jou in OpenCash heeft, of iets aan je account laten veranderen, vraag het dan aan die vereniging. Krijgen wij zo'n vraag, dan sturen wij haar binnen 5 werkdagen door naar de vereniging.
 
 ### 3. Welke gegevens, waarvoor en hoelang
 
@@ -52,10 +52,9 @@ Voor alles in deze tabel is de grondslag ons gerechtvaardigd belang (AVG art. 6 
 | **Aanmelden van een vereniging** | je naam, e-mailadres en rol in het bestuur; naam, KvK-nummer en plaats van de vereniging; hoe je inlogt en bij welke uitgever; het domein van je e-mailadres; je IP-adres voor de limiet op aanmeldingen. Zonder KvK-inschrijving: een korte omschrijving en één openbare link. | van jou | OpenCash alleen aan echte verenigingen geven, en voorkomen dat iemand OpenCash gebruikt voor spam of phishing, of een vereniging claimt die niet de zijne is | afgewezen: naam en e-mailadres 30 dagen na de definitieve beslissing, de beslissing 12 maanden. Goedgekeurd: zolang de vereniging OpenCash gebruikt; daarna verdwijnen de gegevens met haar administratie, zoals de verwerkersovereenkomst dat regelt (artikel 15 en 16) |
 | **Een tweede aanmelding met hetzelfde KvK-nummer** | je naam, naast de gegevens hierboven | van jou | nagaan wie de vereniging echt vertegenwoordigt | 30 dagen na de definitieve beslissing |
 | **Accepteren van de verwerkersovereenkomst** | je naam, functie en of je de vereniging alleen of samen met anderen mag vertegenwoordigen. Wij vergelijken dat één keer met het handelsregister van de KvK. | van jou; de namen van de bestuurders uit het openbare handelsregister | weten dat wie de overeenkomst accepteert, dat namens de vereniging mag | 30 dagen na de definitieve beslissing; daarna bewaren wij alleen "gecontroleerd" met de datum |
-| **Je account en inloggen** | je naam, e-mailadres, taal, vereniging en rol; je passkeys (de publieke sleutel en de naam die je eraan geeft); je herstelcodes, alleen als hash; je sessies: IP-adres, browser en laatste activiteit. Log je in via je vereniging: een kenmerk van je account daar, je e-mailadres, je naam en hoe je daar inlogde. | van jou; van het bestuurslid dat je uitnodigt (naam en e-mailadres); van het inlogsysteem van je vereniging, zoals Congressus, Microsoft of Google | de mensen die de vereniging kiest toegang geven tot haar boekhouding, en iedereen anders buiten houden | zolang je account bestaat. Vertrekt de vereniging, dan verdwijnt je account met haar administratie. Een gesloten account: 30 dagen na het sluiten |
 | **Beveiligingslogs** | het aantal inlogpogingen per IP-adres en per browser; het aantal aanmeldingen per IP-adres; logs van de servers; het logboek van de sleutelserver, waarin waarden onleesbaar gemaakt zijn; het logboek van de beslissingen van ons controleteam, met alleen kenmerken | van je browser en van onze servers | OpenCash en de boekhoudingen beveiligen tegen inbraak en misbruik (AVG overweging 49) | de tellers van inlogpogingen 1 minuut, de tellers van aanmeldingen per IP-adres 24 uur; de rest 1 jaar |
 | **Foutmeldingen en metingen** | bij een fout het soort fout, de statuscode en de plek in de code; bij een meting van een verzoek de route, zoals `/v/{slug}`, de statuscode en de duur. Wij sturen geen namen, e-mailadressen, IP-adressen van gebruikers, bedragen of inhoud van verzoeken mee. | van onze servers | fouten vinden en oplossen | 90 dagen |
-| **E-mail en hulp** | je naam, e-mailadres en de tekst van berichten die wij sturen of die jij naar <support@opencash.nl> stuurt | van jou en van ons | je uitnodigen, berichten over je vereniging sturen, en je vragen beantwoorden | berichten aan en van support: 2 jaar na het laatste bericht; het logboek van verzonden e-mail: 90 dagen |
+| **E-mail over je aanmelding en hulp** | je naam, e-mailadres en de tekst van berichten over je aanmelding die wij sturen, en van berichten die jij naar <support@opencash.nl> stuurt | van jou en van ons | je aanmelding afhandelen en je vragen beantwoorden | berichten aan en van support: 2 jaar na het laatste bericht; het logboek van verzonden e-mail: 90 dagen |
 
 Twee verwerkingen hebben een andere grondslag:
 
@@ -80,8 +79,6 @@ Wij verkopen je gegevens niet en gebruiken ze niet voor reclame. Deze bedrijven 
 | Google Cloud EMEA Limited (Google Workspace) | e-mail van OpenCash; een gedeelde Google Drive-map die alleen het bestuur van de stichting kan openen, voor vorderingen | Google kiest de plek, ook buiten de Europese Economische Ruimte (EER) |
 | Functional Software, Inc. (Sentry) | foutmeldingen en metingen, zonder persoonsgegevens (zie hierboven) | opslag in Frankfurt, Duitsland; Sentry is een Amerikaans bedrijf |
 
-Ook zien de bestuursleden en de penningmeester van je vereniging je naam, e-mailadres en rol in OpenCash. Log je in via het inlogsysteem van je vereniging, dan weet dat systeem dat je bij OpenCash inlogde.
-
 Verplicht de wet ons, dan geven wij gegevens aan politie, justitie of een andere instantie. Wij controleren eerst of dat moet en geven nooit meer dan gevraagd mag worden. Soms verbiedt de wet ons om je daarover in te lichten.
 
 ### 6. Gegevens buiten de EER
@@ -94,7 +91,7 @@ OpenCash neemt over jou geen besluit zonder een mens (AVG art. 22). Een aanmeldi
 
 ### 8. Moet je deze gegevens geven?
 
-Geen wet verplicht je. Zonder naam en e-mailadres kunnen wij geen account voor je maken en kun je OpenCash niet gebruiken.
+Geen wet verplicht je. Zonder naam en e-mailadres kunnen wij je aanmelding niet controleren.
 
 ### 9. Je rechten
 
