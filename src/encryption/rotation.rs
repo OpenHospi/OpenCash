@@ -24,7 +24,7 @@ use crate::models::{
 /// values they index (`users.email`, `users.issuer_subject`, `bank_accounts.iban`, the line key and counterparty IBAN in
 /// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
 /// bank statement file in storage move too.
-pub const ENCRYPTED: [(&str, &str); 25] = [
+pub const ENCRYPTED: [(&str, &str); 26] = [
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
@@ -50,6 +50,7 @@ pub const ENCRYPTED: [(&str, &str); 25] = [
     ("declaraties", "iban"),
     ("declaraties", "holder"),
     ("declaraties", "reason"),
+    ("assets", "name"),
 ];
 
 /// The rows one transaction re-encrypts.
@@ -222,7 +223,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
         "documents" => Some(AuditAction::DocumentReencrypted),
         _ => None,
     };
-    let rekey = per_row.is_some() || matches!(table, "bank_lines" | "declaraties");
+    let rekey = per_row.is_some() || matches!(table, "bank_lines" | "declaraties" | "assets");
     loop {
         let batch = vereniging.scope(async || {
             let rows = db::table(table)

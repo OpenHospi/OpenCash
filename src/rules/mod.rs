@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod btw_rubrieken;
 pub mod btw_tarieven;
+pub mod herziening;
 
 /// One version of the aangifte omzetbelasting, as one ODB package lays it out.
 #[derive(Debug)]
@@ -102,5 +103,56 @@ impl BtwTarief {
         let btw = Cents::new(product)?.div_round_half_away_from_zero(divisor)?;
 
         Ok(btw.magnitude())
+    }
+}
+
+/// The herziening of the deduction of the btw on a fixed asset (Uitvoeringsbeschikking OB 1968
+/// art. 13), with the days it applies to.
+#[derive(Debug)]
+pub struct Herziening {
+    /// The boekjaren after the year of ingebruikname in which an onroerende zaak is herzien (lid 2).
+    pub onroerend_years: i32,
+    /// The share of the voorbelasting each of those years herziet: a tenth is 10.
+    pub onroerend_share: i64,
+    /// The same for a roerende zaak and an investeringsdienst (lid 3).
+    pub roerend_years: i32,
+    pub roerend_share: i64,
+    /// The least vergoeding of an investeringsdienst the herziening takes (lid 1 onder c).
+    pub investeringsdienst_cents: i64,
+    /// The herziening stays out while the deduction differs by no more than this percent (lid 4).
+    pub tolerance_percent: i64,
+    /// Below this amount the herziening at the start or end of the KOR stays out (lid 4).
+    pub kor_cents: i64,
+    pub valid_from: Date,
+    /// The last day, or `None` while the vendored law still holds it.
+    pub valid_until: Option<Date>,
+    pub source: &'static str,
+}
+
+impl Herziening {
+    /// Returns the rule that applies to a boekjaar ending on `day`, whose last aangifte herziet.
+    pub fn on(day: Date) -> Option<&'static Self> {
+        herziening::HERZIENING
+            .iter()
+            .find(|rule| rule.valid_from <= day && rule.valid_until.is_none_or(|until| day < until))
+    }
+}
+
+/// The years after the year of ingebruikname that the records of an onroerende zaak are kept
+/// (Wet OB 1968 art. 34a), with the days it applies to.
+#[derive(Debug)]
+pub struct OnroerendBewaren {
+    pub years: i16,
+    pub valid_from: Date,
+    pub valid_until: Option<Date>,
+    pub source: &'static str,
+}
+
+impl OnroerendBewaren {
+    /// Returns the rule for an onroerende zaak taken into use on `day`.
+    pub fn on(day: Date) -> Option<&'static Self> {
+        herziening::ONROEREND_BEWAREN
+            .iter()
+            .find(|rule| rule.valid_from <= day && rule.valid_until.is_none_or(|until| day < until))
     }
 }

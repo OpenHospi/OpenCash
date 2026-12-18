@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, te_verwerken};
 use crate::models::{
-    BankLine, BankLineId, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId, JournalLine,
-    Kostenplaats, KostenplaatsId, LedgerPolicy, Typed, User,
+    Asset, BankLine, BankLineId, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId,
+    JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Typed, User,
 };
 
 /// Whether the archive shows linked documents, documents without an entry, or both.
@@ -75,6 +75,8 @@ struct Linked {
     kostenplaatsen: Vec<KostenplaatsId>,
     /// The counterparty of the bank line booked in the entry.
     counterparty: Option<String>,
+    /// Until when its documents are kept; none while an asset of it is on the balance sheet.
+    kept_until: Option<Date>,
 }
 
 /// Lists the documents without an entry and the archive, filtered.
@@ -175,6 +177,7 @@ pub async fn index(
                     .and_then(|entry| entry.kostenplaatsen.first())
                     .and_then(|id| names.get(id)),
                 "entry": entry.map(|entry| json!({ "id": entry.entry.id, "number": entry.number })),
+                "kept": entry.map(|entry| json!({ "until": entry.kept_until })),
             }));
         }
     }
@@ -288,6 +291,7 @@ async fn linked(
             .or_abort(500)?;
         let number = boekjaar.entry_number(entry.number);
         let description = entry.decrypt_description().await?;
+        let kept_until = Asset::retention(&entry, boekjaar.ends_on).await?;
         found.insert(
             entry.id,
             Linked {
@@ -297,6 +301,7 @@ async fn linked(
                 cents: 0,
                 kostenplaatsen: Vec::new(),
                 counterparty: None,
+                kept_until,
             },
         );
     }

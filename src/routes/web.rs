@@ -9,15 +9,16 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_number_length, account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey,
-    accounts, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, boekjaar_adoptions,
-    boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_statuses, budget_warning,
-    buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
-    declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files,
-    document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
-    issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language,
-    leave_confirmations, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals,
-    penningmeesters, recovery_codes, reports, rgs_moves, roles, sessions, sign_in, sign_in_domains, sign_in_settings,
-    site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    accounts, asset_depreciations, asset_disposals, asset_settings, assets, bank_accounts, bank_line_bookings,
+    bank_statements, beginbalans, begrotingen, boekjaar_adoptions, boekjaar_closings, boekjaar_reopenings, boekjaren,
+    booking_rights, btw_aangiften, btw_statuses, budget_warning, buffer_floor, chart_of_accounts, concepts,
+    corrections, current_session, declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts,
+    declaratie_rejections, declaraties, document_details, document_files, document_pages, documents, entry_documents,
+    exports, fiscal_status, hardware_key, home, invitations, issuer_sign_in, journal_entries, kostenplaats_accounts,
+    kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving, other_sessions, passkey_resets,
+    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, rgs_moves, roles,
+    sessions, sign_in, sign_in_domains, sign_in_settings, site, subkostenplaatsen, subkostenplaatsen_layer,
+    te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -111,6 +112,12 @@ pub fn routes(route: &mut Router) {
         route.get("/declaraties/{declaratie}/bon/{page}", declaratie_receipts::show);
         route.post("/declaraties/{declaratie}/goedkeuring", declaratie_approvals::store);
         route.post("/declaraties/{declaratie}/afwijzing", declaratie_rejections::store);
+        route.get("/vaste-activa", assets::index);
+        route.post("/vaste-activa", assets::store);
+        route.delete("/vaste-activa/{asset}", assets::destroy);
+        route.post("/vaste-activa/{asset}/afvoering", asset_disposals::store);
+        route.post("/vaste-activa/afschrijving", asset_depreciations::store);
+        route.put("/settings/vaste-activa", asset_settings::update);
         route.get("/te-verwerken", te_verwerken::index);
         route.post("/te-verwerken", bank_statements::store);
         route.post("/te-verwerken/{line}/boeking", bank_line_bookings::store);
@@ -146,6 +153,7 @@ pub fn routes(route: &mut Router) {
         route.get("/rapporten/saldibalans", reports::saldibalans::show);
         route.get("/rapporten/balans", reports::balans::show);
         route.get("/rapporten/btw", reports::btw::show);
+        route.get("/rapporten/herziening", reports::herziening::show);
         route.get(
             "/rapporten/staat-van-baten-en-lasten",
             reports::staat_van_baten_en_lasten::show,

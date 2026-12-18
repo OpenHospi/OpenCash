@@ -194,6 +194,11 @@ pub enum AuditAction {
     /// A passkey that can be backed up was refused, or did not count, for a role that needs one that
     /// cannot; the subject is the user.
     SyncedPasskeyRefused,
+    AssetMade,
+    AssetRemoved,
+    AssetDisposed,
+    AssetsDepreciated,
+    AssetSettingsSet,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and
