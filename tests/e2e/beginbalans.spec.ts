@@ -229,7 +229,8 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     await page
         .getByLabel('XAF van dit boekjaar tot de overstap')
         .setInputFiles({ name: 'lopend.xaf', mimeType: 'application/xml', buffer: Buffer.from(xafCurrent()) });
-    await page.getByLabel('Eerste dag in OpenCash').fill('2027-01-01');
+    // The btw status starts today, so the switch lies after the end of the tijdvak that holds today.
+    await page.getByLabel('Eerste dag in OpenCash').fill('2027-03-01');
     await page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }).click();
 
     await expect(page.getByRole('heading', { level: 3, name: 'Btw-aangiften in het vorige pakket' })).toBeVisible();
@@ -243,7 +244,7 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
 
     await page.goto('/settings/btw');
-    await expect(page.getByText('Elders ingediend, datum onbekend').first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Elders ingediend, datum onbekend' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'btw-elders-ingediend');
 });
