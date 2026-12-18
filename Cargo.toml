@@ -5,7 +5,7 @@
 [workspace]
 members = ["crates/*"]
 # Plain cargo commands cover the crates listed here; CI passes --workspace.
-default-members = [".", "crates/opencash-bank", "crates/opencash-money"]
+default-members = [".", "crates/opencash-bank", "crates/opencash-money", "crates/opencash-xaf"]
 
 [workspace.package]
 edition = "2024"

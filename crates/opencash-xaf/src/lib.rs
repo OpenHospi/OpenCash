@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The XML Auditfile Financieel 4.0 (XAF) of the Belastingdienst's ODB package 4.0.3.
+//!
+//! [`Auditfile::to_xml`] writes a boekjaar and validates the result against the vendored XSD.
+//! [`read`] validates a file against that XSD and reads its chart of accounts and its
+//! beginbalans, for a vereniging that switches to OpenCash. The crate has no clock, no floats and
+//! no user-facing text: a refusal is an [`XafError`] the application turns into its own message.
+
+mod error;
+mod model;
+mod read;
+mod schema;
+mod tree;
+mod write;
+
+pub use error::{ErrorKind, Location, XafError};
+pub use model::{AccountKind, FiscalYear, FiscalYearError, LedgerAccount, OpeningLine, Transaction, TransactionLine};
+pub use read::{Imported, read};
+pub use schema::{NAMESPACE, Schema, SchemaError, XSD};
+pub use tree::MAX_FILE_BYTES;
+pub use write::Auditfile;

@@ -3835,6 +3835,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "opencash-xaf"
+version = "0.1.0"
+dependencies = [
+ "jiff 1.1.1",
+ "opencash-money",
+ "quick-xml",
+ "regex",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "openssl-probe"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
