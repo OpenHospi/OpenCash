@@ -16,7 +16,7 @@ use super::value::{
 };
 use crate::error::{ErrorKind, ReadError};
 use crate::line_key::{FIRST_LINE_KEY_VERSION, LINE_KEY_VERSION, LineContent};
-use crate::xml::{El, Field, many, one, opt};
+use crate::xml::{El, Element, Field, many, one, opt};
 use crate::{
     AccountNumber, BankAmount, BankTransaction, BankTransactionCode, Batch, Camt053Version, CreditDebit,
     CreditorReference, DomainCode, LineKey, Party, Payment, PaymentReferences, ProprietaryCode, Remittance,
@@ -654,7 +654,7 @@ fn reversal_indicator(el: El<'_>, account: &AccountNumber) -> Result<bool, ReadE
     // NOTE: ASN Bank, SNS and RegioBank camt.053 descriptions, item 2.80: "YES in het geval van
     // Return/Refund/Reversal/Recall", where the camt.053.001.02 XSD types RvslInd as xs:boolean.
     // Only that value, and only on an account of de Volksbank, is taken besides the schema's (#38).
-    if at_de_volksbank(account) && el.text()? == "YES" {
+    if at_de_volksbank(account) && el.value()? == "YES" {
         return Ok(true);
     }
     boolean(el)

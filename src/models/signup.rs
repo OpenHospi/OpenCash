@@ -1,0 +1,380 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The signup of a new vereniging: the code that confirms the applicant's address, and the founding
+//! of a pending administration with the metadata the review of the OpenCash team reads
+//! (`docs/ARCHITECTURE.md` 4.3).
+
+use aws_lc_rs::digest::{SHA256, digest};
+use laravel::crypt::Encrypted;
+use laravel::db;
+use laravel::mail::Mailable;
+use laravel::model::{create, model, update};
+use laravel::prelude::*;
+use laravel::time::civil::Date;
+use laravel::time::{SignedDuration, Timestamp};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use webauthn_rs::prelude::Passkey as Credential;
+
+use super::passkey::six_digits;
+use super::{Invitation, Length, Passkey, Person, User, UserId, Vereniging, VerenigingId, VerenigingStatus};
+use crate::encryption;
+use crate::http::handlers::language::Locale;
+use crate::kvk::{KvkCheck, KvkNumber};
+
+/// How the applicant signed in when the vereniging was founded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum SignupSignIn {
+    Passkey,
+    /// Through the vereniging's own Congressus issuer.
+    Congressus,
+}
+
+/// The applicant's place in the bestuur, which the review compares with the handelsregister.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum BoardRole {
+    Voorzitter,
+    Secretaris,
+    Penningmeester,
+    Bestuurslid,
+}
+
+/// The metadata of a signup the review reads, beside the vereniging it founded.
+#[model(table = "signups")]
+pub struct Signup {
+    #[key]
+    #[default]
+    pub vereniging_id: VerenigingId,
+    #[default]
+    pub submitted_at: Timestamp,
+    pub kvk_number: Option<String>,
+    pub kvk_check: KvkCheck,
+    pub city: String,
+    pub sign_in: SignupSignIn,
+    pub email_domain: String,
+    pub board_role: BoardRole,
+    pub about: Option<String>,
+    pub link: Option<String>,
+    /// The applicant's name under the application key, kept only for a claim.
+    #[serde(skip)]
+    pub applicant: Option<Encrypted<String>>,
+    pub fast_lane: bool,
+}
+
+/// The vereniging a signup names: with a KvK number, or with a description and a public link.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SignupVereniging {
+    pub name: String,
+    pub kvk_number: Option<KvkNumber>,
+    pub about: Option<String>,
+    pub link: Option<String>,
+    pub city: String,
+    pub board_role: BoardRole,
+}
+
+/// Everything a signup gathered before its passkey founds the vereniging.
+pub struct Application<'a> {
+    pub vereniging: VerenigingId,
+    pub user: UserId,
+    pub applicant: &'a Person,
+    pub registration: &'a SignupVereniging,
+    /// What the KvK source answered, before the check of a number in use.
+    pub kvk_check: KvkCheck,
+    pub sign_in: SignupSignIn,
+    pub boekjaar_start: Date,
+    pub role_address: &'a str,
+}
+
+/// The words of a legal form other than a vereniging in a name.
+const OTHER_LEGAL_FORMS: [&str; 10] = [
+    "stichting",
+    "bv",
+    "b.v.",
+    "b.v",
+    "nv",
+    "n.v.",
+    "n.v",
+    "coöperatie",
+    "cooperatie",
+    "coop.",
+];
+
+/// Tells whether a name names a legal form other than a vereniging, such as "Stichting" or "B.V.".
+#[must_use]
+pub fn names_another_legal_form(name: &str) -> bool {
+    name.to_lowercase()
+        .split(|char: char| char.is_whitespace() || char == ',' || char == '(' || char == ')')
+        .any(|word| OTHER_LEGAL_FORMS.contains(&word))
+}
+
+/// Tells whether a signup goes to the front of the review queue: the KvK check passed, the number
+/// is in no other administration, the name names no other legal form, and the applicant signed in
+/// through the vereniging's Congressus issuer. It never activates a vereniging by itself.
+// NOTE: docs/ARCHITECTURE.md 4.3 (owner, 2026-12-15): a Congressus sign-in does not prove that the
+// site belongs to the KvK number, so a person still decides. The daily cap refuses the signup itself.
+#[must_use]
+pub fn fast_lane(check: KvkCheck, name: &str, sign_in: SignupSignIn) -> bool {
+    check == KvkCheck::Passed && sign_in == SignupSignIn::Congressus && !names_another_legal_form(name)
+}
+
+impl Signup {
+    /// Founds the pending vereniging of an application with the applicant as its first
+    /// penningmeester, stores the passkey `credential` and accepts the invitation, in the current
+    /// vereniging, which must be the application's. A KvK number that another administration holds
+    /// makes the signup a claim, which keeps the applicant's name for the review. Returns the user
+    /// and the recovery codes.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, a key error, and the errors of [`Passkey::enrol`].
+    // NOTE: docs/ARCHITECTURE.md 4.3: a number in use goes to the review as a claim, which the
+    // applicant cannot tell from any other review (ASVS 5.0 6.3.8).
+    pub async fn found(
+        application: Application<'_>,
+        credential: &Credential,
+        passkey_name: &str,
+    ) -> laravel::Result<(User, Vec<String>)> {
+        let Application {
+            vereniging: id,
+            registration,
+            applicant,
+            ..
+        } = application;
+        let in_use = match &registration.kvk_number {
+            Some(number) => {
+                let number = number.as_str();
+                db::query!("SELECT kvk_number_in_use({number})")
+                    .scalar::<bool>()
+                    .await?
+                    .or_abort(500)?
+            }
+            None => false,
+        };
+        let kvk_check = match &registration.kvk_number {
+            None => KvkCheck::None,
+            Some(_) if in_use => KvkCheck::InUse,
+            Some(_) => application.kvk_check,
+        };
+        create!(Vereniging {
+            id,
+            name: &registration.name,
+            slug: free_slug(&registration.name).await?,
+            status: VerenigingStatus::Pending,
+            kvk_number: registration
+                .kvk_number
+                .as_ref()
+                .filter(|_| !in_use)
+                .map(KvkNumber::as_str),
+        })
+        .await?;
+        encryption::store_data_key(id).await?;
+        let mut vereniging = Vereniging::find_or_fail(id).await?;
+        let role_address =
+            Some(encryption::encrypt(id, &role_address_record(id), application.role_address.as_bytes()).await?);
+        update!(vereniging { role_address }).await?;
+        let user = User::register_as(application.user, id, &applicant.name, &applicant.email).await?;
+        Vereniging::furnish(&user, application.boekjaar_start, Length::TwelveMonths, "signup").await?;
+        let email_domain = applicant
+            .email
+            .rsplit_once('@')
+            .map_or_else(String::new, |(_, domain)| domain.to_lowercase());
+        create!(Self {
+            vereniging_id: id,
+            kvk_number: registration.kvk_number.as_ref().map(KvkNumber::as_str),
+            kvk_check,
+            city: &registration.city,
+            sign_in: application.sign_in,
+            email_domain,
+            board_role: registration.board_role,
+            about: registration.about.as_deref(),
+            link: registration.link.as_deref(),
+            applicant: in_use.then_some(applicant.name.as_str()),
+            fast_lane: fast_lane(kvk_check, &registration.name, application.sign_in),
+        })
+        .await?;
+        let codes = Passkey::enrol(&user, credential, passkey_name).await?;
+        let invitation = Invitation::query()
+            .filter(Invitation::user_id.eq(user.id))
+            .first_or_fail()
+            .await?;
+        invitation.accept().await?;
+
+        Ok((user, codes))
+    }
+}
+
+impl Vereniging {
+    /// Decrypts the address of the bestuur the signup gave, if the vereniging signed up.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`crate::encryption::KeyError`] when the address does not decrypt.
+    pub async fn decrypt_role_address(&self) -> laravel::Result<Option<String>> {
+        let Some(sealed) = &self.role_address else {
+            return Ok(None);
+        };
+        let plaintext = encryption::decrypt(self.id, &role_address_record(self.id), sealed).await?;
+
+        Ok(Some(
+            String::from_utf8(plaintext).map_err(|_| encryption::KeyError::Undecryptable)?,
+        ))
+    }
+}
+
+fn role_address_record(id: VerenigingId) -> String {
+    format!("verenigingen/{id}/role_address")
+}
+
+/// Returns the sign-in link of a name, in lower case without accents or punctuation, with a number
+/// behind it when another vereniging has it.
+async fn free_slug(name: &str) -> laravel::Result<String> {
+    let mut base = name.ascii().slug();
+    base.truncate(56);
+    let base = match base.trim_end_matches('-') {
+        "" => "vereniging".to_owned(),
+        trimmed => trimmed.to_owned(),
+    };
+    let mut slug = base.clone();
+    let mut number = 1;
+    while Vereniging::slug_taken(&slug).await? {
+        number += 1;
+        slug = format!("{base}-{number}");
+    }
+
+    Ok(slug)
+}
+
+/// How long a signup code works.
+// NOTE: docs/ARCHITECTURE.md 4.4 (owner, 2026-12-16): 15 minutes, once, in the session that asked.
+pub const CODE_LIFETIME: SignedDuration = SignedDuration::from_mins(15);
+
+/// How many wrong codes one code takes before the applicant asks a new one.
+// NOTE: ASVS 5.0 6.6.3: a code of 6 digits needs a limit on guesses; 5 in 10^6.
+pub const CODE_ATTEMPTS: u8 = 5;
+
+/// How long the applicant waits before asking another code.
+pub const CODE_INTERVAL: SignedDuration = SignedDuration::from_secs(60);
+
+/// The code that confirms the applicant's address, kept in the signup session as its SHA-256.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct SignupCode {
+    hash: Vec<u8>,
+    pub issued: Timestamp,
+    pub attempts: u8,
+}
+
+/// What a typed code did.
+pub enum CodeCheck {
+    Confirmed,
+    Wrong(SignupCode),
+    Expired,
+    /// The code took its last wrong attempt.
+    Blocked,
+}
+
+impl SignupCode {
+    /// Makes a new code and returns it with its mail.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the random source fails or the strings of `locale` cannot be read.
+    pub fn issue(locale: Locale) -> laravel::Result<(Self, SignupCodeMail)> {
+        let code = six_digits()?;
+        let issued = laravel::now().timestamp();
+        let mail = SignupCodeMail::new(locale, &code, issued)?;
+
+        Ok((
+            Self {
+                hash: digest(&SHA256, code.as_bytes()).as_ref().to_vec(),
+                issued,
+                attempts: 0,
+            },
+            mail,
+        ))
+    }
+
+    /// Tells whether the code expired or took its attempts.
+    #[must_use]
+    pub fn over(&self) -> Option<CodeCheck> {
+        if self.attempts >= CODE_ATTEMPTS {
+            Some(CodeCheck::Blocked)
+        } else if laravel::now().timestamp().duration_since(self.issued) >= CODE_LIFETIME {
+            Some(CodeCheck::Expired)
+        } else {
+            None
+        }
+    }
+
+    /// Checks a typed code.
+    #[must_use]
+    pub fn check(mut self, typed: &str) -> CodeCheck {
+        if let Some(over) = self.over() {
+            return over;
+        }
+        let digits: String = typed.chars().filter(char::is_ascii_digit).collect();
+        if digest(&SHA256, digits.as_bytes()).as_ref() == self.hash.as_slice() {
+            return CodeCheck::Confirmed;
+        }
+        self.attempts += 1;
+        if self.attempts >= CODE_ATTEMPTS {
+            CodeCheck::Blocked
+        } else {
+            CodeCheck::Wrong(self)
+        }
+    }
+
+    /// Returns the seconds before another code may be asked.
+    #[must_use]
+    pub fn wait(&self) -> i64 {
+        let waited = laravel::now().timestamp().duration_since(self.issued);
+        (CODE_INTERVAL - waited).as_secs().max(0)
+    }
+}
+
+/// The e-mail with the code that confirms the address of a signup.
+#[derive(Debug, Mailable)]
+#[mail(subject = "{subject}", view = "mail.signup-code")]
+pub struct SignupCodeMail {
+    subject: String,
+    t: Value,
+    why: String,
+    locale: Locale,
+    code: String,
+    minutes: i64,
+    sent: String,
+}
+
+impl SignupCodeMail {
+    /// Writes the e-mail of `code`, sent at `sent`, in `locale`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the strings of `locale` cannot be read.
+    pub fn new(locale: Locale, code: &str, sent: Timestamp) -> laravel::Result<Self> {
+        let (t, subject) = crate::mail::strings(locale, "signup_code")?;
+        let why = crate::mail::why(&t, "signup_code")?;
+        let sent = sent.in_tz("Europe/Amsterdam").map_or_else(
+            |_| sent.to_string(),
+            |zoned| zoned.strftime("%d-%m-%Y %H:%M").to_string(),
+        );
+
+        Ok(Self {
+            subject,
+            t,
+            why,
+            locale,
+            code: code.to_owned(),
+            minutes: CODE_LIFETIME.as_mins(),
+            sent,
+        })
+    }
+
+    /// Returns the code the e-mail carries.
+    #[must_use]
+    pub fn code(&self) -> &str {
+        &self.code
+    }
+}

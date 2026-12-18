@@ -35,7 +35,8 @@ async fn with_passkeys(vereniging: VerenigingId, users: &[&User]) -> laravel::Re
             for user in users {
                 let (options, state) = Passkey::start_enrolment(&webauthn, user).await?;
                 let answer = Authenticator::new().create(&serde_json::to_value(&options)?, UP | UV);
-                Passkey::enrol(&webauthn, user, &serde_json::from_value(answer)?, &state, "Telefoon").await?;
+                let credential = Passkey::verify(&webauthn, &serde_json::from_value(answer)?, &state)?;
+                Passkey::enrol(user, &credential, "Telefoon").await?;
             }
             Ok(())
         })
