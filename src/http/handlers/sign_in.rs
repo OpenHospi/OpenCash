@@ -7,8 +7,8 @@ use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use webauthn_rs::prelude::Webauthn;
 
-use crate::http::handlers::passkey_sign_in;
-use crate::models::User;
+use crate::http::handlers::{issuer_sign_in, passkey_sign_in};
+use crate::models::{SignInDomain, User};
 
 /// Shows the sign-in page, which asks for the e-mail address and offers the browser's passkeys in
 /// its autofill (WebAuthn Level 3, 5.1.4.1, conditional mediation).
@@ -29,11 +29,18 @@ pub struct SignIn {
     email: String,
 }
 
-/// Takes the e-mail address and goes on to the passkey prompt.
-// NOTE: ASVS 5.0 6.3.8: the address is never looked up, so every address gets the same answer in
-// the same time. Routing a verified domain to its vereniging's OIDC issuer is #45.
-pub async fn store(Valid(_): Valid<SignIn>) -> Redirect {
-    redirect!(passkey_sign_in::show)
+/// Takes the e-mail address and sends it to the issuer of the vereniging that verified its domain,
+/// or else on to the passkey prompt.
+// NOTE: ASVS 5.0 6.3.8: only the domain is looked up, never the address, so every address of a domain
+// gets the same answer; ASVS 5.0 6.8.1: only a domain its vereniging proved routes (ARCHITECTURE 4.4).
+pub async fn store(session: Session, inertia: Inertia, Valid(form): Valid<SignIn>) -> laravel::Result<Response> {
+    if let Some(vereniging) = SignInDomain::route(&form.email).await?
+        && let Some(leave) = issuer_sign_in::leave(vereniging, &session, &inertia).await?
+    {
+        return Ok(leave.into_response());
+    }
+
+    Ok(redirect!(passkey_sign_in::show).into_response())
 }
 
 /// Signs the user out and ends the session on the server.

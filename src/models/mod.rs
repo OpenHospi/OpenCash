@@ -17,6 +17,7 @@ mod declaratie;
 mod document;
 mod fiscal_status;
 mod invitation;
+mod issuer;
 mod journal_entry;
 mod known_device;
 mod kostenplaats;
@@ -25,6 +26,7 @@ mod passkey;
 pub mod report;
 pub mod rgs;
 mod role;
+mod sign_in_domain;
 mod subkostenplaats;
 mod user;
 mod vereniging;
@@ -58,6 +60,7 @@ pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,
 };
+pub use issuer::{Connection, Issuer, IssuerError, IssuerKind, IssuerPolicy};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
@@ -70,6 +73,7 @@ pub use passkey::{
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
+pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
 pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};

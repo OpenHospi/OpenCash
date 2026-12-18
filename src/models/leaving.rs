@@ -335,7 +335,7 @@ impl Vereniging {
 /// statement per table deletes the vereniging whole. The test
 /// `the_deletion_knows_every_table_of_a_vereniging` fails for a table with a `vereniging_id` that
 /// is not here.
-pub const TENANT_TABLES: [&str; 37] = [
+pub const TENANT_TABLES: [&str; 39] = [
     "betalingen_aan_personen",
     "ontvanger_jaren",
     "ontvangers",
@@ -355,6 +355,8 @@ pub const TENANT_TABLES: [&str; 37] = [
     "btw_status",
     "btw_aangiften",
     "aangifteschema",
+    "issuers",
+    "sign_in_domains",
     "recovery_codes",
     "known_devices",
     "passkey_resets",
