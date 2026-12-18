@@ -1576,6 +1576,21 @@ const nl = {
         notConnected: 'Niet gekoppeld',
         connect: 'Koppelen',
         manage: 'Beheren',
+        mollieLine: 'Betalingen en uitbetalingen van jullie Mollie-account.',
+        mollieConnect: 'Koppelen met Mollie',
+        connectedTo: (organization: string, date: string) => `Gekoppeld met ${organization} sinds ${date}`,
+        disconnect: 'Ontkoppelen',
+        disconnectConfirm:
+            'OpenCash trekt zijn toegang bij Mollie in en leest daarna geen betalingen en uitbetalingen meer. Wat al geboekt is, blijft staan.',
+        unavailable: 'Mollie is op deze server niet ingesteld.',
+        outcomes: {
+            connected: 'Mollie is gekoppeld.',
+            denied: 'De koppeling is bij Mollie geweigerd.',
+            invalid: 'Dit antwoord van Mollie hoort bij geen koppeling van deze sessie. Probeer het opnieuw.',
+            scopes: 'Mollie gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en geef alle rechten.',
+            refused: 'Mollie weigerde de koppeling. Probeer het opnieuw.',
+            unreachable: 'Mollie is niet bereikbaar. Probeer het later opnieuw.',
+        } as Record<string, string>,
     },
     exportAndLeave: {
         export: 'Export',
