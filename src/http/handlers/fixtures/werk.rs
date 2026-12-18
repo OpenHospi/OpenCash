@@ -171,7 +171,7 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
             "canBook" => writes(&variant.role),
             kostenplaatsen => kostenplaatsen(),
             // Start balances on an asset account and how many fixed assets were made from each.
-            assetLines => json!([{ "account": "0100", "date": "2026-09-01", "cost": 150000, "assets": 2 }]),
+            assetLines => json!([{ "line": 1, "account": "0100", "date": "2026-09-01", "cost": 150000, "assets": 2 }]),
             boekjaar => "2026-2027",
             rows => json!([
                 row("0100", "Inventaris", "bezitting", 150000, Some(150000)),
