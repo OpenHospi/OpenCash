@@ -9,12 +9,12 @@ use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
-use laravel::validation::invalid;
+use laravel::validation::{Sometimes, invalid};
 
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    Account, AuditAction, AuditRecord, Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, User, Vereniging,
-    VerenigingId,
+    Account, AccountChange, AccountId, AuditAction, AuditRecord, Kostenplaats, KostenplaatsId, LedgerPolicy,
+    Subkostenplaats, User, Vereniging, VerenigingId,
 };
 
 super::id! {
@@ -55,10 +55,11 @@ impl Kostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, a validation error on `name` when it is blank
-    /// and on `number` outside 100 to 999 or when another kostenplaats has it, and a [`KeyError`].
+    /// Returns a `403` when `actor` is not the penningmeester, a validation error on `name` when it
+    /// is blank and on `number` outside 100 to 999 or when another kostenplaats has it, and a
+    /// [`KeyError`].
     pub async fn add(actor: &User, number: i32, name: &str) -> laravel::Result<Self> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
         let name = name.trim();
         if name.is_empty() {
@@ -89,10 +90,10 @@ impl Kostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, a validation error on a blank `name`, and a
-    /// [`KeyError`].
+    /// Returns a `403` when `actor` is not the penningmeester, a validation error on a blank
+    /// `name`, and a [`KeyError`].
     pub async fn rename(&mut self, actor: &User, name: &str) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         let name = name.trim();
         if name.is_empty() {
             invalid!(name => "required");
@@ -107,10 +108,10 @@ impl Kostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, and a validation error on `number` outside 100 to
-    /// 999 or when another kostenplaats has it.
+    /// Returns a `403` when `actor` is not the penningmeester, and a validation error on `number`
+    /// outside 100 to 999 or when another kostenplaats has it.
     pub async fn renumber(&mut self, actor: &User, number: i32) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         lock(self.vereniging_id).await?;
         ensure_free(self.vereniging_id, Some(self.id), number).await?;
         update!(self { number }).await?;
@@ -122,10 +123,10 @@ impl Kostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, and a validation error on `active` when this is
-    /// Algemeen, which the database refuses as well.
+    /// Returns a `403` when `actor` is not the penningmeester, and a validation error on `active`
+    /// when this is Algemeen, which the database refuses as well.
     pub async fn set_active(&mut self, actor: &User, active: bool) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         if self.standard && !active {
             invalid!(active => "standardKostenplaats");
         }
@@ -139,23 +140,70 @@ impl Kostenplaats {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book.
+    /// Returns a `403` when `actor` is not the penningmeester.
     pub async fn set_commissie(&mut self, actor: &User, is_commissie: bool) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         update!(self { is_commissie }).await?;
 
         self.audit(actor).await
+    }
+
+    /// Makes `accounts` the kostenplaats's own kas and bank accounts: it links each of them and
+    /// unlinks every other account linked to it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and a validation error on
+    /// `accounts` for an account that is no kas or bank account of the vereniging, or that is
+    /// another kostenplaats's own.
+    // NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-15): a kostenplaats's own kas or bank account
+    // stays an account of the vereniging, linked to the kostenplaats; RGS 3.9 BLimKas and BLimBan
+    // are the kas and bank accounts, as the accounts_kostenplaats_check of the database requires.
+    pub async fn own_accounts(&self, actor: &User, accounts: &[AccountId]) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let id = Some(self.id);
+        let touched = Account::query()
+            .filter(
+                Account::vereniging_id.eq(self.vereniging_id)
+                    & (Account::id.is_in(accounts) | Account::kostenplaats_id.eq(id)),
+            )
+            .lock_for_update()
+            .get()
+            .await?;
+        for wanted in accounts {
+            let Some(account) = touched.iter().find(|account| account.id == *wanted) else {
+                invalid!(accounts => "ownAccount");
+            };
+            if !account.rgs_code.starts_with("BLimKas") && !account.rgs_code.starts_with("BLimBan") {
+                invalid!(accounts => "ownAccount");
+            }
+            if account.kostenplaats_id.is_some_and(|linked| linked != self.id) {
+                invalid!(accounts => "ownAccountTaken");
+            }
+        }
+        for mut account in touched {
+            let linked = accounts.contains(&account.id);
+            if (account.kostenplaats_id == id) != linked {
+                let change = AccountChange {
+                    kostenplaats_id: Sometimes::Present(id.filter(|_| linked)),
+                    ..AccountChange::default()
+                };
+                Account::change(actor, &mut account, change).await?;
+            }
+        }
+
+        Ok(())
     }
 
     /// Removes a kostenplaats that nothing refers to.
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, and a validation error on `kostenplaats` for
-    /// Algemeen, once a booking line uses it, or while a subkostenplaats or an account belongs to
-    /// it; the database refuses the first two as well.
+    /// Returns a `403` when `actor` is not the penningmeester, and a validation error on
+    /// `kostenplaats` for Algemeen, once a booking line uses it, or while a subkostenplaats or an
+    /// account belongs to it; the database refuses the first two as well.
     pub async fn remove(self, actor: &User) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         if self.standard {
             invalid!(kostenplaats => "standardKostenplaats");
         }

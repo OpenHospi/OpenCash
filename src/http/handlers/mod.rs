@@ -46,6 +46,7 @@ pub mod hardware_key;
 pub mod home;
 pub mod invitations;
 pub mod journal_entries;
+pub mod kostenplaats_accounts;
 pub mod kostenplaatsen;
 pub mod kostenplaatsgroepen;
 pub mod language;
