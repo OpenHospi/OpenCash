@@ -46,7 +46,6 @@ fn vereniging(name: &str, extra: Value) -> Value {
         "city": "Utrecht",
         "year_start": "2026-09-01",
         "btw_plichtig": false,
-        "special_categories": false,
         "role_address": "Bestuur@Example.test",
     });
     body.as_object_mut()
@@ -202,31 +201,6 @@ async fn signed_up_without_kvk(app: &Application, name: &str, email: &str, ip: i
     applicant.enrol().await
 }
 
-// NOTE: AVG art. 9 lid 1; #607: a yes in step 2 flags the vereniging, which never rejects it.
-#[laravel::test]
-async fn a_yes_to_the_art9_question_flags_the_vereniging(app: Application) -> laravel::Result<()> {
-    let _kvk = kvk_answers(found());
-    let mut applicant = Applicant::at(&app, [203, 0, 113, 30]);
-    applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
-    applicant
-        .describe(vereniging("Synthetica", json!({ "special_categories": true })))
-        .await;
-    let code = applicant.account("pen@example.test").await;
-    applicant.confirm(&code).await;
-    applicant.enrol().await.assert_redirect_to("/recovery-codes");
-
-    let (vereniging, _) = founded("synthetica").await?;
-    assert!(vereniging.special_categories);
-    assert_eq!(vereniging.status, VerenigingStatus::Pending);
-    let answer = vereniging
-        .id
-        .scope(async || Vereniging::art9(vereniging.id).await)
-        .await?;
-    assert!(answer.invitations_wait());
-
-    Ok(())
-}
-
 /// Reads the vereniging of `slug` with its signup.
 async fn founded(slug: &str) -> laravel::Result<(Vereniging, Signup)> {
     let vereniging = Vereniging::by_slug(slug).await?;
@@ -261,7 +235,6 @@ async fn a_signup_founds_a_pending_vereniging_with_its_penningmeester(app: Appli
     assert_eq!(signup.board_role, BoardRole::Secretaris);
     assert_eq!(signup.kind, Some(VerenigingKind::Studievereniging));
     assert_eq!(signup.btw_plichtig, Some(false));
-    assert!(!vereniging.special_categories);
     assert!(!signup.fast_lane, "a passkey signup never takes the fast lane");
     vereniging
         .id
@@ -538,7 +511,6 @@ async fn the_vereniging_step_refuses_what_the_review_cannot_use(app: Application
         (without("city"), "city"),
         (without("year_start"), "year_start"),
         (without("btw_plichtig"), "btw_plichtig"),
-        (without("special_categories"), "special_categories"),
         (without("role_address"), "role_address"),
         (without("about"), "about"),
         (without("link"), "link"),

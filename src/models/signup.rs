@@ -84,8 +84,6 @@ pub struct SignupVereniging {
     pub city: String,
     pub kind: VerenigingKind,
     pub btw_plichtig: bool,
-    /// Whether membership reveals a special category of personal data (AVG art. 9 lid 1).
-    pub special_categories: bool,
     pub boekjaar_start: Date,
     /// The address of the bestuur, such as `bestuur@`, for the notices of `docs/ARCHITECTURE.md` 4.11.
     pub role_address: String,
@@ -166,12 +164,7 @@ impl Signup {
         let mut vereniging = Vereniging::find_or_fail(id).await?;
         let role_address =
             Some(encryption::encrypt(id, &role_address_record(id), registration.role_address.as_bytes()).await?);
-        let special_categories = registration.special_categories;
-        update!(vereniging {
-            role_address,
-            special_categories
-        })
-        .await?;
+        update!(vereniging { role_address }).await?;
         let user = User::register_as(application.user, id, &applicant.name, &applicant.email).await?;
         Vereniging::furnish(&user, registration.boekjaar_start, Length::TwelveMonths, "signup").await?;
         let email_domain = applicant

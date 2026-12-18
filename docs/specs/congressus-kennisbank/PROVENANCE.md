@@ -19,7 +19,7 @@
   git-ignored `.vendor-cache/congressus-kennisbank/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache
-- Cache tree digest: `1068d284cdada448de540ce09b17c7c478726808de61aa591acb8792059b0090`
+- Cache tree digest: `918371962047d3bd0465de06d966c059e28821e53dc96a0c2fbee1c1c191b3bb`
   (the "Congressus kennisbank articles" row; sha256 over the sorted `pin  path` listing)
 
 ## Files
@@ -32,7 +32,7 @@ is pinned on the text of its first such element only, so a change to the
 site's navigation or footer keeps the pin. The pin of a PDF or XML file is
 the sha256 of its bytes.
 
-- `1163422.html` pin `18ab1abda559744af45b8dcb276bf80f9bbd0644e2b38e87463d3cdf9304ba15` (99858 bytes as served)
+- `1163422.html` pin `18ab1abda559744af45b8dcb276bf80f9bbd0644e2b38e87463d3cdf9304ba15` (99846 bytes as served)
   <https://support.congressus.nl/nl/articles/1163422-authenticatie-in-twee-stappen-instellen>
 - `2579968.html` pin `2ebf84cde611f4082ab41b2d603460b8da33de89b3b8cb33493e5487a5609776` (98075 bytes as served)
   <https://support.congressus.nl/nl/articles/2579968-oauth2-app-toevoegen>
@@ -42,9 +42,13 @@ the sha256 of its bytes.
   <https://support.congressus.nl/nl/articles/2743284-hoe-verloopt-inloggen-met-congressus>
 - `2781242.html` pin `3e95eb44ab0a75dd579f960a643dc61ddbfeae9f5f5c5f0585397b85b4ed651d` (88687 bytes as served)
   <https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api>
-- `4449174.html` pin `9bbd0c29e63aa6c7349188b8c96bdc875d9eb2f839d53342cd82c41b96940621` (99965 bytes as served)
+- `4449174.html` pin `9bbd0c29e63aa6c7349188b8c96bdc875d9eb2f839d53342cd82c41b96940621` (99959 bytes as served)
   <https://support.congressus.nl/nl/articles/4449174-sepa-machtiging-toevoegen-en-of-iban-met-incasso-machtiging-wijzigen>
-- `9665410.html` pin `7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8` (114543 bytes as served)
+- `4860333.html` pin `4a264dc7991453db0181077643ec0bf14256bd7f1a728cc248e0ccaee272d291` (99845 bytes as served)
+  <https://support.congressus.nl/nl/articles/4860333-een-creditfactuur-maken>
+- `6087302.html` pin `2439a3060246f4b0ec6f3250264b51c31782f9ca525c628b17679037f0feaa66` (90104 bytes as served)
+  <https://support.congressus.nl/nl/articles/6087302-je-mollie-account-koppelen-aan-congressus>
+- `9665410.html` pin `7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8` (114537 bytes as served)
   <https://support.congressus.nl/nl/articles/9665410-betalingen-ontvangen-en-verwerken>
 - `18356268.html` pin `89d39ef841cb8fb87ac992243b0ed75c35f92ef6f64ae417bfee662e40ebe9d8` (96687 bytes as served)
   <https://support.congressus.nl/nl/articles/18356268-inloggen-met-congressus-via-openid-connect>
