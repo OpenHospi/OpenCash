@@ -3,7 +3,7 @@
 name: Start the test OpenBao
 description: >-
   Start OpenBao in dev mode on 127.0.0.1:8200 with the Transit engine enabled,
-  and export OPENBAO_ADDR and OPENBAO_TOKEN. Dev mode keeps everything in
+  and export OPENBAO_ADDR, OPENBAO_TOKEN and OPENBAO_THROWAWAY_ADDR. Dev mode keeps everything in
   memory, unsealed, with a root token made for this job; the tests create and
   destroy the Transit keys of their verenigingen in it.
 runs:
