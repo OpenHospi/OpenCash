@@ -28,7 +28,7 @@ CREATE TRIGGER deletion_started BEFORE INSERT ON admin_audit_records
     EXECUTE FUNCTION admin_audit_records_deletion_started();
 
 CREATE OR REPLACE VIEW admin_verenigingen WITH (security_barrier) AS
-    SELECT v.id, v.name, v.slug, v.status,
+    SELECT v.id, v.name, v.status,
         (SELECT count(*) FROM users u WHERE u.vereniging_id = v.id) AS users,
         (SELECT count(*) FROM journal_entries e WHERE e.vereniging_id = v.id) AS journal_entries,
         (SELECT count(*) FROM documents d WHERE d.vereniging_id = v.id) AS documents,

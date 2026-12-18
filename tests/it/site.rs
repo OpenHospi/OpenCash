@@ -5,7 +5,7 @@
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 
-const PAGES: [(&str, &str, &str); 9] = [
+const PAGES: [(&str, &str, &str); 10] = [
     ("/functies", "Site/Features", "Functies"),
     ("/veiligheid", "Site/Security", "Veiligheid en privacy"),
     ("/over", "Site/About", "Over OpenCash"),
@@ -16,6 +16,7 @@ const PAGES: [(&str, &str, &str); 9] = [
         "Site/Legal",
         "Verwerkersovereenkomst",
     ),
+    ("/juridisch/gebruiksvoorwaarden", "Site/Legal", "Gebruiksvoorwaarden"),
     ("/juridisch/export", "Site/Legal", "Export en overstappen"),
     ("/juridisch/toegankelijkheid", "Site/Legal", "Toegankelijkheid"),
     ("/juridisch/kwetsbaarheid-melden", "Site/Legal", "Kwetsbaarheid melden"),
@@ -67,7 +68,7 @@ async fn a_public_page_takes_the_chosen_language(app: Application) {
 
 #[laravel::test]
 async fn a_signed_in_user_goes_from_the_home_page_to_the_app(app: Application) -> laravel::Result<()> {
-    let (_, link) = crate::sign_in::invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = crate::sign_in::invited(&app, "Synthetica").await?;
     let (session, _) = crate::sign_in::enrolled(&app, &link).await;
 
     app.get("/")

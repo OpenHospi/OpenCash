@@ -24,6 +24,7 @@ impl SpanExporter for Exported {
 static EXPORTED: LazyLock<Exported> = LazyLock::new(Exported::default);
 
 const SLUG: &str = "pietje-puk-5c1e";
+const USER: &str = "8675309";
 const EMAIL: &str = "pietje.puk.5c1e@example.test";
 
 fn traced() -> Application {
@@ -37,12 +38,14 @@ fn traced() -> Application {
 }
 
 // NOTE: ASVS 5.0 16.2.5 and AVG art. 5 lid 1 onder c: a trace names the route a request took,
-// never the slug, query string or e-mail address it carried.
+// never the id, query string or e-mail address it carried.
 #[laravel::test(app = traced)]
 async fn a_request_trace_carries_the_route_and_no_personal_data(app: Application) {
     let _logs = app.init_logging().expect("the logger installs");
 
-    app.get(format!("/v/{SLUG}?email={EMAIL}")).await.assert_not_found();
+    app.get(format!("/invitations/{USER}?vereniging={SLUG}&email={EMAIL}"))
+        .await
+        .assert_forbidden();
     app.post("/sign-in").form([("email", EMAIL)]).await;
 
     let spans = EXPORTED.0.lock().expect("the span list is not poisoned").clone();
@@ -51,7 +54,7 @@ async fn a_request_trace_carries_the_route_and_no_personal_data(app: Application
         .filter(|span| span.span_kind == SpanKind::Server)
         .map(|span| span.name.as_ref())
         .collect();
-    assert!(server.contains(&"GET /v/{slug}"), "{server:?}");
+    assert!(server.contains(&"GET /invitations/{user}"), "{server:?}");
     assert!(server.contains(&"POST /sign-in"), "{server:?}");
     assert!(
         spans.iter().any(|span| span
@@ -64,6 +67,7 @@ async fn a_request_trace_carries_the_route_and_no_personal_data(app: Application
         let sent = format!("{} {:?} {:?}", span.name, span.attributes, span.events.events);
         for kept_out in [
             SLUG,
+            USER,
             EMAIL,
             "pietje",
             "url.path",

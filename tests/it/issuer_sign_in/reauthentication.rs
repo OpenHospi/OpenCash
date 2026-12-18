@@ -68,7 +68,7 @@ async fn an_issuer_user_adds_a_first_passkey_after_signing_in_again_there(app: A
     let _queue = queue::fake();
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
-    let session = sign_in(&app, &idp, "1234", "lid@example.test").await;
+    let session = join(&app, &idp, a, "1234", "lid@example.test").await;
     let before = passkeys(a).await?;
 
     let props = passkeys_page(&app, &session).await;
@@ -104,8 +104,8 @@ async fn a_re_authentication_without_a_fresh_auth_time_or_of_another_member_is_r
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
-    let session = sign_in(&app, &idp, "1234", "lid@example.test").await;
-    sign_in(&app, &idp, "5678", "ander@example.test")
+    let session = join(&app, &idp, a, "1234", "lid@example.test").await;
+    join(&app, &idp, a, "5678", "ander@example.test")
         .await
         .assert_redirect_to("/home");
 
@@ -164,7 +164,7 @@ async fn a_signed_in_browser_never_completes_a_sign_in_through_the_callback(app:
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
-    let session = sign_in(&app, &idp, "1234", "lid@example.test").await;
+    let session = join(&app, &idp, a, "1234", "lid@example.test").await;
 
     let back = callback(&app, &session, "code=c&state=s").await;
     back.assert_redirect_to("/home");

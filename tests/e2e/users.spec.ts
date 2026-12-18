@@ -93,7 +93,7 @@ test('a member with a passkey accepts a role by signing in afresh through the in
     browser,
 }, testInfo) => {
     test.setTimeout(180_000);
-    const { slug, link } = invite(testInfo);
+    const { vereniging, link } = invite(testInfo);
     await authenticator(page, { transport: 'internal' });
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
@@ -111,7 +111,7 @@ test('a member with a passkey accepts a role by signing in afresh through the in
         await page.getByRole('option', { name: role }).click();
         await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
         await expect(dialog).toBeHidden();
-        return queuedInvitation(slug, since);
+        return queuedInvitation(vereniging, since);
     };
 
     // Noor signs up as a member without a role, in a browser of her own.
@@ -144,7 +144,7 @@ test('an invitation answered with a passkey the server no longer knows is signal
     browser,
 }, testInfo) => {
     test.setTimeout(180_000);
-    const { slug, link } = invite(testInfo);
+    const { vereniging, link } = invite(testInfo);
     await authenticator(page, { transport: 'internal' });
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
@@ -162,7 +162,7 @@ test('an invitation answered with a passkey the server no longer knows is signal
         await page.getByRole('option', { name: role }).click();
         await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
         await expect(dialog).toBeHidden();
-        return queuedInvitation(slug, since);
+        return queuedInvitation(vereniging, since);
     };
 
     const noorsLink = await inviteNoor('Declaratie-indiener');
@@ -199,7 +199,7 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
     browser,
 }, testInfo) => {
     test.setTimeout(180_000);
-    const { slug, link } = invite(testInfo);
+    const { vereniging, link } = invite(testInfo);
     await authenticator(page, { transport: 'internal' });
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
@@ -216,7 +216,7 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
     await page.getByRole('option', { name: 'Bestuur' }).click();
     await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
     await expect(dialog).toBeHidden();
-    const first = await queuedInvitation(slug, since);
+    const first = await queuedInvitation(vereniging, since);
 
     const enrol = async (invitation: string) => {
         const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
@@ -261,7 +261,7 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
     expect(signIns).toEqual([]);
 
     // The new invitation enrols a new passkey on a new device, and Noor keeps her role.
-    await enrol(await queuedInvitation(slug, again));
+    await enrol(await queuedInvitation(vereniging, again));
     await page.reload();
     await expect(row.getByText('Bestuur').filter({ visible: true })).toBeVisible();
     await expect(row.getByText('Uitgenodigd')).toHaveCount(0);
@@ -273,7 +273,7 @@ test("a bestuurslid proposes to reset the penningmeester's passkeys and withdraw
     browser,
 }, testInfo) => {
     test.setTimeout(180_000);
-    const { slug, link } = invite(testInfo);
+    const { vereniging, link } = invite(testInfo);
     await authenticator(page, { transport: 'internal' });
     await page.goto(link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
@@ -292,7 +292,7 @@ test("a bestuurslid proposes to reset the penningmeester's passkeys and withdraw
     await expect(dialog).toBeHidden();
     const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
     await authenticator(noor, { transport: 'internal' });
-    await noor.goto(await queuedInvitation(slug, since));
+    await noor.goto(await queuedInvitation(vereniging, since));
     await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
     await noor.getByRole('button', { name: 'Downloaden' }).click();
     await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();

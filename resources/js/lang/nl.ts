@@ -26,6 +26,7 @@ const nl = {
             contact: 'Contact',
             privacy: 'Privacyverklaring',
             processing: 'Verwerkersovereenkomst',
+            terms: 'Gebruiksvoorwaarden',
             export: 'Export en overstappen',
             accessibility: 'Toegankelijkheid',
             vulnerability: 'Kwetsbaarheid melden',
@@ -1076,6 +1077,7 @@ const nl = {
         },
         privacy: 'Stichting OpenHospi gebruikt je naam, e-mailadres en rol om je aanmelding te controleren.',
         privacyMore: 'Volledige privacyverklaring',
+        terms: 'Gebruiksvoorwaarden',
         passkeyLine: 'Met deze passkey log je in. Daarna staat jullie administratie klaar.',
         already: 'Al een account?',
         signIn: 'Inloggen',
@@ -1158,7 +1160,6 @@ const nl = {
         details: 'Gegevens',
         signup: 'Aanmelding',
         decisions: 'Besluiten',
-        slug: 'Inloglink',
         status: 'Status',
         users: 'Gebruikers',
         entries: 'Boekingen',
@@ -1892,9 +1893,9 @@ const nl = {
         chooseTitle: 'Kies je vereniging',
         issuer: {
             refused: 'Inloggen via je vereniging is niet gelukt. Probeer het opnieuw.',
-            email_taken: 'Dit e-mailadres heeft al een account. Log in met je passkey.',
-            no_email: 'Je vereniging gaf geen e-mailadres door. Vraag je bestuur om de scope email.',
-            not_admitted: 'Dit account hoort niet bij een geverifieerd domein van je vereniging.',
+            not_invited: 'Je hebt nog geen uitnodiging, vraag je penningmeester.',
+            other_account: 'Dit account is al gekoppeld aan een ander account in OpenCash.',
+            invitation_used: 'Deze uitnodiging is al gebruikt of vervangen door een nieuwe.',
         },
     },
     passkey: {
@@ -1924,6 +1925,11 @@ const nl = {
         description: (name: string) => `Voor ${name}.`,
         button: 'Passkey aanmaken',
         cancelled: 'Het aanmaken is afgebroken.',
+    },
+    invitationIssuer: {
+        congressus: 'Inloggen met Congressus',
+        generic: 'Inloggen via je vereniging',
+        or: 'of',
     },
     recoveryCodes: {
         title: 'Bewaar je herstelcodes',
