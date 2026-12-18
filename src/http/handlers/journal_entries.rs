@@ -320,7 +320,7 @@ pub async fn form(
             subkostenplaatsen => subkostenplaatsen(vereniging).await?,
             btw => BtwStatus::plichtig_on(vereniging, today).await?,
             tarieven => json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }),
-            budgets => budgets(vereniging).await?,
+            budgets => budgets(Boekjaren::of(vereniging, None).await?.shown()).await?,
             today,
             concept,
             correction,
@@ -329,12 +329,15 @@ pub async fn form(
     ))
 }
 
-/// What a booking may still add to the lasten of each kostenplaats of the boekjaar that holds today
-/// before it reaches the warning threshold (`near`) and before it goes over budget (`over`), so the
-/// form can note it; a kostenplaats over budget or without begrote lasten is left out.
-async fn budgets(vereniging: VerenigingId) -> laravel::Result<Value> {
-    let boekjaren = Boekjaren::of(vereniging, None).await?;
-    let warnings = BudgetWarnings::of(boekjaren.shown()).await?;
+/// What a booking may still add to the lasten of each kostenplaats of `boekjaar` before it reaches
+/// the warning threshold (`near`) and before it goes over budget (`over`), so a form can note it; a
+/// kostenplaats over budget or without begrote lasten is left out.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(crate) async fn budgets(boekjaar: &Boekjaar) -> laravel::Result<Value> {
+    let warnings = BudgetWarnings::of(boekjaar).await?;
     let rooms: serde_json::Map<String, Value> = warnings
         .lasten
         .iter()

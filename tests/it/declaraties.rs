@@ -44,7 +44,7 @@ fn photo() -> Vec<u8> {
 }
 
 /// Hands in a declaratie of `cents` with the synthetic IBAN `number` as `user`.
-async fn submit(app: &Application, a: VerenigingId, user: &User, cents: i64, number: u64) -> TestResponse {
+pub(crate) async fn submit(app: &Application, a: VerenigingId, user: &User, cents: i64, number: u64) -> TestResponse {
     let (cents, iban) = (cents.to_string(), iban(number));
     app.post(DECLARATIES)
         .acting_as(user)
@@ -78,7 +78,7 @@ async fn post(app: &Application, a: VerenigingId, user: &User, path: &str, body:
         .await
 }
 
-async fn last(a: VerenigingId) -> laravel::Result<Declaratie> {
+pub(crate) async fn last(a: VerenigingId) -> laravel::Result<Declaratie> {
     a.scope(async || {
         Declaratie::query()
             .order_by(Declaratie::id.desc())
