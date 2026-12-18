@@ -27,7 +27,8 @@ use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
-    BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, Vereniging, VerenigingId, today,
+    BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, Vereniging, VerenigingId,
+    XafImport, today,
 };
 use crate::rules::BtwForm;
 use crate::rules::btw_tarieven::TARIEVEN;
@@ -161,7 +162,23 @@ impl Archive {
 pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> laravel::Result<()> {
     let vereniging = boekjaar.vereniging_id;
     let mut archive = Archive::new(sender);
-    archive.add("LEESMIJ.txt", readme(boekjaar).as_bytes(), true).await?;
+    // The XAF read in from the package before is the vereniging's own record and the source of the
+    // beginbalans of its first boekjaar, so it goes along as it came.
+    let imported = XafImport::of(vereniging)
+        .await?
+        .filter(|import| import.boekjaar_id == boekjaar.id && import.journal_entry_id.is_some());
+    archive
+        .add("LEESMIJ.txt", readme(boekjaar, imported.as_ref()).as_bytes(), true)
+        .await?;
+    if let Some(import) = &imported {
+        archive
+            .add(
+                &format!("vorig-pakket/auditfile-{}.xaf", import.fiscal_year),
+                &import.file().await?,
+                true,
+            )
+            .await?;
+    }
     archive
         .csv(
             "boekjaar.csv",
@@ -261,7 +278,7 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
 }
 
 /// The text that opens the export, in Dutch and in English.
-fn readme(boekjaar: &Boekjaar) -> String {
+fn readme(boekjaar: &Boekjaar, imported: Option<&XafImport>) -> String {
     let label = boekjaar.label();
     let (xaf, xaf_en) = match FiscalYear::new(boekjaar.starts_on, boekjaar.ends_on) {
         Ok(_) => (
@@ -277,9 +294,25 @@ fn readme(boekjaar: &Boekjaar) -> String {
              names a boekjaar of one or two calendar years.",
         ),
     };
+    let (vorig, vorig_en) = imported.map_or_else(Default::default, |import| {
+        (
+            format!(
+                "- vorig-pakket/auditfile-{0}.xaf: de XAF van boekjaar {0} uit het vorige pakket, zoals die\n  \
+                 is ingelezen; de eindsaldi ervan vormen de beginbalans.\n",
+                import.fiscal_year
+            ),
+            format!(
+                "vorig-pakket/auditfile-{0}.xaf is the XAF of boekjaar {0} from the package before, as it\n\
+                 was read in; its closing saldi open this boekjaar.\n",
+                import.fiscal_year
+            ),
+        )
+    });
     format!(
         include_str!("leesmij.txt"),
         boekjaar = label,
+        vorig = vorig,
+        vorig_en = vorig_en,
         begin = boekjaar.starts_on,
         einde = boekjaar.ends_on,
         xaf = xaf,
@@ -548,8 +581,8 @@ async fn lines(
 /// Writes the boekjaar as an XML Auditfile Financieel 4.0, unless it reaches into three calendar
 /// years, which XAF cannot name; LEESMIJ then says so.
 // NOTE: docs/ARCHITECTURE.md 4.11 and the ODB package XML Auditfile Financieel 4.0.3: one RGScode
-// per ledgerAccount and the boekjaar's RGS version in the header. The vereniging's btw number and
-// KvK number are not kept in OpenCash, so taxRegIdent stays empty and Commercenr is left out.
+// per ledgerAccount and the boekjaar's RGS version in the header. FunHie company/taxRegIdent is the
+// btw-id, empty without one, and Commercenr the KvK number of the signup, left out without one.
 async fn auditfile(
     archive: &mut Archive,
     boekjaar: &Boekjaar,
@@ -560,14 +593,15 @@ async fn auditfile(
     let Ok(fiscal_year) = FiscalYear::new(boekjaar.starts_on, boekjaar.ends_on) else {
         return Ok(());
     };
+    let vereniging = Vereniging::find_or_fail(boekjaar.vereniging_id).await?;
     let file = Auditfile {
         fiscal_year,
         created_on: today()?,
         software_version: env!("CARGO_PKG_VERSION").to_owned(),
         rgs_version: boekjaar.rgs_version.clone(),
-        company_name: Vereniging::find_or_fail(boekjaar.vereniging_id).await?.name,
-        commerce_nr: None,
-        tax_reg_ident: String::new(),
+        tax_reg_ident: vereniging.decrypt_btw_id().await?.unwrap_or_default(),
+        company_name: vereniging.name,
+        commerce_nr: vereniging.kvk_number,
         accounts,
         opening: opening
             .into_iter()

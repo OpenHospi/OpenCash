@@ -548,3 +548,141 @@ async fn only_the_penningmeester_marks_a_tijdvak_of_the_own_vereniging(app: Appl
     })
     .await
 }
+
+const BTW_ID: &str = "/settings/btw/btw-id";
+
+/// The btw-id column of `vereniging` as stored, ciphertext or none.
+async fn stored_btw_id(vereniging: VerenigingId) -> laravel::Result<Option<Vec<u8>>> {
+    vereniging
+        .scope(async || Ok(Vereniging::find_or_fail(vereniging).await?.btw_id))
+        .await
+}
+
+// NOTE: decision on #554 (2026-12-18): the penningmeester enters the btw-id of a btw-plichtige
+// vereniging; it is encrypted under the vereniging's key (docs/ARCHITECTURE.md 4.1).
+#[laravel::test]
+async fn the_penningmeester_enters_and_removes_the_btw_id_which_is_stored_encrypted(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    as_user(app.get(BTW), a, &pen)
+        .await
+        .assert_inertia()
+        .equals("btwId", json!(null))
+        .equals("plichtig", false);
+    a.scope(async || BtwStatus::set(&pen, date(2027, 1, 1), BtwPlicht::BtwPlichtig).await)
+        .await?;
+    as_user(app.put(BTW_ID).form([("btw_id", "NL123456789B01")]), a, &pen)
+        .await
+        .assert_redirect_to(BTW);
+
+    let sealed = stored_btw_id(a).await?.expect("the btw-id is stored");
+    assert!(
+        !sealed.windows(9).any(|part| part == b"123456789"),
+        "the btw-id is stored encrypted"
+    );
+    as_user(app.get(BTW), a, &pen)
+        .await
+        .assert_inertia()
+        .equals("btwId", "NL123456789B01")
+        .equals("plichtig", true);
+    a.scope(async || {
+        assert_eq!(audited(AuditAction::BtwIdChanged).await?, 1);
+        Ok(())
+    })
+    .await?;
+
+    as_user(app.put(BTW_ID).form([("btw_id", "")]), a, &pen)
+        .await
+        .assert_redirect_to(BTW);
+    assert_eq!(stored_btw_id(a).await?, None);
+    a.scope(async || {
+        assert_eq!(audited(AuditAction::BtwIdChanged).await?, 2);
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: Belastingdienst, "Btw-identificatienummer en omzetbelastingnummer"
+// (docs/specs/belastingdienst/pages/btw-id.html): NL, 9 cijfers, B and 2 cijfers.
+#[laravel::test]
+async fn a_btw_id_of_another_form_is_refused(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    for wrong in [
+        "nl123456789b01",
+        "NL12345678B01",
+        "NL1234567890B01",
+        "NL123456789B1",
+        "NL123456789X01",
+        "BE0123456789",
+        "123456789B01",
+        "NL 123456789 B01",
+        "NL123456789B01 extra",
+    ] {
+        as_user(app.put(BTW_ID).form([("btw_id", wrong)]), a, &pen)
+            .await
+            .assert_invalid_messages(&[("btw_id", "btwId")]);
+    }
+    assert_eq!(stored_btw_id(a).await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_penningmeester_sets_the_btw_id_of_their_own_vereniging(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let holders = a
+        .scope(async || {
+            let mut holders = Vec::new();
+            for (name, grant) in [
+                ("bestuurslid", Some(Grant::Bestuur)),
+                (
+                    "kas",
+                    Some(Grant::Kascommissie {
+                        appointed_on: date(2026, 10, 1),
+                    }),
+                ),
+                ("aspirant", Some(Grant::AspirantPenningmeester)),
+                ("lid", None),
+            ] {
+                let user = member(name).await?;
+                if let Some(grant) = grant {
+                    give_role(&pen, user.id, grant).await?;
+                }
+                holders.push(user);
+            }
+            Role::set_may_book(&pen, holders[0].id, true).await?;
+            for holder in &holders {
+                assert_forbidden(Vereniging::set_btw_id(holder, Some("NL123456789B01")).await);
+            }
+
+            Ok(holders)
+        })
+        .await?;
+
+    for holder in &holders {
+        as_user(app.put(BTW_ID).form([("btw_id", "NL123456789B01")]), a, holder)
+            .await
+            .assert_forbidden();
+    }
+    app.put(BTW_ID)
+        .form([("btw_id", "NL123456789B01")])
+        .await
+        .assert_redirect_to("/sign-in");
+    assert_eq!(stored_btw_id(a).await?, None);
+
+    // Another vereniging's penningmeester sets only that vereniging's btw-id.
+    as_user(app.put(BTW_ID).form([("btw_id", "NL987654321B02")]), b, &pen_b)
+        .await
+        .assert_redirect_to(BTW);
+    assert_eq!(stored_btw_id(a).await?, None);
+    let b_btw_id = b
+        .scope(async || Vereniging::find_or_fail(b).await?.decrypt_btw_id().await)
+        .await?;
+    assert_eq!(b_btw_id.as_deref(), Some("NL987654321B02"));
+
+    Ok(())
+}

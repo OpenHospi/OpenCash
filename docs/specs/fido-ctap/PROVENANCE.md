@@ -10,7 +10,7 @@
   (`docs/ARCHITECTURE.md` 4.4); WebAuthn decides what OpenCash checks
 - Licence: "Copyright © 2025 FIDO Alliance. All Rights Reserved." No
   reuse is granted, so it is cache only.
-- Fetched: 2026-12-17 by `scripts/vendor/cached-pages.sh` into the
+- Fetched: 2026-12-18 by `scripts/vendor/cached-pages.sh` into the
   git-ignored `.vendor-cache/fido-ctap/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache

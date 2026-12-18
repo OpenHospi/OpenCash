@@ -20,12 +20,10 @@ interface Props {
     admin: AdminPerson;
     vereniging: AdminVereniging;
     deletionStartedAt: string | null;
-    /** The applicant's name, which only a claim keeps. */
-    applicant: string | null;
 }
 
 /** The metadata of one vereniging, with the decisions of the stichting's bestuur for that role. */
-export default function Vereniging({ base, admin, vereniging, deletionStartedAt, applicant }: Props) {
+export default function Vereniging({ base, admin, vereniging, deletionStartedAt }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { date } = useFormat();
@@ -48,9 +46,10 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt,
         [a.login, vereniging.sign_in && a.signIns[vereniging.sign_in]],
         [a.domain, vereniging.email_domain],
         [a.boardRole, vereniging.board_role && t.signup.roles[vereniging.board_role]],
+        [a.kind, vereniging.kind && t.signup.kinds[vereniging.kind]],
+        [t.signup.btw, vereniging.btw_plichtig === null ? null : vereniging.btw_plichtig ? a.yes : a.no],
         [a.about, vereniging.about],
         [a.link, vereniging.link],
-        [a.applicant, applicant],
     ];
     for (const [label, value] of signup) {
         if (value !== null) facts.push([label, value]);

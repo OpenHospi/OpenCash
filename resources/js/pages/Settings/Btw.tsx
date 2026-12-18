@@ -11,6 +11,7 @@ import { SettingsLayout } from '@/components/settings-layout';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
@@ -38,16 +39,19 @@ type Props = {
     statuses: { ingangsdatum: string; status: Status }[];
     tijdvakken: Tijdvak[];
     switches: Switches;
+    /** The btw-id, shown once the vereniging is or was btw-plichtig. */
+    btwId: string | null;
+    plichtig: boolean;
     canEdit: boolean;
-    errors: Partial<Record<'ingangsdatum' | 'status' | 'tijdvak' | 'aangegeven_on', string>>;
+    errors: Partial<Record<'ingangsdatum' | 'status' | 'tijdvak' | 'aangegeven_on' | 'btw_id', string>>;
 };
 
 const btw = '/settings/btw';
 const switchFields = { vpbPlichtig: 'vpb_plichtig', voorraad: 'voorraad', boekverkoop: 'boekverkoop' } as const;
 
-// The settings section Btw en vpb: the btw status per ingangsdatum, and the switches that show the
-// vpb, voorraad and boekverkoop accounts. Only the penningmeester changes them.
-export default function Btw({ statuses, tijdvakken, switches, canEdit, errors }: Props) {
+// The settings section Btw en vpb: the btw status per ingangsdatum, the btw-id, and the switches that
+// show the vpb, voorraad and boekverkoop accounts. Only the penningmeester changes them.
+export default function Btw({ statuses, tijdvakken, switches, btwId, plichtig, canEdit, errors }: Props) {
     const t = useMessages();
     const format = useFormat();
     const form = useRef<HTMLFormElement>(null);
@@ -139,6 +143,12 @@ export default function Btw({ statuses, tijdvakken, switches, canEdit, errors }:
                     </form>
                 )}
             </section>
+            {plichtig && (
+                <>
+                    <Separator />
+                    <BtwIdField btwId={btwId} canEdit={canEdit} error={errors.btw_id} />
+                </>
+            )}
             {tijdvakken.length > 0 && (
                 <>
                     <Separator />
@@ -168,6 +178,51 @@ export default function Btw({ statuses, tijdvakken, switches, canEdit, errors }:
                 </FieldGroup>
             </FieldSet>
         </SettingsLayout>
+    );
+}
+
+/** The btw-id, which the penningmeester enters or removes and the btw overview and the XAF name. */
+function BtwIdField({ btwId, canEdit, error }: { btwId: string | null; canEdit: boolean; error?: string }) {
+    const t = useMessages();
+    const [value, setValue] = useState(btwId ?? '');
+
+    if (!canEdit) {
+        return (
+            <section aria-labelledby="btw-id" className="flex flex-col gap-2">
+                <h3 id="btw-id" className="font-medium">
+                    {t.btw.btwId}
+                </h3>
+                <p className="text-sm tabular-nums">{btwId ?? '–'}</p>
+            </section>
+        );
+    }
+
+    return (
+        <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+                event.preventDefault();
+                router.put(`${btw}/btw-id`, { btw_id: value }, { preserveScroll: true });
+            }}
+        >
+            <Field data-invalid={error ? true : undefined} className="max-w-64">
+                <FieldLabel htmlFor="btw-id">{t.btw.btwId}</FieldLabel>
+                <Input
+                    id="btw-id"
+                    value={value}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="NL123456789B01"
+                    className="tabular-nums"
+                    aria-invalid={error ? true : undefined}
+                    onChange={(event) => setValue(event.currentTarget.value)}
+                />
+                <FieldError>{error && validationMessage(t, error)}</FieldError>
+            </Field>
+            <Button type="submit" className="self-start">
+                {t.btw.btwIdSave}
+            </Button>
+        </form>
     );
 }
 
