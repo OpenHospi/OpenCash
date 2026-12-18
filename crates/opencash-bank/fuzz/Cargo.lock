@@ -175,6 +175,7 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "opencash-money",
+ "opencash-xml",
  "quick-xml",
  "sha2",
  "thiserror",
@@ -192,6 +193,14 @@ dependencies = [
 name = "opencash-money"
 version = "0.1.0"
 dependencies = [
+ "thiserror",
+]
+
+[[package]]
+name = "opencash-xml"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
  "thiserror",
 ]
 
