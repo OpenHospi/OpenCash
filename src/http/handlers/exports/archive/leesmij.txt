@@ -24,6 +24,10 @@ Inhoud:
 - bankrekeningen.csv, bankafschriften.csv, bankregels.csv: de bankrekeningen, de ingelezen
   afschriften en hun regels.
 - bankbestanden/: de afschriften zoals de bank ze leverde; bankbestanden.csv zegt wie ze inlas.
+- declaraties.csv: elke declaratie met een uitgave in dit boekjaar, ook de open en afgewezen,
+  met het besluit en de docref van de bon.
+- ontvangers.csv, ontvanger-jaren.csv, betalingen-aan-personen.csv, vrijwilligersregeling.csv:
+  het register Betalingen aan personen.
 - gebruikers.csv, rollen.csv: wie in OpenCash werkte; de id's in de andere tabellen verwijzen hiernaar.
 - auditlog.csv: elke wijziging, met de hash van de keten.
 - rapporten/: de rapporten als PDF, bij een btw-plichtige vereniging ook het btw-overzicht van
@@ -51,7 +55,10 @@ documenten/ under their docref with index.csv linking each to its entry, the sta
 the bank wrote them in bankbestanden/, and MANIFEST.sha256 with
 a SHA-256 checksum per file (check with "sha256sum -c"). The opening entry is marked "beginbalans"
 in boekingsregels.csv and is already in beginbalans.csv; beginbalans.csv plus the other lines give
-the trial balance.
+the trial balance. declaraties.csv holds every declaratie (expense claim) of the boekjaar,
+open and rejected ones too, with the docref of its receipt; ontvangers.csv,
+ontvanger-jaren.csv, betalingen-aan-personen.csv and vrijwilligersregeling.csv hold the
+register of payments to people.
 {xaf_en}
 {vorig_en}
 Amounts are in euros with a point as the decimal mark. Text that starts with =, +, -, @ or a tab

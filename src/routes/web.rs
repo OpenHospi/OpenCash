@@ -16,15 +16,14 @@ use crate::http::handlers::{
     congressus_invoice_write_offs, congressus_keys, congressus_syncs, corrections, current_session,
     declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections,
     declaraties, document_currents, document_details, document_files, document_pages, documents, entry_documents,
-    exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations, invitations,
-    issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
+    exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations, invitation_issuer,
+    invitations, issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
     kostenplaatsgroepen, language, leave_confirmations, leaving, mollie_authorizations, mollie_connections,
     mollie_days, mollie_openings, mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions,
     passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
     recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_choices,
     sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer,
-    te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations,
-    xaf_imports,
+    te_verwerken, user_invitations, users, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -63,7 +62,6 @@ pub fn routes(route: &mut Router) {
         route
             .post("/sign-in/passkey", passkey_sign_in::store)
             .middleware(throttle_sign_in);
-        route.get("/v/{slug}", vereniging_sign_in::show);
         route.get("/recovery", account_recovery::show);
         route
             .post("/recovery", account_recovery::store)
@@ -109,10 +107,14 @@ pub fn routes(route: &mut Router) {
 
     // An account with a passkey may be signed in when it opens its invitation.
     route
-        .get("/v/{slug}/invitations/{user}", invitations::show)
+        .get("/invitations/{user}", invitations::show)
         .middleware(ValidateSignature);
     route
-        .post("/v/{slug}/invitations/{user}", invitations::update)
+        .post("/invitations/{user}", invitations::update)
+        .middleware(ValidateSignature)
+        .middleware(throttle_sign_in);
+    route
+        .post("/invitations/{user}/issuer", invitation_issuer::store)
         .middleware(ValidateSignature)
         .middleware(throttle_sign_in);
 

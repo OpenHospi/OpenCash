@@ -521,7 +521,7 @@ async fn a_result_line_always_carries_a_kostenplaats(app: Application) -> larave
         .expect("a sequence has a value");
     let refused = c
         .scope(async || {
-            db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'C', 'c')")
+            db::query!("INSERT INTO verenigingen (id, name) VALUES (current_vereniging(), 'C')")
                 .insert()
                 .await?;
             encryption::create_key(c).await?;

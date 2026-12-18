@@ -61,14 +61,14 @@ async fn the_default_seeder_invites_a_user_of_every_role_and_a_member_without(ap
 
 #[laravel::test]
 async fn each_run_of_the_seeder_founds_a_vereniging_of_its_own(app: Application) -> laravel::Result<()> {
-    let mut slugs = Vec::new();
+    let mut ids = Vec::new();
     for _ in 0..2 {
         app.command_args(["db:seed"]).await.assert_successful();
         let id = last_vereniging().await?;
-        slugs.push(id.scope(async || Vereniging::find_or_fail(id).await).await?.slug);
+        ids.push(id.scope(async || Vereniging::find_or_fail(id).await).await?.id);
     }
 
-    assert_ne!(slugs[0], slugs[1]);
+    assert_ne!(ids[0], ids[1]);
 
     Ok(())
 }

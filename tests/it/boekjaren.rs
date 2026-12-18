@@ -10,7 +10,6 @@ use app::models::{
 use laravel::testing::{TestRequest, TestResponse};
 use opencash_money::{Amount, Side, Signed};
 use serde_json::json;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laravel::db;
 use laravel::http::client;
@@ -26,10 +25,7 @@ use laravel::validation::Sometimes;
 
 /// Creates a vereniging whose first boekjaar starts on `start`, and returns its penningmeester.
 async fn vereniging(app: &Application, args: &[&str]) -> laravel::Result<(VerenigingId, User)> {
-    // Each vereniging of a test needs its own sign-in link.
-    static COUNT: AtomicUsize = AtomicUsize::new(0);
-    let slug = format!("v-{}", COUNT.fetch_add(1, Ordering::Relaxed));
-    let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test", "--slug", &slug];
+    let mut command = vec!["vereniging:create", "V", "Pen", "pen@example.test"];
     command.extend_from_slice(args);
     app.command_args(command).await.assert_successful();
     let id = db::query!("SELECT last_value FROM verenigingen_id_seq")

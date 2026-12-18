@@ -29,15 +29,19 @@ use crate::rules::btw_tarieven::TARIEVEN;
 
 mod bank;
 mod budgets;
+mod declaraties;
 mod documents;
 mod ledger;
 mod people;
+mod register;
 
 use bank::{bank, bank_files};
 use budgets::kostenplaatsen_and_budgets;
+use declaraties::declaraties;
 use documents::documents;
 use ledger::{accounts, auditfile, lines, totals};
 use people::{audit_log, people};
+use register::register;
 
 /// The bytes the ZIP wrote that have not gone to the client yet.
 #[derive(Clone, Default)]
@@ -258,6 +262,8 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
     kostenplaatsen_and_budgets(&mut archive, boekjaar).await?;
     bank(&mut archive, boekjaar).await?;
     bank_files(&mut archive, boekjaar).await?;
+    declaraties(&mut archive, boekjaar).await?;
+    register(&mut archive, boekjaar).await?;
     people(&mut archive, vereniging).await?;
     audit_log(&mut archive, vereniging).await?;
     // The balans and the staat show the prior boekjaar beside this one.

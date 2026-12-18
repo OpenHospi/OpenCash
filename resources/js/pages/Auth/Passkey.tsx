@@ -4,6 +4,7 @@
 import { Link, usePage } from '@inertiajs/react';
 
 import { AuthFrame } from '@/components/auth-frame';
+import { type InvitationIssuer, InvitationIssuerButton } from '@/components/invitation-issuer';
 import { PasskeyCard } from '@/components/passkey-card';
 import { useMessages } from '@/lang';
 import { forgetUnknownPasskey, getPasskey, type RequestOptions } from '@/passkey';
@@ -11,18 +12,21 @@ import { forgetUnknownPasskey, getPasskey, type RequestOptions } from '@/passkey
 /**
  * Asks for a passkey: of one vereniging behind its own link, of any after the e-mail page, or of the
  * invited account to accept an invitation, which posts to the invitation link as `action`, or of a
- * role holder as the second factor after a sign-in through the issuer.
+ * role holder as the second factor after a sign-in through the issuer. An invitation may be accepted
+ * through the vereniging's issuer instead.
  */
 export default function Passkey({
     vereniging,
     recovery = null,
     options,
     action = '/sign-in/passkey',
+    issuer = null,
 }: {
     vereniging: string | null;
     recovery?: string | null;
     options: RequestOptions;
     action?: string;
+    issuer?: InvitationIssuer | null;
 }) {
     const t = useMessages();
     const refused = usePage().flash.secondFactor === 'refused';
@@ -40,6 +44,7 @@ export default function Passkey({
                 automatic
                 refused={refused}
             />
+            {issuer && <InvitationIssuerButton issuer={issuer} />}
             <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
                 <Link href="/sign-in" className="underline underline-offset-4">
                     {t.passkey.other}

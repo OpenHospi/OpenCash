@@ -9,21 +9,25 @@ use std::io::{Cursor, Read};
 
 use app::models::report;
 use app::models::{
-    Account, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BtwPlicht, BtwStatus, Document, Grant, JournalEntry,
-    Kostenplaats, Length, NewEntry, NewLine, Subkostenplaats, User, Vereniging, VerenigingId,
+    Account, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BtwPlicht, BtwStatus, Declaratie, Document, Grant,
+    JournalEntry, Kostenplaats, Length, NewEntry, NewLine, Ontvanger, Subkostenplaats, User, Vereniging, VerenigingId,
 };
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::http::client::Attachment;
 use laravel::model::update;
+use laravel::queue;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
+use serde_json::json;
 use zip::ZipArchive;
 
 use super::bank_import::{LINES, by_iban, camt, iban, imported, upload_as, zipped};
+use super::declaraties::{account, last, post as declaratie_post, submit};
 use super::documents::{pdf, session};
+use super::roles::Cast;
 use super::verenigingen::{give_role, member, vereniging};
 
 async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> {
@@ -577,6 +581,284 @@ async fn the_export_names_a_kept_zip_file_by_its_kind(app: Application) -> larav
     let zip: Vec<_> = kept.iter().filter(|name| name.ends_with(".zip")).collect();
     assert_eq!(zip.len(), 1, "{kept:?}");
     assert_eq!(files[*zip[0]], archive);
+
+    Ok(())
+}
+
+async fn first_boekjaar(vereniging: VerenigingId) -> laravel::Result<BoekjaarId> {
+    vereniging
+        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
+        .await
+}
+
+// NOTE: Verordening (EU) 2023/2854 art. 25 lid 2 onder a; BW 2:10 lid 1: every declaratie of the
+// boekjaar goes along, open and rejected ones too, with its receipt and its decision.
+#[laravel::test]
+async fn the_export_holds_every_declaratie_with_its_receipt_and_decision(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let other = Cast::new(&app, "B").await?;
+    submit(&app, other.id, &other.lid, 98_765, 9).await.assert_redirect();
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+    let approved = last(a).await?;
+    submit(&app, a, &cast.lid, 4500, 7).await.assert_redirect();
+    let rejected = last(a).await?;
+    submit(&app, a, &cast.lid, 1250, 7).await.assert_redirect();
+    let open = last(a).await?;
+    declaratie_post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("/declaraties/{}/goedkeuring", approved.id),
+        json!({ "account": account(a, "4010").await?, "kind": "aankoop" }),
+    )
+    .await
+    .assert_redirect();
+    declaratie_post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("/declaraties/{}/afwijzing", rejected.id),
+        json!({ "reason": "=Geen bon" }),
+    )
+    .await
+    .assert_redirect();
+    let entry = a
+        .scope(async || {
+            let booked = Declaratie::query()
+                .filter(Declaratie::id.eq(approved.id))
+                .first_or_fail()
+                .await?
+                .journal_entry_id
+                .expect("an approved declaratie is booked");
+            JournalEntry::query()
+                .filter(JournalEntry::id.eq(booked))
+                .first_or_fail()
+                .await
+        })
+        .await?;
+
+    let response = export(&app, a, &cast.pen, first_boekjaar(a).await?).await;
+    response.assert_ok();
+    let files = files(&response);
+    let rows = table(&files, "declaraties.csv");
+    assert_eq!(rows.len(), 3, "only the declaraties of A");
+    let row = |id: String| {
+        rows.iter()
+            .find(|row| row["id"] == id)
+            .cloned()
+            .expect("the declaratie is in the export")
+    };
+    let booked = row(approved.id.to_string());
+    assert_eq!(booked["status"], "goedgekeurd");
+    assert_eq!(booked["soort"], "aankoop");
+    assert_eq!(booked["bedrag"], "34.95");
+    assert_eq!(booked["datum"], "2026-10-05");
+    assert_eq!(booked["omschrijving"], "Boodschappen borrel");
+    assert_eq!(booked["ingediend_door"], cast.lid.id.to_string());
+    assert_eq!(booked["besloten_door"], cast.pen.id.to_string());
+    assert_eq!(booked["boeking"], entry.number.to_string());
+    assert_eq!(booked["iban"], iban(7));
+    assert_eq!(booked["rekeninghouder"], "Synthetisch Lid");
+    let refused = row(rejected.id.to_string());
+    assert_eq!(refused["status"], "afgewezen");
+    assert_eq!(
+        refused["reden"], "'=Geen bon",
+        "the reason is neutralised against formulas"
+    );
+    assert_eq!(refused["boeking"], "");
+    let waiting = row(open.id.to_string());
+    assert_eq!(
+        (waiting["status"].as_str(), waiting["besloten_door"].as_str()),
+        ("ingediend", "")
+    );
+    let index = table(&files, "index.csv");
+    for declaratie in [&approved, &rejected, &open] {
+        let doc_ref = format!("D{}", declaratie.document_id.expect("a receipt"));
+        assert_eq!(row(declaratie.id.to_string())["docref"], doc_ref);
+        assert!(
+            index.iter().any(|row| row["docref"] == doc_ref),
+            "{doc_ref} is in index.csv"
+        );
+        assert!(
+            files
+                .keys()
+                .any(|name| name.starts_with(&format!("documenten/{doc_ref}."))),
+            "{doc_ref} is in documenten/"
+        );
+    }
+    for (name, bytes) in &files {
+        assert!(
+            !String::from_utf8_lossy(bytes).contains("987.65"),
+            "{name} holds nothing of B"
+        );
+    }
+
+    Ok(())
+}
+
+// NOTE: AVG art. 5 lid 1 onder e: a rejected declaratie past its 12 months exports with its
+// decision and reason, without the receipt and the IBAN the retention schedule removed.
+#[laravel::test]
+async fn a_rejected_declaratie_past_its_retention_exports_without_its_receipt(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 4500, 7).await.assert_redirect();
+    let rejected = last(a).await?;
+    app.travel_to(date(2026, 10, 13).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    declaratie_post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("/declaraties/{}/afwijzing", rejected.id),
+        json!({ "reason": "Geen bon" }),
+    )
+    .await
+    .assert_redirect();
+    app.travel_to(date(2027, 10, 14).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    Declaratie::clear_rejected().await?;
+
+    let files = files(&export(&app, a, &cast.pen, first_boekjaar(a).await?).await);
+    let rows = table(&files, "declaraties.csv");
+    assert_eq!(rows.len(), 1);
+    let row = &rows[0];
+    assert_eq!(
+        (
+            row["status"].as_str(),
+            row["reden"].as_str(),
+            row["docref"].as_str(),
+            row["iban"].as_str(),
+            row["rekeninghouder"].as_str()
+        ),
+        ("afgewezen", "Geen bon", "", "", "")
+    );
+    let receipt = format!("D{}", rejected.document_id.expect("a receipt"));
+    assert!(!files.keys().any(|name| name.contains(&receipt)), "the receipt is gone");
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 6.1; Uitvoeringsbesluit IB 2001 art. 22a lid 3: the register goes
+// along with each person, the payments of the boekjaar and what was recorded per calendar year.
+#[laravel::test]
+async fn the_export_holds_the_register_of_payments_to_people(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let other = Cast::new(&app, "B").await?;
+    let payment = |name: &str, date: &str, cents: i64| {
+        json!({
+            "name": name,
+            "date": date,
+            "cents": cents,
+            "first_month": "2026-09-01",
+            "last_month": "2026-10-01",
+            "kind": "vrijwilligersvergoeding",
+            "minutes": 90,
+        })
+    };
+    let register = "/betalingen-aan-personen";
+    declaratie_post(
+        &app,
+        a,
+        &cast.pen,
+        register,
+        payment("Synthetische Vrijwilliger", "2026-10-01", 22_000),
+    )
+    .await
+    .assert_redirect();
+    declaratie_post(
+        &app,
+        other.id,
+        &other.pen,
+        register,
+        payment("Geheim van B", "2026-10-01", 33_300),
+    )
+    .await
+    .assert_redirect();
+    let ontvanger = a
+        .scope(async || Ok(Ontvanger::query().first_or_fail().await?.id))
+        .await?;
+    let mut next_year = payment("", "2027-10-01", 5_000);
+    next_year["name"] = serde_json::Value::Null;
+    next_year["ontvanger"] = json!(ontvanger);
+    declaratie_post(&app, a, &cast.pen, register, next_year)
+        .await
+        .assert_redirect();
+    for (path, body) in [
+        (
+            format!("{register}/personen/{ontvanger}"),
+            json!({ "year": 2026, "adult": true }),
+        ),
+        (
+            format!("{register}/jaar"),
+            json!({ "year": 2026, "grond": "geen_vpb", "inhoudingsplichtig": false }),
+        ),
+    ] {
+        app.put(path)
+            .acting_as(&cast.pen)
+            .with_session(session(a))
+            .from(register)
+            .json(body)
+            .await
+            .assert_redirect();
+    }
+
+    let files = files(&export(&app, a, &cast.pen, first_boekjaar(a).await?).await);
+    let people = table(&files, "ontvangers.csv");
+    assert_eq!(people.len(), 1, "only the people of A");
+    assert_eq!(people[0]["id"], ontvanger.to_string());
+    assert_eq!(people[0]["naam"], "Synthetische Vrijwilliger");
+    let paid = table(&files, "betalingen-aan-personen.csv");
+    assert_eq!(paid.len(), 1, "only the payment of this boekjaar");
+    assert_eq!(
+        (
+            paid[0]["ontvanger"].as_str(),
+            paid[0]["datum"].as_str(),
+            paid[0]["bedrag"].as_str(),
+            paid[0]["eerste_maand"].as_str(),
+            paid[0]["laatste_maand"].as_str(),
+            paid[0]["soort"].as_str(),
+            paid[0]["minuten"].as_str(),
+        ),
+        (
+            ontvanger.to_string().as_str(),
+            "2026-10-01",
+            "220.00",
+            "2026-09",
+            "2026-10",
+            "vrijwilligersvergoeding",
+            "90"
+        )
+    );
+    let years = table(&files, "ontvanger-jaren.csv");
+    assert_eq!(years.len(), 1);
+    assert_eq!(
+        (years[0]["jaar"].as_str(), years[0]["21_of_ouder"].as_str()),
+        ("2026", "true")
+    );
+    let regeling = table(&files, "vrijwilligersregeling.csv");
+    assert_eq!(
+        regeling
+            .iter()
+            .map(|row| (
+                row["jaar"].as_str(),
+                row["grond"].as_str(),
+                row["inhoudingsplichtig"].as_str()
+            ))
+            .collect::<Vec<_>>(),
+        [("2026", "geen_vpb", "false")]
+    );
+    for (name, bytes) in &files {
+        assert!(
+            !String::from_utf8_lossy(bytes).contains("Geheim van B"),
+            "{name} holds nothing of B"
+        );
+    }
 
     Ok(())
 }
