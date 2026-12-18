@@ -556,7 +556,7 @@ async fn the_confirmation_keeps_its_addresses_only_until_it_is_sent(app: Applica
             email: "weg@example.test".to_owned(),
         };
         mail::to(&person)
-            .queue(DeletionConfirmedMail::new(Locale::Nl)?)
+            .queue(DeletionConfirmedMail::new(Locale::Nl, "Weg")?)
             .delay(35.days())
             .await?;
         let payloads = db::query!("SELECT payload FROM jobs").select_as::<String>().await?;
@@ -640,6 +640,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/aan-de-slag/overgeslagen",
         "/account/passkeys/{passkey}",
         "/admin/sign-in",
+        // Lifts a preservation order, a line in the admin chain.
+        "/admin/verenigingen/{admin_vereniging}/hold",
         "/admin/verenigingen/{admin_vereniging}/suspension",
         // A payment recorded in error in the register of payments to people, which books nothing.
         "/betalingen-aan-personen/{betaling}",
@@ -659,6 +661,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/settings/vertrek",
         "/sign-in",
         "/subkostenplaatsen/{subkostenplaats}",
+        // Only an asset nothing was booked for; its booking line stays.
+        "/vaste-activa/{asset}",
     ]
     .into_iter()
     .map(str::to_owned)

@@ -348,7 +348,11 @@ async fn posted_entries_and_lines_never_change(app: Application) -> laravel::Res
         ("UPDATE journal_lines SET kostenplaats_id = NULL", "never change"),
         ("DELETE FROM journal_lines", "never change"),
         ("TRUNCATE journal_lines", "permission denied"),
-        ("SET LOCAL ROLE opencash_owner; TRUNCATE journal_lines", "never change"),
+        // The assets reference the lines, so only a cascade reaches the trigger.
+        (
+            "SET LOCAL ROLE opencash_owner; TRUNCATE journal_lines CASCADE",
+            "never change",
+        ),
     ] {
         let refused = a
             .scope(async || db::transaction(async |tx| tx.query(statement).unprepared().await.map(drop)).await)
