@@ -27,6 +27,8 @@ pub enum AuditAction {
     BookingWithdrawn,
     /// The penningmeester closed a boekjaar; the subject is the boekjaar.
     BoekjaarClosed,
+    /// The retention schedule deleted a boekjaar whose retention ended; the subject is the boekjaar.
+    BoekjaarDeleted,
     /// The penningmeester opened a closed boekjaar again; the subject is the boekjaar.
     BoekjaarReopened,
     /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.
@@ -235,6 +237,11 @@ pub enum AuditAction {
     /// A passkey that can be backed up was refused, or did not count, for a role that needs one that
     /// cannot; the subject is the user.
     SyncedPasskeyRefused,
+    AssetMade,
+    AssetRemoved,
+    AssetDisposed,
+    AssetsDepreciated,
+    AssetSettingsSet,
     /// A payment to a person went into the register; the subject is the payment.
     BetalingRecorded,
     /// A payment recorded in error left the register; the subject is the payment.

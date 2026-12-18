@@ -24,7 +24,7 @@ use crate::models::{
 /// values they index (`users.email`, `users.issuer_subject`, `users.issuer_iban`, `bank_accounts.iban`, the
 /// line key and counterparty IBAN in `bank_lines.details`, the IBAN of a declaratie), and the files of each
 /// document and each kept bank statement file in storage move too.
-pub const ENCRYPTED: [(&str, &str); 41] = [
+pub const ENCRYPTED: [(&str, &str); 42] = [
     ("recurring_bookings", "form"),
     ("recurring_bookings", "iban"),
     ("verenigingen", "btw_id"),
@@ -58,6 +58,7 @@ pub const ENCRYPTED: [(&str, &str); 41] = [
     ("declaraties", "iban"),
     ("declaraties", "holder"),
     ("declaraties", "reason"),
+    ("assets", "name"),
     ("ontvangers", "name"),
     ("ontvangers", "address"),
     ("ontvangers", "birth_date"),
@@ -240,7 +241,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
         "documents" => Some(AuditAction::DocumentReencrypted),
         _ => None,
     };
-    let rekey = per_row.is_some() || matches!(table, "bank_lines" | "declaraties");
+    let rekey = per_row.is_some() || matches!(table, "bank_lines" | "declaraties" | "assets");
     // The vereniging's own row is the one whose id is the vereniging.
     let owner = if table == "verenigingen" { "id" } else { "vereniging_id" };
     loop {

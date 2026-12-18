@@ -8,7 +8,7 @@
 {% block content %}
 {%- set m = t[change] -%}
 <h1>{{ m.title }}</h1>
-<p>{{ m.body }}</p>
+<p>{{ m.body|replace(":name", name)|replace(":vereniging", vereniging) }}</p>
 {{ mail.button(t.open, link) }}
 <p>{{ m.unexpected }}</p>
 {% endblock %}
