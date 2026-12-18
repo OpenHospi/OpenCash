@@ -19,7 +19,8 @@ super::id! {
 }
 
 /// A btw tijdvak, from `starts_on` to `ends_on`, that the penningmeester marked as aangegeven on
-/// `aangegeven_on`.
+/// `aangegeven_on`, or that was filed `elsewhere` before a switch to OpenCash, on a date the
+/// penningmeester may not know.
 #[model(table = "btw_aangiften")]
 pub struct BtwAangifte {
     pub id: BtwAangifteId,
@@ -27,7 +28,9 @@ pub struct BtwAangifte {
     pub vereniging_id: VerenigingId,
     pub starts_on: Date,
     pub ends_on: Date,
-    pub aangegeven_on: Date,
+    pub aangegeven_on: Option<Date>,
+    #[default]
+    pub elsewhere: bool,
 }
 
 /// A btw tijdvak of the vereniging, with its mark when the penningmeester marked it.
@@ -37,6 +40,8 @@ pub struct Tijdvak {
     pub ends_on: Date,
     pub aangifte: Option<BtwAangifteId>,
     pub aangegeven_on: Option<Date>,
+    /// Filed from the package before a switch to OpenCash.
+    pub elsewhere: bool,
 }
 
 impl BtwAangifte {
@@ -70,7 +75,7 @@ impl BtwAangifte {
         let aangifte = create!(BtwAangifte {
             starts_on,
             ends_on,
-            aangegeven_on
+            aangegeven_on: Some(aangegeven_on)
         })
         .await?;
 
@@ -117,7 +122,7 @@ impl BtwAangifte {
     pub async fn tijdvakken(vereniging: VerenigingId, today: Date) -> laravel::Result<Vec<Tijdvak>> {
         db::query!(
             "SELECT lower(t)::date AS starts_on, (upper(t) - 1)::date AS ends_on,
-                    a.id AS aangifte, a.aangegeven_on
+                    a.id AS aangifte, a.aangegeven_on, coalesce(a.elsewhere, false) AS elsewhere
                FROM (SELECT min(ingangsdatum) AS since FROM btw_status
                       WHERE vereniging_id = {vereniging} AND status = 'btw_plichtig') s,
                     btw_tijdvakken(s.since, greatest(s.since, {today})) t

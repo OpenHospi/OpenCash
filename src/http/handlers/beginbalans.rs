@@ -101,6 +101,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
                 "rows": mappings,
                 "noVatCodes": btw_plichtig && !codes.iter().any(|code| code.kind == CodeKind::Vat),
                 "codes": codes,
+                "filed": switch.filed_tijdvakken().await?,
                 "accounts": accounts,
                 "rgsCodes": Account::rgs_codes().await?,
                 "kostenplaatsen": journal_entries::kostenplaatsen(vereniging).await?,

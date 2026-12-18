@@ -369,6 +369,7 @@ const nl = {
         xafAccountKind: (account: string) =>
             `Rekening ${account} is in het ene bestand een balansrekening en in het andere niet.`,
         xafProjectKostenplaats: 'Een regel heeft een andere kostenplaats dan die van zijn project.',
+        xafFiledFuture: 'Deze datum ligt in de toekomst.',
         btwCode: 'Kies een btw-rubriek.',
         subkostenplaatsUnknown: 'Deze subkostenplaats hoort niet bij de vereniging.',
         bankEntryUnreadable: (name: string) =>
@@ -624,6 +625,9 @@ const nl = {
             codes: 'Codes in het bestand',
             kinds: { cost: 'Kostenplaats', project: 'Project', vat: 'Btw-code' },
             targets: { cost: 'Kostenplaats', project: 'Subkostenplaats', vat: 'Btw-rubriek' },
+            mapFor: (code: string) => `Koppeling voor ${code}`,
+            filed: 'Btw-aangiften in het vorige pakket',
+            filedOn: (tijdvak: string) => `Ingediend op (${tijdvak})`,
             noVatCodes:
                 'De vereniging is btw-plichtig, maar het bestand heeft geen btw-codes. De historie telt dan in geen btw-aangifte mee.',
             account: 'OpenCash-rekening',
@@ -1648,6 +1652,8 @@ const nl = {
         tijdvak: 'Tijdvak',
         aangegevenOn: 'Aangegeven op',
         notAangegeven: 'Niet aangegeven',
+        elsewhere: (on: string) => `Elders ingediend op ${on}`,
+        elsewhereUnknown: 'Elders ingediend, datum onbekend',
         mark: 'Aangegeven',
         markShort: 'Markeren',
         markFor: (tijdvak: string) => `${tijdvak} markeren als aangegeven`,

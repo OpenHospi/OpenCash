@@ -20,7 +20,7 @@ use laravel::validation::invalid;
 use opencash_xaf::{AccountKind, ErrorKind, Imported};
 use serde::{Deserialize, Serialize};
 
-pub use confirm::{AccountChoice, CodeChoice, Confirmation, Mapping, Proposal};
+pub use confirm::{AccountChoice, CodeChoice, Confirmation, FiledChoice, FiledTijdvak, Mapping, Proposal};
 pub use history::{HistoryRow, PriorYear, history, prior_year};
 
 use crate::encryption::{self, KeyError};
