@@ -275,12 +275,15 @@ impl LedgerPolicy {
         Ok(user.role().await?.is_some_and(|role| role.may_book))
     }
 
-    /// Allows the penningmeester and the bestuur to take the full export of a boekjaar
-    /// (docs/ARCHITECTURE.md 4.11, "Wie exporteert").
+    /// Allows the penningmeester, the bestuur and the aspirant-penningmeester to take the full
+    /// export of a boekjaar (docs/ARCHITECTURE.md 4.11, "Wie exporteert"); the kascommissie takes
+    /// the reports.
+    // NOTE: decision on #104 (2026-12-18): the aspirant-penningmeester reads what the penningmeester
+    // reads, and the export is a read.
     pub async fn export(user: &User) -> laravel::Result<bool> {
         let role = user.role().await?;
 
-        Ok(role.is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur)))
+        Ok(role.is_some_and(|role| role.kind != RoleKind::Kascommissie))
     }
 
     /// Allows the penningmeester alone to change how the books are set up.

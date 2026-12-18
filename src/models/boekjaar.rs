@@ -285,6 +285,11 @@ impl Boekjaren {
         &self.all[self.shown]
     }
 
+    /// Takes the boekjaar shown.
+    pub fn into_shown(mut self) -> Boekjaar {
+        self.all.swap_remove(self.shown)
+    }
+
     /// The props of the boekjaar select: every boekjaar by id and label, and the one shown.
     pub fn props(&self) -> Value {
         serde_json::json!({

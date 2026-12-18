@@ -86,17 +86,27 @@ struct Unwrapped {
     plaintext: String,
 }
 
-/// Creates the Transit key of a vereniging and stores its wrapped data key.
+/// Creates the Transit key of a vereniging, before anything of it is stored.
 ///
 /// # Errors
 ///
-/// Returns a [`KeyError`] when OpenBao fails, and the database's error.
-pub async fn create_data_key(vereniging: VerenigingId) -> laravel::Result<()> {
+/// Returns a [`KeyError`] when OpenBao fails.
+pub async fn create_key(vereniging: VerenigingId) -> laravel::Result<()> {
     transit(
         &format!("keys/vereniging-{vereniging}"),
         json!({ "type": "aes256-gcm96" }),
     )
     .await?;
+
+    Ok(())
+}
+
+/// Stores a new data key of a vereniging, wrapped by its Transit key.
+///
+/// # Errors
+///
+/// Returns a [`KeyError`] when OpenBao fails, and the database's error.
+pub async fn store_data_key(vereniging: VerenigingId) -> laravel::Result<()> {
     let wrapped = new_data_key(vereniging).await?;
     db::query!("INSERT INTO data_keys (vereniging_id, wrapped) VALUES ({vereniging}, {wrapped})")
         .insert()
