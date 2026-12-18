@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use std::collections::HashMap;
+
 use laravel::auth::Authorizable;
 use laravel::db;
-use laravel::model::{create, model};
+use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::task;
 use laravel::time::Timestamp;
@@ -73,9 +75,23 @@ impl BankStatement {
         })
         .await?;
         let files = read?;
-        let statements = files.iter().flat_map(|file| &file.statements).collect::<Vec<_>>();
+        // Key version 1 numbered the lines of one file, so each statement keeps its file.
+        let statements = files
+            .iter()
+            .enumerate()
+            .flat_map(|(file, read)| read.statements.iter().map(move |statement| (file, statement)))
+            .collect::<Vec<_>>();
+        let mut first_versions: HashMap<(usize, [u8; 32]), u32> = HashMap::new();
+        for (file, statement) in &statements {
+            for transaction in &statement.transactions {
+                if let Some(LineKey::Derived { digest, .. }) = transaction.first_version_key {
+                    let count = first_versions.entry((*file, digest)).or_default();
+                    *count = count.saturating_add(1);
+                }
+            }
+        }
         let mut accounts = Vec::with_capacity(statements.len());
-        for statement in &statements {
+        for (_, statement) in &statements {
             let AccountNumber::Iban(iban) = &statement.account.number else {
                 return Err(BankError::NoIban.into());
             };
@@ -85,7 +101,7 @@ impl BankStatement {
             accounts.push(account.id);
         }
         let mut period = None;
-        for statement in &statements {
+        for (_, statement) in &statements {
             let (opening, closing) = booked(statement)?;
             let (starts, ends) = (civil(opening.date)?, civil(closing.date)?);
             period = Some(match period {
@@ -97,7 +113,7 @@ impl BankStatement {
         let (starts_on, ends_on) = period.or_abort(500)?;
         BankFile::keep(actor, starts_on, ends_on, &bytes).await?;
         let mut imported = Imported::default();
-        for (statement, account) in statements.into_iter().zip(accounts) {
+        for ((file, statement), account) in statements.into_iter().zip(accounts) {
             let Some(stored) = Self::store(actor, account, statement).await? else {
                 continue;
             };
@@ -105,7 +121,11 @@ impl BankStatement {
                 imported.gaps += 1;
             }
             for transaction in &statement.transactions {
-                if store_line(vereniging, &stored, transaction).await? {
+                let shared = match transaction.first_version_key {
+                    Some(LineKey::Derived { digest, .. }) => first_versions.get(&(file, digest)) > Some(&1),
+                    _ => false,
+                };
+                if store_line(actor, &stored, transaction, shared).await? {
                     imported.lines += 1;
                 }
             }
@@ -172,36 +192,48 @@ fn read_upload(bytes: &[u8], zip: bool) -> Result<Vec<ReadFile>, BankError> {
 }
 
 /// Stores a line of `statement` unless its account holds it already, and says whether it did.
+/// `shared` tells that another line of the same file has the same key of version 1.
+// NOTE: #564 (owner, 2026-12-18): key version 1 numbered lines alike by their order in the file, so a
+// version 1 match counts only where no other line of the day shares that key; a stored line matched
+// so moves to version 2, and any other match is stored as a possible duplicate for the penningmeester.
 async fn store_line(
-    vereniging: VerenigingId,
+    actor: &User,
     statement: &BankStatement,
     transaction: &BankTransaction,
+    shared: bool,
 ) -> laravel::Result<bool> {
+    let vereniging = actor.vereniging_id;
     let account = statement.bank_account_id;
     let key = transaction.key.to_stored();
     let index = BankLine::index_of_key(vereniging, &key).await?;
-    let mut candidates = vec![index.clone()];
-    // NOTE: #564: a line stored under key version 1 is matched on that key too, so it is not added again.
-    let first_version_key = transaction.first_version_key.as_ref().map(LineKey::to_stored);
-    if let Some(first) = &first_version_key {
-        candidates.push(BankLine::index_of_key(vereniging, first).await?);
+    if stored_under(vereniging, account, &key, Some(index.clone()))
+        .await?
+        .is_some()
+    {
+        return Ok(false);
     }
-    for stored_key in std::iter::once(&key).chain(&first_version_key) {
-        let retiring = encryption::retiring_blind_index(vereniging, super::line::KEY_INDEX, stored_key.as_bytes());
-        candidates.extend(retiring.await?);
-    }
-    for candidate in candidates {
-        let stored = BankLine::query()
-            .filter(
-                BankLine::vereniging_id.eq(vereniging)
-                    & BankLine::bank_account_id.eq(account)
-                    & BankLine::line_key.eq(candidate),
-            )
-            .exists()
-            .await?;
-        if stored {
-            return Ok(false);
-        }
+    let mut possible_duplicate_of = None;
+    if let Some(LineKey::Derived { digest, ordinal }) = &transaction.first_version_key {
+        let first = |ordinal| {
+            LineKey::Derived {
+                digest: *digest,
+                ordinal,
+            }
+            .to_stored()
+        };
+        let own = stored_under(vereniging, account, &first(*ordinal), None).await?;
+        let ambiguous = shared || stored_under(vereniging, account, &first(2), None).await?.is_some();
+        possible_duplicate_of = match own {
+            Some(line) if !ambiguous => {
+                upgrade(actor, line, key, index).await?;
+                return Ok(false);
+            }
+            Some(line) => Some(line.id),
+            None if ambiguous => stored_under(vereniging, account, &first(1), None)
+                .await?
+                .map(|line| line.id),
+            None => None,
+        };
     }
     let details = LineDetails::of(key, transaction);
     let counterparty_index = match &details.iban {
@@ -220,15 +252,62 @@ async fn store_line(
     // that runs at the same time.
     let inserted = db::query!(
         "INSERT INTO bank_lines (id, bank_account_id, bank_statement_id, line_key, line_key_version, booked_on, cents,
-                                 details, counterparty_index)
+                                 details, counterparty_index, possible_duplicate_of)
          VALUES ({id}, {account}, {statement.id}, {index}, {LINE_KEY_VERSION}, {booked_on}, {cents}, {sealed},
-                 {counterparty_index})
+                 {counterparty_index}, {possible_duplicate_of})
          ON CONFLICT DO NOTHING"
     )
     .insert()
     .await?;
 
     Ok(inserted.rows_affected() == 1)
+}
+
+/// Finds the line of `account` stored under `key`, by its blind index under the current data key
+/// (`index` when known) or a retiring one.
+async fn stored_under(
+    vereniging: VerenigingId,
+    account: BankAccountId,
+    key: &str,
+    index: Option<Vec<u8>>,
+) -> laravel::Result<Option<BankLine>> {
+    let current = match index {
+        Some(index) => index,
+        None => BankLine::index_of_key(vereniging, key).await?,
+    };
+    let retiring = encryption::retiring_blind_index(vereniging, super::line::KEY_INDEX, key.as_bytes()).await?;
+    for candidate in std::iter::once(current).chain(retiring) {
+        let stored = BankLine::query()
+            .filter(
+                BankLine::vereniging_id.eq(vereniging)
+                    & BankLine::bank_account_id.eq(account)
+                    & BankLine::line_key.eq(candidate),
+            )
+            .first()
+            .await?;
+        if stored.is_some() {
+            return Ok(stored);
+        }
+    }
+
+    Ok(None)
+}
+
+/// Moves a stored line to its key of [`LINE_KEY_VERSION`]: the blind index `index` of `key`, and
+/// `key` in its sealed details.
+async fn upgrade(actor: &User, mut line: BankLine, key: String, index: Vec<u8>) -> laravel::Result<()> {
+    let mut details = line.decrypt_details().await?;
+    details.key = key;
+    let sealed = details.seal(actor.vereniging_id, line.id).await?;
+    let id = line.id;
+    update!(line {
+        line_key: index,
+        line_key_version: LINE_KEY_VERSION,
+        details: sealed,
+    })
+    .await?;
+
+    AuditRecord::write(Some(actor.id), AuditAction::BankLineKeyUpgraded, id.into(), None).await
 }
 
 /// Finds the booked opening balance (OPBD or PRCD) and the booked closing balance of a statement.

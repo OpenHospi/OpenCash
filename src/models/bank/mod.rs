@@ -26,7 +26,7 @@ mod line;
 
 pub use file::{BankFile, BankFileId};
 pub use import::{BankStatement, Imported};
-pub use line::{BankLine, BankLineId, LineDetails, Processing, Proposal};
+pub use line::{BankLine, BankLineId, Duplicate, LineDetails, Processing, Proposal};
 
 super::id! {
     /// Identifies a bank account of the vereniging.
@@ -61,6 +61,9 @@ pub enum BankError {
     #[error("the bank line has its entry already")]
     #[status(422)]
     Processed,
+    #[error("the possible duplicate is decided already")]
+    #[status(422)]
+    Decided,
     #[error("bank lines of the boekjaar still wait in Te verwerken")]
     #[status(422)]
     LinesWaiting,

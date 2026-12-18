@@ -8,6 +8,7 @@ mod api;
 mod audit;
 mod bank_access;
 mod bank_booking;
+mod bank_duplicates;
 mod bank_import;
 mod bank_zip;
 mod beginbalans;
