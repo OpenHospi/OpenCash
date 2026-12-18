@@ -13,6 +13,7 @@ mod boekjaren;
 mod bookings;
 mod btw_rubrieken;
 mod btw_tarieven;
+mod chart_of_accounts;
 mod concepts;
 mod content_security_policy;
 mod corrections;

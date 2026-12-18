@@ -56,6 +56,9 @@ pub struct Vereniging {
     /// The day the vereffening of a dissolved vereniging ended.
     #[default]
     pub liquidation_ended_on: Option<Date>,
+    /// The number of digits of every account number, 4 to 6.
+    #[default]
+    pub account_number_length: i16,
 }
 
 impl Vereniging {

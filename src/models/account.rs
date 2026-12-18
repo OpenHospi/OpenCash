@@ -70,10 +70,11 @@ impl AccountKind {
     }
 }
 
-/// An enabled account as the booking forms offer it.
+/// An account as the booking forms and the chart of accounts offer it.
 #[derive(Debug)]
 pub struct Bookable {
     pub id: AccountId,
+    pub enabled: bool,
     pub number: String,
     pub name: String,
     pub name_en: String,
@@ -87,6 +88,7 @@ pub struct Bookable {
 #[derive(db::FromRow)]
 struct BookableRow {
     id: AccountId,
+    enabled: bool,
     number: String,
     name: Vec<u8>,
     name_en: Vec<u8>,
@@ -203,10 +205,10 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, and the database's refusal of a number or an
-    /// RGS code an account may not carry.
+    /// Returns a `403` when `actor` is not the penningmeester, and the database's refusal of a
+    /// number or an RGS code an account may not carry.
     pub async fn add(actor: &User, account: NewAccount) -> laravel::Result<Self> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         let (vereniging, id) = (actor.vereniging_id, next_id().await?);
         let name = encrypt_name(vereniging, id, "name", &account.name).await?;
         let name_en = encrypt_name(vereniging, id, "name_en", &account.name_en).await?;
@@ -230,10 +232,10 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, a `404` for an account of another vereniging,
-    /// and the database's refusal of the change.
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` for an account of another
+    /// vereniging, and the database's refusal of the change.
     pub async fn change(actor: &User, account: &mut Self, change: AccountChange) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         laravel::abort_unless(account.vereniging_id == actor.vereniging_id, 404)?;
         let (vereniging, id) = (account.vereniging_id, account.id);
         if let Sometimes::Present(name) = &change.name {
@@ -255,42 +257,31 @@ impl Account {
     /// # Errors
     ///
     /// Returns the database's error, and a [`KeyError`] when a name does not decrypt.
-    // NOTE: RGS 3.9: BLimKas and BLimBan are the kas and bank accounts.
     pub async fn bookable(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
-        let rows = db::query!(
-            "SELECT a.id, a.number, a.name, a.name_en, a.kostenplaats_id, a.rgs_code, r.debit_credit,
-                    rubriek.debit_credit AS rubriek_debit_credit,
-                    a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money
-               FROM accounts a
-               JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
-               JOIN rgs_codes rubriek ON rubriek.version = a.rgs_version AND rubriek.code = left(a.rgs_code, 4)
-              WHERE a.vereniging_id = {vereniging} AND a.enabled AND account_shown(a, {on})
-              ORDER BY a.number"
-        )
-        .select_as::<BookableRow>()
-        .await?;
-
-        let mut bookable = Vec::with_capacity(rows.len());
-        for row in rows {
-            let (name, name_en) = decrypt_names(vereniging, row.id, &row.name, &row.name_en).await?;
-            bookable.push(Bookable {
-                kind: AccountKind::of(
-                    &row.rgs_code,
-                    row.debit_credit.as_deref(),
-                    row.rubriek_debit_credit.as_deref(),
-                ),
-                rgs_code: row.rgs_code,
-                id: row.id,
-                number: row.number,
-                name,
-                name_en,
-                money: row.money,
-                kostenplaats_id: row.kostenplaats_id,
-            });
-        }
-
-        Ok(bookable)
+        listed(vereniging, on, false).await
     }
+
+    /// Lists the accounts of `vereniging` the chart of accounts shows on `on`: those of
+    /// [`Self::bookable`] and the disabled ones the penningmeester can enable.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a [`KeyError`] when a name does not decrypt.
+    pub async fn chart(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
+        listed(vereniging, on, true).await
+    }
+
+    /// Lists the bookable codes of the RGS release a new account of the current vereniging takes.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn rgs_codes() -> laravel::Result<Vec<String>> {
+        db::query!("SELECT code FROM rgs_codes WHERE version = current_rgs_version() AND bookable ORDER BY code")
+            .select_as::<String>()
+            .await
+    }
+
 
     /// Decrypts the Dutch and the English name.
     ///
@@ -316,10 +307,10 @@ impl Account {
             .await
     }
 
-    /// Tells whether the first digit puts the account on the side of its RGS code: 0 to 3 on the
-    /// balans, 4 to 9 in the staat van baten en lasten.
-    pub fn fits_its_side(&self) -> bool {
-        self.rgs_code.starts_with('B') == self.number.starts_with(['0', '1', '2', '3'])
+    /// Tells whether the first digit of `number` puts an account on the side of `rgs_code`: 0 to 3
+    /// on the balans, 4 to 9 in the staat van baten en lasten.
+    pub fn fits_side(number: &str, rgs_code: &str) -> bool {
+        rgs_code.starts_with('B') == number.starts_with(['0', '1', '2', '3'])
     }
 }
 
@@ -529,6 +520,46 @@ impl Account {
     }
 }
 
+/// Lists the accounts of `vereniging` that its status shows on `on` or that hold a balance in an
+/// open boekjaar, by number, with their kind; the disabled ones only when `disabled` asks for them.
+// NOTE: RGS 3.9: BLimKas and BLimBan are the kas and bank accounts.
+async fn listed(vereniging: VerenigingId, on: Date, disabled: bool) -> laravel::Result<Vec<Bookable>> {
+    let rows = db::query!(
+        "SELECT a.id, a.enabled, a.number, a.name, a.name_en, a.kostenplaats_id, a.rgs_code, r.debit_credit,
+                rubriek.debit_credit AS rubriek_debit_credit,
+                a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money
+           FROM accounts a
+           JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
+           JOIN rgs_codes rubriek ON rubriek.version = a.rgs_version AND rubriek.code = left(a.rgs_code, 4)
+          WHERE a.vereniging_id = {vereniging} AND (a.enabled OR {disabled}) AND account_shown(a, {on})
+          ORDER BY a.number"
+    )
+    .select_as::<BookableRow>()
+    .await?;
+
+    let mut listed = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (name, name_en) = decrypt_names(vereniging, row.id, &row.name, &row.name_en).await?;
+        listed.push(Bookable {
+            kind: AccountKind::of(
+                &row.rgs_code,
+                row.debit_credit.as_deref(),
+                row.rubriek_debit_credit.as_deref(),
+            ),
+            rgs_code: row.rgs_code,
+            id: row.id,
+            enabled: row.enabled,
+            number: row.number,
+            name,
+            name_en,
+            money: row.money,
+            kostenplaats_id: row.kostenplaats_id,
+        });
+    }
+
+    Ok(listed)
+}
+
 /// Lists every account of `vereniging` not on RGS release `version`, by number, with the bookable
 /// codes the mapping gives it and the code the penningmeester confirmed.
 async fn choices(vereniging: VerenigingId, version: &str) -> laravel::Result<Vec<RgsChoice>> {
@@ -602,10 +633,10 @@ impl Vereniging {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, and a `422` for a length outside 4 to 6 or
-    /// shorter than the current one.
+    /// Returns a `403` when `actor` is not the penningmeester, and a validation error on `length`
+    /// for a length outside 4 to 6 or shorter than the current one.
     pub async fn lengthen_account_numbers(actor: &User, length: i16) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         let id = actor.vereniging_id;
         let changed = db::query!(
             "UPDATE verenigingen SET account_number_length = {length}
@@ -613,7 +644,9 @@ impl Vereniging {
         )
         .update()
         .await?;
-        laravel::abort_unless(changed == 1, 422)?;
+        if changed != 1 {
+            invalid!(length => "accountNumberLength");
+        }
         // A deferred foreign key checks every number against the new length at commit.
         db::query!(
             "UPDATE accounts SET number = rpad(number, {length}, '0'), number_length = {length}
