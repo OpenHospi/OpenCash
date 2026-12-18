@@ -309,7 +309,8 @@ const nl = {
         bankKind: 'Kies een camt.053-bestand (.xml) of een ZIP-bestand met camt.053-bestanden.',
         bankSize: 'Een afschrift is hoogstens 10 MB.',
         bankUnreadable: 'Dit is geen camt.053-afschrift dat OpenCash kan lezen.',
-        bankEntryUnreadable: (name: string) => `${name} in het ZIP-bestand is geen camt.053-afschrift dat OpenCash kan lezen.`,
+        bankEntryUnreadable: (name: string) =>
+            `${name} in het ZIP-bestand is geen camt.053-afschrift dat OpenCash kan lezen.`,
         bankZipDamaged: 'Dit ZIP-bestand is beschadigd of kan OpenCash niet uitpakken.',
         bankZipEntries: 'Dit ZIP-bestand bevat te veel bestanden. Upload de afschriften in kleinere delen.',
         bankZipSize: 'De bestanden in dit ZIP-bestand zijn samen te groot. Upload de afschriften in kleinere delen.',
