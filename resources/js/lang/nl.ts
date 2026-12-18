@@ -1104,6 +1104,7 @@ const nl = {
         signInOff: 'Inloggen bij het beheer staat uit op deze server.',
         signInRefused: 'Dit account heeft geen toegang tot het beheer.',
         signInUnavailable: 'Google is niet bereikbaar. Probeer het later opnieuw.',
+        signInGroups: 'Google kon je beheergroepen niet lezen.',
         signOut: 'Uitloggen',
         roles: { support: 'Support', bestuur: 'Bestuur' },
         verenigingen: 'Verenigingen',

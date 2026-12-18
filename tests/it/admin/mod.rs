@@ -139,13 +139,18 @@ impl Google {
             .iter()
             .map(|group| json!({ "groupKey": { "id": group }, "group": "groups/x", "labels": {} }))
             .collect();
+        self.answer_groups(id_token, json!({ "memberships": memberships }))
+    }
+
+    /// Fakes Google for one sign-in with `id_token`, with `groups` as Cloud Identity's answer.
+    fn answer_groups(&self, id_token: String, groups: impl Into<client::FakeHandler>) -> client::HttpFake {
         client::fake()
             .with(
                 "oauth2.googleapis.com/token",
                 json!({ "access_token": "synthetic-access", "id_token": id_token, "token_type": "Bearer" }),
             )
             .with("www.googleapis.com/oauth2/v3/certs", self.jwks())
-            .with("cloudidentity.googleapis.com/*", json!({ "memberships": memberships }))
+            .with("cloudidentity.googleapis.com/*", groups)
             .prevent_stray_requests()
     }
 }

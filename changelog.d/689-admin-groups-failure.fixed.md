@@ -1,0 +1,1 @@
+- The admin sign-in says when Google could not read the admin groups, and the log names Google's status, reason and message without the e-mail address.
