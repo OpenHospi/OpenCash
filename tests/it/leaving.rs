@@ -641,6 +641,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/admin/verenigingen/{admin_vereniging}/suspension",
         // A payment recorded in error in the register of payments to people, which books nothing.
         "/betalingen-aan-personen/{betaling}",
+        // A read-in XAF before its confirmation, which books nothing; the database keeps a confirmed one.
+        "/beginbalans/xaf",
         "/boekingen/concepten/{concept}",
         "/kostenplaatsen/{kostenplaats}",
         "/sessions",
