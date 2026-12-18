@@ -8,13 +8,15 @@ use laravel::model::{create, model, row, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
+use laravel::url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::encryption::{self, KeyError};
+use crate::http::handlers::boekjaren;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Account, AuditAction, AuditRecord, BankError, BankLine, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+    Account, AuditAction, AuditRecord, BankError, BankLine, Role, RoleKind, User, UserId, VerenigingId,
 };
 
 super::id! {
@@ -390,7 +392,7 @@ impl Aangifteschema {
     }
 }
 
-/// The e-mail that tells the bestuur who reopened a boekjaar, and why.
+/// The e-mail that tells the bestuur a boekjaar was reopened, with a link to the boekjaren.
 #[derive(Debug, Mailable)]
 #[mail(subject = "{subject}", view = "mail.boekjaar-reopened")]
 pub struct ReopenedMail {
@@ -398,48 +400,32 @@ pub struct ReopenedMail {
     t: Value,
     why: String,
     locale: Locale,
-    vereniging: String,
-    starts_on: String,
-    ends_on: String,
-    actor: String,
-    reason: String,
+    link: String,
 }
 
 impl ReopenedMail {
-    /// Writes the notice that `actor` reopened the boekjaar from `starts_on` to `ends_on` in `locale`.
+    /// Writes the notice of a reopened boekjaar, shown at `link`, in `locale`.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(
-        locale: Locale,
-        vereniging: &str,
-        starts_on: Date,
-        ends_on: Date,
-        actor: &str,
-        reason: String,
-    ) -> laravel::Result<Self> {
+    pub fn new(locale: Locale, link: String) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "boekjaar_reopened")?;
-        let why = crate::mail::why(&t, "boekjaar_reopened")?.replace(":vereniging", vereniging);
-        let (starts_on, ends_on) = (starts_on.to_string(), ends_on.to_string());
+        let why = crate::mail::why(&t, "boekjaar_reopened")?;
         Ok(Self {
-            subject: subject.replace(":from", &starts_on).replace(":to", &ends_on),
+            subject,
             t,
             why,
             locale,
-            vereniging: vereniging.to_owned(),
-            starts_on,
-            ends_on,
-            actor: actor.to_owned(),
-            reason,
+            link,
         })
     }
 }
 
 /// The job that sends [`ReopenedMail`] to the bestuur.
 ///
-/// It waits on the queue with ids only; the reason and the recipients are read and decrypted when
-/// it runs, inside the vereniging.
+/// It waits on the queue with ids only; the recipients are read and decrypted when it runs, inside
+/// the vereniging.
 #[derive(Debug, Queueable)]
 pub struct ReopenedNotice {
     pub vereniging: VerenigingId,
@@ -454,22 +440,11 @@ impl ReopenedNotice {
         let vereniging = self.vereniging;
         let (people, notice) = vereniging
             .scope(async || {
-                let reopening = Reopening::query()
+                Reopening::query()
                     .filter(Reopening::vereniging_id.eq(vereniging))
                     .filter(Reopening::id.eq(self.reopening))
                     .first_or_fail()
                     .await?;
-                let boekjaar = Boekjaar::query()
-                    .filter(Boekjaar::vereniging_id.eq(vereniging))
-                    .filter(Boekjaar::id.eq(reopening.boekjaar_id))
-                    .first_or_fail()
-                    .await?;
-                let actor = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.eq(reopening.reopened_by))
-                    .first_or_fail()
-                    .await?;
-                let reason = reopening.decrypt_reason().await?;
                 let bestuur = Role::current()
                     .filter(Role::vereniging_id.eq(vereniging))
                     .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
@@ -483,14 +458,7 @@ impl ReopenedNotice {
                 for user in &bestuur {
                     people.push(user.person().await?);
                 }
-                let notice = ReopenedMail::new(
-                    Locale::default(),
-                    &Vereniging::find_or_fail(vereniging).await?.name,
-                    boekjaar.starts_on,
-                    boekjaar.ends_on,
-                    &actor.person().await?.name,
-                    reason,
-                )?;
+                let notice = ReopenedMail::new(Locale::default(), url::route(boekjaren::index, ())?)?;
 
                 Ok((people, notice))
             })

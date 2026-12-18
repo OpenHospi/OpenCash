@@ -2,20 +2,19 @@
     "questions": "Questions?",
     "fallback": "Button not working? Open this link:",
     "invitation": {
-        "subject": "Your account at :vereniging in OpenCash",
+        "subject": "You are invited to OpenCash",
         "title": "You are invited",
-        "greeting": "Hi :name,",
-        "body": "You are invited to the administration of :vereniging. Create a passkey; the link works for :hours hours and once only.",
+        "greeting": "Hi,",
+        "body": "You are invited to the administration of your association. Create a passkey; the link works for :hours hours and once only.",
         "button": "Create passkey",
         "sign_in": "After that, sign in at",
-        "why": "You get this e-mail because :vereniging invites you to OpenCash."
+        "why": "You get this e-mail because your association invites you to OpenCash."
     },
     "boekjaar_reopened": {
-        "subject": "Financial year :from to :to has been reopened",
+        "subject": "Something is waiting for you in OpenCash",
         "title": "Financial year reopened",
-        "body": ":actor reopened the financial year :from to :to.",
-        "reason": "Reason",
-        "why": "You get this e-mail because you are on the board of :vereniging."
+        "body": "A financial year was reopened. OpenCash shows which one, by whom and why.",
+        "why": "You get this e-mail because you are on the board of your association."
     },
     "signup_code": {
         "subject": "Your code for OpenCash",
@@ -27,25 +26,25 @@
         "why": "You get this e-mail because someone signs up an association at OpenCash with this address."
     },
     "passkey_added": {
-        "subject": "Passkey added to the account of :name",
+        "subject": "A passkey changed in OpenCash",
         "title": "Passkey added",
-        "body": "A passkey was added to the account of :name at :vereniging.",
+        "body": "A passkey was added to your account or to an account at your association. OpenCash shows which one.",
         "unexpected": "Not expected? Contact the board right away.",
-        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of your association."
     },
     "passkey_removed": {
-        "subject": "Passkey removed from the account of :name",
+        "subject": "A passkey changed in OpenCash",
         "title": "Passkey removed",
-        "body": "A passkey was removed from the account of :name at :vereniging.",
+        "body": "A passkey was removed from your account or from an account at your association. OpenCash shows which one.",
         "unexpected": "Not expected? Contact the board right away.",
-        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of your association."
     },
     "passkey_recovered": {
-        "subject": "New passkey through recovery for the account of :name",
+        "subject": "A passkey changed in OpenCash",
         "title": "Account recovered",
-        "body": "A recovery code and an e-mailed code were used to create a new passkey for the account of :name at :vereniging.",
+        "body": "A recovery code and an e-mailed code were used to create a new passkey for your account or for an account at your association. OpenCash shows which one.",
         "unexpected": "Not expected? Contact the board right away.",
-        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of your association."
     },
     "recovery_code": {
         "subject": "Your recovery code for OpenCash",
@@ -56,50 +55,51 @@
         "why": "You get this e-mail because someone with your e-mail address and one of your recovery codes wants to recover your account."
     },
     "declaratie_submitted": {
-        "subject": "Your expense claim was submitted",
+        "subject": "Something is waiting for you in OpenCash",
         "title": "Expense claim submitted",
-        "body": "Your expense claim at :vereniging was submitted. The treasurer will review it.",
+        "body": "An expense claim was submitted in your name. The treasurer will review it.",
         "unexpected": "Not submitted by you? Contact the treasurer straight away.",
-        "why": "You get this e-mail because an expense claim was submitted in your name at :vereniging."
+        "why": "You get this e-mail because an expense claim was submitted in your name."
     },
     "hardware_key_on": {
-        "subject": "A hardware security key is now required at :vereniging",
+        "subject": "Something is waiting for you in OpenCash",
         "title": "Hardware security key required",
-        "body": "The penningmeester of :vereniging now requires a hardware security key, or another passkey without a backup, for every role. Whoever holds a role adds one at their next sign-in. After that, a passkey with a backup no longer counts.",
-        "why": "You get this e-mail because you are on the board of :vereniging."
+        "body": "The treasurer now requires a hardware security key, or another passkey without a backup, for every role. Whoever holds a role adds one at their next sign-in. After that, a passkey with a backup no longer counts.",
+        "why": "You get this e-mail because you are on the board of your association."
     },
     "hardware_key_off": {
-        "subject": "A hardware security key is no longer required at :vereniging",
+        "subject": "Something is waiting for you in OpenCash",
         "title": "Hardware security key no longer required",
-        "body": "The penningmeester of :vereniging no longer requires a hardware security key. Every passkey counts again.",
-        "why": "You get this e-mail because you are on the board of :vereniging."
+        "body": "The treasurer no longer requires a hardware security key. Every passkey counts again.",
+        "why": "You get this e-mail because you are on the board of your association."
     },
     "passkey_reset_proposed": {
-        "subject": "Proposal to reset the passkeys of :name",
+        "subject": "A passkey changed in OpenCash",
         "title": "Reset proposed",
-        "body": "A board member proposes to revoke every passkey of :name at :vereniging. Once a second board member confirms, every session of :name ends and a new invitation follows.",
+        "body": "A board member proposes to revoke every passkey of your account or of an account at your association. Once a second board member confirms, every session of that account ends and a new invitation follows. OpenCash shows which account.",
         "unexpected": "Not expected? Contact the board right away.",
-        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of your association."
     },
     "passkey_reset": {
-        "subject": "The passkeys of :name were reset",
+        "subject": "A passkey changed in OpenCash",
         "title": "Passkeys reset",
-        "body": "Every passkey of :name at :vereniging was revoked and every session ended. :name gets a new invitation to create a passkey; the role stays.",
+        "body": "Every passkey of your account or of an account at your association was revoked and every session ended. A new invitation to create a passkey follows; the role stays. OpenCash shows which account.",
         "unexpected": "Not expected? Contact the board right away.",
-        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of your association."
     },
     "unknown_device": {
-        "subject": "New sign-in to :vereniging in OpenCash",
+        "subject": "New sign-in to OpenCash",
         "title": "Signed in on a new device",
-        "body": "At :time (Dutch time), someone signed in to your account at :vereniging from a device or browser you have not signed in from in the last 90 days.",
+        "body": "At :time (Dutch time), someone signed in to your account from a device or browser you have not signed in from in the last 90 days.",
         "unexpected": "Wasn't you? Remove any passkey you don't recognise under My account right away, and contact the board.",
-        "why": "You get this e-mail because someone signed in to your account at :vereniging."
+        "why": "You get this e-mail because someone signed in to your account."
     },
     "deletion_confirmed": {
-        "subject": "The records of :vereniging have been deleted",
+        "subject": "Your records have been deleted from OpenCash",
         "title": "Deleted from OpenCash",
-        "body": "OpenCash deleted the records of :vereniging, from the backups as well. The key went first, so nothing of them can be read any more.",
+        "body": "OpenCash deleted the records of your association, from the backups as well. The key went first, so nothing of them can be read any more.",
         "bewaarplicht": "The vereniging keeps its records itself, with the export the board downloaded.",
-        "why": "You get this e-mail because you were on the board of :vereniging when the end date was set, or because the vereniging signed up with this address."
-    }
+        "why": "You get this e-mail because you were on the board of your association when the end date was set, or because the association signed up with this address."
+    },
+    "open": "Open in OpenCash"
 }
