@@ -19,7 +19,7 @@ Lees de volledige privacyverklaring: <https://opencash.nl/juridisch/privacyverkl
 
 ## Korte versie: in de uitnodigingsmail
 
-Een bestuurslid van je vereniging heeft je naam en e-mailadres aan OpenCash gegeven om je uit te nodigen. OpenCash gebruikt ze in opdracht van je vereniging, alleen om je account te maken en je te laten inloggen. Vragen over je account stel je aan je vereniging. Meer staat in de privacyverklaring: <https://opencash.nl/juridisch/privacyverklaring>.
+Een bestuurslid van `<vereniging>` heeft je naam en e-mailadres aan OpenCash gegeven om je uit te nodigen. OpenCash gebruikt ze in opdracht van `<vereniging>`, alleen om je account te maken en je te laten inloggen. Vragen over je account stel je aan je vereniging. Meer staat in de privacyverklaring: <https://opencash.nl/juridisch/privacyverklaring>.
 
 ## Volledige versie
 

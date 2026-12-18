@@ -20,7 +20,7 @@ Read the full privacy statement: <https://opencash.nl/juridisch/privacyverklarin
 
 ## Short version: in the invitation e-mail
 
-A board member of your vereniging gave your name and e-mail address to OpenCash to invite you. OpenCash uses them on your vereniging's behalf, only to create your account and to let you sign in. Ask your vereniging about your account. The privacy statement says more: <https://opencash.nl/juridisch/privacyverklaring>.
+A board member of `<vereniging>` gave your name and e-mail address to OpenCash to invite you. OpenCash uses them on behalf of `<vereniging>`, only to create your account and to let you sign in. Ask your vereniging about your account. The privacy statement says more: <https://opencash.nl/juridisch/privacyverklaring>.
 
 ## Full version
 
