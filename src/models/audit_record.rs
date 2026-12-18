@@ -169,6 +169,12 @@ pub enum AuditAction {
     /// A user signed in through the vereniging's issuer with an `amr` of `mfa`, `hwk` or `swk`; the
     /// subject is the user.
     SignedInWithMoreFactors,
+    /// A user who signed in through the issuer with one factor added a passkey as the second
+    /// factor; the subject is the user.
+    SecondFactorPassed,
+    /// A passkey given as the second factor after a sign-in through the issuer was refused; the
+    /// subject is the user.
+    SecondFactorFailed,
     /// A first sign-in through the vereniging's issuer made an account without a role; the subject
     /// is the user.
     IssuerAccountCreated,
