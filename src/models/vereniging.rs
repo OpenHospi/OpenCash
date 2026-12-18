@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Account, Boekjaar, Invitation, Length, Offer, Person, RoleKind, StartItem, User};
 use crate::encryption::{self, KeyError};
+use crate::models::DeclaratiePayout;
 
 super::id! {
     /// Identifies a vereniging.
@@ -60,6 +61,9 @@ pub struct Vereniging {
     /// The number of digits of every account number, 4 to 6.
     #[default]
     pub account_number_length: i16,
+    /// How the vereniging pays its approved declaraties.
+    #[default]
+    pub declaratie_payout: DeclaratiePayout,
     /// The KvK number, which one administration holds at most.
     #[default]
     pub kvk_number: Option<String>,
