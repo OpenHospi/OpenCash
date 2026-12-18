@@ -13,7 +13,7 @@ use serde_json::json;
 
 use super::Variant;
 use crate::http::handlers::language::Locale;
-use crate::models::{InvitationMail, ReopenedMail, SignupCodeMail};
+use crate::models::{InvitationMail, Reopened, ReopenedMail, SignupCodeMail};
 
 /// Picks the step of the signup (`?stap=2`), a vereniging without KvK number (`?kvk=geen`) and a
 /// refused code (`?code=fout`, `verlopen` or `geblokkeerd`).
@@ -84,14 +84,26 @@ pub struct MailQuery {
 /// Renders an e-mail as the HTML a mail client receives, with synthetic data: `uitnodiging`,
 /// `boekjaar-heropend` or the signup `code` (#172).
 pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) -> laravel::Result<Email> {
-    let locale = query.lang;
+    let (locale, vereniging) = (query.lang, "Studievereniging Voorbeeld");
     match name.as_str() {
         "uitnodiging" => mail::render(InvitationMail::new(
             locale,
+            "Noor",
+            vereniging,
             url::to("/v/svvoorbeeld/invitations/1?signature=voorbeeld"),
             url::to("/v/svvoorbeeld"),
         )?),
-        "boekjaar-heropend" => mail::render(ReopenedMail::new(locale, url::to("/settings/boekjaren"))?),
+        "boekjaar-heropend" => mail::render(ReopenedMail::new(
+            locale,
+            Reopened {
+                vereniging,
+                starts_on: date(2025, 9, 1),
+                ends_on: date(2026, 8, 31),
+                actor: "Sam de Penningmeester",
+                reason: "Late bon van de feestcommissie".to_owned(),
+            },
+            url::to("/settings/boekjaren"),
+        )?),
         "code" => mail::render(SignupCodeMail::new(
             locale,
             "482913",

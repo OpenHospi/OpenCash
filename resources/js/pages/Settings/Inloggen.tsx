@@ -24,6 +24,7 @@ import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from
 import { Input } from '@/components/ui/input';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useMessages, validationMessage } from '@/lang';
@@ -34,6 +35,7 @@ interface Issuer {
     kind: Kind;
     issuer: string;
     clientId: string;
+    prefillIban: boolean;
 }
 
 interface Domain {
@@ -75,6 +77,7 @@ export default function Inloggen({ issuer, domains, redirectUri, canEdit }: Prop
     return (
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
             <IssuerForm issuer={issuer} redirectUri={redirectUri} canEdit={canEdit} />
+            {issuer?.kind === 'congressus' && <IbanPrefill on={issuer.prefillIban} canEdit={canEdit} />}
             <Domains domains={domains} canEdit={canEdit} />
         </SettingsLayout>
     );
@@ -197,6 +200,29 @@ function IssuerForm({ issuer, redirectUri, canEdit }: Omit<Props, 'domains'>) {
                 </FieldGroup>
             </form>
         </section>
+    );
+}
+
+// Congressus's `bank` scope gives the member's IBAN at sign-in, which fills the declaratie form.
+function IbanPrefill({ on, canEdit }: { on: boolean; canEdit: boolean }) {
+    const l = useMessages().inloggen;
+    const id = useId();
+
+    return (
+        <div className="flex items-center gap-3">
+            <Switch
+                checked={on}
+                disabled={!canEdit}
+                aria-labelledby={id}
+                onCheckedChange={(checked) =>
+                    router.put(`${SETTINGS}/iban-prefill`, { on: checked }, { preserveScroll: true })
+                }
+            />
+            <h3 id={id} className="font-medium">
+                {l.prefillIban}
+            </h3>
+            <Hint text={l.prefillIbanHint} />
+        </div>
     );
 }
 
