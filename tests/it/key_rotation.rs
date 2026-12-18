@@ -446,6 +446,7 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("bank_lines", "line_key"),
         ("declaraties", "iban_index"),
         ("known_devices", "hash"),
+        ("mollie_transactions", "recognition"),
         ("passkeys", "credential"),
         ("recovery_codes", "hash"),
         ("users", "email_index"),

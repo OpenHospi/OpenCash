@@ -246,6 +246,9 @@ pub enum AuditAction {
     /// The Mollie connection ended and its token was revoked: by the penningmeester, or because the
     /// vereniging left; the subject is the connection.
     MollieDisconnected,
+    /// The scheduled pull stored new movements of the vereniging's Mollie balance; the subject is
+    /// the connection.
+    MolliePulled,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and
