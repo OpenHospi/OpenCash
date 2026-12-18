@@ -1,0 +1,16 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+
+    A notice of the stichting's bestuur to the bestuur of a vereniging; the text is the team's own.
+-#}
+{% extends "mail.base" %}
+
+{% block content %}
+{%- set m = t.notice -%}
+<h1>{{ subject }}</h1>
+<p>{{ m.intro|replace(":vereniging", vereniging) }}</p>
+{% for paragraph in paragraphs %}
+<p style="white-space: pre-line">{{ paragraph }}</p>
+{% endfor %}
+{% endblock %}
