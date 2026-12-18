@@ -156,17 +156,19 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
 
     const enrol = async (invitation: string) => {
         const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
-        await authenticator(noor, { transport: 'internal' });
+        const key = await authenticator(noor, { transport: 'internal' });
         await noor.goto(invitation);
         await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
         await noor.getByRole('button', { name: 'Downloaden' }).click();
         await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
         await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
-        return noor;
+        return { noor, key };
     };
-    const lost = await enrol(first);
+    const { noor: lost, key: lostKey } = await enrol(first);
 
-    // Noor lost the device; the penningmeester resets her passkeys.
+    // Noor lost the device; the penningmeester resets her passkeys. Without the device no
+    // authenticator answers the sign-in page's autofill with the passkey the reset made unknown.
+    await lostKey.remove();
     await page.reload();
     const row = page.getByRole('row', { name: /Noor Lid/ });
     await row.getByRole('button', { name: 'Acties voor Noor Lid' }).click();
@@ -182,8 +184,17 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
     await expectNoAxeViolations(page);
 
     // The old session ends at once.
+    const signIns: string[] = [];
+    lost.on('request', (request) => {
+        if (request.method() === 'POST' && new URL(request.url()).pathname === '/sign-in/passkey') {
+            signIns.push(request.url());
+        }
+    });
     await lost.reload();
     await expect(lost).toHaveURL(/\/sign-in/);
+    await expect(lost.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+    await lost.waitForLoadState('networkidle');
+    expect(signIns).toEqual([]);
 
     // The new invitation enrols a new passkey on a new device, and Noor keeps her role.
     await enrol(await queuedInvitation(slug, again));
