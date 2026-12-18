@@ -16,7 +16,8 @@ use super::{KeyError, Keys, StoredKeys, Wrapped, data, keys, new_data_key, trans
 use crate::config::database::REKEY_CONNECTION;
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Document, LineDetails, User, VerenigingId,
+    AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Document, LineDetails, MollieTransaction, User,
+    VerenigingId, recognition_key,
 };
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
@@ -38,6 +39,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("issuers", "client_secret"),
     ("mollie_connections", "refresh_token"),
     ("mollie_connections", "organization"),
+    ("mollie_transactions", "description"),
     ("congressus_keys", "key"),
     ("issuer_grants", "refresh_token"),
     ("passkeys", "passkey"),
@@ -54,6 +56,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("documents", "name"),
     ("documents", "counterparty"),
     ("boekjaar_reopenings", "reason"),
+    ("herziening_ratios", "reason"),
     ("bank_accounts", "iban"),
     ("bank_lines", "details"),
     ("declaraties", "description"),
@@ -176,6 +179,7 @@ impl ReplaceDataKey {
         for table in ["declaraties", "recurring_bookings"] {
             changed += reindex_ibans(table, vereniging, &keys, attempt).await?;
         }
+        changed += reindex_mollie_transactions(vereniging, &keys, attempt).await?;
         changed += reencrypt_documents(vereniging, attempt).await?;
         changed += reencrypt_bank_files(vereniging, attempt).await?;
 
@@ -406,6 +410,64 @@ async fn reindex_bank_accounts(vereniging: VerenigingId, keys: &Keys, attempt: &
                 }
 
                 Ok((accounts.last().map(|account| account.id), count))
+            })
+            .await?;
+        changed += count;
+        match last {
+            Some(id) => after = id.into(),
+            None => return Ok(changed),
+        }
+    }
+}
+
+/// Rebuilds the recognition key of every Mollie payment under the current index key, a batch per
+/// transaction, and returns how many changed.
+async fn reindex_mollie_transactions(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
+    let mut after = 0_i64;
+    let mut changed = 0;
+    loop {
+        let (last, count) = vereniging
+            .scope(async || {
+                let payments = MollieTransaction::query()
+                    .filter(MollieTransaction::vereniging_id.eq(vereniging))
+                    .filter(col("id").gt(after))
+                    .filter(col("recognition").is_not_null())
+                    .order_by(MollieTransaction::id)
+                    .limit(BATCH)
+                    .lock_for_update()
+                    .get()
+                    .await?;
+                let mut count = 0;
+                for payment in &payments {
+                    let description = match &payment.description {
+                        Some(sealed) => {
+                            let record = format!("mollie_transactions/{}/description", payment.id);
+                            String::from_utf8(keys.open(vereniging, &record, sealed)?)
+                                .map_err(|_| KeyError::Undecryptable)?
+                        }
+                        None => String::new(),
+                    };
+                    let key = recognition_key(
+                        payment.payment_link_id.as_deref(),
+                        payment.profile_id.as_deref().unwrap_or_default(),
+                        &description,
+                    );
+                    let index = MollieTransaction::index_of_recognition(vereniging, &key).await?;
+                    if Some(&index) != payment.recognition.as_ref() {
+                        db::query!(
+                            "UPDATE mollie_transactions SET recognition = {index}
+                             WHERE vereniging_id = {vereniging} AND id = {payment.id}"
+                        )
+                        .update()
+                        .await?;
+                        count += 1;
+                    }
+                }
+                if count > 0 {
+                    audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+                }
+
+                Ok((payments.last().map(|payment| payment.id), count))
             })
             .await?;
         changed += count;

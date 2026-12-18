@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 use std::io::Cursor;
+use std::pin::Pin;
+use std::task::Poll;
 use std::time::{Duration, Instant};
 
 use app::http::middleware::SignedIn;
@@ -1139,12 +1141,15 @@ async fn a_refused_receipt_on_the_booking_form_posts_nothing(app: Application) -
 }
 
 // NOTE: PostgreSQL 18 documentation, 13.3.2 "Row-Level Locks": a posted entry locks its boekjaar
-// until the request commits, so the receipt is read before the request takes its connection; on a
-// pool of one, the other booking then waits on neither a lock nor the connection.
+// until the request commits, so the receipts are read before the request takes its connection; on
+// a pool of one, the other booking then waits on neither a lock nor the connection.
 #[laravel::test]
 async fn a_slow_receipt_holds_no_lock_another_booking_waits_on(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "a_slow_receipt_holds_no_lock", 1, &[], async |own| {
         storage::fake("local")?;
+        // One decode slot the test holds, and a wait no run outlasts, so the upload waits for the
+        // slot until the test lets it go.
+        let decoding = own.swap(Decoding::new(1, Duration::from_secs(3600)));
         let (a, pen) = vereniging(own, "C").await?;
         let (bank, food) = a
             .scope(async || {
@@ -1159,53 +1164,63 @@ async fn a_slow_receipt_holds_no_lock_another_booking_waits_on(app: Application)
                 Ok((id("1100").await?, id("4010").await?))
             })
             .await?;
-        let book = |description: &'static str| {
-            own.post("/boekingen")
+        let upload = own
+            .post("/documenten")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .attach("files[]", Attachment::from_data(photo(), "bon.png"))
+            .attach("files[]", Attachment::from_data(slow_pdf(), "zwaar.pdf"));
+        let gate = async {
+            let mut held = decoding.slot().await?;
+            // A waiter the test queues behind the upload gets the slot only once the upload has
+            // read its first receipt, so the upload is then in its reads, waiting for the second.
+            let mut behind = loop {
+                let mut probe = Box::pin(decoding.slot());
+                let queued = poll_once(&mut probe).await;
+                assert!(queued.is_pending(), "the test holds the only slot");
+                drop(held);
+                match poll_once(&mut probe).await {
+                    Poll::Ready(slot) => {
+                        held = slot?;
+                        laravel::task::sleep(Duration::from_millis(1)).await;
+                    }
+                    Poll::Pending => break probe,
+                }
+            };
+            let held = (&mut behind).await?;
+            let quick = own
+                .post("/boekingen")
                 .acting_as(&pen)
                 .with_session(session(a))
                 .from("/boekingen/nieuw")
                 .form([
                     ("kind", "uit"),
                     ("date", "2026-10-05"),
-                    ("description", description),
+                    ("description", "Koffie"),
                     ("from", bank.as_str()),
                     ("lines[0][account]", food.as_str()),
                     ("lines[0][cents]", "3495"),
                 ])
-        };
-
-        let slow = async {
-            let response = book("Taart")
-                .attach("files", Attachment::from_data(slow_pdf(), "zwaar.pdf"))
                 .await;
-            (response, Instant::now())
+            drop(held);
+            Ok::<_, laravel::Error>(quick)
         };
-        let quick = async {
-            laravel::task::sleep(Duration::from_secs(1)).await;
-            let response = book("Koffie").await;
-            (response, Instant::now())
-        };
-        let ((slow, slow_done), (quick, quick_done)) = laravel::task::join!(slow, quick);
-        slow.assert_invalid_messages(&[("files", "documentSlow")]);
-        quick.assert_redirect_to("/boekingen");
-        // The slow request reads for MAX_READ_TIME; a booking that waited on its lock or connection
-        // would end after it, however loaded the machine is.
-        assert!(
-            quick_done < slow_done,
-            "the booking on a pool of one ended {:?} after the request that reads a slow receipt",
-            quick_done - slow_done
-        );
+        let (upload, quick) = laravel::task::join!(upload, gate);
+        quick?.assert_redirect_to("/boekingen");
+        upload.assert_invalid_messages(&[("files", "documentSlow")]);
         a.scope(async || {
-            assert_eq!(
-                JournalEntry::query().count().await?,
-                1,
-                "only the quick booking is posted"
-            );
+            assert_eq!(JournalEntry::query().count().await?, 1, "only the booking is posted");
+            assert_eq!(Document::query().count().await?, 0, "the refused upload keeps nothing");
             Ok(())
         })
         .await
     })
     .await
+}
+
+/// Polls `future` once and gives what it answered.
+async fn poll_once<F: Future + Unpin>(future: &mut F) -> Poll<F::Output> {
+    std::future::poll_fn(|context| Poll::Ready(Pin::new(&mut *future).poll(context))).await
 }
 
 // NOTE: OWASP ASVS 5.0 15.2.2: the wait for a decode slot is bounded on its own, and a form refused

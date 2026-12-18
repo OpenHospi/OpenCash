@@ -31,6 +31,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
                 "rgs": account.rgs_code,
                 "kind": account.kind,
                 "enabled": account.enabled,
+                "vrijgesteld": account.vrijgesteld,
                 "fitsSide": Account::fits_side(&account.number, &account.rgs_code),
             })
         })
