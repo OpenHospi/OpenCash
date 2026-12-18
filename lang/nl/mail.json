@@ -2,20 +2,19 @@
     "questions": "Vragen?",
     "fallback": "Werkt de knop niet? Open deze link:",
     "invitation": {
-        "subject": "Je account bij :vereniging in OpenCash",
+        "subject": "Je bent uitgenodigd in OpenCash",
         "title": "Je bent uitgenodigd",
-        "greeting": "Hoi :name,",
-        "body": "Je bent uitgenodigd voor de administratie van :vereniging. Maak een passkey aan; de link werkt :hours uur en één keer.",
+        "greeting": "Hoi,",
+        "body": "Je bent uitgenodigd voor de administratie van je vereniging. Maak een passkey aan; de link werkt :hours uur en één keer.",
         "button": "Passkey aanmaken",
         "sign_in": "Daarna log je in via",
-        "why": "Je krijgt deze e-mail omdat :vereniging je uitnodigt in OpenCash."
+        "why": "Je krijgt deze e-mail omdat je vereniging je uitnodigt in OpenCash."
     },
     "boekjaar_reopened": {
-        "subject": "Boekjaar :from tot en met :to is heropend",
+        "subject": "Er staat iets voor je klaar in OpenCash",
         "title": "Boekjaar heropend",
-        "body": ":actor heeft het boekjaar :from tot en met :to heropend.",
-        "reason": "Reden",
-        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+        "body": "Een boekjaar is heropend. In OpenCash zie je welk, door wie en waarom.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van je vereniging zit."
     },
     "signup_code": {
         "subject": "Je code voor OpenCash",
@@ -27,25 +26,25 @@
         "why": "Je krijgt deze e-mail omdat iemand met dit adres een vereniging aanmeldt bij OpenCash."
     },
     "passkey_added": {
-        "subject": "Passkey toegevoegd aan het account van :name",
+        "subject": "Er is iets veranderd aan een passkey in OpenCash",
         "title": "Passkey toegevoegd",
-        "body": "Er is een passkey toegevoegd aan het account van :name bij :vereniging.",
+        "body": "Er is een passkey toegevoegd aan jouw account of aan een account bij je vereniging. In OpenCash zie je welk.",
         "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
-        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van je vereniging."
     },
     "passkey_removed": {
-        "subject": "Passkey verwijderd van het account van :name",
+        "subject": "Er is iets veranderd aan een passkey in OpenCash",
         "title": "Passkey verwijderd",
-        "body": "Er is een passkey verwijderd van het account van :name bij :vereniging.",
+        "body": "Er is een passkey verwijderd van jouw account of van een account bij je vereniging. In OpenCash zie je welk.",
         "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
-        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van je vereniging."
     },
     "passkey_recovered": {
-        "subject": "Nieuwe passkey via herstel voor het account van :name",
+        "subject": "Er is iets veranderd aan een passkey in OpenCash",
         "title": "Account hersteld",
-        "body": "Met een herstelcode en een code per e-mail is een nieuwe passkey aangemaakt voor het account van :name bij :vereniging.",
+        "body": "Met een herstelcode en een code per e-mail is een nieuwe passkey aangemaakt voor jouw account of voor een account bij je vereniging. In OpenCash zie je welk.",
         "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
-        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van je vereniging."
     },
     "recovery_code": {
         "subject": "Je herstelcode voor OpenCash",
@@ -56,57 +55,58 @@
         "why": "Je krijgt deze e-mail omdat iemand met jouw e-mailadres en een van je herstelcodes je account wil herstellen."
     },
     "declaratie_submitted": {
-        "subject": "Je declaratie is ingediend",
+        "subject": "Er staat iets voor je klaar in OpenCash",
         "title": "Declaratie ingediend",
-        "body": "Je declaratie bij :vereniging is ingediend. De penningmeester beoordeelt hem.",
+        "body": "Er is een declaratie op jouw naam ingediend. De penningmeester beoordeelt hem.",
         "unexpected": "Niet door jou ingediend? Neem dan meteen contact op met de penningmeester.",
-        "why": "Je krijgt deze e-mail omdat er een declaratie op jouw naam is ingediend bij :vereniging."
+        "why": "Je krijgt deze e-mail omdat er een declaratie op jouw naam is ingediend."
     },
     "hardware_key_on": {
-        "subject": "Een hardwaresleutel is nu verplicht bij :vereniging",
+        "subject": "Er staat iets voor je klaar in OpenCash",
         "title": "Hardwaresleutel verplicht",
-        "body": "De penningmeester van :vereniging maakt een hardwaresleutel, of een andere passkey zonder back-up, verplicht voor elke rol. Wie een rol heeft, voegt er een toe bij de volgende keer inloggen. Daarna telt een passkey met back-up niet meer.",
-        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+        "body": "De penningmeester maakt een hardwaresleutel, of een andere passkey zonder back-up, verplicht voor elke rol. Wie een rol heeft, voegt er een toe bij de volgende keer inloggen. Daarna telt een passkey met back-up niet meer.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van je vereniging zit."
     },
     "hardware_key_off": {
-        "subject": "Een hardwaresleutel is niet meer verplicht bij :vereniging",
+        "subject": "Er staat iets voor je klaar in OpenCash",
         "title": "Hardwaresleutel niet meer verplicht",
-        "body": "De penningmeester van :vereniging maakt een hardwaresleutel niet meer verplicht. Elke passkey telt weer.",
-        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+        "body": "De penningmeester maakt een hardwaresleutel niet meer verplicht. Elke passkey telt weer.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van je vereniging zit."
     },
     "passkey_reset_proposed": {
-        "subject": "Voorstel om de passkeys van :name te resetten",
+        "subject": "Er is iets veranderd aan een passkey in OpenCash",
         "title": "Reset voorgesteld",
-        "body": "Een bestuurslid stelt voor om alle passkeys van :name bij :vereniging in te trekken. Bevestigt een tweede bestuurslid dat, dan eindigen alle sessies van :name en volgt een nieuwe uitnodiging.",
+        "body": "Een bestuurslid stelt voor om alle passkeys van jouw account of van een account bij je vereniging in te trekken. Bevestigt een tweede bestuurslid dat, dan eindigen alle sessies van dat account en volgt een nieuwe uitnodiging. In OpenCash zie je welk account.",
         "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
-        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van je vereniging."
     },
     "passkey_reset": {
-        "subject": "De passkeys van :name zijn gereset",
+        "subject": "Er is iets veranderd aan een passkey in OpenCash",
         "title": "Passkeys gereset",
-        "body": "Alle passkeys van :name bij :vereniging zijn ingetrokken en alle sessies zijn beëindigd. :name krijgt een nieuwe uitnodiging om een passkey aan te maken; de rol blijft.",
+        "body": "Alle passkeys van jouw account of van een account bij je vereniging zijn ingetrokken en alle sessies zijn beëindigd. Er volgt een nieuwe uitnodiging om een passkey aan te maken; de rol blijft. In OpenCash zie je welk account.",
         "unexpected": "Niet verwacht? Neem dan meteen contact op met het bestuur.",
-        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van :vereniging."
+        "why": "Je krijgt deze e-mail omdat het om jouw account gaat, of omdat je penningmeester of bestuurslid bent van je vereniging."
     },
     "unknown_device": {
-        "subject": "Nieuwe aanmelding bij :vereniging in OpenCash",
+        "subject": "Nieuwe aanmelding in OpenCash",
         "title": "Aangemeld op een nieuw apparaat",
-        "body": "Op :time (Nederlandse tijd) is op je account bij :vereniging aangemeld vanaf een apparaat of browser waarmee je de afgelopen 90 dagen niet aanmeldde.",
+        "body": "Op :time (Nederlandse tijd) is op je account aangemeld vanaf een apparaat of browser waarmee je de afgelopen 90 dagen niet aanmeldde.",
         "unexpected": "Was jij dit niet? Verwijder dan meteen de passkeys die je niet kent onder Mijn account, en neem contact op met het bestuur.",
-        "why": "Je krijgt deze e-mail omdat iemand op jouw account bij :vereniging aanmeldde."
+        "why": "Je krijgt deze e-mail omdat iemand op jouw account aanmeldde."
     },
     "deletion_confirmed": {
-        "subject": "De administratie van :vereniging is verwijderd",
+        "subject": "Je administratie is verwijderd uit OpenCash",
         "title": "Verwijderd uit OpenCash",
-        "body": "OpenCash heeft de administratie van :vereniging verwijderd, ook uit de back-ups. De sleutel ging eerst, dus niets ervan is nog te lezen.",
+        "body": "OpenCash heeft de administratie van je vereniging verwijderd, ook uit de back-ups. De sleutel ging eerst, dus niets ervan is nog te lezen.",
         "bewaarplicht": "De vereniging bewaart haar administratie zelf, met de export die het bestuur downloadde.",
-        "why": "Je krijgt deze e-mail omdat je bestuurslid was van :vereniging toen de einddatum werd vastgelegd, of omdat de vereniging zich met dit adres aanmeldde."
+        "why": "Je krijgt deze e-mail omdat je bestuurslid was van je vereniging toen de einddatum werd vastgelegd, of omdat de vereniging zich met dit adres aanmeldde."
     },
+    "open": "Openen in OpenCash",
     "second_factor_failed": {
-        "subject": "Mislukte inlog bij :vereniging in OpenCash",
+        "subject": "Mislukte inlog in OpenCash",
         "title": "Je passkey is geweigerd",
-        "body": "Om :time (Nederlandse tijd) logde iemand via je vereniging in op je account bij :vereniging, en de passkey die daarna werd gevraagd, is geweigerd.",
+        "body": "Om :time (Nederlandse tijd) logde iemand via je vereniging in op je account, en de passkey die daarna werd gevraagd, is geweigerd.",
         "unexpected": "Was jij dit niet? Wijzig meteen je wachtwoord bij je vereniging, verwijder onder Mijn account elke passkey die je niet herkent en neem contact op met het bestuur.",
-        "why": "Je krijgt deze e-mail omdat een inlog op je account bij :vereniging mislukte bij de passkey."
+        "why": "Je krijgt deze e-mail omdat een inlog op je account mislukte bij de passkey."
     }
 }
