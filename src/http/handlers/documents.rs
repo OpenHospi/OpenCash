@@ -7,7 +7,6 @@
 use std::collections::{HashMap, HashSet};
 
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::db;
 use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -311,28 +310,21 @@ async fn linked(
         .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.is_in(&ids))
         .get()
         .await?;
-    let kept: HashSet<JournalEntryId> =
-        db::query!("SELECT journal_entry_id FROM kept_entries WHERE vereniging_id = {vereniging}")
-            .select_as::<JournalEntryId>()
-            .await?
-            .into_iter()
-            .collect();
     let mut found = HashMap::with_capacity(entries.len());
     for entry in entries {
+        // An entry outside the boekjaren that remain is one a deleted boekjaar kept.
         let in_app = boekjaren.all.iter().find(|boekjaar| boekjaar.id == entry.boekjaar_id);
         let outside = in_app.is_none();
         let deleted;
         let boekjaar = match in_app {
             Some(boekjaar) => boekjaar,
-            None if kept.contains(&entry.id) => {
+            None => {
                 deleted = Boekjaar::query()
                     .filter(Boekjaar::vereniging_id.eq(vereniging) & Boekjaar::id.eq(entry.boekjaar_id))
                     .first_or_fail()
                     .await?;
                 &deleted
             }
-            // NOTE: docs/ARCHITECTURE.md 4.11: in its export year a boekjaar is on no page.
-            None => continue,
         };
         let number = boekjaar.entry_number(entry.number);
         let description = entry.decrypt_description().await?;

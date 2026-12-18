@@ -6,9 +6,9 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-{%- set m = t[kind] -%}
+{%- set m = t.dormant -%}
 <h1>{{ m.title }}</h1>
-<p>{{ m.body|replace(":vereniging", vereniging)|replace(":since", since)|replace(":dormant_on", dormant_on) }}</p>
+<p>{{ m.body|replace(":vereniging", vereniging)|replace(":since", since) }}</p>
 {{ mail.button(t.open, link) }}
 <p>{{ m.retention }}</p>
 {% endblock %}

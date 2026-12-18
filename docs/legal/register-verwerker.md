@@ -54,7 +54,7 @@ Voor elke vereniging doet de stichting dezelfde verwerkingen, zoals bijlage II v
   - van gebruikers: taal, passkeys, herstelcodes als hash, sessies met IP-adres en browser, en bij inloggen via het inlogsysteem van de vereniging een kenmerk van het account daar;
   - een geboortedatum, alleen als de Belastingdienst die van de vereniging vraagt voor een betaling aan iemand.
 - **Bijzondere gegevens:** OpenCash vraagt er niet om, maar ze kunnen op een document staan. Bij een vereniging met een religieus, politiek of vakbondsdoel verraadt al een account, een uitnodiging of een contributiebetaling iets over een lid. De vereniging beslist of zij ze verwerkt en draagt zelf de grond van AVG art. 9 lid 2 (verwerkersovereenkomst artikel 9).
-- **Bewaren en wissen:** volgens het bewaarschema in bijlage II van de verwerkersovereenkomst. Een boekjaar met zijn documenten blijft 7 jaar na het einde van het boekjaar en daarna nog 1 jaar alleen als export. Vertrekt een vereniging, dan wist de stichting alles 30 dagen na de einddatum (artikel 15 en 16); bestaat zij niet meer, 90 dagen na de vereffening (artikel 17). Back-ups blijven hoogstens 35 dagen.
+- **Bewaren en wissen:** volgens het bewaarschema in bijlage II van de verwerkersovereenkomst. Een boekjaar met zijn documenten blijft 7 jaar na het einde van het boekjaar en daarna nog 1 jaar. Vertrekt een vereniging, dan wist de stichting alles 30 dagen na de einddatum (artikel 15 en 16); bestaat zij niet meer, 90 dagen na de vereffening (artikel 17). Back-ups blijven hoogstens 35 dagen.
 
 ## 4. Subverwerkers
 

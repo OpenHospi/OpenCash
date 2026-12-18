@@ -63,10 +63,9 @@ export interface Shell {
     readOnly: keyof Messages['common']['readOnlyWhy'] | null;
 }
 
-/** Names a status of the vereniging that limits the app: in review, read-only before deletion, dormant, or leaving on a date. */
+/** Names a status of the vereniging that limits the app: in review, read-only before deletion, or leaving on a date. */
 export type Banner =
     | { kind: 'pending' }
-    | { kind: 'dormant' }
     | { kind: 'readonly'; date: string }
     | { kind: 'leaving'; date: string };
 

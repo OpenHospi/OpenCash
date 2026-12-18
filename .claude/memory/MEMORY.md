@@ -50,7 +50,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 - [rules-as-code](rules-as-code.md): Rules of the Belastingdienst and other bodies are vendored and turned into generated Rust (rules as code), each rule with its source and validity period
 - [observability-sentry-eu](observability-sentry-eu.md): Errors and traces go to Sentry org stichting-openhospi in the EU region (de.sentry.io); never send ledger data, amounts tied to people, or personal data (owner 2026-12-14)
 - [people-decide-opencash-reminds](people-decide-opencash-reminds.md): People decide, OpenCash reminds: refuse only where the law or double entry requires it, otherwise warn with an override and a reason; checklists are ticked by people (owner 2026-12-15)
-- [retention-and-exit](retention-and-exit.md): Each boekjaar kept 7 years plus 1 export year, current documents longer; leaving is an own end date, 30 days read-only, then deletion with the key first and done after the last backup; 90 days after the liquidation ends; early deletion suspended, never refused (owner 2026-12-15)
+- [retention-and-exit](retention-and-exit.md): Each boekjaar kept 7 years plus 1, one notice "op of na", current documents longer; leaving is an own end date, 30 days read-only, then deletion with the key first and done after the last backup; 90 days after the liquidation ends; early deletion suspended, never refused (owner 2026-12-15)
 - [milestones-only-no-board](milestones-only-no-board.md): OpenCash plans with GitHub milestones and issues only; no project board (owner 2026-12-14)
 - [reference-repositories](reference-repositories.md): The owner's earlier projects are read-only prior art for process and tooling, never the oracle, and are never named or pathed in this repository
 

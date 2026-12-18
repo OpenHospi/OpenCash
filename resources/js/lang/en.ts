@@ -591,7 +591,6 @@ const en: Messages = {
             'Your sign-up is being checked. Until then you can invite one board member; other e-mail and integrations wait. If it is rejected, you have 30 days to export and appeal.',
         readonly: (date: string) =>
             `Read only until ${date}. After that OpenCash deletes everything. Download your export now.`,
-        dormant: 'This administration is dormant: read only, integrations off. Sign in as a role holder to wake it.',
         leaving: (date: string) => `You leave on ${date}. Until then everything works.`,
         export: 'Go to export',
     },

@@ -178,7 +178,7 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 
 | Wat | Hoelang |
 |---|---|
-| Een boekjaar met de documenten | 7 jaar na het einde van het boekjaar, daarna nog 1 jaar alleen als export. Dan verwijderen wij het. Het bestuur krijgt 3 maanden, 1 maand en 1 week vooraf bericht. |
+| Een boekjaar met de documenten | 7 jaar na het einde van het boekjaar, daarna nog 1 jaar. Dan verwijderen wij het. Het bestuur krijgt 3 maanden vooraf bericht met de dag waarop of waarna dat gebeurt. |
 | Een document dat nog nodig is, zoals een lopend contract of een openstaande factuur | 7 jaar na het einde van het boekjaar waarin het afliep, daarna nog 1 jaar als export |
 | Documenten over een gebouw of grond, als jullie btw-ondernemer zijn | tot 9 jaar na het jaar waarin jullie het gingen gebruiken, als dat later is dan hierboven; daarna nog 1 jaar als export |
 | Een account | zolang het bestaat; een gesloten account 30 dagen na het sluiten |

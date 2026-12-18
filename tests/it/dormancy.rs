@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! A vereniging where no role holder signs in: the notices at 12 and 18 months, the dormancy at 24
-//! with a notice every year, and the sign-in that ends it (docs/ARCHITECTURE.md 4.11, "Inactief").
+//! A vereniging where no role holder signs in: one notice at 24 months with its integrations
+//! stopped, everything else working, and the sign-in that ends it (docs/ARCHITECTURE.md 4.11,
+//! "Inactief").
 
 use app::encryption;
 use app::http::handlers::language::Locale;
@@ -58,18 +59,10 @@ async fn change(app: &Application, vereniging: VerenigingId, user: &User) -> Tes
     .await
 }
 
-/// Asserts that `response` is the dormancy's refusal, not a role's.
-fn assert_dormant(response: &TestResponse) {
-    response.assert_forbidden();
-    assert!(response.text().contains("24 months"), "{}", response.text());
-}
-
-// NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief", owner 2026-12-15): notices after 12 and 18 months
-// without a role holder's sign-in, dormant and read-only after 24, then a notice every year.
+// NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"; #759 decision 5): one notice at 24 months without
+// a role holder's sign-in, and nothing turns read-only.
 #[laravel::test]
-async fn the_notices_go_at_12_and_18_months_and_it_sleeps_at_24_with_a_notice_each_year(
-    app: Application,
-) -> laravel::Result<()> {
+async fn one_notice_goes_at_24_months_and_everything_keeps_working(app: Application) -> laravel::Result<()> {
     let a = Cast::new(&app, "A").await?;
     let b = Cast::new(&app, "B").await?;
     let queue = queue::fake();
@@ -88,66 +81,46 @@ async fn the_notices_go_at_12_and_18_months_and_it_sleeps_at_24_with_a_notice_ea
         pushed.len()
     };
 
-    at(&app, date(2028, 1, 14), 23, 59, 0)?;
-    tick().await?;
-    assert_eq!(notices(), 0, "11 months");
-    at(&app, date(2028, 1, 15), 0, 0, 30)?;
-    tick().await?;
-    tick().await?;
-    assert_eq!(notices(), 1, "12 months, once");
-
-    at(&app, date(2028, 7, 14), 12, 0, 0)?;
-    tick().await?;
-    assert_eq!(notices(), 1);
-    at(&app, date(2028, 7, 15), 12, 0, 0)?;
-    tick().await?;
-    assert_eq!(notices(), 2, "18 months");
-
-    at(&app, date(2029, 1, 14), 23, 59, 0)?;
-    tick().await?;
-    assert_eq!(notices(), 2);
-    change(&app, a.id, &a.pen).await.assert_redirect();
+    for (day, hour) in [
+        (date(2028, 1, 15), 12),
+        (date(2028, 7, 15), 12),
+        (date(2029, 1, 14), 23),
+    ] {
+        at(&app, day, hour, 0, 0)?;
+        tick().await?;
+        assert_eq!(notices(), 0, "nothing before 24 months: {day}");
+    }
     at(&app, date(2029, 1, 15), 0, 0, 30)?;
     tick().await?;
-    assert_eq!(notices(), 3, "24 months: dormant");
-    for user in [&a.pen, &a.bestuurslid] {
-        assert_dormant(&change(&app, a.id, user).await);
-    }
-    assert_dormant(&submit(&app, a.id, &a.lid, 1_250, 7).await);
+    tick().await?;
+    assert_eq!(notices(), 1, "24 months, once");
+    at(&app, date(2030, 1, 15), 12, 0, 0)?;
+    tick().await?;
+    assert_eq!(notices(), 1, "no notice every year");
+
+    // Everything works on, for a role holder and a member alike, and no banner shows.
+    change(&app, a.id, &a.pen).await.assert_redirect();
+    submit(&app, a.id, &a.lid, 1_250, 7).await.assert_redirect();
     let home = as_user(app.get("/home"), a.id, &a.pen).await;
-    home.assert_ok();
-    assert_eq!(
-        home.assert_inertia().prop("shell").map(|shell| &shell["banner"]),
-        Some(&json!({ "kind": "dormant" }))
-    );
-    // Another vereniging works on.
-    change(&app, b.id, &b.pen).await.assert_redirect();
-    let home = as_user(app.get("/home"), b.id, &b.pen).await;
     assert_eq!(
         home.assert_inertia().prop("shell").map(|shell| &shell["banner"]),
         Some(&json!(null))
     );
 
-    at(&app, date(2030, 1, 14), 12, 0, 0)?;
-    tick().await?;
-    assert_eq!(notices(), 3);
-    at(&app, date(2030, 1, 15), 12, 0, 0)?;
-    tick().await?;
-    assert_eq!(notices(), 4, "every year after");
-
-    // One sign-in by a role holder ends it, and the count starts again.
+    // One sign-in by a role holder ends it; the next dormancy gets its own notice.
     at(&app, date(2030, 2, 1), 12, 0, 0)?;
     sign_in(&app, &a.kascommissie).await?;
     assert_eq!(signed_in_on(a.id).await?, date(2030, 2, 1));
-    change(&app, a.id, &a.pen).await.assert_redirect();
     tick().await?;
-    assert_eq!(notices(), 4);
-    let steps: Vec<_> = queue
+    assert_eq!(notices(), 1);
+    at(&app, date(2032, 2, 1), 12, 0, 0)?;
+    tick().await?;
+    let since: Vec<_> = queue
         .pushed::<DormancyMailing>()
         .iter()
-        .map(|job| (job.job().since, job.job().months))
+        .map(|job| job.job().since)
         .collect();
-    assert_eq!(steps, [12, 18, 24, 36].map(|months| (date(2027, 1, 15), months)));
+    assert_eq!(since, [date(2027, 1, 15), date(2030, 2, 1)]);
 
     Ok(())
 }
@@ -161,7 +134,12 @@ async fn a_member_without_a_role_keeps_nothing_awake(app: Application) -> larave
     at(&app, date(2029, 3, 1), 10, 0, 0)?;
     sign_in(&app, &a.lid).await?;
     assert_eq!(signed_in_on(a.id).await?, date(2027, 1, 15));
-    assert_dormant(&submit(&app, a.id, &a.lid, 1_250, 7).await);
+    let a_id = a.id;
+    assert!(
+        a_id.scope(async || Vereniging::find_or_fail(a_id).await)
+            .await?
+            .is_dormant()?
+    );
 
     Ok(())
 }
@@ -204,7 +182,6 @@ async fn the_notice_goes_to_the_role_holders_and_the_role_address_and_says_when(
     app.job(DormancyMailing {
         vereniging: a.id,
         since: date(2027, 1, 15),
-        months: 18,
     })
     .await
     .assert_succeeded();
@@ -224,10 +201,8 @@ async fn the_notice_goes_to_the_role_holders_and_the_role_address_and_says_when(
         let html = sent.html().unwrap_or_default();
         sent.subject() == format!("Niemand met een rol logt in bij {name}")
             && html.contains(&format!("Sinds 2027-01-15 heeft niemand met een rol bij {name}"))
-            && html.contains("vóór 2029-01-15")
-            && ![":vereniging", ":since", ":dormant_on"]
-                .iter()
-                .any(|left| html.contains(left))
+            && html.contains("koppeling met Mollie gestopt")
+            && ![":vereniging", ":since"].iter().any(|left| html.contains(left))
     });
     for user in [&a.aspirant, &a.lid] {
         let email = email(user).await?;
@@ -240,21 +215,21 @@ async fn the_notice_goes_to_the_role_holders_and_the_role_address_and_says_when(
     Ok(())
 }
 
-// NOTE: docs/ARCHITECTURE.md 4.11 and #661: from 24 months the notice says since when the books read
-// only, in the recipient's language.
+// NOTE: docs/ARCHITECTURE.md 4.11 and #661: the notice says since when nobody with a role signed in
+// and that the integrations stopped, in the recipient's language.
 #[laravel::test]
-async fn the_dormant_notice_says_since_when_it_reads_only(_app: Application) -> laravel::Result<()> {
-    let nl = mail::render(DormancyMail::new(Locale::Nl, "Synthetica", date(2027, 1, 15), 36)?)?;
-    assert_eq!(nl.subject(), "De administratie van Synthetica is alleen-lezen");
+async fn the_notice_says_since_when_and_that_the_integrations_stopped(_app: Application) -> laravel::Result<()> {
+    let nl = mail::render(DormancyMail::new(Locale::Nl, "Synthetica", date(2027, 1, 15))?)?;
+    assert_eq!(nl.subject(), "Niemand met een rol logt in bij Synthetica");
     let html = nl.html().unwrap_or_default();
-    assert!(html.contains("sinds 2029-01-15 alleen-lezen"), "{html}");
     assert!(
         html.contains("Sinds 2027-01-15 heeft niemand met een rol bij Synthetica"),
         "{html}"
     );
-    let en = mail::render(DormancyMail::new(Locale::En, "Synthetica", date(2027, 1, 15), 12)?)?;
+    assert!(html.contains("niets meer uit Congressus"), "{html}");
+    let en = mail::render(DormancyMail::new(Locale::En, "Synthetica", date(2027, 1, 15))?)?;
     assert_eq!(en.subject(), "Nobody with a role signs in at Synthetica");
-    assert!(en.html().unwrap_or_default().contains("before 2029-01-15"));
+    assert!(en.html().unwrap_or_default().contains("Mollie connection has stopped"));
 
     Ok(())
 }
@@ -273,9 +248,9 @@ async fn the_mollie_connection_ends_when_it_sleeps(app: Application) -> laravel:
     sign_in(&app, &a.pen).await?;
     let connection = async || a.id.scope(async || MollieConnection::of(a.id).await).await;
 
-    at(&app, date(2028, 7, 15), 12, 0, 0)?;
+    at(&app, date(2029, 1, 14), 12, 0, 0)?;
     dormancy::run().await?;
-    assert!(connection().await?.is_some(), "18 months: still connected");
+    assert!(connection().await?.is_some(), "a day before 24 months: still connected");
     let http = mollie(204);
     at(&app, date(2029, 1, 15), 12, 0, 0)?;
     dormancy::run().await?;
