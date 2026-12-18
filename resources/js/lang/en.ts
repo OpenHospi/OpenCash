@@ -225,6 +225,8 @@ const en: Messages = {
         other: 'This page cannot be shown.',
     },
     validation: {
+        endsBeforeStart: 'Choose an end date that is not before the first booking.',
+        recurringMismatch: 'This bank line does not match the recurring booking.',
         assetLine: 'This line cannot become an asset: it is not on an asset account or is an asset already.',
         assetOpening:
             'Enter the cost, a date before the opening balance and the depreciation so far; together they fit in the line.',
@@ -469,6 +471,7 @@ const en: Messages = {
         kostenplaatsRapport: 'Cost centres',
         btw: 'Btw',
         concepten: 'Drafts',
+        terugkerend: 'Recurring',
         kas: 'Cash',
         grootboek: 'General ledger',
         saldibalans: 'Trial balance',
@@ -1881,6 +1884,24 @@ const en: Messages = {
     session: {
         signOut: 'Sign out',
         endAll: 'Sign out everywhere',
+    },
+    recurring: {
+        repeat: 'Repeat',
+        repeatTitle: 'Repeat booking',
+        repeatLine: 'On each date the booking waits in To process.',
+        save: 'Save',
+        interval: 'How often',
+        intervals: { monthly: 'Every month', quarterly: 'Every quarter', yearly: 'Every year' },
+        endsOn: 'Until (optional)',
+        iban: 'Counterparty IBAN (optional)',
+        next: 'Next',
+        until: (date: string) => `until ${date}`,
+        ended: 'Ended',
+        none: 'No recurring bookings',
+        stop: 'Stop',
+        due: 'Recurring bookings',
+        skip: 'Skip',
+        bookAs: (description: string) => `Book as ${description}`,
     },
     aanDeSlag: {
         title: 'Get started',

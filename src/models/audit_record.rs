@@ -271,6 +271,12 @@ pub enum AuditAction {
     CongressusKeySaved,
     /// The penningmeester removed the Congressus API key; the subject is the key's row.
     CongressusKeyRemoved,
+    /// The penningmeester made a recurring booking; the subject is the recurring booking.
+    RecurringBookingCreated,
+    /// The penningmeester skipped the due booking of a recurring booking without posting it.
+    RecurringBookingSkipped,
+    /// The penningmeester stopped a recurring booking.
+    RecurringBookingStopped,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and
