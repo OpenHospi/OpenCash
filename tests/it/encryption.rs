@@ -429,3 +429,19 @@ fn a_local_app_reaches_a_loopback_key_service_over_plain_http() {
     let app = start_with_openbao_at("local", "http://127.0.0.1:8200");
     assert_eq!(app.config().section::<OpenBao>().address, "http://127.0.0.1:8200");
 }
+
+#[test]
+fn a_test_run_refuses_an_openbao_it_does_not_throw_away() {
+    let run = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "encryption::each_vereniging_unwraps_only_its_own_data_key",
+            "--exact",
+            "--test-threads=1",
+        ])
+        .env_remove("OPENBAO_THROWAWAY_ADDR")
+        .output()
+        .unwrap();
+
+    assert!(!run.status.success());
+    assert!(String::from_utf8_lossy(&run.stdout).contains("the tests leave a Transit key per vereniging"));
+}
