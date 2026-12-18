@@ -229,6 +229,8 @@ const nl = {
         other: 'Deze pagina kan niet worden getoond.',
     },
     validation: {
+        endsBeforeStart: 'Kies een einddatum die niet voor de eerste boeking valt.',
+        recurringMismatch: 'Deze bankregel past niet bij de terugkerende boeking.',
         assetLine:
             'Van deze regel kun je geen activum maken: hij staat niet op een activarekening of is al een activum.',
         assetOpening:
@@ -331,6 +333,7 @@ const nl = {
         documentBusy: 'Het is nu druk met uploaden, probeer het zo opnieuw.',
         documentLinked: 'Dit document is al gekoppeld.',
         counterpartyLength: 'Gebruik hoogstens 200 tekens.',
+        documentCurrentBoth: 'Kies een datum of Nog lopend, niet allebei.',
         bankKind: 'Kies een camt.053-bestand (.xml) of een ZIP-bestand met camt.053-bestanden.',
         bankSize: 'Een afschrift is hoogstens 10 MB.',
         bankUnreadable: 'Dit is geen camt.053-afschrift dat OpenCash kan lezen.',
@@ -469,6 +472,7 @@ const nl = {
         kostenplaatsRapport: 'Kostenplaatsen',
         btw: 'Btw',
         concepten: 'Concepten',
+        terugkerend: 'Terugkerend',
         kas: 'Kas',
         grootboek: 'Grootboek',
         saldibalans: 'Saldibalans',
@@ -709,8 +713,21 @@ const nl = {
     },
     documenten: {
         inbox: 'Nog te koppelen',
-        keptUntil: (date: string) => `Bewaren tot ${date}`,
-        keptCurrent: 'Bewaren zolang het activum op de balans staat',
+        keptUntil: (date: string, by: string) => `Bewaren tot ${date} (${by})`,
+        keptBy: {
+            boekjaar: '7 jaar na het boekjaar',
+            activum: '7 jaar na het boekjaar waarin het activum van de balans ging',
+            actueel: '7 jaar na het boekjaar van Actueel tot',
+        },
+        keptRunning: {
+            boekjaar: 'Bewaren zolang het boekjaar bewaard wordt',
+            activum: 'Bewaren zolang het activum op de balans staat',
+            actueel: 'Bewaren zolang het document actueel is',
+        },
+        current: 'Actueel tot',
+        currentTitle: (name: string) => `Actueel tot: ${name}`,
+        currentUntil: 'Actueel tot en met',
+        currentOpen: 'Nog lopend',
         archive: 'Archief',
         upload: 'Uploaden',
         caption: 'Documenten',
@@ -1844,6 +1861,24 @@ const nl = {
     session: {
         signOut: 'Uitloggen',
         endAll: 'Overal uitloggen',
+    },
+    recurring: {
+        repeat: 'Herhalen',
+        repeatTitle: 'Boeking herhalen',
+        repeatLine: 'Op elke datum staat de boeking klaar in Te verwerken.',
+        save: 'Opslaan',
+        interval: 'Hoe vaak',
+        intervals: { monthly: 'Elke maand', quarterly: 'Elk kwartaal', yearly: 'Elk jaar' },
+        endsOn: 'Tot en met (optioneel)',
+        iban: 'IBAN tegenpartij (optioneel)',
+        next: 'Volgende',
+        until: (date: string) => `tot en met ${date}`,
+        ended: 'Afgelopen',
+        none: 'Geen terugkerende boekingen',
+        stop: 'Stoppen',
+        due: 'Terugkerende boekingen',
+        skip: 'Overslaan',
+        bookAs: (description: string) => `Boeken als ${description}`,
     },
     aanDeSlag: {
         title: 'Aan de slag',

@@ -8,7 +8,8 @@ use app::encryption::rotation::{ENCRYPTED, ReplaceDataKey};
 use app::encryption::{self, KeyError};
 use app::http::handlers::language::Locale;
 use app::models::{
-    AuditAction, AuditRecord, Begroting, Boekjaar, Declaratie, Document, JournalEntry, User, Vereniging, VerenigingId,
+    AuditAction, AuditRecord, Begroting, Boekjaar, Declaratie, Document, JournalEntry, RecurringBooking, User,
+    Vereniging, VerenigingId,
 };
 use laravel::db::{self, col};
 use laravel::http::client::Attachment;
@@ -17,6 +18,7 @@ use laravel::storage::{self, FakeDisk};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use super::bank_import::{iban, number};
 use super::database::with_own_database;
 use super::documents::{photo, session, stored as files};
 use super::encryption::{bao, vereniging};
@@ -27,7 +29,7 @@ type Values = BTreeMap<String, (Vec<u8>, Vec<u8>)>;
 
 async fn values(vereniging: VerenigingId) -> laravel::Result<Values> {
     let mut values = Values::new();
-    for (table, column) in ENCRYPTED {
+    for &(table, column) in ENCRYPTED {
         let rows = vereniging
             .scope(async || {
                 db::table(table)
@@ -101,6 +103,17 @@ async fn with_data(app: &Application) -> laravel::Result<(VerenigingId, User, Fa
         Document::link(&pen, document.id, entry.id).await
     })
     .await?;
+    // A recurring rent from a counterparty's IBAN: its form, IBAN and IBAN index change with the key.
+    let (bank, rent) = (number(a, "1100").await?, number(a, "4300").await?);
+    app.post("/boekingen/terugkerend")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({
+            "kind": "uit", "date": ON.to_string(), "description": "Huur opslag", "from": bank,
+            "lines": [{ "account": rent, "cents": "25000" }], "interval": "monthly", "iban": iban(9),
+        }))
+        .await
+        .assert_redirect_to("/boekingen/terugkerend");
 
     Ok((a, pen, disk))
 }
@@ -189,7 +202,14 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
         let page = receipt.page(1).await?;
         let before_b = values(b).await?;
         let index = pen.email_index.clone();
-        for table in ["users", "kostenplaatsen", "journal_entries", "documents", "begrotingen"] {
+        for table in [
+            "users",
+            "kostenplaatsen",
+            "journal_entries",
+            "documents",
+            "begrotingen",
+            "recurring_bookings",
+        ] {
             assert!(
                 before.keys().any(|record| record.starts_with(&format!("{table}/"))),
                 "the test covers {table}"
@@ -235,6 +255,17 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
             .scope(async || User::query().filter(User::id.eq(pen.id)).first_or_fail().await)
             .await?;
         assert_ne!(reindexed.email_index, index, "the e-mail index is rebuilt");
+        let rent = a
+            .scope(async || RecurringBooking::query().first_or_fail().await)
+            .await?;
+        let expected = app
+            .scope(async || encryption::blind_index(a, "bank_lines.counterparty", iban(9).as_bytes()).await)
+            .await?;
+        assert_eq!(
+            rent.iban_index,
+            Some(expected),
+            "the recurring booking's IBAN index is rebuilt"
+        );
         let files_after = files(&disk).await?;
         assert_eq!(files_after.len(), files_before.len());
         for file in &files_after {
@@ -446,6 +477,7 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("bank_lines", "line_key"),
         ("declaraties", "iban_index"),
         ("known_devices", "hash"),
+        ("recurring_bookings", "iban_index"),
         ("passkeys", "credential"),
         ("recovery_codes", "hash"),
         ("users", "email_index"),
@@ -469,7 +501,7 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
             "{table}.{column} is neither re-encrypted by ReplaceDataKey nor known as not encrypted"
         );
     }
-    for pair in ENCRYPTED {
+    for &pair in ENCRYPTED {
         assert!(
             columns
                 .iter()

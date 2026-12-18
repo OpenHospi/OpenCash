@@ -7,7 +7,9 @@ import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
 import { screenshot, signInAsPenningmeester } from './session';
 
-test('the penningmeester uploads an invoice, books it and sees it beside the entry', async ({ page }, testInfo) => {
+test('the penningmeester uploads an invoice, books it, sees it beside the entry and marks it current', async ({
+    page,
+}, testInfo) => {
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
@@ -51,4 +53,19 @@ test('the penningmeester uploads an invoice, books it and sees it beside the ent
     await expect(page.getByRole('img', { name: 'Voorbeeld van factuur-zaalhuur.pdf' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'boeking-met-document');
+
+    // The archive says until when the invoice is kept; a contract still running stays longer.
+    await page.getByRole('link', { name: /^Documenten/ }).click();
+    await page.getByRole('tab', { name: 'Archief' }).click();
+    await expect(page.getByText(/Bewaren tot .* \(7 jaar na het boekjaar\)/)).toBeVisible();
+    await page.getByRole('button', { name: 'Actueel tot' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('checkbox', { name: 'Nog lopend' }).click();
+    await expect(dialog.getByLabel('Actueel tot en met')).toBeDisabled();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'document-actueel-tot');
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByText('Bewaren zolang het document actueel is')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'document-nog-lopend');
 });

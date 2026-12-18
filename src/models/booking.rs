@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{
     Account, AccountId, AccountKind, Boekjaar, BoekjaarState, Bookable, BtwStatus, ConceptId, DocumentId, Kostenplaats,
-    KostenplaatsId, NewEntry, NewLine, PostingError, Subkostenplaats, SubkostenplaatsId, Vereniging, VerenigingId,
+    KostenplaatsId, NewEntry, NewLine, PostingError, RecurringBookingId, Subkostenplaats, SubkostenplaatsId,
+    Vereniging, VerenigingId,
 };
 use crate::rules::{BtwForm, BtwTarief, BtwTariefKind};
 
@@ -64,6 +65,8 @@ pub struct Booking {
     pub lines: Vec<BookingLine>,
     /// The author's concept this booking posts; it goes when the entry is posted.
     pub concept: Option<ConceptId>,
+    /// The recurring booking whose due booking this is; its next date moves on when it posts.
+    pub recurring: Option<RecurringBookingId>,
     /// Why a typed btw amount differs from the tariff by more than a cent; kept with the entry.
     #[validate(max_length(500).message("descriptionLength"))]
     pub reason: Option<String>,
@@ -141,6 +144,57 @@ pub struct DraftLine {
     pub btw_cents: Option<i64>,
     pub rubriek: Option<String>,
     pub rgs_mutatie: Option<String>,
+}
+
+impl Draft {
+    /// Turns a saved form into a booking dated `date`, so it can be checked and posted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a validation error on `description` when it is empty, and on the account of a line
+    /// that names none.
+    pub fn booking(self, date: Date) -> laravel::Result<Booking> {
+        let Some(description) = self.description.filter(|text| !text.trim().is_empty()) else {
+            invalid!(description => "required");
+        };
+        let lines = self
+            .lines
+            .into_iter()
+            .enumerate()
+            .map(|(index, line)| {
+                let Some(account) = line.account else {
+                    invalid!(format!("lines.{index}.account") => "required");
+                };
+                Ok(BookingLine {
+                    account,
+                    kostenplaats: line.kostenplaats,
+                    subkostenplaats: line.subkostenplaats,
+                    cents: line.cents,
+                    debit: line.debit,
+                    credit: line.credit,
+                    btw: line.btw,
+                    btw_cents: line.btw_cents,
+                    rubriek: line.rubriek,
+                    rgs_mutatie: line.rgs_mutatie,
+                })
+            })
+            .collect::<laravel::Result<Vec<_>>>()?;
+
+        Ok(Booking {
+            kind: self.kind,
+            date,
+            description,
+            from: self.from,
+            to: self.to,
+            cents: self.cents,
+            lines,
+            concept: None,
+            recurring: None,
+            reason: self.reason,
+            document: None,
+            files: None,
+        })
+    }
 }
 
 /// The accounts, kostenplaatsen and subkostenplaatsen a line may name.

@@ -1,0 +1,19 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.kept_retention -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":date", deleted_on)|replace(":vereniging", vereniging) }}</p>
+<ul>
+{%- for entry in entries %}
+    <li>{{ entry }}</li>
+{%- endfor %}
+</ul>
+<p>{{ m.export }}</p>
+{{ mail.button(m.button, link) }}
+{% endblock %}
