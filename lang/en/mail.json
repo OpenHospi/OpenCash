@@ -106,8 +106,17 @@
     "boekjaar_retention": {
         "subject": "A financial year of :vereniging leaves OpenCash on :date",
         "title": "A financial year will be deleted",
-        "body": "The financial year :from to :to of :vereniging was kept for 7 years after its end and one more year as an export. On :date OpenCash deletes it, with its documents and bank files.",
+        "body": "The financial year :from to :to of :vereniging was kept for 7 years after its end and one more year as an export. On :date OpenCash deletes it, with its documents and bank files. A document that is still current stays until its own date.",
         "export": "Download the export before that date if the association wants to keep the financial year longer.",
+        "button": "Go to the export",
+        "why": "You get this e-mail because you are on the board of :vereniging, or because :vereniging signed up with this address.",
+        "open": "These entries have a document and post to debtors or creditors, and that account is not at zero. Does one of them belong to a claim or debt that is still open? Then set Current until on the document, and it stays."
+    },
+    "kept_retention": {
+        "subject": "Documents of :vereniging leave OpenCash on :date",
+        "title": "Documents will be deleted",
+        "body": "OpenCash kept these entries of :vereniging with their documents past their financial year, because a document was still current. Their retention has ended: on :date OpenCash deletes them.",
+        "export": "Download the export before that date if the association wants to keep the documents longer.",
         "button": "Go to the export",
         "why": "You get this e-mail because you are on the board of :vereniging, or because :vereniging signed up with this address."
     },

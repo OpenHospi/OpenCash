@@ -16,6 +16,7 @@ use laravel::storage::{self, NotFound};
 use laravel::task;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use laravel::validation::invalid;
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
@@ -131,6 +132,21 @@ pub struct Document {
     pub dated_on: Option<Date>,
     /// The counterparty the uploader typed, encrypted as record `documents/<id>/counterparty`.
     pub counterparty: Option<Vec<u8>>,
+    /// The last day the document is current, as the penningmeester set it ("Actueel tot").
+    #[default]
+    pub current_until: Option<Date>,
+    /// Whether the document is current with no end yet ("nog lopend").
+    #[default]
+    pub current_open: bool,
+}
+
+/// Until when a document is current, as the penningmeester sets it: a last day, still running, or
+/// neither (current no longer than its boekjaar).
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Current {
+    pub until: Option<Date>,
+    pub open: bool,
 }
 
 /// What the uploader types of a document still to link, so OpenCash can propose a bank line: each
@@ -433,6 +449,35 @@ impl Document {
         .await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::DocumentDescribed, id.into(), None).await
+    }
+
+    /// Sets until when the document `id` is current: its retention runs from the end of the
+    /// boekjaar that holds that day, or waits while it still runs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` may not book, a `404` for a document of another vereniging,
+    /// and a `422` for a last day and "still running" at once.
+    // NOTE: Belastingdienst, "Hoelang moet u gegevens bewaren?": the term starts once a document is
+    // no longer current; docs/ARCHITECTURE.md 4.11.
+    pub async fn set_current(actor: &User, id: DocumentId, current: Current) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::book, ()).await?;
+        if current.open && current.until.is_some() {
+            invalid!(until => "documentCurrentBoth");
+        }
+        let vereniging = actor.vereniging_id;
+        let mut document = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        update!(document {
+            current_until: current.until,
+            current_open: current.open
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::DocumentCurrentSet, id.into(), None).await
     }
 
     /// Decrypts the counterparty the uploader typed.

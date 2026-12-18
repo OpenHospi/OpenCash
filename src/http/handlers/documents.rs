@@ -7,6 +7,7 @@
 use std::collections::{HashMap, HashSet};
 
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::db;
 use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
@@ -17,8 +18,9 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, te_verwerken};
+use crate::models::retention::Retention;
 use crate::models::{
-    Asset, BankLine, BankLineId, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId,
+    BankLine, BankLineId, Boekjaar, BoekjaarId, Boekjaren, Document, DocumentError, JournalEntry, JournalEntryId,
     JournalLine, Kostenplaats, KostenplaatsId, LedgerPolicy, Typed, User,
 };
 
@@ -75,8 +77,11 @@ struct Linked {
     kostenplaatsen: Vec<KostenplaatsId>,
     /// The counterparty of the bank line booked in the entry.
     counterparty: Option<String>,
-    /// Until when its documents are kept; none while an asset of it is on the balance sheet.
-    kept_until: Option<Date>,
+    /// Until when its documents are kept, and what sets it.
+    retention: Retention,
+    /// Whether its boekjaar is deleted and kept the entry for a document still current, so no
+    /// page shows the entry itself.
+    outside: bool,
 }
 
 /// Lists the documents without an entry and the archive, filtered.
@@ -123,7 +128,14 @@ pub async fn index(
     let mut inbox = Vec::new();
     let mut archive = Vec::new();
     for document in &documents {
-        let entry = document.journal_entry_id.and_then(|id| linked.get(&id));
+        let entry = match document.journal_entry_id {
+            // A document of an entry no page shows any more stays out of both lists.
+            Some(id) => match linked.get(&id) {
+                Some(entry) => Some(entry),
+                None => continue,
+            },
+            None => None,
+        };
         let uploaded_on = document.uploaded_at.in_tz("Europe/Amsterdam")?.date();
         let date = entry.map_or(uploaded_on, |entry| entry.entry.booked_on);
         let name = document.decrypt_name().await?;
@@ -143,7 +155,8 @@ pub async fn index(
                 "proposal": proposed(document, uploaded_on, &waiting)?,
             }));
         }
-        let shown = (boekjaar.starts_on..=boekjaar.ends_on).contains(&date)
+        let shown = (entry.is_some_and(|entry| entry.outside)
+            || (boekjaar.starts_on..=boekjaar.ends_on).contains(&date))
             && query
                 .status
                 .is_none_or(|status| (status == Status::Gekoppeld) == entry.is_some())
@@ -176,8 +189,12 @@ pub async fn index(
                 "kostenplaats": entry
                     .and_then(|entry| entry.kostenplaatsen.first())
                     .and_then(|id| names.get(id)),
-                "entry": entry.map(|entry| json!({ "id": entry.entry.id, "number": entry.number })),
-                "kept": entry.map(|entry| json!({ "until": entry.kept_until })),
+                "entry": entry.map(|entry| json!({
+                    "id": (!entry.outside).then_some(entry.entry.id),
+                    "number": entry.number,
+                })),
+                "kept": entry.map(|entry| entry.retention),
+                "current": json!({ "until": document.current_until, "open": document.current_open }),
             }));
         }
     }
@@ -294,21 +311,32 @@ async fn linked(
         .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.is_in(&ids))
         .get()
         .await?;
-    let lines = JournalLine::query()
-        .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.is_in(&ids))
-        .order_by(JournalLine::id)
-        .get()
-        .await?;
+    let kept: HashSet<JournalEntryId> =
+        db::query!("SELECT journal_entry_id FROM kept_entries WHERE vereniging_id = {vereniging}")
+            .select_as::<JournalEntryId>()
+            .await?
+            .into_iter()
+            .collect();
     let mut found = HashMap::with_capacity(entries.len());
     for entry in entries {
-        let boekjaar = boekjaren
-            .all
-            .iter()
-            .find(|boekjaar| boekjaar.id == entry.boekjaar_id)
-            .or_abort(500)?;
+        let in_app = boekjaren.all.iter().find(|boekjaar| boekjaar.id == entry.boekjaar_id);
+        let outside = in_app.is_none();
+        let deleted;
+        let boekjaar = match in_app {
+            Some(boekjaar) => boekjaar,
+            None if kept.contains(&entry.id) => {
+                deleted = Boekjaar::query()
+                    .filter(Boekjaar::vereniging_id.eq(vereniging) & Boekjaar::id.eq(entry.boekjaar_id))
+                    .first_or_fail()
+                    .await?;
+                &deleted
+            }
+            // NOTE: docs/ARCHITECTURE.md 4.11: in its export year a boekjaar is on no page.
+            None => continue,
+        };
         let number = boekjaar.entry_number(entry.number);
         let description = entry.decrypt_description().await?;
-        let kept_until = Asset::retention(&entry, boekjaar.ends_on).await?;
+        let retention = Retention::of(&entry, boekjaar.ends_on).await?;
         found.insert(
             entry.id,
             Linked {
@@ -318,11 +346,18 @@ async fn linked(
                 cents: 0,
                 kostenplaatsen: Vec::new(),
                 counterparty: None,
-                kept_until,
+                retention,
+                outside,
             },
         );
     }
-    let booked: Vec<Option<JournalEntryId>> = ids.iter().copied().map(Some).collect();
+    let shown: Vec<JournalEntryId> = found.keys().copied().collect();
+    let lines = JournalLine::query()
+        .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.is_in(&shown))
+        .order_by(JournalLine::id)
+        .get()
+        .await?;
+    let booked: Vec<Option<JournalEntryId>> = shown.iter().copied().map(Some).collect();
     for line in BankLine::query()
         .filter(BankLine::vereniging_id.eq(vereniging) & BankLine::journal_entry_id.is_in(&booked))
         .get()

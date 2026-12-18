@@ -35,7 +35,7 @@ async fn account(number: &str) -> laravel::Result<AccountId> {
 }
 
 /// Posts `cents` from `credit` to `debit` on `on`.
-async fn post(pen: &User, on: Date, debit: &str, credit: &str, cents: i64) -> laravel::Result<JournalEntry> {
+pub(crate) async fn post(pen: &User, on: Date, debit: &str, credit: &str, cents: i64) -> laravel::Result<JournalEntry> {
     let line = async |number: &str, side: Side| -> laravel::Result<NewLine> {
         Ok(NewLine {
             account: account(number).await?,
@@ -57,13 +57,13 @@ async fn post(pen: &User, on: Date, debit: &str, credit: &str, cents: i64) -> la
 
 /// The books of the tests: three boekjaren from 2026-09-01, with entries in each, and the
 /// receipt of the first year's expense in the storage.
-struct Books {
-    first: BoekjaarId,
-    third: BoekjaarId,
-    expense: JournalEntryId,
+pub(crate) struct Books {
+    pub(crate) first: BoekjaarId,
+    pub(crate) third: BoekjaarId,
+    pub(crate) expense: JournalEntryId,
 }
 
-async fn books(app: &Application, a: VerenigingId, pen: &User) -> laravel::Result<Books> {
+pub(crate) async fn books(app: &Application, a: VerenigingId, pen: &User) -> laravel::Result<Books> {
     let (first, third, expense) = a
         .scope(async || {
             let first = Boekjaar::query().first_or_fail().await?.id;
@@ -117,7 +117,7 @@ async fn figures(app: &Application, a: VerenigingId, pen: &User, pages: &[String
 }
 
 /// Tells whether `id` still holds its books: not deleted by the retention schedule.
-async fn boekjaar_exists(a: VerenigingId, id: BoekjaarId) -> laravel::Result<bool> {
+pub(crate) async fn boekjaar_exists(a: VerenigingId, id: BoekjaarId) -> laravel::Result<bool> {
     a.scope(async || {
         Boekjaar::query()
             .filter(Boekjaar::vereniging_id.eq(a))
@@ -130,7 +130,7 @@ async fn boekjaar_exists(a: VerenigingId, id: BoekjaarId) -> laravel::Result<boo
 }
 
 /// Runs the daily schedule on `on`, just after midnight in the Netherlands.
-async fn run_on(app: &Application, on: Date) -> laravel::Result<()> {
+pub(crate) async fn run_on(app: &Application, on: Date) -> laravel::Result<()> {
     app.travel_to(on.at(0, 5, 0, 0).in_tz("Europe/Amsterdam")?);
     retention::run().await
 }

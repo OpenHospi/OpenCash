@@ -40,6 +40,7 @@ mod issuer_iban;
 mod issuer_revocation;
 mod issuer_sign_in;
 mod journal;
+mod kept_documents;
 mod key_rotation;
 mod known_devices;
 mod kostenplaatsen;
