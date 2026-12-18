@@ -203,13 +203,13 @@ pub enum AuditAction {
     /// The name of a linked document moved to the current data key, its plaintext unchanged; the
     /// subject is the document.
     DocumentReencrypted,
-    /// The penningmeester read in the XAF of the boekjaar before the first one in OpenCash, which
-    /// waits for the mapping; the subject is the import.
+    /// The penningmeester read in the XAF files of a switch to OpenCash, which wait for the mapping;
+    /// the subject is the switch.
     XafImportRead,
-    /// The penningmeester dropped a read-in XAF before confirming it; the subject is the import.
+    /// The penningmeester dropped a switch before confirming it; the subject is the switch.
     XafImportDiscarded,
-    /// The penningmeester confirmed the mapping of a read-in XAF, which posted the beginbalans; the
-    /// subject is the import.
+    /// The penningmeester confirmed the mapping of a switch, which posted the beginbalans and kept
+    /// the history; the subject is the switch.
     XafImportConfirmed,
     /// Every field was under the new data key and the old one was dropped; the subject is the
     /// vereniging.

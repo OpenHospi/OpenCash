@@ -337,6 +337,24 @@ const nl = {
         xafNumberFree: 'Er is geen vrij rekeningnummer meer na dit nummer.',
         xafResultAccount: 'Zet een rekening met RGS-code BEivOreRvh (Resultaat boekjaar) aan voor het resultaat.',
         xafEmpty: 'Het bestand heeft geen saldo om te boeken.',
+        xafNoFile: 'Kies minstens één XAF-bestand.',
+        xafCurrentYear: (years: string) => {
+            const [from, to] = years.split('|');
+            return `Dit bestand moet het eerste boekjaar in OpenCash bevatten, ${from} tot en met ${to}.`;
+        },
+        xafSwitchDate: (years: string) => {
+            const [from, to] = years.split('|');
+            return `Kies een datum van ${from} tot en met ${to}.`;
+        },
+        xafAfterSwitch: (nr: string) => `Transactie ${nr} valt op of na de overstapdatum.`,
+        xafCarriedOver: (account: string) =>
+            `Het beginsaldo van rekening ${account} wijkt af van het eindsaldo in het laatst afgesloten boekjaar.`,
+        xafCarriedOverResult: 'Het eigen vermogen opent niet met het resultaat van het laatst afgesloten boekjaar.',
+        xafAccountKind: (account: string) =>
+            `Rekening ${account} is in het ene bestand een balansrekening en in het andere niet.`,
+        xafProjectKostenplaats: 'Een regel heeft een andere kostenplaats dan die van zijn project.',
+        btwCode: 'Kies een btw-rubriek.',
+        subkostenplaatsUnknown: 'Deze subkostenplaats hoort niet bij de vereniging.',
         bankEntryUnreadable: (name: string) =>
             `${name} in het ZIP-bestand is geen camt.053-afschrift dat OpenCash kan lezen.`,
         bankZipDamaged: 'Dit ZIP-bestand is beschadigd of kan OpenCash niet uitpakken.',
@@ -570,10 +588,19 @@ const nl = {
             title: (year: string) => `XAF ${year} koppelen`,
             line: (date: string, result: string) =>
                 `Eindsaldi per ${date}. Het resultaat van ${result} komt op Resultaat boekjaar.`,
-            file: 'XAF-bestand',
+            closedFile: 'XAF van het laatst afgesloten boekjaar',
+            currentFile: 'XAF van dit boekjaar tot de overstap',
+            switchedOn: 'Eerste dag in OpenCash',
+            switchLine: (date: string) =>
+                `De beginbalans komt uit het bestand. OpenCash boekt vanaf ${date}; de boekingen ervoor blijven als historie staan.`,
             read: 'Inlezen',
             fileAccount: 'Rekening in het bestand',
-            closing: 'Eindsaldo',
+            opening: 'Beginsaldo',
+            codes: 'Codes in het bestand',
+            kinds: { cost: 'Kostenplaats', project: 'Project', vat: 'Btw-code' },
+            targets: { cost: 'Kostenplaats', project: 'Subkostenplaats', vat: 'Btw-rubriek' },
+            noVatCodes:
+                'De vereniging is btw-plichtig, maar het bestand heeft geen btw-codes. De historie telt dan in geen btw-aangifte mee.',
             account: 'OpenCash-rekening',
             newAccount: (number: string) => `Nieuwe rekening ${number}`,
             rgs: 'RGS-code',

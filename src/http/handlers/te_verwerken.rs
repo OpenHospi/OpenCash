@@ -180,7 +180,7 @@ pub async fn ledger_accounts(vereniging: VerenigingId, english: bool) -> laravel
 /// zero.
 async fn parked(vereniging: VerenigingId) -> laravel::Result<i64> {
     db::query!(
-        "SELECT coalesce(sum(l.amount), 0)::bigint FROM journal_lines l
+        "SELECT coalesce(sum(l.amount), 0)::bigint FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
           WHERE l.vereniging_id = {vereniging} AND a.rgs_code = {NOG_TE_VERWERKEN}"
     )
