@@ -9,8 +9,7 @@ use laravel::time::{SignedDuration, Timestamp};
 use laravel::url;
 use serde::{Deserialize, Serialize};
 
-use crate::http::handlers::second_factor;
-use crate::http::handlers::{account_passkeys, home, sign_in};
+use crate::http::handlers::{account_passkeys, home, second_factor, sign_in};
 use crate::http::middleware::SignedIn;
 use crate::models::{
     AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, IssuerGrant, KnownDevice, Notice, Passkey,
