@@ -1019,9 +1019,10 @@ async fn the_signup_records_the_acceptance_of_both_texts_and_mails_them(app: App
     let code = applicant.account("pen@example.test").await;
     applicant.confirm(&code).await;
     let mail = mail::fake();
-    applicant.enrol().await.assert_redirect_to("/recovery-codes");
+    let enrolled = applicant.enrol().await;
+    enrolled.assert_redirect_to("/recovery-codes");
 
-    let (vereniging, _) = founded("synthetica").await?;
+    let (vereniging, _) = founded(&enrolled).await?;
     let (acceptances, audited, pen) = vereniging
         .id
         .scope(async || {
@@ -1098,9 +1099,10 @@ async fn a_concept_text_is_neither_asked_nor_recorded(app: Application) -> larav
     let code = applicant.account("pen@example.test").await;
     applicant.confirm(&code).await;
     let mail = mail::fake();
-    applicant.enrol().await.assert_redirect_to("/recovery-codes");
+    let enrolled = applicant.enrol().await;
+    enrolled.assert_redirect_to("/recovery-codes");
 
-    let (vereniging, _) = founded("synthetica").await?;
+    let (vereniging, _) = founded(&enrolled).await?;
     let recorded = vereniging
         .id
         .scope(async || AgreementAcceptance::query().count().await)
