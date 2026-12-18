@@ -229,6 +229,8 @@ const nl = {
         other: 'Deze pagina kan niet worden getoond.',
     },
     validation: {
+        endsBeforeStart: 'Kies een einddatum die niet voor de eerste boeking valt.',
+        recurringMismatch: 'Deze bankregel past niet bij de terugkerende boeking.',
         assetLine:
             'Van deze regel kun je geen activum maken: hij staat niet op een activarekening of is al een activum.',
         assetOpening:
@@ -471,6 +473,7 @@ const nl = {
         kostenplaatsRapport: 'Kostenplaatsen',
         btw: 'Btw',
         concepten: 'Concepten',
+        terugkerend: 'Terugkerend',
         kas: 'Kas',
         grootboek: 'Grootboek',
         saldibalans: 'Saldibalans',
@@ -1868,6 +1871,24 @@ const nl = {
     session: {
         signOut: 'Uitloggen',
         endAll: 'Overal uitloggen',
+    },
+    recurring: {
+        repeat: 'Herhalen',
+        repeatTitle: 'Boeking herhalen',
+        repeatLine: 'Op elke datum staat de boeking klaar in Te verwerken.',
+        save: 'Opslaan',
+        interval: 'Hoe vaak',
+        intervals: { monthly: 'Elke maand', quarterly: 'Elk kwartaal', yearly: 'Elk jaar' },
+        endsOn: 'Tot en met (optioneel)',
+        iban: 'IBAN tegenpartij (optioneel)',
+        next: 'Volgende',
+        until: (date: string) => `tot en met ${date}`,
+        ended: 'Afgelopen',
+        none: 'Geen terugkerende boekingen',
+        stop: 'Stoppen',
+        due: 'Terugkerende boekingen',
+        skip: 'Overslaan',
+        bookAs: (description: string) => `Boeken als ${description}`,
     },
     aanDeSlag: {
         title: 'Aan de slag',

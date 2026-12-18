@@ -269,6 +269,12 @@ pub enum AuditAction {
     /// The Mollie connection ended and its token was revoked: by the penningmeester, or because the
     /// vereniging left; the subject is the connection.
     MollieDisconnected,
+    /// The penningmeester made a recurring booking; the subject is the recurring booking.
+    RecurringBookingCreated,
+    /// The penningmeester skipped the due booking of a recurring booking without posting it.
+    RecurringBookingSkipped,
+    /// The penningmeester stopped a recurring booking.
+    RecurringBookingStopped,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and
