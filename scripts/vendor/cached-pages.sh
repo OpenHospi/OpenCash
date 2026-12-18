@@ -14,8 +14,7 @@
 #                          cites by number
 #   processor-terms        the processing terms of Hetzner, Sentry and
 #                          Google that the verwerkersovereenkomst rests on
-#   case-law               the judgments docs/ARCHITECTURE.md and #603 cite
-#   parliamentary-papers   the Kamerstukken the design cites
+#   case-law               the judgments docs/ARCHITECTURE.md cites
 #
 # Every file is pinned below by URL and sha256, and each tree by the digest
 # its row of docs/VERSIONS.md records. These sites put a fresh nonce or
@@ -51,7 +50,7 @@ cd "$root"
 # shellcheck disable=SC1091 # shellcheck is not run with -x; the library is checked on its own
 . "$root/scripts/vendor/lib/corpus.sh"
 
-trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law parliamentary-papers)
+trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law)
 
 # The docs/VERSIONS.md row that pins tree $1.
 row_of() {
@@ -61,7 +60,6 @@ row_of() {
     congressus-kennisbank) echo "Congressus kennisbank articles" ;;
     processor-terms) echo "Processor terms" ;;
     case-law) echo "Case law documents" ;;
-    parliamentary-papers) echo "Parliamentary papers" ;;
     *) die "no tree $1" ;;
   esac
 }
@@ -100,8 +98,6 @@ case-law rechtspraak/ECLI_NL_RBOVE_2017_417.xml c267f6dfc00ad365587ff86ec874cdef
 case-law curia/62020CJ0037.nl.xhtml d34a7e593912f2d513101967c1fd1374705329a9314f568b99c2f0dd3b468f34 https://publications.europa.eu/resource/cellar/a0a0b6de-6a48-11ed-b14f-01aa75ed71a1.0020.05/DOC_1
 case-law curia/62020CJ0184.nl.xhtml 47a046b9c8a94a77930338a3c235688ec20377823f1626690c9cb2472274c43e https://publications.europa.eu/resource/cellar/73030d0a-117c-11ed-8fa0-01aa75ed71a1.0018.05/DOC_1
 case-law curia/62021CJ0252.nl.xhtml 8c921c395dff9e486884be5024107d98aa4d0ff16c57e8607981cb1cc80a61c5 https://publications.europa.eu/resource/cellar/8e2539fb-1a3f-11ee-806b-01aa75ed71a1.0020.05/DOC_1
-case-law curia/62023CJ0021.nl.xhtml a1bbdca17033a238c111a0b80ee1c88134829dd176268b60cb13380f61b120b7 https://publications.europa.eu/resource/cellar/c3c3e732-8238-11ef-a67d-01aa75ed71a1.0018.05/DOC_1
-parliamentary-papers kst-34851-3.xml 65d138b45a6f4f3b4c364add4c341c81f10bb759fe5f8aa51c47c46c448e238e https://zoek.officielebekendmakingen.nl/kst-34851-3.xml
 FILES
 }
 
@@ -256,26 +252,14 @@ ABOUT
   4.14); Court of Justice of the EU 22 November 2022, joined cases C-37/20
   and C-601/20 (CELEX 62020CJ0037), the Dutch XHTML in Cellar (public
   access to the UBO register; `docs/ARCHITECTURE.md` 4.9); and the Court's
-  judgments on data that reveal a special category (AVG art. 9; #603):
-  C-184/20 of 1 August 2022 (ECLI:EU:C:2022:601, CELEX 62020CJ0184),
-  C-252/21 of 4 July 2023 (ECLI:EU:C:2023:537, CELEX 62021CJ0252) and
-  C-21/23 of 4 October 2024 (CELEX 62023CJ0021), each the Dutch XHTML in
-  Cellar
+  judgments on data that reveal a special category (AVG art. 9;
+  `docs/ARCHITECTURE.md` 4.13):
+  C-184/20 of 1 August 2022 (ECLI:EU:C:2022:601, CELEX 62020CJ0184) and
+  C-252/21 of 4 July 2023 (ECLI:EU:C:2023:537, CELEX 62021CJ0252), each
+  the Dutch XHTML in Cellar
 - Licence: a Dutch judgment is free of copyright (Auteurswet art. 11,
   "rechterlijke uitspraken"); the Court's judgments state no terms in the
   file. All are kept in this cache with the other cited documents.
-ABOUT
-      ;;
-    parliamentary-papers)
-      cat << 'ABOUT'
-# Provenance: parliamentary papers the design cites (cache only)
-
-- Sources: Kamerstukken II 2017/18, 34 851, nr. 3, the memorie van
-  toelichting of the Uitvoeringswet Algemene verordening
-  gegevensbescherming, as the XML of zoek.officielebekendmakingen.nl
-  (UAVG art. 22 lid 2 onder c and AVG art. 9 lid 2 onder d; #603)
-- Licence: the site states no reuse terms in the file, so it is kept in
-  this cache with the other cited documents.
 ABOUT
       ;;
   esac

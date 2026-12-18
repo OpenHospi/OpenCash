@@ -41,8 +41,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `web-standards` | W3C Web Authentication Level 3, XML 1.0 Fifth Edition, the IANA COSE registries |
 | `privacy-guidance` | AP DPIA list, WP248 rev.01, EDPB Guidelines 07/2020 (cache only) |
 | `processor-terms` | the processing terms of Hetzner, Sentry and Google (cache only) |
-| `case-law` | the judgments `docs/ARCHITECTURE.md` and the art. 9 research cite (cache only) |
-| `parliamentary-papers` | the Kamerstukken the design cites (cache only) |
+| `case-law` | the judgments `docs/ARCHITECTURE.md` cites (cache only) |
 | `rfc` | the IETF RFCs |
 | `rj` | Richtlijnen voor de Jaarverslaggeving (withheld) |
 | `sbr-nt` | Nederlandse Taxonomie and Referentie Grootboekschema (cache only) |
