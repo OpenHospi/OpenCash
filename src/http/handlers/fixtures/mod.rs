@@ -70,6 +70,7 @@ fn shell(variant: &Variant) -> Value {
                 0,
                 json!({ "href": "/_fixtures/te-verwerken", "page": "teVerwerken", "count": 5 }),
             );
+            boekingen.push(item("/_fixtures/boekingen/terugkerend", "terugkerend"));
         }
         items.push(json!({ "href": "/_fixtures/boekingen", "page": "boekingen", "children": boekingen }));
         let documenten = if penningmeester {

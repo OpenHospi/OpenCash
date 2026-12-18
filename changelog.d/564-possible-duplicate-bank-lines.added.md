@@ -1,1 +1,0 @@
-- A bank line read again that may repeat a line read before shows in Te verwerken as a possible duplicate, and the penningmeester confirms it as a duplicate or keeps both lines.

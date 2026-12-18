@@ -1,1 +1,0 @@
-- When the server is busy reading other uploads, an upload waits at most 10 seconds and is then refused with a message to try again, and the form keeps what you entered.
