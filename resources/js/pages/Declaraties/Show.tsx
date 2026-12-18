@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import { type Account, AccountSearch } from '@/components/AccountSearch';
 import { AmountInput } from '@/components/AmountInput';
+import { type Budgets, BudgetNote } from '@/components/budget-note';
 import { type DeclaratieStatus, StatusBadge } from '@/components/declaratie-status';
 import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
@@ -33,6 +34,7 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { btwIn } from '@/money';
 
 type Kind = 'aankoop' | 'eigen_kosten';
 
@@ -63,12 +65,16 @@ interface Review {
     /** The amount is at most € 100, where a simplified invoice will do. */
     simplified: boolean;
     vereniging: string;
+    /** The percent of each tariff on the date of the expense, which the deductible btw is proposed from. */
+    tarieven: { hoog: number | null; laag: number | null };
+    /** The room of each kostenplaats in the budget of the boekjaar of the expense. */
+    budgets: Budgets;
 }
 
 const DECLARATIES = '/declaraties';
 
 /** The penningmeester sets the account, kind, kostenplaats, subkostenplaats and btw, and books it. */
-function Approve({ id, review }: { id: number; review: Review }) {
+function Approve({ id, total, review }: { id: number; total: number; review: Review }) {
     const t = useMessages();
     const d = t.declaraties;
     const [open, setOpen] = useState(false);
@@ -87,6 +93,9 @@ function Approve({ id, review }: { id: number; review: Review }) {
         const key = errors[field] ?? errors[`lines.0.${field}`];
         return key && validationMessage(t, key);
     };
+    // Only btw deducted on an invoice leaves the cost; the server books the same split.
+    const tariff = form.data.btw === 'hoog' || form.data.btw === 'laag' ? review.tarieven[form.data.btw] : null;
+    const deducted = form.data.invoice && tariff !== null ? (form.data.btw_cents ?? btwIn(total, tariff)) : 0;
 
     return (
         <FormDialog
@@ -216,6 +225,11 @@ function Approve({ id, review }: { id: number; review: Review }) {
                     )}
                 </>
             )}
+            <BudgetNote
+                budgets={review.budgets}
+                kostenplaatsen={review.kostenplaatsen}
+                added={[{ kostenplaats: form.data.kostenplaats, cents: total - deducted }]}
+            />
         </FormDialog>
     );
 }
@@ -275,7 +289,7 @@ export default function DeclaratiePage({ review, declaratie }: { review: Review 
             action={
                 review && (
                     <div className="flex flex-wrap gap-2">
-                        <Approve id={declaratie.id} review={review} />
+                        <Approve id={declaratie.id} total={declaratie.total} review={review} />
                         <Reject id={declaratie.id} />
                     </div>
                 )
