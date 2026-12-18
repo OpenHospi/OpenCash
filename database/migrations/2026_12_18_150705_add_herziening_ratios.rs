@@ -3,6 +3,32 @@
 
 use laravel::db::{self, Transaction};
 
+// PostgreSQL refuses a new column on a table whose row type a SQL-standard function body uses,
+// so the two account functions are dropped around the column and created again unchanged.
+const DROP_ROW_FUNCTIONS: &str = "
+DROP FUNCTION account_shown(accounts, date);
+DROP FUNCTION account_holds_balance(accounts);
+";
+
+const ROW_FUNCTIONS: &str = "
+CREATE FUNCTION account_holds_balance(account accounts) RETURNS boolean
+    LANGUAGE sql STABLE PARALLEL SAFE
+BEGIN ATOMIC
+    SELECT EXISTS (
+        SELECT FROM boekjaren b
+         WHERE b.vereniging_id = account.vereniging_id AND b.state = 'open'
+           AND (SELECT coalesce(sum(l.amount), 0)
+                  FROM ledger_lines l
+                 WHERE l.vereniging_id = account.vereniging_id AND l.account_id = account.id
+                   AND l.xaf_line_id IS NULL AND l.booked_on <= b.ends_on
+                   AND (account.rgs_code LIKE 'B%' OR l.booked_on >= b.starts_on)) <> 0);
+END;
+
+CREATE FUNCTION account_shown(account accounts, on_date date) RETURNS boolean
+    LANGUAGE sql STABLE STRICT PARALLEL SAFE
+    RETURN account_shown(account.show_when, on_date) OR account_holds_balance(account);
+";
+
 const RULES: &str = "
 ALTER TABLE herziening_ratios ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON herziening_ratios USING (vereniging_id = current_vereniging());
@@ -11,11 +37,13 @@ CREATE POLICY vereniging ON herziening_ratios USING (vereniging_id = current_ver
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     // NOTE: Wet OB 1968 art. 11 lid 1 names the exempt handelingen; the penningmeester marks the
     // accounts their omzet goes to, so the pro rata can count it (UB OB 1968 art. 11 lid 1 onder c).
+    tx.query(DROP_ROW_FUNCTIONS).unprepared().await?;
     tx.schema()
         .alter("accounts", |table| {
             table.boolean("vrijgesteld").default(false);
         })
         .await?;
+    tx.query(ROW_FUNCTIONS).unprepared().await?;
     tx.schema()
         .create("herziening_ratios", |table| {
             table.id();
