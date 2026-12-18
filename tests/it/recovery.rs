@@ -18,7 +18,7 @@ const PASSKEY: &str = "/recovery/passkey";
 
 /// Enrols the penningmeester of a new vereniging and returns the recovery codes and the passkey.
 async fn enrolled_with_codes(app: &Application) -> laravel::Result<(VerenigingId, Vec<String>, Authenticator)> {
-    let (vereniging, link) = invited(app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(app, "Synthetica").await?;
     let (response, passkey) = enrolled(app, &link).await;
     let codes = follow(app, &response)
         .await
@@ -168,7 +168,7 @@ async fn a_wrong_address_or_recovery_code_mails_nothing(app: Application) -> lar
 #[laravel::test]
 async fn the_recovery_code_finds_its_vereniging(app: Application) -> laravel::Result<()> {
     let (_, codes, _) = enrolled_with_codes(&app).await?;
-    let (_, other) = invited(&app, "Andere", "andere").await?;
+    let (_, other) = invited(&app, "Andere").await?;
     enrolled(&app, &other).await;
     let mail = mail::fake();
 

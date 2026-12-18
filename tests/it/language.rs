@@ -43,7 +43,7 @@ async fn an_unknown_language_is_refused_with_a_translation_key(app: Application)
 
 #[laravel::test]
 async fn a_signed_in_user_keeps_the_chosen_language_for_e_mail(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = crate::sign_in::invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = crate::sign_in::invited(&app, "Synthetica").await?;
     let (session, _) = crate::sign_in::enrolled(&app, &link).await;
 
     app.put("/language")

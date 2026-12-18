@@ -92,7 +92,7 @@ pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) 
             locale,
             "Noor",
             vereniging,
-            url::to("/v/svvoorbeeld/invitations/1?signature=voorbeeld"),
+            url::to("/invitations/1?vereniging=1&invitation=1&signature=voorbeeld"),
             url::to("/sign-in"),
         )?),
         "boekjaar-heropend" => mail::render(ReopenedMail::new(

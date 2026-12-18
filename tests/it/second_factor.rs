@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::database::check_now;
 use crate::declaraties::{account, last, post, submit};
-use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, sign_in};
+use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, join, sign_in, start};
 use crate::sign_in::{Authenticator, UP, UV};
 use crate::verenigingen::{give_role, member, vereniging};
 
@@ -50,7 +50,7 @@ async fn holder(
     grant: Option<Grant>,
 ) -> laravel::Result<Holder> {
     let email = format!("{sub}@example.test");
-    let session = sign_in(app, idp, sub, &email).await;
+    let session = join(app, idp, *a, sub, &email).await;
 
     let start = app.post("/account/passkeys/issuer").with_cookies_from(&session).await;
     let request = authorization(&start);
@@ -248,7 +248,7 @@ async fn only_a_one_factor_role_holder_with_a_passkey_is_asked(app: Application)
     assert!(!audited(a.0, AuditAction::SecondFactorPassed).await?);
 
     // RFC 8176: an `amr` of `mfa` needs no passkey.
-    let start = app.get("/v/a").await;
+    let start = start(&app, "7@example.test").await;
     let request = authorization(&start);
     let mut strong = claims("7", &request["nonce"]);
     strong["amr"] = json!(["pwd", "mfa"]);
@@ -335,8 +335,8 @@ async fn no_route_enrols_an_authenticator_app(app: Application) {
     }
 }
 
-/// Signs member `sub` of vereniging A in through the issuer for the first time and gives the member
-/// the role of `grant`, without a passkey.
+/// Joins member `sub` of vereniging A through an invitation and the issuer, gives the member the
+/// role of `grant`, without a passkey, and signs in again.
 async fn without_passkey(
     app: &Application,
     idp: &Idp,
@@ -345,7 +345,7 @@ async fn without_passkey(
     grant: Option<Grant>,
 ) -> laravel::Result<TestResponse> {
     let email = format!("{sub}@example.test");
-    sign_in(app, idp, sub, &email).await;
+    join(app, idp, *a, sub, &email).await;
     if let Some(grant) = grant {
         a.scope(async || {
             let user = User::query().order_by(User::id.desc()).first_or_fail().await?;
