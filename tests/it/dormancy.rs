@@ -37,7 +37,7 @@ async fn signed_in_on(vereniging: VerenigingId) -> laravel::Result<Date> {
 }
 
 /// Signs `user` in as the framework does after a passkey or an issuer sign-in.
-async fn sign_in(app: &Application, user: &User) -> laravel::Result<()> {
+pub(crate) async fn sign_in(app: &Application, user: &User) -> laravel::Result<()> {
     app.listener(
         note_role_sign_in,
         LoggedIn {
