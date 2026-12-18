@@ -171,6 +171,18 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
     with_own_database(&app, "replacing_the_data_key_reencrypts_every_", 4, &[], async |app| {
         let (a, pen, disk) = with_data(app).await?;
         let (b, pen_b) = vereniging(app, "B", "pen@example.test").await?;
+        app.scope(async || {
+            let sealed =
+                encryption::encrypt(a, &format!("verenigingen/{a}/role_address"), b"bestuur@example.test").await?;
+            a.scope(async || {
+                db::query!("UPDATE verenigingen SET role_address = {sealed} WHERE id = {a}")
+                    .update()
+                    .await
+                    .map(drop)
+            })
+            .await
+        })
+        .await?;
         let before = values(a).await?;
         let files_before = files(&disk).await?;
         let receipt = a.scope(async || Document::query().first_or_fail().await).await?;
@@ -192,18 +204,6 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
             })
             .await
         };
-        app.scope(async || {
-            let sealed =
-                encryption::encrypt(a, &format!("verenigingen/{a}/role_address"), b"bestuur@example.test").await?;
-            a.scope(async || {
-                db::query!("UPDATE verenigingen SET role_address = {sealed} WHERE id = {a}")
-                    .update()
-                    .await
-                    .map(drop)
-            })
-            .await
-        })
-        .await?;
         let address_before = role_address().await?;
 
         let queue = queue::fake();
