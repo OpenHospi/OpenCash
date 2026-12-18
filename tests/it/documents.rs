@@ -57,7 +57,7 @@ pub(crate) fn pdf() -> Vec<u8> {
 
 /// A synthetic PDF whose one page is locked with a password, as the standard security handler of
 /// revision 2 does (ISO 32000-2, 7.6.4): the empty password does not open it.
-fn locked_pdf() -> Vec<u8> {
+pub(crate) fn locked_pdf() -> Vec<u8> {
     let objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
@@ -718,6 +718,26 @@ async fn a_file_over_10_mb_is_refused(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn a_refused_file_takes_the_files_kept_before_it_out_of_the_storage(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(pdf(), "factuur.pdf"))
+        .attach("files[]", Attachment::from_data(locked_pdf(), "slot.pdf"))
+        .await
+        .assert_invalid_messages(&[("files", "documentLocked")]);
+    // The storage is cleared in the background once the rollback ends.
+    let until = Instant::now() + Duration::from_secs(5);
+    while disk.all_files("").try_next().await?.is_some() && Instant::now() < until {
+        laravel::task::sleep(Duration::from_millis(20)).await;
+    }
+    nothing_kept(a, &disk).await
+}
+
+#[laravel::test]
 async fn a_document_still_to_link_is_booked_with_the_entry_and_then_kept(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
     let (a, pen) = vereniging(&app, "A").await?;
@@ -852,9 +872,10 @@ async fn a_receipt_is_added_to_a_posted_entry_once(app: Application) -> laravel:
     app.post(format!("/boekingen/{}/documenten", other.id))
         .acting_as(&pen)
         .with_session(session(a))
+        .from(format!("/boekingen/{}", other.id).as_str())
         .form([("document", document.id.to_string())])
         .await
-        .assert_unprocessable();
+        .assert_invalid_messages(&[("document", "documentLinked")]);
     a.scope(async || {
         let kept = Document::query().first_or_fail().await?;
         assert_eq!(
@@ -1023,6 +1044,139 @@ async fn a_receipt_uploaded_with_the_booking_form_goes_with_the_entry(app: Appli
         let document = Document::query().first_or_fail().await?;
         assert_eq!(document.journal_entry_id, Some(entry.id));
         assert_eq!(document.decrypt_name().await?, "bon.png");
+        Ok(())
+    })
+    .await
+}
+
+/// Says that `a` holds no entry, no document, no audit record of either and no stored file.
+async fn nothing_kept(a: VerenigingId, disk: &FakeDisk) -> laravel::Result<()> {
+    assert!(stored(disk).await?.is_empty(), "no file stays in the storage");
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 0, "no entry is posted");
+        assert_eq!(Document::query().count().await?, 0, "no document is kept");
+        let audited = AuditRecord::query()
+            .filter(AuditRecord::action.is_in([
+                AuditAction::JournalEntryPosted,
+                AuditAction::DocumentUploaded,
+                AuditAction::DocumentLinked,
+            ]))
+            .count()
+            .await?;
+        assert_eq!(audited, 0, "nothing is audited");
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: BW 2:10 lid 1 and AWR art. 52 lid 1 ask for the source document of every entry, and a
+// posted entry never changes, so a receipt the form cannot keep posts nothing at all.
+#[laravel::test]
+async fn a_refused_receipt_on_the_booking_form_posts_nothing(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, food) = a
+        .scope(async || {
+            let id = async |number: &str| -> laravel::Result<String> {
+                Ok(Account::query()
+                    .filter(Account::number.eq(number))
+                    .first_or_fail()
+                    .await?
+                    .id
+                    .to_string())
+            };
+            Ok((id("1100").await?, id("4010").await?))
+        })
+        .await?;
+    let mut large = photo();
+    large.resize(10 * 1024 * 1024 + 1024, 0);
+
+    for (bytes, name, message) in [
+        (
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_vec(),
+            "bon.png",
+            "documentKind",
+        ),
+        (large, "bon.png", "documentSize"),
+        (b"\x89PNG\r\n\x1a\nbroken".to_vec(), "kapot.png", "documentUnreadable"),
+        (claimed_png(20_000, 100), "bon.png", "documentPixels"),
+        (locked_pdf(), "factuur.pdf", "documentLocked"),
+        (slow_pdf(), "zwaar.pdf", "documentSlow"),
+    ] {
+        app.post("/boekingen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .from("/boekingen/nieuw")
+            .form([
+                ("kind", "uit"),
+                ("date", "2026-10-05"),
+                ("description", "Taart"),
+                ("from", bank.as_str()),
+                ("lines[0][account]", food.as_str()),
+                ("lines[0][cents]", "3495"),
+            ])
+            .attach("files", Attachment::from_data(bytes, name))
+            .await
+            .assert_redirect_to("/boekingen/nieuw")
+            .assert_invalid_messages(&[("files", message)])
+            .assert_session_has_input("description", "Taart")
+            .assert_session_has_input("lines.0.cents", "3495");
+        nothing_kept(a, &disk).await?;
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_document_linked_meanwhile_posts_no_second_entry(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(pdf(), "factuur.pdf"))
+        .await
+        .assert_redirect();
+    let (document, bank, food) = a
+        .scope(async || {
+            let id = async |number: &str| -> laravel::Result<String> {
+                Ok(Account::query()
+                    .filter(Account::number.eq(number))
+                    .first_or_fail()
+                    .await?
+                    .id
+                    .to_string())
+            };
+            Ok((
+                Document::query().first_or_fail().await?.id.to_string(),
+                id("1100").await?,
+                id("4010").await?,
+            ))
+        })
+        .await?;
+    let book = async || {
+        app.post("/boekingen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .from(format!("/boekingen/nieuw?document={document}").as_str())
+            .form([
+                ("kind", "uit"),
+                ("date", "2026-10-05"),
+                ("description", "Zaalhuur"),
+                ("from", bank.as_str()),
+                ("document", document.as_str()),
+                ("lines[0][account]", food.as_str()),
+                ("lines[0][cents]", "60000"),
+            ])
+            .await
+    };
+
+    book().await.assert_redirect_to("/boekingen");
+    book()
+        .await
+        .assert_invalid_messages(&[("document", "documentLinked")])
+        .assert_session_has_input("description", "Zaalhuur");
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 1, "the second form posts nothing");
         Ok(())
     })
     .await

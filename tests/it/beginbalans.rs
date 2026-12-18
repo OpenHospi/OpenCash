@@ -54,7 +54,7 @@ async fn with_role(pen: &User, name: &str, grant: Grant) -> laravel::Result<User
 }
 
 /// An opening entry of the first boekjaar, 2026-09-01, of one line pair.
-async fn opening(debit: &str, credit: &str) -> laravel::Result<NewEntry> {
+pub(crate) async fn opening(debit: &str, credit: &str) -> laravel::Result<NewEntry> {
     let lines = vec![
         line(account(debit).await?, Side::Debit, 1_000),
         line(account(credit).await?, Side::Credit, 1_000),

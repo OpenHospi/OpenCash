@@ -237,3 +237,35 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await page.getByRole('button', { name: 'Corrigeren en boeken' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0003' })).toBeVisible();
 });
+
+test('a receipt the server cannot read posts nothing and the form keeps what was typed', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('button', { name: 'Nieuwe boeking', exact: true }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
+    const category = page.getByRole('combobox', { name: /Categorie/ }).first();
+    await category.fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    const amount = page.getByRole('textbox', { name: /Bedrag/ }).first();
+    await amount.fill('34,95');
+    await page.getByLabel('Omschrijving').fill('Taart bestuurswissel');
+    await page.getByLabel('Document').setInputFiles({
+        name: 'kapot.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from('\x89PNG\r\n\x1a\nbroken', 'latin1'),
+    });
+    await page.getByRole('button', { name: 'Boeken' }).click();
+
+    await expect(page.getByText('Dit bestand is niet te lezen.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
+    await expect(page.getByLabel('Omschrijving')).toHaveValue('Taart bestuurswissel');
+    await expect(amount).toHaveValue('34,95');
+    await expect(page.getByLabel('Document')).toHaveAttribute('aria-invalid', 'true');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'boeking-bestand-geweigerd');
+
+    await page.getByRole('link', { name: 'Boekingen' }).first().click();
+    await expect(page.getByText('Nog geen boekingen')).toBeVisible();
+});

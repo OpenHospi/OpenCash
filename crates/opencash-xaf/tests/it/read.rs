@@ -174,3 +174,92 @@ fn refuses_a_date_before_year_one() {
 
     refused_at(&xml, ErrorKind::DateRange, "header/startDate");
 }
+
+/// The totals of the transactions in the ODB test file, which come right before its journal.
+const TRANSACTION_TOTALS: &str =
+    "<totalDebit>11111.11</totalDebit>\n\t\t\t<totalCredit>11111.11</totalCredit>\n\t\t\t<journal>";
+
+#[test]
+fn reads_what_the_transactions_moved_on_each_account() {
+    let imported = read(ODB_TEST.as_bytes()).unwrap();
+
+    let movements: Vec<_> = imported
+        .movements
+        .iter()
+        .map(|line| (line.account.as_str(), line.cents.get()))
+        .collect();
+    assert_eq!(movements, [("1000", 1_111_111), ("2000", -1_111_111)]);
+}
+
+#[test]
+fn refuses_a_transaction_that_does_not_balance() {
+    // NOTE: XMLAuditfileFinancieel_4.0_FunHie, rule [0010]: the debit lines of a transaction sum to
+    // its credit lines.
+    let xml = edit(
+        ODB_TEST,
+        "<amnt>11111.11</amnt>\n\t\t\t\t\t\t<amntTp>C</amntTp>",
+        "<amnt>11111.10</amnt>\n\t\t\t\t\t\t<amntTp>C</amntTp>",
+    );
+
+    refused_at(&xml, ErrorKind::TransactionUnbalanced, "journal/transaction");
+}
+
+#[test]
+fn refuses_transaction_totals_that_are_not_the_sums_of_the_lines() {
+    // NOTE: XMLAuditfileFinancieel_4.0_FunHie, rules [0007] and [0008].
+    let xml = edit(
+        ODB_TEST,
+        TRANSACTION_TOTALS,
+        "<totalDebit>11111.12</totalDebit>\n\t\t\t<totalCredit>11111.11</totalCredit>\n\t\t\t<journal>",
+    );
+
+    refused_at(&xml, ErrorKind::TotalMismatch, "transactions/totalDebit");
+}
+
+#[test]
+fn refuses_a_transaction_lines_count_that_is_not_the_number_of_lines() {
+    let xml = edit(
+        ODB_TEST,
+        &format!("<linesCount>2</linesCount>\n\t\t\t{TRANSACTION_TOTALS}"),
+        &format!("<linesCount>3</linesCount>\n\t\t\t{TRANSACTION_TOTALS}"),
+    );
+
+    refused_at(&xml, ErrorKind::TotalMismatch, "transactions/linesCount");
+}
+
+#[test]
+fn refuses_a_transaction_line_on_an_account_the_ledger_does_not_define() {
+    let xml = edit(
+        ODB_TEST,
+        "\t\t\t\t\t\t<accID>2000</accID>",
+        "\t\t\t\t\t\t<accID>3000</accID>",
+    );
+
+    refused_at(&xml, ErrorKind::UnknownAccount, "trLine[2]/accID");
+}
+
+#[test]
+fn refuses_a_line_number_twice_in_one_transaction() {
+    let xml = edit(
+        ODB_TEST,
+        "<nr>2</nr>\n\t\t\t\t\t\t<accID>2000</accID>",
+        "<nr>1</nr>\n\t\t\t\t\t\t<accID>2000</accID>",
+    );
+
+    refused_at(&xml, ErrorKind::Duplicate, "trLine[2]/nr");
+}
+
+#[test]
+fn refuses_a_transaction_number_twice_in_one_journal() {
+    let xml = ODB_TEST.replace("\r\n", "\n");
+    let start = xml.find("\t\t\t\t<transaction>").unwrap();
+    let end = xml.find("</transaction>").unwrap() + "</transaction>\n".len();
+    let twice = format!("{}{}{}", &xml[..end], &xml[start..end], &xml[end..]);
+    let twice = edit(
+        &twice,
+        &format!("<linesCount>2</linesCount>\n\t\t\t{TRANSACTION_TOTALS}"),
+        "<linesCount>4</linesCount>\n\t\t\t<totalDebit>22222.22</totalDebit>\n\t\t\t<totalCredit>22222.22</totalCredit>\n\t\t\t<journal>",
+    );
+
+    refused_at(&twice, ErrorKind::Duplicate, "transaction[2]/nr");
+}
