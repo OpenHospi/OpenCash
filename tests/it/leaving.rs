@@ -650,6 +650,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/boekingen/concepten/{concept}",
         // Stopping a recurring booking, which keeps every entry it was booked as.
         "/boekingen/terugkerend/{recurring}",
+        // The Congressus API key, which is no bookkeeping.
+        "/integrations/congressus",
         // The Mollie connection, whose tokens are no bookkeeping.
         "/integrations/mollie",
         "/kostenplaatsen/{kostenplaats}",

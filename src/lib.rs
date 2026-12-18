@@ -4,6 +4,7 @@
 
 mod app;
 pub mod config;
+pub mod congressus;
 mod console;
 pub mod encryption;
 pub mod google_workspace;

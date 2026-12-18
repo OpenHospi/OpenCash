@@ -3,6 +3,7 @@
 
 import { router, usePage } from '@inertiajs/react';
 import { CheckIcon } from 'lucide-react';
+import { useState } from 'react';
 
 import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -19,11 +20,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { useVerenigingSections } from '@/lib/settings-sections';
-import { useFormat, useMessages } from '@/lang';
+import { useFormat, useMessages, validationMessage } from '@/lang';
 
 interface Props {
+    congressus: { savedAt: string } | null;
     mollie: { organization: string; connectedAt: string } | null;
     mollieAvailable: boolean;
     canEdit: boolean;
@@ -31,11 +35,12 @@ interface Props {
 
 const SETTINGS = '/settings/koppelingen';
 const MOLLIE = '/integrations/mollie';
+const CONGRESSUS = '/integrations/congressus';
 
-// The settings section Koppelingen: the vereniging's own Mollie account, connected through Mollie
-// Connect (docs/ARCHITECTURE.md 5.1). The tokens never reach the page. Only the penningmeester of an
-// approved vereniging connects or disconnects.
-export default function Koppelingen({ mollie, mollieAvailable, canEdit }: Props) {
+// The settings section Koppelingen: the vereniging's Congressus API key (docs/ARCHITECTURE.md 4.4)
+// and its own Mollie account, connected through Mollie Connect (5.1). No key or token reaches the
+// page. Only the penningmeester of an approved vereniging connects or disconnects.
+export default function Koppelingen({ congressus, mollie, mollieAvailable, canEdit }: Props) {
     const t = useMessages();
     const k = t.koppelingen;
     const format = useFormat();
@@ -50,6 +55,7 @@ export default function Koppelingen({ mollie, mollieAvailable, canEdit }: Props)
                     <AlertDescription>{message}</AlertDescription>
                 </Alert>
             )}
+            <CongressusCard congressus={congressus} canEdit={canEdit} />
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
@@ -98,5 +104,86 @@ export default function Koppelingen({ mollie, mollieAvailable, canEdit }: Props)
                 )}
             </Card>
         </SettingsLayout>
+    );
+}
+
+/** The Congressus API key: saved once and never shown again, replaced or removed. */
+function CongressusCard({ congressus, canEdit }: { congressus: Props['congressus']; canEdit: boolean }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const format = useFormat();
+    const error = usePage().props.errors.key;
+    const [key, setKey] = useState('');
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    {k.names.congressus}
+                    {congressus && (
+                        <Badge variant="secondary">
+                            <CheckIcon />
+                            {k.connected}
+                        </Badge>
+                    )}
+                </CardTitle>
+                <CardDescription>
+                    {congressus ? k.congressusSaved(format.date(congressus.savedAt)) : k.congressusLine}
+                </CardDescription>
+            </CardHeader>
+            {canEdit && (
+                <>
+                    <CardContent>
+                        <form
+                            id="congressus-key"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                router.post(CONGRESSUS, { key }, { preserveScroll: true, onSuccess: () => setKey('') });
+                            }}
+                        >
+                            <Field data-invalid={error ? true : undefined} className="max-w-md">
+                                <FieldLabel htmlFor="congressus-api-key">{k.congressusKey}</FieldLabel>
+                                <Input
+                                    id="congressus-api-key"
+                                    type="password"
+                                    value={key}
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    aria-invalid={error ? true : undefined}
+                                    onChange={(event) => setKey(event.currentTarget.value)}
+                                />
+                                <FieldError>{error && validationMessage(t, error)}</FieldError>
+                            </Field>
+                        </form>
+                    </CardContent>
+                    <CardFooter className="gap-2">
+                        <Button type="submit" form="congressus-key">
+                            {congressus ? k.congressusReplace : k.congressusSave}
+                        </Button>
+                        {congressus && (
+                            <AlertDialog>
+                                <AlertDialogTrigger render={<Button variant="outline" />}>
+                                    {k.congressusRemove}
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>{k.congressusRemove}</AlertDialogTitle>
+                                        <AlertDialogDescription>{k.congressusRemoveConfirm}</AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                                        <AlertDialogAction
+                                            onClick={() => router.delete(CONGRESSUS, { preserveScroll: true })}
+                                        >
+                                            {k.congressusRemove}
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        )}
+                    </CardFooter>
+                </>
+            )}
+        </Card>
     );
 }
