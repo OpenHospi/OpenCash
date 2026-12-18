@@ -9,11 +9,11 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::encryption::{self, KeyError};
-use crate::models::{AuditAction, AuditRecord, BankLine, Notice, SignInDomain, User, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, BankLine, Invitation, InvitationId, Notice, User, UserId, VerenigingId};
 use crate::oidc::{Discovery, IdToken, SigningAlg, UserInfo};
 use opencash_bank::Iban;
 
-/// What kind of issuer a vereniging signs in with; the kind decides who may make an account.
+/// What kind of issuer a vereniging signs in with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum IssuerKind {
@@ -55,18 +55,22 @@ pub struct Issuer {
 /// Why a sign-in through the issuer made no session. The callback answers each with a message.
 #[derive(Debug, thiserror::Error, Status)]
 pub enum IssuerError {
-    #[error("the issuer gave no e-mail address")]
+    #[error("the issuer's account has no invitation")]
     #[status(403)]
-    NoEmail,
-    #[error("the e-mail address belongs to an account that signs in with a passkey")]
+    NotInvited,
+    #[error("the issuer's account or the invited user is linked to another account")]
     #[status(403)]
-    EmailTaken,
-    #[error("the issuer's account is not one of the vereniging's domains")]
-    #[status(403)]
-    NotAdmitted,
+    OtherAccount,
     #[error("a new connection needs its client secret")]
     #[status(422)]
     SecretMissing,
+}
+
+/// The open invitation a sign-in through the issuer accepts, as its link named it.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Invited {
+    pub user: UserId,
+    pub invitation: InvitationId,
 }
 
 /// How a penningmeester connects an issuer: what the discovery gave and what they typed.
@@ -216,53 +220,53 @@ impl Issuer {
         .map(drop)
     }
 
-    /// Returns the user the issuer's subject signs in as, and makes an account for a first sign-in
-    /// that the issuer's kind admits.
+    /// Returns the user the issuer's subject signs in as. A subject without an account signs in only
+    /// through an open invitation, which links the subject to the invited user and is accepted.
     ///
     /// # Errors
     ///
-    /// Returns an [`IssuerError`] for an account the vereniging cannot admit, a [`KeyError`] when
-    /// the data key cannot be unwrapped, and the database's error.
-    // NOTE: ASVS 5.0 6.8.1 and OIDC Core 1.0 section 5.7: an account is keyed by issuer plus `sub`; an
-    // e-mail address links nothing, so an address that already has an account is refused.
-    pub async fn account(&self, token: &IdToken, info: &UserInfo) -> laravel::Result<(User, Notice)> {
+    /// Returns [`IssuerError::NotInvited`] for an unknown subject without an invitation,
+    /// [`IssuerError::OtherAccount`] when the subject or the invited user is linked to another
+    /// account, an [`InvitationError`](crate::models::InvitationError) for a used or voided invitation, a [`KeyError`] when the
+    /// data key cannot be unwrapped, and the database's error.
+    // NOTE: ASVS 5.0 6.8.1 and OIDC Core 1.0 section 5.7: an account is keyed by issuer plus `sub`, and
+    // an e-mail address links nothing. Owner decision on #707 and #709 (2026-12-18): joining is by
+    // invitation only, so no sign-in makes an account.
+    pub async fn account(&self, token: &IdToken, invitation: Option<Invited>) -> laravel::Result<(User, Notice)> {
         let vereniging = self.vereniging_id;
         let subject = format!("{}\n{}", self.issuer, token.subject);
         let indexes = self.subject_indexes(&subject).await?;
-        let index = indexes[0].clone();
-        if let Some(user) = User::query()
+        let known = User::query()
             .filter(User::vereniging_id.eq(vereniging))
             .filter(User::issuer_subject_index.is_in(&indexes))
             .first()
-            .await?
-        {
-            return Ok((user, Notice::Send));
-        }
-
-        let email = info.email.as_deref().ok_or(IssuerError::NoEmail)?;
-        if self.kind == IssuerKind::Generic && !(info.email_verified && SignInDomain::admits(vereniging, email).await?)
-        {
-            return Err(IssuerError::NotAdmitted.into());
-        }
-        let email_index = User::index_of_email(vereniging, email).await?;
-        let taken = User::query()
-            .filter(User::vereniging_id.eq(vereniging))
-            .filter(User::email_index.eq(email_index))
-            .exists()
             .await?;
-        if taken {
-            return Err(IssuerError::EmailTaken.into());
+        let Some(invited) = invitation else {
+            return known
+                .map(|user| (user, Notice::Send))
+                .ok_or_else(|| IssuerError::NotInvited.into());
+        };
+
+        let open = Invitation::open(invited.user, invited.invitation).await?;
+        let mut user = User::find_or_fail(invited.user).await?;
+        match known {
+            Some(known) if known.id == user.id => {
+                open.accept().await?;
+                return Ok((user, Notice::Send));
+            }
+            Some(_) => return Err(IssuerError::OtherAccount.into()),
+            None if user.issuer_subject_index.is_some() => return Err(IssuerError::OtherAccount.into()),
+            None => {}
         }
-        let name = info.name.as_deref().or(token.name.as_deref()).unwrap_or(email);
-        let mut user = User::register(vereniging, name, email).await?;
         let record = format!("users/{}/issuer_subject", user.id);
         let sealed = encryption::encrypt(vereniging, &record, subject.as_bytes()).await?;
         update!(user {
             issuer_subject: Some(sealed),
-            issuer_subject_index: Some(index),
+            issuer_subject_index: Some(indexes[0].clone()),
         })
         .await?;
-        AuditRecord::write(Some(user.id), AuditAction::IssuerAccountCreated, user.id.into(), None).await?;
+        AuditRecord::write(Some(user.id), AuditAction::IssuerAccountLinked, user.id.into(), None).await?;
+        open.accept().await?;
 
         Ok((user, Notice::Skip))
     }

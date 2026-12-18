@@ -1,0 +1,1 @@
+- Signing in through Congressus or another issuer no longer makes an account. A member joins through an invitation: its page offers "Inloggen met Congressus" next to the passkey, and that sign-in links the member's account at the issuer, whatever its e-mail address.

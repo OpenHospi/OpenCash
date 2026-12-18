@@ -55,7 +55,7 @@ async fn count(vereniging: VerenigingId, action: Option<AuditAction>) -> laravel
 
 /// Signs in an invited penningmeester and adds a second passkey; returns the session and both keys.
 async fn with_two(app: &Application) -> laravel::Result<(VerenigingId, TestResponse, Authenticator, Authenticator)> {
-    let (vereniging, link) = invited(app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(app, "Synthetica").await?;
     let (session, mut first) = enrolled(app, &link).await;
     let (_, confirm, add) = page(app, &session).await;
     first.counter = 2;
@@ -97,7 +97,7 @@ async fn a_user_adds_a_second_passkey_after_a_fresh_sign_in(app: Application) ->
 
 #[laravel::test]
 async fn adding_a_passkey_without_a_fresh_sign_in_is_refused(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (session, mut first) = enrolled(&app, &link).await;
     let queue = queue::fake();
 
@@ -192,7 +192,7 @@ async fn a_user_removes_a_passkey_after_a_fresh_sign_in(app: Application) -> lar
 
 #[laravel::test]
 async fn the_only_passkey_cannot_be_removed(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (session, mut passkey) = enrolled(&app, &link).await;
 
     let (listed, confirm, _) = page(&app, &session).await;
@@ -211,8 +211,8 @@ async fn the_only_passkey_cannot_be_removed(app: Application) -> laravel::Result
 
 #[laravel::test]
 async fn a_user_reaches_no_passkey_of_another_vereniging(app: Application) -> laravel::Result<()> {
-    let (a, link_a) = invited(&app, "A", "a").await?;
-    let (_, link_b) = invited(&app, "B", "b").await?;
+    let (a, link_a) = invited(&app, "A").await?;
+    let (_, link_b) = invited(&app, "B").await?;
     let (session_a, _) = enrolled(&app, &link_a).await;
     let (session_b, mut key_b) = enrolled(&app, &link_b).await;
     let (listed_a, _, _) = page(&app, &session_a).await;
@@ -283,7 +283,7 @@ async fn bestuur_and_a_former_penningmeester(vereniging: VerenigingId) -> larave
 async fn the_notice_goes_to_current_role_holders_only_one_mail_each_in_their_language(
     app: Application,
 ) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     // The first passkey makes the invited penningmeester one, who then invites the bestuur.
     let (session, mut first) = enrolled(&app, &link).await;
     let (b1, b2, x) = bestuur_and_a_former_penningmeester(vereniging).await?;
@@ -335,7 +335,7 @@ async fn the_notice_goes_to_current_role_holders_only_one_mail_each_in_their_lan
 // NOTE: ASVS 5.0 7.2.4: a new session id after the fresh sign-in, before the change.
 #[laravel::test]
 async fn a_fresh_sign_in_takes_a_new_session(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (session, mut first) = enrolled(&app, &link).await;
     let (_, confirm, add) = page(&app, &session).await;
     first.counter = 2;
@@ -358,7 +358,7 @@ async fn a_fresh_sign_in_takes_a_new_session(app: Application) -> laravel::Resul
 // NOTE: ASVS 5.0 7.4.3: after a change to a factor the user may end the other sessions and stays.
 #[laravel::test]
 async fn after_a_change_the_user_ends_the_other_sessions_and_stays(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (phone, mut first) = enrolled(&app, &link).await;
     first.counter = 2;
     let laptop = signed_in(&app, "/sign-in/passkey", &first, UP | UV).await;
@@ -392,7 +392,7 @@ async fn after_a_change_the_user_ends_the_other_sessions_and_stays(app: Applicat
 // NOTE: WebAuthn Level 3, 13.4.3: a challenge lives 10 minutes.
 #[laravel::test]
 async fn an_old_challenge_is_refused(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (session, mut first) = enrolled(&app, &link).await;
     let (_, confirm, add) = page(&app, &session).await;
     first.counter = 2;
@@ -412,7 +412,7 @@ async fn an_old_challenge_is_refused(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn the_page_opens_for_a_user_without_a_passkey(app: Application) -> laravel::Result<()> {
-    let (vereniging, _) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, _) = invited(&app, "Synthetica").await?;
     let user = vereniging.scope(async || member("lid").await).await?;
     let now = laravel::now().timestamp();
     let signed_in = SignedIn {
@@ -436,7 +436,7 @@ async fn the_page_opens_for_a_user_without_a_passkey(app: Application) -> larave
 // NOTE: ASVS 5.0 16.3.1: a refused sign-in is logged with ids, never personal data.
 #[laravel::test]
 async fn a_refused_fresh_sign_in_is_logged_with_ids_only(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (session, _) = enrolled(&app, &link).await;
     let (_, confirm, add) = page(&app, &session).await;
     let stranger = Authenticator::new();
@@ -507,7 +507,7 @@ const SAFARI_IPHONE: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS
 
 #[laravel::test]
 async fn the_page_proposes_a_name_from_the_platform(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (session, _) = enrolled(&app, &link).await;
 
     assert_eq!(
@@ -539,7 +539,7 @@ fn names(page: &TestResponse) -> Vec<String> {
 
 #[laravel::test]
 async fn the_first_passkey_takes_the_name_proposed_at_enrolment(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let invitation = app.get(&link).await;
     let options = invitation
         .assert_inertia()
@@ -562,7 +562,7 @@ async fn the_first_passkey_takes_the_name_proposed_at_enrolment(app: Application
 
 #[laravel::test]
 async fn a_new_passkey_keeps_the_name_the_user_chose(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (session, mut first) = enrolled(&app, &link).await;
 
     let (_, confirm, add) = page(&app, &session).await;
@@ -605,8 +605,8 @@ async fn a_new_passkey_keeps_the_name_the_user_chose(app: Application) -> larave
 
 #[laravel::test]
 async fn a_user_renames_only_an_own_passkey(app: Application) -> laravel::Result<()> {
-    let (a, link_a) = invited(&app, "A", "a").await?;
-    let (_, link_b) = invited(&app, "B", "b").await?;
+    let (a, link_a) = invited(&app, "A").await?;
+    let (_, link_b) = invited(&app, "B").await?;
     let (session_a, _) = enrolled(&app, &link_a).await;
     let (session_b, _) = enrolled(&app, &link_b).await;
     let (listed_a, _, _) = page(&app, &session_a).await;

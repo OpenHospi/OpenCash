@@ -159,7 +159,6 @@ impl Signup {
         create!(Vereniging {
             id,
             name: &registration.name,
-            slug: free_slug(&registration.name).await?,
             status: VerenigingStatus::Pending,
             kvk_number,
         })
@@ -240,25 +239,6 @@ impl Vereniging {
 
 fn role_address_record(id: VerenigingId) -> String {
     format!("verenigingen/{id}/role_address")
-}
-
-/// Returns the sign-in link of a name, in lower case without accents or punctuation, with a number
-/// behind it when another vereniging has it.
-async fn free_slug(name: &str) -> laravel::Result<String> {
-    let mut base = name.ascii().slug();
-    base.truncate(56);
-    let base = match base.trim_end_matches('-') {
-        "" => "vereniging".to_owned(),
-        trimmed => trimmed.to_owned(),
-    };
-    let mut slug = base.clone();
-    let mut number = 1;
-    while Vereniging::slug_taken(&slug).await? {
-        number += 1;
-        slug = format!("{base}-{number}");
-    }
-
-    Ok(slug)
 }
 
 /// How long a signup code works.
