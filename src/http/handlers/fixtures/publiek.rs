@@ -88,8 +88,8 @@ pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) 
     match name.as_str() {
         "uitnodiging" => mail::render(InvitationMail::new(
             locale,
-            url::to("/v/svvoorbeeld/invitations/1?signature=voorbeeld"),
-            url::to("/v/svvoorbeeld"),
+            url::to("/invitations/1/1?invitation=1&signature=voorbeeld"),
+            url::to("/sign-in"),
         )?),
         "boekjaar-heropend" => mail::render(ReopenedMail::new(locale, url::to("/settings/boekjaren"))?),
         "code" => mail::render(SignupCodeMail::new(

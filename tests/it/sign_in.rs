@@ -209,7 +209,8 @@ pub(crate) async fn invited(app: &Application, name: &str, slug: &str) -> larave
         sent.has_to("pen@example.test")
             && enrol.contains("/invitations/")
             && text.contains(enrol)
-            && text.contains(&format!("{}/v/{slug}", app_url()))
+            && text.contains(&format!("{}/sign-in", app_url()))
+            && !text.contains(&format!("/v/{slug}"))
     });
 
     Ok((vereniging, link.into_inner()))
@@ -264,9 +265,11 @@ fn assert_refused(response: &TestResponse) {
 async fn the_invitation_carries_ids_only_and_links_to_enrolment_and_the_sign_in_link(
     app: Application,
 ) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
 
-    assert!(link.starts_with("/v/synthetica/invitations/"), "{link}");
+    // NOTE: #653: the link names the vereniging by id, never by its slug.
+    assert!(link.starts_with(&format!("/invitations/{vereniging}/")), "{link}");
+    assert!(!link.contains("synthetica"), "{link}");
     assert!(link.contains("signature=") && link.contains("expires="), "{link}");
 
     Ok(())

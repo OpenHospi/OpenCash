@@ -1,0 +1,1 @@
+- The invitation e-mail no longer carries the vereniging's own sign-in link: its link names the invitation only, and it points to the general sign-in page.

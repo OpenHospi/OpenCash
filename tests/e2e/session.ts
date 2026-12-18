@@ -11,8 +11,8 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 
 /**
  * Creates a vereniging with the console command, run by the binary global-setup.ts built, and
- * returns its slug and the invitation link the e-mail carries (the log mailer writes it to the
- * command's output).
+ * returns its slug, its id and the invitation link the e-mail carries (the log mailer writes it to
+ * the command's output).
  */
 export function invite(testInfo: TestInfo) {
     const binary = process.env.OPENCASH_BIN;
@@ -29,21 +29,23 @@ export function invite(testInfo: TestInfo) {
     expect(run.status, run.stderr).toBe(0);
     const link = /https?:\/\/[^\s"\\]+\/invitations\/[^\s"\\]+/.exec(run.stderr)?.[0];
     expect(link).toBeTruthy();
-    return { slug, link: new URL(link ?? '').pathname + new URL(link ?? '').search };
+    const url = new URL(link ?? '');
+    const vereniging = /^\/invitations\/(\d+)\//.exec(url.pathname)?.[1] ?? '';
+    return { slug, vereniging, link: url.pathname + url.search };
 }
 
 /** The log mailer's output of every queue run, which the workers of both projects share. */
 const mailLog = path.join(tmpdir(), `opencash-e2e-mail-${process.env.E2E_PORT ?? 8123}.log`);
 
 /**
- * Runs the queued jobs, as a worker would, until an invitation link of the vereniging `slug` shows
- * in the shared mail log after `since` (`mailLogEnd()` before the invitation was sent). A run may
- * take the jobs of another journey, so every run's output goes to one shared file.
+ * Runs the queued jobs, as a worker would, until an invitation link of the vereniging with the id
+ * `vereniging` shows in the shared mail log after `since` (`mailLogEnd()` before the invitation was
+ * sent). A run may take the jobs of another journey, so every run's output goes to one shared file.
  */
-export async function queuedInvitation(slug: string, since: number) {
+export async function queuedInvitation(vereniging: string, since: number) {
     const binary = process.env.OPENCASH_BIN;
     if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
-    const pattern = new RegExp(`https?://[^\\s"\\\\]+/v/${slug}/invitations/[^\\s"\\\\]+`, 'g');
+    const pattern = new RegExp(`https?://[^\\s"\\\\]+/invitations/${vereniging}/[^\\s"\\\\]+`, 'g');
     for (let attempt = 0; attempt < 20; attempt++) {
         const run = spawnSync(binary, ['queue:work', '--stop-when-empty'], {
             encoding: 'utf8',
@@ -55,7 +57,7 @@ export async function queuedInvitation(slug: string, since: number) {
         if (link) return new URL(link).pathname + new URL(link).search;
         await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    throw new Error(`no invitation of ${slug} was e-mailed`);
+    throw new Error(`no invitation of vereniging ${vereniging} was e-mailed`);
 }
 
 /**
@@ -84,7 +86,8 @@ export function seedCast() {
         'aspirant',
         'lid',
     ]);
-    const slug = /\/v\/([^/]+)\//.exec(invitations[0].link)?.[1] ?? '';
+    // The seeder names the vereniging's sign-in link after its id (database/seeders/mod.rs).
+    const slug = `proef-${/^\/invitations\/(\d+)\//.exec(invitations[0].link)?.[1] ?? ''}`;
 
     return { slug, invitations };
 }

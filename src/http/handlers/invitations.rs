@@ -51,16 +51,15 @@ pub(crate) struct Acceptance {
 /// The route checks the signature and its expiry; a link that a later invitation voided or that a
 /// passkey accepted gets a `410`.
 pub async fn show(
-    Params((slug, user)): Params<(String, UserId)>,
+    Params((vereniging, user)): Params<(VerenigingId, UserId)>,
     Query(link): Query<Link>,
     webauthn: Inject<Webauthn>,
     session: Session,
     request: Request,
 ) -> laravel::Result<Page> {
-    let vereniging = Vereniging::by_slug(&slug).await?;
     let page = vereniging
-        .id
         .scope(async || {
+            let vereniging = Vereniging::find_or_fail(vereniging).await?;
             let invitation = Invitation::open(user, link.invitation).await?;
             let user = User::find_or_fail(user).await?;
             if Passkey::query().filter(Passkey::user_id.eq(user.id)).exists().await? {

@@ -98,12 +98,13 @@ pub fn routes(route: &mut Router) {
     // A signed-in user comes back here from a re-authentication at the issuer.
     route.get("/sign-in/issuer/callback", issuer_sign_in::show);
 
-    // An account with a passkey may be signed in when it opens its invitation.
+    // An account with a passkey may be signed in when it opens its invitation. The link names the
+    // vereniging by id, never by its slug, since it goes out by e-mail (#653).
     route
-        .get("/v/{slug}/invitations/{user}", invitations::show)
+        .get("/invitations/{vereniging}/{user}", invitations::show)
         .middleware(ValidateSignature);
     route
-        .post("/v/{slug}/invitations/{user}", invitations::update)
+        .post("/invitations/{vereniging}/{user}", invitations::update)
         .middleware(ValidateSignature)
         .middleware(throttle_sign_in);
 

@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::config::invitations::InvitationLimits;
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{invitations, vereniging_sign_in};
+use crate::http::handlers::{invitations, sign_in};
 use crate::models::{
     AuditAction, AuditRecord, Grant, Passkey, Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
     VerenigingStatus,
@@ -356,7 +356,8 @@ impl InvitationPolicy {
 // first passkey uses it up.
 const INVITATION_LIFETIME: i64 = 24;
 
-/// The invitation e-mail: the link that enrols a passkey and the vereniging's own sign-in link.
+/// The invitation e-mail: the link that enrols a passkey and the sign-in page, neither naming the
+/// vereniging.
 #[derive(Debug, Mailable)]
 #[mail(subject = "{subject}", view = "mail.invitation")]
 pub struct InvitationMail {
@@ -395,8 +396,7 @@ impl InvitationMail {
     }
 }
 
-/// Sends the e-mail of an invitation: the link that enrols a passkey, with the vereniging's own
-/// sign-in link.
+/// Sends the e-mail of an invitation: the link that enrols a passkey, with the sign-in page.
 ///
 /// It waits on the queue with ids only; the address is decrypted when it runs.
 #[derive(Debug, Queueable)]
@@ -420,18 +420,17 @@ impl SendInvitation {
                 if voided {
                     return Ok(None);
                 }
-                let vereniging = Vereniging::find_or_fail(vereniging).await?;
                 let person = user.person().await?;
                 let enrol = url::temporary_signed_route(
                     invitations::show,
                     INVITATION_LIFETIME.hours(),
                     [
-                        ("slug", vereniging.slug.clone()),
+                        ("vereniging", vereniging.to_string()),
                         ("user", user.id.to_string()),
                         ("invitation", invitation.id.to_string()),
                     ],
                 )?;
-                let sign_in = url::route(vereniging_sign_in::show, &vereniging.slug)?;
+                let sign_in = url::route(sign_in::show, ())?;
                 let message = InvitationMail::new(user.language().await?, enrol, sign_in)?;
 
                 Ok(Some((person, message)))

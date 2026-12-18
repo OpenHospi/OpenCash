@@ -21,12 +21,14 @@ use super::declaraties::{last, submit};
 use super::verenigingen::{member, vereniging};
 
 const VERENIGING: &str = "Synthetische Geloofsvereniging";
+/// The sign-in link `vereniging:create` makes from [`VERENIGING`].
+const SLUG: &str = "synthetische-geloofsvereniging";
 const MEMBER: &str = "Zeynep";
 const DESCRIPTION: &str = "Boodschappen borrel";
 const REASON: &str = "Late bon van de feestcommissie";
 
 /// Asserts that the subject and both parts of `email` hold none of the synthetic names, texts and
-/// amounts.
+/// amounts, and not the vereniging's slug (#653).
 fn assert_neutral(kind: &str, subject: &str, html: Option<&str>, text: Option<&str>) {
     let words = |part: &str| {
         part.split(|c: char| !c.is_alphanumeric())
@@ -36,6 +38,8 @@ fn assert_neutral(kind: &str, subject: &str, html: Option<&str>, text: Option<&s
         let content = content.unwrap_or_default();
         for plaintext in [
             VERENIGING,
+            SLUG,
+            "/v/",
             DESCRIPTION,
             REASON,
             "43,21",
@@ -66,6 +70,8 @@ fn assert_rendered(kind: &str, email: &Email) {
 async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let (a, pen) = vereniging(&app, VERENIGING).await?;
+    let slug = a.scope(async || Ok(Vereniging::find_or_fail(a).await?.slug)).await?;
+    assert_eq!(slug, SLUG);
     let lid = a.scope(async || member(MEMBER).await).await?;
     submit(&app, a, &lid, 4321, 1).await.assert_redirect();
     let declaratie = last(a).await?;
@@ -205,6 +211,7 @@ fn a_mail_goes_to_the_address_without_a_name() {
 fn the_neutral_check_finds_a_name_a_text_and_an_amount() {
     for leaking in [
         format!("Je account bij {VERENIGING}"),
+        format!("Log in via https://opencash.nl/v/{SLUG}"),
         format!("Hoi {MEMBER},"),
         format!("{DESCRIPTION} is ingediend"),
         "Bedrag: 43,21".to_owned(),

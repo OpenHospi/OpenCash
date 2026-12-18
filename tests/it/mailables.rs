@@ -7,8 +7,8 @@ use laravel::mail::{self, Email};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-const ENROL: &str = "http://localhost/v/svvoorbeeld/invitations/7?expires=1&signature=a";
-const SIGN_IN: &str = "http://localhost/v/svvoorbeeld";
+const ENROL: &str = "http://localhost/invitations/3/7?expires=1&invitation=9&signature=a";
+const SIGN_IN: &str = "http://localhost/sign-in";
 
 fn invitation(locale: Locale) -> Email {
     mail::render(InvitationMail::new(locale, ENROL.to_owned(), SIGN_IN.to_owned()).unwrap()).unwrap()

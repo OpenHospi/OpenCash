@@ -56,8 +56,9 @@ paths:
   The server re-derives tenant and membership on every request (ASVS 5.0
   6.8.1, 8.4.1).
 - **Each vereniging has its own sign-in link** that goes straight to its
-  issuer, or to the passkey prompt without one (owner, 2026-12-15); the
-  invitation e-mail uses it.
+  issuer, or to the passkey prompt without one (owner, 2026-12-15). The
+  vereniging shares it itself; no e-mail carries it, since its slug comes
+  from the vereniging's name (#653).
 - **No passwords, no SAML, no e-mail sign-in.** A link or code sent by
   e-mail never authenticates (ASVS 5.0 6.3.6); it only confirms an address
   or carries an invitation. TOTP is never the only sign-in and never the
