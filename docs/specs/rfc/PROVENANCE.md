@@ -7,10 +7,10 @@ Vendored verbatim by `scripts/vendor/rfcs.sh` from the RFC Editor
 (<https://www.rfc-editor.org/rfc/>), the text form of each, as published. Never edit a file here:
 change the pin in docs/VERSIONS.md and re-run the script.
 
-- Fetched: 2026-12-17
-- Files: 35
+- Fetched: 2026-12-18
+- Files: 40
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `354de594f2f5419ed013605422cc6d0ebfe262854f6eb791544d82e03b63f5b3`
+  `PROVENANCE.md` excluded): `7cde4ae78b996320a862edd1e1e63bcdae88df9cebebdea5413e5a27b607e193`
 - Licence: an RFC published from 2009-12-28 is "Copyright (c) <year> IETF
   Trust and the persons identified as the document authors. All rights
   reserved." and "subject to BCP 78 and the IETF Trust's Legal Provisions
@@ -27,7 +27,12 @@ change the pin in docs/VERSIONS.md and re-run the script.
   RFC 5869, RFC 6177, RFC 6265, RFC 6749, RFC 6750, RFC 6890 and RFC 7009, published before, under TLP 4.0, effective
   2009-12-28 (<https://trustee.ietf.org/license-info/IETF-TLP-4.htm>), whose
   section 3.c.i grants the same in the same words.
-  RFC 3207, RFC 3986, RFC 4180, RFC 4291 and RFC 5321, published before 2008-11-10, carry "Copyright (C) The Internet
+  RFC 5652, published from March to November
+  2009, fall under TLP 2.0, effective 2009-02-15
+  (<https://trustee.ietf.org/license-info/IETF-TLP-2.htm>), or TLP 3.0,
+  effective 2009-09-12 (<https://trustee.ietf.org/license-info/IETF-TLP-3.htm>);
+  section 3.c.i of both grants the same in the same words.
+  RFC 3161, RFC 3207, RFC 3739, RFC 3986, RFC 4180, RFC 4291, RFC 5035, RFC 5280 and RFC 5321, published before 2008-11-10, carry "Copyright (C) The Internet
   Society" (or "The IETF Trust (2008)") and are "subject to the rights,
   licenses and restrictions contained in BCP 78", as their Full Copyright
   Statement says (one from before BCP 78 instead says it "may be copied and
@@ -43,11 +48,16 @@ change the pin in docs/VERSIONS.md and re-run the script.
 
 | Document | Title | Published | Status | Updated by | sha256 |
 |---|---|---|---|---|---|
+| RFC 3161 | Internet X.509 Public Key Infrastructure Time-Stamp Protocol (TSP) | August 2001 | PROPOSED STANDARD | RFC5816 | `39fd17644ff2d654bc83814a78b1c5b5e7517f496741f34ead5064943eb98240` |
 | RFC 3207 | SMTP Service Extension for Secure SMTP over Transport Layer Security | February 2002 | PROPOSED STANDARD | RFC7817 | `b004a203791a1ca664d39a49d73369f88f5f3870486a6639e3f833df2118e4ac` |
+| RFC 3739 | Internet X.509 Public Key Infrastructure: Qualified Certificates Profile | March 2004 | PROPOSED STANDARD | none | `1862b088f0f96eecdfc368aa54efa2656663077acdcbd1fc1a2b04baabc63d5d` |
 | RFC 3986 | Uniform Resource Identifier (URI): Generic Syntax | January 2005 | INTERNET STANDARD | RFC7320, RFC8820 | `3102dae4b68cebe40337730312fcb612297b8928547267e8b3d1ee6002b2d683` |
 | RFC 4180 | Common Format and MIME Type for Comma-Separated Values (CSV) Files | October 2005 | INFORMATIONAL | RFC7111 | `5d9ec035aa40c0108362cb767c9e2d08c30f7225cb2a4715f484cb13c29b5f21` |
 | RFC 4291 | IP Version 6 Addressing Architecture | February 2006 | DRAFT STANDARD | RFC5952, RFC6052, RFC7136, RFC7346, RFC7371, RFC8064 | `4d58dff6b432d5d524bf3a3b7f0337a4177fa65f92ed72f2a92e97b471de48b2` |
+| RFC 5035 | Enhanced Security Services (ESS) Update: Adding CertID Algorithm Agility | August 2007 | PROPOSED STANDARD | none | `7c4a793911463367bd777e6d6104e52ec709f0c553da237cdf6782ee49b6d32b` |
+| RFC 5280 | Internet X.509 Public Key Infrastructure Certificate and Certificate Revocation List (CRL) Profile | May 2008 | PROPOSED STANDARD | RFC6818, RFC8398, RFC8399, RFC9549, RFC9598, RFC9608, RFC9618, RFC9925, RFC10007 | `a2f2628c0a83b873fc4786abd921f9b2c02395954b655d190bf16b831633345d` |
 | RFC 5321 | Simple Mail Transfer Protocol | October 2008 | DRAFT STANDARD | RFC7504 | `7d560eddff1b213c17d4e1e5f95005728b2f05bc2b3947f0fcc91717c6707634` |
+| RFC 5652 | Cryptographic Message Syntax (CMS) | September 2009 | INTERNET STANDARD | RFC8933, RFC9629 | `dbd209ae7844031f51722c4d9e2d1fa3fff3081319851d581f914f5f0147f918` |
 | RFC 5869 | HMAC-based Extract-and-Expand Key Derivation Function (HKDF) | May 2010 | INFORMATIONAL | none | `7a40eb3835b35fc947eb12a2ed614db079d43b26e50dbc537c31fba16397089c` |
 | RFC 6177 | IPv6 Address Assignment to End Sites | March 2011 | BEST CURRENT PRACTICE | none | `6964b32276721dfa8b52ac6091e21dd38ce3601856be5fb4a0fa4d5f0305f4ca` |
 | RFC 6265 | HTTP State Management Mechanism | April 2011 | PROPOSED STANDARD | none | `dc4177094813e85a44a7897b892b76bc09160b3a03aea44f0f511f3a98f91933` |

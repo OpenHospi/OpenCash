@@ -19,7 +19,6 @@ const CA_QC: &str = "http://uri.etsi.org/TrstSvc/Svctype/CA/QC";
 const QTST: &str = "http://uri.etsi.org/TrstSvc/Svctype/TSA/QTST";
 const GRANTED: &str = "http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted";
 const FOR_SEALS: &str = "http://uri.etsi.org/TrstSvc/TrustedList/SvcInfoExt/ForeSeals";
-const FOR_PREFIX: &str = "http://uri.etsi.org/TrstSvc/TrustedList/SvcInfoExt/For";
 
 /// Why a trusted list does not read.
 #[derive(Debug, thiserror::Error)]
@@ -135,14 +134,11 @@ impl TrustedList {
 
     /// Returns the certificate of a CA/QC service, granted for seals at `at`, that issued
     /// `certificate`.
-    // NOTE: ETSI TS 119 612 V2.4.1 5.5.9.4: a CA/QC service whose additional service information
-    // names no use issues for every use.
+    // NOTE: ETSI TS 119 612 V2.4.1 5.5.9.4 a) ii): ForeSeals marks a service as provided for
+    // electronic seals; a service without it is not taken as one.
     pub(crate) fn seal_issuer(&self, certificate: &Certificate, at: Timestamp) -> Option<Certificate> {
         self.granted(CA_QC, at)
-            .filter(|(_, status)| {
-                let uses: Vec<&String> = status.uses.iter().filter(|uri| uri.starts_with(FOR_PREFIX)).collect();
-                uses.is_empty() || uses.iter().any(|uri| *uri == FOR_SEALS)
-            })
+            .filter(|(_, status)| status.uses.iter().any(|uri| uri == FOR_SEALS))
             .flat_map(|(service, _)| service.certificates.iter())
             .find(|issuer| valid_at(issuer, at) && issued(certificate, issuer))
             .cloned()

@@ -83,7 +83,7 @@ pub enum Refusal {
 /// # Errors
 ///
 /// Returns the [`Refusal`] of the first check that fails.
-// NOTE: ETSI EN 319 142-1 V1.3.1 5.4 and 6.3: the time of signing comes from the
+// NOTE: ETSI EN 319 142-1 V1.3.1 6.3 n): the time of signing comes from the
 // signature-time-stamp, as the seal carries no /M and no signing-time.
 pub fn verify(pdf: &[u8], trusted: &TrustedList, fetched: &[Vec<u8>], now: Timestamp) -> Result<Sealed, Refusal> {
     let located = pdf::locate(pdf)?;
