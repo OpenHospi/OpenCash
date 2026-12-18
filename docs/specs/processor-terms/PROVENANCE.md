@@ -22,7 +22,7 @@
   git-ignored `.vendor-cache/processor-terms/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache
-- Cache tree digest: `3554beb0b43acd983405be40ce9e5a26de153a3f3544a042055a11fd8b1d2f25`
+- Cache tree digest: `713c88717ca3944532f687a3aca2686b8f24f6195a1f387d67ee9e7a533db348`
   (the "Processor terms" row; sha256 over the sorted `pin  path` listing)
 
 ## Files
@@ -30,8 +30,10 @@
 The pin of an HTML page is the sha256 of its text (scripts, styles,
 comments and tags removed, a <time> reduced to its datetime, whitespace
 collapsed), because the page carries a fresh nonce on every fetch and may
-date itself relative to the day of the fetch; the pin of a PDF or XML file
-is the sha256 of its bytes.
+date itself relative to the day of the fetch. A page listed with an element
+is pinned on the text of its first such element only, so a change to the
+site's navigation or footer keeps the pin. The pin of a PDF or XML file is
+the sha256 of its bytes.
 
 - `hetzner/DPA_en.pdf` pin `c296623216f708fbd59a3adbcb2064618d9acc6953fa52750ae09a65f1999b13` (934940 bytes as served)
   <https://www.hetzner.com/AV/DPA_en.pdf>
@@ -39,21 +41,21 @@ is the sha256 of its bytes.
   <https://www.hetzner.com/AV/TOM_en.pdf>
 - `hetzner/subcontractors.pdf` pin `c9b57ad50cd2bbb1d9023247b3462c0a43aed0c2d02d50090aa1b38f18a2f81c` (114184 bytes as served)
   <https://www.hetzner.com/AV/subcontractors.pdf>
-- `hetzner/data-protection-at-hetzner.html` pin `0369ce664a52a36e301ffe6ceb214c53f3e68ce630de6cadfba1947c6eaaa297` (432326 bytes as served)
+- `hetzner/data-protection-at-hetzner.html` pin `b1bf68d5a3bbca0099a8f603ca6adf3ec10be7a5c1f1bde3f7166aee3a5aaa67` of its first `<article>` (432326 bytes as served)
   <https://docs.hetzner.com/general/company-and-policy/data-protection-at-hetzner/>
-- `hetzner/cloud-servers-faq.html` pin `69aa4026cf312d4734c8e3dabd77f720874df6125a5bd376dda057bf73b354c5` (437472 bytes as served)
+- `hetzner/cloud-servers-faq.html` pin `2d549dd3d60434a45aeb495475b1a2182018e3aa8d5accd403899372296c10be` of its first `<article>` (437472 bytes as served)
   <https://docs.hetzner.com/cloud/servers/faq/>
-- `sentry/dpa.html` pin `2b973c19bbc2ab74d6c9c162daab1b7c6b2eeba5ffe3232d68a516087fece912` (239164 bytes as served)
+- `sentry/dpa.html` pin `1e7f952a1086fef02d2b51921559cefea551a361c56c304a98f0b0f4b82dfc0b` of its first `<main>` (239164 bytes as served)
   <https://sentry.io/legal/dpa/>
-- `sentry/subprocessors.html` pin `51887f0acfaf9c346a00df31571792c2db6ff60e42f2788c7ad192fbadef9bfe` (182704 bytes as served)
+- `sentry/subprocessors.html` pin `de527fa511ead0fc5b1dabb1bcace34b14a39fcafa7514ed0bb6e19e36625303` of its first `<main>` (182704 bytes as served)
   <https://sentry.io/legal/subprocessors/>
-- `sentry/data-storage-location.html` pin `a1748d91c57a6aca2dc67143ef2be1ee0588c0d10cf4196ada61785982e9deb5` (230069 bytes as served)
+- `sentry/data-storage-location.html` pin `24dc8323f63827c36c7f35e26fdffee920399231b4f39d405d12d50f5ea28ced` of its first `<main>` (230069 bytes as served)
   <https://docs.sentry.io/organization/data-storage-location/>
-- `google/data-processing-addendum.html` pin `d6cbcf351b1792d1d5c9a70c4c27a6738d1315fe3dac13cef24be4f0a8c5d0c7` (904425 bytes as served)
+- `google/data-processing-addendum.html` pin `6ee5be970ba9879b71b28dcfeed927651b40fc1992f9dd97ceabcae5d8f734a5` of its first `<article>` (904425 bytes as served)
   <https://cloud.google.com/terms/data-processing-addendum/>
-- `google/choose-a-geographic-location-for-your-data.html` pin `d83b97fb83dfbf5b229a5a7528ac5e3def38ff37c3003c51f4c16321a9c481ab` (128893 bytes as served)
+- `google/choose-a-geographic-location-for-your-data.html` pin `93f5e077cdeee06c3692bda46dd4fce250c802e531d202d02845ee9316ae9563` of its first `<article>` (128897 bytes as served)
   <https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data>
-- `google/route-outgoing-smtp-relay-messages-through-google.html` pin `47fb84cde6bfc88a867fa4117610fd61bfb151ad402bd38cc1b594590b3ea125` (334487 bytes as served)
+- `google/route-outgoing-smtp-relay-messages-through-google.html` pin `580c1db6e3f92a1f3ef48044a15597e8a257d40aed3089d1dead0edddc3dc9d9` of its first `<article>` (334491 bytes as served)
   <https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google>
 
 ## Refresh

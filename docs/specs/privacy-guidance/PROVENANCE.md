@@ -28,8 +28,10 @@
 The pin of an HTML page is the sha256 of its text (scripts, styles,
 comments and tags removed, a <time> reduced to its datetime, whitespace
 collapsed), because the page carries a fresh nonce on every fetch and may
-date itself relative to the day of the fetch; the pin of a PDF or XML file
-is the sha256 of its bytes.
+date itself relative to the day of the fetch. A page listed with an element
+is pinned on the text of its first such element only, so a change to the
+site's navigation or footer keeps the pin. The pin of a PDF or XML file is
+the sha256 of its bytes.
 
 - `ap/stcrt-2019-64418.xml` pin `fad0fa73d3ecf05624e835aa873838b53a6435f0bac63f3f4083999271eea482` (17174 bytes as served)
   <https://zoek.officielebekendmakingen.nl/stcrt-2019-64418.xml>

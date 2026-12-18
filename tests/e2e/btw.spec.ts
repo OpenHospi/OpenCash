@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, screenshot } from './session';
+import { authenticator, invite, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester records the btw status and turns on boekverkoop', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
@@ -34,4 +34,38 @@ test('the penningmeester records the btw status and turns on boekverkoop', async
     await expect(page.getByRole('switch', { name: 'Boekverkoop' })).toBeChecked();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'btw-en-vpb-boekverkoop');
+});
+
+test('the penningmeester enters the btw-id, which the btw overview names', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Btw en vpb' }).click();
+    await expect(page.getByRole('textbox', { name: 'Btw-id' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ingangsdatum' }).click();
+    await page.locator('[data-today]').getByRole('button').click();
+    await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
+    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+
+    const btwId = page.getByRole('textbox', { name: 'Btw-id' });
+    await btwId.fill('NL12345678B01');
+    await page.getByRole('button', { name: 'Btw-id opslaan' }).click();
+    await expect(page.getByText('Vul het btw-id in als NL, 9 cijfers, B en 2 cijfers')).toBeVisible();
+    await expect(btwId).toHaveAttribute('aria-invalid', 'true');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'btw-id-fout');
+
+    await btwId.fill('NL123456789B01');
+    await page.getByRole('button', { name: 'Btw-id opslaan' }).click();
+    await expect(page.getByText('Vul het btw-id in als NL, 9 cijfers, B en 2 cijfers')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('textbox', { name: 'Btw-id' })).toHaveValue('NL123456789B01');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'btw-id');
+
+    await page.goto('/rapporten/btw');
+    await expect(page.getByText('Btw-id NL123456789B01')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'btw-overzicht-btw-id');
 });
