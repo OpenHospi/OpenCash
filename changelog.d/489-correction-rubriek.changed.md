@@ -1,1 +1,0 @@
-- Corrigeren shows the btw rubriek of each line, read-only, so you see what the correction does to the aangifte. A correction also keeps the RGS mutatie code of a line on a balans account, such as a toevoeging to a reserve.

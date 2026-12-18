@@ -1,1 +1,0 @@
-- Te verwerken books the btw of a credit note or a refund: money in on a cost account lowers the voorbelasting, and money out on an income account lowers the btw owed, in the period of the bank line.

@@ -10,6 +10,62 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
+### Added
+
+- The penningmeester and the bestuur download everything of a boekjaar as one ZIP under Instellingen, Export en opzeggen: the ledger and the other tables as CSV, the reports as PDF, the documents under their docRef with an `index.csv`, a `LEESMIJ` in Dutch and English and a `MANIFEST.sha256`. Every export is in the audit log (#102).
+- The penningmeester or the bestuur picks the last day before the vereniging leaves OpenCash under Instellingen, Export en opzeggen, after confirming that the vereniging keeps its records itself. For 30 days after that day, or 90 days after a vereffening ends, everything reads only and the export stays available; then a person of the OpenCash team deletes the vereniging's key first, then its data and documents (#104).
+- The server tests a restore of the newest backup every month in a throwaway database and a throwaway OpenBao: it checks the migrations, the row counts, that every entry balances and that a synthetic canary still decrypts, removes both, and mails the team when a run fails or none passed in 35 days (#120).
+- Rapporten has a Balans and a btw overview. The balans groups the accounts by kind, shows an overdrawn bank account as a schuld and the result in the eigen vermogen, and warns when the algemene reserve falls below the floor the penningmeester sets under Begroting. The staat van baten en lasten shows the resultaatbestemming below the result, and the PDFs of both end with lines for the bestuurders to sign. A btw-plichtige vereniging sees the omzet and the btw per rubriek of each tijdvak, with the lines behind each figure; OpenCash files nothing. A journal line takes only a btw-code the code table knows (#126).
+- Going back to an earlier release is the same one-command Deploy run with the older version. The deploy refuses a release older than a migration the database already ran, and the server keeps running the current version; going back across a migration means restoring a backup (deploy/hetzner/README.md, "Deploying and going back") (#128).
+- The penningmeester marks a btw tijdvak as aangegeven under Instellingen, Btw en vpb, with the date of the aangifte, and can remove the mark. An aangegeven tijdvak takes no new entry with a btw-code and no btw status that starts inside it; entries without btw still go in (#152).
+- Every member hands in a declaratie with its receipt, date, amount, description and IBAN, and gets an e-mail for it. The penningmeester approves it, which books the cost on its kostenplaats against Te betalen declaraties with the receipt, or rejects it with a reason; a bank line that repays it is proposed in Te verwerken and closes it. Btw on a receipt is deducted only when the penningmeester marks it as an invoice (Wet OB 1968 art. 34d and 35a) (#35).
+- The OpenCash team has an admin dashboard on its own host, `admin.opencash.nl`, that shows the review queue of pending verenigingen and the metadata of each one (name, sign-in link, status and the number of users, entries and documents), never their bookkeeping. People of OpenHospi's Google Workspace sign in there with Google; the security group `opencash-admin-support@opencash.nl` gives the support role, `opencash-admin-bestuur@opencash.nl` the bestuur role, which also suspends a vereniging and starts its deletion. Every admin action goes to a hash-chained, append-only admin log, and the dashboard reads through its own database user `opencash_admin`, which has no right on any ledger, document, key or person table (#418). Operators set `DB_ADMIN_URL` and `ADMIN_HOST` (the server refuses to start without them), the five `ADMIN_GOOGLE_*` and `ADMIN_GROUP_*` settings for the sign-in, give `opencash_admin` a password and add it to `pg_hba.conf` (deploy/hetzner/README.md). A local server without `ADMIN_HOST` serves the dashboard under `/admin` (#366).
+- The public pages arrive rendered on the server: the release carries the SSR bundle and the server runs it as `opencash-ssr.service` on 127.0.0.1:13714, so a visitor or a search engine gets the page text before any JavaScript runs (#389).
+- OpenCash keeps every bank statement file you upload in Te verwerken as it came, encrypted under your vereniging's key, for the archive and the full export (#402).
+- Te verwerken books the btw of a bank line: a btw-plichtige vereniging picks the tariff, or types the btw amount from the invoice, when it books a bank line on a cost or income account, as Geld uit and Geld in do (#403).
+- Security reports can go to security@opencash.nl; /.well-known/security.txt names it as the first Contact, before the GitHub private advisory form (#420).
+- A new page, /juridisch/export, lists the columns and formats of every report export, the switching steps and where the data is kept (Data Act, Regulation (EU) 2023/2854, art. 25, 26 and 28); the verwerkersovereenkomst and the privacy statement link to it (#423).
+- The server backs up OpenBao within minutes of every new vereniging key, rotates the OpenBao audit log daily with 90 days kept, and builds from a cloud-init file of about 17 KiB, with every file it writes under `deploy/hetzner/root/` (#425).
+- Browsers report Content-Security-Policy violations to `/api/csp-report`; the server logs only the directive and the blocked origin. Releases build the browser Sentry DSN from the repository variable `VITE_SENTRY_DSN` into their assets (#430).
+- A user who lost every passkey recovers the account from the vereniging's sign-in link with one of the recovery codes and a 6-digit code e-mailed to the account's address (10 minutes, 5 attempts), then makes a new passkey; the user, the penningmeester and, for a penningmeester, the bestuur get a notice (NIST SP 800-63B-4 4.2.2.2, OWASP ASVS 5.0 6.4.4) (#442).
+- The recovery-codes page asks to add a second passkey or security key (#442).
+- The penningmeester resets the passkeys of a member who lost them and has no recovery code: the passkeys and recovery codes stop working, every session ends and a new invitation keeps the role. A penningmeester's own reset is proposed by a bestuurslid and confirmed by a second; the person and the bestuur get an e-mail (OWASP ASVS 5.0 6.5.6, 6.3.7) (#443).
+- The penningmeester can require a hardware security key, or another passkey without a backup, for every role; the passkeys page shows whether each passkey can be backed up as well as whether it is (#444).
+- A sign-in from a browser you have not signed in from in the last 90 days sends you an e-mail with the time of the sign-in (OWASP ASVS 5.0 6.3.5) (#445).
+- Te verwerken books the btw of a credit note or a refund: money in on a cost account lowers the voorbelasting, and money out on an income account lowers the btw owed, in the period of the bank line (#459).
+- A Content-Security-Policy violation now also reaches Sentry as a summary that holds only the directive and the blocked origin (#467).
+- The bestuur role of the admin dashboard lifts the suspension of a vereniging, with a reason that the admin log keeps; the vereniging returns to the status it had before the suspension, active or pending (#472).
+- Rejected declaraties lose their receipt and IBAN 12 months after the rejection, when the OpenCash team runs the removal for a vereniging; the decision and its reason stay (#506).
+- Approving a declaratie warns, as the booking form does, when its cost takes the chosen kostenplaats past the warning threshold or over budget (#508).
+- The balans and the staat van baten en lasten show the figure of the prior boekjaar beside each line and total, on screen and in the Excel, CSV and PDF exports. A first boekjaar compares its balans with its beginbalans; without a prior year the column stays empty with a note (#88).
+- You can report an accessibility barrier by e-mail to support@opencash.nl, without a GitHub account; the accessibility statement on /juridisch/toegankelijkheid now describes the application as it runs and how it is tested (#9).
+
+### Changed
+
+- When the penningmeester revokes or changes someone's role, or the bestuur confirms a new penningmeester, that person is signed out everywhere, and their next sign-in carries the new role (OWASP ASVS 5.0 8.3.2) (#414).
+- The privacyverklaring and the privacy statement now name the team's confidentiality statements and the record of demands from authorities, with their legal basis and retention, and Google Workspace for Drive as well as e-mail. Bijlage I of the verwerkersovereenkomst has an optional field for the vereniging's functionaris gegevensbescherming (#466).
+- Corrigeren shows the btw rubriek of each line, read-only, so you see what the correction does to the aangifte. A correction also keeps the RGS mutatie code of a line on a balans account, such as a toevoeging to a reserve (#489).
+- The bestuur of the stichting gives a reason for every suspension of a vereniging, as for lifting one. The reason is kept beside the hash-chained admin log, so it can be erased without breaking the chain, and the dialog asks to leave personal data out of it. A rejected vereniging can no longer be suspended, and the dialog that starts a deletion stays open to show why the server refused it (#490).
+- Leaving OpenCash takes two bestuursleden: one proposes the end date and a second confirms it, and the bestuur withdraws it until that day. When the backups of a deleted vereniging have expired, the bestuur of the day the end date was set and the address of the signup get a confirmation by e-mail. The deletion also removes the vereniging's sessions and the reasons of its suspensions (#494).
+- The full export streams file by file, holds the btw overview of each tijdvak for a vereniging that pays btw, and the aspirant-penningmeester may download it (#494).
+- A proposal to reset the penningmeester's passkeys expires after 7 days without a second bestuurslid's confirmation, and the bestuurslid who proposed it can withdraw it until then; both are in the audit log (#500).
+
+### Fixed
+
+- After signing out, or after a session ends, the browser's back button no longer shows a page of the ended session: OpenCash encrypts its pages in the browser history and the sign-in page discards the key (OWASP ASVS 5.0 14.3.1) (#414).
+- A new server built from `deploy/hetzner/cloud-init.yaml` now has `opencash_owner` as the owner of the database, migrates as that user, starts its backup, scheduler and certificate timers at first boot, and checks the deployed version through nginx's host name (#428).
+- The recovery codes fit their card on a phone, without scrolling the page sideways (#456).
+- A correction keeps the btw rubriek of the lines it corrects, so the btw overview of the tijdvak shows the corrected btw instead of losing it with the reversal (#464).
+- The documented production database restore now restores into a new database and swaps it in by name, so a failed restore leaves the live database untouched and no table of a later migration survives (#467).
+- The reports of a closed boekjaar keep the RGS codes its accounts had when it closed, so changing an account's RGS code later no longer moves its balans, staat van baten en lasten or btw overview. The balans has headings for the RGS groups BOdb, BVfi and BEga (#495).
+- A long passkey name wraps on the Passkeys page, so the row's actions button stays beside it on a phone. A proposal to reset the penningmeester's passkeys that nobody confirmed within 7 days is now recorded as expired in the audit log within the hour, for every vereniging (#505).
+
+### Security
+
+- Every page carries a Content-Security-Policy: scripts run only with a nonce made for that request, and no other site can frame OpenCash (#428).
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
@@ -127,5 +183,6 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/OpenHospi/OpenCash/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/OpenHospi/OpenCash/releases/tag/v0.1.0

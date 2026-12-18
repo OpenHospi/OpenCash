@@ -1,1 +1,0 @@
-- The server backs up OpenBao within minutes of every new vereniging key, rotates the OpenBao audit log daily with 90 days kept, and builds from a cloud-init file of about 17 KiB, with every file it writes under `deploy/hetzner/root/`.

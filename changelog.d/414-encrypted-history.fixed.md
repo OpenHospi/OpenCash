@@ -1,1 +1,0 @@
-- After signing out, or after a session ends, the browser's back button no longer shows a page of the ended session: OpenCash encrypts its pages in the browser history and the sign-in page discards the key (OWASP ASVS 5.0 14.3.1).

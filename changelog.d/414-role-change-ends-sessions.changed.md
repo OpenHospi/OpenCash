@@ -1,1 +1,0 @@
-- When the penningmeester revokes or changes someone's role, or the bestuur confirms a new penningmeester, that person is signed out everywhere, and their next sign-in carries the new role (OWASP ASVS 5.0 8.3.2).
