@@ -77,7 +77,8 @@ test('the penningmeester registers the bank account, uploads a statement and boo
     await page.getByRole('button', { name: /^Acties voor / }).click();
     await page.getByRole('menuitem', { name: 'Kostenplaats wijzigen' }).click();
     await expect(change.getByRole('combobox', { name: 'Kostenplaats (optioneel)' })).toHaveValue('100 Algemeen');
-    await page.keyboard.press('Escape');
+    await change.getByRole('button', { name: 'Annuleren' }).click();
+    await expect(change).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Acties voor / })).toBeFocused();
 
     await page.goto('/te-verwerken');
