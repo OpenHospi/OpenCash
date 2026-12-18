@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::console::{Console, command};
-use laravel::prelude::*;
 use laravel::time::civil::Date;
 
 use crate::encryption;
@@ -24,15 +23,9 @@ async fn create_vereniging(
     /// than twelve months.
     #[arg(long)]
     first_ends_on: Option<Date>,
-    /// The name in the vereniging's sign-in link `/v/<slug>`; by default its name in lower case
-    /// without accents or punctuation, with a hyphen between the words (`"S.V. Café Noir"` gives
-    /// `sv-cafe-noir`).
-    #[arg(long)]
-    slug: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<()> {
     let id = Vereniging::next_id().await?;
-    let slug = slug.unwrap_or_else(|| name.ascii().slug());
     let length = first_ends_on.map_or(Length::TwelveMonths, |ends_on| Length::Until {
         ends_on,
         statuten_on: boekjaar_start,
@@ -45,17 +38,9 @@ async fn create_vereniging(
                 name: penningmeester,
                 email,
             };
-            Vereniging::found(
-                id,
-                name,
-                slug,
-                &penningmeester,
-                boekjaar_start,
-                length,
-                "vereniging:create",
-            )
-            .await
-            .map(drop)
+            Vereniging::found(id, name, &penningmeester, boekjaar_start, length, "vereniging:create")
+                .await
+                .map(drop)
         })
         .await;
     if let Err(error) = founded {

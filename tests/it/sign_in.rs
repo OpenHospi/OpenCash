@@ -177,19 +177,11 @@ fn rand_byte() -> u8 {
 }
 
 /// Creates a vereniging, runs its invitation job and returns the link the e-mail carries.
-pub(crate) async fn invited(app: &Application, name: &str, slug: &str) -> laravel::Result<(VerenigingId, String)> {
+pub(crate) async fn invited(app: &Application, name: &str) -> laravel::Result<(VerenigingId, String)> {
     let queue = queue::fake();
-    app.command_args([
-        "vereniging:create",
-        name,
-        "Pen",
-        "pen@example.test",
-        "2026-09-01",
-        "--slug",
-        slug,
-    ])
-    .await
-    .assert_successful();
+    app.command_args(["vereniging:create", name, "Pen", "pen@example.test", "2026-09-01"])
+        .await
+        .assert_successful();
     let pushed = queue.pushed::<SendInvitation>();
     assert_eq!(pushed.len(), 1);
     let job = pushed[0].job();
@@ -265,7 +257,7 @@ fn assert_refused(response: &TestResponse) {
 async fn the_invitation_carries_ids_only_and_links_to_enrolment_and_the_sign_in_link(
     app: Application,
 ) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
 
     assert!(
         link.starts_with("/invitations/") && link.contains("vereniging="),
@@ -280,7 +272,7 @@ async fn the_invitation_carries_ids_only_and_links_to_enrolment_and_the_sign_in_
 async fn an_invited_penningmeester_enrols_a_passkey_and_sees_recovery_codes_once(
     app: Application,
 ) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (response, _) = enrolled(&app, &link).await;
 
     response.assert_redirect_to("/recovery-codes").assert_authenticated();
@@ -324,7 +316,7 @@ async fn an_invited_penningmeester_enrols_a_passkey_and_sees_recovery_codes_once
 
 #[laravel::test]
 async fn an_invitation_link_is_refused_when_altered_expired_or_used(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
 
     app.get(link.replace("signature=", "signature=0"))
         .await
@@ -343,7 +335,7 @@ async fn an_invitation_link_is_refused_when_altered_expired_or_used(app: Applica
 
 #[laravel::test]
 async fn a_second_enrolment_through_the_same_link_is_refused(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let first = app.get(&link).await;
     let second = app.get(&link).await;
     let options = |page: &TestResponse| page.assert_inertia().prop("options").cloned().expect("options");
@@ -374,7 +366,7 @@ async fn a_second_enrolment_through_the_same_link_is_refused(app: Application) -
 
 #[laravel::test]
 async fn enrolment_without_user_verification_is_refused(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let page = app.get(&link).await;
     let options = page.assert_inertia().prop("options").cloned().expect("options");
     let answer = Authenticator::new().create(&options, UP);
@@ -392,7 +384,7 @@ async fn enrolment_without_user_verification_is_refused(app: Application) -> lar
 async fn enrolment_asks_a_discoverable_passkey_with_user_verification_and_es384_first(
     app: Application,
 ) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let page = app.get(&link).await;
     let options = page.assert_inertia().prop("options").cloned().expect("options");
     let selection = &options["publicKey"]["authenticatorSelection"];
@@ -415,7 +407,7 @@ async fn enrolment_asks_a_discoverable_passkey_with_user_verification_and_es384_
 // its vereniging; a passkey with user verification signs in on its own.
 #[laravel::test]
 async fn a_passkey_signs_in_from_the_prompt_and_through_the_e_mail_page(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (_, mut passkey) = enrolled(&app, &link).await;
 
     passkey.counter = 2;
@@ -457,7 +449,7 @@ async fn a_passkey_signs_in_from_the_prompt_and_through_the_e_mail_page(app: App
 // NOTE: WebAuthn Level 3, 5.1.4.1: the e-mail page's challenge serves its autofill (conditional mediation).
 #[laravel::test]
 async fn a_passkey_signs_in_from_the_autofill_of_the_e_mail_page(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (_, mut passkey) = enrolled(&app, &link).await;
 
     passkey.counter = 2;
@@ -482,7 +474,7 @@ async fn a_passkey_signs_in_from_the_autofill_of_the_e_mail_page(app: Applicatio
 // from ASVS 5.0 6.3.8 at level 3 whose mitigation is the rate limit of 6.3.1.
 #[laravel::test]
 async fn the_e_mail_page_refuses_an_address_without_an_account(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     enrolled(&app, &link).await.0.assert_authenticated();
 
     app.post("/sign-in")
@@ -504,8 +496,8 @@ async fn the_e_mail_page_refuses_an_address_without_an_account(app: Application)
 // only one of them; the prompt then refuses a passkey of the other.
 #[laravel::test]
 async fn an_address_at_two_verenigingen_chooses_one(app: Application) -> laravel::Result<()> {
-    let (a, link_a) = invited(&app, "A", "a").await?;
-    let (b, _) = invited(&app, "B", "b").await?;
+    let (a, link_a) = invited(&app, "A").await?;
+    let (b, _) = invited(&app, "B").await?;
     let (_, mut passkey) = enrolled(&app, &link_a).await;
 
     let posted = app.post("/sign-in").form([("email", "pen@example.test")]).await;
@@ -581,7 +573,7 @@ async fn an_address_at_two_verenigingen_chooses_one(app: Application) -> laravel
 
 #[laravel::test]
 async fn passkey_sign_in_refuses_a_bad_origin_or_missing_user_verification(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (_, mut passkey) = enrolled(&app, &link).await;
 
     passkey.counter = 2;
@@ -602,7 +594,7 @@ async fn passkey_sign_in_refuses_a_bad_origin_or_missing_user_verification(app: 
 async fn passkey_sign_in_refuses_a_replayed_challenge_and_a_counter_that_did_not_grow(
     app: Application,
 ) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (_, mut passkey) = enrolled(&app, &link).await;
 
     passkey.counter = 5;
@@ -647,7 +639,7 @@ async fn passkey_sign_in_refuses_a_replayed_challenge_and_a_counter_that_did_not
 // keeps the plain refusal.
 #[laravel::test]
 async fn a_removed_passkey_is_refused_as_unknown(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (_, mut passkey) = enrolled(&app, &link).await;
 
     passkey.counter = 2;
@@ -667,8 +659,8 @@ async fn a_removed_passkey_is_refused_as_unknown(app: Application) -> laravel::R
 // NOTE: owner, 2026-12-18 (#707): a vereniging has no sign-in page of its own.
 #[laravel::test]
 async fn a_vereniging_has_no_sign_in_page_and_a_forged_handle_is_refused(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "A", "a").await?;
-    let (b, _) = invited(&app, "B", "b").await?;
+    let (_, link) = invited(&app, "A").await?;
+    let (b, _) = invited(&app, "B").await?;
     let (_, mut passkey) = enrolled(&app, &link).await;
 
     app.get("/v/a").await.assert_not_found();
@@ -690,8 +682,8 @@ async fn a_vereniging_has_no_sign_in_page_and_a_forged_handle_is_refused(app: Ap
 
 #[laravel::test]
 async fn a_session_of_one_vereniging_never_opens_another(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "A", "a").await?;
-    invited(&app, "B", "b").await?;
+    let (_, link) = invited(&app, "A").await?;
+    invited(&app, "B").await?;
     let (session, _) = enrolled(&app, &link).await;
 
     let page = app.get("/sign-in").with_cookies_from(&session).await;
@@ -708,7 +700,7 @@ async fn a_session_of_one_vereniging_never_opens_another(app: Application) -> la
 // NOTE: ASVS 5.0 7.2.4, 7.4.1: a new session id at sign-in; sign-out ends the session on the server.
 #[laravel::test]
 async fn sign_in_takes_a_new_session_and_sign_out_ends_it(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let cookie = laravel::config().session.cookie.clone();
     let page = app.get(&link).await;
     let options = page.assert_inertia().prop("options").cloned().expect("options");
@@ -730,7 +722,7 @@ async fn sign_in_takes_a_new_session_and_sign_out_ends_it(app: Application) -> l
 // NOTE: ASVS 5.0 7.4.1: a user ends every own session, on every device.
 #[laravel::test]
 async fn a_user_ends_every_own_session(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (phone, mut passkey) = enrolled(&app, &link).await;
     passkey.counter = 2;
     let laptop = signed_in(&app, "/sign-in/passkey", &passkey, UP | UV).await;
@@ -766,7 +758,7 @@ async fn a_user_ends_every_own_session(app: Application) -> laravel::Result<()> 
 // NOTE: ASVS 5.0 7.3.1, 7.3.2: 30 minutes idle and 8 hours in all end a session.
 #[laravel::test]
 async fn a_session_ends_after_the_idle_and_the_absolute_timeout(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (session, mut passkey) = enrolled(&app, &link).await;
 
     app.travel(29.minutes());
@@ -801,7 +793,7 @@ async fn a_session_ends_after_the_idle_and_the_absolute_timeout(app: Application
 // NOTE: ASVS 5.0 7.3.1: asking whether the session holds is no activity, so it never renews it.
 #[laravel::test]
 async fn the_session_check_answers_without_data_and_never_renews_the_session(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (session, _) = enrolled(&app, &link).await;
     app.get("/session").await.assert_unauthorized();
 
@@ -825,7 +817,7 @@ async fn the_session_check_answers_without_data_and_never_renews_the_session(app
 // NOTE: ASVS 5.0 7.4.1: a page in a tab whose session another device ended learns it on focus.
 #[laravel::test]
 async fn the_session_check_sees_a_session_ended_on_another_device(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (phone, mut passkey) = enrolled(&app, &link).await;
     passkey.counter = 2;
     let laptop = signed_in(&app, "/sign-in/passkey", &passkey, UP | UV).await;
@@ -847,7 +839,7 @@ async fn the_session_check_sees_a_session_ended_on_another_device(app: Applicati
 
 #[laravel::test]
 async fn every_page_tells_the_browser_how_long_its_session_has_left(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (mut session, _) = enrolled(&app, &link).await;
     app.get("/sign-in")
         .await
@@ -873,8 +865,8 @@ async fn every_page_tells_the_browser_how_long_its_session_has_left(app: Applica
 
 #[laravel::test]
 async fn passkeys_and_recovery_codes_stay_in_their_vereniging(app: Application) -> laravel::Result<()> {
-    let (a, link) = invited(&app, "A", "a").await?;
-    let (b, _) = invited(&app, "B", "b").await?;
+    let (a, link) = invited(&app, "A").await?;
+    let (b, _) = invited(&app, "B").await?;
     enrolled(&app, &link).await.0.assert_authenticated();
 
     a.scope(async || {
@@ -1024,7 +1016,7 @@ fn trusting_every_proxy_is_refused_at_startup() {
 
 #[laravel::test]
 async fn a_normal_sign_in_stays_within_the_limits(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (enrolment, mut passkey) = enrolled(&app, &link).await;
     enrolment
         .assert_authenticated()
@@ -1048,7 +1040,7 @@ async fn a_normal_sign_in_stays_within_the_limits(app: Application) -> laravel::
 // NOTE: #162: a body that is no authenticator answer gets the refusal of a wrong passkey.
 #[laravel::test]
 async fn a_malformed_passkey_answer_is_refused_like_a_wrong_passkey(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
 
     let enrol = app.get(&link).await;
     let wrong = Authenticator::new().create(&enrol.assert_inertia().prop("options").cloned().expect("options"), UP);
@@ -1166,7 +1158,7 @@ async fn webauthn_rs_core_lines_stay_out_of_the_log(app: Application) -> laravel
 // page, where every ended session lands, throws the key away (#414).
 #[laravel::test]
 async fn the_history_is_encrypted_and_the_sign_in_page_clears_it(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (session, _) = enrolled(&app, &link).await;
 
     let home = app.get("/home").with_cookies_from(&session).await.assert_inertia();
@@ -1181,7 +1173,7 @@ async fn the_history_is_encrypted_and_the_sign_in_page_clears_it(app: Applicatio
 // opens without a prompt after it.
 #[laravel::test]
 async fn a_passkey_sign_in_opens_the_role_at_once(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (_, mut passkey) = enrolled(&app, &link).await;
 
     passkey.counter = 2;
@@ -1194,7 +1186,7 @@ async fn a_passkey_sign_in_opens_the_role_at_once(app: Application) -> laravel::
 
 #[laravel::test]
 async fn the_index_command_finds_an_account_made_before_the_index(app: Application) -> laravel::Result<()> {
-    let (vereniging, _) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, _) = invited(&app, "Synthetica").await?;
     vereniging
         .scope(async || update!(User::query() { sign_in_index: None }).await.map(drop))
         .await?;

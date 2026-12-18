@@ -24,7 +24,6 @@ use super::verenigingen::{member, vereniging};
 
 const VERENIGING: &str = "Synthetische Vereniging";
 /// The sign-in link `vereniging:create` makes from [`VERENIGING`].
-const SLUG: &str = "synthetische-vereniging";
 const MEMBER: &str = "Zeynep";
 const DESCRIPTION: &str = "Boodschappen borrel";
 const REASON: &str = "Late bon van de feestcommissie";
@@ -50,10 +49,6 @@ fn assert_carries(kind: &str, html: Option<&str>, text: Option<&str>, context: &
 async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let (a, pen) = vereniging(&app, VERENIGING).await?;
-    assert_eq!(
-        a.scope(async || Ok(Vereniging::find_or_fail(a).await?.slug)).await?,
-        SLUG
-    );
     let lid = a.scope(async || member(MEMBER).await).await?;
     submit(&app, a, &lid, 4321, 1).await.assert_redirect();
     let declaratie = last(a).await?;
