@@ -66,27 +66,54 @@ trap 'exit 130' INT TERM
 "$root/scripts/dev/postgres-tls.sh" "$run/tls" >/dev/null
 initdb -D "$run/pgdata" -U postgres --auth=trust --encoding=UTF8 --locale=C >"$run/initdb.log"
 echo "include '$run/tls/tls.conf'" >>"$run/pgdata/postgresql.conf"
-pg_port="$(free_port)"
-pg_ctl -D "$run/pgdata" -o "-p $pg_port -k ''" -l "$run/postgres.log" -w start >/dev/null
+# free_port closes the port it found before a server binds it, so another run can take it in
+# between; a server that cannot bind its port is started again on a new one. PostgreSQL starts when
+# it binds either localhost address, so one taken address counts as taken: localhost could reach
+# the other run's server.
+for attempt in 1 2 3 4 5; do
+  pg_port="$(free_port)"
+  : >"$run/postgres.log"
+  if pg_ctl -D "$run/pgdata" -o "-p $pg_port -k ''" -l "$run/postgres.log" -w start >/dev/null; then
+    grep -q "could not bind" "$run/postgres.log" || break
+    pg_ctl -D "$run/pgdata" -m immediate -w stop >/dev/null
+  fi
+  grep -q "Address already in use" "$run/postgres.log" && [[ $attempt -lt 5 ]] || {
+    echo "$0: PostgreSQL did not start:" >&2
+    tail -n 20 "$run/postgres.log" >&2
+    exit 1
+  }
+done
 admin="host=localhost port=$pg_port user=postgres dbname=postgres sslmode=verify-full sslrootcert=$run/tls/ca.crt"
 psql "$admin" -q -v ON_ERROR_STOP=1 -f "$root/database/roles.sql" -c "ALTER ROLE opencash_owner CREATEDB" -c "CREATE DATABASE opencash OWNER opencash_owner"
 
-bao_port="$(free_port)"
 token="$(openssl rand -hex 24)"
-bao server -dev -dev-root-token-id="$token" -dev-listen-address="127.0.0.1:$bao_port" >"$run/openbao.log" 2>&1 &
-bao_pid=$!
-export BAO_ADDR="http://127.0.0.1:$bao_port" BAO_TOKEN="$token"
-# A loaded machine can take well over 30 seconds to start a dev server, so wait up to two minutes
-# for it to serve its mounts and stop with its log when it does not.
-for _ in $(seq 240); do
-  bao secrets list >/dev/null 2>&1 && break
-  sleep 0.5
+export BAO_TOKEN="$token"
+for attempt in 1 2 3 4 5; do
+  bao_port="$(free_port)"
+  bao server -dev -dev-root-token-id="$token" -dev-listen-address="127.0.0.1:$bao_port" >"$run/openbao.log" 2>&1 &
+  bao_pid=$!
+  export BAO_ADDR="http://127.0.0.1:$bao_port"
+  # A loaded machine can take well over 30 seconds to start a dev server, so wait up to two minutes
+  # for it to serve its mounts. Only our own server counts: another run's OpenBao on a port taken
+  # in between refuses our token.
+  up=""
+  for _ in $(seq 240); do
+    if ! kill -0 "$bao_pid" 2>/dev/null || grep -q "address already in use" "$run/openbao.log"; then
+      break
+    fi
+    bao secrets list >/dev/null 2>&1 && up=1 && break
+    sleep 0.5
+  done
+  [[ -n $up ]] && bao secrets enable transit >/dev/null && break
+  kill "$bao_pid" 2>/dev/null || true
+  wait "$bao_pid" 2>/dev/null || true
+  bao_pid=""
+  grep -q "address already in use" "$run/openbao.log" && [[ $attempt -lt 5 ]] || {
+    echo "$0: OpenBao did not start:" >&2
+    tail -n 20 "$run/openbao.log" >&2
+    exit 1
+  }
 done
-bao secrets enable transit >/dev/null || {
-  echo "$0: OpenBao did not start:" >&2
-  tail -n 20 "$run/openbao.log" >&2
-  exit 1
-}
 unset BAO_ADDR BAO_TOKEN
 
 export DATABASE_URL="postgres://opencash@localhost:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"

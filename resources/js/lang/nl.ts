@@ -997,6 +997,7 @@ const nl = {
         withoutKvk: 'Verder zonder KvK-nummer',
         otherNumber: 'Ander nummer',
         inUseLine: 'Vraag de penningmeester of een ander bestuurslid om je uit te nodigen.',
+        inUseNewBestuur: 'Nieuw bestuur en heeft niemand van jullie nog toegang? Mail ons met jullie KvK-nummer:',
         kind: 'Soort vereniging',
         kinds: {
             studievereniging: 'Studievereniging',
@@ -1104,6 +1105,7 @@ const nl = {
         signInOff: 'Inloggen bij het beheer staat uit op deze server.',
         signInRefused: 'Dit account heeft geen toegang tot het beheer.',
         signInUnavailable: 'Google is niet bereikbaar. Probeer het later opnieuw.',
+        signInGroups: 'Google kon je beheergroepen niet lezen.',
         signOut: 'Uitloggen',
         roles: { support: 'Support', bestuur: 'Bestuur' },
         verenigingen: 'Verenigingen',
