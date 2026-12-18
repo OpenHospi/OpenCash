@@ -20,5 +20,6 @@ pub mod rules;
 pub mod seeders;
 pub mod telemetry;
 pub mod testing;
+pub mod vies;
 
 pub use app::{configure, create};

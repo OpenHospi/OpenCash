@@ -27,6 +27,9 @@ process.env.OPENCASH_EMAIL = 'info@example.test';
 // the browser at Mollie's authorize page.
 process.env.MOLLIE_CLIENT_ID = 'app_SyntheticE2e';
 process.env.MOLLIE_CLIENT_SECRET = 'synthetic-e2e-secret';
+// VIES on a port that refuses the connection, so a saved btw-id never reaches the Commission and the
+// page shows "VIES is niet bereikbaar" every run.
+process.env.VIES_URL = 'http://127.0.0.1:9';
 // Every worker's browser signs in from 127.0.0.1, so the server's limit per address (60 a minute)
 // would count a parallel run as one client and answer 429; each worker gets that limit, and the
 // limit per session stays as it is.

@@ -48,3 +48,11 @@ impl OpenBao {
             && host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
     }
 }
+
+/// The VIES REST service of the European Commission that confirms a btw-id.
+#[derive(Clone, Section)]
+pub struct Vies {
+    /// The base of the service, before `/check-vat-number`.
+    #[env("VIES_URL", default = "https://ec.europa.eu/taxation_customs/vies/rest-api")]
+    pub url: String,
+}
