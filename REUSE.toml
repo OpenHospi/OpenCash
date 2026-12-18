@@ -41,6 +41,7 @@ path = [
   "src/rules/btw_rubrieken.rs",
   "src/rules/btw_tarieven.rs",
   "src/rules/vrijwilligersregeling.rs",
+  "src/rules/herziening.rs",
   "resources/js/lib/btw-rubrieken.ts",
   "resources/js/lib/bank-transaction-codes.ts",
   "lang/*/*.json",
