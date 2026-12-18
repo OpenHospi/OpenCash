@@ -522,9 +522,14 @@ function AccountStep({
                                 </Select>
                             </TextField>
                             {accepting && (
-                                <Field orientation="horizontal" data-invalid={errors.accepted ? true : undefined}>
+                                <Field
+                                    orientation="horizontal"
+                                    className="items-start"
+                                    data-invalid={errors.accepted ? true : undefined}
+                                >
                                     <Checkbox
                                         id="accepted"
+                                        className="mt-0.5"
                                         checked={accepted}
                                         onCheckedChange={(checked) => setAccepted(checked === true)}
                                         aria-invalid={errors.accepted ? true : undefined}
@@ -552,14 +557,13 @@ function AccountStep({
                                 className="text-foreground underline underline-offset-4"
                             >
                                 {s.privacyMore}
-                            </a>{' '}
-                            ·{' '}
-                            <a
-                                href="/juridisch/gebruiksvoorwaarden"
-                                className="text-foreground underline underline-offset-4"
-                            >
-                                {s.terms}
                             </a>
+                            {!accepting && (
+                                <>
+                                    {' · '}
+                                    {link('/juridisch/gebruiksvoorwaarden', s.terms)}
+                                </>
+                            )}
                         </p>
                     </CardContent>
                     <Footer back="/aanmelden/vereniging" processing={processing} />
