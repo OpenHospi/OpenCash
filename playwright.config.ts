@@ -23,6 +23,10 @@ process.env.OPENCASH_LEGAL_NAME = 'Stichting Voorbeeld';
 process.env.OPENCASH_KVK = '12345678';
 process.env.OPENCASH_ADDRESS = 'Voorbeeldstad';
 process.env.OPENCASH_EMAIL = 'info@example.test';
+// A synthetic Mollie Connect app, so the Koppelingen page offers the connection; the journey stops
+// the browser at Mollie's authorize page.
+process.env.MOLLIE_CLIENT_ID = 'app_SyntheticE2e';
+process.env.MOLLIE_CLIENT_SECRET = 'synthetic-e2e-secret';
 // Every worker's browser signs in from 127.0.0.1, so the server's limit per address (60 a minute)
 // would count a parallel run as one client and answer 429; each worker gets that limit, and the
 // limit per session stays as it is.
