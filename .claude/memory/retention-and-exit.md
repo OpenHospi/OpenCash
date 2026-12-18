@@ -41,8 +41,9 @@ end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
   bookkeeping early is suspended with an explanation and a pointer to
   leaving; data that must go (law, court, AP, or not needed for the books)
   is removed by hand while the booking stays (EDPB 07/2020 para. 149).
-- Deletion after the schedule and the dormancy notices are not built yet:
-  the first boekjaar is due around 2034 (owner, 2026-12-15). Exit is built.
+- Deletion after the schedule and the dormancy notices are built and tested
+  before real data goes in, although the first boekjaar is due around 2034
+  ([[production-from-the-start]], owner 2026-12-18). Exit is built.
 - The export is complete, addresses and IBANs included: after leaving it is
   the vereniging's only copy (owner, 2026-12-15).
 - No setting keeps data 5 more years for a naheffing.
