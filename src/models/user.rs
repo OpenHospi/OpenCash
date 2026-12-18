@@ -39,6 +39,11 @@ pub struct User {
     pub issuer_subject: Option<Vec<u8>>,
     /// The blind index of `issuer_subject`, for sign-in and uniqueness.
     pub issuer_subject_index: Option<Vec<u8>>,
+    /// The IBAN the issuer gave at the last sign-in, encrypted as record `users/<id>/issuer_iban`,
+    /// while the vereniging prefills it.
+    pub issuer_iban: Option<Vec<u8>>,
+    /// The blind index of `issuer_iban`, the one a declaratie's IBAN has.
+    pub issuer_iban_index: Option<Vec<u8>>,
 }
 
 /// The decrypted person fields of a [`User`].
@@ -158,6 +163,23 @@ impl User {
             name: open("name", &self.name).await?,
             email: open("email", &self.email).await?,
         })
+    }
+
+    /// Decrypts the IBAN the issuer gave at the last sign-in, while one is kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when it does not decrypt for this user.
+    pub async fn decrypt_issuer_iban(&self) -> laravel::Result<Option<String>> {
+        let Some(sealed) = &self.issuer_iban else {
+            return Ok(None);
+        };
+        let record = format!("users/{}/issuer_iban", self.id);
+        let plaintext = encryption::decrypt(self.vereniging_id, &record, sealed).await?;
+
+        String::from_utf8(plaintext)
+            .map(Some)
+            .map_err(|_| KeyError::Undecryptable.into())
     }
 
     /// Returns the language of the user's e-mail: the last one the user chose, or Dutch.

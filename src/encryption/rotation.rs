@@ -21,14 +21,15 @@ use crate::models::{
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
 /// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
-/// values they index (`users.email`, `users.issuer_subject`, `bank_accounts.iban`, the line key and counterparty IBAN in
+/// values they index (`users.email`, `users.issuer_subject`, `users.issuer_iban`, `bank_accounts.iban`, the line key and counterparty IBAN in
 /// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
 /// bank statement file in storage move too.
-pub const ENCRYPTED: [(&str, &str); 28] = [
+pub const ENCRYPTED: [(&str, &str); 29] = [
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
     ("users", "issuer_subject"),
+    ("users", "issuer_iban"),
     ("issuers", "client_secret"),
     ("passkeys", "passkey"),
     ("passkeys", "name"),
@@ -273,8 +274,8 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
     }
 }
 
-/// Rebuilds the blind indexes of every user's e-mail address and issuer subject under the current
-/// index key, a batch per transaction, and returns how many changed.
+/// Rebuilds the blind indexes of every user's e-mail address, issuer IBAN and issuer subject under
+/// the current index key, a batch per transaction, and returns how many changed.
 async fn reindex_users(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
     let mut after = 0_i64;
     let mut changed = 0;
@@ -303,6 +304,21 @@ async fn reindex_users(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt)
                         .update()
                         .await?;
                         count += 1;
+                    }
+                    if let Some(sealed) = &user.issuer_iban {
+                        let record = format!("users/{}/issuer_iban", user.id);
+                        let iban = String::from_utf8(keys.open(vereniging, &record, sealed)?)
+                            .map_err(|_| KeyError::Undecryptable)?;
+                        let index = BankLine::index_of_counterparty(vereniging, &iban).await?;
+                        if user.issuer_iban_index.as_ref() != Some(&index) {
+                            db::query!(
+                                "UPDATE users SET issuer_iban_index = {index}
+                                 WHERE vereniging_id = {vereniging} AND id = {user.id}"
+                            )
+                            .update()
+                            .await?;
+                            count += 1;
+                        }
                     }
                     if let Some(sealed) = &user.issuer_subject {
                         let record = format!("users/{}/issuer_subject", user.id);

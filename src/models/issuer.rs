@@ -11,9 +11,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AuditAction, AuditRecord, Notice, RoleKind, SignInDomain, User, Vereniging, VerenigingId, VerenigingStatus,
+    AuditAction, AuditRecord, BankLine, Notice, RoleKind, SignInDomain, User, Vereniging, VerenigingId,
+    VerenigingStatus,
 };
 use crate::oidc::{Discovery, IdToken, SigningAlg, UserInfo};
+use opencash_bank::Iban;
 
 /// What kind of issuer a vereniging signs in with; the kind decides who may make an account.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -240,6 +242,74 @@ impl Issuer {
         AuditRecord::write(Some(user.id), AuditAction::IssuerAccountCreated, user.id.into(), None).await?;
 
         Ok((user, Notice::Skip))
+    }
+
+    /// Keeps the IBAN the issuer gave `user` while the vereniging prefills it, so the declaratie form
+    /// offers it; an IBAN that is missing or does not parse removes the one kept before.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the data key cannot be unwrapped, and the database's error.
+    // NOTE: Congressus kennisbank 2637210: the `bank` scope gives `IBAN` and `BIC`, no holder.
+    pub async fn keep_iban(&self, user: &mut User, info: &UserInfo) -> laravel::Result<()> {
+        if self.kind != IssuerKind::Congressus || !self.prefill_iban {
+            return Ok(());
+        }
+        let iban = info.iban.as_deref().and_then(|typed| {
+            let compact: String = typed.split_whitespace().collect();
+            Iban::parse(&compact.to_ascii_uppercase()).ok()
+        });
+        let (issuer_iban, issuer_iban_index) = match iban {
+            Some(iban) => {
+                let record = format!("users/{}/issuer_iban", user.id);
+                let sealed = encryption::encrypt(self.vereniging_id, &record, iban.as_str().as_bytes()).await?;
+                let index = BankLine::index_of_counterparty(self.vereniging_id, iban.as_str()).await?;
+                (Some(sealed), Some(index))
+            }
+            None => (None, None),
+        };
+
+        update!(user {
+            issuer_iban,
+            issuer_iban_index,
+        })
+        .await
+        .map(drop)
+    }
+
+    /// Switches the IBAN prefill of the actor's Congressus issuer on or off, with an audit record.
+    /// Switching it off removes every IBAN kept from the issuer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` without a Congressus issuer, and the database's error.
+    // NOTE: AVG art. 5 lid 1 onder c and e: OpenCash keeps the IBANs only while it uses them.
+    pub async fn prefill(actor: &User, on: bool) -> laravel::Result<()> {
+        let vereniging = actor.vereniging_id;
+        let mut issuer = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .filter(Self::kind.eq(IssuerKind::Congressus))
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)?;
+        let id = issuer.id;
+        update!(issuer { prefill_iban: on }).await?;
+        if !on {
+            db::query!(
+                "UPDATE users SET issuer_iban = NULL, issuer_iban_index = NULL
+                 WHERE vereniging_id = {vereniging} AND issuer_iban IS NOT NULL"
+            )
+            .update()
+            .await?;
+        }
+        let action = if on {
+            AuditAction::IbanPrefillOn
+        } else {
+            AuditAction::IbanPrefillOff
+        };
+
+        AuditRecord::write(Some(actor.id), action, id, None).await
     }
 
     /// Returns the blind index of `subject` under the current key, then under a retiring one.

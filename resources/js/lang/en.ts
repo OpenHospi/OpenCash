@@ -1444,6 +1444,9 @@ const en: Messages = {
         kostenplaatsOf: (name: string) => `Cost centre of ${name}`,
     },
     inloggen: {
+        prefillIban: 'Prefill the IBAN from Congressus',
+        prefillIbanHint:
+            "Asks Congressus for the bank scope at sign-in, so a member's IBAN fills the declaratie form. Allow the bank scope in your Congressus app first.",
         issuer: 'Congressus issuer',
         domains: 'Domains',
         verified: 'Verified',

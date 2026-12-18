@@ -315,7 +315,8 @@ async fn answer(callback: &Callback, pending: &Pending) -> laravel::Result<(Issu
 async fn complete(callback: &Callback, pending: &Pending, source: &str) -> laravel::Result<(User, bool, Notice)> {
     let (issuer, tokens, token) = answer(callback, pending).await?;
     let info = oidc::userinfo(&issuer.userinfo_endpoint, &tokens.access_token, &token.subject).await?;
-    let (user, notice) = issuer.account(&token, &info).await?;
+    let (mut user, notice) = issuer.account(&token, &info).await?;
+    issuer.keep_iban(&mut user, &info).await?;
     let one_factor = !oidc::multi_factor(&token.amr);
     // NOTE: ASVS 5.0 6.1.3 and 6.3.4 (ARCHITECTURE 4.4): the strength the `amr` proved is recorded per
     // sign-in.
