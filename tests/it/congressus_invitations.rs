@@ -7,8 +7,9 @@
 //! that may not.
 
 use app::config::services::OpenBao;
-use app::models::{Invitation, SendInvitation, User, VerenigingId, VerenigingStatus};
+use app::models::{Invitation, InvitationMail, SendInvitation, User, VerenigingId, VerenigingStatus};
 use laravel::http::client::{self, Request};
+use laravel::mail;
 use laravel::model::update;
 use laravel::queue;
 use laravel::testing::TestResponse;
@@ -198,6 +199,60 @@ async fn mails_past_the_daily_number_wait_for_the_next_day(app: Application) -> 
         .await
         .assert_inertia()
         .equals("members.4.known", true);
+
+    Ok(())
+}
+
+// NOTE: decision on #709 (2026-12-18): a mail held for a later day goes out only while the
+// vereniging may still invite.
+#[laravel::test(app = tight_limits)]
+async fn a_held_mail_of_a_suspended_or_leaving_vereniging_never_goes_out(app: Application) -> laravel::Result<()> {
+    let members: Vec<Value> = (1..=3)
+        .map(|n| json!({ "id": n, "first_name": format!("Lid {n}"), "email": format!("lid{n}@example.test") }))
+        .collect();
+    let _http = congressus_with(page(Value::Array(members)));
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    let queue = queue::fake();
+    invite(&app, a, &pen, &[1, 2, 3])
+        .await
+        .assert_redirect_to(format!("{PAGE}?status=1"));
+    let pushed = queue.pushed::<SendInvitation>();
+    let held: Vec<SendInvitation> = pushed
+        .iter()
+        .filter(|job| job.delay() != 0.seconds())
+        .map(|job| SendInvitation { ..*job.job() })
+        .collect();
+    assert_eq!(held.len(), 1);
+    let today = a.scope(async || app::models::today()).await?;
+
+    for change in ["suspended", "leaving", "active"] {
+        a.scope(async || {
+            let mut row = app::models::Vereniging::find_or_fail(a).await?;
+            match change {
+                "suspended" => update!(row {
+                    status: VerenigingStatus::Suspended
+                })
+                .await
+                .map(drop),
+                "leaving" => update!(row {
+                    status: VerenigingStatus::Active,
+                    leaves_on: Some(today.yesterday()?)
+                })
+                .await
+                .map(drop),
+                _ => update!(row { leaves_on: None }).await.map(drop),
+            }
+        })
+        .await?;
+        let mail = mail::fake();
+        app.job(SendInvitation { ..held[0] }).await.assert_succeeded();
+        if change == "active" {
+            mail.assert_sent::<InvitationMail>();
+        } else {
+            mail.assert_nothing_sent();
+        }
+    }
 
     Ok(())
 }

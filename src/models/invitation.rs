@@ -509,6 +509,16 @@ impl SendInvitation {
                     return Ok(None);
                 }
                 let vereniging = Vereniging::find_or_fail(vereniging).await?;
+                // A mail the queue held for a later day still goes only to a vereniging that may
+                // invite: not a suspended or rejected one, nor one that is leaving.
+                let today = today()?;
+                let stopped = matches!(
+                    vereniging.status,
+                    VerenigingStatus::Rejected | VerenigingStatus::Suspended
+                ) || vereniging.read_only_from().is_some_and(|from| from <= today);
+                if stopped {
+                    return Ok(None);
+                }
                 let person = user.person().await?;
                 let enrol = url::temporary_signed_route(
                     invitations::show,
