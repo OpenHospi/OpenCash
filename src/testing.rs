@@ -10,7 +10,22 @@ pub fn create() -> Application {
     configure().create()
 }
 
+/// Configures the application for tests, against the throwaway services only.
+///
+/// # Panics
+///
+/// Panics unless `OPENBAO_THROWAWAY_ADDR` names the `OPENBAO_ADDR` of the run, as
+/// `scripts/dev/with-scratch-services.sh` and CI's `.github/actions/openbao` set them.
 pub fn configure() -> ApplicationBuilder {
+    // Every vereniging a test creates gets a Transit key, which the test's rollback leaves in
+    // OpenBao. Ids repeat across the test database copies, so a test cannot delete its key without
+    // breaking a parallel one; the run uses an OpenBao that is thrown away after it instead.
+    let openbao = std::env::var("OPENBAO_ADDR").ok();
+    assert!(
+        openbao.is_some() && openbao == std::env::var("OPENBAO_THROWAWAY_ADDR").ok(),
+        "the tests leave a Transit key per vereniging in the OpenBao they use; run them under \
+         scripts/dev/with-scratch-services.sh <dir> -- cargo test, which starts one to throw away"
+    );
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([

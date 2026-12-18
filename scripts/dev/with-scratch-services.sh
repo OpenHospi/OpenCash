@@ -13,8 +13,9 @@
 # new folder under <dir>. PostgreSQL takes TLS 1.3 only, with the certificate
 # of scripts/dev/postgres-tls.sh, and DATABASE_URL verifies it
 # (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR,
-# OPENBAO_TOKEN, SESSION_DRIVER, APP_ENV (local unless set), a free E2E_PORT for the journeys' server and
-# RUST_TEST_THREADS, runs the command, then stops both services by PID and
+# OPENBAO_TOKEN, OPENBAO_THROWAWAY_ADDR (cargo test refuses any other
+# OpenBao, src/testing.rs), SESSION_DRIVER, APP_ENV (local unless set), a free
+# E2E_PORT for the journeys' server and RUST_TEST_THREADS, runs the command, then stops both services by PID and
 # removes the folder. It needs initdb, pg_ctl and psql (PostgreSQL 18), bao
 # (OpenBao, docs/VERSIONS.md), openssl and node on the PATH. On macOS, Homebrew's openbao formula links
 # bao; postgresql@18 is keg-only, so add "$(brew --prefix postgresql@18)/bin"
@@ -80,6 +81,8 @@ unset BAO_ADDR BAO_TOKEN
 
 export DATABASE_URL="postgres://opencash@localhost:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"
 export OPENBAO_ADDR="http://127.0.0.1:$bao_port" OPENBAO_TOKEN="$token"
+# The tests run only against an OpenBao named as thrown away after the run (src/testing.rs).
+export OPENBAO_THROWAWAY_ADDR="$OPENBAO_ADDR"
 # The app refuses to boot without a session driver, and outside APP_ENV=local or testing without
 # DB_REKEY_URL (src/config/database.rs), so `laravel make:migration` needs both too.
 export SESSION_DRIVER="${SESSION_DRIVER:-database}"
