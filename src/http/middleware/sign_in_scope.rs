@@ -8,7 +8,7 @@ use laravel::time::{RoundMode, SignedDuration, SignedDurationRound, Timestamp, U
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{LeaveError, User, Vereniging, VerenigingId, today};
+use crate::models::{LeaveError, User, UserId, Vereniging, VerenigingId, today};
 
 /// How long a signed-in session may sit idle.
 // NOTE: ASVS 5.0 7.3.1; OWASP Session Management Cheat Sheet, "Session Expiration": 15 to 30 minutes
@@ -20,6 +20,9 @@ const IDLE: SignedDuration = SignedDuration::from_mins(30);
 const ABSOLUTE: SignedDuration = SignedDuration::from_hours(8);
 
 const SIGNED_IN: &str = "signed_in";
+
+/// The context key, and the session key, that name the user whose sign-in proved one factor only.
+pub const ONE_FACTOR: &str = "one_factor_user";
 
 const HARDWARE_KEY_DUE: &str = "hardware_key_due";
 
@@ -55,9 +58,11 @@ pub struct SignedIn {
 }
 
 impl SignedIn {
-    /// Records in the session that its user signed in to a vereniging now.
+    /// Records in the session that its user signed in to a vereniging now, with a passkey or an
+    /// issuer sign-in of more than one factor.
     pub fn start(session: &Session, vereniging: VerenigingId) {
         let now = laravel::now().timestamp();
+        session.forget(ONE_FACTOR);
         session.put(
             SIGNED_IN,
             Self {
@@ -66,6 +71,15 @@ impl SignedIn {
                 seen: now,
             },
         );
+    }
+
+    /// Records in the session that `user` signed in to a vereniging now with one factor, which
+    /// reaches only what a member without a role reaches.
+    // NOTE: ASVS 5.0 6.3.3 relaxation and 6.8.4 (owner, 2026-12-15; ARCHITECTURE 4.4): one factor
+    // submits and reads only the own declaraties.
+    pub fn start_one_factor(session: &Session, vereniging: VerenigingId, user: UserId) {
+        Self::start(session, vereniging);
+        session.put(ONE_FACTOR, user);
     }
 
     /// Records whether the user must add a passkey that cannot be backed up before anything else.
@@ -164,6 +178,9 @@ pub async fn scope_to_vereniging(
         .scope(async || {
             if signed_in.holds(&auth, now).await? {
                 session.put("signed_in.seen", now);
+                if let Some(user) = session.get::<UserId>(ONE_FACTOR) {
+                    laravel::context::add_hidden(ONE_FACTOR, user);
+                }
             } else {
                 auth.logout().await?;
             }

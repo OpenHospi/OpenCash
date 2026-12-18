@@ -14,10 +14,10 @@ use crate::http::handlers::{
     buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
     declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files,
     document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
-    journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations,
-    leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
-    recovery_codes, reports, rgs_moves, roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer,
-    te_verwerken, user_invitations, users, vereniging_sign_in,
+    issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language,
+    leave_confirmations, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals,
+    penningmeesters, recovery_codes, reports, rgs_moves, roles, sessions, sign_in, sign_in_domains, sign_in_settings,
+    site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -64,6 +64,7 @@ pub fn routes(route: &mut Router) {
         route
             .post("/v/{slug}/recovery/passkey", account_recovery_passkey::store)
             .middleware(throttle_sign_in);
+        route.get("/sign-in/issuer/callback", issuer_sign_in::show);
         route.post("/passkeys", passkeys::store).middleware(throttle_sign_in);
     });
 
@@ -184,6 +185,12 @@ pub fn routes(route: &mut Router) {
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);
         route.post("/settings/btw/status", btw_statuses::store);
+        route.get("/settings/sign-in", sign_in_settings::index);
+        route.put("/settings/sign-in/issuer", sign_in_settings::update);
+        route.delete("/settings/sign-in/issuer", sign_in_settings::destroy);
+        route.post("/settings/sign-in/domains", sign_in_domains::store);
+        route.put("/settings/sign-in/domains/{domain}", sign_in_domains::update);
+        route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
         route.get("/settings/boekjaren", boekjaren::index);
         route.post("/settings/boekjaren", boekjaren::store);
         route.post("/settings/boekjaren/{boekjaar}/afsluiting", boekjaar_closings::store);
