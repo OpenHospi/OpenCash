@@ -65,7 +65,6 @@ pub async fn admin(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             queue => json!([
                 { "id": "a1", "name": "Studievereniging Voorbeeld", "city": "Utrecht", "kvk": "ok", "login": "Congressus", "domain": "svvoorbeeld.example.org", "role": "Penningmeester", "secondBoard": true, "dpa": "S. de Penningmeester, R. de Voorzitter", "submitted": "2026-12-15T10:12:00Z", "fast": true },
                 { "id": "a2", "name": "Dispuut Voorbeeld", "city": "Groningen", "kvk": "none", "login": "Passkey", "domain": "example.org", "role": "Voorzitter", "secondBoard": false, "dpa": "K. Voorbeeld", "submitted": "2026-12-15T16:40:00Z", "fast": false, "about": "Dispuut van 24 leden, informele vereniging.", "link": "https://dispuut.example.org" },
-                { "id": "a3", "name": "Studentenvereniging Voorbeeld", "city": "Leiden", "kvk": "claim", "login": "Google Workspace", "domain": "svl.example.org", "role": "Secretaris", "secondBoard": true, "dpa": "M. Voorbeeld", "submitted": "2026-12-16T08:05:00Z", "fast": false, "applicant": "M. Voorbeeld" },
             ]),
             appeals => json!([
                 { "id": "b1", "name": "Vereniging Voorbeeld", "reason": "notVereniging", "decided": "2026-12-01", "by": "Beheerder A", "note": "Statuten tonen een vereniging." },

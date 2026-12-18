@@ -1091,7 +1091,6 @@ const nl = {
         kvk: {
             ok: 'Rechtspersoon, actief',
             none: 'Geen KvK-nummer',
-            claim: 'Al in gebruik',
             failed: 'Bron niet bereikbaar',
         },
         kvkChecks: {
@@ -1101,7 +1100,6 @@ const nl = {
             other_type: 'Geen rechtspersoon',
             unexpected: 'Onverwacht antwoord',
             unavailable: 'Bron niet bereikbaar',
-            in_use: 'Al in gebruik (claim)',
             none: 'Geen KvK-nummer',
         },
         signIns: { passkey: 'Passkey', congressus: 'Congressus' },
@@ -1115,7 +1113,6 @@ const nl = {
         reasons: {
             notVereniging: 'Geen vereniging',
             notDutch: 'Niet in Nederland gevestigd',
-            claim: 'KvK-nummer al in gebruik door een andere administratie',
             unverifiable: 'Niet te controleren',
         },
         note: 'Toelichting',
@@ -1128,7 +1125,6 @@ const nl = {
         metadataOnly: 'Alleen metadata. Geen boekhouding, geen documenten.',
         secondBoard: 'Tweede bestuurslid bevestigd',
         dpa: 'Verwerkersovereenkomst',
-        applicant: 'Aanvrager',
         kind: 'Soort vereniging',
         about: 'Omschrijving',
         yes: 'Ja',
