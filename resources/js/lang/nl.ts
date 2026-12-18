@@ -262,6 +262,7 @@ const nl = {
         language: 'Kies Nederlands of English.',
         email: 'Vul je e-mailadres in, zoals naam@voorbeeld.nl.',
         passkey: 'Deze passkey werd niet geaccepteerd. Probeer het opnieuw.',
+        passkeyUnknown: 'OpenCash kent deze passkey niet. Kies een andere passkey.',
         recoveryCode: 'Vul een van je herstelcodes in.',
         emailedCode: 'Deze code klopt niet. Kijk in je e-mail en probeer het opnieuw.',
         recoveryOver: 'Dit herstel is verlopen. Begin opnieuw.',

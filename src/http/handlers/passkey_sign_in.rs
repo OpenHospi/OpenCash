@@ -86,6 +86,11 @@ pub async fn store(
         Err(error) if error.status() == 422 => {
             // NOTE: ASVS 5.0 16.3.1: a failed sign-in is logged, with ids only.
             tracing::info!(request = %request_id, vereniging = ?vereniging.map(i64::from), "a passkey sign-in was refused");
+            // NOTE: WebAuthn Level 3, 5.1.10.2: the browser hears of an unknown credential id, so
+            // it can call signalUnknownCredential and the authenticator stops offering it.
+            if matches!(error.downcast_ref(), Some(PasskeyError::Unknown)) {
+                laravel::validation::invalid!(credential => "passkeyUnknown");
+            }
             laravel::validation::invalid!(credential => "passkey");
         }
         Err(error) => Err(error),

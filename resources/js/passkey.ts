@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import type { FormDataConvertible } from '@inertiajs/core';
+import type { FormDataConvertible, RequestPayload } from '@inertiajs/core';
 
 /** The authenticator's answer as `PublicKeyCredential.toJSON()` gives it, ready to post. */
 export type PasskeyAnswer = Record<string, FormDataConvertible>;
@@ -66,4 +66,30 @@ export async function getPasskey(
         mediation: request.conditional ? 'conditional' : undefined,
     })) as PublicKeyCredential;
     return JSON.parse(JSON.stringify(credential));
+}
+
+/**
+ * Tells the authenticator that the server no longer knows the passkey of `answer`, after the
+ * server refused it as `passkeyUnknown`, so the browser stops offering it (WebAuthn Level 3,
+ * 5.1.10.2). Browsers without the signal methods skip it.
+ */
+export function forgetUnknownPasskey(
+    errors: Record<string, string>,
+    options: RequestOptions,
+    answer: RequestPayload,
+): void {
+    const id = answer instanceof FormData ? null : answer.id;
+    if (
+        errors.credential !== 'passkeyUnknown' ||
+        typeof id !== 'string' ||
+        !passkeysSupported() ||
+        !('signalUnknownCredential' in PublicKeyCredential)
+    ) {
+        return;
+    }
+    // An absent rpId means the effective domain (WebAuthn Level 3, 5.1.4.1).
+    const rpId = options.publicKey.rpId ?? window.location.hostname;
+    // NOTE: WebAuthn Level 3, 5.1.10: a signal never says whether it worked, and a rejection
+    // only means the options were malformed; the sign-in page stays as it is either way.
+    PublicKeyCredential.signalUnknownCredential({ rpId, credentialId: id }).catch(() => undefined);
 }
