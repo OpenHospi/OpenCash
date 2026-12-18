@@ -96,6 +96,21 @@ impl BtwStatus {
             .await?
             .map(|status| status.ingangsdatum))
     }
+
+    /// Tells whether `vereniging` is or was an ondernemer for the btw: btw-plichtig or in the
+    /// kleineondernemersregeling, which only an ondernemer chooses (Wet OB 1968 art. 25a lid 1).
+    /// The Belastingdienst gives every ondernemer it registers a btw-id (Belastingdienst, "Btw-id").
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn ever_ondernemer(vereniging: VerenigingId) -> laravel::Result<bool> {
+        Ok(Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::status.ne(BtwPlicht::NietBtwPlichtig))
+            .first()
+            .await?
+            .is_some())
+    }
 }
 
 /// The switches that show the vpb, voorraad and boekverkoop accounts.
