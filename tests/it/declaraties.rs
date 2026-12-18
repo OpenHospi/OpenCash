@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use super::bank_import::{Line, by_iban, camt, iban, register, upload};
 use super::corrections::btw_per_rubriek;
 use super::database::check_now;
-use super::documents::{claimed_png, session};
+use super::documents::{claimed_png, locked_pdf, session, stored};
 use super::roles::Cast;
 use super::verenigingen::vereniging;
 
@@ -253,6 +253,47 @@ async fn a_receipt_photo_too_large_to_decode_is_refused_with_its_own_message(app
         .assert_invalid_messages(&[("receipt", "documentPixels")]);
     assert_eq!(a.scope(async || Declaratie::query().count().await).await?, 0);
     Ok(())
+}
+
+#[laravel::test]
+async fn a_refused_receipt_keeps_no_declaratie_and_no_document(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    for (bytes, name, message) in [
+        (
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>".to_vec(),
+            "bon.png",
+            "documentKind",
+        ),
+        (b"\x89PNG\r\n\x1a\nbroken".to_vec(), "kapot.png", "documentUnreadable"),
+        (locked_pdf(), "bon.pdf", "documentLocked"),
+    ] {
+        app.post(DECLARATIES)
+            .acting_as(&pen)
+            .with_session(session(a))
+            .from(DECLARATIES)
+            .form([
+                ("date", "2026-10-05"),
+                ("cents", "500"),
+                ("description", "Plakband"),
+                ("iban", iban(7).as_str()),
+                ("holder", "Pen"),
+            ])
+            .attach("receipt", Attachment::from_data(bytes, name))
+            .await
+            .assert_redirect_to(DECLARATIES)
+            .assert_invalid_messages(&[("receipt", message)])
+            .assert_session_has_input("description", "Plakband");
+    }
+    assert!(stored(&disk).await?.is_empty(), "no file stays in the storage");
+    a.scope(async || {
+        assert_eq!(Declaratie::query().count().await?, 0);
+        assert_eq!(Document::query().count().await?, 0);
+        Ok(())
+    })
+    .await
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.5: the IBAN is reused only when the submitter chooses.

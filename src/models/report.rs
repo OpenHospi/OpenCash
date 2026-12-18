@@ -33,7 +33,7 @@ pub struct AccountSaldo {
 }
 
 #[derive(db::FromRow)]
-struct SaldoRow {
+pub(crate) struct SaldoRow {
     account_id: AccountId,
     number: String,
     name: Vec<u8>,
@@ -262,7 +262,7 @@ pub async fn beginbalans(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSald
 }
 
 /// Decrypts the names of the accounts of `rows`.
-async fn decrypted(vereniging: VerenigingId, rows: Vec<SaldoRow>) -> laravel::Result<Vec<AccountSaldo>> {
+pub(crate) async fn decrypted(vereniging: VerenigingId, rows: Vec<SaldoRow>) -> laravel::Result<Vec<AccountSaldo>> {
     let mut saldi = Vec::with_capacity(rows.len());
     for row in rows {
         let (name, name_en) = decrypt_names(vereniging, row.account_id, &row.name, &row.name_en).await?;
@@ -571,7 +571,7 @@ pub async fn saldibalans_totals(boekjaar: &Boekjaar) -> laravel::Result<Sides> {
 }
 
 /// The baten, the lasten and their saldo, in positive cents for baten and lasten.
-#[derive(Debug, db::FromRow)]
+#[derive(Clone, Copy, Debug, db::FromRow)]
 pub struct Resultaat {
     pub baten: i64,
     pub lasten: i64,

@@ -1,0 +1,1 @@
+- Two bank lines without a bank reference that differ only in their payment text keep their place when a bank lists them in another order, so uploading the same statement again never adds either line twice, also for lines imported before.

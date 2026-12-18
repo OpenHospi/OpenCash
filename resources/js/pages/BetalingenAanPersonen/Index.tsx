@@ -71,7 +71,7 @@ interface Choice {
 }
 
 interface Props {
-    canBook: boolean;
+    canEdit: boolean;
     year: number;
     years: number[];
     limits: Limits;
@@ -90,7 +90,7 @@ interface Props {
  * uitbetalingen aan derden. The server counts every figure; the page only shows them.
  */
 export default function Index({
-    canBook,
+    canEdit,
     year,
     years,
     limits,
@@ -116,7 +116,7 @@ export default function Index({
             action={
                 <>
                     <ExportMenu href={`${REGISTER}?jaar=${year}&overzicht=${tab}`} />
-                    {canBook && <Record members={members} ontvangers={ontvangers} />}
+                    {canEdit && <Record members={members} ontvangers={ontvangers} />}
                 </>
             }
             filters={
@@ -142,7 +142,7 @@ export default function Index({
                             </SelectContent>
                         </Select>
                     </Field>
-                    <Regeling year={year} regeling={regeling} canBook={canBook} />
+                    <Regeling year={year} regeling={regeling} canEdit={canEdit} />
                 </>
             }
         >
@@ -233,7 +233,7 @@ export default function Index({
                                         <TableHead scope="col" className="hidden sm:table-cell">
                                             {p.counted}
                                         </TableHead>
-                                        {canBook && (
+                                        {canEdit && (
                                             <TableHead scope="col" className={rowActionsCell}>
                                                 <span className="sr-only">{t.common.actions}</span>
                                             </TableHead>
@@ -257,7 +257,7 @@ export default function Index({
                                             <TableCell className="hidden sm:table-cell">
                                                 {payment.counted ? t.common.yes : t.common.no}
                                             </TableCell>
-                                            {canBook && (
+                                            {canEdit && (
                                                 <TableCell className={rowActionsCell}>
                                                     <RowActions
                                                         name={payment.recipient ?? ''}
@@ -302,7 +302,7 @@ export default function Index({
                                             <TableHead scope="col" className="text-right">
                                                 {t.common.amount}
                                             </TableHead>
-                                            {canBook && (
+                                            {canEdit && (
                                                 <TableHead scope="col" className={rowActionsCell}>
                                                     <span className="sr-only">{t.common.actions}</span>
                                                 </TableHead>
@@ -328,7 +328,7 @@ export default function Index({
                                                 <TableCell className="text-right tabular-nums">
                                                     {money(row.cents)}
                                                 </TableCell>
-                                                {canBook && (
+                                                {canEdit && (
                                                     <TableCell className={rowActionsCell}>
                                                         <RowActions
                                                             name={row.name}
@@ -587,7 +587,7 @@ function ChoiceField({
 }
 
 /** Shows the vereniging's ground for the regeling this year and, for whoever books, changes it. */
-function Regeling({ year, regeling, canBook }: { year: number; regeling: Props['regeling']; canBook: boolean }) {
+function Regeling({ year, regeling, canEdit }: { year: number; regeling: Props['regeling']; canEdit: boolean }) {
     const t = useMessages();
     const p = t.personen;
     const [open, setOpen] = useState(false);
@@ -595,7 +595,7 @@ function Regeling({ year, regeling, canBook }: { year: number; regeling: Props['
     const gronden = (Object.keys(p.gronden) as Grond[]).map((value) => ({ value, label: p.gronden[value] }));
     const label = regeling.grond ? p.gronden[regeling.grond] : p.grondUnset;
 
-    if (!canBook) {
+    if (!canEdit) {
         return (
             <Badge variant="outline">
                 {p.settings(year)}: {label}
