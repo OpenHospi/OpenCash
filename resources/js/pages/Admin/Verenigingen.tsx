@@ -19,6 +19,16 @@ export interface AdminVereniging {
     journal_entries: number;
     documents: number;
     leaving: boolean;
+    submitted_at: string | null;
+    kvk_number: string | null;
+    kvk_check: keyof Messages['admin']['kvkChecks'] | null;
+    city: string | null;
+    sign_in: keyof Messages['admin']['signIns'] | null;
+    email_domain: string | null;
+    board_role: keyof Messages['signup']['roles'] | null;
+    about: string | null;
+    link: string | null;
+    fast_lane: boolean | null;
 }
 
 interface Props {
@@ -91,6 +101,12 @@ function Overview({ caption, base, verenigingen }: { caption: string; base: stri
                                     {vereniging.name}
                                 </Link>
                                 <div className="text-muted-foreground">/v/{vereniging.slug}</div>
+                                {vereniging.kvk_check && (
+                                    <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                                        {a.kvkChecks[vereniging.kvk_check]}
+                                        {vereniging.fast_lane && <Badge>{a.fast}</Badge>}
+                                    </div>
+                                )}
                             </TableHead>
                             <TableCell>
                                 <Badge variant={vereniging.status === 'suspended' ? 'destructive' : 'outline'}>

@@ -10,7 +10,7 @@
 <h1>{{ m.title }}</h1>
 <p>{{ m.body }}</p>
 <p style="margin: 0 0 24px; font-size: 40px; font-weight: 800; letter-spacing: 0.25em; line-height: 1.2; font-variant-numeric: tabular-nums;">{{ code }}</p>
-<p>{{ m.valid|replace(":minutes", minutes|string) }}</p>
+<p>{{ m.valid|replace(":minutes", minutes|string) }} {{ m.sent|replace(":time", sent) }}</p>
 {% endblock %}
 
 {% block subcopy %}{% call mail.subcopy() %}{{ t.signup_code.ignore }}{% endcall %}{% endblock %}

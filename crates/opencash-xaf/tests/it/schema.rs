@@ -220,6 +220,15 @@ fn refuses_an_attribute_the_xsd_does_not_declare() {
     );
 }
 
+// NOTE: XML 1.0 Fifth Edition section 4.1, WFC Legal Character: a character reference in an
+// attribute value must name a Char too.
+#[test]
+fn refuses_a_character_reference_xml_does_not_allow_in_an_attribute() {
+    let xml = edit(ODB_TEST, "<accTp>B</accTp>", "<accTp kind=\"&#1;\">B</accTp>");
+
+    assert_eq!(refusal(&xml).kind, ErrorKind::IllegalCharacter);
+}
+
 #[test]
 fn refuses_an_element_outside_the_namespace() {
     let xml = edit(ODB_TEST, "<accTp>B</accTp>", "<accTp xmlns=\"urn:other\">B</accTp>");

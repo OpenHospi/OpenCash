@@ -13,6 +13,7 @@ publish.workspace = true
 [dependencies]
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 opencash-money = { version = "0.1.0", path = "../opencash-money" }
+opencash-xml = { version = "0.1.0", path = "../opencash-xml" }
 quick-xml = "0.42.0"
 regex = { version = "1.13.2", default-features = false, features = ["std", "unicode-perl"] }
 thiserror = "2"
