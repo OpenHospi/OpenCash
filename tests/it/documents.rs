@@ -19,7 +19,7 @@ use laravel::time::civil::date;
 use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
-use super::database::check_now;
+use super::database::{check_now, with_own_database};
 use super::verenigingen::{give_role, member, vereniging};
 
 pub(crate) fn session(vereniging: VerenigingId) -> Value {
@@ -1124,6 +1124,72 @@ async fn a_refused_receipt_on_the_booking_form_posts_nothing(app: Application) -
         nothing_kept(a, &disk).await?;
     }
     Ok(())
+}
+
+// NOTE: PostgreSQL 18 documentation, 13.3.2 "Row-Level Locks": a posted entry locks its boekjaar
+// until the request commits, so the form reads its receipt before it posts.
+#[laravel::test]
+async fn a_slow_receipt_holds_no_lock_another_booking_waits_on(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "a_slow_receipt_holds_no_lock", 4, &[], async |own| {
+        storage::fake("local")?;
+        let (a, pen) = vereniging(own, "C").await?;
+        let (bank, food) = a
+            .scope(async || {
+                let id = async |number: &str| -> laravel::Result<String> {
+                    Ok(Account::query()
+                        .filter(Account::number.eq(number))
+                        .first_or_fail()
+                        .await?
+                        .id
+                        .to_string())
+                };
+                Ok((id("1100").await?, id("4010").await?))
+            })
+            .await?;
+        let book = |description: &'static str| {
+            own.post("/boekingen")
+                .acting_as(&pen)
+                .with_session(session(a))
+                .from("/boekingen/nieuw")
+                .form([
+                    ("kind", "uit"),
+                    ("date", "2026-10-05"),
+                    ("description", description),
+                    ("from", bank.as_str()),
+                    ("lines[0][account]", food.as_str()),
+                    ("lines[0][cents]", "3495"),
+                ])
+        };
+
+        let slow = async {
+            book("Taart")
+                .attach("files", Attachment::from_data(slow_pdf(), "zwaar.pdf"))
+                .await
+        };
+        let quick = async {
+            laravel::task::sleep(Duration::from_secs(1)).await;
+            let started = Instant::now();
+            let response = book("Koffie").await;
+            (response, started.elapsed())
+        };
+        let (slow, (quick, took)) = laravel::task::join!(slow, quick);
+        slow.assert_invalid_messages(&[("files", "documentSlow")]);
+        quick.assert_redirect_to("/boekingen");
+        assert!(
+            took < Duration::from_secs(3),
+            "the booking waited {took:?} on the request that reads a slow receipt"
+        );
+        a.scope(async || {
+            assert_eq!(
+                JournalEntry::query().count().await?,
+                1,
+                "only the quick booking is posted"
+            );
+            Ok(())
+        })
+        .await
+    })
+    .await
 }
 
 #[laravel::test]

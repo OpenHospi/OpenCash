@@ -28,8 +28,7 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
     ))
 }
 
-/// Shows the metadata of one vereniging with its signup, the applicant's name only for a claim,
-/// and records that the admin opened it.
+/// Shows the metadata of one vereniging with its signup, and records that the admin opened it.
 pub async fn show(
     session: Session,
     dashboard: Section<AdminDashboard>,
@@ -49,7 +48,6 @@ pub async fn show(
         props! {
             base => dashboard.base(),
             admin => admin.shown(),
-            applicant => vereniging.applicant.as_deref(),
             vereniging => vereniging,
             deletionStartedAt => deletion,
         },

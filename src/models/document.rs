@@ -107,42 +107,27 @@ pub struct Typed {
     pub counterparty: Option<String>,
 }
 
+/// An upload read by [`Document::read`]: what OpenCash keeps of it, not yet stored.
+pub struct ReadUpload {
+    name: String,
+    kept: preview::Kept,
+}
+
 impl Document {
-    /// Keeps an upload as a document of `actor`'s vereniging, linked to `entry` when given. A photo
-    /// is encoded again; a PDF is kept as it came, with a drawn preview of its pages. Any other
-    /// file, an e-invoice among them, is refused, so only a photo is ever encoded again.
+    /// Reads an upload into the file and preview pages OpenCash keeps of it. A photo is encoded
+    /// again; a PDF is kept as it came, with a drawn preview of its pages. Any other file, an
+    /// e-invoice among them, is refused, so only a photo is ever encoded again.
     ///
-    /// # Errors
-    ///
-    /// Returns a `403` when `actor` may not book, or is not the penningmeester for the opening
-    /// entry, a `404` for an entry of another vereniging,
-    /// [`DocumentError::Kind`] or [`DocumentError::Unreadable`] for a file OpenCash does not keep
-    /// or cannot read within [`MAX_READ_TIME`], a [`KeyError`], and the error of the file
-    /// storage.
-    // NOTE: OWASP File Upload Cheat Sheet, "File Content Validation": the type comes from the
-    // contents, and the kept file is written again by OpenCash, so nothing of the upload runs.
-    pub async fn upload(actor: &User, file: &UploadedFile, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
-        if let Some(entry) = entry {
-            may_attach(actor, entry).await?;
-        }
-
-        Self::keep(actor, file, entry).await
-    }
-
-    /// Keeps an upload of `actor`, linked to `entry` when given, as [`Document::upload`] does
-    /// once it checked who may upload; a declaratie keeps its receipt this way for every member.
+    /// A form reads its uploads before it writes anything, so the time a read takes holds no row
+    /// lock of the request.
     ///
     /// # Errors
     ///
     /// Returns [`DocumentError::Kind`] or [`DocumentError::Unreadable`] for a file OpenCash does
-    /// not keep, a [`KeyError`], and the error of the file storage.
-    pub(crate) async fn keep(
-        actor: &User,
-        file: &UploadedFile,
-        entry: Option<JournalEntryId>,
-    ) -> laravel::Result<Self> {
-        let vereniging = actor.vereniging_id;
+    /// not keep or cannot read within [`MAX_READ_TIME`].
+    // NOTE: OWASP File Upload Cheat Sheet, "File Content Validation": the type comes from the
+    // contents, and the kept file is written again by OpenCash, so nothing of the upload runs.
+    pub async fn read(file: &UploadedFile) -> laravel::Result<ReadUpload> {
         let read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable> = match file.content_type() {
             Some("application/pdf") => preview::pdf,
             Some("image/jpeg" | "image/png" | "image/webp") => |bytes, _| preview::photo(&bytes),
@@ -163,12 +148,57 @@ impl Document {
             .await
             .map_err(|_| DocumentError::from(preview::Unreadable::Slow))??
             .map_err(DocumentError::from)?;
+
+        Ok(ReadUpload {
+            name: file.client_name().to_owned(),
+            kept,
+        })
+    }
+
+    /// Keeps uploads as documents of `actor`'s vereniging, linked to `entry` when given. Every
+    /// file is read before the first is kept, so a slow file holds no lock the others took.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` may not book, or is not the penningmeester for the opening
+    /// entry, a `404` for an entry of another vereniging, the errors of [`Document::read`], a
+    /// [`KeyError`], and the error of the file storage.
+    pub async fn upload(
+        actor: &User,
+        files: &[UploadedFile],
+        entry: Option<JournalEntryId>,
+    ) -> laravel::Result<Vec<Self>> {
+        actor.authorize(LedgerPolicy::book, ()).await?;
+        if let Some(entry) = entry {
+            may_attach(actor, entry).await?;
+        }
+        let mut reads = Vec::with_capacity(files.len());
+        for file in files {
+            reads.push(Self::read(file).await?);
+        }
+        let mut documents = Vec::with_capacity(reads.len());
+        for read in reads {
+            documents.push(Self::keep(actor, read, entry).await?);
+        }
+
+        Ok(documents)
+    }
+
+    /// Keeps a read upload of `actor`, linked to `entry` when given, as [`Document::upload`] does
+    /// once it checked who may upload; a declaratie keeps its receipt this way for every member.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] and the error of the file storage.
+    pub(crate) async fn keep(actor: &User, read: ReadUpload, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
+        let vereniging = actor.vereniging_id;
+        let ReadUpload { name, kept } = read;
         // The id comes first, because it is bound into every ciphertext.
         let id = db::query!("SELECT nextval('documents_id_seq')")
             .scalar::<DocumentId>()
             .await?
             .or_abort(500)?;
-        let name = encryption::encrypt(vereniging, &record(id, "name"), file.client_name().as_bytes()).await?;
+        let name = encryption::encrypt(vereniging, &record(id, "name"), name.as_bytes()).await?;
         let document = create!(Self {
             id,
             vereniging_id: vereniging,
