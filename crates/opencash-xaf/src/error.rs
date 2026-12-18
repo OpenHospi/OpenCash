@@ -84,6 +84,12 @@ pub enum ErrorKind {
     /// A transaction has more debit than credit or the other way round.
     #[error("the transaction does not balance")]
     TransactionUnbalanced,
+    /// A transaction line names a btw code the `vatCodes` of the general ledger do not define.
+    #[error("a btw code the general ledger does not define")]
+    UnknownVatCode,
+    /// A transaction line carries more than one btw code, where OpenCash keeps one per line.
+    #[error("a second btw code on one line")]
+    SecondVatCode,
     /// The administration is kept in another currency than the euro.
     #[error("an administration in another currency than EUR")]
     Currency,

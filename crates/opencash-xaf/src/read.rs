@@ -10,7 +10,7 @@ use jiff::civil::Date;
 use opencash_money::Cents;
 
 use crate::error::{ErrorKind, XafError};
-use crate::model::{AccountKind, LedgerAccount, OpeningLine};
+use crate::model::{AccountKind, HistoryLine, LedgerAccount, OpeningLine, VatCode};
 use crate::schema::{Number, Schema};
 use crate::tree::{self, El, XafElement};
 
@@ -35,6 +35,10 @@ pub struct Imported {
     /// The sum of the transaction lines on each account, in the order of the chart; an account
     /// without a line is left out.
     pub movements: Vec<OpeningLine>,
+    /// The btw codes of the general ledger, in the order of the file.
+    pub vat_codes: Vec<VatCode>,
+    /// Every transaction line, in the order of the file.
+    pub history: Vec<HistoryLine>,
 }
 
 /// Reads `input` after validating it against the XSD of XAF 4.0.
@@ -62,13 +66,14 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
     }
 
     let accounts = accounts(company)?;
+    let vat_codes = vat_codes(company)?;
     let opening = match company.child("openingBalance") {
         Some(opening) => opening_balance(opening, &accounts)?,
         None => Vec::new(),
     };
-    let movements = match company.child("transactions") {
-        Some(transactions) => movements(transactions, &accounts)?,
-        None => Vec::new(),
+    let (movements, history) = match company.child("transactions") {
+        Some(transactions) => movements(transactions, &accounts, &vat_codes)?,
+        None => (Vec::new(), Vec::new()),
     };
 
     Ok(Imported {
@@ -80,6 +85,8 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
         accounts,
         opening,
         movements,
+        vat_codes,
+        history,
     })
 }
 
@@ -120,6 +127,29 @@ fn accounts(company: El<'_>) -> Result<Vec<LedgerAccount>, XafError> {
                 description: required(account, "accDesc")?.text().to_owned(),
                 kind,
                 rgs_code: account.child("RGScode").map(|code| code.text().to_owned()),
+            })
+        })
+        .collect()
+}
+
+/// Reads the btw codes of the general ledger.
+fn vat_codes(company: El<'_>) -> Result<Vec<VatCode>, XafError> {
+    let Some(codes) = company.child("vatCodes") else {
+        return Ok(Vec::new());
+    };
+    let mut seen = HashSet::new();
+    codes
+        .all("vatCode")
+        .map(|code| {
+            let id = required(code, "vatID")?;
+            if !seen.insert(id.text()) {
+                return Err(id.error(ErrorKind::Duplicate));
+            }
+            Ok(VatCode {
+                id: id.text().to_owned(),
+                description: required(code, "vatDesc")?.text().to_owned(),
+                to_pay: code.child("vatToPayAccID").map(|account| account.text().to_owned()),
+                to_claim: code.child("vatToClaimAccID").map(|account| account.text().to_owned()),
             })
         })
         .collect()
@@ -172,26 +202,36 @@ fn opening_balance(opening: El<'_>, accounts: &[LedgerAccount]) -> Result<Vec<Op
     Ok(lines)
 }
 
-/// Sums the transaction lines per account, refused whole when a transaction or the totals do not
-/// balance.
+/// Reads the transaction lines and sums them per account, refused whole when a transaction or the
+/// totals do not balance.
 // NOTE: XMLAuditfileFinancieel_4.0_FunHie, transactions: linesCount is the number of trLines, rules
 // [0007] and [0008] make totalDebit and totalCredit the sums of the lines of each amntTp, [0009]
 // makes them equal and [0010] balances each transaction; a transaction nr is unique in its journal,
 // a line nr in its transaction, and each line names an account of the general ledger by its accID.
-fn movements(transactions: El<'_>, accounts: &[LedgerAccount]) -> Result<Vec<OpeningLine>, XafError> {
+fn movements(
+    transactions: El<'_>,
+    accounts: &[LedgerAccount],
+    vat_codes: &[VatCode],
+) -> Result<(Vec<OpeningLine>, Vec<HistoryLine>), XafError> {
     let mut sums: HashMap<&str, Cents> = accounts
         .iter()
         .map(|account| (account.id.as_str(), Cents::ZERO))
         .collect();
     let mut moved = HashSet::new();
     let (mut debit, mut credit, mut count) = (Cents::ZERO, Cents::ZERO, 0_usize);
+    let mut history = Vec::new();
     for journal in transactions.all("journal") {
+        let journal_id = required(journal, "jrnID")?.text();
         let mut numbers = HashSet::new();
         for transaction in journal.all("transaction") {
             let nr = required(transaction, "nr")?;
             if !numbers.insert(nr.text()) {
                 return Err(nr.error(ErrorKind::Duplicate));
             }
+            let transaction_nr = nr.text();
+            let booked_on = date(required(transaction, "trDt")?)?;
+            let description = transaction.child("desc").map_or("", |desc| desc.text());
+            let first = history.len();
             let mut lines = HashSet::new();
             let mut balance = Cents::ZERO;
             for line in transaction.all("trLine") {
@@ -213,10 +253,22 @@ fn movements(transactions: El<'_>, accounts: &[LedgerAccount]) -> Result<Vec<Ope
                 balance = balance.checked_add(signed).map_err(out_of_range)?;
                 moved.insert(account.text());
                 count = count.saturating_add(1);
+                history.push(HistoryLine {
+                    journal: journal_id.to_owned(),
+                    transaction: transaction_nr.to_owned(),
+                    booked_on,
+                    description: line.child("desc").map_or(description, |desc| desc.text()).to_owned(),
+                    account: account.text().to_owned(),
+                    cents: signed,
+                    cost: line.child("cost").map(|cost| cost.text().to_owned()),
+                    project: line.child("project").map(|project| project.text().to_owned()),
+                    vat: vat(line, vat_codes)?,
+                });
             }
             if balance != Cents::ZERO {
                 return Err(transaction.error(ErrorKind::TransactionUnbalanced));
             }
+            vat_lines(history.get_mut(first..).unwrap_or_default(), vat_codes);
         }
     }
 
@@ -234,14 +286,55 @@ fn movements(transactions: El<'_>, accounts: &[LedgerAccount]) -> Result<Vec<Ope
         return Err(transactions.error(ErrorKind::Unbalanced));
     }
 
-    Ok(accounts
+    let movements = accounts
         .iter()
         .filter(|account| moved.contains(account.id.as_str()))
         .map(|account| OpeningLine {
             account: account.id.clone(),
             cents: sums.get(account.id.as_str()).copied().unwrap_or(Cents::ZERO),
         })
-        .collect())
+        .collect();
+
+    Ok((movements, history))
+}
+
+/// Reads the btw code of a line: the `vatID` of its `vat` elements, one code at most.
+fn vat(line: El<'_>, codes: &[VatCode]) -> Result<Option<String>, XafError> {
+    let mut found: Option<&str> = None;
+    for vat in line.all("vat") {
+        let id = required(vat, "vatID")?;
+        if !codes.iter().any(|code| code.id == id.text()) {
+            return Err(id.error(ErrorKind::UnknownVatCode));
+        }
+        match found {
+            Some(code) if code != id.text() => return Err(id.error(ErrorKind::SecondVatCode)),
+            _ => found = Some(id.text()),
+        }
+    }
+
+    Ok(found.map(str::to_owned))
+}
+
+/// Gives a line on the btw account of a code that another line of the same transaction carries
+/// that code too, when exactly one such code names the account.
+// NOTE: XAF 4.0 XSD, vatCode: vatToPayAccID and vatToClaimAccID name the accounts of the btw owed
+// and of the voorbelasting; OpenCash keeps the btw code on the btw line as well, so the
+// btw overview counts the btw of the transaction (Wet OB 1968 art. 15 lid 1).
+fn vat_lines(lines: &mut [HistoryLine], codes: &[VatCode]) {
+    let used: Vec<&VatCode> = codes
+        .iter()
+        .filter(|code| lines.iter().any(|line| line.vat.as_deref() == Some(code.id.as_str())))
+        .collect();
+    for line in lines.iter_mut().filter(|line| line.vat.is_none()) {
+        let mut matching = used.iter().filter(|code| {
+            [&code.to_pay, &code.to_claim]
+                .into_iter()
+                .any(|account| account.as_deref() == Some(line.account.as_str()))
+        });
+        if let (Some(code), None) = (matching.next(), matching.next()) {
+            line.vat = Some(code.id.clone());
+        }
+    }
 }
 
 /// Reads a `TypeAmount2decimals` as exact cents.
