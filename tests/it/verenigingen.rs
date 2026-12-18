@@ -650,11 +650,23 @@ async fn every_table_is_a_framework_table_or_forces_row_level_security(_app: App
             "job_batch_jobs",
             "job_batches",
             "jobs",
+            // The reports' view of the posted lines and the XAF history, which reads through the
+            // policies of journal_lines and xaf_lines.
+            "ledger_lines",
             "migrations",
             "refreshed_database",
             "sessions",
         ]
     );
+    let invoker = db::query!(
+        "SELECT c.relname::text FROM pg_class c
+         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'v'
+           AND 'security_invoker=true' = ANY (c.reloptions)
+         ORDER BY 1"
+    )
+    .select_as::<String>()
+    .await?;
+    assert!(invoker.iter().any(|view| view == "ledger_lines"), "{invoker:?}");
 
     Ok(())
 }

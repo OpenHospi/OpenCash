@@ -51,8 +51,11 @@ stop() {
     kill "$bao_pid" 2>/dev/null
     wait "$bao_pid" 2>/dev/null
   fi
+  # The data goes with the folder, so an immediate shutdown skips the shutdown checkpoint, which
+  # takes minutes on a loaded machine; a server that still runs is killed before its folder goes.
   if [[ -f $run/pgdata/postmaster.pid ]]; then
-    pg_ctl -D "$run/pgdata" -m fast -t 300 stop >/dev/null
+    pg_ctl -D "$run/pgdata" -m immediate -t 60 stop >/dev/null ||
+      kill -KILL "$(head -n 1 "$run/pgdata/postmaster.pid")" 2>/dev/null
   fi
   rm -rf "$run"
   exit "$status"

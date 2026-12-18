@@ -31,7 +31,7 @@ fn the_test_file_of_the_odb_package_validates_and_reads() {
 #[test]
 fn refuses_an_element_out_of_the_order_of_the_sequence() {
     let xml = edit(
-        ODB_TEST,
+        &ODB_TEST,
         "<accDesc>KAS</accDesc>\n\t\t\t\t<accTp>B</accTp>",
         "<accTp>B</accTp>\n\t\t\t\t<accDesc>KAS</accDesc>",
     );
@@ -45,7 +45,7 @@ fn refuses_an_element_out_of_the_order_of_the_sequence() {
 
 #[test]
 fn refuses_a_missing_required_element() {
-    let xml = edit(ODB_TEST, "<companyName>Company</companyName>", "");
+    let xml = edit(&ODB_TEST, "<companyName>Company</companyName>", "");
 
     refused_at(
         &xml,
@@ -57,7 +57,7 @@ fn refuses_a_missing_required_element() {
 #[test]
 fn refuses_an_element_the_xsd_does_not_declare() {
     let xml = edit(
-        ODB_TEST,
+        &ODB_TEST,
         "<RGScode>0001</RGScode>",
         "<RGScode>0001</RGScode><rgsLevel>5</rgsLevel>",
     );
@@ -71,7 +71,7 @@ fn refuses_an_element_the_xsd_does_not_declare() {
 
 #[test]
 fn refuses_a_value_outside_an_enumeration() {
-    let xml = edit(ODB_TEST, "<accTp>B</accTp>", "<accTp>X</accTp>");
+    let xml = edit(&ODB_TEST, "<accTp>B</accTp>", "<accTp>X</accTp>");
 
     refused_at(&xml, ErrorKind::InvalidValue("accTp".into()), "ledgerAccount[1]/accTp");
 }
@@ -80,7 +80,7 @@ fn refuses_a_value_outside_an_enumeration() {
 fn refuses_a_fiscal_year_outside_its_pattern() {
     for year in ["24", "2024-25", "2024/2025", "20245"] {
         let xml = edit(
-            ODB_TEST,
+            &ODB_TEST,
             "<fiscalYear>2024</fiscalYear>",
             &format!("<fiscalYear>{year}</fiscalYear>"),
         );
@@ -92,7 +92,7 @@ fn refuses_a_fiscal_year_outside_its_pattern() {
 #[test]
 fn refuses_a_string_over_its_maximum_length() {
     let long = "x".repeat(36);
-    let xml = edit(ODB_TEST, "<accID>1000</accID>", &format!("<accID>{long}</accID>"));
+    let xml = edit(&ODB_TEST, "<accID>1000</accID>", &format!("<accID>{long}</accID>"));
 
     refused_at(
         &xml,
@@ -104,7 +104,7 @@ fn refuses_a_string_over_its_maximum_length() {
 #[test]
 fn counts_the_length_of_a_string_in_characters() {
     let long = "é".repeat(35);
-    let xml = edit(ODB_TEST, "<accID>1000</accID>", &format!("<accID>{long}</accID>"));
+    let xml = edit(&ODB_TEST, "<accID>1000</accID>", &format!("<accID>{long}</accID>"));
     let xml = edit(&xml, "<accID>1000</accID>", &format!("<accID>{long}</accID>"));
     let xml = edit(&xml, "<accID>1000</accID>", &format!("<accID>{long}</accID>"));
 
@@ -114,7 +114,7 @@ fn counts_the_length_of_a_string_in_characters() {
 #[test]
 fn refuses_an_amount_with_more_than_two_decimals() {
     let xml = edit(
-        ODB_TEST,
+        &ODB_TEST,
         "<totalDebit>11111.11</totalDebit>",
         "<totalDebit>11111.111</totalDebit>",
     );
@@ -131,7 +131,7 @@ fn takes_trailing_zeros_and_surrounding_spaces_in_an_amount() {
     // NOTE: XML Schema Part 2 (Second Edition) 3.2.3 and 4.3.12: fractionDigits counts the value,
     // so 11111.110 has two, and a decimal collapses its whitespace.
     let xml = edit(
-        ODB_TEST,
+        &ODB_TEST,
         "<totalDebit>11111.11</totalDebit>",
         "<totalDebit> 11111.110 </totalDebit>",
     );
@@ -142,7 +142,7 @@ fn takes_trailing_zeros_and_surrounding_spaces_in_an_amount() {
 #[test]
 fn refuses_an_amount_that_is_no_decimal() {
     for amount in ["11.111,11", "1e3", "+ 12", "", "."] {
-        let xml = edit(ODB_TEST, "<amnt>11111.11</amnt>", &format!("<amnt>{amount}</amnt>"));
+        let xml = edit(&ODB_TEST, "<amnt>11111.11</amnt>", &format!("<amnt>{amount}</amnt>"));
 
         refused_at(
             &xml,
@@ -155,7 +155,7 @@ fn refuses_an_amount_that_is_no_decimal() {
 #[test]
 fn refuses_a_period_number_over_three_digits() {
     let xml = edit(
-        ODB_TEST,
+        &ODB_TEST,
         "<periodNumber>1</periodNumber>",
         "<periodNumber>1000</periodNumber>",
     );
@@ -169,7 +169,7 @@ fn refuses_a_period_number_over_three_digits() {
 
 #[test]
 fn refuses_a_negative_lines_count() {
-    let xml = edit(ODB_TEST, "<linesCount>2</linesCount>", "<linesCount>-2</linesCount>");
+    let xml = edit(&ODB_TEST, "<linesCount>2</linesCount>", "<linesCount>-2</linesCount>");
 
     refused_at(
         &xml,
@@ -189,7 +189,7 @@ fn refuses_a_day_its_month_does_not_have() {
         "2024-01-01T00:00:00",
     ] {
         let xml = edit(
-            ODB_TEST,
+            &ODB_TEST,
             "<startDate>2024-01-01</startDate>",
             &format!("<startDate>{date}</startDate>"),
         );
@@ -201,7 +201,7 @@ fn refuses_a_day_its_month_does_not_have() {
 #[test]
 fn takes_the_leap_day_of_a_leap_year() {
     let xml = edit(
-        ODB_TEST,
+        &ODB_TEST,
         "<dateCreated>2025-03-01</dateCreated>",
         "<dateCreated>2000-02-29</dateCreated>",
     );
@@ -211,7 +211,7 @@ fn takes_the_leap_day_of_a_leap_year() {
 
 #[test]
 fn refuses_an_attribute_the_xsd_does_not_declare() {
-    let xml = edit(ODB_TEST, "<accTp>B</accTp>", "<accTp kind=\"x\">B</accTp>");
+    let xml = edit(&ODB_TEST, "<accTp>B</accTp>", "<accTp kind=\"x\">B</accTp>");
 
     refused_at(
         &xml,
@@ -224,28 +224,28 @@ fn refuses_an_attribute_the_xsd_does_not_declare() {
 // attribute value must name a Char too.
 #[test]
 fn refuses_a_character_reference_xml_does_not_allow_in_an_attribute() {
-    let xml = edit(ODB_TEST, "<accTp>B</accTp>", "<accTp kind=\"&#1;\">B</accTp>");
+    let xml = edit(&ODB_TEST, "<accTp>B</accTp>", "<accTp kind=\"&#1;\">B</accTp>");
 
     assert_eq!(refusal(&xml).kind, ErrorKind::IllegalCharacter);
 }
 
 #[test]
 fn refuses_an_element_outside_the_namespace() {
-    let xml = edit(ODB_TEST, "<accTp>B</accTp>", "<accTp xmlns=\"urn:other\">B</accTp>");
+    let xml = edit(&ODB_TEST, "<accTp>B</accTp>", "<accTp xmlns=\"urn:other\">B</accTp>");
 
     refused_at(&xml, ErrorKind::Namespace, "ledgerAccount[1]/accTp");
 }
 
 #[test]
 fn refuses_text_between_the_elements_of_a_sequence() {
-    let xml = edit(ODB_TEST, "<accTp>B</accTp>", "<accTp>B</accTp>loose text");
+    let xml = edit(&ODB_TEST, "<accTp>B</accTp>", "<accTp>B</accTp>loose text");
 
     refused_at(&xml, ErrorKind::UnexpectedText, "generalLedger/ledgerAccount[1]");
 }
 
 #[test]
 fn refuses_an_element_inside_a_value() {
-    let xml = edit(ODB_TEST, "<accTp>B</accTp>", "<accTp><b>B</b></accTp>");
+    let xml = edit(&ODB_TEST, "<accTp>B</accTp>", "<accTp><b>B</b></accTp>");
 
     refused_at(&xml, ErrorKind::UnexpectedElement("b".into()), "accTp/b");
 }
@@ -260,7 +260,7 @@ fn refuses_a_file_of_another_version() {
 #[test]
 fn refuses_a_document_type_declaration() {
     let xml = edit(
-        ODB_TEST,
+        &ODB_TEST,
         "<auditfile ",
         "<!DOCTYPE auditfile [<!ENTITY x \"y\">]>\n<auditfile ",
     );
@@ -270,7 +270,7 @@ fn refuses_a_document_type_declaration() {
 
 #[test]
 fn refuses_an_undeclared_entity() {
-    let xml = edit(ODB_TEST, "<accDesc>KAS</accDesc>", "<accDesc>&kas;</accDesc>");
+    let xml = edit(&ODB_TEST, "<accDesc>KAS</accDesc>", "<accDesc>&kas;</accDesc>");
 
     assert_eq!(refusal(&xml).kind, ErrorKind::UndeclaredEntity);
 }
@@ -278,7 +278,7 @@ fn refuses_an_undeclared_entity() {
 #[test]
 fn reads_iso_8859_1_when_the_declaration_names_it() {
     // NOTE: XMLAuditfileFinancieelVersie_4.0_Toelichting section 3.3 allows UTF-8 and ISO-8859-1.
-    let xml = edit(ODB_TEST, "encoding=\"UTF-8\"", "encoding=\"ISO-8859-1\"");
+    let xml = edit(&ODB_TEST, "encoding=\"UTF-8\"", "encoding=\"ISO-8859-1\"");
     let mut bytes = Vec::new();
     for part in xml.split("<accDesc>KAS</accDesc>").enumerate() {
         if part.0 > 0 {
@@ -294,7 +294,7 @@ fn reads_iso_8859_1_when_the_declaration_names_it() {
 
 #[test]
 fn refuses_another_character_set() {
-    let xml = edit(ODB_TEST, "encoding=\"UTF-8\"", "encoding=\"UTF-16\"");
+    let xml = edit(&ODB_TEST, "encoding=\"UTF-8\"", "encoding=\"UTF-16\"");
 
     assert_eq!(refusal(&xml).kind, ErrorKind::Encoding);
 }

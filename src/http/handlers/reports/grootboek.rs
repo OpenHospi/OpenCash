@@ -16,8 +16,8 @@ use super::export::{Cell, Format, Table};
 use super::{ReportQuery, account_name};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
-use crate::models::report::{self, Nature, Selection};
-use crate::models::{Account, AccountId, AccountKind, JournalEntry, JournalEntryId, LedgerPolicy, User};
+use crate::models::report::{self, Descriptions, Nature, Selection};
+use crate::models::{Account, AccountId, AccountKind, LedgerPolicy, User};
 use crate::models::{Boekjaar, BoekjaarId, Boekjaren, Kostenplaats, KostenplaatsId};
 
 /// The order of the groups: the balans, then the staat van baten en lasten.
@@ -119,23 +119,15 @@ pub async fn show(
     selection.hide_corrected = query.verberg == Some(true);
     let begin = report::opening(boekjaar, id, &selection).await?;
     let lines = report::account_lines(boekjaar, id, &selection, begin).await?;
-    let entry_ids: Vec<JournalEntryId> = lines.iter().map(|line| line.journal_entry_id).collect();
-    let entries = JournalEntry::query()
-        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.is_in(&entry_ids))
-        .get()
-        .await?;
-    let mut descriptions = HashMap::with_capacity(entries.len());
-    for entry in &entries {
-        descriptions.insert(entry.id, entry.decrypt_description().await?);
-    }
+    let descriptions = Descriptions::of(vereniging, lines.iter().map(|line| &line.source)).await?;
     let rows = lines
         .iter()
         .map(|line| {
             Ok(json!({
-                "id": line.journal_entry_id,
-                "number": boekjaar.entry_number(line.number),
+                "id": line.source.entry(),
+                "number": line.source.label(Some(boekjaar)),
                 "date": line.booked_on,
-                "description": descriptions.get(&line.journal_entry_id).or_abort(500)?,
+                "description": descriptions.get(&line.source)?,
                 "kostenplaats": line.kostenplaats_id.and_then(|id| names.get(&id)),
                 "debit": line.amount.max(0),
                 "credit": (-line.amount).max(0),
@@ -174,9 +166,9 @@ pub async fn show(
         table.rows.push(first);
         for line in &lines {
             table.rows.push(vec![
-                Cell::Text(descriptions.get(&line.journal_entry_id).or_abort(500)?.clone()),
+                Cell::Text(descriptions.get(&line.source)?.to_owned()),
                 Cell::Text(line.booked_on.to_string()),
-                Cell::Text(boekjaar.entry_number(line.number)),
+                Cell::Text(line.source.label(Some(boekjaar))),
                 line.kostenplaats_id
                     .and_then(|id| names.get(&id))
                     .map_or(Cell::Empty, |name| Cell::Text(name.clone())),
