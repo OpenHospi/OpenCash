@@ -6,9 +6,10 @@
 
 use app::http::handlers::language::Locale;
 use app::models::{
-    Boekjaar, DeclaratieMail, DeclaratieNotice, DeletionConfirmedMail, HardwareKeyMail, HardwareKeyNotice, Invitation,
-    InvitationMail, PasskeyChange, PasskeyChangedMail, PasskeyNotice, Person, RecoveryCodeMail, ReopenedMail,
-    ReopenedNotice, SendInvitation, SignupCodeMail, UnknownDeviceMail, UnknownDeviceNotice, Vereniging,
+    Boekjaar, DeclaratieMail, DeclaratieNotice, DeletionConfirmedMail, FailedSecondFactorMail,
+    FailedSecondFactorNotice, HardwareKeyMail, HardwareKeyNotice, Invitation, InvitationMail, PasskeyChange,
+    PasskeyChangedMail, PasskeyNotice, Person, RecoveryCodeMail, ReopenedMail, ReopenedNotice, SendInvitation,
+    SignupCodeMail, UnknownDeviceMail, UnknownDeviceNotice, Vereniging,
 };
 use laravel::mail::{self, Address, Email};
 use laravel::queue;
@@ -136,6 +137,14 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
     .await
     .assert_succeeded();
 
+    app.job(FailedSecondFactorNotice {
+        vereniging: a,
+        user: lid.id,
+        at: Timestamp::now(),
+    })
+    .await
+    .assert_succeeded();
+
     macro_rules! check {
         ($($mail:ty => $count:expr),+ $(,)?) => {$(
             let sent = mail.sent::<$mail>();
@@ -152,6 +161,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         PasskeyChangedMail => 10,
         HardwareKeyMail => 2,
         UnknownDeviceMail => 1,
+        FailedSecondFactorMail => 1,
     );
 
     let deleted = a

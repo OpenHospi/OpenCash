@@ -57,6 +57,7 @@ mod rgs_mutatie;
 mod rgs_named;
 mod rgs_versions;
 mod roles;
+mod second_factor;
 mod seeders;
 mod sentry;
 mod sign_in;

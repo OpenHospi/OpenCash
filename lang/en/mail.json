@@ -101,5 +101,12 @@
         "bewaarplicht": "The vereniging keeps its records itself, with the export the board downloaded.",
         "why": "You get this e-mail because you were on the board of your association when the end date was set, or because the association signed up with this address."
     },
-    "open": "Open in OpenCash"
+    "open": "Open in OpenCash",
+    "second_factor_failed": {
+        "subject": "A failed sign-in to OpenCash",
+        "title": "Your passkey was refused",
+        "body": "At :time (Dutch time), someone signed in to your account through your association, and the passkey asked next was refused.",
+        "unexpected": "Wasn't you? Change your password at your association right away, remove any passkey you don't recognise under My account, and contact the board.",
+        "why": "You get this e-mail because a sign-in to your account failed at the passkey."
+    }
 }

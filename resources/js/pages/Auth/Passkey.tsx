@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 
 import { AuthFrame } from '@/components/auth-frame';
 import { PasskeyCard } from '@/components/passkey-card';
@@ -10,7 +10,8 @@ import { forgetUnknownPasskey, getPasskey, type RequestOptions } from '@/passkey
 
 /**
  * Asks for a passkey: of one vereniging behind its own link, of any after the e-mail page, or of the
- * invited account to accept an invitation, which posts to the invitation link as `action`.
+ * invited account to accept an invitation, which posts to the invitation link as `action`, or of a
+ * role holder as the second factor after a sign-in through the issuer.
  */
 export default function Passkey({
     vereniging,
@@ -24,6 +25,7 @@ export default function Passkey({
     action?: string;
 }) {
     const t = useMessages();
+    const refused = usePage().flash.secondFactor === 'refused';
 
     return (
         <AuthFrame title={t.passkey.title}>
@@ -36,6 +38,7 @@ export default function Passkey({
                 ceremony={(signal) => getPasskey(options, { signal })}
                 onError={(errors, answer) => forgetUnknownPasskey(errors, options, answer)}
                 automatic
+                refused={refused}
             />
             <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
                 <Link href="/sign-in" className="underline underline-offset-4">

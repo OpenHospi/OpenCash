@@ -101,5 +101,12 @@
         "bewaarplicht": "De vereniging bewaart haar administratie zelf, met de export die het bestuur downloadde.",
         "why": "Je krijgt deze e-mail omdat je bestuurslid was van je vereniging toen de einddatum werd vastgelegd, of omdat de vereniging zich met dit adres aanmeldde."
     },
-    "open": "Openen in OpenCash"
+    "open": "Openen in OpenCash",
+    "second_factor_failed": {
+        "subject": "Mislukte inlog in OpenCash",
+        "title": "Je passkey is geweigerd",
+        "body": "Om :time (Nederlandse tijd) logde iemand via je vereniging in op je account, en de passkey die daarna werd gevraagd, is geweigerd.",
+        "unexpected": "Was jij dit niet? Wijzig meteen je wachtwoord bij je vereniging, verwijder onder Mijn account elke passkey die je niet herkent en neem contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat een inlog op je account mislukte bij de passkey."
+    }
 }
