@@ -15,7 +15,7 @@ use super::value::{
     external_code, numeric, opt_text, text,
 };
 use crate::error::{ErrorKind, ReadError};
-use crate::line_key::LineContent;
+use crate::line_key::{FIRST_LINE_KEY_VERSION, LINE_KEY_VERSION, LineContent};
 use crate::xml::{El, Field, many, one, opt};
 use crate::{
     AccountNumber, BankAmount, BankTransaction, BankTransactionCode, Batch, Camt053Version, CreditDebit,
@@ -236,6 +236,8 @@ pub(super) enum Base {
     AccountServicer(String),
     Entry(String),
     Derived([u8; 32]),
+    /// The derived digest of the first key version, counted apart.
+    FirstDerived([u8; 32]),
 }
 
 /// The lines of one account seen so far in the file, per booking date and
@@ -317,11 +319,12 @@ pub(super) fn entry(
     // volgnummer t.b.v. sortering" that may start again in every file, so it never keys a line
     // there (owner, #21).
     let stable_entry_reference = entry_reference.as_ref().filter(|_| !at_de_volksbank(account));
+    let mut first_version_key = None;
     let base = match (&account_servicer_reference, stable_entry_reference) {
         (Some(reference), _) => Base::AccountServicer(reference.clone()),
         (None, Some(reference)) => Base::Entry(reference.clone()),
-        (None, None) => Base::Derived(
-            LineContent {
+        (None, None) => {
+            let content = LineContent {
                 account,
                 booking_date,
                 value_date,
@@ -330,9 +333,16 @@ pub(super) fn entry(
                 code: &code,
                 payments: &payments,
                 additional_info: additional_info.as_deref(),
-            }
-            .digest(),
-        ),
+            };
+            let first = content.digest(FIRST_LINE_KEY_VERSION);
+            let count = seen.entry((booking_date, Base::FirstDerived(first))).or_insert(0);
+            *count = count.saturating_add(1);
+            first_version_key = Some(LineKey::Derived {
+                digest: first,
+                ordinal: *count,
+            });
+            Base::Derived(content.digest(LINE_KEY_VERSION))
+        }
     };
     let count = seen.entry((booking_date, base.clone())).or_insert(0);
     *count = count.saturating_add(1);
@@ -340,10 +350,11 @@ pub(super) fn entry(
     let key = match base {
         Base::AccountServicer(reference) => LineKey::AccountServicer { reference, ordinal },
         Base::Entry(reference) => LineKey::Entry { reference, ordinal },
-        Base::Derived(digest) => LineKey::Derived { digest, ordinal },
+        Base::Derived(digest) | Base::FirstDerived(digest) => LineKey::Derived { digest, ordinal },
     };
     Ok(BankTransaction {
         key,
+        first_version_key,
         amount,
         reversal,
         booking_date,

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use app::encryption;
 use app::encryption::rotation::ReplaceDataKey;
 use app::models::{
     Account, AccountId, AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Boekjaar, BoekjaarState, BtwPlicht,
@@ -242,8 +243,9 @@ async fn a_statement_imported_twice_or_overlapping_stores_each_line_once(app: Ap
         .scope(async || {
             let line = BankLine::query().first_or_fail().await?;
             db::query!(
-                "INSERT INTO bank_lines (bank_account_id, bank_statement_id, line_key, booked_on, cents, details)
-                 VALUES ({line.bank_account_id}, {line.bank_statement_id}, {line.line_key}, {line.booked_on}, 1,
+                "INSERT INTO bank_lines (bank_account_id, bank_statement_id, line_key, line_key_version, booked_on,
+                                         cents, details)
+                 VALUES ({line.bank_account_id}, {line.bank_statement_id}, {line.line_key}, 2, {line.booked_on}, 1,
                          {line.details})"
             )
             .insert()
@@ -504,6 +506,62 @@ async fn a_triodos_file_uploaded_twice_adds_each_line_once(app: Application) -> 
     assert_eq!(
         stored.iter().map(|line| line.cents).collect::<Vec<_>>(),
         [159_500, -90_200, -5_856]
+    );
+
+    Ok(())
+}
+
+// NOTE: #564: a line stored under key version 1, which left AddtlTxInf out, is matched on that key
+// when its file comes again, so it is not added a second time.
+#[laravel::test]
+async fn a_line_stored_under_the_first_key_version_is_not_added_again(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let triodos = include_str!("../../crates/opencash-bank/tests/fixtures/profiles/triodos/daily.xml");
+    let (a, pen) = vereniging(&app, "A").await?;
+    let bank = number(a, "1100").await?;
+    app.post("/settings/bankrekeningen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({ "account": bank, "iban": "NL29TRIO0000000001", "own": true }))
+        .await
+        .assert_redirect();
+    // The second booking day alone, so its statement holds the planted line of the first day.
+    let first_day = triodos.find("<Stmt>").expect("a statement")..triodos.find("</Stmt>").expect("its end") + 7;
+    let mut second_day = triodos.to_owned();
+    second_day.replace_range(first_day, "");
+    upload(&app, a, &pen, second_day.into_bytes()).await.assert_redirect();
+    let sponsor = &opencash_bank::read_camt053(triodos.as_bytes())
+        .expect("the fixture reads")
+        .statements[0]
+        .transactions[0];
+    let first_version_key = sponsor.first_version_key.as_ref().expect("a derived key").to_stored();
+    assert_ne!(first_version_key, sponsor.key.to_stored());
+    a.scope(async || {
+        let index = encryption::blind_index(a, "bank_lines.line_key", first_version_key.as_bytes()).await?;
+        let day = BankLine::query().first_or_fail().await?;
+        db::query!(
+            "INSERT INTO bank_lines (bank_account_id, bank_statement_id, line_key, line_key_version, booked_on, cents,
+                                     details)
+             VALUES ({day.bank_account_id}, {day.bank_statement_id}, {index}, 1, '2026-10-01', 159500, {day.details})"
+        )
+        .insert()
+        .await?;
+        Ok(())
+    })
+    .await?;
+
+    upload(&app, a, &pen, triodos.as_bytes().to_vec())
+        .await
+        .assert_redirect();
+
+    let stored = lines(a).await?;
+    assert_eq!(
+        stored
+            .iter()
+            .map(|line| (line.cents, line.line_key_version))
+            .collect::<Vec<_>>(),
+        [(-90_200, 2), (-5_856, 2), (159_500, 1)],
+        "the planted line stays the only sponsoring line"
     );
 
     Ok(())
