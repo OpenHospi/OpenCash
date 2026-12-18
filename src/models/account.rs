@@ -83,6 +83,8 @@ pub struct Bookable {
     /// A kas or bank account, which Geld in and Geld uit book against.
     pub money: bool,
     pub kostenplaats_id: Option<KostenplaatsId>,
+    /// Its omzet is exempt from btw (Wet OB 1968 art. 11), for the pro rata.
+    pub vrijgesteld: bool,
 }
 
 #[derive(db::FromRow)]
@@ -97,6 +99,7 @@ struct BookableRow {
     debit_credit: Option<String>,
     rubriek_debit_credit: Option<String>,
     money: bool,
+    vrijgesteld: bool,
 }
 
 /// A grootboekrekening: the number the penningmeester types, and the RGS code the reports use.
@@ -118,6 +121,9 @@ pub struct Account {
     pub enabled: bool,
     /// The kostenplaats whose own kas or bank account this is.
     pub kostenplaats_id: Option<KostenplaatsId>,
+    /// Its omzet is exempt from btw (Wet OB 1968 art. 11), which the pro rata counts.
+    #[default]
+    pub vrijgesteld: bool,
 }
 
 /// An account the penningmeester adds under an RGS code.
@@ -145,6 +151,7 @@ pub struct AccountChange {
     pub rgs_code: Sometimes<String>,
     pub enabled: Sometimes<bool>,
     pub kostenplaats_id: Sometimes<Option<KostenplaatsId>>,
+    pub vrijgesteld: Sometimes<bool>,
 }
 
 /// A row of `docs/research/default-chart-of-accounts.csv`.
@@ -526,7 +533,7 @@ async fn listed(vereniging: VerenigingId, on: Date, disabled: bool) -> laravel::
     let rows = db::query!(
         "SELECT a.id, a.enabled, a.number, a.name, a.name_en, a.kostenplaats_id, a.rgs_code, r.debit_credit,
                 rubriek.debit_credit AS rubriek_debit_credit,
-                a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money
+                a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money, a.vrijgesteld
            FROM accounts a
            JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
            JOIN rgs_codes rubriek ON rubriek.version = a.rgs_version AND rubriek.code = left(a.rgs_code, 4)
@@ -553,6 +560,7 @@ async fn listed(vereniging: VerenigingId, on: Date, disabled: bool) -> laravel::
             name_en,
             money: row.money,
             kostenplaats_id: row.kostenplaats_id,
+            vrijgesteld: row.vrijgesteld,
         });
     }
 

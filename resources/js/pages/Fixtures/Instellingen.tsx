@@ -6,7 +6,6 @@ import {
     CopyIcon,
     DownloadIcon,
     FileTextIcon,
-    InfoIcon,
     KeyRoundIcon,
     LockIcon,
     PlusIcon,
@@ -50,7 +49,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch as UiSwitch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Hint } from '@/components/hint';
 import { useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
@@ -201,18 +200,6 @@ function Vereniging({ name, kvk, link, notices }: VerenigingData) {
                 <SaveButton />
             </FieldGroup>
         </form>
-    );
-}
-
-/** An info icon whose explanation shows in a tooltip, for the one line a control may need. */
-function Hint({ text }: { text: string }) {
-    return (
-        <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={text} />}>
-                <InfoIcon />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{text}</TooltipContent>
-        </Tooltip>
     );
 }
 

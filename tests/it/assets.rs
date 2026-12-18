@@ -21,7 +21,7 @@ use super::database::check_now;
 use super::journal::{SOURCE, account, line};
 use super::verenigingen::{give_role, member, vereniging};
 
-fn session(vereniging: VerenigingId) -> Value {
+pub(crate) fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
     json!({ "signed_in": SignedIn { vereniging, at: now, seen: now } })
 }
