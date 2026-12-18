@@ -1617,6 +1617,9 @@ const nl = {
         payout: 'Declaraties uitbetalen met een SEPA-betaalbestand',
     },
     inloggen: {
+        prefillIban: 'IBAN uit Congressus invullen',
+        prefillIbanHint:
+            'Vraagt Congressus bij het inloggen om de scope bank, zodat het IBAN van een lid in het declaratieformulier staat. Sta de scope bank eerst toe in je Congressus-app.',
         issuer: 'Congressus-issuer',
         domains: 'Domeinen',
         verified: 'Geverifieerd',
