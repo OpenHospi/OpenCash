@@ -12,12 +12,13 @@ use crate::http::handlers::{
     accounts, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, boekjaar_adoptions,
     boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_statuses, budget_warning,
     buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
-    declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files,
-    document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
-    issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language,
-    leave_confirmations, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals,
-    penningmeesters, recovery_codes, reports, rgs_moves, roles, sessions, sign_in, sign_in_domains, sign_in_settings,
-    site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    declaratie_payouts, declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details,
+    document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home,
+    invitations, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language,
+    leave_confirmations, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, payment_file_releases,
+    payment_files, penningmeester_proposals, penningmeesters, recovery_codes, reports, rgs_moves, roles, sessions,
+    sign_in, sign_in_domains, sign_in_settings, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
+    user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -107,10 +108,14 @@ pub fn routes(route: &mut Router) {
             .middleware(LimitUploads::megabytes(11));
         route.get("/declaraties/beoordelen", declaratie_queue::index);
         route.get("/declaraties/alle", declaratie_overview::index);
+        route.get("/declaraties/uitbetalen", payment_files::index);
+        route.post("/declaraties/betaalbestanden", payment_files::store);
+        route.get("/declaraties/betaalbestanden/{file}", payment_files::show);
         route.get("/declaraties/{declaratie}", declaraties::show);
         route.get("/declaraties/{declaratie}/bon/{page}", declaratie_receipts::show);
         route.post("/declaraties/{declaratie}/goedkeuring", declaratie_approvals::store);
         route.post("/declaraties/{declaratie}/afwijzing", declaratie_rejections::store);
+        route.post("/declaraties/{declaratie}/vrijgave", payment_file_releases::store);
         route.get("/te-verwerken", te_verwerken::index);
         route.post("/te-verwerken", bank_statements::store);
         route.post("/te-verwerken/{line}/boeking", bank_line_bookings::store);
@@ -181,6 +186,7 @@ pub fn routes(route: &mut Router) {
         route.patch("/accounts/{account}", accounts::update);
         route.get("/settings/bankrekeningen", bank_accounts::index);
         route.post("/settings/bankrekeningen", bank_accounts::store);
+        route.put("/settings/bankrekeningen/uitbetalen", declaratie_payouts::update);
         route.put("/settings/bankrekeningen/{bank}", bank_accounts::update);
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);

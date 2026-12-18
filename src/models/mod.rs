@@ -22,6 +22,7 @@ mod known_device;
 mod kostenplaats;
 mod leaving;
 mod passkey;
+mod payment_file;
 pub mod report;
 pub mod rgs;
 mod role;
@@ -66,6 +67,9 @@ pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
     RecoveryCodeMail, ResetError, backed_up, device_bound,
+};
+pub use payment_file::{
+    DeclaratiePayout, PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder,
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};

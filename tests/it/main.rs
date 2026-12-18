@@ -42,6 +42,7 @@ mod mailables;
 mod overview;
 mod passkey_resets;
 mod passkeys;
+mod payment_files;
 mod recovery;
 mod reports;
 mod rgs_mutatie;

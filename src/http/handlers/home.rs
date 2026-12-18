@@ -12,8 +12,8 @@ use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
-    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
-    RoleKind, RolePolicy, User, Vereniging, today,
+    Declaratie, DeclaratiePayout, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId,
+    Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -293,10 +293,17 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });
     if user.can(DeclaratiePolicy::view_any, ()).await? {
         let count = Declaratie::count_waiting(user.vereniging_id).await?;
-        declaraties["children"] = json!([
-            { "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count },
-            { "href": "/declaraties/alle", "page": "alleDeclaraties" },
-        ]);
+        let mut children = vec![
+            json!({ "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count }),
+            json!({ "href": "/declaraties/alle", "page": "alleDeclaraties" }),
+        ];
+        // Uitbetalen is the penningmeester's, while the vereniging pays by a SEPA file.
+        if user.can(LedgerPolicy::configure, ()).await?
+            && Vereniging::find_or_fail(user.vereniging_id).await?.declaratie_payout == DeclaratiePayout::Sepa
+        {
+            children.push(json!({ "href": "/declaraties/uitbetalen", "page": "uitbetalen" }));
+        }
+        declaraties["children"] = json!(children);
     }
     items.push(declaraties);
     if user.can(LedgerPolicy::view, ()).await? {

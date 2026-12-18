@@ -117,6 +117,10 @@ pub enum AuditAction {
     /// A rejected declaratie lost its receipt and IBAN at the end of their retention; the subject
     /// is the declaratie.
     DeclaratieCleared,
+    DeclaratiePayoutSet,
+    PaymentFileMade,
+    PaymentFileDownloaded,
+    PaymentFileReleased,
     /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
     BoekjaarExported,
     /// A bestuurslid proposed the last day before the vereniging leaves OpenCash; the subject is the
