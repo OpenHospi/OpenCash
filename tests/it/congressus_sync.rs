@@ -396,3 +396,25 @@ async fn the_daily_run_queues_only_approved_verenigingen_with_a_key(app: Applica
 
     Ok(())
 }
+
+// NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"): a dormant vereniging has its koppelingen off.
+#[laravel::test]
+async fn a_dormant_vereniging_reads_nothing_from_congressus(app: Application) -> laravel::Result<()> {
+    let http = congressus(page(vec![invoice(501, json!({}))], None));
+    let (a, pen) = vereniging(&app, "A").await?;
+    with_key(&app, a, &pen).await;
+    a.scope(async || {
+        let mut row = Vereniging::find_or_fail(a).await?;
+        let role_signed_in_on = app::models::today()?.checked_sub(25.months())?;
+        update!(row { role_signed_in_on }).await.map(drop)
+    })
+    .await?;
+
+    assert_eq!(CongressusSync::run(a).await?, Ran::Done);
+
+    http.assert_not_sent(|request: &Request| request.url().starts_with(INVOICES));
+    assert!(kept(a).await?.is_empty());
+    assert_eq!(key(a).await?.sync_outcome, None);
+
+    Ok(())
+}

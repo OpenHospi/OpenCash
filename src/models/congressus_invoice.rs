@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::congressus::invoices::{InvoiceStatus, Refused, SaleInvoice};
 use crate::congressus::{Congressus, CongressusError};
 use crate::encryption;
-use crate::models::{Boekjaar, BoekjaarState, CongressusKey, VerenigingId};
+use crate::models::{Boekjaar, BoekjaarState, CongressusKey, Vereniging, VerenigingId};
 
 /// A Congressus sale invoice, kept once per vereniging on its Congressus id.
 #[model(table = "congressus_invoices")]
@@ -199,6 +199,11 @@ impl CongressusSync {
                 let Some(key) = CongressusKey::of(vereniging).await? else {
                     return Ok(None);
                 };
+                // NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"): a dormant vereniging has its
+                // koppelingen off, so OpenCash reads nothing from Congressus for it.
+                if Vereniging::find_or_fail(vereniging).await?.is_dormant()? {
+                    return Ok(None);
+                }
                 Ok(Some((key.api().await?, open_period(vereniging).await?)))
             })
             .await?
