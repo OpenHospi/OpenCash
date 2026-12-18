@@ -346,7 +346,7 @@ impl Vereniging {
 /// statement per table deletes the vereniging whole. The test
 /// `the_deletion_knows_every_table_of_a_vereniging` fails for a table with a `vereniging_id` that
 /// is not here.
-pub const TENANT_TABLES: [&str; 50] = [
+pub const TENANT_TABLES: &[&str] = &[
     "recurring_bookings",
     "mollie_connections",
     "signups",
@@ -442,7 +442,7 @@ impl Vereniging {
         db::query!("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE vereniging_id = {vereniging})")
             .statement()
             .await?;
-        for table in TENANT_TABLES {
+        for &table in TENANT_TABLES {
             db::table(table)
                 .filter(col("vereniging_id").eq(vereniging))
                 .delete()
