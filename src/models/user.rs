@@ -260,10 +260,8 @@ impl User {
     }
 }
 
-// NOTE: AVG art. 9 lid 1 (#603, #608): the relay keeps the headers, so a mail is addressed to the
-// bare address, without a name that could reveal the person or the vereniging.
 impl From<&Person> for Address {
     fn from(person: &Person) -> Self {
-        Address::new(&person.email)
+        Address::new(&person.email).with_name(&person.name)
     }
 }

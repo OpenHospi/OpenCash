@@ -7,6 +7,7 @@ pub mod balans;
 pub mod btw;
 pub mod export;
 pub mod grootboek;
+pub mod herziening;
 pub mod kostenplaatsen;
 pub mod saldibalans;
 pub mod staat_van_baten_en_lasten;

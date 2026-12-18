@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, Link } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, FileDownIcon, FileTextIcon, ScaleIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, FileDownIcon, FileTextIcon, PackagePlusIcon, ScaleIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { type AccountKind, AccountLink, KindBadge } from '@/components/account-link';
 import { AddDocument } from '@/components/add-document';
 import { AmountInput } from '@/components/AmountInput';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
+import { MakeAssetDialog } from '@/components/make-asset-dialog';
+import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { type Xaf, XafMapping, XafUpload } from '@/components/xaf-import';
 import { Button } from '@/components/ui/button';
@@ -49,6 +51,10 @@ interface Props {
     /** The documents of the opening entry. */
     documents: DocumentFile[];
     saldi: Saldo[];
+    /** The debit lines on an asset account, with the number of assets made of each. */
+    assetLines: { line: number; account: string; date: string; cost: number; assets: number }[];
+    kostenplaatsen: Numbered[];
+    assetLife: number | null;
     /** The XAF of the boekjaar before: its mapping while it waits, or the year it came from once posted. */
     xaf: Xaf | null;
 }
@@ -69,7 +75,18 @@ function totals(saldi: Saldo[], cents: (saldo: Saldo) => number) {
 }
 
 /** Takes one start saldo per balans account of the first boekjaar, posted as one opening entry. */
-export default function Show({ boekjaar, entry, canEnter, canAddDocument, documents, saldi, xaf }: Props) {
+export default function Show({
+    boekjaar,
+    entry,
+    canEnter,
+    canAddDocument,
+    documents,
+    saldi,
+    assetLines,
+    kostenplaatsen,
+    assetLife,
+    xaf,
+}: Props) {
     const t = useMessages();
     const b = t.beginbalans;
     const { money, date } = useFormat();
@@ -220,6 +237,52 @@ export default function Show({ boekjaar, entry, canEnter, canAddDocument, docume
                         );
                     }}
                 </Form>
+            )}
+            {assetLines.length > 0 && (
+                <Card className="max-w-4xl">
+                    <CardHeader>
+                        <CardTitle>
+                            <h2>{t.navigation.vasteActiva}</h2>
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <ul className="grid gap-3">
+                            {assetLines.map((line) => (
+                                <li key={line.line} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                    <span>{line.account}</span>
+                                    <span className="tabular-nums">{money(line.cost)}</span>
+                                    <Button
+                                        variant="link"
+                                        size="sm"
+                                        className="h-auto px-0"
+                                        nativeButton={false}
+                                        render={<Link href="/vaste-activa" />}
+                                    >
+                                        {t.vasteActiva.count(line.assets)}
+                                    </Button>
+                                    {canAddDocument && (
+                                        <MakeAssetDialog
+                                            opening
+                                            line={line}
+                                            kostenplaatsen={kostenplaatsen}
+                                            life={assetLife}
+                                            trigger={
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    aria-label={t.vasteActiva.makeOf(line.account)}
+                                                >
+                                                    <PackagePlusIcon data-icon="inline-start" />
+                                                    {t.vasteActiva.make}
+                                                </Button>
+                                            }
+                                        />
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </CardContent>
+                </Card>
             )}
             {entry &&
                 xaf?.files.map((file) => (
