@@ -1,0 +1,1 @@
+- Adding a document to a posted entry when another entry took it in the meantime shows "Dit document is al gekoppeld." in the dialog instead of an error page.
