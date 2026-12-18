@@ -88,12 +88,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             .await?
             .into_iter()
             .collect();
-    let resets: HashMap<UserId, UserId> = PasskeyReset::query()
-        .filter(PasskeyReset::vereniging_id.eq(user.vereniging_id))
-        .filter(PasskeyReset::confirmed_at.is_null())
+    let resets: HashMap<UserId, UserId> = PasskeyReset::open(&user)
         .get()
         .await?
         .into_iter()
+        .filter(|reset| !reset.expired())
         .map(|reset| (reset.user_id, reset.proposed_by))
         .collect();
     let mut people = Vec::with_capacity(users.len());

@@ -134,6 +134,7 @@ jobs:
         run: |
           bash scripts/checks/conflict-markers.sh --self-test
           bash scripts/checks/conflict-markers.sh
+          bash .claude/hooks/conflict_markers_guard.sh --self-test
           bash scripts/checks/dco.sh --self-test
       - name: The environment-file guard
         if: ${{ !cancelled() }}

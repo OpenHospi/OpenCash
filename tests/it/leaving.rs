@@ -347,6 +347,7 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/kostenplaatsen/{kostenplaats}",
         "/sessions",
         "/sessions/others",
+        "/settings/users/{user}/passkey-reset",
         "/settings/users/{user}/role",
         "/sign-in",
         "/subkostenplaatsen/{subkostenplaats}",

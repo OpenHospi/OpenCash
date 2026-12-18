@@ -1,0 +1,1 @@
+- A proposal to reset the penningmeester's passkeys expires after 7 days without a second bestuurslid's confirmation, and the bestuurslid who proposed it can withdraw it until then; both are in the audit log.
