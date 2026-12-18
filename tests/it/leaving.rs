@@ -640,6 +640,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/aan-de-slag/overgeslagen",
         "/account/passkeys/{passkey}",
         "/admin/sign-in",
+        // Lifts a preservation order, a line in the admin chain.
+        "/admin/verenigingen/{admin_vereniging}/hold",
         "/admin/verenigingen/{admin_vereniging}/suspension",
         // A payment recorded in error in the register of payments to people, which books nothing.
         "/betalingen-aan-personen/{betaling}",
@@ -659,6 +661,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/settings/vertrek",
         "/sign-in",
         "/subkostenplaatsen/{subkostenplaats}",
+        // Only an asset nothing was booked for; its booking line stays.
+        "/vaste-activa/{asset}",
     ]
     .into_iter()
     .map(str::to_owned)

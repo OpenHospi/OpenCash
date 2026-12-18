@@ -48,6 +48,8 @@ interface Archived {
     counterparty: string | null;
     kostenplaats: string | null;
     entry: { id: number; number: string } | null;
+    /** Until when it is kept; `until` is null while an asset of its entry is on the balance sheet. */
+    kept: { until: string | null } | null;
 }
 
 interface Filters {
@@ -328,7 +330,16 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                                     </div>
                                                 )}
                                             </TableCell>
-                                            <TableCell className="tabular-nums">{date(document.date)}</TableCell>
+                                            <TableCell className="tabular-nums">
+                                                {date(document.date)}
+                                                {document.kept && (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {document.kept.until === null
+                                                            ? d.keptCurrent
+                                                            : d.keptUntil(date(document.kept.until))}
+                                                    </div>
+                                                )}
+                                            </TableCell>
                                             <TableCell className="hidden lg:table-cell">
                                                 {document.kostenplaats ?? ''}
                                             </TableCell>

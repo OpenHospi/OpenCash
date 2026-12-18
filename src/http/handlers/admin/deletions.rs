@@ -35,7 +35,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let admin = Admin::of(&session)?;
     // The database refuses it too (`admin_audit_records_deletion_started`).
-    laravel::abort_if(!vereniging.leaving, 409)?;
+    laravel::abort_if(!vereniging.leaving || vereniging.held, 409)?;
     AdminAuditRecord::record(&admin, AdminAction::DeletionStarted, Some(vereniging.id)).await?;
     inertia.flash("changed", true);
 

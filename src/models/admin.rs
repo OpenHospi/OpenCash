@@ -68,6 +68,11 @@ pub enum AdminAction {
     /// The bestuur started the deletion of a vereniging, after checking that no preservation order
     /// runs (`docs/ARCHITECTURE.md` 4.11 and 4.14).
     DeletionStarted,
+    /// The bestuur recorded that an order to preserve the vereniging's data runs; the retention
+    /// schedule deletes nothing of it until the hold is lifted (`docs/ARCHITECTURE.md` 4.14).
+    HoldStarted,
+    /// The bestuur recorded that the order to preserve the vereniging's data ended.
+    HoldLifted,
 }
 
 /// One link in the admin audit chain. The database numbers and hashes it on insert and refuses to
@@ -162,4 +167,6 @@ pub struct AdminVereniging {
     pub fast_lane: Option<bool>,
     pub kind: Option<VerenigingKind>,
     pub btw_plichtig: Option<bool>,
+    /// Whether an order to preserve its data runs, so its retention schedule deletes nothing.
+    pub held: bool,
 }

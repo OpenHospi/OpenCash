@@ -5,6 +5,7 @@
 mod aan_de_slag;
 mod account;
 mod admin;
+pub mod asset;
 mod audit_record;
 mod bank;
 pub mod beginbalans;
@@ -28,6 +29,7 @@ mod mollie_connection;
 mod passkey;
 mod payment_file;
 pub mod report;
+pub mod retention;
 pub mod rgs;
 mod role;
 mod second_factor;
@@ -41,6 +43,10 @@ pub mod xaf_switch;
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
+pub use asset::{
+    Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
+    HerzieningRow, NewAsset, Opening, Pending, ProposedLine, Reconciled, Registered,
+};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Duplicate,
