@@ -15,7 +15,7 @@
   rights (`docs/specs/congressus-api/PROVENANCE.md`), so they are cache
   only. An article has no version, so its pin is the hash of its text
   on the fetch date; the discovery document is pinned on its bytes.
-- Fetched: 2026-12-17 by `scripts/vendor/cached-pages.sh` into the
+- Fetched: 2026-12-18 by `scripts/vendor/cached-pages.sh` into the
   git-ignored `.vendor-cache/congressus-kennisbank/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache
@@ -30,7 +30,7 @@ collapsed), because the page carries a fresh nonce on every fetch and may
 date itself relative to the day of the fetch; the pin of a PDF or XML file
 is the sha256 of its bytes.
 
-- `1163422.html` pin `18ab1abda559744af45b8dcb276bf80f9bbd0644e2b38e87463d3cdf9304ba15` (99828 bytes as served)
+- `1163422.html` pin `18ab1abda559744af45b8dcb276bf80f9bbd0644e2b38e87463d3cdf9304ba15` (99852 bytes as served)
   <https://support.congressus.nl/nl/articles/1163422-authenticatie-in-twee-stappen-instellen>
 - `2579968.html` pin `2ebf84cde611f4082ab41b2d603460b8da33de89b3b8cb33493e5487a5609776` (98075 bytes as served)
   <https://support.congressus.nl/nl/articles/2579968-oauth2-app-toevoegen>
@@ -42,7 +42,7 @@ is the sha256 of its bytes.
   <https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api>
 - `4449174.html` pin `9bbd0c29e63aa6c7349188b8c96bdc875d9eb2f839d53342cd82c41b96940621` (99959 bytes as served)
   <https://support.congressus.nl/nl/articles/4449174-sepa-machtiging-toevoegen-en-of-iban-met-incasso-machtiging-wijzigen>
-- `9665410.html` pin `7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8` (114555 bytes as served)
+- `9665410.html` pin `7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8` (114537 bytes as served)
   <https://support.congressus.nl/nl/articles/9665410-betalingen-ontvangen-en-verwerken>
 - `18356268.html` pin `89d39ef841cb8fb87ac992243b0ed75c35f92ef6f64ae417bfee662e40ebe9d8` (96687 bytes as served)
   <https://support.congressus.nl/nl/articles/18356268-inloggen-met-congressus-via-openid-connect>
