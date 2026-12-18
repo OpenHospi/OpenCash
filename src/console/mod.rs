@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+mod clear_declaraties;
 mod create_vereniging;
 mod delete_vereniging;
 mod keys;

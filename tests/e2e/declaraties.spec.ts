@@ -109,6 +109,16 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaraties-beoordelen');
 
+    // A begroting of 30,00 lasten on Algemeen, which this declaratie of 34,95 passes.
+    await pen.goto('/settings/begroting');
+    await pen.getByRole('button', { name: 'Nieuwe versie' }).click();
+    await pen.getByRole('dialog').getByRole('button', { name: 'Opslaan' }).click();
+    await pen.getByLabel('Begrote lasten Algemeen').fill('30');
+    const saved = pen.waitForResponse((response) => response.url().includes('/settings/begroting'));
+    await pen.getByRole('button', { name: 'Opslaan' }).first().click();
+    await saved;
+    await pen.goto('/declaraties/beoordelen');
+
     await pen.getByRole('link', { name: 'Goedkeuren en boeken' }).click();
     await expect(pen.getByRole('heading', { level: 1, name: /^Declaratie \d+$/ })).toBeVisible();
     await expect(pen.getByText(iban(7).slice(0, 4)).first()).toBeVisible();
@@ -119,7 +129,11 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     const approve = pen.getByRole('dialog');
     await approve.getByRole('combobox', { name: /Categorie/ }).fill('4010');
     await pen.getByRole('option', { name: /4010/ }).click();
+    await approve.getByRole('combobox', { name: 'Kostenplaats' }).click();
+    await pen.getByRole('option', { name: /Algemeen/ }).click();
+    await expect(approve.getByText('100 Algemeen gaat met deze boeking over budget.')).toBeVisible();
     await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'declaratie-budget');
     await approve.getByRole('button', { name: 'Goedkeuren en boeken' }).click();
 
     await expect(pen.getByText('Goedgekeurd').first()).toBeVisible();

@@ -13,6 +13,7 @@ pub mod bank_statements;
 pub mod beginbalans;
 pub mod begrotingen;
 pub mod booking_rights;
+pub mod btw_aangiften;
 pub mod btw_statuses;
 pub mod budget_warning;
 pub mod buffer_floor;

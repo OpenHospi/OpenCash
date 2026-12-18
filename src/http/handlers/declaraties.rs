@@ -12,9 +12,10 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, te_verwerken};
 use crate::models::{
-    Account, BtwStatus, Declaratie, DeclaratieId, DeclaratiePolicy, DeclaratieStatus, JournalEntry, JournalLine,
-    Kostenplaats, LedgerPolicy, SIMPLIFIED_INVOICE_CENTS, Submission, User, Vereniging,
+    Account, Boekjaar, BtwStatus, Declaratie, DeclaratieId, DeclaratiePolicy, DeclaratieStatus, JournalEntry,
+    JournalLine, Kostenplaats, LedgerPolicy, SIMPLIFIED_INVOICE_CENTS, Submission, User, Vereniging,
 };
+use crate::rules::{BtwTarief, BtwTariefKind};
 
 /// The page of each declaratie.
 pub const DECLARATIES: &str = "/declaraties";
@@ -124,6 +125,21 @@ pub async fn show(
         && user.can(LedgerPolicy::configure, ()).await?
     {
         let vereniging = user.vereniging_id;
+        let spent_on = declaratie.spent_on;
+        let percent = |kind| BtwTarief::on(kind, spent_on).map(|tarief| tarief.percent);
+        // The cost lands in the boekjaar of the expense, so its budget is the one to warn about.
+        let boekjaar = Boekjaar::query()
+            .filter(
+                Boekjaar::vereniging_id.eq(vereniging)
+                    & Boekjaar::starts_on.le(spent_on)
+                    & Boekjaar::ends_on.ge(spent_on),
+            )
+            .first()
+            .await?;
+        let budgets = match &boekjaar {
+            Some(boekjaar) => journal_entries::budgets(boekjaar).await?,
+            None => json!({}),
+        };
         let accounts: Vec<Value> = te_verwerken::ledger_accounts(vereniging, english)
             .await?
             .into_iter()
@@ -133,7 +149,9 @@ pub async fn show(
             "accounts": accounts,
             "kostenplaatsen": journal_entries::kostenplaatsen(vereniging).await?,
             "subkostenplaatsen": journal_entries::subkostenplaatsen(vereniging).await?,
-            "btw": BtwStatus::plichtig_on(vereniging, declaratie.spent_on).await?,
+            "btw": BtwStatus::plichtig_on(vereniging, spent_on).await?,
+            "tarieven": { "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) },
+            "budgets": budgets,
             "simplified": declaratie.cents <= SIMPLIFIED_INVOICE_CENTS,
             "vereniging": Vereniging::find_or_fail(vereniging).await?.name,
         })

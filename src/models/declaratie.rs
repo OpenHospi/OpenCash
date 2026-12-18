@@ -24,7 +24,7 @@ use crate::encryption::{self, KeyError};
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, BankLine, Booking, BookingKind, BookingLine, Document, DocumentId,
     JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy, RoleKind, SubkostenplaatsId, User, UserId,
-    VerenigingId,
+    VerenigingId, today,
 };
 use crate::rules::BtwTariefKind;
 
@@ -518,6 +518,65 @@ impl Declaratie {
         }
 
         Ok(found)
+    }
+
+    /// Removes the receipt, IBAN and holder of every declaratie of `vereniging` rejected 12 months
+    /// ago or longer, one declaratie per transaction with its audit record; the decision and its
+    /// reason stay. Returns how many it cleared.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the database or the file storage.
+    // NOTE: AVG art. 5 lid 1 onder e; owner, 2026-12-15: the receipt and IBAN of a rejected
+    // declaratie go 12 months after the rejection, counted in Dutch calendar days.
+    pub async fn clear_rejected(vereniging: VerenigingId, source: &str) -> laravel::Result<u64> {
+        let first_kept = today()?
+            .checked_sub(12.months())?
+            .checked_add(1.day())?
+            .in_tz("Europe/Amsterdam")?
+            .timestamp();
+        let due = vereniging
+            .scope(async || {
+                Self::query()
+                    .filter(
+                        Self::vereniging_id.eq(vereniging)
+                            & Self::status.eq(DeclaratieStatus::Afgewezen)
+                            & Self::decided_at.lt(first_kept)
+                            & (Self::document_id.is_not_null() | Self::iban.is_not_null()),
+                    )
+                    .order_by(Self::id)
+                    .get()
+                    .await
+            })
+            .await?;
+        let cleared = due.len() as u64;
+        for mut declaratie in due {
+            vereniging
+                .scope(async || {
+                    // The files go first, so a failure later leaves a row that the next run clears.
+                    let receipt = declaratie.receipt().await?;
+                    if let Some(receipt) = &receipt {
+                        receipt.delete_files().await?;
+                    }
+                    update!(declaratie {
+                        document_id: None,
+                        iban: None,
+                        holder: None,
+                        iban_index: None
+                    })
+                    .await?;
+                    if let Some(receipt) = receipt {
+                        Document::query()
+                            .filter(Document::vereniging_id.eq(vereniging) & Document::id.eq(receipt.id))
+                            .delete()
+                            .await?;
+                    }
+                    AuditRecord::write(None, AuditAction::DeclaratieCleared, declaratie.id.into(), Some(source)).await
+                })
+                .await?;
+        }
+
+        Ok(cleared)
     }
 
     /// Returns the IBAN and holder of the member's last declaratie that still has them.

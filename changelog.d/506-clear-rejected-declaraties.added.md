@@ -1,0 +1,1 @@
+- Rejected declaraties lose their receipt and IBAN 12 months after the rejection, when the OpenCash team runs the removal for a vereniging; the decision and its reason stay.

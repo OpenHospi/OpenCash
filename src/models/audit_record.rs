@@ -35,6 +35,10 @@ pub enum AuditAction {
     AangifteschemaChanged,
     /// The penningmeester set a row of the btw status; the subject is the vereniging.
     BtwStatusChanged,
+    /// The penningmeester marked a btw tijdvak as aangegeven; the subject is the vereniging.
+    BtwTijdvakAangegeven,
+    /// The penningmeester took the mark off a btw tijdvak; the subject is the vereniging.
+    BtwTijdvakHeropend,
     /// The penningmeester set the vpb, voorraad and boekverkoop switches; the subject is the
     /// vereniging.
     FiscalSwitchesChanged,
@@ -107,6 +111,9 @@ pub enum AuditAction {
     DeclaratieRejected,
     /// A bank line repaid an approved declaratie; the subject is the declaratie.
     DeclaratiePaid,
+    /// A rejected declaratie lost its receipt and IBAN at the end of their retention; the subject
+    /// is the declaratie.
+    DeclaratieCleared,
     /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
     BoekjaarExported,
     /// A bestuurslid proposed the last day before the vereniging leaves OpenCash; the subject is the

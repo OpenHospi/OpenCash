@@ -381,6 +381,15 @@ impl Document {
         Ok(moved)
     }
 
+    /// Deletes the stored file and preview pages; deleting them again succeeds.
+    ///
+    /// # Errors
+    ///
+    /// Returns the storage's error.
+    pub(crate) async fn delete_files(&self) -> laravel::Result<()> {
+        storage::delete_directory(&format!("documents/{}/{}", self.vereniging_id, self.id)).await
+    }
+
     async fn put(&self, file: &str, plaintext: &[u8]) -> laravel::Result<()> {
         let sealed = encryption::encrypt(self.vereniging_id, &record(self.id, file), plaintext).await?;
 
