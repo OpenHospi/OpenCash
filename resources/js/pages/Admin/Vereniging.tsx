@@ -75,7 +75,9 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
                             />
                         )
                     )}
-                    {!deletionStartedAt && <StartDeletion name={vereniging.name} href={`${href}/deletion`} />}
+                    {vereniging.leaving && !deletionStartedAt && (
+                        <StartDeletion name={vereniging.name} href={`${href}/deletion`} />
+                    )}
                 </div>
             )}
         </AdminFrame>

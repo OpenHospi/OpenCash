@@ -25,8 +25,8 @@ pub async fn index(Query(variant): Query<Variant>) -> Page {
         json!([])
     } else {
         json!([
-            { "id": 3, "name": "Studievereniging Voorbeeld", "slug": "sv-voorbeeld", "status": "pending", "users": 2, "journal_entries": 0, "documents": 0 },
-            { "id": 4, "name": "Dispuut Voorbeeld", "slug": "dispuut-voorbeeld", "status": "pending", "users": 1, "journal_entries": 3, "documents": 1 },
+            { "id": 3, "name": "Studievereniging Voorbeeld", "slug": "sv-voorbeeld", "status": "pending", "users": 2, "journal_entries": 0, "documents": 0, "leaving": false },
+            { "id": 4, "name": "Dispuut Voorbeeld", "slug": "dispuut-voorbeeld", "status": "pending", "users": 1, "journal_entries": 3, "documents": 1, "leaving": false },
         ])
     };
 
@@ -37,22 +37,23 @@ pub async fn index(Query(variant): Query<Variant>) -> Page {
             admin => admin(&variant),
             pending => pending,
             others => json!([
-                { "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": "active", "users": 14, "journal_entries": 1204, "documents": 388 },
-                { "id": 2, "name": "Vereniging Voorbeeld", "slug": "vv", "status": "suspended", "users": 3, "journal_entries": 41, "documents": 9 },
+                { "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": "active", "users": 14, "journal_entries": 1204, "documents": 388, "leaving": true },
+                { "id": 2, "name": "Vereniging Voorbeeld", "slug": "vv", "status": "suspended", "users": 3, "journal_entries": 41, "documents": 9, "leaving": false },
             ]),
         },
     )
 }
 
 /// Shows the metadata of one vereniging, with the bestuur's decisions (`?role=support` without,
-/// `?state=suspended` or `?state=rejected` for a suspended or a rejected one).
+/// `?state=suspended` or `?state=rejected` for a suspended or a rejected one, `?state=staying` for
+/// one that is not leaving).
 pub async fn show(Query(variant): Query<Variant>) -> Page {
     inertia::render(
         "Admin/Vereniging",
         props! {
             base => "/admin",
             admin => admin(&variant),
-            vereniging => json!({ "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": match variant.state.as_str() { "suspended" => "suspended", "rejected" => "rejected", _ => "active" }, "users": 14, "journal_entries": 1204, "documents": 388 }),
+            vereniging => json!({ "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": match variant.state.as_str() { "suspended" => "suspended", "rejected" => "rejected", _ => "active" }, "users": 14, "journal_entries": 1204, "documents": 388, "leaving": variant.state != "staying" }),
             deletionStartedAt => if variant.state == "deleting" { json!("2026-12-17T10:00:00Z") } else { Value::Null },
         },
     )

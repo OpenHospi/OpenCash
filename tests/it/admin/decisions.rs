@@ -18,7 +18,8 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
             .equals("pending.0.name", "V");
         let show = app.get("/admin/verenigingen/1").with_cookies_from(&support).await;
         let page = show.assert_ok().assert_inertia();
-        // Metadata only: name, link, status and counters; no ledger figure, document or key.
+        // Metadata only: name, link, status, counters and whether it leaves; no ledger figure,
+        // document or key.
         let vereniging = page.prop("vereniging").cloned().expect("a vereniging");
         let mut keys: Vec<&str> = vereniging
             .as_object()
@@ -29,7 +30,16 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
         keys.sort_unstable();
         assert_eq!(
             keys,
-            ["documents", "id", "journal_entries", "name", "slug", "status", "users"]
+            [
+                "documents",
+                "id",
+                "journal_entries",
+                "leaving",
+                "name",
+                "slug",
+                "status",
+                "users"
+            ]
         );
         assert_eq!(audited(AdminAction::VerenigingViewed).await?.len(), 1);
 
@@ -90,6 +100,16 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
             .await
             .assert_invalid(&["no_preservation_order"]);
         assert!(audited(AdminAction::DeletionStarted).await?.is_empty());
+        // NOTE: OWASP ASVS 5.0 2.3.1: only a vereniging on its way out may be deleted.
+        app.post("/admin/verenigingen/2/deletion")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "no_preservation_order": true }))
+            .await
+            .assert_status(409);
+        assert!(audited(AdminAction::DeletionStarted).await?.is_empty());
+        let two = VerenigingId::from(2);
+        two.scope(async || Vereniging::liquidated(two, laravel::time::civil::date(2026, 10, 1), "test").await)
+            .await?;
         app.post("/admin/verenigingen/2/deletion")
             .with_cookies_from(&bestuur)
             .json(json!({ "no_preservation_order": true }))
