@@ -19,6 +19,9 @@ pub async fn store(
     match Invitation::resend(&actor, user).await {
         Ok(_) => Ok(redirect!(users::index)),
         Err(error) if matches!(error.downcast_ref(), Some(InvitationError::Accepted)) => invalid!(role => "accepted"),
+        Err(error) if matches!(error.downcast_ref(), Some(InvitationError::Art9Ground)) => {
+            invalid!(role => "art9Ground")
+        }
         Err(error) if error.downcast_ref::<TooManyAttempts>().is_some() => invalid!(role => "tooManyInvitations"),
         Err(error) => Err(error),
     }
