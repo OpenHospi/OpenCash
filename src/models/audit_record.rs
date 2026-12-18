@@ -109,6 +109,11 @@ pub enum AuditAction {
     DeclaratiePaid,
     /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
     BoekjaarExported,
+    /// The bestuur set or moved the last day before the vereniging leaves OpenCash; the subject is
+    /// the vereniging.
+    LeaveDateSet,
+    /// The OpenCash team recorded the end of the vereffening; the subject is the vereniging.
+    LiquidationEnded,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.

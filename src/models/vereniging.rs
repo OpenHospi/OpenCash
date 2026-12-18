@@ -50,6 +50,12 @@ pub struct Vereniging {
     /// Whether it sells study books, which shows the boekverkoop accounts.
     #[default]
     pub boekverkoop: bool,
+    /// The last day everything works for a vereniging that leaves OpenCash.
+    #[default]
+    pub leaves_on: Option<Date>,
+    /// The day the vereffening of a dissolved vereniging ended.
+    #[default]
+    pub liquidation_ended_on: Option<Date>,
 }
 
 impl Vereniging {

@@ -32,16 +32,40 @@ The file name is the report's name and the financial year, such as `Trial balanc
 
 Under Documents you download every document: a PDF as you uploaded it, a photo as JPEG.
 
+## Full export per financial year
+
+Under Instellingen, Export en opzeggen, the treasurer or a board member downloads everything OpenCash keeps of one financial year as one ZIP file, `OpenCash 2026-2027.zip`. Every download is in the audit log. The ZIP holds:
+
+| File | Contents |
+|---|---|
+| `LEESMIJ.txt` | An explanation in Dutch and English |
+| `boekjaar.csv`, `perioden.csv` | The financial year and its months |
+| `rekeningen.csv`, `rgs-koppeling.csv` | The chart of accounts and the RGS code of each account in this year |
+| `beginbalans.csv` | The balance of each account at the start of the year |
+| `boekingsregels.csv` | Every line of every entry, with the docref of its documents |
+| `totalen.csv` | Debit, credit and balance per account and cost centre |
+| `btw-codes.csv` | The VAT rates with their validity |
+| `kostenplaatsen.csv`, `kostenplaatsgroepen.csv`, `subkostenplaatsen.csv`, `begrotingen.csv`, `begrotingsregels.csv` | The cost centres and the budget per cost centre |
+| `bankrekeningen.csv`, `bankafschriften.csv`, `bankregels.csv`, `bankbestanden.csv` | The bank accounts with their IBAN, the imported statements and their lines |
+| `gebruikers.csv`, `rollen.csv` | Who worked in OpenCash, with name and e-mail address |
+| `auditlog.csv` | Every change, with the hash of the chain |
+| `index.csv` | Each document with its entry |
+| `rapporten/` | Balance sheet, statement of income and expenditure, general ledger, trial balance and cost centres as PDF |
+| `documenten/` | The documents, named by their docref |
+| `bankbestanden/` | The statements as the bank wrote them |
+| `MANIFEST.sha256` | A SHA-256 checksum per file (`sha256sum -c`) |
+
+The CSV files follow the rules above. The export does not replace the balance sheet and the statement of income and expenditure on paper (Dutch Civil Code 2:10(4)).
+
 ## Planned
 
-- **Coming soon:** the full export per financial year as one ZIP file, with everything in annex V of the [verwerkersovereenkomst](/juridisch/verwerkersovereenkomst). This page will then name every file and its columns.
 - **Coming soon:** the Auditfile Financieel (XAF), which other bookkeeping packages read.
 
 ## Switching
 
 As articles 15 and 16 of the verwerkersovereenkomst set out (Data Act art. 25):
 
-1. The board picks an end date. There is no notice period and it costs nothing.
+1. The board picks an end date under Settings, Export and leaving. There is no notice period and it costs nothing.
 2. Until that day everything works. After it you can view and download everything for 30 more days, but change nothing.
 3. We help with questions, also from whoever helps you switch.
 4. Then we delete everything: first your vereniging's key, then the data. Backups are clear within 35 days.
