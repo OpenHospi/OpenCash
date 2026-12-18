@@ -258,10 +258,10 @@ async fn an_address_with_a_role_is_taken_and_an_open_invitation_is_replaced(app:
     Ok(())
 }
 
-// NOTE: docs/ARCHITECTURE.md 4.3: a pending vereniging sends one invitation, for a second
-// bestuurslid, and other e-mail waits for the OpenCash team.
+// NOTE: #759 (2026-12-18): a pending vereniging invites its whole bestuur and nobody else; other
+// e-mail waits for the OpenCash team.
 #[laravel::test]
-async fn a_pending_vereniging_invites_one_second_bestuurslid_and_nobody_else(app: Application) -> laravel::Result<()> {
+async fn a_pending_vereniging_invites_its_bestuur_and_nobody_else(app: Application) -> laravel::Result<()> {
     let (id, pen) = vereniging(&app, "A").await?;
     set_status(id, VerenigingStatus::Pending).await?;
     let queue = queue::fake();
@@ -271,31 +271,21 @@ async fn a_pending_vereniging_invites_one_second_bestuurslid_and_nobody_else(app
             .await
             .assert_forbidden();
     }
-    as_user(
-        app.post(USERS).form(invitation("noor@example.test", Some("bestuur"))),
-        id,
-        &pen,
-    )
-    .await
-    .assert_redirect_to(USERS);
-    as_user(
-        app.post(USERS).form(invitation("tweede@example.test", Some("bestuur"))),
-        id,
-        &pen,
-    )
-    .await
-    .assert_forbidden();
-    // The same person may get the invitation again (owner, 2026-12-17, on #225).
+    for address in ["noor@example.test", "tweede@example.test", "derde@example.test"] {
+        as_user(app.post(USERS).form(invitation(address, Some("bestuur"))), id, &pen)
+            .await
+            .assert_redirect_to(USERS);
+    }
     let noor = user_by_email(id, "noor@example.test").await?.expect("noor");
     as_user(app.post(format!("{USERS}/{}/invitation", noor.id)), id, &pen)
         .await
         .assert_redirect_to(USERS);
-    assert_eq!(queue.pushed::<SendInvitation>().len(), 2);
+    assert_eq!(queue.pushed::<SendInvitation>().len(), 4);
 
     as_user(app.get(USERS), id, &pen)
         .await
         .assert_inertia()
-        .equals("invites", json!([]))
+        .equals("invites", json!(["bestuur"]))
         .equals("people.1.resend", true);
 
     Ok(())

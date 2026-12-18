@@ -119,7 +119,9 @@ pub use signup::{
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
-pub use vereniging::{IntegrationPolicy, Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
+pub use vereniging::{
+    IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, Vereniging, VerenigingId, VerenigingStatus,
+};
 pub use xaf_switch::{
     XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId,
 };

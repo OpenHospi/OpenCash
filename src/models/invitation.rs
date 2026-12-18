@@ -283,7 +283,7 @@ impl Invitation {
     }
 }
 
-/// Locks the vereniging's row, so two invitations at once cannot both pass the policy's count.
+/// Locks the vereniging's row, so its invitations are sent and counted one at a time.
 async fn lock_vereniging(id: VerenigingId) -> laravel::Result<()> {
     Vereniging::query()
         .filter(Vereniging::id.eq(id))
@@ -320,8 +320,8 @@ pub struct InvitationPolicy;
 #[policy]
 impl InvitationPolicy {
     /// Allows the penningmeester and every bestuurslid to invite into a role below the
-    /// penningmeester's, or none (owner, 2026-12-16). A pending vereniging invites one person, a
-    /// second bestuurslid, who may get the invitation again; a rejected or suspended one none.
+    /// penningmeester's, or none (owner, 2026-12-16). A pending vereniging invites only into the
+    /// bestuur; a rejected or suspended one invites nobody.
     // NOTE: docs/ARCHITECTURE.md 4.3 and 4.5: the bestuur grants the aspirant-penningmeester and
     // invites the kascommissie; appointing a penningmeester takes two bestuursleden.
     pub async fn create(user: &User, invitee: &Invitee) -> laravel::Result<bool> {
@@ -336,16 +336,8 @@ impl InvitationPolicy {
 
         Ok(match vereniging.status {
             VerenigingStatus::Active => true,
-            VerenigingStatus::Pending => {
-                let others = Invitation::query()
-                    .filter(Invitation::vereniging_id.eq(user.vereniging_id))
-                    .filter(Invitation::sent_by.is_not_null());
-                let others = match invitee.user {
-                    Some(again) => others.filter(Invitation::user_id.ne(again)),
-                    None => others,
-                };
-                invitee.kind == Some(RoleKind::Bestuur) && !others.exists().await?
-            }
+            // NOTE: #759 (2026-12-18): a pending vereniging invites its whole bestuur.
+            VerenigingStatus::Pending => invitee.kind == Some(RoleKind::Bestuur),
             VerenigingStatus::Rejected | VerenigingStatus::Suspended => false,
         })
     }
