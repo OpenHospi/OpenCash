@@ -4,7 +4,16 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, mailLogEnd, queuedInvitation, screenshot, signInAsPenningmeester } from './session';
+import {
+    authenticator,
+    invite,
+    mailLogEnd,
+    queuedInvitation,
+    recordUnknownSignals,
+    screenshot,
+    signInAsPenningmeester,
+    unknownTwin,
+} from './session';
 
 test('the penningmeester sees users and roles and cannot leave the vereniging without one', async ({
     page,
@@ -128,6 +137,61 @@ test('a member with a passkey accepts a role by signing in afresh through the in
     // The used link opens nothing again.
     const again = await noor.goto(roleLink);
     expect(again?.status()).toBe(410);
+});
+
+test('an invitation answered with a passkey the server no longer knows is signalled to the browser', async ({
+    page,
+    browser,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    const { slug, link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await page.goto('/settings/users');
+
+    const inviteNoor = async (role: string) => {
+        const since = mailLogEnd();
+        await page.getByRole('button', { name: 'Uitnodigen' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
+        await dialog.getByLabel('Naam').fill('Noor Lid');
+        await dialog.getByLabel('E-mailadres').fill('noor@example.test');
+        await dialog.getByRole('combobox', { name: 'Rol' }).click();
+        await page.getByRole('option', { name: role }).click();
+        await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+        await expect(dialog).toBeHidden();
+        return queuedInvitation(slug, since);
+    };
+
+    const noorsLink = await inviteNoor('Declaratie-indiener');
+    const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
+    const key = await authenticator(noor, { transport: 'internal' });
+    const signals = await recordUnknownSignals(noor);
+    await noor.goto(noorsLink);
+    await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await noor.getByRole('button', { name: 'Downloaden' }).click();
+    await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
+
+    // Noor's device now holds only a passkey of her account that OpenCash never stored; the
+    // invitation into the bestuur asks for it, is refused, and the browser is told to forget it.
+    const [enrolled] = await key.credentials();
+    const { id: unknown, credential: stale } = unknownTwin(enrolled);
+    await key.holdsOnly(stale);
+    await noor.goto(await inviteNoor('Bestuur'));
+    await expect(
+        noor.getByRole('alert').filter({ hasText: 'OpenCash kent deze passkey niet. Kies een andere passkey.' }),
+    ).toBeVisible();
+    await expect.poll(signals.last).toBe(unknown);
+    await expect.poll(async () => (await key.credentials()).length).toBe(0);
+    await expectNoAxeViolations(noor);
+    await screenshot(noor, testInfo, 'uitnodiging-passkey-onbekend');
+
+    await page.reload();
+    const row = page.getByRole('row', { name: /Noor Lid/ });
+    await expect(row.getByText('Uitgenodigd').filter({ visible: true })).toBeVisible();
 });
 
 test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a new one through a new invitation', async ({
