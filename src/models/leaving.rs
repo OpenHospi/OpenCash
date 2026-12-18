@@ -395,6 +395,14 @@ impl Vereniging {
                 .delete()
                 .await?;
         }
+        // NOTE: decision on #490 (2026-12-18): the reasons of its suspensions go with the vereniging;
+        // the chained records beside them hold ids only, so the admin chain stays whole.
+        db::query!(
+            "DELETE FROM admin_audit_reasons WHERE record_id IN
+               (SELECT id FROM admin_audit_records WHERE vereniging_id = {vereniging})"
+        )
+        .statement()
+        .await?;
         db::query!("DELETE FROM verenigingen WHERE id = {vereniging}")
             .statement()
             .await?;

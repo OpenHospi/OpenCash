@@ -879,7 +879,7 @@ async fn the_admin_user_reads_metadata_and_appends_to_its_log_only(app: Applicat
 }
 
 /// Counts the records of the admin log whose hash does not follow from the record before it.
-async fn broken_links() -> laravel::Result<Option<i64>> {
+pub(super) async fn broken_links() -> laravel::Result<Option<i64>> {
     db::using_connection(ADMIN_CONNECTION, async {
         db::query!(
             "SELECT count(*) FROM admin_audit_records r
