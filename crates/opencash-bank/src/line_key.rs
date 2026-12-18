@@ -45,6 +45,14 @@ pub enum LineKey {
     },
 }
 
+/// The version of the derived key [`LineContent`] hashes now. Version 1 left
+/// out each payment's additional text (`AddtlTxInf`), so two lines that
+/// differ only there took their ordinal from their order in the file.
+pub const LINE_KEY_VERSION: i16 = 2;
+
+/// The version that left out each payment's additional text.
+pub(crate) const FIRST_LINE_KEY_VERSION: i16 = 1;
+
 /// Why a stored line key does not parse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("the stored line key is malformed")]
@@ -64,9 +72,9 @@ pub(crate) struct LineContent<'a> {
 }
 
 impl LineContent<'_> {
-    /// Returns the SHA-256 over every field, each length-prefixed so no two
-    /// different lines hash the same bytes.
-    pub(crate) fn digest(&self) -> [u8; 32] {
+    /// Returns the SHA-256 over every field of key `version`, each
+    /// length-prefixed so no two different lines hash the same bytes.
+    pub(crate) fn digest(&self, version: i16) -> [u8; 32] {
         let mut hash = Sha256::new();
         let mut field = |value: Option<&str>| match value {
             Some(text) => {
@@ -112,6 +120,9 @@ impl LineContent<'_> {
             }
             for reference in &payment.remittance.structured {
                 field(Some(&reference.reference));
+            }
+            if version > FIRST_LINE_KEY_VERSION {
+                field(payment.additional_info.as_deref());
             }
         }
         // NOTE: no specification governs this: our own design. The entry's
