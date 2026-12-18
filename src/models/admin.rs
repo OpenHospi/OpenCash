@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use laravel::crypt::Encrypted;
 use laravel::db;
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::{VerenigingId, VerenigingStatus};
+use super::{BoardRole, SignupSignIn, VerenigingId, VerenigingStatus};
+use crate::kvk::KvkCheck;
 
 /// What a person of the OpenCash team may do on the admin dashboard, from the Workspace group
 /// they are in at sign-in (`docs/ARCHITECTURE.md` 4.4).
@@ -147,4 +149,19 @@ pub struct AdminVereniging {
     /// Whether it set an end date, its vereffening ended or it was rejected: only then may its
     /// deletion start.
     pub leaving: bool,
+    /// The signup's metadata, for a vereniging that signed up (`docs/ARCHITECTURE.md` 4.3).
+    pub submitted_at: Option<Timestamp>,
+    pub kvk_number: Option<String>,
+    pub kvk_check: Option<KvkCheck>,
+    pub city: Option<String>,
+    pub sign_in: Option<SignupSignIn>,
+    pub email_domain: Option<String>,
+    pub board_role: Option<BoardRole>,
+    pub about: Option<String>,
+    pub link: Option<String>,
+    /// The applicant's name, which a claim alone keeps.
+    #[serde(skip)]
+    pub applicant: Option<Encrypted<String>>,
+    /// Whether the signup goes to the front of the review queue.
+    pub fast_lane: Option<bool>,
 }

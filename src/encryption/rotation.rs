@@ -21,11 +21,12 @@ use crate::models::{
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
 /// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
-/// values they index (`users.email`, `users.issuer_subject`, `bank_accounts.iban`, the line key and counterparty IBAN in
-/// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
-/// bank statement file in storage move too.
-pub const ENCRYPTED: [(&str, &str); 29] = [
+/// values they index (`users.email`, `users.issuer_subject`, `bank_accounts.iban`, the line key and
+/// counterparty IBAN in `bank_lines.details`, the IBAN of a declaratie), and the files of each
+/// document and each kept bank statement file in storage move too.
+pub const ENCRYPTED: [(&str, &str); 30] = [
     ("verenigingen", "btw_id"),
+    ("verenigingen", "role_address"),
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),

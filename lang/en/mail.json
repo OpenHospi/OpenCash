@@ -22,6 +22,7 @@
         "title": "Your code for OpenCash",
         "body": "Enter this code to confirm your e-mail address.",
         "valid": "Valid for :minutes minutes.",
+        "sent": "Requested on :time.",
         "ignore": "Did not ask for it? Ignore this e-mail.",
         "why": "You get this e-mail because someone signs up an association at OpenCash with this address."
     },

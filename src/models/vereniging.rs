@@ -59,6 +59,13 @@ pub struct Vereniging {
     /// The number of digits of every account number, 4 to 6.
     #[default]
     pub account_number_length: i16,
+    /// The KvK number, which one administration holds at most.
+    #[default]
+    pub kvk_number: Option<String>,
+    /// The address of the bestuur the signup gave, such as `bestuur@`, encrypted under the
+    /// vereniging's key as record `verenigingen/<id>/role_address`.
+    #[default]
+    pub role_address: Option<Vec<u8>>,
     /// The btw-id, encrypted under the vereniging's key as record `verenigingen/<id>/btw_id`.
     #[default]
     pub btw_id: Option<Vec<u8>>,
@@ -106,12 +113,51 @@ impl Vereniging {
         .await?;
         encryption::store_data_key(id).await?;
         let user = User::register(id, &penningmeester.name, &penningmeester.email).await?;
+        Self::furnish(&user, boekjaar_start, length, source).await?;
+
+        Ok(user)
+    }
+
+    /// Gives the new current vereniging of `penningmeester` its first boekjaar, the default chart
+    /// of accounts, its kostenplaats Algemeen and the invitation that makes the user penningmeester.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a key error when a name cannot be encrypted.
+    pub(crate) async fn furnish(
+        penningmeester: &User,
+        boekjaar_start: Date,
+        length: Length,
+        source: &str,
+    ) -> laravel::Result<()> {
+        let id = penningmeester.vereniging_id;
         Boekjaar::open_first(boekjaar_start, length).await?;
         Account::create_default(id).await?;
         Kostenplaats::add_standard(id).await?;
-        Invitation::from_console(&user, Offer::Penningmeester, source).await?;
+        Invitation::from_console(penningmeester, Offer::Penningmeester, source).await?;
 
-        Ok(user)
+        Ok(())
+    }
+
+    /// Tells whether a vereniging has the sign-in link `slug`, whichever vereniging is current.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn slug_taken(slug: &str) -> laravel::Result<bool> {
+        // The policy `sign_in` shows the row whose slug the transaction names, and no other.
+        db::transaction(async |_| {
+            db::query!("SELECT set_config('opencash.slug', {slug}, true)")
+                .statement()
+                .await?;
+            let taken = Self::query().filter(Self::slug.eq(slug)).exists().await?;
+            db::query!("SELECT set_config('opencash.slug', '', true)")
+                .statement()
+                .await?;
+
+            Ok(taken)
+        })
+        .await
     }
 
     /// Finds the vereniging of a sign-in link, before anyone is signed in.

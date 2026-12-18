@@ -549,7 +549,7 @@ async fn lines(
 /// years, which XAF cannot name; LEESMIJ then says so.
 // NOTE: docs/ARCHITECTURE.md 4.11 and the ODB package XML Auditfile Financieel 4.0.3: one RGScode
 // per ledgerAccount and the boekjaar's RGS version in the header. FunHie company/taxRegIdent is the
-// btw-id, empty when the penningmeester entered none.
+// btw-id, empty without one, and Commercenr the KvK number of the signup, left out without one.
 async fn auditfile(
     archive: &mut Archive,
     boekjaar: &Boekjaar,
@@ -568,7 +568,7 @@ async fn auditfile(
         rgs_version: boekjaar.rgs_version.clone(),
         tax_reg_ident: vereniging.decrypt_btw_id().await?.unwrap_or_default(),
         company_name: vereniging.name,
-        commerce_nr: None,
+        commerce_nr: vereniging.kvk_number,
         accounts,
         opening: opening
             .into_iter()

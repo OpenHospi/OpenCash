@@ -14,6 +14,7 @@ use app::models::{
 };
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::http::client::Attachment;
+use laravel::model::update;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -334,11 +335,21 @@ async fn the_export_holds_the_boekjaar_as_an_xaf_file_valid_against_the_xsd(app:
         })
         .await?;
 
-    a.scope(async || Vereniging::set_btw_id(&pen, Some("NL123456789B01")).await)
-        .await?;
+    a.scope(async || {
+        Vereniging::set_btw_id(&pen, Some("NL123456789B01")).await?;
+        // The KvK number of a signup; synthetic.
+        let vereniging = Vereniging::query().filter(Vereniging::id.eq(a));
+        update!(vereniging {
+            kvk_number: Some("90000001".to_owned())
+        })
+        .await
+        .map(drop)
+    })
+    .await?;
 
     let first_files = files(&export(&app, a, &pen, first).await);
     let xaf = String::from_utf8(first_files["auditfile.xaf"].clone()).expect("the audit file is UTF-8");
+    assert!(xaf.contains("<Commercenr>90000001</Commercenr>"));
     assert!(xaf.contains("<taxRegIdent>NL123456789B01</taxRegIdent>"));
     let imported = opencash_xaf::read(xaf.as_bytes()).expect("the audit file validates against the XSD");
 
