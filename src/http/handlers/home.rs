@@ -12,9 +12,8 @@ use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
-    Declaratie, DeclaratiePayout, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId,
-    Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging, VerenigingStatus,
-    today,
+    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
+    RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging, VerenigingStatus, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -329,6 +328,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             documenten["count"] = json!(Document::unlinked(user.vereniging_id).await?);
         }
         items.push(documenten);
+        items.push(json!({ "href": "/vaste-activa", "page": "vasteActiva" }));
     }
     // Every member hands in declaraties; whoever reads them all sees the queue as well.
     let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });
@@ -337,16 +337,13 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         let count = Declaratie::count_waiting(user.vereniging_id).await?;
         children.push(json!({ "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count }));
         children.push(json!({ "href": "/declaraties/alle", "page": "alleDeclaraties" }));
-        // Uitbetalen is the penningmeester's, while the vereniging pays by a SEPA file.
-        if user.can(LedgerPolicy::configure, ()).await?
-            && Vereniging::find_or_fail(user.vereniging_id).await?.declaratie_payout == DeclaratiePayout::Sepa
-        {
-            children.push(json!({ "href": "/declaraties/uitbetalen", "page": "uitbetalen" }));
-        }
     }
     // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur, the kascommissie and the aspirant-penningmeester
     // see the register of payments to people.
     if user.can(LedgerPolicy::view, ()).await? {
+        // NOTE: decision on #131 (2026-12-18): every role reads the payment files; the
+        // penningmeester pays.
+        children.push(json!({ "href": "/declaraties/uitbetalen", "page": "uitbetalen" }));
         children.push(json!({ "href": "/betalingen-aan-personen", "page": "betalingenAanPersonen" }));
     }
     if !children.is_empty() {
@@ -363,6 +360,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         ];
         if BtwStatus::plichtig_since(user.vereniging_id).await?.is_some() {
             rapporten.push(json!({ "href": "/rapporten/btw", "page": "btw" }));
+            rapporten.push(json!({ "href": "/rapporten/herziening", "page": "herziening" }));
         }
         items.push(json!({ "page": "rapporten", "children": rapporten }));
     }

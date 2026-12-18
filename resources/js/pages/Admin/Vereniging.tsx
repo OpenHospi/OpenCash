@@ -73,6 +73,7 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
                 ))}
             </dl>
             {deletionStartedAt && <p>{a.deletionStarted(date(deletionStartedAt))}</p>}
+            {vereniging.held && <p>{a.held}</p>}
             {admin.role === 'bestuur' && (
                 <div className="flex flex-wrap gap-2">
                     {vereniging.status === 'suspended' ? (
@@ -92,12 +93,33 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
                             />
                         )
                     )}
-                    {vereniging.leaving && !deletionStartedAt && (
+                    <Hold name={vereniging.name} href={`${href}/hold`} held={vereniging.held} />
+                    {vereniging.leaving && !vereniging.held && !deletionStartedAt && (
                         <StartDeletion name={vereniging.name} href={`${href}/deletion`} />
                     )}
                 </div>
             )}
         </AdminFrame>
+    );
+}
+
+/** Records or lifts a preservation order, which stops the retention schedule (ARCHITECTURE 4.11, 4.14). */
+function Hold({ name, href, held }: { name: string; href: string; held: boolean }) {
+    const a = useMessages().admin;
+    const [open, setOpen] = useState(false);
+    const form = useForm({});
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={setOpen}
+            trigger={<Button variant="outline">{held ? a.holdLift : a.hold}</Button>}
+            title={held ? a.holdLiftTitle(name) : a.holdTitle(name)}
+            line={a.holdLine}
+            submit={held ? a.holdLift : a.hold}
+            disabled={form.processing}
+            onSubmit={() => form.submit(held ? 'delete' : 'post', href, { onSuccess: () => setOpen(false) })}
+        />
     );
 }
 

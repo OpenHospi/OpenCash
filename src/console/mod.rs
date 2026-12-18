@@ -14,7 +14,7 @@ use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
-use crate::models::{IssuerGrant, PasskeyReset};
+use crate::models::{IssuerGrant, PasskeyReset, retention};
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
 // days, and a refused one fails `schedule:run`, whose unit mails the team.
@@ -34,4 +34,10 @@ fn schedule(schedule: &mut Schedule) {
     // week or it goes. No specification governs the week: our own design (#519).
     // NOTE: OWASP ASVS 5.0 14.2.7 and AVG art. 5 lid 1 onder e (storage limitation).
     schedule.command("queue:flush --hours=168").daily();
+    // NOTE: docs/ARCHITECTURE.md 4.11: each boekjaar goes when its retention ends, after the notices.
+    schedule
+        .call(retention::run)
+        .name("boekjaar-retention")
+        .daily()
+        .without_overlapping_for(1.hours());
 }

@@ -34,6 +34,12 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             "reason": declaratie.decrypt_reason().await?,
         }));
     }
+    // NOTE: ARCHITECTURE 4.5: the IBAN from Congressus fills the form with the member's own name as its
+    // holder (Congressus gives none, kennisbank 2637210), and the member confirms both.
+    let prefill = match user.decrypt_issuer_iban().await? {
+        Some(iban) => Some(json!({ "iban": iban, "holder": user.person().await?.name })),
+        None => None,
+    };
     // The member reuses the last IBAN only by choosing to; the page shows its last digits.
     let previous = Declaratie::last_payee(&user)
         .await?
@@ -45,6 +51,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             shell => home::shell(&user).await?,
             declaraties => rows,
             previous,
+            prefill,
         },
     ))
 }

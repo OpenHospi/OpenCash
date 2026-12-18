@@ -43,7 +43,10 @@ end (AVG art. 28 lid 3 onder g) and keeps its own schedule:
   is removed by hand while the booking stays (EDPB 07/2020 para. 149).
 - Deletion after the schedule and the dormancy notices are built and tested
   before real data goes in, although the first boekjaar is due around 2034
-  ([[production-from-the-start]], owner 2026-12-18). Exit is built.
+  ([[production-from-the-start]], owner 2026-12-18). Exit is built; the
+  schedule is built (#602): a daily job, carried saldi in their own
+  append-only table so later reports keep their figures, a hold the
+  stichting's bestuur records on the admin chain.
 - The export is complete, addresses and IBANs included: after leaving it is
   the vereniging's only copy (owner, 2026-12-15).
 - No setting keeps data 5 more years for a naheffing.

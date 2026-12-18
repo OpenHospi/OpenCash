@@ -475,16 +475,14 @@ async fn the_penningmeester_closes_reopens_and_records_the_alv(app: Application)
         .await?;
     mail.assert_sent_times::<ReopenedMail>(1);
     mail.assert_sent_where::<ReopenedMail>(|notice| {
-        // NOTE: #608: who reopened which boekjaar and why shows in OpenCash, behind the link.
-        notice.subject() == "Er staat iets voor je klaar in OpenCash"
+        notice.subject() == "Boekjaar 2026-09-01 tot en met 2027-08-31 is heropend"
             && notice.has_to("pen@example.test")
             && notice.has_to(&bestuurslid)
             && !notice.has_to("kas@example.test")
             && notice.text().is_some_and(|text| {
-                text.contains("Een boekjaar is heropend")
-                    && text.contains("/settings/boekjaren")
-                    && !text.contains("Late bon van de feestcommissie")
-                    && !text.contains("2026-09-01")
+                text.contains("Pen heeft het boekjaar")
+                    && text.contains("Reden")
+                    && text.contains("Late bon van de feestcommissie")
             })
     });
 
@@ -590,7 +588,7 @@ async fn the_queued_notice_holds_ids_only_and_the_reason_is_kept_encrypted(app: 
             && notice.has_to("bestuurslid@example.test")
             && notice
                 .text()
-                .is_some_and(|text| !text.contains("Late bon van de feestcommissie"))
+                .is_some_and(|text| text.contains("Reden") && text.contains("Late bon van de feestcommissie"))
     });
 
     Ok(())

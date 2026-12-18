@@ -19,7 +19,7 @@ Nuremberg (NBG1).
 
 | Part | How | Listens on |
 |---|---|---|
-| nginx | Ubuntu package; serves `opencash.nl` and `admin.opencash.nl` to the app and redirects `www` to the apex; terminates TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate; no access log, and an error log of level `crit` (#616) | 80, 443 |
+| nginx | Ubuntu package; serves `opencash.nl` and `admin.opencash.nl` to the app and redirects `www` to the apex; terminates TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate; an access log with the fields of the combined format but no query string, and an error log of level `warn`, both deleted after 14 days (#662, #682) | 80, 443 |
 | `opencash-web.service` | the release binary, user `opencash` | 127.0.0.1:8000 |
 | `opencash-queue.service` | `opencash queue:work` | none |
 | `opencash-ssr.service` | `node bootstrap/ssr/app.js` of the release, Ubuntu's `nodejs`: renders the first page of a visit for the app (`INERTIA_SSR=true`); without it the app renders on the client | 127.0.0.1:13714 |
@@ -31,7 +31,7 @@ Nuremberg (NBG1).
 | `restore-test.timer` | `opencash-restore-test` on the first of every month at 04:00: restores the newest backup in the bucket into a throwaway PostgreSQL cluster and a throwaway OpenBao, checks them, removes both | 127.0.0.1:8210 and 8211 during the run |
 | `openbao-watch.timer` | `opencash-bao-watch` every five minutes, as `openbao`: fails on unusual use in the OpenBao audit log (`docs/operations/openbao.md`) and marks a new vereniging key | none |
 | `openbao-snapshot.path` | starts `backup.service` when the watch marked a new vereniging key | none |
-| logrotate | rotates `/var/log/openbao/audit.log` every day and keeps 90 days; OpenBao reopens the file on the reload's SIGHUP | none |
+| logrotate | rotates `/var/log/openbao/audit.log` every day and keeps 90 days, OpenBao reopens the file on the reload's SIGHUP; rotates `/var/log/nginx/*.log` every day and deletes them after 14 days, nginx reopens them on USR1 | none |
 | `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `restore-test`, `openbao`, `openbao-watch` or an `opencash-*` unit fails | none |
 | `localhost-tls.timer` | renews the localhost certificates of PostgreSQL and OpenBao | none |
 
@@ -398,27 +398,36 @@ archive from `cloud-init.yaml`, compare it the same way, install the changed
 files, and reload what reads them (`systemctl daemon-reload`, nginx,
 OpenBao); `opencash-first-boot` never runs twice.
 
-### No access log on a server from before it (#616)
+### The nginx logs on a server from before it (#662, #682)
 
-A server whose first boot predates #616 writes every request, with the
-client's IP address and the path, to `/var/log/nginx/access.log`, and a path
-such as `/v/<slug>` names a vereniging. Once, as `admin`, from the new `root/`:
+A server whose first boot predates #682 keeps no access log, or keeps
+Ubuntu's combined one with query strings and Ubuntu's own rotation. Once, as
+`admin`, from the new `root/` (`https.conf` is linked into
+`/etc/nginx/opencash-https/`, so the new file applies by itself):
 
 ```sh
 sudo install -m 644 /etc/opencash/nginx/http.conf /etc/nginx/sites-available/opencash
+sudo install -m 644 /etc/logrotate.d/nginx /etc/logrotate.d/nginx
 sudo nginx -t && sudo systemctl reload nginx
-sudo nginx -T 2>/dev/null | grep -E '^\s*(access_log|error_log)'
-sudo rm -f /var/log/nginx/access.log*
-sudo find /var/log/nginx -name 'error.log*' -delete
-sudo systemctl reload nginx
+sudo nginx -T 2>/dev/null | grep -E '^\s*(log_format|access_log|error_log)'
+sudo logrotate --debug /etc/logrotate.d/nginx
+curl -s -o /dev/null 'https://opencash.nl/?check=1'; sudo tail -n 1 /var/log/nginx/access.log
 ```
 
-`nginx -T` shows Ubuntu's own `access_log` and `error_log` lines next to
-`access_log off;` and `error_log /var/log/nginx/error.log crit;`; `off`
-cancels every `access_log` of the http level, and the http level's
-`error_log` replaces the one it would inherit (nginx, `ngx_http_log_module`
-and `ngx_core_module`). After a few requests, `/var/log/nginx/access.log`
-does not exist.
+`nginx -T` shows the `opencash` log format and an
+`access_log /var/log/nginx/access.log opencash;` in each of the five servers,
+which replaces Ubuntu's `access_log` of the http level (nginx,
+`ngx_http_log_module`), and `error_log /var/log/nginx/error.log warn;`. The
+last line of the access log shows `GET / HTTP/2.0` without `?check=1`, once.
+`logrotate --debug` lists both logs with a daily rotation and 14 rotations
+kept.
+
+The error log keeps the full request line, query string included, when nginx
+cannot reach the app (nginx has no format for error lines). That is accepted
+(#682): upstream errors are needed to diagnose an outage, a token lands there
+only while the app is down, the OIDC code is single-use and expires in
+minutes, and only `root` and `adm` read the log, who can already read far more
+on this server.
 
 ### The admin dashboard on a server from before it (#366)
 

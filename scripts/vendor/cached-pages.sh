@@ -80,6 +80,8 @@ congressus-kennisbank 2637210.html 99d51913d457668ef7abb3dd9275bd1999b3796e89995
 congressus-kennisbank 2743284.html 68915ef3d04005680c0c0af4ebe5d3c4f33b0377702691a42f34ca0ec000258d https://support.congressus.nl/nl/articles/2743284-hoe-verloopt-inloggen-met-congressus
 congressus-kennisbank 2781242.html 3e95eb44ab0a75dd579f960a643dc61ddbfeae9f5f5c5f0585397b85b4ed651d https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api
 congressus-kennisbank 4449174.html 9bbd0c29e63aa6c7349188b8c96bdc875d9eb2f839d53342cd82c41b96940621 https://support.congressus.nl/nl/articles/4449174-sepa-machtiging-toevoegen-en-of-iban-met-incasso-machtiging-wijzigen
+congressus-kennisbank 4860333.html 4a264dc7991453db0181077643ec0bf14256bd7f1a728cc248e0ccaee272d291 https://support.congressus.nl/nl/articles/4860333-een-creditfactuur-maken
+congressus-kennisbank 6087302.html 2439a3060246f4b0ec6f3250264b51c31782f9ca525c628b17679037f0feaa66 https://support.congressus.nl/nl/articles/6087302-je-mollie-account-koppelen-aan-congressus
 congressus-kennisbank 9665410.html 7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8 https://support.congressus.nl/nl/articles/9665410-betalingen-ontvangen-en-verwerken
 congressus-kennisbank 18356268.html 89d39ef841cb8fb87ac992243b0ed75c35f92ef6f64ae417bfee662e40ebe9d8 https://support.congressus.nl/nl/articles/18356268-inloggen-met-congressus-via-openid-connect
 congressus-kennisbank discovery/www.histos.nl.json 2b15abaf1c2c991e41d45a78016a84f01042686bd5c15a5eef124c397cdee539 https://www.histos.nl/.well-known/openid-configuration
@@ -279,6 +281,13 @@ ABOUT
   esac
 }
 
+# PROVENANCE.md on stdin without what moves on every fetch while the pins
+# hold: the fetch date and the size of a page as served.
+volatile_masked() {
+  sed -E -e 's/^- Fetched: [0-9]{4}-[0-9]{2}-[0-9]{2} /- Fetched: DATE /' \
+    -e 's/\([0-9]+ bytes as served\)/(SIZE bytes as served)/'
+}
+
 fetch() {
   local tree path want url got dest digest row
   for tree in "${trees[@]}"; do
@@ -307,7 +316,6 @@ fetch() {
     mkdir -p .vendor-cache
     mv "$tmp/$tree" ".vendor-cache/$tree"
     dest="docs/specs/$tree"
-    rm -rf "$dest"
     mkdir -p "$dest"
     {
       cat << 'PROV'
@@ -345,7 +353,13 @@ PROV
    script and the digest of the "$row" row.
 2. Run \`scripts/checks/versions.sh\`.
 PROV
-    } > "$dest/PROVENANCE.md"
+    } > "$tmp/$tree.provenance"
+    if [[ -f "$dest/PROVENANCE.md" ]] &&
+      [[ "$(volatile_masked < "$dest/PROVENANCE.md")" = "$(volatile_masked < "$tmp/$tree.provenance")" ]]; then
+      say "$tree: no pin moved, PROVENANCE.md kept"
+    else
+      mv "$tmp/$tree.provenance" "$dest/PROVENANCE.md"
+    fi
     say "$tree: $(corpus_file_count ".vendor-cache/$tree") files cached, digest $digest"
   done
 }
@@ -375,6 +389,12 @@ self_test() {
   [[ "$(pin_of "$work/a.html")" != "$(pin_of "$work/b.html")" ]] ||
     fail "a page without an element kept its pin when its navigation changed"
   (pin_of "$work/d.html" main) > /dev/null 2>&1 && fail "a page without <main> was pinned"
+  [[ "$(printf -- '- Fetched: 2026-12-18 by x\n- a.html pin 1 (99858 bytes as served)\n' | volatile_masked)" = \
+    "$(printf -- '- Fetched: 2027-01-05 by x\n- a.html pin 1 (99852 bytes as served)\n' | volatile_masked)" ]] ||
+    fail "a new fetch date or page size with the same pin would restamp PROVENANCE.md"
+  [[ "$(printf -- '- a.html pin 1 (9 bytes as served)\n' | volatile_masked)" != \
+    "$(printf -- '- a.html pin 2 (9 bytes as served)\n' | volatile_masked)" ]] ||
+    fail "a moved pin would keep the old PROVENANCE.md"
   say "self-test passed"
 }
 

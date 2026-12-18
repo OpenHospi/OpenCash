@@ -140,3 +140,66 @@ test('a refused second factor after the issuer shows the refusal and waits for a
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'tweede-factor-geweigerd');
 });
+
+/** Serves the page at `path` with `props` laid over the ones the server sent. */
+async function withProps(page: Page, path: string, props: Record<string, unknown>) {
+    await page.route(`**${path}`, async (route) => {
+        if (route.request().resourceType() !== 'document') {
+            return route.continue();
+        }
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+            /(<script data-page="app" type="application\/json">)(.*?)(<\/script>)/s,
+            (_, open: string, json: string, close: string) => {
+                const data = JSON.parse(json) as { props: Record<string, unknown> };
+                data.props = { ...data.props, ...props };
+                return `${open}${JSON.stringify(data).replaceAll('</', '<\\/')}${close}`;
+            },
+        );
+        await route.fulfill({ response, body });
+    });
+}
+
+test('the penningmeester switches the IBAN prefill and a member finds the IBAN in the form', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    const { link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+
+    // The journeys have no issuer to connect, so the page is served as with a Congressus issuer.
+    await withProps(page, '/settings/sign-in', {
+        issuer: {
+            kind: 'congressus',
+            issuer: 'https://leden.example.test',
+            clientId: 'opencash-app',
+            prefillIban: false,
+        },
+    });
+    await page.goto('/settings/sign-in');
+    const prefill = page.getByRole('switch', { name: 'IBAN uit Congressus invullen' });
+    await expect(prefill).not.toBeChecked();
+    await expect(
+        page.getByText('Zet eerst in je Congressus-app de scope bank aan bij Maximum access scope.'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'inloggen-iban');
+
+    // A synthetic IBAN, the example of Congressus kennisbank 2637210.
+    await withProps(page, '/declaraties', {
+        prefill: { iban: 'NL91ABNA0417164300', holder: 'Sam Proef' },
+        previous: null,
+    });
+    await page.goto('/declaraties');
+    await page.getByRole('button', { name: 'Nieuwe declaratie' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('textbox', { name: 'IBAN' })).toHaveValue('NL91ABNA0417164300');
+    await expect(dialog.getByRole('textbox', { name: 'Naam rekeninghouder' })).toHaveValue('Sam Proef');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'declaratie-iban-uit-congressus');
+});
