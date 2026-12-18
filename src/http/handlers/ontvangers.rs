@@ -85,7 +85,7 @@ pub async fn show(
         "BetalingenAanPersonen/Show",
         props! {
             shell => home::shell(&user).await?,
-            canBook => user.can(LedgerPolicy::book, ()).await?,
+            canEdit => user.can(LedgerPolicy::configure, ()).await?,
             person => json!({ "id": ontvanger.id, "name": name, "adult": adult, "member": ontvanger.user_id.is_some() }),
             year,
             limits => limits(year),

@@ -1,0 +1,1 @@
+- Only the penningmeester records and removes payments in the register of payments to people and changes its year setting, ages and UBD details; the bestuur, the kascommissie and the aspirant-penningmeester read it.

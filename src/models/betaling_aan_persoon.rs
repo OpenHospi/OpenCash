@@ -207,10 +207,10 @@ impl Betaling {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, a validation error for a payment without a
+    /// Returns a `403` when `actor` is not the penningmeester, a validation error for a payment without a
     /// person or with months out of order, and the database's error.
     pub async fn record(actor: &User, form: NewBetaling) -> laravel::Result<Self> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         if form.first_month.day() != 1 || form.last_month.day() != 1 || form.last_month < form.first_month {
             invalid!(last_month => "months");
         }
@@ -241,10 +241,10 @@ impl Betaling {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, a `404` for a payment of no register of the
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` for a payment of no register of the
     /// actor's vereniging, and the database's error.
     pub async fn remove(actor: &User, id: BetalingId) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         let removed = Self::query()
             .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id))
             .delete()
@@ -317,12 +317,12 @@ impl Ontvanger {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, a `404` for a person of no register of the actor's
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` for a person of no register of the actor's
     /// vereniging or one the overview of that year does not name, and the database's error.
     // NOTE: Uitvoeringsbesluit IB 2001 art. 22a lid 3 onder a: name, address and date of birth of
     // the payee; AVG art. 5 lid 1 onder c: only for the payees the overview names.
     pub async fn set_ubd_details(actor: &User, id: OntvangerId, details: UbdDetails) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         let named = Register::of(actor.vereniging_id, details.year)
             .await?
             .ubd()?
@@ -342,10 +342,10 @@ impl Ontvanger {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, a `404` for a person of no register of the actor's
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` for a person of no register of the actor's
     /// vereniging, and the database's error.
     pub async fn set_adult(actor: &User, id: OntvangerId, choice: AdultChoice) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         let ontvanger = Self::find_in(actor.vereniging_id, id).await?;
         OntvangerJaar::upsert(
             row!([OntvangerJaar {
@@ -424,9 +424,9 @@ impl RegelingJaar {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, and the database's error.
+    /// Returns a `403` when `actor` is not the penningmeester, and the database's error.
     pub async fn set(actor: &User, choice: YearChoice) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         Self::upsert(
             row!([Self {
                 year: choice.year,
