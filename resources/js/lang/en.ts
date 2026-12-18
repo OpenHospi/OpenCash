@@ -295,6 +295,7 @@ const en: Messages = {
         lastPenningmeester: 'The association always keeps at least one treasurer.',
         ownReset: 'You do not reset your own passkeys; use a recovery code.',
         noPasskey: 'They have no passkey yet; send the invitation again.',
+        resetExpired: 'The proposal expired after 7 days. Propose the reset again.',
         appointedOn: 'Fill in the date of the ALV, for the kascommissie only.',
         kind: 'Choose board, kascommissie or treasurer-elect.',
         inviteKind: 'Choose board, kascommissie, treasurer-elect or no role.',
@@ -1210,6 +1211,7 @@ const en: Messages = {
             'A second board member confirms the reset. Then every passkey and recovery code stops working, every session ends and a new invitation follows.',
         confirmReset: 'Confirm the passkey reset',
         resetProposed: 'Reset proposed',
+        withdrawReset: 'Withdraw the reset proposal',
         resend: 'Send the invitation again',
     },
     rekeningschema: {

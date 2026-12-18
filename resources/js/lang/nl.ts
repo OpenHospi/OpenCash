@@ -299,6 +299,7 @@ const nl = {
         lastPenningmeester: 'De vereniging houdt altijd minstens één penningmeester.',
         ownReset: 'Je eigen passkeys reset je niet; gebruik een herstelcode.',
         noPasskey: 'Diegene heeft nog geen passkey; stuur de uitnodiging opnieuw.',
+        resetExpired: 'Het voorstel is na 7 dagen verlopen. Stel de reset opnieuw voor.',
         appointedOn: 'Vul de datum van de ALV in, alleen bij de kascommissie.',
         kind: 'Kies bestuur, kascommissie of aspirant-penningmeester.',
         inviteKind: 'Kies bestuur, kascommissie, aspirant-penningmeester of geen rol.',
@@ -1194,6 +1195,7 @@ const nl = {
             'Een tweede bestuurslid bevestigt de reset. Daarna vervallen alle passkeys en herstelcodes, eindigen alle sessies en volgt een nieuwe uitnodiging.',
         confirmReset: 'Reset van passkeys bevestigen',
         resetProposed: 'Reset voorgesteld',
+        withdrawReset: 'Voorstel voor reset intrekken',
         resend: 'Uitnodiging opnieuw sturen',
     },
     rekeningschema: {

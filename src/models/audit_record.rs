@@ -116,6 +116,12 @@ pub enum AuditAction {
     RecoveryCodeUsed,
     /// A bestuurslid proposed to reset the passkeys of a penningmeester; the subject is the reset.
     PasskeyResetProposed,
+    /// The bestuurslid who proposed to reset the passkeys of a penningmeester withdrew it; the
+    /// subject is the reset.
+    PasskeyResetWithdrawn,
+    /// A proposal to reset the passkeys of a penningmeester expired unconfirmed, recorded when a
+    /// new proposal took its place; the subject is the reset.
+    PasskeyResetExpired,
     /// Every passkey of a user was revoked by someone else, who sent a new invitation; the subject
     /// is the reset.
     PasskeysReset,
@@ -157,7 +163,7 @@ pub struct AuditRecord {
     pub id: i64,
     #[default]
     pub vereniging_id: VerenigingId,
-    /// Who acted: `None` for the operator at the console.
+    /// Who acted: `None` for the operator at the console, or for a proposal that expired.
     pub actor_id: Option<UserId>,
     pub action: AuditAction,
     pub subject_id: i64,

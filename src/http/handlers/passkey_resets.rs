@@ -27,6 +27,14 @@ pub async fn update(
     refused(PasskeyReset::confirm(&actor, user).await)
 }
 
+/// Withdraws the actor's own proposal to reset a penningmeester's passkeys.
+pub async fn destroy(
+    Authenticated(actor): Authenticated<User>,
+    Params(user): Params<UserId>,
+) -> laravel::Result<Redirect> {
+    refused(PasskeyReset::withdraw(&actor, user).await)
+}
+
 /// Shows a refused reset on the page.
 fn refused(reset: laravel::Result<PasskeyReset>) -> laravel::Result<Redirect> {
     match reset {
@@ -34,6 +42,7 @@ fn refused(reset: laravel::Result<PasskeyReset>) -> laravel::Result<Redirect> {
         Err(error) => match error.downcast_ref::<ResetError>() {
             Some(ResetError::Own) => invalid!(role => "ownReset"),
             Some(ResetError::NoPasskey) => invalid!(role => "noPasskey"),
+            Some(ResetError::Expired) => invalid!(role => "resetExpired"),
             None => Err(error),
         },
     }

@@ -131,8 +131,9 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
     let data = match section.as_str() {
         "profiel" => json!({ "name": "Sam de Penningmeester", "email": "penningmeester@example.org" }),
         "passkeys" => json!({ "passkeys": [
-            { "id": 1, "name": "iCloud-sleutelhanger", "created": "2026-09-02", "used": "2026-10-03", "backedUp": true },
-            { "id": 2, "name": "YubiKey 5C", "created": "2026-09-02", "used": "2026-09-15", "backedUp": false },
+            { "id": 1, "name": "iCloud-sleutelhanger", "created": "2026-09-02", "used": "2026-10-03", "backedUp": true, "deviceBound": false },
+            { "id": 2, "name": "Wachtwoordmanager", "created": "2026-10-01", "used": null, "backedUp": false, "deviceBound": false },
+            { "id": 3, "name": "YubiKey 5C", "created": "2026-09-02", "used": "2026-09-15", "backedUp": false, "deviceBound": true },
         ] }),
         "herstelcodes" => json!({ "left": 8, "total": 10 }),
         "weergave" | "sessies" => json!({}),
