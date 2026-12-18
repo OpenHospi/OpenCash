@@ -8,9 +8,9 @@ Vendored verbatim by `scripts/vendor/rfcs.sh` from the RFC Editor
 change the pin in docs/VERSIONS.md and re-run the script.
 
 - Fetched: 2026-12-17
-- Files: 34
+- Files: 35
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `d87792bd07f86ded4e2b1728965dabc23f34a0d1521eefa370593fe893e46068`
+  `PROVENANCE.md` excluded): `354de594f2f5419ed013605422cc6d0ebfe262854f6eb791544d82e03b63f5b3`
 - Licence: an RFC published from 2009-12-28 is "Copyright (c) <year> IETF
   Trust and the persons identified as the document authors. All rights
   reserved." and "subject to BCP 78 and the IETF Trust's Legal Provisions
@@ -24,7 +24,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
   without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8176, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9116, RFC 9180, RFC 9207, RFC 9449, RFC 9580, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
   2015-03-25, fall under TLP 5.0
   (<https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>);
-  RFC 5869, RFC 6177, RFC 6265, RFC 6749, RFC 6750 and RFC 7009, published before, under TLP 4.0, effective
+  RFC 5869, RFC 6177, RFC 6265, RFC 6749, RFC 6750, RFC 6890 and RFC 7009, published before, under TLP 4.0, effective
   2009-12-28 (<https://trustee.ietf.org/license-info/IETF-TLP-4.htm>), whose
   section 3.c.i grants the same in the same words.
   RFC 3207, RFC 3986, RFC 4180, RFC 4291 and RFC 5321, published before 2008-11-10, carry "Copyright (C) The Internet
@@ -53,6 +53,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
 | RFC 6265 | HTTP State Management Mechanism | April 2011 | PROPOSED STANDARD | none | `dc4177094813e85a44a7897b892b76bc09160b3a03aea44f0f511f3a98f91933` |
 | RFC 6749 | The OAuth 2.0 Authorization Framework | October 2012 | PROPOSED STANDARD | RFC8252, RFC8996, RFC9700 | `f204fc8661d6c92d2ec6e0b54808f961a9ad26e792f57f312d9528335519bd71` |
 | RFC 6750 | The OAuth 2.0 Authorization Framework: Bearer Token Usage | October 2012 | PROPOSED STANDARD | RFC8996, RFC9700 | `9dc385cf4ecdd85024e5a95e447ede9230e11700bf35251906b25b37557d604b` |
+| RFC 6890 | Special-Purpose IP Address Registries | April 2013 | BEST CURRENT PRACTICE | RFC8190 | `ce738958287c710cb52016741114cbd4ba9c0b01a8db43adac7e0b7daa28dd3c` |
 | RFC 7009 | OAuth 2.0 Token Revocation | August 2013 | PROPOSED STANDARD | none | `b2f346d5a87ba9d7f09047901257a65f7ac0b26352095969c25821afab447829` |
 | RFC 7515 | JSON Web Signature (JWS) | May 2015 | PROPOSED STANDARD | none | `ecbf84674118e62526511c1237e1deaa86aada86d25b247623a2a7e04ae62e40` |
 | RFC 7517 | JSON Web Key (JWK) | May 2015 | PROPOSED STANDARD | none | `681c19b92a85068716b7e89c5815aa821bd3f11c755ff1c641b40ae9851bb33c` |
