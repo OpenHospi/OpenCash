@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRoundIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -36,6 +36,8 @@ interface Props {
     proposedName: string;
     /** The vereniging requires a passkey that cannot be backed up, and the user has none yet. */
     hardwareKeyDue: boolean;
+    /** A role holder signed in with one factor and no passkey, sent here from a page of the role. */
+    roleNeedsPasskey: boolean;
 }
 
 /**
@@ -43,7 +45,15 @@ interface Props {
  * holds first (ASVS 5.0 7.5.1); the server checks both answers in one request. A user without a
  * passkey signs in again at the issuer before adding the first.
  */
-export default function Passkeys({ passkeys, confirm, issuer, add, proposedName, hardwareKeyDue }: Props) {
+export default function Passkeys({
+    passkeys,
+    confirm,
+    issuer,
+    add,
+    proposedName,
+    hardwareKeyDue,
+    roleNeedsPasskey,
+}: Props) {
     const t = useMessages();
     const m = t.myAccount;
     const page = usePage<{ errors: Record<string, string> }>();
@@ -112,6 +122,17 @@ export default function Passkeys({ passkeys, confirm, issuer, add, proposedName,
             }
         >
             <div aria-live="polite">
+                {roleNeedsPasskey && (
+                    <Alert>
+                        <KeyRoundIcon />
+                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                            {m.roleNeedsPasskey}
+                            <Link href="/declaraties" className="underline underline-offset-4">
+                                {m.backToDeclaraties}
+                            </Link>
+                        </AlertDescription>
+                    </Alert>
+                )}
                 {hardwareKeyDue && (
                     <Alert>
                         <KeyRoundIcon />
