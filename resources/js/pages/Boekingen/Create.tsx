@@ -483,7 +483,7 @@ function Money({
 
     return (
         <FieldGroup>
-            {!document && <DocumentField error={error('files')} />}
+            {document ? <FieldError>{error('document')}</FieldError> : <DocumentField error={error('files')} />}
             <div className="grid gap-6 sm:grid-cols-2">
                 <DatePicker
                     name="date"
