@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The SEPA credit transfer file (pain.001.001.09) a vereniging uploads at its bank.
+//! The SEPA credit transfer file (pain.001) a vereniging uploads at its bank.
 //!
 //! The file follows the EPC SCT Customer-to-PSP Implementation Guidelines
 //! 2025 v1.0 (EPC132-08) with the Dutch usage rules of the Betaalvereniging
-//! NL IG SEPA Credit Transfer 2023 v1.0, which name pain.001.001.09.
+//! NL IG SEPA Credit Transfer 2023 v1.0, in the pain.001 version the bank of
+//! the paying account describes ([`Pain001Version::of_bank`]).
 
 use std::fmt::Write as _;
 
@@ -15,8 +16,46 @@ use thiserror::Error;
 
 use crate::Iban;
 
-/// The namespace of pain.001.001.09.
-const NAMESPACE: &str = "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09";
+/// A pain.001 version a bank takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pain001Version {
+    /// pain.001.001.03 (CustomerCreditTransferInitiationV03).
+    V03,
+    /// pain.001.001.09 (CustomerCreditTransferInitiationV09).
+    V09,
+}
+
+impl Pain001Version {
+    /// The version the bank of `account` describes for the file its business banking takes, or
+    /// `None` for a bank without a published description.
+    // NOTE: each bank's own description (docs/specs/payment-formats/PROVENANCE.md), keyed on the
+    // bank code of a Dutch IBAN: ABN AMRO addendum pain.001.001.09 (July 2023); ING OneXML usage
+    // guide 5.3, 1.2, for InsideBusiness Payments: pain.001.001.09; Rabobank Generic Payment File
+    // 1.9.3, 1 and 1.1, for Rabobank Internetbankieren (Professional) and Rabo Business Banking:
+    // pain.001.001.03; de Volksbank publishes the NL IG SCT 2023 (pain.001.001.09) as RegioBank's,
+    // and ASN Bank, SNS and RegioBank are its brands on one platform. Triodos, bunq, Knab and Qonto
+    // publish none.
+    #[must_use]
+    pub fn of_bank(account: &Iban) -> Option<Self> {
+        let iban = account.as_str();
+        if !iban.starts_with("NL") {
+            return None;
+        }
+        match iban.get(4..8)? {
+            "ABNA" | "INGB" | "ASNB" | "SNSB" | "RBRB" => Some(Self::V09),
+            "RABO" => Some(Self::V03),
+            _ => None,
+        }
+    }
+
+    /// The XML namespace of the version.
+    const fn namespace(self) -> &'static str {
+        match self {
+            Self::V03 => "urn:iso:std:iso:20022:tech:xsd:pain.001.001.03",
+            Self::V09 => "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09",
+        }
+    }
+}
 
 /// The largest amount of one transfer, in cents.
 // NOTE: EPC132-08 2025 v1.0, 2.95 Instructed Amount: "0.01 or more and 999999999.99 or less".
@@ -25,6 +64,8 @@ const MAX_CENTS: i64 = 99_999_999_999;
 /// The payments of one file, all from one account of the debtor.
 #[derive(Debug)]
 pub struct CreditTransfers<'a> {
+    /// The pain.001 version to write.
+    pub version: Pain001Version,
     /// The message and payment information identification, unique per debtor.
     pub message_id: &'a str,
     /// When the file was made, in the debtor's local time.
@@ -75,7 +116,7 @@ pub enum Pain001Error {
     Name,
 }
 
-/// Writes the pain.001.001.09 file of `file`: one payment information block,
+/// Writes the pain.001 file of `file` in its version: one payment information block,
 /// booked per transfer, with its control sums.
 ///
 /// Names and remittance information are brought to the SEPA Latin character
@@ -106,7 +147,11 @@ pub fn write_pain001(file: &CreditTransfers<'_>) -> Result<String, Pain001Error>
 
     let mut xml = String::with_capacity(count.saturating_mul(640).saturating_add(1_200));
     xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    let _ = write!(xml, "<Document xmlns=\"{NAMESPACE}\"><CstmrCdtTrfInitn>");
+    let _ = write!(
+        xml,
+        "<Document xmlns=\"{}\"><CstmrCdtTrfInitn>",
+        file.version.namespace()
+    );
     let _ = write!(
         xml,
         "<GrpHdr><MsgId>{message_id}</MsgId><CreDtTm>{}</CreDtTm><NbOfTxs>{count}</NbOfTxs>\
@@ -119,10 +164,18 @@ pub fn write_pain001(file: &CreditTransfers<'_>) -> Result<String, Pain001Error>
         xml,
         "<PmtInf><PmtInfId>{message_id}</PmtInfId><PmtMtd>TRF</PmtMtd><BtchBookg>false</BtchBookg>\
          <NbOfTxs>{count}</NbOfTxs><CtrlSum>{total}</CtrlSum>\
-         <PmtTpInf><SvcLvl><Cd>SEPA</Cd></SvcLvl></PmtTpInf>\
-         <ReqdExctnDt><Dt>{}</Dt></ReqdExctnDt><Dbtr><Nm>{debtor}</Nm></Dbtr>\
-         <DbtrAcct><Id><IBAN>{}</IBAN></Id></DbtrAcct>",
-        file.execution_date,
+         <PmtTpInf><SvcLvl><Cd>SEPA</Cd></SvcLvl></PmtTpInf>",
+    );
+    // NOTE: pain.001.001.03 types RequestedExecutionDate as an ISODate; pain.001.001.09 as the
+    // DateAndDateTime2Choice, whose Date EPC132-08 2025 v1.0, 2.17 to 2.19 asks.
+    match file.version {
+        Pain001Version::V03 => write!(xml, "<ReqdExctnDt>{}</ReqdExctnDt>", file.execution_date),
+        Pain001Version::V09 => write!(xml, "<ReqdExctnDt><Dt>{}</Dt></ReqdExctnDt>", file.execution_date),
+    }
+    .ok();
+    let _ = write!(
+        xml,
+        "<Dbtr><Nm>{debtor}</Nm></Dbtr><DbtrAcct><Id><IBAN>{}</IBAN></Id></DbtrAcct>",
         file.debtor_iban.as_str(),
     );
     // NOTE: EPC132-08 2025 v1.0, 2.54 and 2.61: without a BIC the debtor agent is

@@ -63,14 +63,7 @@ test('a new vereniging signs up through the wizard and waits for the review', as
         .first()
         .click();
     await expect(date).not.toHaveText('Kies een datum');
-    await page
-        .getByRole('group', { name: /Btw-plichtig/ })
-        .getByRole('radio', { name: 'Nee' })
-        .click();
-    await page
-        .getByRole('group', { name: /vakbondsgebied/ })
-        .getByRole('radio', { name: 'Ja' })
-        .click();
+    await page.getByRole('radio', { name: 'Nee' }).click();
     await page.getByLabel('Rol-adres voor meldingen').fill('bestuur@example.test');
     // The server names the field that is missing.
     await page.getByRole('button', { name: 'Volgende' }).click();

@@ -43,7 +43,6 @@ interface SignupVereniging {
     city: string;
     kind: Kind;
     btw_plichtig: boolean;
-    special_categories: boolean;
     boekjaar_start: string;
     role_address: string;
     about: string | null;
@@ -283,68 +282,19 @@ function InUseStep() {
     );
 }
 
-/** A required yes or no question as two radio buttons, `value` being '', 'true' or 'false'. */
-function YesNo({
-    name,
-    legend,
-    hint,
-    value,
-    onChange,
-    error,
-}: {
-    name: string;
-    legend: string;
-    hint: string;
-    value: string;
-    onChange: (value: string) => void;
-    error: string | undefined;
-}) {
-    const t = useMessages();
-
-    return (
-        <FieldSet data-invalid={error ? true : undefined}>
-            <FieldLegend variant="label" className="flex items-center gap-1">
-                {legend}
-                <Hint text={hint} />
-            </FieldLegend>
-            <RadioGroup value={value} onValueChange={(value) => onChange(String(value))}>
-                {(['true', 'false'] as const).map((option) => (
-                    <Field key={option} orientation="horizontal">
-                        <RadioGroupItem
-                            value={option}
-                            id={`${name}-${option}`}
-                            aria-invalid={error ? true : undefined}
-                        />
-                        <FieldLabel htmlFor={`${name}-${option}`} className="font-normal">
-                            {option === 'true' ? t.signup.yes : t.signup.no}
-                        </FieldLabel>
-                    </Field>
-                ))}
-            </RadioGroup>
-            <FieldError>{error && validationMessage(t, error)}</FieldError>
-        </FieldSet>
-    );
-}
-
-/** Step 2: the vereniging's name, kind, place, boekjaar, btw, special categories and role address. */
+/** Step 2: the vereniging's name, kind, place, boekjaar, btw and role address. */
 function VerenigingStep({ found, vereniging }: { found: Found | null; vereniging: SignupVereniging | null }) {
     const t = useMessages();
     const s = t.signup;
     const kinds = KINDS.map((kind) => ({ value: kind, label: s.kinds[kind] }));
     const [kind, setKind] = useState<Kind | null>(vereniging?.kind ?? null);
     const [btw, setBtw] = useState<string>(vereniging === null ? '' : String(vereniging.btw_plichtig));
-    const [art9, setArt9] = useState<string>(vereniging === null ? '' : String(vereniging.special_categories));
 
     return (
         <Form
             action="/aanmelden/vereniging"
             method="post"
-            transform={(data) => ({
-                ...data,
-                kind,
-                btw_plichtig: btw === '' ? undefined : btw === 'true',
-                special_categories: art9 === '' ? undefined : art9 === 'true',
-            })}
+            transform={(data) => ({ ...data, kind, btw_plichtig: btw === '' ? undefined : btw === 'true' })}
             className="flex flex-col gap-6"
         >
             {({ errors, processing }) => (
@@ -441,22 +391,29 @@ function VerenigingStep({ found, vereniging }: { found: Found | null; vereniging
                                 error={errors.year_start && validationMessage(t, errors.year_start)}
                             />
                             <FieldDescription className="-mt-4">{s.yearStartHint}</FieldDescription>
-                            <YesNo
-                                name="btw"
-                                legend={s.btw}
-                                hint={s.btwHint}
-                                value={btw}
-                                onChange={setBtw}
-                                error={errors.btw_plichtig}
-                            />
-                            <YesNo
-                                name="art9"
-                                legend={s.art9}
-                                hint={s.art9Hint}
-                                value={art9}
-                                onChange={setArt9}
-                                error={errors.special_categories}
-                            />
+                            <FieldSet data-invalid={errors.btw_plichtig ? true : undefined}>
+                                <FieldLegend variant="label" className="flex items-center gap-1">
+                                    {s.btw}
+                                    <Hint text={s.btwHint} />
+                                </FieldLegend>
+                                <RadioGroup value={btw} onValueChange={(value) => setBtw(String(value))}>
+                                    {(['true', 'false'] as const).map((value) => (
+                                        <Field key={value} orientation="horizontal">
+                                            <RadioGroupItem
+                                                value={value}
+                                                id={`btw-${value}`}
+                                                aria-invalid={errors.btw_plichtig ? true : undefined}
+                                            />
+                                            <FieldLabel htmlFor={`btw-${value}`} className="font-normal">
+                                                {value === 'true' ? s.yes : s.no}
+                                            </FieldLabel>
+                                        </Field>
+                                    ))}
+                                </RadioGroup>
+                                <FieldError>
+                                    {errors.btw_plichtig && validationMessage(t, errors.btw_plichtig)}
+                                </FieldError>
+                            </FieldSet>
                             <TextField
                                 id="address"
                                 label={

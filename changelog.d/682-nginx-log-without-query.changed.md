@@ -1,0 +1,1 @@
+- The web server's access log leaves out what follows the question mark in a link, so a signed invitation link or a sign-in code never lands in it.

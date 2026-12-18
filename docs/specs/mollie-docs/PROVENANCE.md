@@ -1,20 +1,20 @@
 <!-- This file describes third-party material that is cache only: no copy
      of it is committed. It keeps its upstream licence. -->
 
-# Provenance: Mollie documentation pages (Connect, webhooks, idempotency, rate limits)
+# Provenance: Mollie documentation pages (Connect, webhooks, idempotency, rate limits, balance and settlements)
 
 Fetched verbatim by `scripts/vendor/mollie-api.sh` into the git-ignored
 `.vendor-cache/mollie-docs/`. Never commit a copy and never edit it.
 
-- Source: <https://docs.mollie.com/>, 16 pages in the Markdown form the
+- Source: <https://docs.mollie.com/>, 22 pages in the Markdown form the
   site serves at `<page>.md` (the form its <https://docs.mollie.com/llms.txt>
   index lists); each page carries an `updatedAt` front-matter stamp
 - Pin: the cache tree digest below; the pages have no immutable URL, so the
   script refuses a fetch whose bytes moved
-- Fetched: 2026-12-16
+- Fetched: 2026-12-18
 - Mode: cache
 - Cache tree digest (sha256 over the sorted per-file `sha256  path`
-  listing of `.vendor-cache/mollie-docs/`): `a9266c97c9ac0b048abc82451402d3a18932945caaf2afcb38942c547990b623`
+  listing of `.vendor-cache/mollie-docs/`): `2445ef364130d2245d4c2ab4cda80b0f320edd34893661a02469a33c2c8f1457`
 - Licence: none stated. The pages carry no copyright or licence notice and
   docs.mollie.com links no terms for its documentation; with no licence,
   no copy is committed (mode `cache`).
@@ -26,9 +26,15 @@ Fetched verbatim by `scripts/vendor/mollie-api.sh` into the git-ignored
 - `docs/connect-onboard-merchants.md` sha256 `b564c450133f355add87454a7624e2324a1f7bbbb80d7b40ff3ebbaa44c05a32`, from <https://docs.mollie.com/docs/connect-onboard-merchants.md>
 - `docs/connect-go-live.md` sha256 `365ffe3946b2b39426f9da8c8d3d0b6438a75ac9fbb26892a1b59b4f8ea894d9`, from <https://docs.mollie.com/docs/connect-go-live.md>
 - `docs/permissions.md` sha256 `c3a3bb722fb467a754a1df587cd608a9dd819fdbda074cbf3a1caf079ac9797e`, from <https://docs.mollie.com/docs/permissions.md>
+- `docs/balance.md` sha256 `eb1c1d8b62ac2fe1af73d47f9fadd4a8b1abe34e9d9ab8dad64aae17a16d9f59`, from <https://docs.mollie.com/docs/balance.md>
+- `docs/payouts.md` sha256 `0054298b198ae44c786ee4278f6213e06f11fa89ff292e11c3d7197b37602b9f`, from <https://docs.mollie.com/docs/payouts.md>
+- `docs/settlement-report.md` sha256 `a4a2fe931e750d7f83ce9516094950dc8845cbcb88274ba0b8c21e2600f13cde`, from <https://docs.mollie.com/docs/settlement-report.md>
+- `docs/balance-report.md` sha256 `ba3d9ea042bf4b1f6aec57a7e1183f259defbbb00322e91d997ae9de9c6e18dc`, from <https://docs.mollie.com/docs/balance-report.md>
+- `docs/payment-links.md` sha256 `3a08dacc18b4779572be72bbd0f74af36b6190ca3388d2089c2767141f0efebe`, from <https://docs.mollie.com/docs/payment-links.md>
+- `docs/odoo-mollie-settlements-module.md` sha256 `2da3e8d13a5a5c5bb3c09d523196983e00faf6561b01f9e33072b5286f178e1c`, from <https://docs.mollie.com/docs/odoo-mollie-settlements-module.md>
 - `reference/oauth-api.md` sha256 `a44e9e3f1576ccad46034b8472b2e61c32b331fb447bd11ff636fa6f435f5090`, from <https://docs.mollie.com/reference/oauth-api.md>
-- `reference/oauth-generate-tokens.md` sha256 `cdcaae6d79033f196d6b111a3fe5f32257445004c45d6286cdd61e34b0dd7fb0`, from <https://docs.mollie.com/reference/oauth-generate-tokens.md>
-- `reference/oauth-revoke-tokens.md` sha256 `551c7529ff0a1ca05e8fc9092aa4a053c7752d5f307cfa5403c3261c28fc4d5f`, from <https://docs.mollie.com/reference/oauth-revoke-tokens.md>
+- `reference/oauth-generate-tokens.md` sha256 `4d8c3eecc0825d1a51491951c3b4eef5fb697f61d6cdc7e3e36e46d0b8c4a98b`, from <https://docs.mollie.com/reference/oauth-generate-tokens.md>
+- `reference/oauth-revoke-tokens.md` sha256 `74fe280db1a8ec02a3c2b34fb87009daa65b2e8e303bae09c2e4add7580fea15`, from <https://docs.mollie.com/reference/oauth-revoke-tokens.md>
 - `reference/authentication.md` sha256 `1bc210fe29592c288e6f2f1c36fbb1a3f357df6b5a4831da3acc1db36daed6ca`, from <https://docs.mollie.com/reference/authentication.md>
 - `reference/api-idempotency.md` sha256 `5a44682c45ac7598c0ce9152f05ef8ab34c9a9201daba143e96c09cb9c591396`, from <https://docs.mollie.com/reference/api-idempotency.md>
 - `reference/rate-limiting.md` sha256 `de1b822f3daabfce033b4749c18c3d0aa1b9d38b1ab10c6c59a3bb8c0f737497`, from <https://docs.mollie.com/reference/rate-limiting.md>

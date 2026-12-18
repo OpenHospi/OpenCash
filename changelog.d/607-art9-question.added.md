@@ -1,1 +1,0 @@
-- The signup asks whether membership reveals a faith, political opinion or trade-union membership. A vereniging that answers yes invites nobody until a bestuurslid records its ground under AVG article 9 in Gebruikers en rollen, where the answer can also be changed.

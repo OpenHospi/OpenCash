@@ -15,7 +15,7 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, te_verwerken};
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankStatement, Kostenplaats, KostenplaatsId, LedgerPolicy,
-    Registration, RolePolicy, User, Vereniging, today,
+    Registration, RolePolicy, User, today,
 };
 
 /// The kostenplaats a bank account belongs to, or none.
@@ -91,7 +91,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             ledgerAccounts => choices,
             kostenplaatsen => journal_entries::kostenplaatsen(vereniging).await?,
             canEdit => user.can(LedgerPolicy::configure, ()).await?,
-            payout => Vereniging::find_or_fail(vereniging).await?.declaratie_payout,
         },
     ))
 }

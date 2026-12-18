@@ -128,9 +128,15 @@ pub enum AuditAction {
     /// A rejected declaratie lost its receipt and IBAN at the end of their retention; the subject
     /// is the declaratie.
     DeclaratieCleared,
+    /// The penningmeester set how the vereniging paid its declaraties; the subject is the
+    /// vereniging.
     DeclaratiePayoutSet,
+    /// The penningmeester made a payment file; the subject is the file.
     PaymentFileMade,
+    /// A role holder downloaded a payment file; the subject is the file.
     PaymentFileDownloaded,
+    /// The penningmeester released a declaratie from its payment file; the subject is the
+    /// declaratie.
     PaymentFileReleased,
     /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
     BoekjaarExported,
@@ -228,12 +234,6 @@ pub enum AuditAction {
     /// The penningmeester switched the requirement of a passkey that cannot be backed up on or off;
     /// the subject is the vereniging.
     HardwareKeyRequirementSwitched,
-    /// A bestuurslid answered whether membership reveals a special category of personal data; the
-    /// subject is the vereniging.
-    SpecialCategoriesAnswered,
-    /// A bestuurslid recorded the vereniging's ground of AVG art. 9 lid 2; the subject is the
-    /// vereniging.
-    Art9GroundRecorded,
     /// A passkey that can be backed up was refused, or did not count, for a role that needs one that
     /// cannot; the subject is the user.
     SyncedPasskeyRefused,

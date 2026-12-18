@@ -98,7 +98,8 @@ pub struct Declaratie {
     pub holder: Option<Vec<u8>>,
     /// The blind index of the IBAN, as a bank line indexes its counterparty's IBAN.
     pub iban_index: Option<Vec<u8>>,
-    /// The submitter used the IBAN for no declaratie before.
+    /// The submitter used the IBAN for no declaratie before, and it is not the submitter's IBAN from
+    /// the issuer.
     pub new_iban: bool,
     #[default]
     pub status: DeclaratieStatus,
@@ -245,14 +246,17 @@ impl Declaratie {
         };
 
         let iban_index = BankLine::index_of_counterparty(vereniging, &payee.iban).await?;
-        let used = Self::query()
-            .filter(
-                Self::vereniging_id.eq(vereniging)
-                    & Self::submitted_by.eq(actor.id)
-                    & Self::iban_index.eq(iban_index.clone()),
-            )
-            .exists()
-            .await?;
+        // NOTE: ARCHITECTURE 4.5: the member's own IBAN in Congressus, the vereniging's member
+        // administration, is known as well as one the member used before.
+        let used = actor.issuer_iban_index.as_ref() == Some(&iban_index)
+            || Self::query()
+                .filter(
+                    Self::vereniging_id.eq(vereniging)
+                        & Self::submitted_by.eq(actor.id)
+                        & Self::iban_index.eq(iban_index.clone()),
+                )
+                .exists()
+                .await?;
         // The id comes first, because it is bound into every ciphertext.
         let id = db::query!("SELECT nextval('declaraties_id_seq')")
             .scalar::<DeclaratieId>()
