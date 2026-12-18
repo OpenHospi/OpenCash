@@ -16,7 +16,8 @@ use crate::encryption::{self, KeyError};
 use crate::http::handlers::boekjaren;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Account, AuditAction, AuditRecord, BankError, BankLine, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+    Account, AuditAction, AuditRecord, BankError, BankLine, MailKind, Role, RoleKind, User, UserId, Vereniging,
+    VerenigingId,
 };
 
 super::id! {
@@ -477,6 +478,9 @@ pub struct ReopenedNotice {
 impl ReopenedNotice {
     async fn handle(self) -> laravel::Result<()> {
         let vereniging = self.vereniging;
+        if !MailKind::BoekjaarReopened.sent_by(vereniging).await? {
+            return Ok(());
+        }
         let (people, notice) = vereniging
             .scope(async || {
                 let reopening = Reopening::query()
