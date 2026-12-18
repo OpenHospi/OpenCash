@@ -221,4 +221,16 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await page.getByRole('link', { name: /€ 21,05, Regels van rubriek 5b openen/ }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Regels van rubriek 5b' })).toBeVisible();
     await expectNoAxeViolations(page);
+
+    // A correction keeps the rubriek of each line, which the form shows and does not let change.
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('link', { name: 'Boeking 2026-0001 openen' }).first().click();
+    await page.getByRole('button', { name: 'Corrigeren' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0001 corrigeren' })).toBeVisible();
+    await expect(page.getByText('Btw-rubriek 5b: Voorbelasting')).toHaveCount(2);
+    await page.getByLabel('Reden').fill('Factuur opnieuw ingevoerd.');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'corrigeren-btw');
+    await page.getByRole('button', { name: 'Corrigeren en boeken' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Boeking 2026-0003' })).toBeVisible();
 });

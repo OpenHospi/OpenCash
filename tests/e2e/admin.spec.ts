@@ -16,7 +16,7 @@ test('admin sign-in is off on a server without the Google Workspace settings', a
 test('the bestuur starts a deletion only after it ticks that no preservation order runs', async ({ page }) => {
     await page.goto('/_fixtures/beheer/vereniging');
     await page.getByRole('button', { name: 'Verwijderen starten' }).click();
-    const dialog = page.getByRole('alertdialog');
+    const dialog = page.getByRole('dialog', { name: 'Verwijderen van Studentenvereniging Voorbeeld starten?' });
     await expect(dialog).toBeVisible();
     await expectNoAxeViolations(page);
     const start = dialog.getByRole('button', { name: 'Verwijderen starten' });
@@ -24,10 +24,46 @@ test('the bestuur starts a deletion only after it ticks that no preservation ord
     await dialog.getByRole('checkbox').check();
     await expect(start).toBeEnabled();
     await dialog.getByRole('button', { name: 'Annuleren' }).click();
+    await expect(dialog).toBeHidden();
+});
 
-    await page.getByRole('button', { name: 'Schorsen' }).click();
-    await expect(page.getByRole('alertdialog')).toBeVisible();
+test('the deletion dialog stays open and shows the error the server returns', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging');
+    // The journey has no admin session, so the server's refusal is played back as Inertia sends it.
+    await page.route('**/admin/verenigingen/1/deletion', async (route) => {
+        const response = await route.fetch({ url: '/_fixtures/beheer/vereniging', method: 'GET' });
+        const body = await response.json();
+        body.props.errors = { no_preservation_order: 'preservationOrder' };
+        await route.fulfill({ response, json: body });
+    });
+    await page.getByRole('button', { name: 'Verwijderen starten' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Verwijderen van Studentenvereniging Voorbeeld starten?' });
+    await dialog.getByRole('checkbox').check();
+    await dialog.getByRole('button', { name: 'Verwijderen starten' }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Bevestig dat er geen bewaarbevel loopt.')).toBeVisible();
     await expectNoAxeViolations(page);
+});
+
+test('the bestuur suspends only with a reason and is told to leave out personal data', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging');
+    await page.getByRole('button', { name: 'Schorsen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Studentenvereniging Voorbeeld schorsen?' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Zet geen persoonsgegevens in de reden.')).toBeVisible();
+    const reason = dialog.getByRole('textbox', { name: 'Reden' });
+    await expect(reason).toHaveAttribute('required', '');
+    await expect(reason).toHaveAttribute('maxlength', '500');
+    await dialog.getByRole('button', { name: 'Schorsen' }).click();
+    await expect(dialog).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('a rejected vereniging gets no suspension', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?state=rejected');
+    await expect(page.getByRole('heading', { level: 1, name: 'Studentenvereniging Voorbeeld' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Schorsen' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Verwijderen starten' })).toBeVisible();
 });
 
 test('support reads the metadata and gets no decisions of the bestuur', async ({ page }) => {

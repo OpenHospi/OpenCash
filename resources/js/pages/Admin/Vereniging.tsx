@@ -1,21 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm, usePage } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { CheckIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { type AdminPerson, AdminFrame } from '@/components/admin-frame';
 import { FormDialog } from '@/components/form-dialog';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -36,7 +27,7 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
     const t = useMessages();
     const a = t.admin;
     const { date } = useFormat();
-    const page = usePage<{ errors: Record<string, string> }>();
+    const page = usePage();
     const changed = page.flash.changed === true;
     const href = `${base}/verenigingen/${vereniging.id}`;
     const facts: [string, string | number][] = [
@@ -68,113 +59,36 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
             {admin.role === 'bestuur' && (
                 <div className="flex flex-wrap gap-2">
                     {vereniging.status === 'suspended' ? (
-                        <LiftSuspension name={vereniging.name} href={`${href}/suspension`} />
+                        <Reason
+                            label={a.lift}
+                            title={a.liftTitle(vereniging.name)}
+                            href={`${href}/suspension`}
+                            method="delete"
+                        />
                     ) : (
-                        <Confirm
-                            label={a.suspend}
-                            title={a.suspendTitle(vereniging.name)}
-                            onConfirm={() => router.post(`${href}/suspension`)}
-                        />
+                        vereniging.status !== 'rejected' && (
+                            <Reason
+                                label={a.suspend}
+                                title={a.suspendTitle(vereniging.name)}
+                                href={`${href}/suspension`}
+                                method="post"
+                            />
+                        )
                     )}
-                    {!deletionStartedAt && (
-                        <StartDeletion
-                            name={vereniging.name}
-                            href={`${href}/deletion`}
-                            error={page.props.errors.no_preservation_order}
-                        />
-                    )}
+                    {!deletionStartedAt && <StartDeletion name={vereniging.name} href={`${href}/deletion`} />}
                 </div>
             )}
         </AdminFrame>
     );
 }
 
-function Confirm({ label, title, onConfirm }: { label: string; title: string; onConfirm: () => void }) {
-    const t = useMessages();
-    const [open, setOpen] = useState(false);
-
-    return (
-        <>
-            <Button variant="outline" onClick={() => setOpen(true)}>
-                {label}
-            </Button>
-            <AlertDialog open={open} onOpenChange={setOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{title}</AlertDialogTitle>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            onClick={() => {
-                                setOpen(false);
-                                onConfirm();
-                            }}
-                        >
-                            {label}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </>
-    );
-}
-
 /** Starts the deletion once the person ticks that no preservation order runs (ARCHITECTURE 4.11, 4.14). */
-function StartDeletion({ name, href, error }: { name: string; href: string; error?: string }) {
+function StartDeletion({ name, href }: { name: string; href: string }) {
     const t = useMessages();
     const a = t.admin;
     const [open, setOpen] = useState(false);
-    const [checked, setChecked] = useState(false);
-
-    return (
-        <>
-            <Button variant="destructive" onClick={() => setOpen(true)}>
-                {a.deletion}
-            </Button>
-            <AlertDialog open={open} onOpenChange={setOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{a.deletionTitle(name)}</AlertDialogTitle>
-                    </AlertDialogHeader>
-                    <Field orientation="horizontal" data-invalid={error ? true : undefined}>
-                        <Checkbox
-                            id="no-preservation-order"
-                            checked={checked}
-                            onCheckedChange={(value) => setChecked(value === true)}
-                        />
-                        <FieldLabel htmlFor="no-preservation-order" className="font-normal">
-                            {a.noPreservationOrder}
-                        </FieldLabel>
-                    </Field>
-                    {error && <FieldError>{validationMessage(t, error)}</FieldError>}
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            disabled={!checked}
-                            onClick={() => {
-                                setOpen(false);
-                                router.post(href, { no_preservation_order: checked });
-                            }}
-                        >
-                            {a.deletion}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </>
-    );
-}
-
-/** Lifts a suspension with the reason the admin log keeps; the server restores the earlier status. */
-function LiftSuspension({ name, href }: { name: string; href: string }) {
-    const t = useMessages();
-    const a = t.admin;
-    const [open, setOpen] = useState(false);
-    const form = useForm({ reason: '' });
-    const error = form.errors.reason && validationMessage(t, form.errors.reason);
+    const form = useForm({ no_preservation_order: false });
+    const error = form.errors.no_preservation_order && validationMessage(t, form.errors.no_preservation_order);
 
     return (
         <FormDialog
@@ -186,15 +100,72 @@ function LiftSuspension({ name, href }: { name: string; href: string }) {
                 }
                 setOpen(opening);
             }}
-            trigger={<Button variant="outline">{a.lift}</Button>}
-            title={a.liftTitle(name)}
-            submit={a.lift}
-            onSubmit={() => form.delete(href, { onSuccess: () => setOpen(false) })}
+            trigger={<Button variant="destructive">{a.deletion}</Button>}
+            title={a.deletionTitle(name)}
+            submit={a.deletion}
+            disabled={!form.data.no_preservation_order || form.processing}
+            onSubmit={() => form.post(href, { onSuccess: () => setOpen(false) })}
+        >
+            <Field orientation="horizontal" data-invalid={error ? true : undefined}>
+                <Checkbox
+                    id="no-preservation-order"
+                    checked={form.data.no_preservation_order}
+                    onCheckedChange={(value) => form.setData('no_preservation_order', value === true)}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? 'no-preservation-order-error' : undefined}
+                />
+                <FieldLabel htmlFor="no-preservation-order" className="font-normal">
+                    {a.noPreservationOrder}
+                </FieldLabel>
+            </Field>
+            <FieldError id="no-preservation-order-error">{error}</FieldError>
+        </FormDialog>
+    );
+}
+
+/**
+ * Suspends a vereniging or lifts its suspension, with the reason the admin log keeps beside its
+ * chain; the server sets the status.
+ */
+function Reason({
+    label,
+    title,
+    href,
+    method,
+}: {
+    label: string;
+    title: string;
+    href: string;
+    method: 'post' | 'delete';
+}) {
+    const t = useMessages();
+    const a = t.admin;
+    const [open, setOpen] = useState(false);
+    const form = useForm({ reason: '' });
+    const error = form.errors.reason && validationMessage(t, form.errors.reason);
+    const id = `${method}-reason`;
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(opening) => {
+                if (opening) {
+                    form.reset();
+                    form.clearErrors();
+                }
+                setOpen(opening);
+            }}
+            trigger={<Button variant={method === 'post' ? 'destructive' : 'outline'}>{label}</Button>}
+            title={title}
+            line={a.reasonPrivacy}
+            submit={label}
+            disabled={form.processing}
+            onSubmit={() => form.submit(method, href, { onSuccess: () => setOpen(false) })}
         >
             <Field data-invalid={error ? true : undefined}>
-                <FieldLabel htmlFor="lift-reason">{a.reason}</FieldLabel>
+                <FieldLabel htmlFor={id}>{a.reason}</FieldLabel>
                 <Textarea
-                    id="lift-reason"
+                    id={id}
                     value={form.data.reason}
                     onChange={(event) => form.setData('reason', event.target.value)}
                     maxLength={500}

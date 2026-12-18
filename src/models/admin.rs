@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use laravel::db;
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -57,7 +58,8 @@ pub enum AdminAction {
     SignedOut,
     /// The admin opened the metadata of a vereniging.
     VerenigingViewed,
-    /// The bestuur suspended a vereniging; the database sets its status in the same transaction.
+    /// The bestuur suspended a vereniging, with a reason; the database sets its status in the same
+    /// transaction.
     VerenigingSuspended,
     /// The bestuur lifted a suspension, with a reason; the database returns the vereniging to the
     /// status it had before the suspension in the same transaction.
@@ -79,8 +81,6 @@ pub struct AdminAuditRecord {
     pub role: AdminRole,
     pub action: AdminAction,
     pub vereniging_id: Option<VerenigingId>,
-    /// Why the bestuur lifted a suspension; no other action carries one.
-    pub reason: Option<String>,
 }
 
 impl AdminAuditRecord {
@@ -98,6 +98,39 @@ impl AdminAuditRecord {
         })
         .await
     }
+
+    /// Records a decision of the bestuur on `vereniging` with its reason, in one transaction. The
+    /// database refuses a suspension or a lift without a reason, and a reason on any other action.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, such as its refusal to suspend a rejected vereniging.
+    pub async fn decide(
+        admin: &Admin,
+        action: AdminAction,
+        vereniging: VerenigingId,
+        reason: &str,
+    ) -> laravel::Result<Self> {
+        db::transaction(async |_| {
+            let record = Self::record(admin, action, Some(vereniging)).await?;
+            create!(AdminAuditReason {
+                record_id: record.id,
+                reason
+            })
+            .await?;
+            Ok(record)
+        })
+        .await
+    }
+}
+
+/// Why the bestuur took a decision. It lies beside its record, outside the hash chain, because free
+/// text may name a person: deleting it leaves the chain whole (AVG art. 17).
+#[model(table = "admin_audit_reasons")]
+pub struct AdminAuditReason {
+    pub id: i64,
+    pub record_id: i64,
+    pub reason: String,
 }
 
 /// The metadata of a vereniging the admin dashboard reads: who it is, where it stands with the
