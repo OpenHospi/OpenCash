@@ -10,6 +10,17 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-18
+
+### Added
+
+- The penningmeester, the aspirant-penningmeester and the kascommissie get Alle declaraties: every declaratie of a boekjaar with its submitter, amount, IBAN and status, filterable by status (#438).
+- Instellingen, Rekeningschema lists the chart of accounts on its RGS codes. When a later RGS release is loaded, the penningmeester chooses a code for each account the release splits or drops and confirms the move; the new codes apply from the next boekjaar, and a boekjaar still open keeps the codes it started with (#523).
+
+### Security
+
+- Deleting a vereniging that left also erases its queued and failed jobs, failed jobs are removed after a week, the stichting's bestuur can start a deletion only for a vereniging that is leaving, and a deletion whose last step failed finishes when it runs again (OWASP ASVS 5.0 14.2.7, 2.3.1) (#519).
+
 ## [0.1.1] - 2026-12-18
 
 ### Added
@@ -183,6 +194,7 @@ Pull requests add fragments under `changelog.d/`; the release cut folds them in.
 - The app's database user `opencash` no longer owns the schema: `opencash_owner` owns the tables and functions and runs `migrate --database migrations`, so the app cannot disable a trigger or drop a policy. Before you upgrade, create `opencash_owner` from `database/roles.sql`, make it the owner of the database, set `DB_MIGRATIONS_URL` in the deploy step only, and rebuild the schema (`docs/operations/database.md`) (#363).
 - Outside `APP_ENV=local` the server refuses to start unless `DATABASE_URL` sets `sslmode=verify-full`, so it never talks to an unverified database server; operators add `sslmode=verify-full` and `sslrootcert` to `DATABASE_URL`. `scripts/dev/postgres-tls.sh` makes a development CA and a certificate for a local PostgreSQL (#73).
 
-[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/OpenHospi/OpenCash/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/OpenHospi/OpenCash/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/OpenHospi/OpenCash/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/OpenHospi/OpenCash/releases/tag/v0.1.0
