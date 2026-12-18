@@ -72,7 +72,6 @@ impl Access {
 
     /// Returns the API with the access's token and mode; callers add the method and path, such
     /// as `.get("/organizations/me")`.
-    #[must_use]
     pub fn api(&self) -> PendingRequest {
         let api = client::base_url(API)
             .token(&self.token)

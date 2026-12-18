@@ -642,6 +642,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         // A payment recorded in error in the register of payments to people, which books nothing.
         "/betalingen-aan-personen/{betaling}",
         "/boekingen/concepten/{concept}",
+        // The Mollie connection, whose tokens are no bookkeeping.
+        "/integrations/mollie",
         "/kostenplaatsen/{kostenplaats}",
         "/sessions",
         "/sessions/others",

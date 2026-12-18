@@ -19,8 +19,8 @@ fn required(name: &str) -> String {
 
 fn live() -> Application {
     app::testing::configure()
-        .with_env("MOLLIE_CLIENT_ID", &required("MOLLIE_CLIENT_ID"))
-        .with_env("MOLLIE_CLIENT_SECRET", &required("MOLLIE_CLIENT_SECRET"))
+        .with_env("MOLLIE_CLIENT_ID", required("MOLLIE_CLIENT_ID"))
+        .with_env("MOLLIE_CLIENT_SECRET", required("MOLLIE_CLIENT_SECRET"))
         .create()
 }
 
