@@ -19,6 +19,7 @@ mod corrections;
 mod database;
 mod declaratie_retention;
 mod declaraties;
+mod deletion;
 mod document_bank_lines;
 mod documents;
 mod encryption;

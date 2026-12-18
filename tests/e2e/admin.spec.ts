@@ -66,6 +66,12 @@ test('a rejected vereniging gets no suspension', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Verwijderen starten' })).toBeVisible();
 });
 
+test('a vereniging that is not leaving offers no deletion', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?state=staying');
+    await expect(page.getByRole('button', { name: 'Schorsen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Verwijderen starten' })).toHaveCount(0);
+});
+
 test('support reads the metadata and gets no decisions of the bestuur', async ({ page }) => {
     await page.goto('/_fixtures/beheer/vereniging?role=support');
     await expect(page.getByRole('heading', { level: 1, name: 'Studentenvereniging Voorbeeld' })).toBeVisible();

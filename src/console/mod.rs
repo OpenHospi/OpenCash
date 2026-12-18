@@ -23,4 +23,8 @@ fn schedule(schedule: &mut Schedule) {
         .call(async |bao: Section<OpenBao>| renew_token(&bao).await)
         .daily();
     schedule.call(PasskeyReset::expire_lapsed).hourly();
+    // A failed mail keeps its addresses under the application key; the team retries it within a
+    // week or it goes. No specification governs the week: our own design (#519).
+    // NOTE: OWASP ASVS 5.0 14.2.7 and AVG art. 5 lid 1 onder e (storage limitation).
+    schedule.command("queue:flush --hours=168").daily();
 }

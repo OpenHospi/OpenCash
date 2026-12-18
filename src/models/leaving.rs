@@ -4,6 +4,8 @@
 //! A vereniging that leaves OpenCash: its own end date, the days it stays readable after it, and
 //! the day from which a person of the OpenCash team may delete it (docs/ARCHITECTURE.md 4.11).
 
+use std::collections::BTreeSet;
+
 use laravel::auth::{Authorizable, policy};
 use laravel::db::{self, AssertSqlSafe, col};
 use laravel::errors::Status;
@@ -12,6 +14,7 @@ use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use serde::Deserialize;
 use serde_json::Value;
 
 use super::{AuditAction, AuditRecord, Person, RoleKind, User, UserId, Vereniging, VerenigingId, today};
@@ -368,16 +371,33 @@ pub const TENANT_TABLES: [&str; 32] = [
 ];
 
 impl Vereniging {
-    /// Deletes every row and session of the current vereniging, as the owner of the tables. Their
-    /// triggers keep posted entries, bank lines and the audit chain; they are off for this
-    /// transaction only.
+    /// Returns the e-mail addresses of every user of the vereniging, in lower case, to find its
+    /// queued mail by. Read before the key goes, since nothing decrypts after.
     ///
     /// # Errors
     ///
-    /// Returns the database's error, which rolls the whole deletion back.
+    /// Returns a [`crate::encryption::KeyError`] when an address does not decrypt, and the
+    /// database's error.
+    pub async fn addresses(&self) -> laravel::Result<BTreeSet<String>> {
+        let mut addresses = BTreeSet::new();
+        for user in User::query().filter(User::vereniging_id.eq(self.id)).get().await? {
+            addresses.insert(user.person().await?.email.to_lowercase());
+        }
+
+        Ok(addresses)
+    }
+
+    /// Deletes every row, session and queued or failed job of the current vereniging, as the owner
+    /// of the tables. Their triggers keep posted entries, bank lines and the audit chain; they are
+    /// off for this transaction only. A queued mail is found by the vereniging's `addresses`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and the error of a queued mail that does not decrypt, either
+    /// of which rolls the whole deletion back.
     // NOTE: PostgreSQL 18 documentation, ALTER TABLE ... DISABLE TRIGGER USER: only the owner may, it
     // leaves the foreign keys on, and a rollback turns the triggers on again.
-    pub async fn erase(vereniging: VerenigingId) -> laravel::Result<()> {
+    pub async fn erase(vereniging: VerenigingId, addresses: &BTreeSet<String>) -> laravel::Result<()> {
         let triggers = |state: &str| -> String {
             TENANT_TABLES
                 .iter()
@@ -407,6 +427,7 @@ impl Vereniging {
         )
         .statement()
         .await?;
+        erase_jobs(vereniging, addresses).await?;
         db::query!("DELETE FROM verenigingen WHERE id = {vereniging}")
             .statement()
             .await?;
@@ -419,4 +440,56 @@ impl Vereniging {
 
         Ok(())
     }
+}
+
+/// The recipients of a queued mail, as the framework seals it with the application key.
+#[derive(Deserialize)]
+struct Sealed {
+    to: Vec<Mailbox>,
+    cc: Vec<Mailbox>,
+    bcc: Vec<Mailbox>,
+}
+
+#[derive(Deserialize)]
+struct Mailbox {
+    email: String,
+}
+
+/// Deletes the queued and failed jobs of `vereniging`: OpenCash's own jobs name it by id, and a
+/// queued mail, whose payload the application key seals, names one of its `addresses`.
+// NOTE: OWASP ASVS 5.0 14.2.7 and AVG art. 17: personal data in a queue goes with the vereniging.
+// The deletion's own confirmation is queued after this, so it stays.
+async fn erase_jobs(vereniging: VerenigingId, addresses: &BTreeSet<String>) -> laravel::Result<()> {
+    let id = vereniging.to_string();
+    for table in ["jobs", "failed_jobs"] {
+        db::table(table)
+            .filter(db::raw!("payload::jsonb -> 'data' ->> 'vereniging' = {id}"))
+            .delete()
+            .await?;
+        let mails = db::table(table)
+            .select(["id", "payload"])
+            .filter(db::raw!("payload::jsonb -> 'data' ->> 'email' IS NOT NULL"))
+            .get::<(i64, String)>()
+            .await?;
+        let mut theirs = Vec::new();
+        for (row, payload) in mails {
+            let payload: Value = serde_json::from_str(&payload)?;
+            let sealed = payload["data"]["email"].as_str().unwrap_or_default();
+            let mail: Sealed = laravel::crypt::decrypt(sealed)?;
+            let names_one = mail
+                .to
+                .iter()
+                .chain(&mail.cc)
+                .chain(&mail.bcc)
+                .any(|mailbox| addresses.contains(&mailbox.email.to_lowercase()));
+            if names_one {
+                theirs.push(row);
+            }
+        }
+        if !theirs.is_empty() {
+            db::table(table).filter(col("id").is_in(theirs)).delete().await?;
+        }
+    }
+
+    Ok(())
 }
