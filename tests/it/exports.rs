@@ -79,7 +79,7 @@ async fn export(app: &Application, vereniging: VerenigingId, user: &User, boekja
 }
 
 /// Every file of the ZIP by its path.
-fn files(response: &TestResponse) -> BTreeMap<String, Vec<u8>> {
+pub(crate) fn files(response: &TestResponse) -> BTreeMap<String, Vec<u8>> {
     let mut zip = ZipArchive::new(Cursor::new(response.bytes().to_vec())).expect("the export is a ZIP");
     let mut files = BTreeMap::new();
     for index in 0..zip.len() {
