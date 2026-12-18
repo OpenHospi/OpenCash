@@ -15,7 +15,7 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
     await expect(page.getByText('Nog geen boekingen')).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page.getByRole('button', { name: 'Nieuwe boeking', exact: true }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'nieuwe-boeking');
@@ -40,7 +40,7 @@ test('the penningmeester books Geld uit and a memoriaal and sees them in Boeking
     await expectNoAxeViolations(page);
 
     // Memoriaal: Boeken waits until debet and credit are equal.
-    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page.getByRole('button', { name: 'Nieuwe boeking', exact: true }).first().click();
     await page.getByRole('tab', { name: 'Memoriaal' }).click();
     const accounts = page.getByRole('combobox', { name: /Rekening/ });
     await accounts.nth(0).fill('1240');
@@ -88,7 +88,7 @@ test('a concept keeps a half-filled booking for its author until Boeken posts it
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page.getByRole('button', { name: 'Nieuwe boeking', exact: true }).first().click();
     await page
         .getByRole('combobox', { name: /Categorie/ })
         .first()
@@ -123,7 +123,7 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    await page.getByRole('button', { name: 'Nieuwe boeking', exact: true }).first().click();
     await page
         .getByRole('combobox', { name: /Categorie/ })
         .first()
@@ -181,7 +181,10 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await expect(page.getByRole('cell', { name: 'Btw-plichtig', exact: true })).toBeVisible();
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('button', { name: 'Nieuwe boeking' }).first().click();
+    // Text on the Btw page may name "nieuwe boekingen" as well, so the click waits for the list and
+    // matches the button's name exactly.
+    await expect(page.getByRole('heading', { level: 1, name: 'Boekingen' })).toBeVisible();
+    await page.getByRole('button', { name: 'Nieuwe boeking', exact: true }).first().click();
     await page
         .getByRole('combobox', { name: /Categorie/ })
         .first()
