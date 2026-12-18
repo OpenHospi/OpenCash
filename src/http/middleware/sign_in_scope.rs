@@ -8,7 +8,7 @@ use laravel::time::{RoundMode, SignedDuration, SignedDurationRound, Timestamp, U
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{LeaveError, User, UserId, Vereniging, VerenigingId, today};
+use crate::models::{LeaveError, SecondFactor, User, UserId, Vereniging, VerenigingId, today};
 
 /// How long a signed-in session may sit idle.
 // NOTE: ASVS 5.0 7.3.1; OWASP Session Management Cheat Sheet, "Session Expiration": 15 to 30 minutes
@@ -185,13 +185,21 @@ pub async fn scope_to_vereniging(
                 auth.logout().await?;
             }
 
-            if !request.method().is_safe()
-                && !STILL_WRITABLE.contains(&request.uri().path())
-                && read_only(signed_in.vereniging).await?
-            {
+            let safe = request.method().is_safe();
+            if !safe && !STILL_WRITABLE.contains(&request.uri().path()) && read_only(signed_in.vereniging).await? {
                 return Err(LeaveError::ReadOnly.into());
             }
             let response = next.run(request).await;
+            // NOTE: owner, 2026-12-18 (#57): a role page a one-factor role holder opens sends them to the
+            // passkey instead of refusing.
+            if safe
+                && response.status() == StatusCode::FORBIDDEN
+                && laravel::context::get_hidden::<UserId>(ONE_FACTOR).is_some()
+                && let Some(user) = auth.user().await?
+                && let Some(step) = SecondFactor::step(&user).await?
+            {
+                return Ok(Redirect::to(step).into_response());
+            }
             // NOTE: laravel-rust 0.4 validation.md, "Displaying errors and old input": invalid input on a
             // web route is a 302 back, so its status alone would commit a write made before `invalid!`.
             let refused = response.status().is_client_error()

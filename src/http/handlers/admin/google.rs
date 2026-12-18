@@ -23,9 +23,10 @@ pub async fn redirect(dashboard: Section<AdminDashboard>, session: Session) -> l
 }
 
 /// Takes the person back from Google and signs them in when their account is in an admin group.
-/// Every refusal shows the same message, whatever check failed.
+/// Every refusal shows the same message, whatever check failed; groups Google did not give have
+/// their own.
 // NOTE: ASVS 5.0 6.3.8: an account outside the Workspace, with an unverified address or in no admin
-// group gets one answer; the log names the check, never the account.
+// group gets one answer; the log names the check, or Google's status and reason, never the account.
 pub async fn callback(
     Query(answer): Query<Callback>,
     dashboard: Section<AdminDashboard>,
@@ -51,6 +52,11 @@ pub async fn callback(
             Ok(redirect!(verenigingen::index))
         }
         Err(SignInError::Denied) => Ok(redirect!(sign_in::show)),
+        Err(error @ SignInError::GroupsUnread(_)) => {
+            tracing::warn!(reason = %error, "admin sign-in: no groups");
+            inertia.flash("signIn", "groups");
+            Ok(redirect!(sign_in::show))
+        }
         Err(SignInError::Unreachable(_)) => {
             tracing::warn!("admin sign-in: Google could not be reached");
             inertia.flash("signIn", "unavailable");

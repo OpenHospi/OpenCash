@@ -992,6 +992,7 @@ const en: Messages = {
         withoutKvk: 'Continue without a KvK number',
         otherNumber: 'Other number',
         inUseLine: 'Ask the treasurer or another board member to invite you.',
+        inUseNewBestuur: 'A new board and none of you has access? E-mail us your KvK number:',
         kind: 'Kind of association',
         kinds: {
             studievereniging: 'Study association',
@@ -1099,6 +1100,7 @@ const en: Messages = {
         signInOff: 'Admin sign-in is off on this server.',
         signInRefused: 'This account has no access to the admin dashboard.',
         signInUnavailable: 'Google cannot be reached. Try again later.',
+        signInGroups: 'Google could not read your admin groups.',
         signOut: 'Sign out',
         roles: { support: 'Support', bestuur: 'Board' },
         verenigingen: 'Associations',
@@ -1776,6 +1778,8 @@ const en: Messages = {
         backupWhy:
             'A backed-up passkey is also in your password manager; one that can be backed up may end up there. A key that cannot lives only on the device itself.',
         hardwareKeyDue: 'Your association requires a hardware security key. Add one before you continue.',
+        roleNeedsPasskey: 'The pages of your role need a passkey. Add one.',
+        backToDeclaraties: 'Back to your declaraties',
         codesLeft: (left: number, total: number) => `${left} of ${total} codes left`,
         newCodes: 'Create new codes',
         newCodesTitle: 'Create new recovery codes?',

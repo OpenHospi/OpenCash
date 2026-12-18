@@ -1,0 +1,1 @@
+- A vereniging that answers "btw-plichtig" at signup starts with the btw status btw-plichtig from its first boekjaar, which the penningmeester can change under Instellingen. The page for a KvK number that OpenCash already holds now tells a new bestuur without access to e-mail support.

@@ -20,10 +20,10 @@ pub struct AdminDashboard {
     /// The Workspace's primary domain, the `hd` claim of every admin account's ID token.
     #[env("ADMIN_GOOGLE_HD")]
     pub hd: Option<String>,
-    /// The security group whose members get the support role.
+    /// The address of the group whose direct members get the support role.
     #[env("ADMIN_GROUP_SUPPORT")]
     pub support_group: Option<String>,
-    /// The security group whose members get the bestuur role.
+    /// The address of the group whose direct members get the bestuur role.
     #[env("ADMIN_GROUP_BESTUUR")]
     pub bestuur_group: Option<String>,
 }
