@@ -104,6 +104,10 @@ export const screens: Screen[] = [
     ].map((section) => ({ slug: `instellingen-${section}`, path: `/_fixtures/instellingen/${section}` })),
     { slug: 'instellingen-koppelingen-mollie', path: '/_fixtures/instellingen/koppelingen?state=mollie' },
     { slug: 'instellingen-koppelingen-geen-sleutel', path: '/_fixtures/instellingen/koppelingen?state=geen-sleutel' },
+    ...['start', 'beginsaldo', 'onbereikbaar', 'geboekt'].map((state) => ({
+        slug: `mollie-${state}`,
+        path: `/_fixtures/instellingen/mollie?state=${state}`,
+    })),
     { slug: 'instellingen-export-bezig', path: '/_fixtures/instellingen/export?state=bezig' },
     { slug: 'instellingen-export-klaar', path: '/_fixtures/instellingen/export?state=klaar' },
     { slug: 'rekeningschema-rgs', path: '/_fixtures/rekeningschema' },

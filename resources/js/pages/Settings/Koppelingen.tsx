@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, usePage } from '@inertiajs/react';
-import { CheckIcon } from 'lucide-react';
+import { Form, router, usePage } from '@inertiajs/react';
+import { CheckIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
+
+import { DatePicker } from '@/components/DatePicker';
+import { type Numbered, NumberedSelect } from '@/components/numbered-select';
 
 import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -23,12 +26,34 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 
+interface Opening {
+    state: 'proposed' | 'agrees' | 'unreachable';
+    on?: string;
+    mollie?: number;
+    ledger?: number;
+    difference?: number;
+}
+
+/** What the penningmeester still chooses: the start, then the opening entry. */
+interface Setup {
+    proposedStart?: string;
+    saldoAccounts?: Numbered[];
+    opening?: Opening;
+    ledgerAccounts?: Numbered[];
+}
+
 interface Props {
     congressus: { savedAt: string } | null;
-    mollie: { organization: string; connectedAt: string } | null;
+    mollie: {
+        organization: string;
+        connectedAt: string;
+        start: { on: string; account: string | null } | null;
+    } | null;
+    setup: Setup;
     mollieAvailable: boolean;
     canEdit: boolean;
 }
@@ -40,7 +65,7 @@ const CONGRESSUS = '/integrations/congressus';
 // The settings section Koppelingen: the vereniging's Congressus API key (docs/ARCHITECTURE.md 4.4)
 // and its own Mollie account, connected through Mollie Connect (5.1). No key or token reaches the
 // page. Only the penningmeester of an approved vereniging connects or disconnects.
-export default function Koppelingen({ congressus, mollie, mollieAvailable, canEdit }: Props) {
+export default function Koppelingen({ congressus, mollie, setup, mollieAvailable, canEdit }: Props) {
     const t = useMessages();
     const k = t.koppelingen;
     const format = useFormat();
@@ -75,6 +100,20 @@ export default function Koppelingen({ congressus, mollie, mollieAvailable, canEd
                               : k.unavailable}
                     </CardDescription>
                 </CardHeader>
+                {mollie && (mollie.start || setup.proposedStart || setup.opening) && (
+                    <CardContent className="flex flex-col gap-6">
+                        {mollie.start && (
+                            <p className="text-sm">
+                                <span className="font-medium">{k.start}: </span>
+                                {k.startChosen(format.date(mollie.start.on), mollie.start.account ?? '')}
+                            </p>
+                        )}
+                        {setup.proposedStart && (
+                            <StartForm proposed={setup.proposedStart} accounts={setup.saldoAccounts ?? []} />
+                        )}
+                        {setup.opening && <OpeningForm opening={setup.opening} accounts={setup.ledgerAccounts ?? []} />}
+                    </CardContent>
+                )}
                 {canEdit && mollieAvailable && (
                     <CardFooter>
                         {mollie ? (
@@ -185,5 +224,124 @@ function CongressusCard({ congressus, canEdit }: { congressus: Props['congressus
                 </>
             )}
         </Card>
+    );
+}
+
+/** Chooses the day the pull starts and the Mollie-saldo account; a later day asks why. */
+function StartForm({ proposed, accounts }: { proposed: string; accounts: Numbered[] }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const [on, setOn] = useState(proposed);
+
+    return (
+        <Form
+            action={`${MOLLIE}/start`}
+            method="post"
+            options={{ preserveScroll: true }}
+            className="flex flex-col gap-4"
+        >
+            {({ errors, processing }) => {
+                const error = (field: string) => errors[field] && validationMessage(t, errors[field]);
+                return (
+                    <>
+                        <DatePicker
+                            name="on"
+                            label={k.start}
+                            defaultValue={proposed}
+                            error={error('on')}
+                            onValue={setOn}
+                        />
+                        <NumberedSelect
+                            id="mollie-saldo"
+                            name="account"
+                            label={k.saldoAccount}
+                            items={accounts}
+                            defaultValue={accounts[0]?.value}
+                        />
+                        {error('account') && <FieldError>{error('account')}</FieldError>}
+                        {on > proposed && (
+                            <>
+                                <Alert>
+                                    <TriangleAlertIcon />
+                                    <AlertDescription>{k.startLater}</AlertDescription>
+                                </Alert>
+                                <Field data-invalid={errors.reason ? true : undefined}>
+                                    <FieldLabel htmlFor="mollie-reason">{k.startReason}</FieldLabel>
+                                    <Textarea
+                                        id="mollie-reason"
+                                        name="reason"
+                                        required
+                                        aria-invalid={errors.reason ? true : undefined}
+                                    />
+                                    <FieldError>{error('reason')}</FieldError>
+                                </Field>
+                            </>
+                        )}
+                        <Button type="submit" className="self-start" disabled={processing}>
+                            {k.startSave}
+                        </Button>
+                    </>
+                );
+            }}
+        </Form>
+    );
+}
+
+/** Shows Mollie's balance at the start beside the books, and books the difference. */
+function OpeningForm({ opening, accounts }: { opening: Opening; accounts: Numbered[] }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const { date, money } = useFormat();
+
+    if (opening.state === 'unreachable') {
+        return (
+            <Alert variant="destructive">
+                <AlertDescription>{k.openingUnreachable}</AlertDescription>
+            </Alert>
+        );
+    }
+
+    return (
+        <section aria-labelledby="mollie-opening" className="flex flex-col gap-4">
+            <div>
+                <h3 id="mollie-opening" className="font-medium">
+                    {k.opening}
+                </h3>
+                {opening.on && <p className="text-sm text-muted-foreground">{k.openingAt(date(opening.on))}</p>}
+            </div>
+            <dl className="grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+                <dt>{k.openingMollie}</dt>
+                <dd className="text-right tabular-nums">{money(opening.mollie ?? 0)}</dd>
+                <dt>{k.openingLedger}</dt>
+                <dd className="text-right tabular-nums">{money(opening.ledger ?? 0)}</dd>
+                <dt className="font-medium">{k.openingDifference}</dt>
+                <dd className="text-right font-medium tabular-nums">{money(opening.difference ?? 0)}</dd>
+            </dl>
+            {opening.state === 'agrees' ? (
+                <p className="text-sm">{k.openingAgrees}</p>
+            ) : (
+                <Form
+                    action={`${MOLLIE}/opening`}
+                    method="post"
+                    options={{ preserveScroll: true }}
+                    className="flex flex-col gap-4"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <NumberedSelect
+                                id="mollie-opening-account"
+                                name="account"
+                                label={k.openingAgainst}
+                                items={accounts}
+                            />
+                            {errors.account && <FieldError>{validationMessage(t, errors.account)}</FieldError>}
+                            <Button type="submit" className="self-start" disabled={processing}>
+                                {k.openingPost}
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            )}
+        </section>
     );
 }
