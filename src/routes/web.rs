@@ -18,9 +18,9 @@ use crate::http::handlers::{
     journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations,
     leaving, mollie_authorizations, mollie_connections, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets,
     passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, rgs_moves, roles,
-    sessions, sign_in, sign_in_domains, sign_in_settings, signup, site, subkostenplaatsen, subkostenplaatsen_layer,
-    te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations,
-    xaf_imports,
+    second_factor, sessions, sign_in, sign_in_domains, sign_in_settings, signup, site, subkostenplaatsen,
+    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren,
+    xaf_import_confirmations, xaf_imports,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -169,6 +169,10 @@ pub fn routes(route: &mut Router) {
             .middleware(throttle_sign_in);
         route
             .post("/account/passkeys/issuer", issuer_reauthentications::store)
+            .middleware(throttle_sign_in);
+        route.get("/sign-in/second-factor", second_factor::show);
+        route
+            .post("/sign-in/second-factor", second_factor::store)
             .middleware(throttle_sign_in);
         route.put("/account/passkeys/{passkey}", account_passkeys::update);
         route
