@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use laravel::crypt::Encrypted;
 use laravel::db;
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::{BoardRole, SignupSignIn, VerenigingId, VerenigingStatus};
+use super::{BoardRole, SignupSignIn, VerenigingId, VerenigingKind, VerenigingStatus};
 use crate::kvk::KvkCheck;
 
 /// What a person of the OpenCash team may do on the admin dashboard, from the Workspace group
@@ -159,9 +158,8 @@ pub struct AdminVereniging {
     pub board_role: Option<BoardRole>,
     pub about: Option<String>,
     pub link: Option<String>,
-    /// The applicant's name, which a claim alone keeps.
-    #[serde(skip)]
-    pub applicant: Option<Encrypted<String>>,
     /// Whether the signup goes to the front of the review queue.
     pub fast_lane: Option<bool>,
+    pub kind: Option<VerenigingKind>,
+    pub btw_plichtig: Option<bool>,
 }

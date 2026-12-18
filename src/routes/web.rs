@@ -67,9 +67,19 @@ pub fn routes(route: &mut Router) {
             .post("/v/{slug}/recovery/passkey", account_recovery_passkey::store)
             .middleware(throttle_sign_in);
         route.post("/passkeys", passkeys::store).middleware(throttle_sign_in);
-        route.get("/aanmelden", signup::email::show);
+        route.get("/aanmelden", signup::kvk::show);
         route
-            .post("/aanmelden", signup::email::store)
+            .post("/aanmelden", signup::kvk::store)
+            .middleware(throttle_sign_in);
+        route
+            .post("/aanmelden/zonder-kvk", signup::without_kvk::store)
+            .middleware(throttle_sign_in);
+        route.get("/aanmelden/in-gebruik", signup::in_use::show);
+        route.get("/aanmelden/vereniging", signup::vereniging::show);
+        route.post("/aanmelden/vereniging", signup::vereniging::store);
+        route.get("/aanmelden/account", signup::account::show);
+        route
+            .post("/aanmelden/account", signup::account::store)
             .middleware(throttle_sign_in);
         route.get("/aanmelden/code", signup::code::show);
         route
@@ -78,10 +88,6 @@ pub fn routes(route: &mut Router) {
         route
             .put("/aanmelden/code", signup::code::update)
             .middleware(throttle_sign_in);
-        route.get("/aanmelden/vereniging", signup::vereniging::show);
-        route.post("/aanmelden/vereniging", signup::vereniging::store);
-        route.get("/aanmelden/boekjaar", signup::boekjaar::show);
-        route.post("/aanmelden/boekjaar", signup::boekjaar::store);
         route.get("/aanmelden/passkey", signup::passkey::show);
         route
             .post("/aanmelden/passkey", signup::passkey::store)

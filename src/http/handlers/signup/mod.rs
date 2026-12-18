@@ -1,41 +1,69 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The signup of a new vereniging, one step per page (`docs/ARCHITECTURE.md` 4.3 and 4.4): the
-//! applicant's address and its code, the vereniging, the boekjaar and the role address, then the
-//! passkey that founds the pending administration.
+//! The signup of a new vereniging as a wizard of three steps (`docs/ARCHITECTURE.md` 4.3 and 4.4):
+//! the vereniging found by its KvK number or without one, the vereniging's details, and the
+//! applicant's account with the code that confirms the address and the passkey that founds the
+//! pending administration.
 
-pub mod boekjaar;
+pub mod account;
 pub mod code;
-pub mod email;
+pub mod in_use;
+pub mod kvk;
 pub mod passkey;
 pub mod vereniging;
+pub mod without_kvk;
 
 use aws_lc_rs::digest::{SHA256, digest};
+use laravel::mail;
 use laravel::prelude::*;
-use laravel::time::civil::Date;
+use laravel::rate_limit::{self, Limit};
 use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::PasskeyRegistration;
 
-use crate::models::{Person, SignupCode, SignupVereniging, UserId, VerenigingId};
+use crate::config::signup::SignupLimits;
+use crate::http::handlers::language::Locale;
+use crate::http::middleware::network;
+use crate::kvk::{KvkAnswer, KvkNumber};
+use crate::models::{BoardRole, Person, SignupCode, SignupVereniging, UserId, VerenigingId};
 
 pub(crate) const SIGNUP: &str = "signup";
 
-/// The step a page of the signup shows.
+/// The pages of the signup, in order. The account, its code and its passkey are the third step.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Step {
-    Email = 1,
-    Code,
+pub(crate) enum Page {
+    Kvk,
     Vereniging,
-    Boekjaar,
+    Account,
+    Code,
     Passkey,
 }
 
-/// The boekjaar and the address of the bestuur a signup gave.
+impl Page {
+    /// Returns the step of the progress bar the page belongs to, out of three.
+    pub(crate) fn step(self) -> u8 {
+        match self {
+            Self::Kvk => 1,
+            Self::Vereniging => 2,
+            Self::Account | Self::Code | Self::Passkey => 3,
+        }
+    }
+}
+
+/// A KvK number and what the KvK source said of it.
 #[derive(Clone, Serialize, Deserialize)]
-pub(crate) struct Year {
-    pub start: Date,
-    pub role_address: String,
+pub(crate) struct Found {
+    pub number: KvkNumber,
+    pub answer: KvkAnswer,
+}
+
+/// The applicant, the place in the bestuur and the code that confirms the address.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Account {
+    pub applicant: Person,
+    pub board_role: BoardRole,
+    pub code: SignupCode,
+    pub confirmed: bool,
 }
 
 /// The ids taken for the vereniging and the account a passkey founds, with its challenge.
@@ -46,49 +74,55 @@ pub(crate) struct Enrolment {
     pub state: PasskeyRegistration,
 }
 
-/// A signup in progress, kept in the session that started it (ASVS 5.0 6.6.2).
+/// A signup in progress, kept in the session that started it (ASVS 5.0 6.6.2). It starts with the
+/// first step, with a KvK number found or without one.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Applying {
-    pub applicant: Person,
-    pub code: SignupCode,
-    pub confirmed: bool,
+    pub found: Option<Found>,
     pub vereniging: Option<SignupVereniging>,
-    pub year: Option<Year>,
+    pub account: Option<Account>,
     pub enrolment: Option<Enrolment>,
 }
 
 impl Applying {
-    /// Returns the first step this signup has not done.
-    fn next(&self) -> Step {
-        if !self.confirmed {
-            Step::Code
-        } else if self.vereniging.is_none() {
-            Step::Vereniging
-        } else if self.year.is_none() {
-            Step::Boekjaar
-        } else {
-            Step::Passkey
+    /// Starts a signup with the vereniging a KvK number found, or without a number.
+    fn start(found: Option<Found>) -> Self {
+        Self {
+            found,
+            vereniging: None,
+            account: None,
+            enrolment: None,
+        }
+    }
+
+    /// Returns the first page this signup has not done.
+    fn next(&self) -> Page {
+        match &self.account {
+            _ if self.vereniging.is_none() => Page::Vereniging,
+            None => Page::Account,
+            Some(account) if !account.confirmed => Page::Code,
+            Some(_) => Page::Passkey,
         }
     }
 }
 
-/// Returns the signup of the session when it reached `step`, or the redirect to the step it is at.
-pub(crate) fn reached(session: &Session, step: Step) -> Result<Applying, Redirect> {
+/// Returns the signup of the session when it reached `page`, or the redirect to the page it is at.
+pub(crate) fn reached(session: &Session, page: Page) -> Result<Applying, Redirect> {
     match session.get::<Applying>(SIGNUP) {
-        Some(applying) if applying.next() >= step => Ok(applying),
+        Some(applying) if applying.next() >= page => Ok(applying),
         Some(applying) => Err(redirect_to(applying.next())),
-        None => Err(redirect_to(Step::Email)),
+        None => Err(redirect_to(Page::Kvk)),
     }
 }
 
-/// Returns the redirect to the page of `step`.
-pub(crate) fn redirect_to(step: Step) -> Redirect {
-    match step {
-        Step::Email => redirect!(email::show),
-        Step::Code => redirect!(code::show),
-        Step::Vereniging => redirect!(vereniging::show),
-        Step::Boekjaar => redirect!(boekjaar::show),
-        Step::Passkey => redirect!(passkey::show),
+/// Returns the redirect to `page`.
+pub(crate) fn redirect_to(page: Page) -> Redirect {
+    match page {
+        Page::Kvk => redirect!(kvk::show),
+        Page::Vereniging => redirect!(vereniging::show),
+        Page::Account => redirect!(account::show),
+        Page::Code => redirect!(code::show),
+        Page::Passkey => redirect!(passkey::show),
     }
 }
 
@@ -99,4 +133,39 @@ pub(crate) fn address_key(email: &str) -> String {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
+}
+
+/// Counts a code for `email` and e-mails it.
+pub(crate) async fn send_code(email: &str, locale: Locale, limits: &SignupLimits) -> laravel::Result<SignupCode> {
+    rate_limit::attempt(
+        &format!("signup-codes|address:{}", address_key(email)),
+        Limit::per_hour(limits.codes_per_hour),
+    )
+    .await??;
+    let (code, mail) = SignupCode::issue(locale)?;
+    // NOTE: laravel-rust 0.4 mail.md, "Queueing mail": a queued mail is encrypted with the
+    // application key, so the code is no plaintext in the queue.
+    mail::to(email).queue(mail).await?;
+
+    Ok(code)
+}
+
+/// The keys and limits of new administrations: per client network in 24 hours, and in total per day.
+pub(crate) fn founding_limits(request: &Request, limits: &SignupLimits) -> [(String, Limit); 2] {
+    [
+        (
+            format!("signups|address:{}", network(request.ip())),
+            Limit::per_day(limits.per_address),
+        ),
+        ("signups|all".to_owned(), Limit::per_day(limits.per_day)),
+    ]
+}
+
+/// Refuses with a `429` when a signup could not found its administration anyway.
+pub(crate) async fn refuse_past_the_limits(request: &Request, limits: &SignupLimits) -> laravel::Result<()> {
+    for (key, limit) in founding_limits(request, limits) {
+        rate_limit::check(&key, limit).await??;
+    }
+
+    Ok(())
 }
