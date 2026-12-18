@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The signup of a new vereniging: the e-mailed code, the passkey that founds a pending
-//! administration, the KvK check against recorded synthetic answers of free.bedrijfsdata.nl, claims
-//! of a number in use, and the signup limits (docs/ARCHITECTURE.md 4.3 and 4.4).
+//! The signup wizard of a new vereniging: the KvK number of step 1 against recorded synthetic
+//! answers of free.bedrijfsdata.nl, the vereniging of step 2, and the account of step 3 with its
+//! e-mailed code and the passkey that founds a pending administration; a number in use, and the
+//! signup limits (docs/ARCHITECTURE.md 4.3 and 4.4).
 
 use app::kvk::KvkCheck;
 use app::models::{
-    BoardRole, Role, RoleKind, Signup, SignupCodeMail, SignupSignIn, User, Vereniging, VerenigingStatus, fast_lane,
-    names_another_legal_form,
+    BoardRole, Role, RoleKind, Signup, SignupCodeMail, SignupSignIn, User, Vereniging, VerenigingKind,
+    VerenigingStatus, fast_lane, names_another_legal_form,
 };
 use laravel::http::client;
 use laravel::mail;
@@ -37,6 +38,30 @@ pub(crate) fn kvk_answers(answer: impl Into<client::FakeHandler>) -> client::Htt
         .with("free.bedrijfsdata.nl/*", answer)
 }
 
+/// The answers of step 2 for a vereniging named `name`, with `extra` on top.
+fn vereniging(name: &str, extra: Value) -> Value {
+    let mut body = json!({
+        "name": name,
+        "kind": "studievereniging",
+        "city": "Utrecht",
+        "year_start": "2026-09-01",
+        "btw_plichtig": false,
+        "role_address": "Bestuur@Example.test",
+    });
+    body.as_object_mut()
+        .expect("an object")
+        .extend(extra.as_object().expect("an object").clone());
+    body
+}
+
+/// The answers of step 2 for a vereniging without KvK number.
+fn without_kvk(name: &str) -> Value {
+    vereniging(
+        name,
+        json!({ "about": "Dispuut van 24 leden.", "link": "https://dispuut.example.org" }),
+    )
+}
+
 /// A browser that walks the signup, carrying its cookies from one answer to the next.
 struct Applicant<'a> {
     app: &'a Application,
@@ -46,11 +71,7 @@ struct Applicant<'a> {
 
 impl<'a> Applicant<'a> {
     fn new(app: &'a Application) -> Self {
-        Self {
-            app,
-            last: None,
-            ip: IpAddr::from([203, 0, 113, 10]),
-        }
+        Self::at(app, [203, 0, 113, 10])
     }
 
     fn at(app: &'a Application, ip: impl Into<IpAddr>) -> Self {
@@ -91,44 +112,63 @@ impl<'a> Applicant<'a> {
         self.last.as_ref().expect("a response")
     }
 
-    /// Starts the signup with `email` and returns the code the e-mail carried.
-    async fn start(&mut self, email: &str) -> String {
-        let mail = mail::fake();
+    /// Looks up `kvk` in step 1.
+    async fn look_up(&mut self, kvk: &str) -> &TestResponse {
         self.get("/aanmelden")
             .await
             .assert_inertia()
             .component("Auth/Signup")
+            .equals("page", "kvk")
             .equals("step", 1);
-        self.post("/aanmelden", json!({ "name": "Pen", "email": email }))
+        self.post("/aanmelden", json!({ "kvk": kvk })).await
+    }
+
+    /// Fills step 2 with `body`.
+    async fn describe(&mut self, body: Value) {
+        self.post("/aanmelden/vereniging", body)
             .await
-            .assert_redirect_to("/aanmelden/code");
+            .assert_redirect_to("/aanmelden/account");
+    }
+
+    /// Fills step 3 with `email` and returns the code the e-mail carried.
+    async fn account(&mut self, email: &str) -> String {
+        let mail = mail::fake();
+        self.post(
+            "/aanmelden/account",
+            json!({ "name": "Pen", "email": email, "board_role": "secretaris" }),
+        )
+        .await
+        .assert_redirect_to("/aanmelden/code");
         let queued = mail.queued::<SignupCodeMail>();
         assert_eq!(queued.len(), 1);
         assert!(queued[0].has_to(&email.to_lowercase()));
         queued[0].mailable().code().to_owned()
     }
 
-    /// Walks every step after the code with a vereniging named `name` and `vereniging`'s fields,
-    /// and returns the answer to the passkey.
-    async fn finish(&mut self, name: &str, vereniging: Value) -> TestResponse {
-        let mut body = json!({ "name": name, "city": "Utrecht", "board_role": "secretaris" });
-        body.as_object_mut()
-            .expect("an object")
-            .extend(vereniging.as_object().expect("an object").clone());
-        self.post("/aanmelden/vereniging", body)
+    /// Walks step 1 without KvK number and step 2, fills step 3 with `email` and returns the code.
+    async fn start(&mut self, email: &str) -> String {
+        self.post("/aanmelden/zonder-kvk", json!({}))
             .await
-            .assert_redirect_to("/aanmelden/boekjaar");
-        self.post(
-            "/aanmelden/boekjaar",
-            json!({ "year_start": "2026-09-01", "role_address": "Bestuur@Example.test" }),
-        )
-        .await
-        .assert_redirect_to("/aanmelden/passkey");
+            .assert_redirect_to("/aanmelden/vereniging");
+        self.describe(without_kvk("Dispuut Synthetica")).await;
+        self.account(email).await
+    }
+
+    /// Confirms the address with `code`.
+    async fn confirm(&mut self, code: &str) {
+        self.post("/aanmelden/code", json!({ "code": code }))
+            .await
+            .assert_redirect_to("/aanmelden/passkey");
+    }
+
+    /// Enrols a passkey and returns the answer.
+    async fn enrol(&mut self) -> TestResponse {
         let options = self
             .get("/aanmelden/passkey")
             .await
             .assert_inertia()
             .component("Auth/Signup")
+            .equals("step", 3)
             .prop("options")
             .cloned()
             .expect("options");
@@ -138,16 +178,27 @@ impl<'a> Applicant<'a> {
     }
 }
 
-/// Signs up `name` with a KvK number, the KvK source answering `answer`, and returns the answer to
-/// the passkey.
+/// Signs up `name` with the KvK number `KVK`, and returns the answer to the passkey.
 pub(crate) async fn signed_up(app: &Application, name: &str, email: &str, ip: [u8; 4]) -> TestResponse {
     let mut applicant = Applicant::at(app, ip);
-    let code = applicant.start(email).await;
+    applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
+    applicant.describe(vereniging(name, json!({}))).await;
+    let code = applicant.account(email).await;
+    applicant.confirm(&code).await;
+    applicant.enrol().await
+}
+
+/// Signs up `name` without KvK number, and returns the answer to the passkey.
+async fn signed_up_without_kvk(app: &Application, name: &str, email: &str, ip: impl Into<IpAddr>) -> TestResponse {
+    let mut applicant = Applicant::at(app, ip);
     applicant
-        .post("/aanmelden/code", json!({ "code": code }))
+        .post("/aanmelden/zonder-kvk", json!({}))
         .await
         .assert_redirect_to("/aanmelden/vereniging");
-    applicant.finish(name, json!({ "no_kvk": false, "kvk": KVK })).await
+    applicant.describe(without_kvk(name)).await;
+    let code = applicant.account(email).await;
+    applicant.confirm(&code).await;
+    applicant.enrol().await
 }
 
 /// Reads the vereniging of `slug` with its signup.
@@ -182,7 +233,8 @@ async fn a_signup_founds_a_pending_vereniging_with_its_penningmeester(app: Appli
     assert_eq!(signup.sign_in, SignupSignIn::Passkey);
     assert_eq!(signup.email_domain, "example.test");
     assert_eq!(signup.board_role, BoardRole::Secretaris);
-    assert!(signup.applicant.is_none(), "only a claim keeps the applicant's name");
+    assert_eq!(signup.kind, Some(VerenigingKind::Studievereniging));
+    assert_eq!(signup.btw_plichtig, Some(false));
     assert!(!signup.fast_lane, "a passkey signup never takes the fast lane");
     vereniging
         .id
@@ -240,13 +292,13 @@ async fn the_code_confirms_the_address_and_signs_nobody_in(app: Application) -> 
     applicant
         .post("/aanmelden/code", json!({ "code": code }))
         .await
-        .assert_redirect_to("/aanmelden/vereniging")
+        .assert_redirect_to("/aanmelden/passkey")
         .assert_guest();
     // The same code again goes on, and confirms nothing new.
     applicant
         .post("/aanmelden/code", json!({ "code": code }))
         .await
-        .assert_redirect_to("/aanmelden/vereniging")
+        .assert_redirect_to("/aanmelden/passkey")
         .assert_guest();
     app.get("/home").await.assert_redirect();
 
@@ -264,10 +316,7 @@ async fn the_code_works_only_in_its_own_session(app: Application) -> laravel::Re
         .post("/aanmelden/code", json!({ "code": code }))
         .await
         .assert_redirect_to("/aanmelden");
-    other
-        .get("/aanmelden/vereniging")
-        .await
-        .assert_redirect_to("/aanmelden");
+    other.get("/aanmelden/passkey").await.assert_redirect_to("/aanmelden");
 
     Ok(())
 }
@@ -314,11 +363,9 @@ async fn a_code_expires_after_fifteen_minutes(app: Application) -> laravel::Resu
 // NOTE: ASVS 5.0 6.6.3: a new code waits a minute after the last, and an address gets a few an hour.
 #[laravel::test(app = tight_limits)]
 async fn new_codes_wait_a_minute_and_are_limited_per_hour(app: Application) -> laravel::Result<()> {
-    let mail = mail::fake();
     let mut applicant = Applicant::new(&app);
-    applicant
-        .post("/aanmelden", json!({ "name": "Pen", "email": "pen@example.test" }))
-        .await;
+    let first = applicant.start("pen@example.test").await;
+    let mail = mail::fake();
     applicant
         .put("/aanmelden/code")
         .await
@@ -334,23 +381,17 @@ async fn new_codes_wait_a_minute_and_are_limited_per_hour(app: Application) -> l
         .await
         .assert_status(429)
         .assert_error::<TooManyAttempts>();
-    assert_eq!(mail.queued::<SignupCodeMail>().len(), 2);
+    let queued = mail.queued::<SignupCodeMail>();
+    assert_eq!(queued.len(), 1);
     // The new code replaces the old one.
-    let codes: Vec<String> = mail
-        .queued::<SignupCodeMail>()
-        .iter()
-        .map(|queued| queued.mailable().code().to_owned())
-        .collect();
-    if codes[0] != codes[1] {
+    let new = queued[0].mailable().code().to_owned();
+    if new != first {
         applicant
-            .post("/aanmelden/code", json!({ "code": codes[0] }))
+            .post("/aanmelden/code", json!({ "code": first }))
             .await
             .assert_invalid_messages(&[("code", "signupCodeWrong|4")]);
     }
-    applicant
-        .post("/aanmelden/code", json!({ "code": codes[1] }))
-        .await
-        .assert_redirect_to("/aanmelden/vereniging");
+    applicant.confirm(&new).await;
 
     Ok(())
 }
@@ -358,56 +399,139 @@ async fn new_codes_wait_a_minute_and_are_limited_per_hour(app: Application) -> l
 #[laravel::test]
 async fn a_step_is_reached_only_after_the_steps_before_it(app: Application) -> laravel::Result<()> {
     for path in [
-        "/aanmelden/code",
         "/aanmelden/vereniging",
-        "/aanmelden/boekjaar",
+        "/aanmelden/account",
+        "/aanmelden/code",
         "/aanmelden/passkey",
     ] {
         app.get(path).await.assert_redirect_to("/aanmelden");
     }
     let mut applicant = Applicant::new(&app);
-    applicant.start("pen@example.test").await;
-    for path in ["/aanmelden/vereniging", "/aanmelden/boekjaar", "/aanmelden/passkey"] {
-        applicant.get(path).await.assert_redirect_to("/aanmelden/code");
+    applicant
+        .post("/aanmelden/zonder-kvk", json!({}))
+        .await
+        .assert_redirect_to("/aanmelden/vereniging");
+    for path in ["/aanmelden/account", "/aanmelden/code", "/aanmelden/passkey"] {
+        applicant.get(path).await.assert_redirect_to("/aanmelden/vereniging");
     }
+    applicant
+        .post(
+            "/aanmelden/account",
+            json!({ "name": "Pen", "email": "pen@example.test", "board_role": "voorzitter" }),
+        )
+        .await
+        .assert_redirect_to("/aanmelden/vereniging");
+    applicant.describe(without_kvk("Dispuut Synthetica")).await;
+    for path in ["/aanmelden/code", "/aanmelden/passkey"] {
+        applicant.get(path).await.assert_redirect_to("/aanmelden/account");
+    }
+    applicant.account("pen@example.test").await;
     applicant
         .post("/aanmelden/passkey", json!({}))
         .await
         .assert_redirect_to("/aanmelden/code");
+    // Every step before stays open, filled with what was given.
+    applicant
+        .get("/aanmelden/vereniging")
+        .await
+        .assert_inertia()
+        .equals("step", 2)
+        .equals("vereniging.name", "Dispuut Synthetica")
+        .equals("found", Value::Null);
+    applicant
+        .get("/aanmelden/account")
+        .await
+        .assert_inertia()
+        .equals("step", 3)
+        .equals("account.email", "pen@example.test")
+        .equals("account.board_role", "secretaris");
 
     Ok(())
 }
 
-// NOTE: docs/ARCHITECTURE.md 4.3: a vereniging without KvK registration gives a description and a
-// public link; with one, the number has eight digits.
+// NOTE: #573: step 1 takes a KvK number of eight digits.
+#[laravel::test]
+async fn step_one_refuses_what_is_no_kvk_number(app: Application) -> laravel::Result<()> {
+    let kvk = kvk_answers(found());
+    let mut applicant = Applicant::new(&app);
+    for body in [
+        json!({}),
+        json!({ "kvk": "1234567" }),
+        json!({ "kvk": "123456789" }),
+        json!({ "kvk": "1234567a" }),
+    ] {
+        applicant.post("/aanmelden", body).await.assert_invalid(&["kvk"]);
+    }
+    kvk.assert_not_sent(|request| request.url().contains("bedrijfsdata"));
+    applicant
+        .get("/aanmelden/vereniging")
+        .await
+        .assert_redirect_to("/aanmelden");
+
+    Ok(())
+}
+
+// NOTE: #573: a number found in step 1 fills the name and the place of step 2.
+#[laravel::test]
+async fn a_kvk_number_fills_the_vereniging(app: Application) -> laravel::Result<()> {
+    let _kvk = kvk_answers(found());
+    let mut applicant = Applicant::new(&app);
+    applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
+    applicant
+        .get("/aanmelden/vereniging")
+        .await
+        .assert_inertia()
+        .equals("page", "vereniging")
+        .equals("step", 2)
+        .equals("found.number", KVK)
+        .equals("found.name", "Synthetica")
+        .equals("found.city", "Utrecht")
+        .equals("vereniging", Value::Null);
+    applicant.get("/aanmelden").await.assert_inertia().equals("kvk", KVK);
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3 and 4.9: the vereniging names its kind, its place, the first day of
+// its boekjaar without a default, its btw answer and an address of the bestuur; one without KvK
+// number gives a description and a public link.
 #[laravel::test]
 async fn the_vereniging_step_refuses_what_the_review_cannot_use(app: Application) -> laravel::Result<()> {
     let mut applicant = Applicant::new(&app);
-    let code = applicant.start("pen@example.test").await;
-    applicant.post("/aanmelden/code", json!({ "code": code })).await;
-    let base = json!({ "name": "Synthetica", "city": "Utrecht", "board_role": "voorzitter" });
-    let with = |extra: Value| {
-        let mut body = base.clone();
-        body.as_object_mut()
-            .expect("an object")
-            .extend(extra.as_object().expect("an object").clone());
+    applicant.post("/aanmelden/zonder-kvk", json!({})).await;
+    let without = |field: &str| {
+        let mut body = without_kvk("Synthetica");
+        body.as_object_mut().expect("an object").remove(field);
         body
     };
+    let with = |extra: Value| vereniging("Synthetica", extra);
     for (body, field) in [
-        (with(json!({ "no_kvk": false })), "kvk"),
-        (with(json!({ "no_kvk": false, "kvk": "1234567" })), "kvk"),
-        (with(json!({ "no_kvk": false, "kvk": "1234567a" })), "kvk"),
-        (with(json!({ "no_kvk": true, "link": "https://example.org" })), "about"),
+        (without("name"), "name"),
+        (without("kind"), "kind"),
+        (without("city"), "city"),
+        (without("year_start"), "year_start"),
+        (without("btw_plichtig"), "btw_plichtig"),
+        (without("role_address"), "role_address"),
+        (without("about"), "about"),
+        (without("link"), "link"),
         (
-            with(json!({ "no_kvk": true, "about": "Dispuut", "link": "http://example.org" })),
-            "link",
+            with(json!({ "kind": "stichting", "about": "A", "link": "https://a.example.org" })),
+            "kind",
         ),
-        (with(json!({ "no_kvk": true, "about": "Dispuut" })), "link"),
         (
-            with(json!({ "no_kvk": false, "kvk": KVK, "board_role": "koning" })),
-            "board_role",
+            with(json!({ "year_start": "1 september", "about": "A", "link": "https://a.example.org" })),
+            "year_start",
         ),
-        (with(json!({ "no_kvk": false, "kvk": KVK, "city": null })), "city"),
+        (
+            with(json!({ "role_address": "bestuur", "about": "A", "link": "https://a.example.org" })),
+            "role_address",
+        ),
+        (with(json!({ "about": "A", "link": "http://example.org" })), "link"),
+        (with(json!({ "about": " ", "link": "https://a.example.org" })), "about"),
+        (
+            with(json!({ "name": "x".repeat(201), "about": "A", "link": "https://a.example.org" })),
+            "name",
+        ),
     ] {
         applicant
             .post("/aanmelden/vereniging", body)
@@ -415,9 +539,66 @@ async fn the_vereniging_step_refuses_what_the_review_cannot_use(app: Application
             .assert_invalid(&[field]);
     }
     applicant
-        .get("/aanmelden/boekjaar")
+        .get("/aanmelden/account")
         .await
         .assert_redirect_to("/aanmelden/vereniging");
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3: the review compares the applicant's place in the bestuur with the
+// handelsregister.
+#[laravel::test]
+async fn the_account_step_refuses_what_is_missing(app: Application) -> laravel::Result<()> {
+    let mut applicant = Applicant::new(&app);
+    applicant.post("/aanmelden/zonder-kvk", json!({})).await;
+    applicant.describe(without_kvk("Synthetica")).await;
+    for (body, field) in [
+        (
+            json!({ "email": "pen@example.test", "board_role": "voorzitter" }),
+            "name",
+        ),
+        (json!({ "name": "Pen", "board_role": "voorzitter" }), "email"),
+        (
+            json!({ "name": "Pen", "email": "pen", "board_role": "voorzitter" }),
+            "email",
+        ),
+        (json!({ "name": "Pen", "email": "pen@example.test" }), "board_role"),
+        (
+            json!({ "name": "Pen", "email": "pen@example.test", "board_role": "koning" }),
+            "board_role",
+        ),
+    ] {
+        applicant
+            .post("/aanmelden/account", body)
+            .await
+            .assert_invalid(&[field]);
+    }
+    applicant
+        .get("/aanmelden/code")
+        .await
+        .assert_redirect_to("/aanmelden/account");
+
+    Ok(())
+}
+
+// NOTE: #573: without KvK number, step 1 goes straight to step 2 and asks the source nothing.
+#[laravel::test]
+async fn without_kvk_number_step_one_goes_to_step_two(app: Application) -> laravel::Result<()> {
+    let kvk = kvk_answers(found());
+    let mut applicant = Applicant::new(&app);
+    applicant
+        .post("/aanmelden/zonder-kvk", json!({}))
+        .await
+        .assert_redirect_to("/aanmelden/vereniging");
+    applicant
+        .get("/aanmelden/vereniging")
+        .await
+        .assert_inertia()
+        .equals("page", "vereniging")
+        .equals("step", 2)
+        .equals("found", Value::Null);
+    kvk.assert_not_sent(|request| request.url().contains("bedrijfsdata"));
 
     Ok(())
 }
@@ -425,14 +606,7 @@ async fn the_vereniging_step_refuses_what_the_review_cannot_use(app: Application
 #[laravel::test]
 async fn a_vereniging_without_kvk_number_signs_up_without_the_check(app: Application) -> laravel::Result<()> {
     let kvk = kvk_answers(404_u16);
-    let mut applicant = Applicant::new(&app);
-    let code = applicant.start("lid@example.org").await;
-    applicant.post("/aanmelden/code", json!({ "code": code })).await;
-    applicant
-        .finish(
-            "Dispuut Synthetica",
-            json!({ "no_kvk": true, "about": "Dispuut van 24 leden.", "link": "https://dispuut.example.org" }),
-        )
+    signed_up_without_kvk(&app, "Dispuut Synthetica", "lid@example.org", [203, 0, 113, 10])
         .await
         .assert_redirect_to("/recovery-codes");
     kvk.assert_not_sent(|request| request.url().contains("bedrijfsdata"));
@@ -493,37 +667,69 @@ async fn every_kvk_answer_is_recorded_for_the_review(app: Application) -> larave
     Ok(())
 }
 
-// NOTE: docs/ARCHITECTURE.md 4.3, ASVS 5.0 6.3.8: one administration per KvK number; a second
-// signup is a claim for the review, and the applicant sees what every signup sees.
+// NOTE: docs/ARCHITECTURE.md 4.3 and #573 (owner, 2026-12-18): one administration per KvK number; a
+// number in use shows that the vereniging uses OpenCash already, and makes nothing.
 #[laravel::test]
-async fn a_second_signup_with_a_number_in_use_is_a_claim(app: Application) -> laravel::Result<()> {
+async fn a_number_in_use_says_so_and_makes_nothing(app: Application) -> laravel::Result<()> {
     let _kvk = kvk_answers(found());
     signed_up(&app, "Synthetica", "pen@example.test", [203, 0, 113, 10])
         .await
         .assert_redirect_to("/recovery-codes");
-    let claim = signed_up(&app, "Synthetica Nieuw", "nieuw@example.test", [203, 0, 113, 11]).await;
-    claim.assert_redirect_to("/recovery-codes").assert_authenticated();
-
-    let (original, _) = founded("synthetica").await?;
-    assert_eq!(original.kvk_number.as_deref(), Some(KVK));
-    let (vereniging, signup) = founded("synthetica-nieuw").await?;
-    assert_eq!(vereniging.kvk_number, None);
-    assert_eq!(signup.kvk_check, KvkCheck::InUse);
-    assert_eq!(signup.kvk_number.as_deref(), Some(KVK));
-    assert_eq!(signup.applicant.as_deref().map(String::as_str), Some("Pen"));
-    assert!(!signup.fast_lane);
+    let mut second = Applicant::at(&app, [203, 0, 113, 11]);
+    second.look_up(KVK).await.assert_redirect_to("/aanmelden/in-gebruik");
+    second
+        .get("/aanmelden/in-gebruik")
+        .await
+        .assert_ok()
+        .assert_guest()
+        .assert_inertia()
+        .component("Auth/Signup")
+        .equals("page", "inUse");
+    // Nothing of a signup is kept to go on with.
+    second
+        .get("/aanmelden/vereniging")
+        .await
+        .assert_redirect_to("/aanmelden");
 
     // The database holds the number once, whatever the application does.
-    let twice = vereniging
+    let (vereniging, _) = founded("synthetica").await?;
+    let other = signed_up_without_kvk(&app, "Dispuut Synthetica", "lid@example.org", [203, 0, 113, 12]).await;
+    other.assert_redirect_to("/recovery-codes");
+    let (dispuut, _) = founded("dispuut-synthetica").await?;
+    let twice = dispuut
         .id
         .scope(async || {
-            laravel::db::query!("UPDATE verenigingen SET kvk_number = {KVK} WHERE id = {vereniging.id}")
+            laravel::db::query!("UPDATE verenigingen SET kvk_number = {KVK} WHERE id = {dispuut.id}")
                 .statement()
                 .await
                 .map(drop)
         })
         .await;
     assert!(twice.is_err_and(|error| laravel::db::is_unique_violation(&error)));
+    assert_eq!(vereniging.kvk_number.as_deref(), Some(KVK));
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3: a number another signup took between step 1 and the passkey ends
+// on the same page, and the second signup makes nothing.
+#[laravel::test]
+async fn a_number_taken_during_the_signup_makes_nothing(app: Application) -> laravel::Result<()> {
+    let _kvk = kvk_answers(found());
+    let mut late = Applicant::at(&app, [203, 0, 113, 11]);
+    late.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
+    late.describe(vereniging("Synthetica Nieuw", json!({}))).await;
+    let code = late.account("nieuw@example.test").await;
+    late.confirm(&code).await;
+
+    signed_up(&app, "Synthetica", "pen@example.test", [203, 0, 113, 10])
+        .await
+        .assert_redirect_to("/recovery-codes");
+    late.enrol()
+        .await
+        .assert_redirect_to("/aanmelden/in-gebruik")
+        .assert_guest();
+    assert!(Vereniging::by_slug("synthetica-nieuw").await.is_err());
 
     Ok(())
 }
@@ -543,43 +749,29 @@ fn tight_limits() -> Application {
 #[laravel::test(app = tight_limits)]
 async fn signups_are_limited_per_address_and_per_day(app: Application) -> laravel::Result<()> {
     let _kvk = kvk_answers(503_u16);
-    let mut first = Applicant::at(&app, [203, 0, 113, 20]);
-    let code = first.start("a@example.test").await;
-    first.post("/aanmelden/code", json!({ "code": code })).await;
-    first
-        .finish(
-            "Synthetica A",
-            json!({ "no_kvk": true, "about": "A", "link": "https://a.example.org" }),
-        )
+    signed_up_without_kvk(&app, "Synthetica A", "a@example.test", [203, 0, 113, 20])
         .await
         .assert_redirect_to("/recovery-codes");
 
-    // The same address may start no second signup in 24 hours.
+    // The same address may start no second signup in 24 hours, with or without KvK number.
     let mut again = Applicant::at(&app, [203, 0, 113, 20]);
-    again.get("/aanmelden").await;
     again
-        .post("/aanmelden", json!({ "name": "Pen", "email": "b@example.test" }))
+        .post("/aanmelden", json!({ "kvk": KVK }))
+        .await
+        .assert_status(429)
+        .assert_error::<TooManyAttempts>();
+    again
+        .post("/aanmelden/zonder-kvk", json!({}))
         .await
         .assert_status(429)
         .assert_error::<TooManyAttempts>();
 
     // A second address may, until the day's total is reached.
-    let mut second = Applicant::at(&app, [203, 0, 113, 21]);
-    let code = second.start("c@example.test").await;
-    second.post("/aanmelden/code", json!({ "code": code })).await;
-    second
-        .finish(
-            "Synthetica C",
-            json!({ "no_kvk": true, "about": "C", "link": "https://c.example.org" }),
-        )
+    signed_up_without_kvk(&app, "Synthetica C", "c@example.test", [203, 0, 113, 21])
         .await
         .assert_redirect_to("/recovery-codes");
     let mut third = Applicant::at(&app, [203, 0, 113, 22]);
-    third.get("/aanmelden").await;
-    third
-        .post("/aanmelden", json!({ "name": "Pen", "email": "d@example.test" }))
-        .await
-        .assert_status(429);
+    third.post("/aanmelden/zonder-kvk", json!({})).await.assert_status(429);
 
     app.travel(1.days());
     let mut later = Applicant::at(&app, [203, 0, 113, 20]);
@@ -593,19 +785,12 @@ async fn signups_are_limited_per_address_and_per_day(app: Application) -> larave
 async fn an_ipv6_client_counts_as_its_64(app: Application) -> laravel::Result<()> {
     let _kvk = kvk_answers(404_u16);
     let address = |text: &str| text.parse::<IpAddr>().expect("an address");
-    let mut first = Applicant::at(&app, address("2001:db8:0:1::1"));
-    let code = first.start("a@example.test").await;
-    first.post("/aanmelden/code", json!({ "code": code })).await;
-    first
-        .finish(
-            "Synthetica A",
-            json!({ "no_kvk": true, "about": "A", "link": "https://a.example.org" }),
-        )
+    signed_up_without_kvk(&app, "Synthetica A", "a@example.test", address("2001:db8:0:1::1"))
         .await
         .assert_redirect_to("/recovery-codes");
     let mut neighbour = Applicant::at(&app, address("2001:db8:0:1:ffff::3"));
     neighbour
-        .post("/aanmelden", json!({ "name": "Pen", "email": "b@example.test" }))
+        .post("/aanmelden/zonder-kvk", json!({}))
         .await
         .assert_status(429);
     let mut other = Applicant::at(&app, address("2001:db8:0:2::1"));

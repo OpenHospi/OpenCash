@@ -6,7 +6,6 @@
 //! (`docs/ARCHITECTURE.md` 4.3).
 
 use aws_lc_rs::digest::{SHA256, digest};
-use laravel::crypt::Encrypted;
 use laravel::db;
 use laravel::mail::Mailable;
 use laravel::model::{create, model, update};
@@ -42,6 +41,16 @@ pub enum BoardRole {
     Bestuurslid,
 }
 
+/// The kind of vereniging the applicant names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum VerenigingKind {
+    Studievereniging,
+    Studentenvereniging,
+    Sportvereniging,
+    Overig,
+}
+
 /// The metadata of a signup the review reads, beside the vereniging it founded.
 #[model(table = "signups")]
 pub struct Signup {
@@ -58,21 +67,26 @@ pub struct Signup {
     pub board_role: BoardRole,
     pub about: Option<String>,
     pub link: Option<String>,
-    /// The applicant's name under the application key, kept only for a claim.
-    #[serde(skip)]
-    pub applicant: Option<Encrypted<String>>,
     pub fast_lane: bool,
+    pub kind: Option<VerenigingKind>,
+    pub btw_plichtig: Option<bool>,
 }
 
-/// The vereniging a signup names: with a KvK number, or with a description and a public link.
+/// The vereniging a signup names: with a KvK number and what the KvK source said of it, or with a
+/// description and a public link.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SignupVereniging {
     pub name: String,
     pub kvk_number: Option<KvkNumber>,
+    pub kvk_check: KvkCheck,
     pub about: Option<String>,
     pub link: Option<String>,
     pub city: String,
-    pub board_role: BoardRole,
+    pub kind: VerenigingKind,
+    pub btw_plichtig: bool,
+    pub boekjaar_start: Date,
+    /// The address of the bestuur, such as `bestuur@`, for the notices of `docs/ARCHITECTURE.md` 4.11.
+    pub role_address: String,
 }
 
 /// Everything a signup gathered before its passkey founds the vereniging.
@@ -80,12 +94,9 @@ pub struct Application<'a> {
     pub vereniging: VerenigingId,
     pub user: UserId,
     pub applicant: &'a Person,
+    pub board_role: BoardRole,
     pub registration: &'a SignupVereniging,
-    /// What the KvK source answered, before the check of a number in use.
-    pub kvk_check: KvkCheck,
     pub sign_in: SignupSignIn,
-    pub boekjaar_start: Date,
-    pub role_address: &'a str,
 }
 
 /// The words of a legal form other than a vereniging in a name.
@@ -123,15 +134,12 @@ pub fn fast_lane(check: KvkCheck, name: &str, sign_in: SignupSignIn) -> bool {
 impl Signup {
     /// Founds the pending vereniging of an application with the applicant as its first
     /// penningmeester, stores the passkey `credential` and accepts the invitation, in the current
-    /// vereniging, which must be the application's. A KvK number that another administration holds
-    /// makes the signup a claim, which keeps the applicant's name for the review. Returns the user
-    /// and the recovery codes.
+    /// vereniging, which must be the application's. Returns the user and the recovery codes.
     ///
     /// # Errors
     ///
-    /// Returns the database's error, a key error, and the errors of [`Passkey::enrol`].
-    // NOTE: docs/ARCHITECTURE.md 4.3: a number in use goes to the review as a claim, which the
-    // applicant cannot tell from any other review (ASVS 5.0 6.3.8).
+    /// Returns the database's error, a unique violation for a KvK number another administration
+    /// holds, a key error, and the errors of [`Passkey::enrol`].
     pub async fn found(
         application: Application<'_>,
         credential: &Credential,
@@ -143,56 +151,39 @@ impl Signup {
             applicant,
             ..
         } = application;
-        let in_use = match &registration.kvk_number {
-            Some(number) => {
-                let number = number.as_str();
-                db::query!("SELECT kvk_number_in_use({number})")
-                    .scalar::<bool>()
-                    .await?
-                    .or_abort(500)?
-            }
-            None => false,
-        };
-        let kvk_check = match &registration.kvk_number {
-            None => KvkCheck::None,
-            Some(_) if in_use => KvkCheck::InUse,
-            Some(_) => application.kvk_check,
-        };
+        let kvk_number = registration.kvk_number.as_ref().map(KvkNumber::as_str);
         create!(Vereniging {
             id,
             name: &registration.name,
             slug: free_slug(&registration.name).await?,
             status: VerenigingStatus::Pending,
-            kvk_number: registration
-                .kvk_number
-                .as_ref()
-                .filter(|_| !in_use)
-                .map(KvkNumber::as_str),
+            kvk_number,
         })
         .await?;
         encryption::store_data_key(id).await?;
         let mut vereniging = Vereniging::find_or_fail(id).await?;
         let role_address =
-            Some(encryption::encrypt(id, &role_address_record(id), application.role_address.as_bytes()).await?);
+            Some(encryption::encrypt(id, &role_address_record(id), registration.role_address.as_bytes()).await?);
         update!(vereniging { role_address }).await?;
         let user = User::register_as(application.user, id, &applicant.name, &applicant.email).await?;
-        Vereniging::furnish(&user, application.boekjaar_start, Length::TwelveMonths, "signup").await?;
+        Vereniging::furnish(&user, registration.boekjaar_start, Length::TwelveMonths, "signup").await?;
         let email_domain = applicant
             .email
             .rsplit_once('@')
             .map_or_else(String::new, |(_, domain)| domain.to_lowercase());
         create!(Self {
             vereniging_id: id,
-            kvk_number: registration.kvk_number.as_ref().map(KvkNumber::as_str),
-            kvk_check,
+            kvk_number,
+            kvk_check: registration.kvk_check,
             city: &registration.city,
             sign_in: application.sign_in,
             email_domain,
-            board_role: registration.board_role,
+            board_role: application.board_role,
             about: registration.about.as_deref(),
             link: registration.link.as_deref(),
-            applicant: in_use.then_some(applicant.name.as_str()),
-            fast_lane: fast_lane(kvk_check, &registration.name, application.sign_in),
+            fast_lane: fast_lane(registration.kvk_check, &registration.name, application.sign_in),
+            kind: registration.kind,
+            btw_plichtig: registration.btw_plichtig,
         })
         .await?;
         let codes = Passkey::enrol(&user, credential, passkey_name).await?;
@@ -203,6 +194,19 @@ impl Signup {
         invitation.accept().await?;
 
         Ok((user, codes))
+    }
+
+    /// Tells whether another administration holds a KvK number.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn kvk_number_in_use(number: &KvkNumber) -> laravel::Result<bool> {
+        let number = number.as_str();
+        db::query!("SELECT kvk_number_in_use({number})")
+            .scalar::<bool>()
+            .await?
+            .or_abort(500)
     }
 }
 

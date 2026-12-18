@@ -59,7 +59,7 @@ pub use declaratie::{
     DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,
     TE_BETALEN_DECLARATIES,
 };
-pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, Typed};
+pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, ReadUpload, Typed};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,
@@ -82,7 +82,7 @@ pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, Second
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
-    SignupVereniging, fast_lane, names_another_legal_form,
+    SignupVereniging, VerenigingKind, fast_lane, names_another_legal_form,
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
