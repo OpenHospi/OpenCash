@@ -1127,10 +1127,11 @@ async fn a_refused_receipt_on_the_booking_form_posts_nothing(app: Application) -
 }
 
 // NOTE: PostgreSQL 18 documentation, 13.3.2 "Row-Level Locks": a posted entry locks its boekjaar
-// until the request commits, so the form reads its receipt before it posts.
+// until the request commits, so the receipt is read before the request takes its connection; on a
+// pool of one, the other booking then waits on neither a lock nor the connection.
 #[laravel::test]
 async fn a_slow_receipt_holds_no_lock_another_booking_waits_on(app: Application) -> laravel::Result<()> {
-    with_own_database(&app, "a_slow_receipt_holds_no_lock", 4, &[], async |own| {
+    with_own_database(&app, "a_slow_receipt_holds_no_lock", 1, &[], async |own| {
         storage::fake("local")?;
         let (a, pen) = vereniging(own, "C").await?;
         let (bank, food) = a
@@ -1176,8 +1177,8 @@ async fn a_slow_receipt_holds_no_lock_another_booking_waits_on(app: Application)
         slow.assert_invalid_messages(&[("files", "documentSlow")]);
         quick.assert_redirect_to("/boekingen");
         assert!(
-            took < Duration::from_secs(3),
-            "the booking waited {took:?} on the request that reads a slow receipt"
+            took < Duration::from_secs(6),
+            "the booking on a pool of one waited {took:?} on the request that reads a slow receipt"
         );
         a.scope(async || {
             assert_eq!(

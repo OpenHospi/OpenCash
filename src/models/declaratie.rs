@@ -244,10 +244,10 @@ impl Declaratie {
             invalid!(receipt => "required");
         };
         let document = match Document::read(file).await {
-            Ok(read) => Document::keep(actor, read, None).await?,
-            Err(error) => match error.downcast_ref::<crate::models::DocumentError>() {
-                Some(refusal) => invalid!(receipt => refusal.message()),
-                None => return Err(error),
+            Ok(read) => Document::keep(actor, &read, None).await?,
+            Err(error) => match error.message() {
+                Some(message) => invalid!(receipt => message),
+                None => return Err(error.into()),
             },
         };
 
