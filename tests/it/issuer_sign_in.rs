@@ -33,9 +33,9 @@ use crate::roles::{Cast, as_user};
 use crate::sign_in::app_url;
 use crate::verenigingen::{give_role, vereniging};
 
-const ISSUER: &str = "https://leden.example.test";
-const CLIENT_ID: &str = "opencash-app";
-const SECRET: &str = "synthetic-secret-1";
+pub(crate) const ISSUER: &str = "https://leden.example.test";
+pub(crate) const CLIENT_ID: &str = "opencash-app";
+pub(crate) const SECRET: &str = "synthetic-secret-1";
 const SETTINGS: &str = "/settings/sign-in";
 
 fn openbao() -> String {
@@ -55,21 +55,32 @@ fn b64(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// An issuer with one RSA key, whose token endpoint answers with the body a test sets.
-struct Idp {
+/// An issuer with one RSA key, whose token endpoint answers with the body a test sets, and a
+/// refresh with the status and body a test sets.
+pub(crate) struct Idp {
     // pq-exempt: a test issuer signs with RS256 (ARCHITECTURE 4.4, #80).
     key: RsaKeyPair,
     token: Arc<Mutex<Value>>,
     userinfo: Arc<Mutex<Value>>,
+    refresh: Arc<Mutex<(u16, Value)>>,
 }
 
 impl Idp {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             key: RsaKeyPair::generate(KeySize::Rsa2048).expect("an RSA key"),
             token: Arc::new(Mutex::new(Value::Null)),
             userinfo: Arc::new(Mutex::new(Value::Null)),
+            refresh: Arc::new(Mutex::new((
+                200,
+                json!({ "access_token": "synthetic-access-2", "token_type": "bearer", "expires_in": 240 }),
+            ))),
         }
+    }
+
+    /// Answers the next refreshes with `status` and `body` (RFC 6749 sections 5.1 and 5.2).
+    pub(crate) fn answer_refresh(&self, status: u16, body: Value) {
+        *self.refresh.lock().expect("the refresh") = (status, body);
     }
 
     fn jwks(&self) -> Value {
@@ -98,20 +109,26 @@ impl Idp {
         format!("{message}.{}", b64(&signature))
     }
 
-    fn sign(&self, claims: &Value) -> String {
+    pub(crate) fn sign(&self, claims: &Value) -> String {
         self.sign_as("RS256", claims)
     }
 
     /// Fakes the issuer's endpoints; `discovery` answers at the issuer's well-known URL.
-    fn fake(&self, discovery: Value) -> client::HttpFake {
+    pub(crate) fn fake(&self, discovery: Value) -> client::HttpFake {
         let jwks = self.jwks();
         let token = Arc::clone(&self.token);
         let userinfo = Arc::clone(&self.userinfo);
+        let refresh = Arc::clone(&self.refresh);
         fake()
             .with("leden.example.test/.well-known/openid-configuration", discovery)
             .with("leden.example.test/.well-known/jwks.json", jwks)
-            .with("leden.example.test/oauth/token", move |_: &Request| {
-                token.lock().expect("the token").clone()
+            .with("leden.example.test/oauth/token", move |request: &Request| {
+                if request.data()["grant_type"] == "refresh_token" {
+                    let (status, body) = refresh.lock().expect("the refresh").clone();
+                    client::response().status(status).json(body)
+                } else {
+                    client::response().json(token.lock().expect("the token").clone())
+                }
             })
             .with("leden.example.test/oauth/userinfo", move |_: &Request| {
                 userinfo.lock().expect("the userinfo").clone()
@@ -119,8 +136,8 @@ impl Idp {
     }
 
     /// Answers the next exchange with an ID token of `claims` and the userinfo of `info`.
-    fn answer(&self, id_token: String, info: Value) {
-        *self.token.lock().expect("the token") = json!({ "access_token": "synthetic-access", "token_type": "bearer", "expires_in": 240, "id_token": id_token });
+    pub(crate) fn answer(&self, id_token: String, info: Value) {
+        *self.token.lock().expect("the token") = json!({ "access_token": "synthetic-access", "token_type": "bearer", "expires_in": 240, "refresh_token": "synthetic-refresh", "id_token": id_token });
         *self.userinfo.lock().expect("the userinfo") = info;
     }
 }
@@ -150,7 +167,7 @@ fn components(der: &[u8]) -> (&[u8], &[u8]) {
 }
 
 /// The discovery document of a Congressus website, as the vendored one, on the test host.
-fn discovery() -> Value {
+pub(crate) fn discovery() -> Value {
     json!({
         "issuer": ISSUER,
         "authorization_endpoint": format!("{ISSUER}/oauth/authorize"),
@@ -171,7 +188,7 @@ fn now() -> i64 {
 }
 
 /// The claims of a Congressus ID token for member `sub` (Congressus kennisbank 2743284).
-fn claims(sub: &str, nonce: &str) -> Value {
+pub(crate) fn claims(sub: &str, nonce: &str) -> Value {
     json!({
         "iss": ISSUER, "sub": sub, "aud": CLIENT_ID,
         "exp": now() + 240, "iat": now(), "auth_time": now(),
@@ -179,12 +196,12 @@ fn claims(sub: &str, nonce: &str) -> Value {
     })
 }
 
-fn info(sub: &str, email: &str) -> Value {
+pub(crate) fn info(sub: &str, email: &str) -> Value {
     json!({ "sub": sub, "user_id": 1, "is_active": true, "name": "Lid Een", "email": email })
 }
 
 /// Connects the test issuer for the vereniging as its penningmeester.
-async fn connect(app: &Application, vereniging: VerenigingId, pen: &User) {
+pub(crate) async fn connect(app: &Application, vereniging: VerenigingId, pen: &User) {
     as_user(
         app.put(format!("{SETTINGS}/issuer")).form([
             ("kind", "congressus"),
@@ -200,7 +217,7 @@ async fn connect(app: &Application, vereniging: VerenigingId, pen: &User) {
 }
 
 /// The query of the authorization request a response sends the browser to.
-fn authorization(response: &TestResponse) -> HashMap<String, String> {
+pub(crate) fn authorization(response: &TestResponse) -> HashMap<String, String> {
     let location = response.header("location").expect("a redirect");
     assert!(
         location.starts_with(&format!("{ISSUER}/oauth/authorize?")),
@@ -213,14 +230,14 @@ fn authorization(response: &TestResponse) -> HashMap<String, String> {
         .collect()
 }
 
-async fn callback(app: &Application, start: &TestResponse, query: &str) -> TestResponse {
+pub(crate) async fn callback(app: &Application, start: &TestResponse, query: &str) -> TestResponse {
     app.get(format!("/sign-in/issuer/callback?{query}"))
         .with_cookies_from(start)
         .await
 }
 
 /// Starts a sign-in at the vereniging's link and comes back with `id_token` and `info`.
-async fn sign_in(app: &Application, idp: &Idp, sub: &str, email: &str) -> TestResponse {
+pub(crate) async fn sign_in(app: &Application, idp: &Idp, sub: &str, email: &str) -> TestResponse {
     let start = app.get("/v/a").await;
     let request = authorization(&start);
     idp.answer(idp.sign(&claims(sub, &request["nonce"])), info(sub, email));
