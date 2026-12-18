@@ -173,7 +173,10 @@ impl MollieConnection {
     /// database's error; the connection stays then, so a retry revokes it.
     async fn end(self, actor: Option<UserId>, source: &str) -> laravel::Result<()> {
         let config = laravel::config();
-        let app = config.section::<Mollie>().app().ok_or(MollieConnectionError::NotConfigured)?;
+        let app = config
+            .section::<Mollie>()
+            .app()
+            .ok_or(MollieConnectionError::NotConfigured)?;
         let token = self.decrypt_refresh_token().await?;
         // NOTE: Mollie docs "Authentication (via OAuth)": either party may revoke; a token the
         // merchant revoked already is refused, and the connection has ended all the same.
