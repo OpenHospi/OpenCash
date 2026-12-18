@@ -9,6 +9,7 @@ mod audit;
 mod bank_import;
 mod beginbalans;
 mod begroting;
+mod betalingen_aan_personen;
 mod boekjaren;
 mod bookings;
 mod btw_rubrieken;
