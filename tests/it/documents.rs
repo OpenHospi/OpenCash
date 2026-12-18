@@ -852,9 +852,10 @@ async fn a_receipt_is_added_to_a_posted_entry_once(app: Application) -> laravel:
     app.post(format!("/boekingen/{}/documenten", other.id))
         .acting_as(&pen)
         .with_session(session(a))
+        .from(format!("/boekingen/{}", other.id).as_str())
         .form([("document", document.id.to_string())])
         .await
-        .assert_unprocessable();
+        .assert_invalid_messages(&[("document", "documentLinked")]);
     a.scope(async || {
         let kept = Document::query().first_or_fail().await?;
         assert_eq!(
