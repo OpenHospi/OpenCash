@@ -23,6 +23,7 @@ mod btw_tarieven;
 mod chart_of_accounts;
 mod concepts;
 mod congressus_keys;
+mod congressus_sync;
 mod content_security_policy;
 mod corrections;
 mod database;

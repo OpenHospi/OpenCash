@@ -33,6 +33,7 @@ pub mod buffer_floor;
 pub mod chart_of_accounts;
 pub mod concepts;
 pub mod congressus_keys;
+pub mod congressus_syncs;
 pub mod corrections;
 pub mod csp_reports;
 pub mod current_session;

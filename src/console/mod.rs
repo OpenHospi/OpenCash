@@ -13,7 +13,7 @@ use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
-use crate::models::{Declaratie, IssuerGrant, PasskeyReset, retention};
+use crate::models::{CongressusSync, Declaratie, IssuerGrant, PasskeyReset, retention};
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
 // days, and a refused one fails `schedule:run`, whose unit mails the team.
@@ -43,6 +43,13 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(Declaratie::clear_rejected)
         .name("declaraties-retention")
+        .daily()
+        .without_overlapping_for(1.hours());
+    // NOTE: docs/ARCHITECTURE.md 4.4: the sale invoices of every vereniging with a Congressus key,
+    // read once a day (#697).
+    schedule
+        .call(CongressusSync::dispatch_all)
+        .name("congressus-sync")
         .daily()
         .without_overlapping_for(1.hours());
 }

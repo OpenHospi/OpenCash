@@ -1751,6 +1751,24 @@ const nl = {
         congressusRemove: 'Sleutel verwijderen',
         congressusRemoveConfirm:
             'OpenCash vergeet de sleutel en leest daarna niets meer uit Congressus. Wat al geboekt is, blijft staan.',
+        syncNow: 'Nu ophalen',
+        syncQueued: 'OpenCash haalt de facturen uit Congressus op.',
+        syncNever: 'Nog geen facturen opgehaald.',
+        syncRead: (count: number, at: string) =>
+            `${count === 1 ? '1 factuur' : `${count} facturen`} gelezen, laatst op ${at}.`,
+        syncAttempted: (at: string) => `(${at})`,
+        syncRefused: (count: number) =>
+            count === 1
+                ? 'Congressus stuurde 1 factuur in een vorm die OpenCash weigert:'
+                : `Congressus stuurde ${count} facturen in een vorm die OpenCash weigert:`,
+        syncRefusedInvoice: (id: number | null, field: string) => `Factuur ${id ?? 'zonder id'}: ${field}`,
+        syncOutcomes: {
+            expired: 'De Congressus-sleutel is verlopen; verleng hem in Congressus Manager en sla hem opnieuw op.',
+            refused: 'Congressus weigert de sleutel. Kijk in Congressus Manager of hij de rechten heeft.',
+            no_financial_module:
+                'Jullie Congressus heeft geen financiële module, dus er zijn geen facturen om te lezen.',
+            unreachable: 'Congressus is niet bereikbaar. OpenCash probeert het opnieuw.',
+        } as Record<string, string>,
         mollieLine: 'Betalingen en uitbetalingen van jullie Mollie-account.',
         mollieConnect: 'Koppelen met Mollie',
         connectedTo: (organization: string, date: string) => `Gekoppeld met ${organization} sinds ${date}`,

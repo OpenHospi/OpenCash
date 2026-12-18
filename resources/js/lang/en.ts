@@ -1765,6 +1765,23 @@ const en: Messages = {
         congressusRemove: 'Remove key',
         congressusRemoveConfirm:
             'OpenCash forgets the key and reads nothing from Congressus after. What is booked stays.',
+        syncNow: 'Fetch now',
+        syncQueued: 'OpenCash is fetching the invoices from Congressus.',
+        syncNever: 'No invoices fetched yet.',
+        syncRead: (count: number, at: string) =>
+            `${count === 1 ? '1 invoice' : `${count} invoices`} read, last on ${at}.`,
+        syncAttempted: (at: string) => `(${at})`,
+        syncRefused: (count: number) =>
+            count === 1
+                ? 'Congressus sent 1 invoice in a form OpenCash refuses:'
+                : `Congressus sent ${count} invoices in a form OpenCash refuses:`,
+        syncRefusedInvoice: (id: number | null, field: string) => `Invoice ${id ?? 'without id'}: ${field}`,
+        syncOutcomes: {
+            expired: 'The Congressus key has expired; extend it in Congressus Manager and save it again.',
+            refused: 'Congressus refuses the key. Check in Congressus Manager that it has the rights.',
+            no_financial_module: 'Your Congressus has no financial module, so there are no invoices to read.',
+            unreachable: 'Congressus cannot be reached. OpenCash tries again.',
+        } as Record<string, string>,
         mollieLine: 'Payments and settlements of your Mollie account.',
         mollieConnect: 'Connect with Mollie',
         connectedTo: (organization: string, date: string) => `Connected to ${organization} since ${date}`,
