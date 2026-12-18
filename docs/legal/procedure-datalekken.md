@@ -37,7 +37,7 @@ Gaat een lek over beide, dan doet de stichting beide.
 
 ## 4. De vereniging inlichten, binnen 24 uur
 
-1. Het contactpunt mailt het bestuur en het algemene adres van elke vereniging waarvan gegevens geraakt kunnen zijn. Dat gaat via de melding aan het bestuur in het admin-dashboard ([#743](https://github.com/OpenHospi/OpenCash/issues/743)); de stichting ziet daarbij geen adres. Zolang die er niet is, mailt het contactpunt vanaf <privacy@opencash.nl> het algemene adres dat de vereniging bij de aanmelding gaf (register van verwerkingen als verwerker).
+1. Het contactpunt mailt het bestuur en het algemene adres van elke vereniging waarvan gegevens geraakt kunnen zijn. Dat gaat via de melding aan het bestuur in het admin-dashboard ([#743](https://github.com/OpenHospi/OpenCash/issues/743)); de stichting ziet daarbij geen adres. Werkt het admin-dashboard niet, dan mailt het contactpunt vanaf <privacy@opencash.nl> het algemene adres dat de vereniging bij de aanmelding gaf (register van verwerkingen als verwerker).
 2. In de mail staat, zoals artikel 12 lid 2 van de verwerkersovereenkomst en AVG art. 33 lid 3 vragen:
    - wat er gebeurd is, en wanneer;
    - om welke gegevens het gaat, en ongeveer hoeveel mensen en gegevens;
