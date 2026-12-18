@@ -25,8 +25,7 @@ pub async fn vereniging(
     let section = section.unwrap_or_else(|| "vereniging".into());
     let data = match section.as_str() {
         "vereniging" => json!({
-            "name": "Studievereniging Voorbeeld", "kvk": "12345678",
-            "link": "opencash.nl/v/sv-voorbeeld", "notices": "bestuur@example.org",
+            "name": "Studievereniging Voorbeeld", "kvk": "12345678", "notices": "bestuur@example.org",
         }),
         "gebruikers" => json!({
             "people": [

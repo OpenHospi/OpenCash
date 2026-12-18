@@ -113,6 +113,11 @@ impl Recovery {
         })
     }
 
+    /// Tells whether the address and the recovery code named the same account.
+    pub fn matched(&self) -> bool {
+        self.account.is_some()
+    }
+
     /// Checks the e-mailed code a user typed. A recovery that never matched an account refuses
     /// every code, as a wrong one.
     pub fn check(mut self, typed: &str) -> Check {

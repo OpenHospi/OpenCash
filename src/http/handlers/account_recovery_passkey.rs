@@ -18,21 +18,14 @@ use crate::models::{DEVICE_COOKIE, KnownDevice, Notice, Passkey, PasskeyError, R
 pub(crate) const RECOVERED: &str = "account_recovered";
 
 /// Shows the prompt for the new passkey, or the start of a recovery when none passed.
-pub async fn show(
-    Params(slug): Params<String>,
-    webauthn: Inject<Webauthn>,
-    session: Session,
-) -> laravel::Result<Response> {
-    let vereniging = Vereniging::by_slug(&slug).await?;
-    let Some(mut recovered) = session
-        .pull::<Recovered>(RECOVERED)
-        .filter(|recovered| recovered.vereniging == vereniging.id && recovered.holds())
-    else {
-        return Ok(redirect!(account_recovery::show, slug).into_response());
+pub async fn show(webauthn: Inject<Webauthn>, session: Session) -> laravel::Result<Response> {
+    let Some(mut recovered) = session.pull::<Recovered>(RECOVERED).filter(Recovered::holds) else {
+        return Ok(redirect!(account_recovery::show).into_response());
     };
-    let options = vereniging
-        .id
+    let id = recovered.vereniging;
+    let (vereniging, options) = id
         .scope(async || {
+            let vereniging = Vereniging::find_or_fail(id).await?;
             let user = User::find_or_fail(recovered.user).await?;
             let held: Vec<_> = Passkey::of(&user)
                 .await?
@@ -41,14 +34,14 @@ pub async fn show(
                 .collect();
             let (options, state) = Passkey::start_adding(&webauthn, &user, &held).await?;
             recovered.registration = Some(state);
-            Ok(options)
+            Ok((vereniging, options))
         })
         .await?;
     session.put(RECOVERED, recovered);
 
     Ok(inertia::render(
         "Auth/RecoveryPasskey",
-        props! { vereniging => vereniging.name, slug => vereniging.slug, options => options },
+        props! { vereniging => vereniging.name, options => options },
     )
     .into_response())
 }
@@ -58,17 +51,13 @@ pub async fn show(
 ///
 /// The body is the authenticator's answer as `PublicKeyCredential.toJSON()` gives it.
 pub async fn store(
-    Params(slug): Params<String>,
     webauthn: Inject<Webauthn>,
     auth: Auth<User>,
     session: Session,
     inertia: Inertia,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let vereniging = Vereniging::by_slug(&slug).await?;
-    let recovered = session
-        .pull::<Recovered>(RECOVERED)
-        .filter(|recovered| recovered.vereniging == vereniging.id && recovered.holds());
+    let recovered = session.pull::<Recovered>(RECOVERED).filter(Recovered::holds);
     let (Some(answer), Some(recovered)) = (answer::<RegisterPublicKeyCredential>(&request), recovered) else {
         laravel::validation::invalid!(credential => "recoveryOver");
     };
@@ -76,8 +65,8 @@ pub async fn store(
         laravel::validation::invalid!(credential => "recoveryOver");
     };
     let name = proposed_name(&request);
+    let vereniging = recovered.vereniging;
     let user = vereniging
-        .id
         .scope(async || Passkey::recover(&webauthn, &recovered, &answer, state, name).await)
         .await;
 
@@ -90,7 +79,7 @@ pub async fn store(
             Ok(redirect!(account_passkeys::index).with_cookie(device))
         }
         Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
-            Passkey::record_synced_refusal(vereniging.id, recovered.user).await?;
+            Passkey::record_synced_refusal(vereniging, recovered.user).await?;
             session.put(RECOVERED, recovered);
             laravel::validation::invalid!(credential => "hardwareKey");
         }

@@ -90,6 +90,7 @@ pub mod roles;
 pub mod second_factor;
 pub mod sessions;
 pub mod sign_in;
+pub mod sign_in_choices;
 pub mod sign_in_domains;
 pub mod sign_in_settings;
 pub mod signup;

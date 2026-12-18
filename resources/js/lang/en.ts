@@ -296,6 +296,7 @@ const en: Messages = {
             'Congressus refuses this key. Check in Congressus Manager that it is right and has the rights.',
         congressusUnreachable: 'Congressus cannot be reached. Try again later.',
         passkeyUnknown: 'OpenCash does not know this passkey. Choose another passkey.',
+        noAccount: 'No account found. Ask your treasurer for an invitation.',
         recoveryCode: 'Enter one of your recovery codes.',
         emailedCode: 'This code is not right. Check your e-mail and try again.',
         recoveryOver: 'This recovery has expired. Start again.',
@@ -1581,8 +1582,6 @@ const en: Messages = {
     vereniging: {
         name: 'Name',
         kvk: 'KvK number',
-        link: 'Sign-in link',
-        linkFixed: 'The sign-in link is fixed and does not change.',
         notices: 'Address for notices',
     },
     leden: {
@@ -1866,6 +1865,9 @@ const en: Messages = {
         title: 'Sign in',
         email: 'E-mail address',
         continue: 'Continue',
+        withPasskey: 'Sign in with a passkey',
+        or: 'or',
+        chooseTitle: 'Choose your association',
         issuer: {
             refused: 'Signing in through your association did not work. Please try again.',
             email_taken: 'This e-mail address already has an account. Sign in with your passkey.',
@@ -1884,7 +1886,7 @@ const en: Messages = {
     },
     recover: {
         title: 'Recover your account',
-        description: (name: string) => `For ${name}. You get a code by e-mail if your address and recovery code match.`,
+        description: 'You get a code by e-mail if your address and recovery code match.',
         email: 'E-mail address',
         code: 'Recovery code',
         continue: 'Continue',

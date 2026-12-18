@@ -24,7 +24,7 @@ async fn create_vereniging(
     /// than twelve months.
     #[arg(long)]
     first_ends_on: Option<Date>,
-    /// The name in the vereniging's sign-in link `/v/<slug>`; by default its name in lower case
+    /// The name in the vereniging's links `/v/<slug>/…`; by default its name in lower case
     /// without accents or punctuation, with a hyphen between the words (`"S.V. Café Noir"` gives
     /// `sv-cafe-noir`).
     #[arg(long)]
