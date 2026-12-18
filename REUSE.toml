@@ -212,6 +212,12 @@ SPDX-FileCopyrightText = "European Union"
 SPDX-License-Identifier = "CC-BY-4.0"
 
 [[annotations]]
+path = "docs/specs/trusted-lists/nl-tsl.xml"
+precedence = "override"
+SPDX-FileCopyrightText = "Rijksinspectie Digitale Infrastructuur (RDI)"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
 path = "docs/specs/belastingdienst/**"
 precedence = "override"
 SPDX-FileCopyrightText = "Belastingdienst"
