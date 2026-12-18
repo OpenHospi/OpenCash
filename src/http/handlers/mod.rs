@@ -32,6 +32,7 @@ pub mod budget_warning;
 pub mod buffer_floor;
 pub mod chart_of_accounts;
 pub mod concepts;
+pub mod congressus_invitations;
 pub mod congressus_keys;
 pub mod congressus_syncs;
 pub mod corrections;
