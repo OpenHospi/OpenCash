@@ -119,16 +119,22 @@ async fn an_iban_that_is_missing_or_does_not_parse_fills_nothing(app: Applicatio
     switch(&app, a, &pen, true).await.assert_redirect();
     sign_in(&app, &idp, json!(IBAN)).await;
 
-    for iban in [
+    for (case, iban) in [
         json!("NL00ABNA0417164300"),
         json!("not an iban"),
         json!(1234),
         Value::Null,
-    ] {
-        let session = sign_in(&app, &idp, iban.clone()).await;
-        assert_eq!(prefill(&app, &session).await, Value::Null, "{iban}");
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let session = sign_in(&app, &idp, iban).await;
+        assert_eq!(prefill(&app, &session).await, Value::Null, "case {case}");
         let kept = member(a).await?;
-        assert!(kept.issuer_iban.is_none() && kept.issuer_iban_index.is_none(), "{iban}");
+        assert!(
+            kept.issuer_iban.is_none() && kept.issuer_iban_index.is_none(),
+            "case {case}"
+        );
     }
 
     Ok(())
