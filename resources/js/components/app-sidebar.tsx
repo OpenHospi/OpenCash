@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
+import { signOut } from '@/session';
 
 type PageKey = keyof Messages['navigation'];
 
@@ -123,7 +124,12 @@ export function AppSidebar({ shell }: { shell: Shell }) {
                 </nav>
             </SidebarContent>
             <SidebarFooter>
-                <NavUser user={shell.user} account={shell.account} />
+                <NavUser
+                    user={shell.user}
+                    account={shell.account}
+                    onSignOut={() => signOut('/sign-in')}
+                    onSignOutEverywhere={() => signOut('/sessions')}
+                />
             </SidebarFooter>
             <SidebarRail />
         </Sidebar>

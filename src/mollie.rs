@@ -7,6 +7,7 @@
 use laravel::config::app::Environment;
 use laravel::http::client::{self, PendingRequest, Response};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use url::Url;
@@ -250,6 +251,65 @@ pub async fn payment(access: &Access, id: &str) -> Result<Payment, MollieError> 
     json(
         access.api().get("/payments/{id}").url_parameters([("id", id)]),
         "payment",
+    )
+    .await
+}
+
+/// The opening of a balance report: what the balance held at the start of its first day.
+#[derive(Debug, Deserialize)]
+pub struct BalanceReport {
+    totals: ReportTotals,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReportTotals {
+    open: ReportOpen,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReportOpen {
+    available: ReportAmount,
+    pending: ReportAmount,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReportAmount {
+    amount: Amount,
+}
+
+impl BalanceReport {
+    /// Returns the available and the pending amount at the opening together, in cents.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MollieError::Unreadable`] for an amount that is not whole euro cents.
+    pub fn opening_cents(&self) -> Result<i64, MollieError> {
+        let open = &self.totals.open;
+        open.available
+            .amount
+            .cents()?
+            .checked_add(open.pending.amount.cents()?)
+            .ok_or(MollieError::Unreadable("balance report"))
+    }
+}
+
+/// Reads the report of the primary balance for the day `on`, whose opening is the balance at the
+/// end of the day before.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+// NOTE: Mollie OpenAPI, operation `get-balance-report` (scope balance-reports.read): `from` is
+// inclusive and `until` exclusive, both in Europe/Amsterdam; `primary` names the primary balance.
+pub async fn balance_report(access: &Access, on: Date) -> Result<BalanceReport, MollieError> {
+    let until = on.tomorrow().map_err(|_| MollieError::Unreadable("balance report"))?;
+    json(
+        access.api().get("/balances/primary/report").query([
+            ("from", on.to_string()),
+            ("until", until.to_string()),
+            ("grouping", "transaction-categories".to_owned()),
+        ]),
+        "balance report",
     )
     .await
 }

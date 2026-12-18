@@ -8,11 +8,17 @@ use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use laravel::validation::invalid;
+use opencash_money::{Amount, Side, Signed};
 use serde::{Deserialize, Serialize};
 
 use crate::config::mollie::Mollie;
 use crate::encryption::{self, KeyError};
-use crate::models::{AuditAction, AuditRecord, IntegrationPolicy, User, UserId, VerenigingId};
+use crate::models::boekjaar::today;
+use crate::models::{
+    Account, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarState, Boekjaren, IntegrationPolicy, JournalEntry,
+    JournalEntryId, NewEntry, NewLine, User, UserId, VerenigingId, XafSwitch,
+};
 use crate::mollie::{self, MollieError, Organization, Tokens};
 
 /// The vereniging's own Mollie account, connected through Mollie Connect (`docs/ARCHITECTURE.md`
@@ -36,6 +42,16 @@ pub struct MollieConnection {
     /// The newest balance transaction the scheduled pull has read.
     #[default]
     pub pulled_until: Option<String>,
+    /// The ledger account of the Mollie-saldo, under RGS `BVorTusTon`.
+    #[default]
+    pub account_id: Option<AccountId>,
+    /// Why the penningmeester kept a start after the proposed day, encrypted as record
+    /// `mollie_connections/<id>/start_reason`.
+    #[default]
+    pub start_reason: Option<Vec<u8>>,
+    /// The entry that brought the Mollie-saldo account to Mollie's balance at the start.
+    #[default]
+    pub opening_entry_id: Option<JournalEntryId>,
 }
 
 /// Why connecting or disconnecting Mollie did not happen.
@@ -258,6 +274,253 @@ impl MollieConnection {
         let stored: StoredOrganization = serde_json::from_slice(&plain).map_err(|_| KeyError::Undecryptable)?;
 
         Ok(stored.name)
+    }
+}
+
+/// The day the pull starts, and the Mollie-saldo account, as the penningmeester chooses them.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct MollieStart {
+    #[validate(required.message("required"))]
+    pub on: Date,
+    #[validate(required.message("required"))]
+    pub account: AccountId,
+    /// Why a start after the proposed day is kept; required then.
+    pub reason: Option<String>,
+}
+
+/// The account the penningmeester books the opening of the Mollie-saldo against.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct MollieOpeningAccount {
+    #[validate(required.message("required"))]
+    pub account: AccountId,
+}
+
+/// Mollie's balance at the end of the day before the start, beside the ledger's.
+#[derive(Debug)]
+pub struct MollieOpening {
+    /// The day the pull starts, on which the opening entry is booked.
+    pub on: Date,
+    /// Mollie's balance, available and pending together, in cents.
+    pub mollie: i64,
+    /// The Mollie-saldo account before the start, in cents, debit positive: the lines before
+    /// that day and the beginbalans on it.
+    pub ledger: i64,
+}
+
+impl MollieOpening {
+    /// Returns what the opening entry books on the Mollie-saldo account, debit positive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `500` when the difference does not fit in cents.
+    pub fn difference(&self) -> laravel::Result<i64> {
+        self.mollie.checked_sub(self.ledger).or_abort(500)
+    }
+}
+
+impl MollieConnection {
+    /// Returns the start OpenCash proposes: the first day of the boekjaar that holds today, or
+    /// the switch to OpenCash when that lies later.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a vereniging without boekjaren, and the database's error.
+    // NOTE: decision of 2026-12-18 on #61: the later of the current boekjaar's start and the
+    // vereniging's first OpenCash boekjaar or switch date.
+    pub async fn proposed_start(vereniging: VerenigingId) -> laravel::Result<Date> {
+        let current = Boekjaren::of(vereniging, None).await?.into_shown().starts_on;
+        let switched = XafSwitch::of(vereniging).await?.map(|switch| switch.switched_on);
+
+        Ok(switched.map_or(current, |on| on.max(current)))
+    }
+
+    /// Keeps the day the pull of `actor`'s vereniging reads back to and its Mollie-saldo account,
+    /// once, with an audit record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may connect Mollie, a `404` without a connection, a
+    /// validation error on `on` for a start chosen already, a day after today, before the
+    /// vereniging's first day in OpenCash or outside an open boekjaar, on `account` for an
+    /// account that is no enabled Tussenrekening ontvangsten, on `reason` for a start after the
+    /// proposed day without one, a [`KeyError`] and the database's error.
+    // NOTE: decision of 2026-12-18 on #61: a later start counts the payments before it outside
+    // OpenCash, or twice if they were booked by hand, so it asks why (people decide).
+    pub async fn choose_start(actor: &User, form: MollieStart, source: &str) -> laravel::Result<Self> {
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mut connection = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)?;
+        if connection.pull_from.is_some() {
+            invalid!(on => "mollieStartChosen");
+        }
+        let today = today()?;
+        if form.on > today {
+            invalid!(on => "mollieStartFuture");
+        }
+        let first = Boekjaar::query()
+            .filter(Boekjaar::vereniging_id.eq(vereniging))
+            .order_by(Boekjaar::starts_on)
+            .first()
+            .await?
+            .or_abort(404)?
+            .starts_on;
+        let first = match XafSwitch::of(vereniging).await? {
+            Some(switch) => switch.switched_on.max(first),
+            None => first,
+        };
+        if form.on < first {
+            invalid!(on => "mollieStartBeforeOpenCash");
+        }
+        let open = Boekjaar::query()
+            .filter(
+                Boekjaar::vereniging_id.eq(vereniging)
+                    & Boekjaar::starts_on.le(form.on)
+                    & Boekjaar::ends_on.ge(form.on)
+                    & Boekjaar::state.eq(BoekjaarState::Open),
+            )
+            .exists()
+            .await?;
+        if !open {
+            invalid!(on => "mollieStartClosed");
+        }
+        let ledger = Account::bookable(vereniging, today)
+            .await?
+            .into_iter()
+            .any(|account| account.id == form.account && account.rgs_code.starts_with("BVorTusTon"));
+        if !ledger {
+            invalid!(account => "mollieLedger");
+        }
+        let later = form.on > Self::proposed_start(vereniging).await?;
+        let reason = match form
+            .reason
+            .as_deref()
+            .map(str::trim)
+            .filter(|reason| !reason.is_empty())
+        {
+            Some(reason) if later => Some(seal(vereniging, connection.id, "start_reason", reason.as_bytes()).await?),
+            None if later => invalid!(reason => "mollieStartReason"),
+            _ => None,
+        };
+        update!(connection {
+            pull_from: Some(form.on),
+            account_id: Some(form.account),
+            start_reason: reason,
+        })
+        .await?;
+        AuditRecord::write(
+            Some(actor.id),
+            AuditAction::MollieStartChosen,
+            connection.id,
+            Some(source),
+        )
+        .await?;
+
+        Ok(connection)
+    }
+
+    /// Reads Mollie's balance at the start and the Mollie-saldo account's, while no opening
+    /// entry is posted; `None` before the start is chosen or after the entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Self::access`], a [`MollieConnectionError::Mollie`] when the
+    /// report cannot be read, and the database's error.
+    pub async fn opening(&mut self) -> laravel::Result<Option<MollieOpening>> {
+        let (Some(on), Some(account), None) = (self.pull_from, self.account_id, self.opening_entry_id) else {
+            return Ok(None);
+        };
+        let access = self.access().await?;
+        let mollie = mollie::balance_report(&access, on)
+            .await
+            .and_then(|report| report.opening_cents())
+            .map_err(MollieConnectionError::Mollie)?;
+        let ledger = db::query!(
+            "SELECT coalesce(sum(amount), 0)::bigint FROM ledger_lines
+              WHERE vereniging_id = {self.vereniging_id} AND account_id = {account}
+                AND (booked_on < {on} OR (booked_on = {on} AND opening))"
+        )
+        .scalar::<i64>()
+        .await?
+        .or_abort(500)?;
+
+        Ok(Some(MollieOpening { on, mollie, ledger }))
+    }
+
+    /// Posts the entry that brings the Mollie-saldo account to Mollie's balance at the start,
+    /// against `form.account`, once, with the audit record of the entry and of the connection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may connect Mollie, a `404` without a connection whose
+    /// start is chosen, a validation error on `account` once the entry is posted, when the
+    /// balances agree, or for the Mollie-saldo account itself or one that is not enabled, the
+    /// errors of [`Self::opening`] and of [`JournalEntry::post`].
+    // NOTE: decision of 2026-12-18 on #61: OpenCash proposes the balance of the day before from
+    // the balance report; only the difference with the ledger is booked, so nothing counts twice.
+    pub async fn post_opening(
+        actor: &User,
+        form: MollieOpeningAccount,
+        description: String,
+        source: &str,
+    ) -> laravel::Result<JournalEntry> {
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mut connection = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)?;
+        let mollie_account = connection.account_id.or_abort(404)?;
+        if connection.opening_entry_id.is_some() {
+            invalid!(account => "mollieOpeningPosted");
+        }
+        let counter = Account::bookable(vereniging, today()?)
+            .await?
+            .into_iter()
+            .any(|account| account.id == form.account && account.enabled);
+        if !counter || form.account == mollie_account {
+            invalid!(account => "mollieOpeningAccount");
+        }
+        let opening = connection.opening().await?.or_abort(404)?;
+        let difference = opening.difference()?;
+        if difference == 0 {
+            invalid!(account => "mollieOpeningNone");
+        }
+        let side = if difference > 0 { Side::Debit } else { Side::Credit };
+        let amount = Amount::new(difference.checked_abs().or_abort(500)?)
+            .ok()
+            .or_abort(500)?;
+        let line = |account, side| NewLine {
+            account,
+            booking: Signed::new(side, amount),
+            kostenplaats: None,
+            subkostenplaats: None,
+            btw_code: None,
+            rgs_mutatie: None,
+        };
+        let lines = vec![line(mollie_account, side), line(form.account, side.opposite())];
+        let entry = JournalEntry::post(actor, source, NewEntry::new(opening.on, description, lines)?).await?;
+        update!(connection {
+            opening_entry_id: Some(entry.id)
+        })
+        .await?;
+        AuditRecord::write(
+            Some(actor.id),
+            AuditAction::MollieOpeningPosted,
+            connection.id,
+            Some(source),
+        )
+        .await?;
+
+        Ok(entry)
     }
 }
 

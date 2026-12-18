@@ -10,12 +10,20 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
     with_own_database(&app, "admin_roles", 4, &SIGN_IN, async |app| {
         let google = Google::new();
         let support = signed_in(app, &google, &SUPPORTER).await;
-        app.get("/admin")
+        app.get("/admin/aanmeldingen")
             .with_cookies_from(&support)
             .await
             .assert_ok()
             .assert_inertia()
+            .component("Admin/Aanmeldingen")
             .equals("pending.0.name", "V");
+        let listed = app.get("/admin").with_cookies_from(&support).await;
+        let listed = listed.assert_ok().assert_inertia();
+        let verenigingen = listed.prop("verenigingen").and_then(Value::as_array).expect("a list");
+        assert!(
+            verenigingen.iter().all(|vereniging| vereniging["status"] != "pending"),
+            "a signup waiting for review stays on the Aanmeldingen page"
+        );
         let show = app.get("/admin/verenigingen/1").with_cookies_from(&support).await;
         let page = show.assert_ok().assert_inertia();
         // Metadata only: name, link, status, counters, whether it leaves and its signup; no ledger
