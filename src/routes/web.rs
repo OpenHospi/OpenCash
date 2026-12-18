@@ -23,6 +23,7 @@ use crate::http::handlers::{
     subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren,
     xaf_import_confirmations, xaf_imports,
 };
+use crate::http::handlers::{declaratie_payouts, payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
 pub fn routes(route: &mut Router) {
@@ -145,6 +146,9 @@ pub fn routes(route: &mut Router) {
             .middleware(LimitUploads::megabytes(11));
         route.get("/declaraties/beoordelen", declaratie_queue::index);
         route.get("/declaraties/alle", declaratie_overview::index);
+        route.get("/declaraties/uitbetalen", payment_files::index);
+        route.post("/declaraties/betaalbestanden", payment_files::store);
+        route.get("/declaraties/betaalbestanden/{file}", payment_files::show);
         route.get("/declaraties/{declaratie}", declaraties::show);
         route.get("/declaraties/{declaratie}/bon/{page}", declaratie_receipts::show);
         route.post("/declaraties/{declaratie}/goedkeuring", declaratie_approvals::store);
@@ -155,6 +159,7 @@ pub fn routes(route: &mut Router) {
         route.post("/vaste-activa/{asset}/afvoering", asset_disposals::store);
         route.post("/vaste-activa/afschrijving", asset_depreciations::store);
         route.put("/settings/vaste-activa", asset_settings::update);
+        route.post("/declaraties/{declaratie}/vrijgave", payment_file_releases::store);
         route.get("/betalingen-aan-personen", betalingen_aan_personen::index);
         route.post("/betalingen-aan-personen", betalingen_aan_personen::store);
         route.put("/betalingen-aan-personen/jaar", vrijwilligersregeling_jaren::update);
@@ -244,6 +249,7 @@ pub fn routes(route: &mut Router) {
         route.patch("/accounts/{account}", accounts::update);
         route.get("/settings/bankrekeningen", bank_accounts::index);
         route.post("/settings/bankrekeningen", bank_accounts::store);
+        route.put("/settings/bankrekeningen/uitbetalen", declaratie_payouts::update);
         route.put("/settings/bankrekeningen/{bank}", bank_accounts::update);
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);
