@@ -1,0 +1,1 @@
+A receipt can be uploaded as a HEIC photo, as an iPhone takes it; OpenCash encodes it again as a JPEG like any other photo. A photo whose pixels would need more than 200 MB of memory to read is refused, and a PDF stays byte for byte as it was uploaded (BW 2:10 lid 4, AWR art. 52 lid 5).

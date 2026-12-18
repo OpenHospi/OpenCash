@@ -14,6 +14,8 @@ use laravel::task;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
+use tokio::sync::Semaphore;
+
 use crate::encryption::{self, KeyError};
 use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
 
@@ -27,10 +29,14 @@ super::id! {
 /// The largest file a document may be, in kilobytes: a phone photo or an invoice fits well within.
 pub const MAX_KILOBYTES: u64 = 10 * 1024;
 
+/// How many uploads decode at once, so a burst of photos cannot take every core or all the memory
+/// of the server: each decode holds at most [`preview`]'s limit in pixels.
+static DECODING: Semaphore = Semaphore::const_new(2);
+
 /// Why an upload is refused.
 #[derive(Debug, thiserror::Error, Status)]
 pub enum DocumentError {
-    #[error("only a PDF or a JPEG, PNG or WebP photo is kept")]
+    #[error("only a PDF or a JPEG, PNG, WebP or HEIC photo is kept")]
     #[status(422)]
     Kind,
     #[error("the file cannot be read: {0}")]
@@ -81,7 +87,8 @@ pub struct Typed {
 
 impl Document {
     /// Keeps an upload as a document of `actor`'s vereniging, linked to `entry` when given. A photo
-    /// is encoded again; a PDF is kept as it came, with a drawn preview of its pages.
+    /// is encoded again; a PDF is kept as it came, with a drawn preview of its pages. Any other
+    /// file, an e-invoice among them, is refused, so only a photo is ever encoded again.
     ///
     /// # Errors
     ///
@@ -113,21 +120,18 @@ impl Document {
         entry: Option<JournalEntryId>,
     ) -> laravel::Result<Self> {
         let vereniging = actor.vereniging_id;
-        let pdf = match file.content_type() {
-            Some("application/pdf") => true,
-            Some("image/jpeg" | "image/png" | "image/webp") => false,
+        let read: fn(Vec<u8>) -> Result<preview::Kept, preview::Unreadable> = match file.content_type() {
+            Some("application/pdf") => preview::pdf,
+            Some("image/jpeg" | "image/png" | "image/webp") => |bytes| preview::photo(&bytes),
+            Some("image/heif") => |bytes| preview::heic(&bytes),
             _ => return Err(DocumentError::Kind.into()),
         };
         let bytes = file.bytes().await?.to_vec();
-        let kept = task::spawn_blocking(move || {
-            if pdf {
-                preview::pdf(bytes)
-            } else {
-                preview::photo(&bytes)
-            }
-        })
-        .await?
-        .map_err(DocumentError::from)?;
+        let decoding = DECODING.acquire().await?;
+        let kept = task::spawn_blocking(move || read(bytes))
+            .await?
+            .map_err(DocumentError::from)?;
+        drop(decoding);
         // The id comes first, because it is bound into every ciphertext.
         let id = db::query!("SELECT nextval('documents_id_seq')")
             .scalar::<DocumentId>()

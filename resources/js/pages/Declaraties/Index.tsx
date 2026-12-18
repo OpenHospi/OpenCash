@@ -163,7 +163,7 @@ function Submit({ previous }: { previous: Previous | null }) {
                 <Input
                     id="declaratie-receipt"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
                     required
                     aria-invalid={error('receipt') ? true : undefined}
                     onChange={(event) => form.setData('receipt', event.currentTarget.files?.[0] ?? null)}

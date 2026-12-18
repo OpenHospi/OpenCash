@@ -291,7 +291,7 @@ const nl = {
         ownAccount: 'Kies een kas- of bankrekening van de vereniging.',
         ownAccountTaken: 'Deze rekening hoort al bij een andere kostenplaats. Ontkoppel haar daar eerst.',
         standardKostenplaats: 'Algemeen is de standaardkostenplaats en blijft actief.',
-        documentKind: 'Kies een PDF of een foto (JPEG, PNG of WebP).',
+        documentKind: 'Kies een PDF of een foto (JPEG, PNG, WebP of HEIC).',
         documentSize: 'Een document is hoogstens 10 MB.',
         documentCount: 'Upload hoogstens 5 bestanden tegelijk.',
         documentUnreadable: 'Dit bestand is niet te lezen, of de PDF heeft een wachtwoord.',
