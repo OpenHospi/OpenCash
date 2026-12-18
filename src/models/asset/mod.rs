@@ -1,0 +1,334 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The register of fixed assets: each one made from a debit line on an asset account or from the
+//! beginbalans, depreciated straight-line in one entry a year, and disposed of with the difference
+//! to its book value booked as a gain or a loss (docs/ARCHITECTURE.md 4.12).
+
+mod booking;
+mod herziening;
+mod register;
+pub mod schedule;
+
+use laravel::auth::Authorizable;
+use laravel::db::{self, DatabaseError};
+use laravel::errors::Status;
+use laravel::model::{create, model};
+use laravel::prelude::*;
+use laravel::time::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::encryption::{self, KeyError};
+use crate::models::{
+    AuditAction, AuditRecord, BoekjaarId, JournalEntryId, KostenplaatsId, LedgerPolicy, User, UserId, VerenigingId,
+};
+
+pub use booking::{DepreciationProposal, Disposal, ProposedLine};
+pub use herziening::HerzieningRow;
+pub use register::{Pending, Reconciled, Registered};
+use schedule::Straight;
+
+super::id! {
+    /// Identifies a fixed asset.
+    AssetId
+}
+
+/// What the btw takes an asset for (Uitvoeringsbeschikking OB 1968 art. 13 lid 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum AssetKind {
+    OnroerendeZaak,
+    RoerendeZaak,
+    Investeringsdienst,
+}
+
+/// Why OpenCash refuses a change to the register.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum AssetError {
+    #[error("the line is no standing debit on an asset account, or holds an asset already")]
+    #[status(422)]
+    NotAnAssetLine,
+    #[error("the assets of a beginbalans line exceed it, or start on or after the beginbalans")]
+    #[status(422)]
+    OpeningExceeded,
+    #[error("the vereniging has no account with RGS code {0}")]
+    #[status(422)]
+    NoAccount(String),
+    #[error("a disposal is dated before the asset's line or its last booked depreciation")]
+    #[status(422)]
+    TooEarly,
+    #[error("proceeds need the account they are received on, a balans account")]
+    #[status(422)]
+    NoProceedsAccount,
+    #[error("the asset is disposed of or written off in a booked entry")]
+    #[status(422)]
+    Kept,
+}
+
+/// A fixed asset of a vereniging.
+#[model(table = "assets")]
+pub struct Asset {
+    pub id: AssetId,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub journal_line_id: i64,
+    /// Encrypted under the vereniging's key, as record `assets/<id>/name`.
+    pub name: Vec<u8>,
+    pub kind: AssetKind,
+    pub kostenplaats_id: KostenplaatsId,
+    pub in_use_on: Date,
+    /// The date of its line's entry, from which it is depreciated.
+    #[default]
+    pub booked_on: Date,
+    pub cost: i64,
+    pub residual: i64,
+    pub life_years: i16,
+    /// What the vereniging wrote off before its beginbalans in OpenCash.
+    pub depreciated_before: i64,
+    /// The voorbelasting on the purchase, and the part of it deducted.
+    pub btw: i64,
+    pub btw_deducted: i64,
+    pub made_by: UserId,
+    pub disposed_on: Option<Date>,
+    pub proceeds: Option<i64>,
+    pub sale_taxed: bool,
+    pub disposal_entry_id: Option<JournalEntryId>,
+}
+
+/// One year's depreciation of an asset, booked in a journal entry.
+#[model(table = "asset_depreciations")]
+pub struct AssetDepreciation {
+    pub id: i64,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub asset_id: AssetId,
+    pub boekjaar_id: BoekjaarId,
+    pub journal_entry_id: JournalEntryId,
+    pub amount: i64,
+}
+
+/// An asset still to make from a line.
+#[derive(Debug)]
+pub struct NewAsset {
+    pub name: String,
+    pub kind: AssetKind,
+    pub kostenplaats: KostenplaatsId,
+    pub life_years: i16,
+    pub residual: i64,
+    pub btw: i64,
+    pub btw_deducted: i64,
+    /// For a line of the beginbalans, which holds what is left of older purchases.
+    pub opening: Option<Opening>,
+}
+
+/// What a beginbalans line cannot tell of an asset bought before it.
+#[derive(Clone, Copy, Debug)]
+pub struct Opening {
+    pub in_use_on: Date,
+    pub cost: i64,
+    pub depreciated_before: i64,
+}
+
+/// The activeringsgrens and the afschrijvingstermijn of a vereniging.
+#[derive(Clone, Copy, Debug, Default, Serialize, db::FromRow)]
+pub struct AssetSettings {
+    /// Purchases from this amount in cents on are activated.
+    pub activeringsgrens: Option<i64>,
+    /// The useful life a new asset proposes, in years.
+    pub afschrijvingstermijn: Option<i16>,
+}
+
+impl Asset {
+    /// Makes an asset of the debit line `line` on an asset account. A purchase takes the line's
+    /// amount and date; a beginbalans line takes the cost, date and depreciation of `opening`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` may not book, or for a beginbalans line is not the
+    /// penningmeester, [`AssetError::NotAnAssetLine`], [`AssetError::OpeningExceeded`], a `404` for
+    /// a line of another vereniging, and a [`KeyError`] when the name cannot be encrypted.
+    pub async fn make(actor: &User, line: i64, asset: NewAsset) -> laravel::Result<Self> {
+        actor.authorize(LedgerPolicy::book, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let found = db::query!(
+            "SELECT l.amount, e.booked_on, e.opening FROM journal_lines l
+               JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+              WHERE l.vereniging_id = {vereniging} AND l.id = {line}"
+        )
+        .select_as::<LineFacts>()
+        .await?;
+        let LineFacts {
+            amount,
+            booked_on,
+            opening,
+        } = *found.first().or_abort(404)?;
+        let (in_use_on, cost, depreciated_before) = match (opening, asset.opening) {
+            (true, Some(opening)) => {
+                actor.authorize(LedgerPolicy::configure, ()).await?;
+                (opening.in_use_on, opening.cost, opening.depreciated_before)
+            }
+            (false, None) => (booked_on, amount, 0),
+            (true, None) => return Err(AssetError::OpeningExceeded.into()),
+            (false, Some(_)) => return Err(AssetError::NotAnAssetLine.into()),
+        };
+        // The id comes first, because it is bound into the ciphertext.
+        let id = db::query!("SELECT nextval('assets_id_seq')")
+            .scalar::<AssetId>()
+            .await?
+            .or_abort(500)?;
+        let name = encryption::encrypt(vereniging, &name_record(id), asset.name.trim().as_bytes()).await?;
+        let made = create!(Asset {
+            id,
+            vereniging_id: vereniging,
+            journal_line_id: line,
+            name,
+            kind: asset.kind,
+            kostenplaats_id: asset.kostenplaats,
+            in_use_on,
+            cost,
+            residual: asset.residual,
+            life_years: asset.life_years,
+            depreciated_before,
+            btw: asset.btw,
+            btw_deducted: asset.btw_deducted,
+            made_by: actor.id,
+            disposed_on: None,
+            proceeds: None,
+            sale_taxed: false,
+            disposal_entry_id: None,
+        })
+        .await
+        .map_err(|error| match constraint(&error) {
+            Some("assets_line") => AssetError::NotAnAssetLine.into(),
+            Some("assets_opening") => AssetError::OpeningExceeded.into(),
+            _ => error,
+        })?;
+        AuditRecord::write(Some(actor.id), AuditAction::AssetMade, id.into(), None).await?;
+
+        Ok(made)
+    }
+
+    /// Removes an asset nothing was booked for yet, so its line can take another.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` may not book, a `404` for an asset of another vereniging, and
+    /// [`AssetError::Kept`] once a depreciation or the disposal of it is booked.
+    pub async fn remove(actor: &User, id: AssetId) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::book, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let asset = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id))
+            .first_or_fail()
+            .await?;
+        let booked = AssetDepreciation::query()
+            .filter(AssetDepreciation::vereniging_id.eq(vereniging) & AssetDepreciation::asset_id.eq(id))
+            .exists()
+            .await?;
+        if booked || asset.disposed_on.is_some() {
+            return Err(AssetError::Kept.into());
+        }
+        asset.delete().await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::AssetRemoved, id.into(), None).await
+    }
+
+    /// Whether an account with RGS code `rgs_code` holds the cost of fixed assets: a level-4
+    /// `Vvp` code under the materiële or immateriële vaste activa.
+    pub fn on_asset_account(rgs_code: &str) -> bool {
+        let Some(group) = rgs_code.strip_suffix("Vvp") else {
+            return false;
+        };
+        let suffix = group.strip_prefix("BMva").or_else(|| group.strip_prefix("BIva"));
+
+        suffix.is_some_and(|suffix| {
+            let mut letters = suffix.chars();
+            suffix.len() == 3
+                && letters.next().is_some_and(|c| c.is_ascii_uppercase())
+                && letters.all(|c| c.is_ascii_lowercase())
+        })
+    }
+
+    /// Decrypts the name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the name does not decrypt for this asset.
+    pub async fn decrypt_name(&self) -> laravel::Result<String> {
+        let plaintext = encryption::decrypt(self.vereniging_id, &name_record(self.id), &self.name).await?;
+
+        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+    }
+
+    /// Returns how the asset depreciates.
+    ///
+    /// # Errors
+    ///
+    /// Returns an overflow for a life too long to count in months.
+    pub fn straight(&self) -> laravel::Result<Straight> {
+        let depreciable = self.cost.checked_sub(self.residual).or_abort(500)?;
+
+        Ok(Straight::new(
+            depreciable,
+            self.depreciated_before,
+            self.in_use_on,
+            self.booked_on,
+            self.life_years,
+        )?)
+    }
+
+    /// Returns the activeringsgrens and the afschrijvingstermijn of the vereniging.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn settings(vereniging: VerenigingId) -> laravel::Result<AssetSettings> {
+        let found =
+            db::query!("SELECT activeringsgrens, afschrijvingstermijn FROM verenigingen WHERE id = {vereniging}")
+                .select_as::<AssetSettings>()
+                .await?;
+
+        Ok(found.into_iter().next().unwrap_or_default())
+    }
+
+    /// Sets the activeringsgrens and the afschrijvingstermijn, or clears either with `None`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and the database's refusal of a
+    /// grens of zero or less or a termijn outside 1 to 50 years.
+    pub async fn set_settings(actor: &User, settings: AssetSettings) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let id = actor.vereniging_id;
+        let AssetSettings {
+            activeringsgrens,
+            afschrijvingstermijn,
+        } = settings;
+        db::query!(
+            "UPDATE verenigingen SET activeringsgrens = {activeringsgrens}, afschrijvingstermijn = {afschrijvingstermijn}
+              WHERE id = {id}"
+        )
+        .update()
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::AssetSettingsSet, id.into(), None).await
+    }
+}
+
+#[derive(Clone, Copy, db::FromRow)]
+struct LineFacts {
+    amount: i64,
+    booked_on: Date,
+    opening: bool,
+}
+
+fn name_record(id: AssetId) -> String {
+    format!("assets/{id}/name")
+}
+
+fn constraint(error: &laravel::Error) -> Option<&str> {
+    error
+        .downcast_ref::<DatabaseError>()
+        .and_then(DatabaseError::as_server_error)
+        .and_then(|server| server.constraint.as_deref())
+}

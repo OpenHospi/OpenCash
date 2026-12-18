@@ -235,6 +235,11 @@ pub enum AuditAction {
     /// A passkey that can be backed up was refused, or did not count, for a role that needs one that
     /// cannot; the subject is the user.
     SyncedPasskeyRefused,
+    AssetMade,
+    AssetRemoved,
+    AssetDisposed,
+    AssetsDepreciated,
+    AssetSettingsSet,
     /// A payment to a person went into the register; the subject is the payment.
     BetalingRecorded,
     /// A payment recorded in error left the register; the subject is the payment.

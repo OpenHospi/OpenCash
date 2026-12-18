@@ -15,9 +15,9 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{documents, home};
 use crate::models::report;
 use crate::models::{
-    Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings, Categories,
-    Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId,
-    LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, today,
+    Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings,
+    Categories, Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
+    KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -159,6 +159,12 @@ pub async fn show(
         .order_by(JournalLine::id)
         .get()
         .await?;
+    let standing = entry.reverses.is_none() && entry.reversed_by().await?.is_none() && !entry.opening;
+    let assets = Asset::query()
+        .filter(Asset::vereniging_id.eq(vereniging))
+        .filter(Asset::journal_line_id.is_in(lines.iter().map(|line| line.id).collect::<Vec<_>>()))
+        .get()
+        .await?;
     let mut total = 0_i64;
     let mut shown = Vec::with_capacity(lines.len());
     for line in &lines {
@@ -175,6 +181,12 @@ pub async fn show(
             "subkostenplaats": line.subkostenplaats_id.and_then(|id| subs.get(&id)),
             "debit": line.amount.max(0),
             "credit": line.amount.min(0).checked_neg().or_abort(500)?,
+            "asset": (standing && line.amount > 0 && Asset::on_asset_account(&account.rgs_code)).then(|| json!({
+                "id": assets.iter().find(|asset| asset.journal_line_id == line.id).map(|asset| asset.id),
+                "date": entry.booked_on,
+                "cost": line.amount,
+                "kostenplaats": line.kostenplaats_id.map(|id| id.to_string()),
+            })),
         }));
     }
     let boekjaren: HashMap<BoekjaarId, Boekjaar> = Boekjaar::query()
@@ -228,6 +240,8 @@ pub async fn show(
         props! {
             shell => home::shell(&user).await?,
             canCorrect => can_book && !answered,
+            kostenplaatsen => if can_book { kostenplaatsen(vereniging).await? } else { Vec::new() },
+            assetLife => Asset::settings(vereniging).await?.afschrijvingstermijn,
             canAddDocument => can_book && (!entry.opening || user.can(LedgerPolicy::configure, ()).await?),
             documents,
             unlinked,

@@ -356,6 +356,8 @@ pub const TENANT_TABLES: &[&str] = &[
     "xaf_accounts",
     "xaf_files",
     "xaf_switches",
+    "asset_depreciations",
+    "assets",
     "betalingen_aan_personen",
     "ontvanger_jaren",
     "ontvangers",

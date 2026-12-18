@@ -6,6 +6,7 @@ mod account_postings;
 mod accounts;
 mod admin;
 mod api;
+mod assets;
 mod audit;
 mod bank_access;
 mod bank_booking;
