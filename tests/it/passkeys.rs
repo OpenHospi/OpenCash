@@ -337,7 +337,7 @@ async fn the_notice_goes_to_current_role_holders_only_one_mail_each_in_their_lan
 // mails only that person.
 #[laravel::test]
 async fn a_bestuurslids_passkey_change_mails_only_that_bestuurslid(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     enrolled(&app, &link).await;
     let (b1, _, _) = bestuur_and_a_former_penningmeester(vereniging).await?;
     let webauthn = laravel::resolve::<Webauthn>().await?;
