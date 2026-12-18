@@ -2,26 +2,44 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::inertia::Inertia;
-use laravel::model::create;
 use laravel::prelude::*;
+use laravel::validation::ValidatesRequest;
 
 use crate::http::handlers::admin::verenigingen;
 use crate::models::{Admin, AdminAction, AdminAuditRecord, AdminVereniging, VerenigingStatus};
 
-#[laravel::input(fills = AdminAuditRecord)]
-#[validate(anyone)]
-pub struct LiftSuspension {
-    #[validate(required.message("liftReason"), max_length(500).message("descriptionLength"))]
+#[laravel::input]
+pub struct Reason {
+    #[validate(required.message("adminReason"), max_length(500).message("descriptionLength"))]
     reason: String,
 }
 
-/// Suspends a vereniging, a decision of the stichting's bestuur. The database sets the status in
-/// the same transaction as the audit record.
-pub async fn store(session: Session, vereniging: AdminVereniging, inertia: Inertia) -> laravel::Result<Redirect> {
+// NOTE: docs/ARCHITECTURE.md 4.1 and 4.4: only the bestuur suspends or lifts a suspension, so
+// another role gets a 403 before its input is read.
+impl ValidatesRequest for Reason {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        Ok(Admin::of(request.session()?)?.role.decides())
+    }
+}
+
+/// Suspends a vereniging, a decision of the stichting's bestuur with its reason. The database sets
+/// the status in the same transaction as the audit record, and refuses a rejected vereniging.
+pub async fn store(
+    session: Session,
+    vereniging: AdminVereniging,
+    inertia: Inertia,
+    Valid(suspension): Valid<Reason>,
+) -> laravel::Result<Redirect> {
     let admin = Admin::of(&session)?;
-    laravel::abort_if(!admin.role.decides(), 403)?;
+    laravel::abort_if(vereniging.status == VerenigingStatus::Rejected, 409)?;
     if vereniging.status != VerenigingStatus::Suspended {
-        AdminAuditRecord::record(&admin, AdminAction::VerenigingSuspended, Some(vereniging.id)).await?;
+        AdminAuditRecord::decide(
+            &admin,
+            AdminAction::VerenigingSuspended,
+            vereniging.id,
+            &suspension.reason,
+        )
+        .await?;
         inertia.flash("changed", true);
     }
 
@@ -35,19 +53,11 @@ pub async fn destroy(
     session: Session,
     vereniging: AdminVereniging,
     inertia: Inertia,
-    Valid(lift): Valid<LiftSuspension>,
+    Valid(lift): Valid<Reason>,
 ) -> laravel::Result<Redirect> {
     let admin = Admin::of(&session)?;
-    laravel::abort_if(!admin.role.decides(), 403)?;
     if vereniging.status == VerenigingStatus::Suspended {
-        create!(AdminAuditRecord {
-            actor: &admin.sub,
-            role: admin.role,
-            action: AdminAction::SuspensionLifted,
-            vereniging_id: vereniging.id,
-            ..lift
-        })
-        .await?;
+        AdminAuditRecord::decide(&admin, AdminAction::SuspensionLifted, vereniging.id, &lift.reason).await?;
         inertia.flash("changed", true);
     }
 

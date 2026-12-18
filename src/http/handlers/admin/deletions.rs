@@ -3,16 +3,23 @@
 
 use laravel::inertia::Inertia;
 use laravel::prelude::*;
+use laravel::validation::ValidatesRequest;
 
 use crate::http::handlers::admin::verenigingen;
 use crate::models::{Admin, AdminAction, AdminAuditRecord, AdminVereniging};
 
 #[laravel::input]
-#[validate(anyone)]
 pub struct StartDeletion {
     /// The admin checked that no order to preserve the vereniging's data runs.
     #[validate(accepted.message("preservationOrder"))]
     no_preservation_order: bool,
+}
+
+// Another role gets a 403 before its input is read.
+impl ValidatesRequest for StartDeletion {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        Ok(Admin::of(request.session()?)?.role.decides())
+    }
 }
 
 /// Records that the stichting's bestuur started the deletion of a vereniging, after its person
@@ -26,7 +33,6 @@ pub async fn store(
     Valid(_): Valid<StartDeletion>,
 ) -> laravel::Result<Redirect> {
     let admin = Admin::of(&session)?;
-    laravel::abort_if(!admin.role.decides(), 403)?;
     AdminAuditRecord::record(&admin, AdminAction::DeletionStarted, Some(vereniging.id)).await?;
     inertia.flash("changed", true);
 

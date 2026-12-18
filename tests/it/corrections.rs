@@ -5,10 +5,11 @@ use app::http::middleware::SignedIn;
 use app::models::report::btw_figures;
 use app::models::{
     Account, AuditAction, AuditRecord, BtwPlicht, BtwStatus, Grant, JournalEntry, JournalEntryId, JournalLine,
-    Kostenplaats, User, VerenigingId,
+    Kostenplaats, NewEntry, NewLine, User, VerenigingId,
 };
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
+use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
 use super::database::check_now;
@@ -435,6 +436,99 @@ async fn a_corrected_line_takes_only_a_rubriek_of_the_aangifte_while_btw_plichti
 
     a.scope(async || {
         assert_eq!(JournalEntry::query().count().await?, 1, "nothing posted");
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: RGS 3.9 and BW 2:378 lid 1: the verloop of a reserve reads from the mutatie codes of its
+// lines, so a correction books the corrected movement under the code the original had.
+#[laravel::test]
+async fn corrigeren_keeps_the_rgs_mutatie_of_the_lines_it_corrects(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (original, lustrum, result) = a
+        .scope(async || {
+            let (lustrum, result) = (account("0510").await?, account("0590").await?);
+            let line = |account: &str, side, mutatie: Option<&str>| NewLine {
+                account: account.parse().expect("an account id"),
+                booking: Signed::new(side, Amount::new(50_000).expect("a positive amount")),
+                kostenplaats: None,
+                subkostenplaats: None,
+                btw_code: None,
+                rgs_mutatie: mutatie.map(str::to_owned),
+            };
+            let entry = NewEntry::new(
+                date(2026, 10, 1),
+                "Resultaatbestemming".to_owned(),
+                vec![
+                    line(&lustrum, Side::Credit, Some("BEivBerBerTad")),
+                    line(&result, Side::Debit, None),
+                ],
+            )?;
+            let original = JournalEntry::post(&pen, "corrections-test", entry).await?;
+            Ok((original.id, lustrum, result))
+        })
+        .await?;
+    let path = format!("/boekingen/{original}/correctie");
+
+    app.get(&path)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("correction.form.lines.0.rgs_mutatie", "BEivBerBerTad")
+        .equals("correction.form.lines.1.rgs_mutatie", Value::Null);
+    let with_mutatie = |mutatie: &str, reason: &str| {
+        json!({
+            "reason": reason, "date": "2026-10-03", "description": "Resultaatbestemming",
+            "lines": [
+                { "account": lustrum, "credit": "60000", "rgs_mutatie": mutatie },
+                { "account": result, "debit": "60000" },
+            ],
+        })
+    };
+    // A code under another account's RGS code, and the account's own code, are no mutatie of it.
+    for mutatie in ["BMvaBeiVvpIna", "BEivBerBer"] {
+        app.post(&path)
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(with_mutatie(mutatie, "Bedrag"))
+            .await
+            .assert_invalid(&["lines.0.rgs_mutatie"]);
+    }
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 1, "nothing posted");
+        Ok(())
+    })
+    .await?;
+    app.post(&path)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(with_mutatie("BEivBerBerTad", "Bedrag"))
+        .await
+        .assert_redirect();
+
+    a.scope(async || {
+        check_now().await?;
+        let corrected = JournalEntry::query()
+            .filter(JournalEntry::corrects.eq(original))
+            .first_or_fail()
+            .await?;
+        let lines: Vec<_> = JournalLine::query()
+            .filter(JournalLine::journal_entry_id.eq(corrected.id))
+            .order_by(JournalLine::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|line| (line.amount, line.rgs_version, line.rgs_mutatie))
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                (-60_000, Some("3.9".to_owned()), Some("BEivBerBerTad".to_owned())),
+                (60_000, None, None),
+            ]
+        );
         Ok(())
     })
     .await

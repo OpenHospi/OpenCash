@@ -28,6 +28,8 @@ interface Props {
     title: string;
     line?: string;
     submit: string;
+    /** Turns the submit button off, such as while a request runs. */
+    disabled?: boolean;
     /** Runs after the browser's own checks of the fields pass. */
     onSubmit?: () => void;
     children: ReactNode;
@@ -42,6 +44,7 @@ export function FormDialog({
     title,
     line,
     submit,
+    disabled,
     onSubmit,
     children,
 }: Props) {
@@ -67,7 +70,9 @@ export function FormDialog({
                     <FieldGroup>{children}</FieldGroup>
                     <DialogFooter>
                         <DialogClose render={<Button variant="outline" />}>{t.common.cancel}</DialogClose>
-                        <Button type="submit">{submit}</Button>
+                        <Button type="submit" disabled={disabled}>
+                            {submit}
+                        </Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
