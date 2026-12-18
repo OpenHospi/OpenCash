@@ -1427,6 +1427,7 @@ const en: Messages = {
         unused: 'Not used yet',
         renamePasskey: 'Change name',
         next: 'Continue',
+        issuerFirst: 'Sign in again through your association first.',
         removeTitle: 'Remove passkey?',
         removeLine: 'Sign in again with a passkey first. After that this passkey no longer works for OpenCash.',
         cancelled: 'Cancelled. Nothing changed.',
