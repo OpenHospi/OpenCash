@@ -17,6 +17,7 @@ mod invitation;
 mod journal_entry;
 mod known_device;
 mod kostenplaats;
+mod leaving;
 mod passkey;
 pub mod report;
 mod role;
@@ -46,6 +47,7 @@ pub use invitation::{
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
+pub use leaving::{LIQUIDATION_DAYS, LeaveError, LeavePolicy, READ_ONLY_DAYS, TENANT_TABLES};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,

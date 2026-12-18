@@ -272,7 +272,16 @@ separate token for this one key and throws it away after:
 
    The policy names the exact key, with no glob: `update` on its `config`
    with `deletion_allowed=true` only, and `delete` on the key.
-3. **Delete with that token.**
+3. **Delete with that token.** Run `vereniging:delete <id>` as the app's
+   user with `DB_MIGRATIONS_URL` set to the schema owner, since only the
+   owner may switch off the triggers that keep the books. The command
+   refuses before the last day of the export (30 days after the end date,
+   90 after a vereffening that `vereniging:liquidated` recorded) and until
+   the stichting's bestuur started the deletion on the admin dashboard, asks
+   again whether you checked that no order to preserve data runs
+   (`docs/ARCHITECTURE.md` 4.14), and reads the token hidden. It makes the
+   two requests below with it, then deletes every row of the vereniging in
+   one transaction and its documents and bank files from the storage:
 
    ```sh
    BAO_TOKEN=<token> bao write "transit/keys/vereniging-$id/config" deletion_allowed=true
@@ -280,7 +289,11 @@ separate token for this one key and throws it away after:
    ```
 
    A third request is refused; so is any other key, `exportable` and
-   `rotate` (each checked against OpenBao 2.7.3).
+   `rotate` (each checked against OpenBao 2.7.3). The command prints the
+   day the last backup that holds the vereniging expires: send the
+   confirmation of verwerkersovereenkomst art. 16 lid 4 after it. A
+   backup restored before that day brings the vereniging back; run the
+   command again for it.
 4. **Expect the alert and record it.** The root token, `generate-root` and
    the deletion token each raise the audit alert. Write the date, the
    vereniging's id and the alert on the tracker issue of the exit. The

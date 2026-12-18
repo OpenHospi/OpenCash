@@ -281,6 +281,46 @@ async fn unwrap(vereniging: VerenigingId, wrapped: &str) -> Result<DataKey, KeyE
     })
 }
 
+/// Destroys the Transit key of a vereniging with `token`, the one-off token a person of the OpenCash
+/// team made for this key alone; the app's own token cannot. Without the key its wrapped data key,
+/// and so every field and document of the vereniging, stays closed. A key already gone is no
+/// error, so the deletion runs again after a restored backup.
+///
+/// # Errors
+///
+/// Returns [`KeyError::Refused`] when OpenBao refuses, and [`KeyError::Unreachable`] when it cannot
+/// be reached.
+// NOTE: OpenBao 2.7 Transit API: POST /transit/keys/:name/config with deletion_allowed, then
+// DELETE /transit/keys/:name; deploy/hetzner/opencash-key-delete.hcl is the token's policy.
+pub async fn delete_key(vereniging: VerenigingId, token: &str) -> laravel::Result<()> {
+    let config = laravel::config();
+    let bao = config.section::<OpenBao>();
+    let key = format!("{}/v1/transit/keys/vereniging-{vereniging}", bao.address);
+    let allowed = client::post(format!("{key}/config"))
+        .token(token)
+        .timeout(5.seconds())
+        .json(json!({ "deletion_allowed": true }))
+        .await
+        .map_err(KeyError::from)?;
+    if !allowed.successful() && allowed.text().contains("no existing key") {
+        return Ok(());
+    }
+    if !allowed.successful() {
+        return Err(KeyError::Refused(allowed.status().as_u16()).into());
+    }
+    let deleted = client::delete(key)
+        .token(token)
+        .timeout(5.seconds())
+        .await
+        .map_err(KeyError::from)?;
+
+    if deleted.successful() {
+        Ok(())
+    } else {
+        Err(KeyError::Refused(deleted.status().as_u16()).into())
+    }
+}
+
 /// Renews the app's OpenBao token, a periodic token that expires once a whole period passes
 /// without a renewal.
 ///
