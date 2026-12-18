@@ -22,6 +22,7 @@ mod kostenplaats;
 mod leaving;
 mod passkey;
 pub mod report;
+pub mod rgs;
 mod role;
 mod subkostenplaats;
 mod user;
