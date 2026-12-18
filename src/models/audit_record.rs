@@ -286,6 +286,17 @@ pub enum AuditAction {
     /// The penningmeester posted the entry that brings the Mollie-saldo account to Mollie's
     /// balance at the start; the subject is the connection.
     MollieOpeningPosted,
+    /// The penningmeester booked a Congressus sale invoice from its proposal; the subject is the
+    /// invoice.
+    CongressusInvoiceBooked,
+    /// The penningmeester wrote off what an uncollectible Congressus invoice had open; the subject
+    /// is the invoice.
+    CongressusInvoiceWrittenOff,
+    /// The penningmeester skipped a Congressus invoice without an entry; the subject is the invoice.
+    CongressusInvoiceSkipped,
+    /// The penningmeester remembered a revenue account for an invoice type and btw percentage; the
+    /// subject is the account.
+    CongressusRevenueAccountRemembered,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.

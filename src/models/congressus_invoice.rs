@@ -12,15 +12,20 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::congressus::invoices::{InvoiceStatus, Refused, SaleInvoice};
+use crate::congressus::invoices::{Details, InvoiceStatus, Refused, SaleInvoice};
 use crate::congressus::{Congressus, CongressusError};
 use crate::encryption;
-use crate::models::{Boekjaar, BoekjaarState, CongressusKey, Vereniging, VerenigingId};
+use crate::models::{Boekjaar, BoekjaarState, CongressusKey, JournalEntryId, Vereniging, VerenigingId};
+
+super::id! {
+    /// Identifies a Congressus sale invoice OpenCash keeps.
+    CongressusInvoiceId
+}
 
 /// A Congressus sale invoice, kept once per vereniging on its Congressus id.
 #[model(table = "congressus_invoices")]
 pub struct CongressusInvoice {
-    pub id: i64,
+    pub id: CongressusInvoiceId,
     #[default]
     pub vereniging_id: VerenigingId,
     pub congressus_id: i64,
@@ -37,6 +42,15 @@ pub struct CongressusInvoice {
     pub details: Vec<u8>,
     #[default]
     pub synced_at: Timestamp,
+    /// The entry the penningmeester confirmed the invoice with.
+    #[default]
+    pub journal_entry_id: Option<JournalEntryId>,
+    /// The entry that wrote off what stayed unpaid of an uncollectible invoice.
+    #[default]
+    pub write_off_entry_id: Option<JournalEntryId>,
+    /// When the penningmeester skipped the invoice, booked outside OpenCash's proposal.
+    #[default]
+    pub skipped_at: Option<Timestamp>,
 }
 
 /// How the last sync of a vereniging ended.
@@ -104,6 +118,7 @@ impl CongressusInvoice {
                     .scalar::<i64>()
                     .await?
                     .or_abort(500)?;
+                let id = CongressusInvoiceId::from(id);
                 create!(CongressusInvoice {
                     id,
                     vereniging_id: vereniging,
@@ -124,7 +139,20 @@ impl CongressusInvoice {
     }
 }
 
-fn record(id: i64) -> String {
+impl CongressusInvoice {
+    /// Decrypts the number, type, member, addressee, lines and payments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a key error when the details do not decrypt, and a JSON error when they do not read.
+    pub async fn decrypt_details(&self) -> laravel::Result<Details> {
+        let plain = encryption::decrypt(self.vereniging_id, &record(self.id), &self.details).await?;
+
+        Ok(serde_json::from_slice(&plain)?)
+    }
+}
+
+fn record(id: CongressusInvoiceId) -> String {
     format!("congressus_invoices/{id}/details")
 }
 

@@ -12,11 +12,12 @@ use crate::http::handlers::{
     accounts, asset_depreciations, asset_disposals, asset_settings, assets, bank_accounts, bank_line_bookings,
     bank_line_duplicates, bank_statements, beginbalans, begrotingen, betalingen_aan_personen, boekjaar_adoptions,
     boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids, btw_statuses,
-    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_keys, congressus_syncs, corrections,
-    current_session, declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts,
-    declaratie_rejections, declaraties, document_currents, document_details, document_files, document_pages, documents,
-    entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations,
-    invitations, issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
+    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_invoice_bookings, congressus_invoice_skips,
+    congressus_invoice_write_offs, congressus_keys, congressus_syncs, corrections, current_session,
+    declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections,
+    declaraties, document_currents, document_details, document_files, document_pages, documents, entry_documents,
+    exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations, invitations,
+    issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
     kostenplaatsgroepen, language, leave_confirmations, leaving, mollie_authorizations, mollie_connections,
     mollie_openings, mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions,
     passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
@@ -185,6 +186,15 @@ pub fn routes(route: &mut Router) {
         route.post("/te-verwerken", bank_statements::store);
         route.post("/te-verwerken/{line}/boeking", bank_line_bookings::store);
         route.post("/te-verwerken/{line}/dubbel", bank_line_duplicates::store);
+        route.post("/te-verwerken/congressus/overslaan", congressus_invoice_skips::store);
+        route.post(
+            "/te-verwerken/congressus/{invoice}/boeking",
+            congressus_invoice_bookings::store,
+        );
+        route.post(
+            "/te-verwerken/congressus/{invoice}/afboeking",
+            congressus_invoice_write_offs::store,
+        );
         route.get("/recovery-codes", recovery_codes::show);
         route.get("/account/passkeys", account_passkeys::index);
         route
