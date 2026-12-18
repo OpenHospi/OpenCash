@@ -16,7 +16,8 @@ use webauthn_rs::prelude::{
 
 use crate::http::handlers::home;
 use crate::http::handlers::passkey_sign_in::answer;
-use crate::models::{Passkey, PasskeyError, User, backed_up};
+use crate::http::middleware::SignedIn;
+use crate::models::{Passkey, PasskeyError, User, backed_up, device_bound};
 
 const CEREMONY: &str = "account_passkeys";
 
@@ -128,6 +129,7 @@ pub async fn index(
             "created": row.created_at,
             "used": row.used_at,
             "backedUp": backed_up(credential),
+            "deviceBound": device_bound(credential),
         }));
     }
 
@@ -139,6 +141,7 @@ pub async fn index(
             confirm => confirm,
             add => add,
             proposedName => proposed_name(&request),
+            hardwareKeyDue => SignedIn::is_hardware_key_due(&session),
         },
     ))
 }
@@ -175,7 +178,15 @@ pub async fn store(
 
     match Passkey::add(&webauthn, &user, &body.credential, &add, &name.name).await {
         Ok(_) => {
+            // A refused passkey that can be backed up never gets here, so the one added counts.
+            SignedIn::hardware_key_due(&session, false);
             inertia.flash("changed", true);
+            Ok(redirect!(index))
+        }
+        // A redirect without errors commits the record of the refusal with the request.
+        Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
+            Passkey::record_synced_refusal(user.vereniging_id, user.id).await?;
+            inertia.flash("hardwareKey", true);
             Ok(redirect!(index))
         }
         Err(error) if error.status() == 422 => laravel::validation::invalid!(credential => "passkey"),

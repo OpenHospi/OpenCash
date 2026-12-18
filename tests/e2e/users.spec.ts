@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
-import { authenticator, invite, mailLogEnd, queuedInvitation, screenshot } from './session';
+import { authenticator, invite, mailLogEnd, queuedInvitation, screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester sees users and roles and cannot leave the vereniging without one', async ({
     page,
@@ -191,4 +191,24 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
     await expect(row.getByText('Bestuur').filter({ visible: true })).toBeVisible();
     await expect(row.getByText('Uitgenodigd')).toHaveCount(0);
     await expectNoAxeViolations(page);
+});
+
+test('the penningmeester requires a hardware security key for every role', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.goto('/settings/users');
+    const requirement = page.getByRole('switch', { name: 'Hardwaresleutel voor elke rol' });
+    await expect(requirement).not.toBeChecked();
+    await requirement.click();
+    await expect(requirement).toBeChecked();
+    await page.reload();
+    await expect(requirement).toBeChecked();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'hardwaresleutel-verplicht');
+
+    await page.goto('/account/passkeys');
+    await expect(page.getByText('Alleen op dit apparaat')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'passkeys-zonder-back-up');
 });

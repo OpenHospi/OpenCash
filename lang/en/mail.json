@@ -54,6 +54,18 @@
         "ignore": "Did not ask for it? Someone knows your e-mail address and a recovery code. Contact the board right away.",
         "why": "You get this e-mail because someone with your e-mail address and one of your recovery codes wants to recover your account."
     },
+    "hardware_key_on": {
+        "subject": "A hardware security key is now required at :vereniging",
+        "title": "Hardware security key required",
+        "body": "The penningmeester of :vereniging now requires a hardware security key, or another passkey without a backup, for every role. Whoever holds a role adds one at their next sign-in. After that, a passkey with a backup no longer counts.",
+        "why": "You get this e-mail because you are on the board of :vereniging."
+    },
+    "hardware_key_off": {
+        "subject": "A hardware security key is no longer required at :vereniging",
+        "title": "Hardware security key no longer required",
+        "body": "The penningmeester of :vereniging no longer requires a hardware security key. Every passkey counts again.",
+        "why": "You get this e-mail because you are on the board of :vereniging."
+    },
     "passkey_reset_proposed": {
         "subject": "Proposal to reset the passkeys of :name",
         "title": "Reset proposed",
