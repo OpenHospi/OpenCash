@@ -45,7 +45,10 @@ const en: Messages = {
             items: {
                 boekhouding: ['Double-entry bookkeeping', 'Entries in one general ledger, with the receipt attached.'],
                 kostenplaatsen: ['Cost centres', 'A cost centre per committee, with a budget per financial year.'],
-                rapporten: ['Reports', 'General ledger, trial balance, income and expenditure, and per cost centre.'],
+                rapporten: [
+                    'Reports',
+                    'General ledger, trial balance, balance sheet, income and expenditure, per cost centre and the btw overview.',
+                ],
                 btw: [
                     'Btw overview',
                     'The figures for your btw return. You file the return with the Belastingdienst yourself.',
@@ -307,6 +310,10 @@ const en: Messages = {
         tooManySaldi: 'An opening balance has at most 1,000 lines.',
         beginbalansPosted: 'This financial year has its opening balance already. Correct the entry.',
         balansAccount: 'Choose each balance sheet account at most once.',
+        declaratieAccount: 'Switch on Expense claims payable in the chart of accounts, and book the repayment on it.',
+        declaratieDecided: 'This expense claim has been decided already.',
+        declaratiePaid: 'This expense claim is not approved, or paid already.',
+        declaratieAmount: 'This bank line has another amount than the expense claim.',
     },
     layout: {
         skip: 'Skip to content',
@@ -1079,6 +1086,22 @@ const en: Messages = {
         noPreview: 'No preview',
         open: (description: string) => `Open declaratie ${description}`,
         by: (name: string) => `by ${name}`,
+        date: 'Date of the expense',
+        reuse: (iban: string) => `Use IBAN ${iban} again`,
+        holderOf: (holder: string) => `In the name of ${holder}`,
+        kind: 'Kind',
+        kinds: { aankoop: 'Purchase for the association', eigen_kosten: 'Own costs (travel)' },
+        btwTariff: 'VAT on the receipt',
+        invoice: 'The receipt is an invoice that allows deducting the VAT',
+        simplified: 'Up to € 100 a simplified invoice will do: date, supplier, description and VAT amount.',
+        fullInvoice: (vereniging: string) =>
+            `Above € 100 the invoice must state the name and address of ${vereniging}.`,
+        btwAsCost: 'Without an invoice OpenCash books the VAT as a cost.',
+        newIban: 'New IBAN',
+        newIbanLine: 'This member has not used this IBAN before.',
+        own: 'A second person approves your own expense claim.',
+        empty: 'No expense claims yet.',
+        receiptPage: (description: string, page: number) => `Receipt: ${description}, page ${page}`,
     },
     rapporten: {
         unappropriated: (amount: string) => `of which ${amount} not yet appropriated`,

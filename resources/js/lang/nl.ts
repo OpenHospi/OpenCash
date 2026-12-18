@@ -46,7 +46,10 @@ const nl = {
             items: {
                 boekhouding: ['Dubbel boekhouden', 'Journaalposten in één grootboek, met de bon erbij.'],
                 kostenplaatsen: ['Kostenplaatsen', 'Een kostenplaats per commissie, met een begroting per boekjaar.'],
-                rapporten: ['Rapporten', 'Grootboek, saldibalans, staat van baten en lasten en per kostenplaats.'],
+                rapporten: [
+                    'Rapporten',
+                    'Grootboek, saldibalans, balans, staat van baten en lasten, per kostenplaats en het btw-overzicht.',
+                ],
                 btw: [
                     'Btw-overzicht',
                     'De cijfers voor je btw-aangifte. De aangifte zelf doe je bij de Belastingdienst.',
@@ -311,6 +314,10 @@ const nl = {
         tooManySaldi: 'Een beginbalans heeft hoogstens 1.000 regels.',
         beginbalansPosted: 'Dit boekjaar heeft al een beginbalans. Corrigeer de boeking.',
         balansAccount: 'Kies elke balansrekening hoogstens één keer.',
+        declaratieAccount: 'Zet Te betalen declaraties aan in het rekeningschema, en boek de terugbetaling daarop.',
+        declaratieDecided: 'Over deze declaratie is al beslist.',
+        declaratiePaid: 'Deze declaratie is niet goedgekeurd, of al betaald.',
+        declaratieAmount: 'Deze bankregel heeft een ander bedrag dan de declaratie.',
     },
     layout: {
         skip: 'Naar de inhoud',
@@ -1083,6 +1090,22 @@ const nl = {
         noPreview: 'Geen voorbeeld',
         open: (description: string) => `Declaratie ${description} openen`,
         by: (name: string) => `door ${name}`,
+        date: 'Datum van de uitgave',
+        reuse: (iban: string) => `IBAN ${iban} opnieuw gebruiken`,
+        holderOf: (holder: string) => `Op naam van ${holder}`,
+        kind: 'Soort',
+        kinds: { aankoop: 'Aankoop voor de vereniging', eigen_kosten: 'Eigen kosten (reiskosten)' },
+        btwTariff: 'Btw op de bon',
+        invoice: 'De bon is een factuur waarop de btw af te trekken is',
+        simplified:
+            'Tot en met € 100 volstaat een vereenvoudigde factuur: datum, leverancier, omschrijving en btw-bedrag.',
+        fullInvoice: (vereniging: string) => `Boven € 100 moet de factuur op naam en adres van ${vereniging} staan.`,
+        btwAsCost: 'Zonder factuur boekt OpenCash de btw als kosten.',
+        newIban: 'Nieuw IBAN',
+        newIbanLine: 'Dit lid gebruikte dit IBAN nog niet eerder.',
+        own: 'Een eigen declaratie keurt een tweede persoon goed.',
+        empty: 'Nog geen declaraties.',
+        receiptPage: (description: string, page: number) => `Bon: ${description}, pagina ${page}`,
     },
     rapporten: {
         unappropriated: (amount: string) => `waarvan ${amount} nog niet bestemd`,

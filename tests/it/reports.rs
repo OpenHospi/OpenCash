@@ -1504,3 +1504,116 @@ async fn a_first_boekjaar_compares_its_balans_with_its_beginbalans(app: Applicat
 
     Ok(())
 }
+
+/// Changes the RGS code of the account numbered `number`.
+async fn recode(pen: &User, number: &str, rgs_code: &str) -> laravel::Result<()> {
+    let mut account = Account::query()
+        .filter(Account::number.eq(number))
+        .first_or_fail()
+        .await?;
+    let change = AccountChange {
+        rgs_code: laravel::validation::Sometimes::Present(rgs_code.to_owned()),
+        ..AccountChange::default()
+    };
+    Account::change(pen, &mut account, change).await
+}
+
+/// The figures a report page shows: every prop of the report pages but the shell.
+async fn figures(app: &Application, path: &str, vereniging: VerenigingId, user: &User) -> Vec<Value> {
+    const FIGURES: [&str; 23] = [
+        "groups",
+        "account",
+        "begin",
+        "end",
+        "lines",
+        "rows",
+        "total",
+        "totals",
+        "activa",
+        "passiva",
+        "prior",
+        "floor",
+        "baten",
+        "lasten",
+        "bestemming",
+        "kostenplaatsen",
+        "onvoorzien",
+        "budget",
+        "kostenplaats",
+        "subkostenplaatsen",
+        "versions",
+        "version",
+        "shown",
+    ];
+    let response = get(app, path, vereniging, user).await;
+    FIGURES.iter().map(|key| prop(&response, key)).collect()
+}
+
+// NOTE: #495: a closed boekjaar reports with the RGS codes it closed with (boekjaar_accounts); the
+// open boekjaar after it still compares its prior year under the codes of today (#88).
+#[laravel::test]
+async fn a_closed_boekjaar_reports_with_the_rgs_codes_it_closed_with(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let (bank, drukwerk) = a
+        .scope(async || {
+            Boekjaar::close(&pen, books.first).await?;
+            Ok((account("1100").await?, account("4300").await?))
+        })
+        .await?;
+    let mut paths = pages(&books, bank);
+    paths.push(format!("/rapporten/grootboek/{drukwerk}?boekjaar={}", books.first));
+    let mut before = Vec::with_capacity(paths.len());
+    for path in &paths {
+        before.push(figures(&app, path, a, &pen).await);
+    }
+
+    a.scope(async || {
+        recode(&pen, "4300", "WAfsAivOek").await?;
+        recode(&pen, "0100", "BIvaKouVvpInv").await
+    })
+    .await?;
+
+    for (path, before) in paths.iter().zip(before) {
+        assert_eq!(figures(&app, path, a, &pen).await, before, "{path}");
+    }
+    let staat = get(
+        &app,
+        &format!("/rapporten/staat-van-baten-en-lasten?boekjaar={}", books.second),
+        a,
+        &pen,
+    )
+    .await;
+    let lasten = prop(&staat, "lasten");
+    assert_eq!(lasten[0]["heading"], json!("Afschrijvingen"));
+    assert_eq!(compared(&lasten)[0], row("4300", 0, Some(6_000)));
+
+    Ok(())
+}
+
+// NOTE: BW 2:364: every level-2 B code of the RGS versions the database holds has a heading of our
+// own, so no account of the balans lands under a bare code.
+#[laravel::test]
+async fn every_rgs_category_of_the_balans_has_a_heading(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+    let codes = a
+        .scope(async || {
+            db::query!("SELECT code FROM rgs_codes WHERE level = 2 AND code LIKE 'B%' ORDER BY code")
+                .select_as::<String>()
+                .await
+        })
+        .await?;
+    assert!(!codes.is_empty());
+    let missing: Vec<&String> = codes
+        .iter()
+        .filter(|code| report::category(&report::BALANS_CATEGORIES, code).is_none())
+        .collect();
+    assert!(missing.is_empty(), "no heading for {missing:?}");
+    assert_eq!(
+        report::BALANS_CATEGORIES.len(),
+        codes.len(),
+        "a heading for a code RGS does not have"
+    );
+
+    Ok(())
+}

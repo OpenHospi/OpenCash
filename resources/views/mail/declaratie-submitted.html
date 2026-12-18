@@ -1,0 +1,13 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+-#}
+{% extends "mail.base" %}
+
+{% block content %}
+{%- set m = t.declaratie_submitted -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":vereniging", vereniging) }}</p>
+<p><strong>{{ description }}</strong></p>
+<p>{{ m.unexpected }}</p>
+{% endblock %}

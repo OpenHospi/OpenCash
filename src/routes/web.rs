@@ -10,10 +10,11 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey, bank_accounts,
     bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights, btw_statuses, budget_warning,
-    buffer_floor, concepts, corrections, current_session, document_details, document_files, document_pages, documents,
-    entry_documents, exports, fiscal_status, hardware_key, home, invitations, journal_entries, kostenplaatsen,
-    kostenplaatsgroepen, language, leave_confirmations, leaving, other_sessions, passkey_resets, passkey_sign_in,
-    passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in, site,
+    buffer_floor, concepts, corrections, current_session, declaratie_approvals, declaratie_queue, declaratie_receipts,
+    declaratie_rejections, declaraties, document_details, document_files, document_pages, documents, entry_documents,
+    exports, fiscal_status, hardware_key, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen,
+    language, leave_confirmations, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys,
+    penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in, site,
     subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -96,6 +97,16 @@ pub fn routes(route: &mut Router) {
         route.get("/documenten/{document}/bestand", document_files::show);
         route.get("/documenten/{document}/pagina/{page}", document_pages::show);
         route.post("/boekingen/{entry}/correctie", corrections::store);
+        route.get("/declaraties", declaraties::index);
+        // One receipt of at most 10 MB, with room for the form around it.
+        route
+            .post("/declaraties", declaraties::store)
+            .middleware(LimitUploads::megabytes(11));
+        route.get("/declaraties/beoordelen", declaratie_queue::index);
+        route.get("/declaraties/{declaratie}", declaraties::show);
+        route.get("/declaraties/{declaratie}/bon/{page}", declaratie_receipts::show);
+        route.post("/declaraties/{declaratie}/goedkeuring", declaratie_approvals::store);
+        route.post("/declaraties/{declaratie}/afwijzing", declaratie_rejections::store);
         route.get("/te-verwerken", te_verwerken::index);
         route.post("/te-verwerken", bank_statements::store);
         route.post("/te-verwerken/{line}/boeking", bank_line_bookings::store);

@@ -17,6 +17,7 @@ mod concepts;
 mod content_security_policy;
 mod corrections;
 mod database;
+mod declaraties;
 mod document_bank_lines;
 mod documents;
 mod encryption;

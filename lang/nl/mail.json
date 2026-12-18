@@ -54,6 +54,13 @@
         "ignore": "Niet aangevraagd? Iemand kent je e-mailadres en een herstelcode. Neem dan meteen contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat iemand met jouw e-mailadres en een van je herstelcodes je account wil herstellen."
     },
+    "declaratie_submitted": {
+        "subject": "Je declaratie is ingediend",
+        "title": "Declaratie ingediend",
+        "body": "Je declaratie bij :vereniging is ingediend. De penningmeester beoordeelt hem.",
+        "unexpected": "Niet door jou ingediend? Neem dan meteen contact op met de penningmeester.",
+        "why": "Je krijgt deze e-mail omdat er een declaratie op jouw naam is ingediend bij :vereniging."
+    },
     "hardware_key_on": {
         "subject": "Een hardwaresleutel is nu verplicht bij :vereniging",
         "title": "Hardwaresleutel verplicht",
