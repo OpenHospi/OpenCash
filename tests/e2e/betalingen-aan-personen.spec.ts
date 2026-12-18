@@ -82,6 +82,8 @@ test('a bestuurslid who may book reads the register and gets no write action', a
     const link = (role: string) => invitations.find((invitation) => invitation.role === role)?.link ?? '';
 
     const pen = await enrol(browser, testInfo, link('penningmeester'));
+    // Bo holds her role once she accepted the invitation.
+    const bo = await enrol(browser, testInfo, link('bestuur'));
     await pen.goto('/betalingen-aan-personen?jaar=2026');
     await pen.getByRole('button', { name: 'Betaling vastleggen' }).click();
     const dialog = pen.getByRole('dialog');
@@ -97,7 +99,6 @@ test('a bestuurslid who may book reads the register and gets no write action', a
     await mayBook.click();
     await expect(mayBook).toBeChecked();
 
-    const bo = await enrol(browser, testInfo, link('bestuur'));
     await bo.goto('/betalingen-aan-personen?jaar=2026');
     const person = bo.getByRole('tabpanel', { name: 'Jaaroverzicht' }).getByRole('row', { name: /Lou Lid/ });
     await expect(person).toContainText('€ 50,00');
