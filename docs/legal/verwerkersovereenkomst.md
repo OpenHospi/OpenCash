@@ -233,13 +233,11 @@ Op welke plek en onder welk recht onze servers vallen, staat ook op <https://ope
 
 De export is een ZIP-bestand per boekjaar. Jullie kunnen het zonder OpenCash lezen:
 
-- tabellen (CSV) met het boekjaar, rekeningen met hun RGS-code, beginbalans, boekingsregels, totalen, btw-codes, kostenplaatsen met budgetten, bankrekeningen met afschriften en bankregels, gebruikers met hun rollen, en het logboek van wijzigingen;
+- tabellen (CSV) met het boekjaar, rekeningen met hun RGS-code, beginbalans, boekingsregels, totalen, btw-codes, kostenplaatsen met budgetten, bankrekeningen met afschriften en bankregels, declaraties met hun besluit, het register van betalingen aan personen met de ontvangers, gebruikers met hun rollen, en het logboek van wijzigingen;
 - het boekjaar als Auditfile Financieel 4.0 (XAF) van de Belastingdienst, die andere boekhoudpakketten inlezen;
 - de rapporten (PDF);
 - alle documenten en bankbestanden zoals jullie ze hebben; een foto van een bon kan verkleind zijn;
 - een lijst die elk document aan zijn boeking koppelt, een controlegetal per bestand en een leesmij-bestand.
-
-Declaraties die niet geboekt zijn, en het register van betalingen aan personen, zitten er nog niet in; de bonnen van geboekte declaraties wel, bij hun boeking.
 
 Adressen en rekeningnummers zitten erin. Bewaar de export dus veilig.
 

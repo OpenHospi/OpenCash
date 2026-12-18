@@ -47,6 +47,8 @@ Onder Instellingen, Export en opzeggen downloadt de penningmeester of een bestuu
 | `btw-codes.csv` | De btw-tarieven met hun geldigheid |
 | `kostenplaatsen.csv`, `kostenplaatsgroepen.csv`, `subkostenplaatsen.csv`, `begrotingen.csv`, `begrotingsregels.csv` | De kostenplaatsen en de begroting per kostenplaats |
 | `bankrekeningen.csv`, `bankafschriften.csv`, `bankregels.csv`, `bankbestanden.csv` | De bankrekeningen met hun IBAN, de ingelezen afschriften en hun regels |
+| `declaraties.csv` | Elke declaratie met een uitgave in dit boekjaar, ook de open en afgewezen: id, ingediend_door, ingediend_op, datum, omschrijving, bedrag, iban, rekeninghouder, nieuw_iban, docref van de bon, status, soort, kostenplaats, subkostenplaats, besloten_door, besloten_op, reden van een afwijzing, boeking, uitbetaald_in. Een afgewezen declaratie verliest na 12 maanden bon en IBAN, en staat dan zonder in de export |
+| `ontvangers.csv`, `ontvanger-jaren.csv`, `betalingen-aan-personen.csv`, `vrijwilligersregeling.csv` | Het register Betalingen aan personen: elke ontvanger met naam en, bij uitbetalingen aan derden, adres en geboortedatum; per kalenderjaar "21 of ouder"; elke betaling in dit boekjaar met datum, bedrag, maanden, soort en minuten; en per kalenderjaar de grond voor de vrijwilligersregeling en of de vereniging inhoudingsplichtig is |
 | `gebruikers.csv`, `rollen.csv` | Wie in OpenCash werkte, met naam en e-mailadres |
 | `auditlog.csv` | Elke wijziging, met de hash van de keten |
 | `index.csv` | Elk document met zijn boeking |
@@ -58,9 +60,6 @@ Onder Instellingen, Export en opzeggen downloadt de penningmeester of een bestuu
 
 De CSV-bestanden volgen dezelfde regels als hierboven. De export vervangt niet de op papier gestelde balans en staat van baten en lasten (BW 2:10 lid 4).
 
-## Wat er nog komt
-
-- Declaraties die niet geboekt zijn, de ontvangers en het register van betalingen aan personen ([#746](https://github.com/OpenHospi/OpenCash/issues/746)). De bonnen van geboekte declaraties zitten al in `documenten/`.
 
 ## Overstappen
 
