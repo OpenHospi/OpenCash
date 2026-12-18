@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { router, useForm, usePage } from '@inertiajs/react';
-import { HashIcon, LockIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { HashIcon, LandmarkIcon, LockIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
@@ -13,7 +13,8 @@ import { useVerenigingSections } from '@/lib/settings-sections';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -34,6 +35,16 @@ interface Kostenplaats {
     commissie: boolean;
     /** Booking lines use it, so it cannot be removed. */
     used: boolean;
+    /** Its own kas and bank accounts. */
+    accounts: MoneyAccount[];
+}
+
+/** A kas or bank account of the vereniging, and the kostenplaats it is the own account of. */
+interface MoneyAccount {
+    id: number;
+    number: string;
+    name: string;
+    kostenplaatsId: number | null;
 }
 
 /** A range of a hundred numbers: `from` is its first number, `next` the number a new kostenplaats in it gets. */
@@ -62,10 +73,12 @@ interface Props {
     /** The number a new kostenplaats gets outside a group: the next ten after the highest. */
     next: string | null;
     subkostenplaatsen: { on: boolean; list: Subkostenplaats[] };
-    /** Whoever may book manages the kostenplaatsen and subkostenplaatsen. */
+    /** Whoever may book manages the subkostenplaatsen. */
     canBook: boolean;
-    /** Only the penningmeester names the groups and turns the layer on or off. */
+    /** Only the penningmeester manages the kostenplaatsen, names the groups and turns the layer on or off. */
     canConfigure: boolean;
+    /** The kas and bank accounts a kostenplaats may own. */
+    moneyAccounts: MoneyAccount[];
     /** The kascommissie reads the books but not Gebruikers en rollen. */
     canViewUsers: boolean;
 }
@@ -85,6 +98,7 @@ export default function Kostenplaatsen({
     canBook,
     canConfigure,
     canViewUsers,
+    moneyAccounts,
 }: Props) {
     const t = useMessages();
     const k = t.kostenplaatsen;
@@ -98,7 +112,7 @@ export default function Kostenplaatsen({
             title={t.settings.vereniging.title}
             sections={sections}
             current={SETTINGS}
-            action={canBook && <AddKostenplaats groups={groups} next={next} />}
+            action={canConfigure && <AddKostenplaats groups={groups} next={next} />}
         >
             <div className="flex flex-col gap-8">
                 {(errors.kostenplaats || errors.active) && (
@@ -138,7 +152,7 @@ export default function Kostenplaatsen({
                                     {k.number}
                                 </TableHead>
                                 <TableHead scope="col">{t.common.name}</TableHead>
-                                {canBook && (
+                                {canConfigure && (
                                     <TableHead scope="col" className="w-12">
                                         <span className="sr-only">{t.common.actions}</span>
                                     </TableHead>
@@ -153,8 +167,8 @@ export default function Kostenplaatsen({
                                         <TableCell className="text-muted-foreground tabular-nums">
                                             {kostenplaats.number}
                                         </TableCell>
-                                        <TableHead scope="row" className="font-normal">
-                                            <span className="flex items-center gap-2">
+                                        <TableHead scope="row" className="font-normal whitespace-normal">
+                                            <span className="flex flex-wrap items-center gap-2">
                                                 {kostenplaats.name}
                                                 {kostenplaats.commissie && (
                                                     <Badge variant="secondary">{k.commissie}</Badge>
@@ -177,11 +191,21 @@ export default function Kostenplaatsen({
                                                         <TooltipContent>{k.fixedWhy}</TooltipContent>
                                                     </Tooltip>
                                                 )}
+                                                {kostenplaats.accounts.map((account) => (
+                                                    <Badge key={account.id} variant="outline" className="font-normal">
+                                                        <LandmarkIcon />
+                                                        <span className="tabular-nums">{account.number}</span>{' '}
+                                                        {account.name}
+                                                    </Badge>
+                                                ))}
                                             </span>
                                         </TableHead>
-                                        {canBook && (
+                                        {canConfigure && (
                                             <TableCell className={rowActionsCell}>
-                                                <KostenplaatsActions kostenplaats={kostenplaats} />
+                                                <KostenplaatsActions
+                                                    kostenplaats={kostenplaats}
+                                                    moneyAccounts={moneyAccounts}
+                                                />
                                             </TableCell>
                                         )}
                                     </TableRow>
@@ -300,8 +324,17 @@ function Subkostenplaatsen({
     );
 }
 
-/** The ⋯ menu of a kostenplaats: rename, renumber, commissie, switch on or off, and remove while unused. */
-function KostenplaatsActions({ kostenplaats }: { kostenplaats: Kostenplaats }) {
+/**
+ * The ⋯ menu of a kostenplaats: rename, renumber, its own accounts, commissie, switch on or off, and
+ * remove while unused.
+ */
+function KostenplaatsActions({
+    kostenplaats,
+    moneyAccounts,
+}: {
+    kostenplaats: Kostenplaats;
+    moneyAccounts: MoneyAccount[];
+}) {
     const t = useMessages();
     const k = t.kostenplaatsen;
     const path = `/kostenplaatsen/${kostenplaats.id}`;
@@ -334,6 +367,20 @@ function KostenplaatsActions({ kostenplaats }: { kostenplaats: Kostenplaats }) {
                             initial={kostenplaats.number}
                             digits={3}
                             title={k.renumberOf(kostenplaats.name)}
+                        />
+                    ),
+                },
+                {
+                    label: k.ownAccounts,
+                    icon: LandmarkIcon,
+                    dialog: (dialog) => (
+                        <OwnAccountsDialog
+                            {...dialog}
+                            kostenplaats={kostenplaats}
+                            choices={moneyAccounts.filter(
+                                (account) =>
+                                    account.kostenplaatsId === null || account.kostenplaatsId === kostenplaats.id,
+                            )}
                         />
                     ),
                 },
@@ -414,6 +461,69 @@ function SubkostenplaatsActions({ sub }: { sub: Subkostenplaats }) {
                 },
             ]}
         />
+    );
+}
+
+/** Picks the kas and bank accounts of a kostenplaats among those no other kostenplaats owns. */
+function OwnAccountsDialog({
+    kostenplaats,
+    choices,
+    ...dialog
+}: RowDialog & { kostenplaats: Kostenplaats; choices: MoneyAccount[] }) {
+    const t = useMessages();
+    const k = t.kostenplaatsen;
+    const form = useForm({ accounts: kostenplaats.accounts.map((account) => account.id) });
+    const error = form.errors.accounts;
+
+    return (
+        <FormDialog
+            {...dialog}
+            title={k.ownAccountsOf(kostenplaats.name)}
+            submit={t.common.save}
+            onSubmit={() =>
+                form.put(`/kostenplaatsen/${kostenplaats.id}/rekeningen`, {
+                    preserveScroll: true,
+                    onSuccess: () => dialog.onOpenChange(false),
+                })
+            }
+        >
+            {choices.length === 0 ? (
+                <p className="text-muted-foreground text-sm">{k.noMoneyAccounts}</p>
+            ) : (
+                <FieldSet data-invalid={error ? true : undefined}>
+                    <FieldLegend variant="label" className="sr-only">
+                        {k.ownAccounts}
+                    </FieldLegend>
+                    <FieldGroup className="gap-3">
+                        {choices.map((account) => {
+                            const id = `own-account-${kostenplaats.id}-${account.id}`;
+                            return (
+                                <Field key={account.id} orientation="horizontal">
+                                    <Checkbox
+                                        id={id}
+                                        checked={form.data.accounts.includes(account.id)}
+                                        onCheckedChange={(checked) =>
+                                            form.setData(
+                                                'accounts',
+                                                checked === true
+                                                    ? [...form.data.accounts, account.id]
+                                                    : form.data.accounts.filter((linked) => linked !== account.id),
+                                            )
+                                        }
+                                        aria-invalid={error ? true : undefined}
+                                    />
+                                    <FieldLabel htmlFor={id} className="font-normal">
+                                        <span className="text-muted-foreground tabular-nums">{account.number}</span>{' '}
+                                        {account.name}
+                                    </FieldLabel>
+                                </Field>
+                            );
+                        })}
+                    </FieldGroup>
+                    <FieldError>{error && validationMessage(t, error)}</FieldError>
+                </FieldSet>
+            )}
+        </FormDialog>
     );
 }
 

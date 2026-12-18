@@ -287,6 +287,8 @@ const nl = {
         begrotingVoorlopig: 'De vorige versie is nog voorlopig. Wijzig die, of stel haar eerst vast.',
         begrotingAdopted: 'Deze versie is vastgesteld door de ALV. Begin een herbegroting.',
         kostenplaatsLinked: 'Er hangen subkostenplaatsen of een rekening aan deze kostenplaats. Haal die eerst weg.',
+        ownAccount: 'Kies een kas- of bankrekening van de vereniging.',
+        ownAccountTaken: 'Deze rekening hoort al bij een andere kostenplaats. Ontkoppel haar daar eerst.',
         standardKostenplaats: 'Algemeen is de standaardkostenplaats en blijft actief.',
         documentKind: 'Kies een PDF of een foto (JPEG, PNG of WebP).',
         documentSize: 'Een document is hoogstens 10 MB.',
@@ -995,6 +997,9 @@ const nl = {
         inactive: 'Inactief',
         show: 'Tonen',
         shown: { all: 'Alle', active: 'Actief', inactive: 'Inactief' },
+        ownAccounts: 'Eigen rekeningen',
+        ownAccountsOf: (name: string) => `Eigen kas- en bankrekeningen van ${name}`,
+        noMoneyAccounts: 'Er is geen vrije kas- of bankrekening. Voeg er een toe onder Rekeningschema.',
         budget: (year: string) => `Budget ${year}`,
     },
     numbered: {

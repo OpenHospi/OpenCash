@@ -49,8 +49,8 @@ pub struct KostenplaatsChange {
     commissie: Sometimes<bool>,
 }
 
-/// Lists the kostenplaatsen with their own kas and bank accounts and, while the layer is on, their
-/// subkostenplaatsen.
+/// Lists the kostenplaatsen with their own kas and bank accounts, the enabled ones they may take,
+/// and, while the layer is on, their subkostenplaatsen.
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
@@ -58,7 +58,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     let money: Vec<(Option<KostenplaatsId>, Value)> = Account::chart(vereniging, today()?)
         .await?
         .into_iter()
-        .filter(|account| account.money)
+        .filter(|account| account.money && (account.enabled || account.kostenplaats_id.is_some()))
         .map(|account| {
             let row = json!({
                 "id": account.id,

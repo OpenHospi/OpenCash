@@ -38,13 +38,6 @@ pub async fn vereniging(
                 { "name": "Kim van de Kascommissie", "email": "kascommissie@example.org", "role": "kascommissie" },
             ],
         }),
-        "rekeningschema" => {
-            let accounts: Vec<Value> = chart()?
-                .into_iter()
-                .map(|row| json!({ "number": row.number, "name": row.name, "rgs": row.rgs, "kind": row.kind(), "on": row.on == "ja" }))
-                .collect();
-            json!({ "accounts": accounts })
-        }
         "kostenplaatsen" => {
             let (groups, next) = super::kostenplaatsen::numbering();
             json!({

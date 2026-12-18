@@ -545,13 +545,13 @@ async fn a_kostenplaats_never_takes_an_account_of_another_vereniging(app: Applic
             Ok(almanak.id)
         })
         .await?;
-    app.put(&format!("/kostenplaatsen/{almanak}/rekeningen"))
+    app.put(format!("/kostenplaatsen/{almanak}/rekeningen"))
         .acting_as(&pen_a)
         .with_session(session(a))
         .json(json!({ "accounts": [bank_b] }))
         .await
         .assert_invalid(&["accounts"]);
-    app.put(&format!("/kostenplaatsen/{feest_b}/rekeningen"))
+    app.put(format!("/kostenplaatsen/{feest_b}/rekeningen"))
         .acting_as(&pen_a)
         .with_session(session(a))
         .json(json!({ "accounts": [] }))
@@ -638,13 +638,13 @@ async fn the_kostenplaats_form_links_its_own_accounts(app: Application) -> larav
             .json(json!({ "name": "Bar", "number": 220 }))
             .await
             .assert_forbidden();
-        app.patch(&format!("/kostenplaatsen/{almanak}"))
+        app.patch(format!("/kostenplaatsen/{almanak}"))
             .acting_as(user)
             .with_session(session(a))
             .json(json!({ "active": false }))
             .await
             .assert_forbidden();
-        app.delete(&format!("/kostenplaatsen/{almanak}"))
+        app.delete(format!("/kostenplaatsen/{almanak}"))
             .acting_as(user)
             .with_session(session(a))
             .await
