@@ -75,6 +75,11 @@ trap 'exit 130' INT TERM
 "$root/scripts/dev/postgres-tls.sh" "$run/tls" >/dev/null
 initdb -D "$run/pgdata" -U postgres --auth=trust --encoding=UTF8 --locale=C >"$run/initdb.log"
 echo "include '$run/tls/tls.conf'" >>"$run/pgdata/postgresql.conf"
+# The server is thrown away after the run, so it skips durability and vacuum: on a loaded machine a
+# test run's CREATE DATABASE waited on disk flushes, and an autovacuum worker queued behind it on
+# template1 held up the next one for up to 15 seconds.
+printf '%s\n' "fsync = off" "synchronous_commit = off" "full_page_writes = off" "autovacuum = off" \
+  >>"$run/pgdata/postgresql.conf"
 # free_port closes the port it found before a server binds it, so another run can take it in
 # between; a server that cannot bind its port is started again on a new one. PostgreSQL starts when
 # it binds either localhost address, so one taken address counts as taken: localhost could reach
@@ -99,7 +104,9 @@ token="$(openssl rand -hex 24)"
 export BAO_TOKEN="$token"
 for attempt in 1 2 3 4 5; do
   bao_port="$(free_port)"
-  bao server -dev -dev-root-token-id="$token" -dev-listen-address="127.0.0.1:$bao_port" >"$run/openbao.log" 2>&1 &
+  # A dev server writes its token to ~/.vault-token, so two runs that start at once fail on the
+  # same file; each server gets the run's folder as its home.
+  HOME="$run" bao server -dev -dev-root-token-id="$token" -dev-listen-address="127.0.0.1:$bao_port" >"$run/openbao.log" 2>&1 &
   bao_pid=$!
   export BAO_ADDR="http://127.0.0.1:$bao_port"
   # A loaded machine can take well over 30 seconds to start a dev server, so wait up to two minutes
@@ -134,10 +141,10 @@ export OPENBAO_THROWAWAY_ADDR="$OPENBAO_ADDR"
 export SESSION_DRIVER="${SESSION_DRIVER:-database}"
 export APP_ENV="${APP_ENV:-local}"
 # Each test thread builds its own database copy when the run starts, and a test's pool must connect
-# within the framework's fixed 5 seconds (laravel-rust-database 0.4.0 `TEST_ACQUIRE_TIMEOUT`), so 8
-# threads keep that burst small enough when several runs share a machine; with a pool of 4 each
-# (src/testing.rs) they stay well under PostgreSQL's max_connections of 100.
-export RUST_TEST_THREADS="${RUST_TEST_THREADS:-8}"
+# within the framework's fixed 5 seconds (laravel-rust-database 0.4.0 `TEST_ACQUIRE_TIMEOUT`). With
+# three runs starting at once on one machine, 8 threads each missed it and 6 did not; with a
+# pool of 4 each (src/testing.rs) they stay well under PostgreSQL's max_connections of 100.
+export RUST_TEST_THREADS="${RUST_TEST_THREADS:-6}"
 # laravel-rust-database 0.4.0 locks a test's database copy with a file in the temporary directory
 # named after the database name alone (src/db/migrations/refresh.rs, `Slot::lease`), so parallel
 # runs against their own servers would share one numbering, and a run would build a copy for every

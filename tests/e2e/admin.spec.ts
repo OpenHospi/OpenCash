@@ -72,11 +72,40 @@ test('a vereniging that is not leaving offers no deletion', async ({ page }) => 
     await expect(page.getByRole('button', { name: 'Verwijderen starten' })).toHaveCount(0);
 });
 
+test('the bestuur writes a notice to one vereniging with a subject and a message', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging');
+    await page.getByRole('button', { name: 'Bericht sturen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Bericht aan Studentenvereniging Voorbeeld' });
+    await expect(dialog).toBeVisible();
+    const subject = dialog.getByRole('textbox', { name: 'Onderwerp' });
+    const body = dialog.getByRole('textbox', { name: 'Bericht' });
+    await expect(subject).toHaveAttribute('required', '');
+    await expect(subject).toHaveAttribute('maxlength', '150');
+    await expect(body).toHaveAttribute('required', '');
+    await expect(body).toHaveAttribute('maxlength', '5000');
+    await dialog.getByRole('button', { name: 'Versturen' }).click();
+    await expect(dialog).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('the bestuur writes a notice to every vereniging from the list', async ({ page }) => {
+    await page.goto('/_fixtures/beheer');
+    await page.getByRole('button', { name: 'Bericht aan alle verenigingen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Bericht aan alle verenigingen' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Het bestuur en het algemene adres krijgen het per e-mail.')).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
 test('support reads the metadata and gets no decisions of the bestuur', async ({ page }) => {
     await page.goto('/_fixtures/beheer/vereniging?role=support');
     await expect(page.getByRole('heading', { level: 1, name: 'Studentenvereniging Voorbeeld' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Schorsen' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Verwijderen starten' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Bericht sturen' })).toHaveCount(0);
+    await page.goto('/_fixtures/beheer?role=support');
+    await expect(page.getByRole('heading', { level: 1, name: 'Verenigingen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bericht aan alle verenigingen' })).toHaveCount(0);
 });
 
 test('the bestuur lifts a suspension only with a reason', async ({ page }) => {

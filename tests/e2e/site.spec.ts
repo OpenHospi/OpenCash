@@ -23,6 +23,11 @@ const pages = [
         title: 'Verwerkersovereenkomst - OpenCash',
         heading: 'Verwerkersovereenkomst OpenCash',
     },
+    {
+        path: '/juridisch/gebruiksvoorwaarden',
+        title: 'Gebruiksvoorwaarden - OpenCash',
+        heading: 'Gebruiksvoorwaarden OpenCash',
+    },
     { path: '/juridisch/export', title: 'Export en overstappen - OpenCash', heading: 'Export en overstappen' },
     { path: '/juridisch/toegankelijkheid', title: 'Toegankelijkheid - OpenCash', heading: 'Accessibility' },
     { path: '/juridisch/kwetsbaarheid-melden', title: 'Kwetsbaarheid melden - OpenCash', heading: 'Security policy' },

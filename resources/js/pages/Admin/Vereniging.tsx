@@ -5,6 +5,7 @@ import { useForm, usePage } from '@inertiajs/react';
 import { CheckIcon } from 'lucide-react';
 import { useState } from 'react';
 
+import { AdminNotice } from '@/components/admin-notice';
 import type { AdminPerson } from '@/components/admin-sidebar';
 import { FormDialog } from '@/components/form-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -32,6 +33,7 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, dele
     const { date } = useFormat();
     const page = usePage();
     const changed = page.flash.changed === true;
+    const sent = page.flash.noticeSent === true;
     const href = `${base}/verenigingen/${vereniging.id}`;
     const facts: [string, string | number][] = [
         [a.status, a.statuses[vereniging.status]],
@@ -77,6 +79,12 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, dele
                     <AlertDescription>{a.changed}</AlertDescription>
                 </Alert>
             )}
+            {sent && (
+                <Alert role="status">
+                    <CheckIcon />
+                    <AlertDescription>{a.noticeSent}</AlertDescription>
+                </Alert>
+            )}
             <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Facts title={a.details} facts={facts} />
                 {signup.length > 0 && <Facts title={a.signup} facts={signup} />}
@@ -111,6 +119,7 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, dele
                                         )
                                     )}
                                     <Hold name={vereniging.name} href={`${href}/hold`} held={vereniging.held} />
+                                    <AdminNotice base={base} vereniging={vereniging} />
                                     {vereniging.leaving && !vereniging.held && !deletionStartedAt && (
                                         <StartDeletion name={vereniging.name} href={`${href}/deletion`} />
                                     )}

@@ -32,6 +32,7 @@ export function AdminLayout({
     section,
     pendingCount,
     crumb,
+    action,
     children,
 }: {
     title: string;
@@ -42,6 +43,8 @@ export function AdminLayout({
     pendingCount: number;
     /** The list above the page in the breadcrumb. */
     crumb?: { label: string; href: string };
+    /** The page's action at the right of its title. */
+    action?: ReactNode;
     children: ReactNode;
 }) {
     const t = useMessages();
@@ -82,7 +85,7 @@ export function AdminLayout({
                         <HintBadge icon={ShieldIcon} label={a.metadataShort} text={a.metadataOnly} />
                     </header>
                     <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 *:min-w-0 md:p-6">
-                        <PageHeader title={title} />
+                        <PageHeader title={title} actions={action} />
                         {children}
                     </div>
                 </SidebarInset>
