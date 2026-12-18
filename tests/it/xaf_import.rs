@@ -710,6 +710,95 @@ async fn nothing_is_booked_before_the_switch_date_and_the_history_is_kept(app: A
     Ok(())
 }
 
+// NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-18 on #599): a tijdvak before the switch is filed
+// elsewhere, on the date the penningmeester gives, or on an unknown date and never the confirmation's.
+#[laravel::test]
+async fn each_tijdvak_before_the_switch_keeps_the_date_it_was_filed_elsewhere(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    for (vereniging, user) in [(a, &pen), (b, &pen_b)] {
+        vereniging
+            .scope(async || {
+                BtwStatus::set(user, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+                Kostenplaats::add(user, 210, "Acie").await.map(drop)
+            })
+            .await?;
+        switch(&app, vereniging, user, None, with_vat(&current()), "2027-01-01")
+            .await
+            .assert_redirect_to("/beginbalans");
+    }
+    let page = get(&app, "/beginbalans", a, &pen).await;
+    assert_eq!(
+        prop(&page, "xaf.filed"),
+        json!([{ "startsOn": "2026-09-01", "endsOn": "2026-11-30" }])
+    );
+    let mut body = a.scope(async || proposed(None).await).await?;
+
+    body["filed"] = json!([{ "starts_on": "2026-08-01", "aangegeven_on": "2026-10-28" }]);
+    confirm(&app, a, &pen, body.clone())
+        .await
+        .assert_invalid(&["filed.0.starts_on"]);
+    body["filed"] = json!([{ "starts_on": "2026-09-01", "aangegeven_on": "2099-01-01" }]);
+    confirm(&app, a, &pen, body.clone())
+        .await
+        .assert_invalid(&["filed.0.aangegeven_on"]);
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 0);
+        Ok(())
+    })
+    .await?;
+
+    body["filed"] = json!([{ "starts_on": "2026-09-01", "aangegeven_on": "2026-12-15" }]);
+    confirm(&app, a, &pen, body).await.assert_redirect_to("/beginbalans");
+    // Without a date the tijdvak is filed elsewhere on an unknown date.
+    let body = b.scope(async || proposed(None).await).await?;
+    confirm(&app, b, &pen_b, body).await.assert_redirect_to("/beginbalans");
+
+    let marks = async || {
+        check_now().await?;
+        db::query!(
+            "SELECT starts_on, aangegeven_on, elsewhere FROM btw_aangiften WHERE vereniging_id = current_vereniging()"
+        )
+        .select_as::<(Date, Option<Date>, bool)>()
+        .await
+    };
+    assert_eq!(
+        a.scope(marks).await?,
+        [(date(2026, 9, 1), Some(date(2026, 12, 15)), true)]
+    );
+    assert_eq!(b.scope(marks).await?, [(date(2026, 9, 1), None, true)]);
+    let refused = a
+        .scope(async || {
+            db::transaction(async |tx| {
+                tx.query(
+                    "INSERT INTO btw_aangiften (starts_on, ends_on)
+                     SELECT lower(t), upper(t) - 1 FROM btw_tijdvakken('2027-03-01', '2027-03-01') t",
+                )
+                .unprepared()
+                .await
+                .map(drop)
+            })
+            .await
+        })
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("btw_aangiften_aangegeven_on_check"), "{refused}");
+
+    for (vereniging, user, on) in [(a, &pen, json!("2026-12-15")), (b, &pen_b, Value::Null)] {
+        let settings = get(&app, "/settings/btw", vereniging, user).await;
+        let tijdvakken = prop(&settings, "tijdvakken");
+        let first = tijdvakken
+            .as_array()
+            .and_then(|all| all.iter().find(|tijdvak| tijdvak["from"] == json!("2026-09-01")))
+            .expect("the tijdvak filed elsewhere");
+        assert_eq!(first["aangifte"]["on"], on);
+        assert_eq!(first["aangifte"]["elsewhere"], json!(true));
+    }
+
+    Ok(())
+}
+
 // NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-18 on #599): the current file is the first boekjaar,
 // the switch date lies inside it and after every line, and the closed file comes right before it.
 #[laravel::test]
