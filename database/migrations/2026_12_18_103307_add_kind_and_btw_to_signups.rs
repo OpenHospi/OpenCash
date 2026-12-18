@@ -11,7 +11,7 @@ const DROP_VIEW: &str = "DROP VIEW admin_verenigingen;";
 // reads (docs/ARCHITECTURE.md 4.1).
 const REVIEW: &str = "
 CREATE VIEW admin_verenigingen WITH (security_barrier) AS
-    SELECT v.id, v.name, v.slug, v.status,
+    SELECT v.id, v.name, v.status,
         (SELECT count(*) FROM users u WHERE u.vereniging_id = v.id) AS users,
         (SELECT count(*) FROM journal_entries e WHERE e.vereniging_id = v.id) AS journal_entries,
         (SELECT count(*) FROM documents d WHERE d.vereniging_id = v.id) AS documents,

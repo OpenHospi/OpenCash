@@ -68,7 +68,7 @@ async fn a_public_page_takes_the_chosen_language(app: Application) {
 
 #[laravel::test]
 async fn a_signed_in_user_goes_from_the_home_page_to_the_app(app: Application) -> laravel::Result<()> {
-    let (_, link) = crate::sign_in::invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = crate::sign_in::invited(&app, "Synthetica").await?;
     let (session, _) = crate::sign_in::enrolled(&app, &link).await;
 
     app.get("/")

@@ -25,7 +25,6 @@ test('every page receives only the props its TypeScript type declares', async ({
     const seen: Seen[] = [];
 
     const guestPaths = [
-        // `/v/{slug}` only redirects to an issuer, so no guest route with a parameter renders a page.
         ...routes.filter((route) => !route.signedIn).flatMap((route) => fill(route.uri, {}) ?? []),
         ...screens.map((screen) => screen.path),
     ];

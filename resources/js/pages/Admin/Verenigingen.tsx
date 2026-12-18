@@ -16,7 +16,6 @@ import type { Messages } from '@/lang/nl';
 export interface AdminVereniging {
     id: number;
     name: string;
-    slug: string;
     status: keyof Messages['admin']['statuses'];
     users: number;
     journal_entries: number;
@@ -88,7 +87,6 @@ export default function Verenigingen({ base, admin, verenigingen }: Props) {
                                         >
                                             {vereniging.name}
                                         </Link>
-                                        <div className="text-muted-foreground">/v/{vereniging.slug}</div>
                                     </TableHead>
                                     <TableCell>
                                         <Badge variant={vereniging.status === 'suspended' ? 'destructive' : 'outline'}>

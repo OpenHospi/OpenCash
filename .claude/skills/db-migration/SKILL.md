@@ -11,10 +11,10 @@ argument-hint: "<what the migration does, e.g. create kostenplaats budgets>"
 # /db-migration
 
 Migrations are part of the application crate and run in order by
-timestamp. Until the first release, an unreleased migration is edited in
-place and the local database rebuilt with `laravel migrate:fresh`; from the
-first release on, a migration on a release is never edited and every change
-is a new, forward-only migration (`.claude/rules/laravel-rust.md`,
+timestamp. Until the first real vereniging is on production, a migration is
+edited in place and every database rebuilt with `laravel migrate:fresh`;
+from then on, a migration on a release is never edited and every change is
+a new, forward-only migration (`.claude/rules/laravel-rust.md`,
 "Migrations").
 
 ## Steps

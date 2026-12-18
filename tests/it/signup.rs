@@ -203,15 +203,15 @@ async fn signed_up_without_kvk(app: &Application, name: &str, email: &str, ip: i
     applicant.enrol().await
 }
 
-/// Reads the vereniging of `slug` with its signup.
-async fn founded(slug: &str) -> laravel::Result<(Vereniging, Signup)> {
-    let vereniging = Vereniging::by_slug(slug).await?;
-    let signup = vereniging
-        .id
-        .scope(async || Signup::find_or_fail(vereniging.id).await)
-        .await?;
-
-    Ok((vereniging, signup))
+/// Reads the vereniging the signup signed its applicant in to, with its signup.
+async fn founded(response: &TestResponse) -> laravel::Result<(Vereniging, Signup)> {
+    let id = response
+        .session("signed_in")
+        .and_then(|signed_in| signed_in["vereniging"].as_i64())
+        .expect("a signed-in applicant");
+    let id = app::models::VerenigingId::from(id);
+    id.scope(async || Ok((Vereniging::find_or_fail(id).await?, Signup::find_or_fail(id).await?)))
+        .await
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.3 and 4.4: the applicant confirms the address with a code, enrols a
@@ -227,7 +227,7 @@ async fn a_signup_founds_a_pending_vereniging_with_its_penningmeester(app: Appli
         .component("Auth/RecoveryCodes")
         .has_count("codes", 10);
 
-    let (vereniging, signup) = founded("synthetica").await?;
+    let (vereniging, signup) = founded(&response).await?;
     assert_eq!(vereniging.status, VerenigingStatus::Pending);
     assert_eq!(vereniging.kvk_number.as_deref(), Some(KVK));
     assert_eq!(signup.kvk_check, KvkCheck::Passed);
@@ -278,14 +278,14 @@ async fn a_btw_plichtig_signup_sets_the_btw_status(app: Application) -> laravel:
         .await;
     let code = applicant.account("pen@example.test").await;
     applicant.confirm(&code).await;
-    applicant.enrol().await.assert_redirect_to("/recovery-codes");
-    signed_up_without_kvk(&app, "Dispuut Synthetica", "lid@example.org", [203, 0, 113, 32])
-        .await
-        .assert_redirect_to("/recovery-codes");
+    let synthetica = applicant.enrol().await;
+    synthetica.assert_redirect_to("/recovery-codes");
+    let dispuut = signed_up_without_kvk(&app, "Dispuut Synthetica", "lid@example.org", [203, 0, 113, 32]).await;
+    dispuut.assert_redirect_to("/recovery-codes");
 
     let start = laravel::time::civil::date(2026, 9, 1);
-    for (slug, plichtig) in [("synthetica", true), ("dispuut-synthetica", false)] {
-        let (vereniging, signup) = founded(slug).await?;
+    for (name, response, plichtig) in [("synthetica", &synthetica, true), ("dispuut", &dispuut, false)] {
+        let (vereniging, signup) = founded(response).await?;
         assert_eq!(signup.btw_plichtig, Some(plichtig));
         let status = vereniging
             .id
@@ -294,7 +294,7 @@ async fn a_btw_plichtig_signup_sets_the_btw_status(app: Application) -> laravel:
                 Ok((before, BtwStatus::plichtig_on(vereniging.id, start).await?))
             })
             .await?;
-        assert_eq!(status, (false, plichtig), "{slug}");
+        assert_eq!(status, (false, plichtig), "{name}");
     }
 
     Ok(())
@@ -305,10 +305,9 @@ async fn a_btw_plichtig_signup_sets_the_btw_status(app: Application) -> laravel:
 #[laravel::test]
 async fn the_deletion_confirmation_goes_to_the_role_address(app: Application) -> laravel::Result<()> {
     let _kvk = kvk_answers(found());
-    signed_up(&app, "Synthetica", "pen@example.test", [203, 0, 113, 10])
-        .await
-        .assert_redirect_to("/recovery-codes");
-    let (vereniging, _) = founded("synthetica").await?;
+    let response = signed_up(&app, "Synthetica", "pen@example.test", [203, 0, 113, 10]).await;
+    response.assert_redirect_to("/recovery-codes");
+    let (vereniging, _) = founded(&response).await?;
     let recipients = vereniging
         .id
         .scope(async || vereniging.deletion_recipients().await)
@@ -642,11 +641,10 @@ async fn without_kvk_number_step_one_goes_to_step_two(app: Application) -> larav
 #[laravel::test]
 async fn a_vereniging_without_kvk_number_signs_up_without_the_check(app: Application) -> laravel::Result<()> {
     let kvk = kvk_answers(404_u16);
-    signed_up_without_kvk(&app, "Dispuut Synthetica", "lid@example.org", [203, 0, 113, 10])
-        .await
-        .assert_redirect_to("/recovery-codes");
+    let response = signed_up_without_kvk(&app, "Dispuut Synthetica", "lid@example.org", [203, 0, 113, 10]).await;
+    response.assert_redirect_to("/recovery-codes");
     kvk.assert_not_sent(|request| request.url().contains("bedrijfsdata"));
-    let (vereniging, signup) = founded("dispuut-synthetica").await?;
+    let (vereniging, signup) = founded(&response).await?;
     assert_eq!(vereniging.kvk_number, None);
     assert_eq!(signup.kvk_check, KvkCheck::None);
     assert_eq!(signup.about.as_deref(), Some("Dispuut van 24 leden."));
@@ -685,7 +683,7 @@ async fn every_kvk_answer_is_recorded_for_the_review(app: Application) -> larave
         )
         .await;
         response.assert_redirect_to("/recovery-codes");
-        let (vereniging, signup) = founded(&format!("synthetica-{index}")).await?;
+        let (vereniging, signup) = founded(&response).await?;
         assert_eq!(signup.kvk_check, check, "case {index}");
         assert_eq!(vereniging.status, VerenigingStatus::Pending);
         // The number is the vereniging's whatever the source said; each case frees it again.
@@ -708,9 +706,8 @@ async fn every_kvk_answer_is_recorded_for_the_review(app: Application) -> larave
 #[laravel::test]
 async fn a_number_in_use_says_so_and_makes_nothing(app: Application) -> laravel::Result<()> {
     let _kvk = kvk_answers(found());
-    signed_up(&app, "Synthetica", "pen@example.test", [203, 0, 113, 10])
-        .await
-        .assert_redirect_to("/recovery-codes");
+    let first = signed_up(&app, "Synthetica", "pen@example.test", [203, 0, 113, 10]).await;
+    first.assert_redirect_to("/recovery-codes");
     let mut second = Applicant::at(&app, [203, 0, 113, 11]);
     second.look_up(KVK).await.assert_redirect_to("/aanmelden/in-gebruik");
     second
@@ -728,10 +725,10 @@ async fn a_number_in_use_says_so_and_makes_nothing(app: Application) -> laravel:
         .assert_redirect_to("/aanmelden");
 
     // The database holds the number once, whatever the application does.
-    let (vereniging, _) = founded("synthetica").await?;
+    let (vereniging, _) = founded(&first).await?;
     let other = signed_up_without_kvk(&app, "Dispuut Synthetica", "lid@example.org", [203, 0, 113, 12]).await;
     other.assert_redirect_to("/recovery-codes");
-    let (dispuut, _) = founded("dispuut-synthetica").await?;
+    let (dispuut, _) = founded(&other).await?;
     let twice = dispuut
         .id
         .scope(async || {
@@ -761,11 +758,9 @@ async fn a_number_taken_during_the_signup_makes_nothing(app: Application) -> lar
     signed_up(&app, "Synthetica", "pen@example.test", [203, 0, 113, 10])
         .await
         .assert_redirect_to("/recovery-codes");
-    late.enrol()
-        .await
-        .assert_redirect_to("/aanmelden/in-gebruik")
-        .assert_guest();
-    assert!(Vereniging::by_slug("synthetica-nieuw").await.is_err());
+    let refused = late.enrol().await;
+    refused.assert_redirect_to("/aanmelden/in-gebruik").assert_guest();
+    assert!(refused.session("signed_in").is_none());
 
     Ok(())
 }
@@ -788,9 +783,10 @@ async fn a_signup_mails_the_team_its_metadata_only(app: Application) -> laravel:
     let code = applicant.account("Pen@Example.test").await;
     applicant.confirm(&code).await;
     let mail = mail::fake();
-    applicant.enrol().await.assert_redirect_to("/recovery-codes");
+    let response = applicant.enrol().await;
+    response.assert_redirect_to("/recovery-codes");
 
-    let (vereniging, _) = founded("synthetica-b").await?;
+    let (vereniging, _) = founded(&response).await?;
     mail.assert_sent_times::<TeamSignupMail>(1);
     let sent = mail.sent::<TeamSignupMail>();
     let email = &sent[0];

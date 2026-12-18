@@ -5,10 +5,13 @@
 
 use super::*;
 
-// NOTE: auth-security: a generic issuer admits a first sign-in only at a proven domain, with the
-// address verified by the issuer.
+// NOTE: owner decision on #707 and #709 (2026-12-18): joining is by invitation only, so a verified
+// address at a proven domain makes no account either; the invitation links a generic issuer's account
+// as it does a Congressus one.
 #[laravel::test]
-async fn a_generic_issuer_admits_only_verified_addresses_at_a_proven_domain(app: Application) -> laravel::Result<()> {
+async fn a_generic_issuer_admits_only_an_invited_account_even_at_a_proven_domain(
+    app: Application,
+) -> laravel::Result<()> {
     let idp = Idp::new();
     let _http = idp.fake(discovery());
     let dns = Arc::new(FakeDns::default());
@@ -24,17 +27,6 @@ async fn a_generic_issuer_admits_only_verified_addresses_at_a_proven_domain(app:
         .map(drop)
     })
     .await?;
-    let before = users(a).await?;
-
-    let mut verified = info("3", "drie@vereniging.example.test");
-    verified["email_verified"] = json!(true);
-    let start = app.get("/v/a").await;
-    let request = authorization(&start);
-    idp.answer(idp.sign(&claims("3", &request["nonce"])), verified.clone());
-    let back = callback(&app, &start, &format!("code=c&state={}", request["state"])).await;
-    assert_reason(&app, &back, "not_admitted").await;
-    assert_eq!(users(a).await?, before);
-
     let domain = a
         .scope(async || SignInDomain::add(&pen, "vereniging.example.test").await)
         .await?;
@@ -42,20 +34,18 @@ async fn a_generic_issuer_admits_only_verified_addresses_at_a_proven_domain(app:
     as_user(app.put(format!("{SETTINGS}/domains/{}", domain.id)), a, &pen)
         .await
         .assert_redirect_to(SETTINGS);
+    let before = users(a).await?;
 
-    let mut unverified = verified.clone();
-    unverified["email_verified"] = json!(false);
-    let start = app.get("/v/a").await;
-    let request = authorization(&start);
-    idp.answer(idp.sign(&claims("3", &request["nonce"])), unverified);
-    let back = callback(&app, &start, &format!("code=c&state={}", request["state"])).await;
-    assert_reason(&app, &back, "not_admitted").await;
-    assert_eq!(users(a).await?, before);
-
-    let start = app.get("/v/a").await;
+    let mut verified = info("3", "drie@vereniging.example.test");
+    verified["email_verified"] = json!(true);
+    let start = start(&app, "drie@vereniging.example.test").await;
     let request = authorization(&start);
     idp.answer(idp.sign(&claims("3", &request["nonce"])), verified);
-    callback(&app, &start, &format!("code=c&state={}", request["state"]))
+    let back = callback(&app, &start, &format!("code=c&state={}", request["state"])).await;
+    assert_reason(&app, &back, "not_invited").await;
+    assert_eq!(users(a).await?, before);
+
+    join(&app, &idp, a, "3", "drie@vereniging.example.test")
         .await
         .assert_redirect_to("/home");
     assert_eq!(users(a).await?, before + 1);
@@ -184,30 +174,41 @@ async fn a_public_mail_domain_never_routes(app: Application) -> laravel::Result<
     Ok(())
 }
 
-// NOTE: owner, 2026-12-18 (#707): the link of a vereniging is a redirect to its issuer, no page.
+// NOTE: owner, 2026-12-18 (#707, #709): no vereniging has a sign-in link of its own; the sign-in page
+// and the invitation lead to its issuer.
 #[laravel::test]
-async fn the_link_of_a_vereniging_without_an_issuer_is_not_found(app: Application) -> laravel::Result<()> {
-    let http = fake();
-    vereniging(&app, "A").await?;
+async fn no_vereniging_has_a_sign_in_link_of_its_own(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
 
     app.get("/v/a").await.assert_not_found();
-    http.assert_not_sent(|request| !request.url().starts_with(&openbao()));
+    http.assert_not_sent(|request| request.url().contains("/oauth/"));
 
     Ok(())
 }
 
 #[laravel::test]
-async fn removing_the_issuer_ends_its_link(app: Application) -> laravel::Result<()> {
+async fn removing_the_issuer_ends_the_invitations_way_to_it(app: Application) -> laravel::Result<()> {
     let idp = Idp::new();
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
-    authorization(&app.get("/v/a").await);
+    let (_, link) = invite(&app, a, "lid@example.test").await?;
+    let page = app.get(&link).await;
+    let action = page.assert_inertia().prop("issuer").expect("the issuer button")["action"]
+        .as_str()
+        .expect("the button's address")
+        .trim_start_matches(&app_url())
+        .to_owned();
 
     as_user(app.delete(format!("{SETTINGS}/issuer")), a, &pen)
         .await
         .assert_redirect_to(SETTINGS);
-    app.get("/v/a").await.assert_not_found();
+    let page = app.get(&link).await;
+    assert_eq!(page.assert_ok().assert_inertia().prop("issuer"), Some(&Value::Null));
+    app.post(action).with_cookies_from(&page).await.assert_not_found();
     let roles = a.scope(async || Role::current().count().await).await?;
     assert_eq!(roles, 1);
 

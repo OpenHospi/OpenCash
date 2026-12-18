@@ -11,37 +11,46 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 
 /**
  * Creates a vereniging with the console command, run by the binary global-setup.ts built, and
- * returns its slug, the penningmeester's address and the invitation link the e-mail carries (the
+ * returns its tag, the penningmeester's address and the invitation link the e-mail carries (the
  * log mailer writes it to the command's output).
  */
 export function invite(testInfo: TestInfo, { name = 'Studievereniging Proef', email = '' } = {}) {
     const binary = process.env.OPENCASH_BIN;
     if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
-    const slug = `proef-${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`;
+    const tag = `proef-${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`;
     // Each journey has its own address, so the sign-in screen finds one account for it.
-    const address = email || `sam.${slug}@example.test`;
-    const run = spawnSync(binary, ['vereniging:create', name, 'Sam Proef', address, '2026-09-01', '--slug', slug], {
+    const address = email || `sam.${tag}@example.test`;
+    const run = spawnSync(binary, ['vereniging:create', name, 'Sam Proef', address, '2026-09-01'], {
         encoding: 'utf8',
         env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr', QUEUE_CONNECTION: 'sync' },
     });
     expect(run.status, run.stderr).toBe(0);
     const link = /https?:\/\/[^\s"\\]+\/invitations\/[^\s"\\]+/.exec(run.stderr)?.[0];
     expect(link).toBeTruthy();
-    return { slug, email: address, link: new URL(link ?? '').pathname + new URL(link ?? '').search };
+    const url = new URL(link ?? '');
+    return {
+        tag,
+        vereniging: url.searchParams.get('vereniging') ?? '',
+        email: address,
+        link: url.pathname + url.search,
+    };
 }
 
 /** The log mailer's output of every queue run, which the workers of both projects share. */
 const mailLog = path.join(tmpdir(), `opencash-e2e-mail-${process.env.E2E_PORT ?? 8123}.log`);
 
 /**
- * Runs the queued jobs, as a worker would, until an invitation link of the vereniging `slug` shows
+ * Runs the queued jobs, as a worker would, until an invitation link of the vereniging with id `vereniging` shows
  * in the shared mail log after `since` (`mailLogEnd()` before the invitation was sent). A run may
  * take the jobs of another journey, so every run's output goes to one shared file.
  */
-export async function queuedInvitation(slug: string, since: number) {
+export async function queuedInvitation(vereniging: string, since: number) {
     const binary = process.env.OPENCASH_BIN;
     if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
-    const pattern = new RegExp(`https?://[^\\s"\\\\]+/v/${slug}/invitations/[^\\s"\\\\]+`, 'g');
+    const pattern = new RegExp(
+        `https?://[^\\s"\\\\]+/invitations/[^\\s"\\\\]*[?&]vereniging=${vereniging}&[^\\s"\\\\]+`,
+        'g',
+    );
     for (let attempt = 0; attempt < 20; attempt++) {
         const run = spawnSync(binary, ['queue:work', '--stop-when-empty'], {
             encoding: 'utf8',
@@ -53,12 +62,12 @@ export async function queuedInvitation(slug: string, since: number) {
         if (link) return new URL(link).pathname + new URL(link).search;
         await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    throw new Error(`no invitation of ${slug} was e-mailed`);
+    throw new Error(`no invitation of vereniging ${vereniging} was e-mailed`);
 }
 
 /**
  * Seeds a new vereniging with a user of every role and a member without one (`db:seed`, the
- * default seeder), and returns its slug and each user's invitation link, by the role in the
+ * default seeder), and returns each user's invitation link, by the role in the
  * address `<role>@example.test` the e-mail goes to.
  */
 export function seedCast() {
@@ -82,9 +91,7 @@ export function seedCast() {
         'aspirant',
         'lid',
     ]);
-    const slug = /\/v\/([^/]+)\//.exec(invitations[0].link)?.[1] ?? '';
-
-    return { slug, invitations };
+    return { invitations };
 }
 
 /** Adds Chrome's virtual authenticator (DevTools WebAuthn domain) to the page. */
