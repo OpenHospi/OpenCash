@@ -114,6 +114,33 @@ test('a user without a passkey who signs in through the issuer signs in there ag
     await screenshot(page, testInfo, 'passkey-na-uitgever');
 });
 
+test('a refused second factor after the issuer shows the refusal and waits for a new try', async ({
+    page,
+}, testInfo) => {
+    const { slug } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    // The journeys have no issuer to sign in at, so the passkey page carries the refusal flash the
+    // second-factor step sets.
+    await page.route(`**/v/${slug}`, async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+            /(<script data-page="app" type="application\/json">)(.*?)(<\/script>)/s,
+            (_, open: string, json: string, close: string) => {
+                const data = JSON.parse(json) as { flash: Record<string, unknown> };
+                data.flash = { ...data.flash, secondFactor: 'refused' };
+                return `${open}${JSON.stringify(data).replaceAll('</', '<\\/')}${close}`;
+            },
+        );
+        await route.fulfill({ response, body });
+    });
+    await page.goto(`/v/${slug}`);
+
+    await expect(page.getByText('Deze passkey werd niet geaccepteerd. Probeer het opnieuw.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'tweede-factor-geweigerd');
+});
+
 /** Serves the page at `path` with `props` laid over the ones the server sent. */
 async function withProps(page: Page, path: string, props: Record<string, unknown>) {
     await page.route(`**${path}`, async (route) => {
