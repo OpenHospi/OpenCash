@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { router, useForm } from '@inertiajs/react';
-import { CheckIcon, InfoIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
@@ -25,7 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Hint } from '@/components/hint';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useMessages, validationMessage } from '@/lang';
 
@@ -54,18 +54,6 @@ interface Props {
 }
 
 const SETTINGS = '/settings/sign-in';
-
-/** An info button whose tooltip carries an explanation the page works without. */
-function Hint({ text }: { text: string }) {
-    return (
-        <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={text} />}>
-                <InfoIcon />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{text}</TooltipContent>
-        </Tooltip>
-    );
-}
 
 // The settings section Inloggen: the vereniging's OpenID Connect issuer (Congressus or another) and
 // the mail domains that route to it once a DNS TXT record proves them (docs/ARCHITECTURE.md 4.4).

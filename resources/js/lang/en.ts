@@ -1047,7 +1047,6 @@ const en: Messages = {
         kvk: {
             ok: 'Legal entity, active',
             none: 'No KvK number',
-            claim: 'Already in use',
             failed: 'Source unreachable',
         },
         kvkChecks: {
@@ -1057,7 +1056,6 @@ const en: Messages = {
             other_type: 'Not a legal entity',
             unexpected: 'Unexpected answer',
             unavailable: 'Source unreachable',
-            in_use: 'Already in use (claim)',
             none: 'No KvK number',
         },
         signIns: { passkey: 'Passkey', congressus: 'Congressus' },
@@ -1071,7 +1069,6 @@ const en: Messages = {
         reasons: {
             notVereniging: 'Not an association',
             notDutch: 'Not established in the Netherlands',
-            claim: 'KvK number already used by another administration',
             unverifiable: 'Cannot be verified',
         },
         note: 'Note',
@@ -1084,7 +1081,6 @@ const en: Messages = {
         metadataOnly: 'Metadata only. No bookkeeping, no documents.',
         secondBoard: 'Second board member confirmed',
         dpa: 'Processing agreement',
-        applicant: 'Applicant',
         kind: 'Kind of association',
         about: 'Description',
         yes: 'Yes',

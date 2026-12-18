@@ -824,7 +824,6 @@ fn the_fast_lane_needs_every_condition() {
         KvkCheck::OtherType,
         KvkCheck::Unexpected,
         KvkCheck::Unavailable,
-        KvkCheck::InUse,
         KvkCheck::None,
     ] {
         assert!(

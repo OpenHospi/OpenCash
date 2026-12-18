@@ -32,7 +32,6 @@ interface Application {
     fast: boolean;
     about?: string;
     link?: string;
-    applicant?: string;
 }
 interface Appeal {
     id: string;
@@ -136,11 +135,6 @@ export default function Admin({
                                             {application.link && (
                                                 <div className="text-muted-foreground break-all">
                                                     {application.link}
-                                                </div>
-                                            )}
-                                            {application.applicant && (
-                                                <div className="text-muted-foreground">
-                                                    {a.applicant}: {application.applicant}
                                                 </div>
                                             )}
                                         </TableHead>
