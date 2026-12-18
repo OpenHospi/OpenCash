@@ -3,11 +3,9 @@
 
 use laravel::db::Transaction;
 
-// NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-15 and 2026-12-16) and reliability.md: what a
-// member handed in and the reason of a rejection never change. A rejected declaratie loses its
-// receipt, IBAN, holder and IBAN index together when its retention ends (AVG art. 5 lid 1 onder e),
-// and only the rekey user rewrites the ciphertext and the index under a new data key, as it does
-// for posted entries, linked documents and bank lines.
+// NOTE: docs/ARCHITECTURE.md 4.5 and AVG art. 5 lid 1 onder e: what a member handed in and the
+// reason of a rejection never change; a rejected declaratie loses receipt, IBAN, holder and index
+// together. Only the rekey user rewrites the ciphertext and the index under a new data key.
 const RULES: &str = "
 CREATE OR REPLACE FUNCTION declaraties_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
