@@ -261,7 +261,7 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
     people(&mut archive, vereniging).await?;
     audit_log(&mut archive, vereniging).await?;
     // The balans and the staat show the prior boekjaar beside this one.
-    let boekjaren = Boekjaren::of(vereniging, Some(boekjaar.id)).await?;
+    let boekjaren = Boekjaren::exportable(vereniging, Some(boekjaar.id)).await?;
     for table in [
         balans::table(&boekjaren, locale).await?,
         staat_van_baten_en_lasten::table(&boekjaren, locale).await?,

@@ -103,6 +103,14 @@
         "bewaarplicht": "The vereniging keeps its records itself, with the export the board downloaded.",
         "why": "You get this e-mail because you were on the board of :vereniging when the end date was set, or because the vereniging signed up with this address."
     },
+    "boekjaar_retention": {
+        "subject": "A financial year of :vereniging leaves OpenCash on :date",
+        "title": "A financial year will be deleted",
+        "body": "The financial year :from to :to of :vereniging was kept for 7 years after its end and one more year as an export. On :date OpenCash deletes it, with its documents and bank files.",
+        "export": "Download the export before that date if the association wants to keep the financial year longer.",
+        "button": "Go to the export",
+        "why": "You get this e-mail because you are on the board of :vereniging, or because :vereniging signed up with this address."
+    },
     "second_factor_failed": {
         "subject": "A failed sign-in to :vereniging in OpenCash",
         "title": "Your passkey was refused",

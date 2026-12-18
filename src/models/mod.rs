@@ -29,6 +29,7 @@ mod mollie_connection;
 mod passkey;
 mod payment_file;
 pub mod report;
+pub mod retention;
 pub mod rgs;
 mod role;
 mod second_factor;

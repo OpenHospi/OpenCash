@@ -196,6 +196,11 @@ pub async fn show(
         .into_iter()
         .map(|boekjaar| (boekjaar.id, boekjaar))
         .collect();
+    // The export reaches an entry in its boekjaar's export year, the app no longer does.
+    laravel::abort_if(
+        !boekjaren.get(&entry.boekjaar_id).or_abort(500)?.in_app_on(today()?)?,
+        404,
+    )?;
     let link = |other: &JournalEntry| -> laravel::Result<Value> {
         let boekjaar = boekjaren.get(&other.boekjaar_id).or_abort(500)?;
         Ok(json!({ "id": other.id, "number": boekjaar.entry_number(other.number) }))
