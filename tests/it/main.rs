@@ -30,6 +30,7 @@ mod key_rotation;
 mod known_devices;
 mod kostenplaatsen;
 mod language;
+mod leaving;
 mod log;
 mod mail;
 mod mailables;

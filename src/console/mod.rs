@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 mod create_vereniging;
+mod delete_vereniging;
 mod keys;
 mod verify_audit_chain;
 

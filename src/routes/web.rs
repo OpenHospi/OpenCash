@@ -12,9 +12,10 @@ use crate::http::handlers::{
     bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights, btw_statuses, budget_warning,
     buffer_floor, concepts, corrections, current_session, document_details, document_files, document_pages, documents,
     entry_documents, exports, fiscal_status, home, invitations, issuer_sign_in, journal_entries, kostenplaatsen,
-    kostenplaatsgroepen, language, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals,
-    penningmeesters, recovery_codes, reports, roles, sessions, sign_in, sign_in_domains, sign_in_settings, site,
-    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    kostenplaatsgroepen, language, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys,
+    penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in, sign_in_domains,
+    sign_in_settings, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
+    vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -167,6 +168,7 @@ pub fn routes(route: &mut Router) {
         route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
         route.get("/settings/export", exports::index);
         route.get("/exports/{boekjaar}", exports::show);
+        route.put("/settings/vertrek", leaving::update);
     });
 
     route.fallback(async || laravel::abort(404));

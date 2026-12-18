@@ -32,16 +32,40 @@ De bestandsnaam is de naam van het rapport en het boekjaar, zoals `Saldibalans 2
 
 Onder Documenten download je elk document: een PDF zoals je hem uploadde, een foto als JPEG.
 
+## Volledige export per boekjaar
+
+Onder Instellingen, Export en opzeggen downloadt de penningmeester of een bestuurslid alles wat OpenCash van één boekjaar bewaart als één ZIP-bestand, `OpenCash 2026-2027.zip`. Elke download staat in het auditlog. De ZIP bevat:
+
+| Bestand | Inhoud |
+|---|---|
+| `LEESMIJ.txt` | Uitleg in het Nederlands en het Engels |
+| `boekjaar.csv`, `perioden.csv` | Het boekjaar en zijn maanden |
+| `rekeningen.csv`, `rgs-koppeling.csv` | Het rekeningschema en de RGS-code van elke rekening in dit boekjaar |
+| `beginbalans.csv` | Het saldo van elke rekening aan het begin van het boekjaar |
+| `boekingsregels.csv` | Elke regel van elke boeking, met de docref van de documenten |
+| `totalen.csv` | Debet, credit en saldo per rekening en kostenplaats |
+| `btw-codes.csv` | De btw-tarieven met hun geldigheid |
+| `kostenplaatsen.csv`, `kostenplaatsgroepen.csv`, `subkostenplaatsen.csv`, `begrotingen.csv`, `begrotingsregels.csv` | De kostenplaatsen en de begroting per kostenplaats |
+| `bankrekeningen.csv`, `bankafschriften.csv`, `bankregels.csv`, `bankbestanden.csv` | De bankrekeningen met hun IBAN, de ingelezen afschriften en hun regels |
+| `gebruikers.csv`, `rollen.csv` | Wie in OpenCash werkte, met naam en e-mailadres |
+| `auditlog.csv` | Elke wijziging, met de hash van de keten |
+| `index.csv` | Elk document met zijn boeking |
+| `rapporten/` | Balans, staat van baten en lasten, grootboek, saldibalans en kostenplaatsen als PDF |
+| `documenten/` | De documenten, met hun docref als naam |
+| `bankbestanden/` | De afschriften zoals de bank ze leverde |
+| `MANIFEST.sha256` | Een SHA-256-controlegetal per bestand (`sha256sum -c`) |
+
+De CSV-bestanden volgen dezelfde regels als hierboven. De export vervangt niet de op papier gestelde balans en staat van baten en lasten (BW 2:10 lid 4).
+
 ## Wat er nog komt
 
-- **Binnenkort:** de volledige export per boekjaar als één ZIP-bestand, met alles uit bijlage V van de [verwerkersovereenkomst](/juridisch/verwerkersovereenkomst). Deze pagina noemt dan elk bestand en zijn kolommen.
 - **Binnenkort:** de Auditfile Financieel (XAF), die andere boekhoudpakketten inlezen.
 
 ## Overstappen
 
 Zo staat het in artikel 15 en 16 van de verwerkersovereenkomst (Data Act art. 25):
 
-1. Het bestuur kiest een einddatum. Er is geen opzegtermijn en het kost niets.
+1. Het bestuur kiest een einddatum onder Instellingen, Export en opzeggen. Er is geen opzegtermijn en het kost niets.
 2. Tot die dag werkt alles. Daarna kun je nog 30 dagen alles bekijken en downloaden, maar niets wijzigen.
 3. Wij helpen met vragen, ook van wie jullie helpt overstappen.
 4. Daarna verwijderen wij alles: eerst de sleutel van jullie vereniging, dan de gegevens. Back-ups zijn binnen 35 dagen leeg.

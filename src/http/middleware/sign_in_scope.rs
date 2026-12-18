@@ -8,7 +8,7 @@ use laravel::time::{RoundMode, SignedDuration, SignedDurationRound, Timestamp, U
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{User, UserId, VerenigingId};
+use crate::models::{LeaveError, User, UserId, Vereniging, VerenigingId, today};
 
 /// How long a signed-in session may sit idle.
 // NOTE: ASVS 5.0 7.3.1; OWASP Session Management Cheat Sheet, "Session Expiration": 15 to 30 minutes
@@ -23,6 +23,19 @@ const SIGNED_IN: &str = "signed_in";
 
 /// The context key, and the session key, that name the user whose sign-in proved one factor only.
 pub const ONE_FACTOR: &str = "one_factor_user";
+
+/// What a user still changes in a vereniging that reads only: the own sessions and language.
+const STILL_WRITABLE: [&str; 4] = ["/sign-in", "/sessions", "/sessions/others", "/language"];
+
+/// Says whether the vereniging is past its end date or its vereffening, so nothing changes any more.
+// NOTE: verwerkersovereenkomst art. 15 lid 4 and art. 17 lid 3: after the end date everything stays
+// readable and the export downloads, but nothing changes.
+async fn read_only(vereniging: VerenigingId) -> laravel::Result<bool> {
+    let vereniging = Vereniging::find_or_fail(vereniging).await?;
+    let today = today()?;
+
+    Ok(vereniging.read_only_from().is_some_and(|from| from <= today))
+}
 
 /// The session's record of a sign-in: the vereniging every request runs in, and when.
 #[derive(Serialize, Deserialize)]
@@ -145,6 +158,12 @@ pub async fn scope_to_vereniging(
                 auth.logout().await?;
             }
 
+            if !request.method().is_safe()
+                && !STILL_WRITABLE.contains(&request.uri().path())
+                && read_only(signed_in.vereniging).await?
+            {
+                return Err(LeaveError::ReadOnly.into());
+            }
             let response = next.run(request).await;
             // NOTE: laravel-rust 0.4 validation.md, "Displaying errors and old input": invalid input on a
             // web route is a 302 back, so its status alone would commit a write made before `invalid!`.
