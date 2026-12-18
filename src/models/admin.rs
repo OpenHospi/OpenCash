@@ -146,7 +146,6 @@ pub struct AdminAuditReason {
 pub struct AdminVereniging {
     pub id: VerenigingId,
     pub name: String,
-    pub slug: String,
     pub status: VerenigingStatus,
     pub users: i64,
     pub journal_entries: i64,

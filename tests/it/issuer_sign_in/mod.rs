@@ -5,6 +5,7 @@
 //! the code flow with PKCE, the ID token checks, the account by issuer and `sub`, the one-factor
 //! scope, the settings and the routing of a proven domain.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -12,8 +13,8 @@ use std::sync::{Arc, Mutex};
 
 use app::config::services::OpenBao;
 use app::models::{
-    AuditAction, AuditRecord, DEVICE_COOKIE, Dns, Grant, Issuer, IssuerKind, Passkey, Role, SignInDomain,
-    UnknownDeviceNotice, User, Vereniging, VerenigingId,
+    AuditAction, AuditRecord, DEVICE_COOKIE, Dns, Grant, Invitation, InvitationMail, Issuer, IssuerKind, Offer,
+    Passkey, Role, RoleKind, SendInvitation, SignInDomain, UnknownDeviceNotice, User, Vereniging, VerenigingId,
 };
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test issuer signs with RS256, the algorithm OIDC Core 1.0 section 15.1 requires and Congressus offers (ARCHITECTURE 4.4, #80).
@@ -23,6 +24,7 @@ use aws_lc_rs::signature::{KeyPair, RSA_PKCS1_SHA256, RsaKeyPair};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::http::client::{self, Request};
+use laravel::mail;
 use laravel::model::update;
 use laravel::queue;
 use laravel::testing::TestResponse;
@@ -247,9 +249,79 @@ pub(crate) async fn callback(app: &Application, start: &TestResponse, query: &st
         .await
 }
 
-/// Starts a sign-in at the vereniging's link and comes back with `id_token` and `info`.
+/// Starts a sign-in on the sign-in page with the address of an account that signs in through the
+/// issuer, which sends the browser there.
+pub(crate) async fn start(app: &Application, email: &str) -> TestResponse {
+    app.post("/sign-in").form([("email", email)]).await
+}
+
+/// Signs in with `email` on the sign-in page and comes back from the issuer as `sub`.
 pub(crate) async fn sign_in(app: &Application, idp: &Idp, sub: &str, email: &str) -> TestResponse {
-    let start = app.get("/v/a").await;
+    let start = start(app, email).await;
+    let request = authorization(&start);
+    idp.answer(idp.sign(&claims(sub, &request["nonce"])), info(sub, email));
+    callback(app, &start, &format!("code=c1&state={}", request["state"])).await
+}
+
+/// Invites `email` into the vereniging as a member without a role, and returns the user and the
+/// path of the invitation link.
+pub(crate) async fn invite(
+    app: &Application,
+    vereniging: VerenigingId,
+    email: &str,
+) -> laravel::Result<(User, String)> {
+    let queue = queue::fake();
+    let user = vereniging
+        .scope(async || {
+            let user = User::register(vereniging, "Lid Een", email).await?;
+            Invitation::from_console(&user, Offer::Member, "test").await?;
+            Ok(user)
+        })
+        .await?;
+
+    Ok((user, sent_link(app, &queue, email).await))
+}
+
+/// Runs the last queued invitation e-mail and returns the path of the link it carries.
+pub(crate) async fn sent_link(app: &Application, queue: &queue::QueueFake, email: &str) -> String {
+    let pushed = queue.pushed::<SendInvitation>();
+    let job = pushed.last().expect("an invitation").job();
+    let mail = mail::fake();
+    app.job(SendInvitation { ..*job }).await.assert_succeeded();
+    let link = RefCell::new(String::new());
+    mail.assert_sent_where::<InvitationMail>(|sent| {
+        *link.borrow_mut() = sent.mailable().enrol().trim_start_matches(&app_url()).to_owned();
+        sent.has_to(email)
+    });
+
+    link.into_inner()
+}
+
+/// Opens an invitation link and starts its sign-in at the issuer.
+pub(crate) async fn accept_through_issuer(app: &Application, link: &str) -> TestResponse {
+    let page = app.get(link).await;
+    let action = page
+        .assert_ok()
+        .assert_inertia()
+        .prop("issuer")
+        .expect("the issuer button")["action"]
+        .as_str()
+        .expect("the button's address")
+        .trim_start_matches(&app_url())
+        .to_owned();
+    app.post(action).with_cookies_from(&page).await
+}
+
+/// Invites `email` and accepts the invitation through the issuer as `sub`, which links the two.
+pub(crate) async fn join(
+    app: &Application,
+    idp: &Idp,
+    vereniging: VerenigingId,
+    sub: &str,
+    email: &str,
+) -> TestResponse {
+    let (_, link) = invite(app, vereniging, email).await.expect("an invitation");
+    let start = accept_through_issuer(app, &link).await;
     let request = authorization(&start);
     idp.answer(idp.sign(&claims(sub, &request["nonce"])), info(sub, email));
     callback(app, &start, &format!("code=c1&state={}", request["state"])).await

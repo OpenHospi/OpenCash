@@ -1,0 +1,1 @@
+- The full export of a boekjaar now holds every declaratie of the year, open and rejected ones too, with its decision and the docref of its receipt (`declaraties.csv`), and the register of payments to people with its payees (`ontvangers.csv`, `ontvanger-jaren.csv`, `betalingen-aan-personen.csv`, `vrijwilligersregeling.csv`).
