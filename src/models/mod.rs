@@ -60,7 +60,9 @@ pub use declaratie::{
     DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,
     TE_BETALEN_DECLARATIES,
 };
-pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, ReadUpload, Typed};
+pub use document::{
+    Decoding, Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, MAX_SLOT_WAIT, ReadUpload, Typed,
+};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,

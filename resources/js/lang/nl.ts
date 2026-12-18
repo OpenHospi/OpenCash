@@ -312,6 +312,7 @@ const nl = {
         documentPixels: 'Deze foto is te groot om te lezen. Maak een foto met minder pixels.',
         documentLocked: 'Deze PDF heeft een wachtwoord. Upload hem zonder wachtwoord.',
         documentSlow: 'Deze PDF kost te veel tijd om te tonen. Sla hem opnieuw op als PDF.',
+        documentBusy: 'Het is nu druk met uploaden, probeer het zo opnieuw.',
         documentLinked: 'Dit document is al gekoppeld.',
         counterpartyLength: 'Gebruik hoogstens 200 tekens.',
         bankKind: 'Kies een camt.053-bestand (.xml) of een ZIP-bestand met camt.053-bestanden.',

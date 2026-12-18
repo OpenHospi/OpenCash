@@ -17,7 +17,7 @@ use laravel::task;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::encryption::{self, KeyError};
 use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
@@ -38,9 +38,38 @@ pub const MAX_KILOBYTES: u64 = 10 * 1024;
 // an upload is bounded in time as well as in size and pixels.
 pub const MAX_READ_TIME: Duration = Duration::from_secs(10);
 
-/// How many uploads decode at once, so a burst of photos cannot take every core or all the memory
-/// of the server: each decode holds at most [`preview`]'s limit in pixels.
-static DECODING: Semaphore = Semaphore::const_new(2);
+/// The longest an upload waits for one of the [`Decoding`] slots before it is refused as busy.
+// NOTE: OWASP ASVS 5.0 15.2.2: the wait is bounded on its own, apart from [`MAX_READ_TIME`].
+pub const MAX_SLOT_WAIT: Duration = Duration::from_secs(10);
+
+/// The slots in which uploads decode, two at once, so a burst of photos cannot take every core or
+/// all the memory of the server: each decode holds at most [`preview`]'s limit in pixels. The
+/// application holds one, as a service.
+pub struct Decoding {
+    slots: Arc<Semaphore>,
+}
+
+impl Default for Decoding {
+    fn default() -> Self {
+        Self {
+            slots: Arc::new(Semaphore::new(2)),
+        }
+    }
+}
+
+impl Decoding {
+    /// Takes a slot, waiting at most [`MAX_SLOT_WAIT`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DocumentError::Busy`] when no slot frees within [`MAX_SLOT_WAIT`].
+    pub async fn slot(&self) -> Result<OwnedSemaphorePermit, DocumentError> {
+        task::timeout(MAX_SLOT_WAIT, Arc::clone(&self.slots).acquire_owned())
+            .await
+            .map_err(|_| DocumentError::Busy)?
+            .map_err(|error| DocumentError::Failed(Arc::new(error.into())))
+    }
+}
 
 /// Why an upload is refused, or why reading it failed.
 #[derive(Clone, Debug, thiserror::Error, Status)]
@@ -54,9 +83,12 @@ pub enum DocumentError {
     #[error("the document is linked to an entry already")]
     #[status(422)]
     Linked,
-    #[error("reading the upload failed")]
+    #[error("every decode slot stays taken longer than OpenCash waits")]
+    #[status(503)]
+    Busy,
+    #[error("reading the upload failed: {0}")]
     #[status(500)]
-    Failed(#[source] Arc<dyn std::error::Error + Send + Sync>),
+    Failed(Arc<laravel::Error>),
 }
 
 impl DocumentError {
@@ -71,6 +103,7 @@ impl DocumentError {
             Self::Unreadable(preview::Unreadable::Slow) => "documentSlow",
             Self::Unreadable(_) => "documentUnreadable",
             Self::Linked => "documentLinked",
+            Self::Busy => "documentBusy",
             Self::Failed(_) => return None,
         })
     }
@@ -159,15 +192,16 @@ impl Document {
             Some("image/heif") => |bytes, _| preview::heic(&bytes),
             _ => return Err(DocumentError::Kind),
         };
-        let failed = |error| DocumentError::Failed(Arc::new(error));
+        let failed = |error: std::io::Error| DocumentError::Failed(Arc::new(error.into()));
         let bytes = tokio::fs::read(&upload.path).await.map_err(failed)?;
-        let decoding = DECODING
-            .acquire()
+        let decoding = laravel::resolve::<Decoding>()
             .await
-            .map_err(|error| DocumentError::Failed(Arc::new(error)))?;
+            .map_err(|error| DocumentError::Failed(Arc::new(error)))?
+            .slot()
+            .await?;
         let deadline = Instant::now() + MAX_READ_TIME;
-        // The permit goes with the work, so a read that outlives the time limit still counts
-        // against the two at once until it ends.
+        // The slot goes with the work, so a read that outlives the time limit still holds it
+        // until it ends.
         let reading = task::spawn_blocking(move || {
             let kept = read(bytes, deadline);
             drop(decoding);
@@ -176,7 +210,7 @@ impl Document {
         let kept = task::timeout(MAX_READ_TIME, reading)
             .await
             .map_err(|_| preview::Unreadable::Slow)?
-            .map_err(|error| DocumentError::Failed(Arc::new(error)))??;
+            .map_err(|error| DocumentError::Failed(Arc::new(error.into())))??;
 
         Ok(ReadUpload {
             name: upload.name,
