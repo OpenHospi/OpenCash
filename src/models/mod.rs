@@ -93,7 +93,9 @@ pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use leaving::{
     DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
 };
-pub use mollie_connection::{MollieConnection, MollieConnectionError};
+pub use mollie_connection::{
+    MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,
+};
 pub use mollie_transaction::{MollieTransaction, MollieTransactionId, recognition_key};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
