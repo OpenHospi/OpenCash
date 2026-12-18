@@ -1,6 +1,6 @@
 ---
 name: verwerkersovereenkomst-and-processors
-description: Own verwerkersovereenkomst in docs/legal/, modelled on Decision (EU) 2021/915, Dutch binding, no lawyer for now; two bestuursleden accept with a register check; legitimate interest for signups and accounts; sub-processors Hetzner, Google Workspace and Sentry, accounts in the stichting's name; 14 days notice of our own new sub-processor (owner 2026-12-15)
+description: Own verwerkersovereenkomst in docs/legal/, modelled on Decision (EU) 2021/915, Dutch only, no lawyer for now; two bestuursleden accept with a register check; sub-processors Hetzner, Google Workspace and Sentry, accounts in the stichting's name; no liability cap, 3 months to accept a new version, restrict to read and export on misuse, no named court (owner 2026-12-15, 2026-12-18)
 metadata:
   type: project
 ---
@@ -8,9 +8,11 @@ metadata:
 <!-- SPDX-FileCopyrightText: OpenHospi -->
 <!-- SPDX-License-Identifier: MIT -->
 
-Stichting OpenHospi is processor for a vereniging's bookkeeping and
-controller for signups, accounts and security logs. The verwerkersovereenkomst
-is an own text modelled on Decision (EU) 2021/915, Dutch binding, in
+Stichting OpenHospi is processor for a vereniging's bookkeeping, its
+users' accounts, the invitations and the mail to users (#606), and
+controller for signups, security logs, error reports and mail about signups
+and help. The verwerkersovereenkomst
+is an own text modelled on Decision (EU) 2021/915, in Dutch only, in
 `docs/legal/verwerkersovereenkomst.md`; the team signs
 `docs/legal/geheimhoudingsverklaring.md`. No lawyer for now (owner,
 2026-12-15): the answers on #118 come from the legal texts. Only
@@ -27,6 +29,18 @@ yearly security summary, audits at no charge from OpenCash, acceptance and
 re-acceptance by two bestuursleden checked once against the handelsregister
 with a confirmation mail. The stichting's own basis for signups, accounts,
 review and security logs is legitimate interest (AVG art. 6 lid 1 onder f).
+
+Owner choices of 2026-12-18 (#742): no liability cap (artikel 20 lid 1); a
+new version not accepted within 3 months lets the stichting end the
+agreement (artikel 15 lid 7, 19 lid 3); on misuse such as spam the
+stichting may restrict the service at once to reading and exporting and
+says why directly (artikel 15 lid 8, built in #745); a dormant
+administratie wakes up when a role holder signs in (#690); no named court,
+only Dutch law (artikel 20 lid 2). The Google and Sentry terms impose in
+substance the same obligations (AVG art. 28 lid 4, EDPB 07/2020 para. 160;
+compared in `docs/ARCHITECTURE.md` 4.13). The text stays a concept until
+the team notice (#743), the breach procedure (#747) and the redaction of a
+posted item (#744) exist.
 
 **Why:** owner, 2026-12-15. The standard clauses cannot be used unchanged:
 clause 7.7 e) needs a third-party beneficiary right Hetzner does not sign.

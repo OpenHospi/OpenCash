@@ -53,13 +53,14 @@ Under Instellingen, Export en opzeggen, the treasurer or a board member download
 | `rapporten/` | Balance sheet, statement of income and expenditure, general ledger, trial balance and cost centres as PDF |
 | `documenten/` | The documents, named by their docref |
 | `bankbestanden/` | The statements as the bank wrote them |
+| `auditfile.xaf` | The boekjaar as the Belastingdienst's XML Auditfile Financieel 4.0 (XAF), which other bookkeeping packages read. Not for a boekjaar that reaches into three calendar years, which XAF 4.0 cannot hold. |
 | `MANIFEST.sha256` | A SHA-256 checksum per file (`sha256sum -c`) |
 
 The CSV files follow the rules above. The export does not replace the balance sheet and the statement of income and expenditure on paper (Dutch Civil Code 2:10(4)).
 
 ## Planned
 
-- **Coming soon:** the Auditfile Financieel (XAF), which other bookkeeping packages read.
+- Declaraties that are not booked, the recipients and the register of payments to people ([#746](https://github.com/OpenHospi/OpenCash/issues/746)). The receipts of booked declaraties are already in `documenten/`.
 
 ## Switching
 
@@ -75,4 +76,4 @@ As articles 15 and 16 of the verwerkersovereenkomst set out (Data Act art. 25):
 The Data Act asks for this in art. 28.
 
 - **Jurisdiction:** the servers, the database, the keys and the backups are at Hetzner Online GmbH in Germany (Falkenstein and Nuremberg), in the EU. Stichting OpenHospi is under Dutch law.
-- **Measures:** every vereniging has its own key, in a key vault on our own server. Error reports and e-mail, which can pass through companies outside the EU, hold no amounts or entries. We check a demand from a government first, and never give more than we must (article 14 of the verwerkersovereenkomst).
+- **Measures:** every vereniging has its own key, in a key vault on our own server. Error reports, which can pass through a company outside the EU, hold no names, amounts or entries. E-mail, which can also leave the EU, names the description and the amount where that belongs, for example of a declaratie (annexes III and IV of the verwerkersovereenkomst). We check a demand from a government first, and never give more than we must (article 14 of the verwerkersovereenkomst).

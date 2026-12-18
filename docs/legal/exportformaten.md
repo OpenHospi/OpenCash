@@ -53,13 +53,14 @@ Onder Instellingen, Export en opzeggen downloadt de penningmeester of een bestuu
 | `rapporten/` | Balans, staat van baten en lasten, grootboek, saldibalans en kostenplaatsen als PDF |
 | `documenten/` | De documenten, met hun docref als naam |
 | `bankbestanden/` | De afschriften zoals de bank ze leverde |
+| `auditfile.xaf` | Het boekjaar als XML Auditfile Financieel 4.0 (XAF) van de Belastingdienst, die andere boekhoudpakketten inlezen. Niet bij een boekjaar dat over drie kalenderjaren loopt, want XAF 4.0 kent dat niet. |
 | `MANIFEST.sha256` | Een SHA-256-controlegetal per bestand (`sha256sum -c`) |
 
 De CSV-bestanden volgen dezelfde regels als hierboven. De export vervangt niet de op papier gestelde balans en staat van baten en lasten (BW 2:10 lid 4).
 
 ## Wat er nog komt
 
-- **Binnenkort:** de Auditfile Financieel (XAF), die andere boekhoudpakketten inlezen.
+- Declaraties die niet geboekt zijn, de ontvangers en het register van betalingen aan personen ([#746](https://github.com/OpenHospi/OpenCash/issues/746)). De bonnen van geboekte declaraties zitten al in `documenten/`.
 
 ## Overstappen
 
@@ -75,4 +76,4 @@ Zo staat het in artikel 15 en 16 van de verwerkersovereenkomst (Data Act art. 25
 Dit vraagt de Data Act in art. 28.
 
 - **Rechtsgebied:** de servers, de database, de sleutels en de back-ups staan bij Hetzner Online GmbH in Duitsland (Falkenstein en Neurenberg), in de EU. Stichting OpenHospi valt onder Nederlands recht.
-- **Maatregelen:** elke vereniging heeft een eigen sleutel, in een sleutelkluis op onze eigen server. Foutmeldingen en e-mail, die via bedrijven buiten de EU kunnen gaan, bevatten geen bedragen of boekingen. Een vordering van een overheid controleren wij eerst, en wij geven nooit meer dan moet (artikel 14 van de verwerkersovereenkomst).
+- **Maatregelen:** elke vereniging heeft een eigen sleutel, in een sleutelkluis op onze eigen server. Foutmeldingen, die via een bedrijf buiten de EU kunnen gaan, bevatten geen namen, bedragen of boekingen. E-mail, die ook buiten de EU kan gaan, noemt waar dat hoort de omschrijving en het bedrag, bijvoorbeeld van een declaratie (bijlage III en IV van de verwerkersovereenkomst). Een vordering van een overheid controleren wij eerst, en wij geven nooit meer dan moet (artikel 14 van de verwerkersovereenkomst).
