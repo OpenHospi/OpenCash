@@ -21,7 +21,7 @@ version = 1
 [[annotations]]
 path = [
   "NOTICE",
-  "src/http/handlers/exports/leesmij.txt",
+  "src/http/handlers/exports/archive/leesmij.txt",
   "Cargo.lock",
   "crates/opencash-bank/fuzz/Cargo.lock",
   "package-lock.json",
