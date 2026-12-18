@@ -22,7 +22,7 @@ use crate::http::middleware::{
     ContentSecurityPolicy, HandleInertiaRequests, keep_admin_apart, read_uploads, scope_to_vereniging,
 };
 use crate::mail::{SmtpRelay, SmtpTransport};
-use crate::models::{Dns, SystemDns, Users};
+use crate::models::{Decoding, Dns, SystemDns, Users};
 use crate::{routes, telemetry};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -159,6 +159,7 @@ pub fn configure() -> ApplicationBuilder {
                 }
                 Ok(sentry::init(options))
             });
+            app.instance(Decoding::default());
             // The TXT lookups that prove a sign-in domain (ARCHITECTURE 4.4); tests swap in their own.
             app.singleton_as(async |_| Ok(Arc::new(SystemDns::new()?) as Arc<dyn Dns>));
             app.mail().extend("smtp", async |_, mailer| {
