@@ -36,7 +36,9 @@ test('the penningmeester records the btw status and turns on boekverkoop', async
     await screenshot(page, testInfo, 'btw-en-vpb-boekverkoop');
 });
 
-test('the penningmeester enters the btw-id, which the btw overview names', async ({ page }, testInfo) => {
+test('the penningmeester enters the btw-id, which VIES checks and the btw overview names, and the omzetbelastingnummer', async ({
+    page,
+}, testInfo) => {
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);
 
@@ -59,7 +61,22 @@ test('the penningmeester enters the btw-id, which the btw overview names', async
     await btwId.fill('NL123456789B01');
     await page.getByRole('button', { name: 'Btw-id opslaan' }).click();
     await expect(page.getByText('Vul het btw-id in als NL, 9 cijfers, B en 2 cijfers')).toHaveCount(0);
+    await expect(page.getByText('VIES is niet bereikbaar. Het btw-id is opgeslagen.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'btw-id-vies-niet-bereikbaar');
+
+    const number = page.getByRole('textbox', { name: 'Omzetbelastingnummer' });
+    await number.fill('123456789B01');
+    await page.getByRole('button', { name: 'Omzetbelastingnummer opslaan' }).click();
+    await expect(page.getByText('de 9 cijfers voor de B halen de elfproef niet')).toBeVisible();
+    await expect(number).toHaveAttribute('aria-invalid', 'true');
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'omzetbelastingnummer-fout');
+    await number.fill('123456782B01');
+    await page.getByRole('button', { name: 'Omzetbelastingnummer opslaan' }).click();
+    await expect(page.getByText('de 9 cijfers voor de B halen de elfproef niet')).toHaveCount(0);
     await page.reload();
+    await expect(page.getByRole('textbox', { name: 'Omzetbelastingnummer' })).toHaveValue('123456782B01');
     await expect(page.getByRole('textbox', { name: 'Btw-id' })).toHaveValue('NL123456789B01');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'btw-id');

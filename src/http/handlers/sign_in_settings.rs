@@ -25,6 +25,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             "issuer": issuer.issuer,
             "clientId": issuer.client_id,
             "prefillIban": issuer.prefill_iban,
+            "refreshTokens": issuer.refresh_tokens,
         })
     });
     let domains: Vec<_> = SignInDomain::query()
