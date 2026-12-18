@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: OpenHospi -->
 <!-- SPDX-License-Identifier: MIT -->
 
-# Procedure: een datalek, en de jaarlijkse samenvatting
+# Procedure: een datalek
 
 > **Concept, nog niet vastgesteld.** Versie van 18 december 2026. Geen jurist heeft deze tekst nagekeken. Voor het bestuur van Stichting OpenHospi; niet voor publicatie.
 
@@ -54,18 +54,6 @@ Voor de gegevens waarvoor de stichting zelf verantwoordelijk is, meldt het conta
 
 ## 6. Vastleggen
 
-Elk lek komt in het register van datalekken, ook als niemand het meldt (AVG art. 33 lid 5): de feiten, de gevolgen, wat de stichting deed, wie werd ingelicht en wanneer, en waarom wel of niet gemeld is. Het register staat in de gedeelde Google Drive-map die alleen het bestuur kan openen. Het noemt verenigingen en gebruikers met hun nummer, geen namen of e-mailadressen. Het blijft [5 jaar] na het lek bewaard.
+Elk lek komt in het register van datalekken, ook als niemand het meldt (AVG art. 33 lid 5): de feiten, de gevolgen, wat de stichting deed, wie werd ingelicht en wanneer, en waarom wel of niet gemeld is. Het register staat in de gedeelde Google Drive-map die alleen het bestuur kan openen. Het noemt verenigingen en gebruikers met hun nummer, geen namen of e-mailadressen. Het blijft 5 jaar na het lek bewaard, zodat de AP het kan inzien.
 
 Na elk lek kijken de twee bestuursleden binnen een maand wat er moet veranderen, en zetten dat op de tracker.
-
-## 7. De jaarlijkse samenvatting
-
-Elk jaar in maart stuurt de stichting alle verenigingen een korte samenvatting van de beveiliging over het vorige kalenderjaar (verwerkersovereenkomst artikel 13 lid 2), via de melding aan het bestuur ([#743](https://github.com/OpenHospi/OpenCash/issues/743)). Het contactpunt schrijft haar; een tweede bestuurslid leest haar voor ze verstuurd wordt. Erin staat:
-
-- wat er aan de beveiliging veranderde, met de releases en de wijzigingen in bijlage III;
-- hoeveel datalekken er waren en van welke soort, zonder verenigingen te noemen;
-- de uitkomst van de maandelijkse test van het terugzetten van een back-up (`restore-test.service`), met elke mislukte test en wat daarna gebeurde;
-- de wijzigingen in de subverwerkers (bijlage IV);
-- wat er het komende jaar aan de beveiliging verandert.
-
-Een kopie van elke samenvatting gaat in de gedeelde Drive-map van het bestuur.
