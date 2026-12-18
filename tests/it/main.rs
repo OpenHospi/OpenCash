@@ -42,6 +42,7 @@ mod passkeys;
 mod recovery;
 mod reports;
 mod rgs_mutatie;
+mod rgs_versions;
 mod roles;
 mod seeders;
 mod sentry;

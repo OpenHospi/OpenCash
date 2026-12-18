@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use std::collections::HashMap;
+
 use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::model::{Fill, create, model, row, update};
@@ -318,6 +320,84 @@ impl Account {
     /// balans, 4 to 9 in the staat van baten en lasten.
     pub fn fits_its_side(&self) -> bool {
         self.rgs_code.starts_with('B') == self.number.starts_with(['0', '1', '2', '3'])
+    }
+}
+
+/// An account the RGS mapping moves to no single bookable code, so the penningmeester chooses one.
+#[derive(Debug, PartialEq, Eq, Serialize, db::FromRow)]
+pub struct Unmapped {
+    pub id: AccountId,
+    pub number: String,
+    pub rgs_code: String,
+    /// The bookable codes the mapping gives: none, or more than one when the release split it.
+    #[db(json)]
+    pub targets: Vec<String>,
+}
+
+impl Account {
+    /// Moves every account of the actor's vereniging, and each of its open boekjaren, to RGS
+    /// release `version`, through the mapping of the release; a closed boekjaar keeps the codes it
+    /// closed with. `chosen` holds the penningmeester's code per account, which the mapping yields
+    /// to. Returns the accounts without a chosen code that the mapping moves to no single
+    /// bookable code, and then moves nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` may not book, a `404` when no mapping leads from the
+    /// vereniging's release to `version`, and the database's refusal of a chosen code.
+    // NOTE: RGS 3.9 workbook, sheet RGS3.9def-versus-RGS3.8: a release maps each earlier code to
+    // what it became, and a split code to several; a code is never guessed among them.
+    pub async fn move_to_rgs(
+        actor: &User,
+        version: &str,
+        chosen: &HashMap<AccountId, String>,
+    ) -> laravel::Result<Vec<Unmapped>> {
+        actor.authorize(LedgerPolicy::book, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mapped = db::query!(
+            "SELECT EXISTS (SELECT FROM rgs_mappings m JOIN accounts a ON a.rgs_version = m.from_version
+                             WHERE a.vereniging_id = {vereniging} AND m.to_version = {version})"
+        )
+        .scalar::<bool>()
+        .await?;
+        laravel::abort_unless(mapped == Some(true), 404)?;
+        let accounts = db::query!(
+            "SELECT a.id, a.number, a.rgs_code,
+                    coalesce(jsonb_agg(m.to_code ORDER BY m.to_code) FILTER (WHERE r.bookable), '[]') AS targets
+               FROM accounts a
+               LEFT JOIN rgs_mappings m ON m.from_version = a.rgs_version AND m.from_code = a.rgs_code
+                                       AND m.to_version = {version}
+               LEFT JOIN rgs_codes r ON r.version = m.to_version AND r.code = m.to_code
+              WHERE a.vereniging_id = {vereniging} AND a.rgs_version <> {version}
+              GROUP BY a.id
+              ORDER BY a.number"
+        )
+        .select_as::<Unmapped>()
+        .await?;
+        let (moves, unmapped): (Vec<_>, Vec<_>) = accounts
+            .into_iter()
+            .partition(|account| chosen.contains_key(&account.id) || account.targets.len() == 1);
+        if !unmapped.is_empty() {
+            return Ok(unmapped);
+        }
+        for account in moves {
+            let id = account.id;
+            let code = chosen.get(&id).or(account.targets.first()).or_abort(500)?;
+            db::query!(
+                "UPDATE accounts SET rgs_version = {version}, rgs_code = {code}
+                  WHERE vereniging_id = {vereniging} AND id = {id}"
+            )
+            .update()
+            .await?;
+            AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, id.into(), None).await?;
+        }
+        db::query!(
+            "UPDATE boekjaren SET rgs_version = {version} WHERE vereniging_id = {vereniging} AND state = 'open'"
+        )
+        .update()
+        .await?;
+
+        Ok(Vec::new())
     }
 }
 
