@@ -19,7 +19,7 @@ const IDLE: SignedDuration = SignedDuration::from_mins(30);
 // NOTE: ASVS 5.0 7.3.2; the cheat sheet gives 4 to 8 hours for a working day. Decided on #66.
 pub const ABSOLUTE: SignedDuration = SignedDuration::from_hours(8);
 
-const SIGNED_IN: &str = "signed_in";
+pub(super) const SIGNED_IN: &str = "signed_in";
 
 /// The context key, and the session key, that name the user whose sign-in proved one factor only.
 pub const ONE_FACTOR: &str = "one_factor_user";

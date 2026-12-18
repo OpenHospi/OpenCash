@@ -6,6 +6,7 @@
 //! Everything runs on OpenCash's own server; no file goes to an outside service.
 
 use std::io::Cursor;
+use std::sync::Arc;
 use std::time::Instant;
 
 use hayro::hayro_interpret::InterpreterSettings;
@@ -42,12 +43,12 @@ pub struct Kept {
 }
 
 /// Why an upload cannot be kept.
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum Unreadable {
     #[error("the photo does not decode")]
-    Photo(#[source] image::ImageError),
+    Photo(#[source] Arc<image::ImageError>),
     #[error("the HEIC photo does not decode")]
-    Heic(#[from] HeicErrors),
+    Heic(#[source] Arc<HeicErrors>),
     #[error("the photo is larger than OpenCash decodes")]
     TooLarge,
     #[error("the HEIC photo has a pixel layout OpenCash does not read")]
@@ -66,8 +67,14 @@ impl From<image::ImageError> for Unreadable {
     fn from(error: image::ImageError) -> Self {
         match error {
             image::ImageError::Limits(_) => Self::TooLarge,
-            error => Self::Photo(error),
+            error => Self::Photo(Arc::new(error)),
         }
+    }
+}
+
+impl From<HeicErrors> for Unreadable {
+    fn from(error: HeicErrors) -> Self {
+        Self::Heic(Arc::new(error))
     }
 }
 
