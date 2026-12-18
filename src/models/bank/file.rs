@@ -17,9 +17,9 @@ super::super::id! {
     BankFileId
 }
 
-/// The most bytes a kept file reads back: the 10 MB an upload takes, with room for the ciphertext's
-/// header and tag.
-const LIMIT: u64 = (10 * 1024 + 1) * 1024;
+/// The most bytes a kept file reads back: the largest upload, with room for the ciphertext's header
+/// and tag.
+const LIMIT: u64 = super::MAX_UPLOAD_BYTES + 1024;
 
 /// An accepted statement upload, kept byte for byte for the archive and the full export
 /// (docs/ARCHITECTURE.md 4.10 and 4.11). Its bytes sit encrypted in the file storage.
