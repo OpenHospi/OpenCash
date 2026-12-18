@@ -29,6 +29,7 @@ pub mod report;
 pub mod retention;
 pub mod rgs;
 mod role;
+mod second_factor;
 mod sign_in_domain;
 mod signup;
 mod subkostenplaats;
@@ -80,6 +81,7 @@ pub use passkey::{
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
+pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,

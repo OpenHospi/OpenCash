@@ -109,5 +109,12 @@
         "export": "Download the export before that date if the vereniging wants to keep the boekjaar longer.",
         "button": "Go to the export",
         "why": "You get this e-mail because you are on the bestuur of the vereniging, or because the vereniging signed up with this address."
+    },
+    "second_factor_failed": {
+        "subject": "A failed sign-in to :vereniging in OpenCash",
+        "title": "Your passkey was refused",
+        "body": "At :time (Dutch time), someone signed in to your account at :vereniging through your association, and the passkey asked next was refused.",
+        "unexpected": "Wasn't you? Change your password at your association right away, remove any passkey you don't recognise under My account, and contact the board.",
+        "why": "You get this e-mail because a sign-in to your account at :vereniging failed at the passkey."
     }
 }

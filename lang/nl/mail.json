@@ -109,5 +109,12 @@
         "export": "Download de export voor die datum als de vereniging het boekjaar langer wil bewaren.",
         "button": "Naar de export",
         "why": "Je krijgt deze e-mail omdat je in het bestuur van de vereniging zit, of omdat de vereniging zich met dit adres aanmeldde."
+    },
+    "second_factor_failed": {
+        "subject": "Mislukte inlog bij :vereniging in OpenCash",
+        "title": "Je passkey is geweigerd",
+        "body": "Om :time (Nederlandse tijd) logde iemand via je vereniging in op je account bij :vereniging, en de passkey die daarna werd gevraagd, is geweigerd.",
+        "unexpected": "Was jij dit niet? Wijzig meteen je wachtwoord bij je vereniging, verwijder onder Mijn account elke passkey die je niet herkent en neem contact op met het bestuur.",
+        "why": "Je krijgt deze e-mail omdat een inlog op je account bij :vereniging mislukte bij de passkey."
     }
 }
