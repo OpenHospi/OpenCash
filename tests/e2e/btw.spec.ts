@@ -69,3 +69,20 @@ test('the penningmeester enters the btw-id, which the btw overview names', async
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'btw-overzicht-btw-id');
 });
+
+test('a vereniging in the KOR gets the btw-id field', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Btw en vpb' }).click();
+    await expect(page.getByRole('textbox', { name: 'Btw-id' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ingangsdatum' }).click();
+    await page.locator('[data-today]').getByRole('button').click();
+    await page.getByRole('radio', { name: 'KOR', exact: true }).click();
+    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+
+    await expect(page.getByRole('textbox', { name: 'Btw-id' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'btw-id-kor');
+});

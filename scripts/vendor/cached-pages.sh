@@ -21,8 +21,10 @@
 # Cloudflare token in every response and shuffle attributes in their
 # markup, so the pin of an HTML page hashes its text: scripts, styles,
 # comments and tags removed, a <time> reduced to its datetime, whitespace
-# collapsed (text_of). A PDF or XML file is pinned on its bytes. The cache
-# holds every file as served.
+# collapsed (text_of). A page whose line names an element, such as main or
+# article, hashes only the text of its first such element, so a change to the
+# site's navigation or footer keeps the pin. A PDF or XML file is pinned on
+# its bytes. The cache holds every file as served.
 #
 # Usage:
 #   scripts/vendor/cached-pages.sh          fetch every tree and stamp
@@ -30,6 +32,9 @@
 #                                           PROVENANCE.md against its row,
 #                                           that no copy is committed, and
 #                                           each cache (when present)
+#   scripts/vendor/cached-pages.sh --self-test
+#                                           check the pin rule on synthetic
+#                                           pages, offline
 #
 # Requires: curl, shasum, awk, perl.
 #
@@ -59,7 +64,7 @@ row_of() {
   esac
 }
 
-# One line per file: `tree path sha256 url`.
+# One line per file: `tree path sha256 url [element]`.
 file_list() {
   cat << 'FILES'
 fido-ctap fido-client-to-authenticator-protocol-v2.2-ps-20250714.html a2b6fa12ca870097aad2e396200ec507825fed67b7e3ed6ea70537ab9a14bb79 https://fidoalliance.org/specs/fido-v2.2-ps-20250714/fido-client-to-authenticator-protocol-v2.2-ps-20250714.html
@@ -79,45 +84,61 @@ congressus-kennisbank discovery/www.histos.nl.json 2b15abaf1c2c991e41d45a78016a8
 processor-terms hetzner/DPA_en.pdf c296623216f708fbd59a3adbcb2064618d9acc6953fa52750ae09a65f1999b13 https://www.hetzner.com/AV/DPA_en.pdf
 processor-terms hetzner/TOM_en.pdf 909c29526f544131bf6c3bb4a9dbba084ab091adfb4783c420fba5b483e50d0b https://www.hetzner.com/AV/TOM_en.pdf
 processor-terms hetzner/subcontractors.pdf c9b57ad50cd2bbb1d9023247b3462c0a43aed0c2d02d50090aa1b38f18a2f81c https://www.hetzner.com/AV/subcontractors.pdf
-processor-terms hetzner/data-protection-at-hetzner.html 0369ce664a52a36e301ffe6ceb214c53f3e68ce630de6cadfba1947c6eaaa297 https://docs.hetzner.com/general/company-and-policy/data-protection-at-hetzner/
-processor-terms hetzner/cloud-servers-faq.html 69aa4026cf312d4734c8e3dabd77f720874df6125a5bd376dda057bf73b354c5 https://docs.hetzner.com/cloud/servers/faq/
-processor-terms sentry/dpa.html 2b973c19bbc2ab74d6c9c162daab1b7c6b2eeba5ffe3232d68a516087fece912 https://sentry.io/legal/dpa/
-processor-terms sentry/subprocessors.html 51887f0acfaf9c346a00df31571792c2db6ff60e42f2788c7ad192fbadef9bfe https://sentry.io/legal/subprocessors/
-processor-terms sentry/data-storage-location.html a1748d91c57a6aca2dc67143ef2be1ee0588c0d10cf4196ada61785982e9deb5 https://docs.sentry.io/organization/data-storage-location/
-processor-terms google/data-processing-addendum.html d6cbcf351b1792d1d5c9a70c4c27a6738d1315fe3dac13cef24be4f0a8c5d0c7 https://cloud.google.com/terms/data-processing-addendum/
-processor-terms google/choose-a-geographic-location-for-your-data.html d83b97fb83dfbf5b229a5a7528ac5e3def38ff37c3003c51f4c16321a9c481ab https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data
-processor-terms google/route-outgoing-smtp-relay-messages-through-google.html 47fb84cde6bfc88a867fa4117610fd61bfb151ad402bd38cc1b594590b3ea125 https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google
+processor-terms hetzner/data-protection-at-hetzner.html b1bf68d5a3bbca0099a8f603ca6adf3ec10be7a5c1f1bde3f7166aee3a5aaa67 https://docs.hetzner.com/general/company-and-policy/data-protection-at-hetzner/ article
+processor-terms hetzner/cloud-servers-faq.html 2d549dd3d60434a45aeb495475b1a2182018e3aa8d5accd403899372296c10be https://docs.hetzner.com/cloud/servers/faq/ article
+processor-terms sentry/dpa.html 1e7f952a1086fef02d2b51921559cefea551a361c56c304a98f0b0f4b82dfc0b https://sentry.io/legal/dpa/ main
+processor-terms sentry/subprocessors.html de527fa511ead0fc5b1dabb1bcace34b14a39fcafa7514ed0bb6e19e36625303 https://sentry.io/legal/subprocessors/ main
+processor-terms sentry/data-storage-location.html 24dc8323f63827c36c7f35e26fdffee920399231b4f39d405d12d50f5ea28ced https://docs.sentry.io/organization/data-storage-location/ main
+processor-terms google/data-processing-addendum.html 6ee5be970ba9879b71b28dcfeed927651b40fc1992f9dd97ceabcae5d8f734a5 https://cloud.google.com/terms/data-processing-addendum/ article
+processor-terms google/choose-a-geographic-location-for-your-data.html 93f5e077cdeee06c3692bda46dd4fce250c802e531d202d02845ee9316ae9563 https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data article
+processor-terms google/route-outgoing-smtp-relay-messages-through-google.html 580c1db6e3f92a1f3ef48044a15597e8a257d40aed3089d1dead0edddc3dc9d9 https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google article
 case-law rechtspraak/ECLI_NL_RBOVE_2017_417.xml c267f6dfc00ad365587ff86ec874cdef1b4ef904405f03eea5e0a64373966bca https://data.rechtspraak.nl/uitspraken/content?id=ECLI:NL:RBOVE:2017:417
 case-law curia/62020CJ0037.nl.xhtml d34a7e593912f2d513101967c1fd1374705329a9314f568b99c2f0dd3b468f34 https://publications.europa.eu/resource/cellar/a0a0b6de-6a48-11ed-b14f-01aa75ed71a1.0020.05/DOC_1
 FILES
 }
 
 # The text of the HTML page $1, the part of it that stays the same between
-# two fetches. A <time> element becomes its datetime attribute, because its
-# text can be relative ("Meer dan 3 weken geleden bijgewerkt") and changes
-# with the day of the fetch.
+# two fetches: the whole page, or with an element name $2 only its first such
+# element, and a page without one fails. A <time> element becomes its
+# datetime attribute, because its text can be relative ("Meer dan 3 weken
+# geleden bijgewerkt") and changes with the day of the fetch.
 text_of() {
-  perl -0777 -pe 's/<(script|style|noscript)\b.*?<\/\1\s*>//gis; s/<!--.*?-->//gs; s/<time\b[^>]*?\bdatetime="([^"]*)"[^>]*>.*?<\/time\s*>/ $1 /gis; s/<[^>]*>/ /gs; s/\s+/ /g' "$1"
+  ELEMENT="${2:-}" perl -0777 -pe '
+    my $element = $ENV{ELEMENT};
+    if ($element ne "") {
+      m/(<\Q$element\E\b.*?<\/\Q$element\E\s*>)/is or die "no <$element> element in $ARGV\n";
+      $_ = $1;
+    }
+    s/<(script|style|noscript)\b.*?<\/\1\s*>//gis; s/<!--.*?-->//gs; s/<time\b[^>]*?\bdatetime="([^"]*)"[^>]*>.*?<\/time\s*>/ $1 /gis; s/<[^>]*>/ /gs; s/\s+/ /g' "$1"
 }
 
-# The pin of file $1: the sha256 of its text for an HTML page, of its bytes
-# otherwise.
+# The pin of file $1: the sha256 of its text for an HTML page, of the text of
+# its element $2 when one is named, of its bytes otherwise.
 pin_of() {
+  local text
   case "$1" in
-    *.html) text_of "$1" | shasum -a 256 | cut -d' ' -f1 ;;
+    *.html)
+      text="$(text_of "$1" "${2:-}")" || exit 1
+      printf '%s' "$text" | shasum -a 256 | cut -d' ' -f1
+      ;;
     *) corpus_sha256 "$1" ;;
   esac
 }
 
-# The digest of the cache tree $1: corpus_tree_digest over the pins, so it
-# holds as long as every file keeps its pin.
+# The element whose text pins file $2 of tree $1, if its line names one.
+element_of() {
+  file_list | awk -v tree="$1" -v path="$2" '$1 == tree && $2 == path { print $5 }'
+}
+
+# The digest of the cache tree $2 held in the folder $1: corpus_tree_digest
+# over the pins, so it holds as long as every file keeps its pin.
 pins_digest() {
-  local tree="$1" path
+  local dir="$1" tree="$2" path
   (
-    cd "$tree" || exit 1
+    cd "$dir" || exit 1
     find . -type f -print0 | LC_ALL=C sort -z |
       while IFS= read -r -d '' path; do
-        printf '%s  %s\n' "$(pin_of "$path")" "$path"
+        printf '%s  %s\n' "$(pin_of "$path" "$(element_of "$tree" "${path#./}")")" "$path"
       done | shasum -a 256 | cut -d' ' -f1
   )
 }
@@ -135,7 +156,7 @@ check() {
     stray="$(find "$dest" -mindepth 1 ! -name PROVENANCE.md | head -n1)"
     [[ -z "$stray" ]] || corpus_fail "$stray is committed, but $tree is cache only: no copy may enter the tree"
     if [[ -d ".vendor-cache/$tree" ]]; then
-      [[ "$(pins_digest ".vendor-cache/$tree")" = "$want" ]] ||
+      [[ "$(pins_digest ".vendor-cache/$tree" "$tree")" = "$want" ]] ||
         corpus_fail ".vendor-cache/$tree no longer hashes to $want; re-run the script"
     else
       say "note: .vendor-cache/$tree is absent (git-ignored); checked the provenance only"
@@ -241,21 +262,22 @@ fetch() {
     mkdir -p "$tmp/$tree"
     : > "$tmp/$tree.md"
   done
-  while read -r tree path want url; do
+  while read -r tree path want url element; do
     mkdir -p "$tmp/$tree/$(dirname "$path")"
     say "$url"
     corpus_download "$url" "$tmp/$tree/$path" || die "download of $url failed"
-    got="$(pin_of "$tmp/$tree/$path")"
+    got="$(pin_of "$tmp/$tree/$path" "$element")" || die "$tree/$path has no <$element> element; the page changed, read it and re-pin"
     [[ "$got" = "$want" ]] ||
       die "$tree/$path pins to $got, the script records $want; the page changed, read it against its citations and re-pin"
     # shellcheck disable=SC2016 # the backticks are Markdown, not a command
-    printf -- '- `%s` pin `%s` (%s bytes as served)\n  <%s>\n' \
-      "$path" "$got" "$(wc -c < "$tmp/$tree/$path" | tr -d '[:space:]')" "$url" >> "$tmp/$tree.md"
+    printf -- '- `%s` pin `%s`%s (%s bytes as served)\n  <%s>\n' \
+      "$path" "$got" "${element:+ of its first \`<$element>\`}" \
+      "$(wc -c < "$tmp/$tree/$path" | tr -d '[:space:]')" "$url" >> "$tmp/$tree.md"
   done <<< "$(file_list)"
 
   for tree in "${trees[@]}"; do
     row="$(row_of "$tree")"
-    digest="$(pins_digest "$tmp/$tree")"
+    digest="$(pins_digest "$tmp/$tree" "$tree")"
     want="$(corpus_pin_sha256 "$(corpus_pin_cell "$row")")"
     [[ "$digest" = "$want" ]] || die "$tree hashes to $digest, the '$row' row pins $want; move the row with the file pins"
     rm -rf ".vendor-cache/${tree:?}"
@@ -284,8 +306,10 @@ PROV
 The pin of an HTML page is the sha256 of its text (scripts, styles,
 comments and tags removed, a <time> reduced to its datetime, whitespace
 collapsed), because the page carries a fresh nonce on every fetch and may
-date itself relative to the day of the fetch; the pin of a PDF or XML file
-is the sha256 of its bytes.
+date itself relative to the day of the fetch. A page listed with an element
+is pinned on the text of its first such element only, so a change to the
+site's navigation or footer keeps the pin. The pin of a PDF or XML file is
+the sha256 of its bytes.
 
 PROV
       cat "$tmp/$tree.md"
@@ -303,7 +327,40 @@ PROV
   done
 }
 
+# Pins three synthetic versions of a page: the navigation changed keeps the
+# pin of its <main>, a changed clause moves it, and a page without the element
+# fails.
+self_test() {
+  local work
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' RETURN
+  fail() {
+    echo "cached-pages: self-test FAILED: $*" >&2
+    exit 1
+  }
+  page() {
+    printf '<html><nav>%s</nav><main><h1>Addendum</h1><p>%s</p><time datetime="2026-01-01">today</time></main><footer>%s</footer></html>\n' "$@"
+  }
+  page 'Products Pricing' 'Sentry processes data in the EU.' 'Last updated 2026-12-10' > "$work/a.html"
+  page 'Products Seer New Pricing' 'Sentry processes data in the EU.' 'Last updated 2026-12-17' > "$work/b.html"
+  page 'Products Pricing' 'Sentry processes data in the US.' 'Last updated 2026-12-10' > "$work/c.html"
+  printf '<html><body><p>Sentry processes data in the EU.</p></body></html>\n' > "$work/d.html"
+  [[ "$(pin_of "$work/a.html" main)" = "$(pin_of "$work/b.html" main)" ]] ||
+    fail "a change to the navigation and footer moved the pin of <main>"
+  [[ "$(pin_of "$work/a.html" main)" != "$(pin_of "$work/c.html" main)" ]] ||
+    fail "a changed clause in <main> kept its pin"
+  [[ "$(pin_of "$work/a.html")" != "$(pin_of "$work/b.html")" ]] ||
+    fail "a page without an element kept its pin when its navigation changed"
+  (pin_of "$work/d.html" main) > /dev/null 2>&1 && fail "a page without <main> was pinned"
+  say "self-test passed"
+}
+
 case "${1:-}" in
+  --self-test)
+    corpus_require shasum awk perl
+    self_test
+    exit 0
+    ;;
   --check)
     corpus_require shasum awk
     check
@@ -311,7 +368,7 @@ case "${1:-}" in
     exit 0
     ;;
   "") ;;
-  *) die "usage: scripts/vendor/cached-pages.sh [--check]" ;;
+  *) die "usage: scripts/vendor/cached-pages.sh [--check | --self-test]" ;;
 esac
 
 corpus_require curl shasum awk perl

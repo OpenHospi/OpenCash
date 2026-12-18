@@ -570,7 +570,7 @@ async fn the_penningmeester_enters_and_removes_the_btw_id_which_is_stored_encryp
         .await
         .assert_inertia()
         .equals("btwId", json!(null))
-        .equals("plichtig", false);
+        .equals("ondernemer", false);
     a.scope(async || BtwStatus::set(&pen, date(2027, 1, 1), BtwPlicht::BtwPlichtig).await)
         .await?;
     as_user(app.put(BTW_ID).form([("btw_id", "NL123456789B01")]), a, &pen)
@@ -586,7 +586,7 @@ async fn the_penningmeester_enters_and_removes_the_btw_id_which_is_stored_encryp
         .await
         .assert_inertia()
         .equals("btwId", "NL123456789B01")
-        .equals("plichtig", true);
+        .equals("ondernemer", true);
     a.scope(async || {
         assert_eq!(audited(AuditAction::BtwIdChanged).await?, 1);
         Ok(())
@@ -602,6 +602,36 @@ async fn the_penningmeester_enters_and_removes_the_btw_id_which_is_stored_encryp
         Ok(())
     })
     .await
+}
+
+// NOTE: a vereniging in the kleineondernemersregeling is an ondernemer (Wet OB 1968 art. 25a
+// lid 1) and has a btw-id; one that was never an ondernemer gets no field (owner, 2026-12-18).
+#[laravel::test]
+async fn the_btw_id_shows_for_a_vereniging_in_the_kor_and_not_for_a_niet_btw_plichtige(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || BtwStatus::set(&pen, date(2027, 1, 1), BtwPlicht::NietBtwPlichtig).await)
+        .await?;
+    as_user(app.get(BTW), a, &pen)
+        .await
+        .assert_inertia()
+        .equals("ondernemer", false);
+
+    a.scope(async || BtwStatus::set(&pen, date(2027, 4, 1), BtwPlicht::Kor).await)
+        .await?;
+    as_user(app.get(BTW), a, &pen)
+        .await
+        .assert_inertia()
+        .equals("ondernemer", true);
+
+    a.scope(async || BtwStatus::set(&pen, date(2027, 7, 1), BtwPlicht::NietBtwPlichtig).await)
+        .await?;
+    as_user(app.get(BTW), a, &pen)
+        .await
+        .assert_inertia()
+        .equals("ondernemer", true);
+    Ok(())
 }
 
 // NOTE: Belastingdienst, "Btw-identificatienummer en omzetbelastingnummer"
