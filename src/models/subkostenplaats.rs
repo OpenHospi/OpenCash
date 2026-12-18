@@ -191,7 +191,7 @@ impl Subkostenplaats {
     pub async fn used(&self) -> laravel::Result<bool> {
         let (vereniging, id) = (self.vereniging_id, self.id);
         db::query!(
-            "SELECT EXISTS (SELECT FROM journal_lines
+            "SELECT EXISTS (SELECT FROM ledger_lines
                  WHERE vereniging_id = {vereniging} AND subkostenplaats_id = {id})"
         )
         .scalar::<bool>()
@@ -235,16 +235,15 @@ impl Subkostenplaats {
                     coalesce(-sum(l.amount) FILTER (WHERE r.debit_credit = 'C'), 0)::bigint AS baten,
                     coalesce(sum(l.amount) FILTER (WHERE r.debit_credit IS DISTINCT FROM 'C'), 0)::bigint AS lasten,
                     (-sum(l.amount))::bigint AS saldo
-               FROM journal_lines l
-               JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+               FROM ledger_lines l
                JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-               LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+               LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
                                             AND s.account_id = l.account_id
                CROSS JOIN LATERAL (SELECT coalesce(s.rgs_version, a.rgs_version) AS rgs_version,
                                           coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
                JOIN rgs_codes r ON r.version = k.rgs_version AND r.code = k.rgs_code
               WHERE l.vereniging_id = {vereniging} AND l.kostenplaats_id = {kostenplaats}
-                AND e.boekjaar_id = {boekjaar} AND k.rgs_code LIKE 'W%'
+                AND l.boekjaar_id = {boekjaar} AND k.rgs_code LIKE 'W%'
               GROUP BY l.subkostenplaats_id"
         )
         .select_as::<Figures>()

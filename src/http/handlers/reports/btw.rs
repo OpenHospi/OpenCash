@@ -91,16 +91,13 @@ pub async fn show(
                 .await?
                 .into_iter()
                 .map(|line| {
-                    let number = boekjaren
+                    let boekjaar = boekjaren
                         .all
                         .iter()
-                        .find(|boekjaar| boekjaar.starts_on <= line.booked_on && line.booked_on <= boekjaar.ends_on)
-                        .map_or_else(
-                            || line.number.to_string(),
-                            |boekjaar| boekjaar.entry_number(line.number),
-                        );
+                        .find(|boekjaar| boekjaar.starts_on <= line.booked_on && line.booked_on <= boekjaar.ends_on);
+                    let number = line.source.label(boekjaar);
                     json!({
-                        "id": line.journal_entry_id,
+                        "id": line.source.entry(),
                         "date": line.booked_on,
                         "number": number,
                         "account": format!(

@@ -16,9 +16,9 @@ use super::account_name;
 use super::export::{Cell, Format, Table};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
-use crate::models::report::{self, Lines};
+use crate::models::report::{self, Descriptions, Lines};
 use crate::models::{
-    Begroting, BegrotingId, Boekjaar, BoekjaarId, BudgetWarning, BudgetWarnings, JournalEntry, JournalEntryId,
+    Begroting, BegrotingId, Boekjaar, BoekjaarId, BudgetWarning, BudgetWarnings,
     Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
 };
 use crate::models::{Boekjaren, Kostenplaatsgroep};
@@ -447,24 +447,16 @@ pub async fn show(
         subs.iter().map(Some).chain([None]).map(row).collect()
     });
     let rows = report::kostenplaats_lines(boekjaar, id, lines).await?;
-    let entry_ids: Vec<JournalEntryId> = rows.iter().map(|line| line.journal_entry_id).collect();
-    let entries = JournalEntry::query()
-        .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.is_in(&entry_ids))
-        .get()
-        .await?;
-    let mut descriptions = HashMap::with_capacity(entries.len());
-    for entry in &entries {
-        descriptions.insert(entry.id, entry.decrypt_description().await?);
-    }
+    let descriptions = Descriptions::of(vereniging, rows.iter().map(|line| &line.source)).await?;
     let locale = Locale::of(&request);
     let lines = rows
         .iter()
         .map(|line| {
             Ok(json!({
-                "id": line.journal_entry_id,
-                "number": boekjaar.entry_number(line.number),
+                "id": line.source.entry(),
+                "number": line.source.label(Some(boekjaar)),
                 "date": line.booked_on,
-                "description": descriptions.get(&line.journal_entry_id).or_abort(500)?,
+                "description": descriptions.get(&line.source)?,
                 "account": format!("{} {}", line.account_number, account_name(locale, &line.account_name, &line.account_name_en)),
                 "subkostenplaats": line.subkostenplaats_id.and_then(labelled),
                 "cents": line.cents,

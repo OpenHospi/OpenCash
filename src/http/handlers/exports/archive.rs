@@ -25,7 +25,7 @@ use super::super::reports::export::{decimal, neutralised};
 use super::super::reports::{balans, btw, grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
-use crate::models::report;
+use crate::models::{report, xaf_switch};
 use crate::models::{
     BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, Vereniging, VerenigingId, today,
 };
@@ -416,8 +416,9 @@ struct LineRow {
     rgs_mutatie: Option<String>,
 }
 
-/// Writes every line of every entry of the boekjaar, the opening entry marked, with the docRefs of
-/// the entry's documents. Returns the entries but the opening entry for the audit file.
+/// Writes every history line and every line of every entry of the boekjaar, the opening entry
+/// marked, with the docRefs of the entry's documents. Returns the transactions but the opening
+/// entry for the audit file.
 async fn lines(
     archive: &mut Archive,
     boekjaar: &Boekjaar,
@@ -441,9 +442,55 @@ async fn lines(
     )
     .select_as::<LineRow>()
     .await?;
+    let history = xaf_switch::history(boekjaar).await?;
     let mut texts: Option<(i64, String, String)> = None;
-    let mut table = Vec::with_capacity(rows.len());
+    let mut table = Vec::with_capacity(history.len() + rows.len());
     let mut transactions: Vec<Transaction> = Vec::new();
+    // NOTE: docs/ARCHITECTURE.md 4.12 (#599): the lines of the switch before OpenCash count in the
+    // boekjaar, so they come first, each transaction marked as the XAF's.
+    for line in history {
+        let number = format!("XAF {}", line.transaction);
+        let kostenplaats = line.kostenplaats.map(|number| format!("{number:03}"));
+        let subkostenplaats = line
+            .kostenplaats
+            .zip(line.subkostenplaats)
+            .map(|(kostenplaats, number)| format!("{kostenplaats:03}.{number:02}"));
+        if transactions.last().is_none_or(|last| last.nr != number) {
+            transactions.push(Transaction {
+                doc_ref: number.clone(),
+                nr: number.clone(),
+                description: line.description.clone(),
+                booked_on: line.booked_on,
+                user: line.uploaded_by.to_string(),
+                lines: Vec::new(),
+            });
+        }
+        transactions.last_mut().or_abort(500)?.lines.push(TransactionLine {
+            account: line.account.clone(),
+            cents: Cents::new(line.amount)?,
+            cost: kostenplaats.clone(),
+            project: subkostenplaats.clone(),
+        });
+        table.push(vec![
+            number,
+            line.booked_on.to_string(),
+            line.description,
+            line.account,
+            kostenplaats.unwrap_or_default(),
+            subkostenplaats.unwrap_or_default(),
+            decimal(line.amount.max(0)),
+            decimal((-line.amount).max(0)),
+            line.btw_code.unwrap_or_default(),
+            String::new(),
+            false.to_string(),
+            String::new(),
+            String::new(),
+            String::new(),
+            line.uploaded_by.to_string(),
+            String::new(),
+            String::new(),
+        ]);
+    }
     for row in rows {
         // The rows come entry by entry, so each entry's texts open once.
         if texts.as_ref().is_none_or(|(entry, _, _)| *entry != row.entry_id) {
@@ -600,11 +647,10 @@ async fn totals(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<(
         "SELECT a.number AS account, k.number AS kostenplaats,
                 coalesce(sum(l.amount) FILTER (WHERE l.amount > 0), 0)::bigint AS debit,
                 coalesce(-sum(l.amount) FILTER (WHERE l.amount < 0), 0)::bigint AS credit
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
            LEFT JOIN kostenplaatsen k ON k.vereniging_id = l.vereniging_id AND k.id = l.kostenplaats_id
-          WHERE l.vereniging_id = {vereniging} AND e.boekjaar_id = {id}
+          WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id}
           GROUP BY a.number, k.number
           ORDER BY a.number, k.number NULLS FIRST"
     )

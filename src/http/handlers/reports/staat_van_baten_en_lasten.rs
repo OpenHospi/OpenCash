@@ -16,7 +16,7 @@ use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::Boekjaren;
 use crate::models::report::{self, AccountSaldo, Resultaat};
-use crate::models::xaf_import::{self, PriorYear};
+use crate::models::xaf_switch::{self, PriorYear};
 use crate::models::{AccountKind, LedgerPolicy, User};
 
 /// Shows the baten (credit positive) and the lasten (debit positive) of the boekjaar per account,
@@ -40,7 +40,7 @@ pub async fn show(
     let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?;
     let bestemming = report::resultaatbestemming(boekjaren.shown()).await?;
-    let mut imported = xaf_import::prior_year(boekjaren.shown()).await?;
+    let mut imported = xaf_switch::prior_year(boekjaren.shown()).await?;
     let (prior, previous, previous_result) = prior(&boekjaren, imported.as_mut()).await?;
     let locale = Locale::of(&request);
     let side = |kind| groups(&saldi, previous.as_deref(), &report::CATEGORIES, locale, &[kind]);
@@ -116,7 +116,7 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
     let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?;
     let bestemming = report::resultaatbestemming(boekjaren.shown()).await?;
-    let mut imported = xaf_import::prior_year(boekjaren.shown()).await?;
+    let mut imported = xaf_switch::prior_year(boekjaren.shown()).await?;
     let (_, previous, previous_result) = prior(boekjaren, imported.as_mut()).await?;
     let side = |kind| groups(&saldi, previous.as_deref(), &report::CATEGORIES, locale, &[kind]);
     let (baten, lasten) = (side(AccountKind::Baten), side(AccountKind::Lasten));
