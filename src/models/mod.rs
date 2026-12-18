@@ -94,7 +94,8 @@ pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, New
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use leaving::{
-    DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
+    DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, LeavingMail, LeavingNotice,
+    READ_ONLY_DAYS, TENANT_TABLES,
 };
 pub use mollie_connection::{
     MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,

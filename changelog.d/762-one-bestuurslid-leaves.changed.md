@@ -1,0 +1,1 @@
+One bestuurslid sets the date the vereniging leaves OpenCash, and the bestuur and the role address get an e-mail about it; any bestuurslid can withdraw it until that day. Others only hear of a passkey change when it concerns a penningmeester's passkeys.

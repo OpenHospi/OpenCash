@@ -66,7 +66,6 @@ pub mod kostenplaats_accounts;
 pub mod kostenplaatsen;
 pub mod kostenplaatsgroepen;
 pub mod language;
-pub mod leave_confirmations;
 pub mod leaving;
 pub mod mollie_authorizations;
 pub mod mollie_connections;

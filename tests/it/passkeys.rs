@@ -15,6 +15,7 @@ use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
+use webauthn_rs::prelude::Webauthn;
 
 use crate::database::with_own_database;
 use crate::log::capture;
@@ -277,7 +278,7 @@ async fn bestuur_and_a_former_penningmeester(vereniging: VerenigingId) -> larave
         .await
 }
 
-// NOTE: ASVS 5.0 6.3.7, and the decision on #288: a change to the penningmeester's passkeys also
+// NOTE: ASVS 5.0 6.3.7, and decision 12 on #759: a change to the penningmeester's passkeys also
 // reaches every current bestuurslid; a role that ended reaches nobody.
 #[laravel::test]
 async fn the_notice_goes_to_current_role_holders_only_one_mail_each_in_their_language(
@@ -327,6 +328,49 @@ async fn the_notice_goes_to_current_role_holders_only_one_mail_each_in_their_lan
             .sent::<PasskeyChangedMail>()
             .iter()
             .any(|sent| sent.has_to("x@example.test"))
+    );
+
+    Ok(())
+}
+
+// NOTE: decision 12 on #759 (2026-12-18): a change to the passkeys of anyone but a penningmeester
+// mails only that person.
+#[laravel::test]
+async fn a_bestuurslids_passkey_change_mails_only_that_bestuurslid(app: Application) -> laravel::Result<()> {
+    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    enrolled(&app, &link).await;
+    let (b1, _, _) = bestuur_and_a_former_penningmeester(vereniging).await?;
+    let webauthn = laravel::resolve::<Webauthn>().await?;
+    let mut key = Authenticator::new();
+    vereniging
+        .scope(async || {
+            let (options, state) = Passkey::start_enrolment(&webauthn, &b1).await?;
+            let answer = key.create(&serde_json::to_value(&options)?, UP | UV);
+            let credential = Passkey::verify(&webauthn, &serde_json::from_value(answer)?, &state)?;
+            Passkey::enrol(&b1, &credential, "Telefoon").await.map(drop)
+        })
+        .await?;
+    key.counter = 2;
+    let session = signed_in(&app, "/sign-in/passkey", &key, UP | UV).await;
+    let (_, confirm, add) = page(&app, &session).await;
+    key.counter = 3;
+    let queue = queue::fake();
+    let body = json!({ "confirmation": key.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
+    app.post("/account/passkeys")
+        .with_cookies_from(&session)
+        .json(body)
+        .await
+        .assert_redirect_to("/account/passkeys");
+
+    let recipients: Vec<UserId> = queue
+        .pushed::<PasskeyNotice>()
+        .iter()
+        .map(|notice| notice.job().recipient)
+        .collect();
+    assert_eq!(
+        recipients,
+        vec![b1.id],
+        "neither the penningmeester nor the bestuur hears of it"
     );
 
     Ok(())

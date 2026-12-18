@@ -1198,9 +1198,6 @@ const en: Messages = {
         leavesOn: (date: string) => `Last day: ${date}`,
         readOnlyUntil: (date: string) => `Read only until ${date}`,
         moveButton: 'Move the end date',
-        proposalBy: (name: string, date: string) => `${name} proposes ${date} as the last day.`,
-        proposalMine: (date: string) => `You proposed ${date} as the last day. A second board member confirms it.`,
-        confirmButton: 'Confirm',
         withdrawButton: 'Withdraw',
     },
     mail: {

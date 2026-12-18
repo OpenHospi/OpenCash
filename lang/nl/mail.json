@@ -96,6 +96,12 @@
         "unexpected": "Was jij dit niet? Verwijder dan meteen de passkeys die je niet kent onder Mijn account, en neem contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat iemand op jouw account bij :vereniging aanmeldde."
     },
+    "leaving_set": {
+        "subject": "Einddatum gezet: :vereniging verlaat OpenCash",
+        "title": "Einddatum gezet",
+        "body": ":vereniging verlaat OpenCash na :date. Daarna blijft alles 30 dagen te lezen en te exporteren; daarna verwijdert OpenCash de administratie. Elk bestuurslid kan de einddatum tot die dag intrekken onder Instellingen > Export en opzeggen.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat de vereniging zich met dit adres aanmeldde."
+    },
     "deletion_confirmed": {
         "subject": "De administratie van :vereniging is verwijderd",
         "title": "Verwijderd uit OpenCash",
