@@ -388,6 +388,7 @@ impl Declaratie {
                 btw,
                 btw_cents: btw.and(form.btw_cents),
                 rubriek: None,
+                rgs_mutatie: None,
             }],
             concept: None,
             reason: form.reason,
