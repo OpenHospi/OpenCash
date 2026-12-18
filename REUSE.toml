@@ -40,6 +40,7 @@ path = [
   "database/rgs/mapping-3.8-3.9.csv",
   "src/rules/btw_rubrieken.rs",
   "src/rules/btw_tarieven.rs",
+  "src/rules/vrijwilligersregeling.rs",
   "resources/js/lib/btw-rubrieken.ts",
   "resources/js/lib/bank-transaction-codes.ts",
   "lang/*/*.json",

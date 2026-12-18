@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { authenticator, invite, screenshot } from './session';
@@ -60,4 +60,56 @@ test('a sign-in through the issuer that was not started here lands on the sign-i
     await expect(page.getByText('Inloggen via je vereniging is niet gelukt.')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'inloggen-uitgever-geweigerd');
+});
+
+/**
+ * Serves the passkeys page as a user without a passkey who signs in through the issuer sees it. The
+ * journeys have no issuer to sign in at, so the browser rewrites the props of a passkey user's page.
+ */
+async function asIssuerUser(page: Page, reauthenticated: boolean) {
+    await page.route('**/account/passkeys', async (route) => {
+        if (route.request().resourceType() !== 'document') {
+            return route.continue();
+        }
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+            /(<script data-page="app" type="application\/json">)(.*?)(<\/script>)/s,
+            (_, open: string, json: string, close: string) => {
+                const data = JSON.parse(json) as { props: Record<string, unknown> };
+                data.props = { ...data.props, passkeys: [], confirm: null, issuer: { reauthenticated } };
+                return `${open}${JSON.stringify(data).replaceAll('</', '<\\/')}${close}`;
+            },
+        );
+        await route.fulfill({ response, body });
+    });
+}
+
+test('a user without a passkey who signs in through the issuer signs in there again first', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    const { link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+
+    await asIssuerUser(page, false);
+    await page.goto('/account/passkeys');
+    await page.getByRole('button', { name: 'Passkey toevoegen' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Log eerst opnieuw in via je vereniging.');
+    await expect(dialog.getByRole('textbox')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'passkey-eerst-uitgever');
+
+    // Back from the issuer, the dialog asks the name of the first passkey at once.
+    await page.unrouteAll();
+    await asIssuerUser(page, true);
+    await page.goto('/account/passkeys');
+    await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Naam' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'passkey-na-uitgever');
 });

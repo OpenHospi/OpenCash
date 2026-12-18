@@ -119,26 +119,43 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
     ))
 }
 
-/// Shows the register of payments to people and the year overview per person against the limits
-/// of the vrijwilligersregeling (Wet LB 1964 art. 2 lid 6 en 7; docs/ARCHITECTURE.md 6.1).
+/// Shows the register of payments to people of 2026 with its year overview per person against the
+/// limits of the vrijwilligersregeling (Wet LB 1964 art. 2 lid 6; docs/ARCHITECTURE.md 6.1).
 pub async fn personen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let payment = |id: i64,
+                   recipient: &str,
+                   ontvanger: i64,
+                   date: &str,
+                   cents: i64,
+                   months: (&str, &str),
+                   kind: &str,
+                   counted: bool| json!({ "id": id, "recipient": recipient, "ontvanger": ontvanger, "date": date, "cents": cents, "firstMonth": months.0, "lastMonth": months.1, "kind": kind, "minutes": null, "counted": counted });
     Ok(inertia::render(
-        "Fixtures/Personen",
+        "BetalingenAanPersonen/Index",
         props! {
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
             year => 2026,
-            limits => json!({ "month": 22000, "year": 220000 }),
-            payments => json!([
-                { "recipient": "Noor Jansen", "date": "2026-10-01", "cents": 22000, "months": "sep 2026", "kind": "vrijwilligersvergoeding", "counted": true },
-                { "recipient": "Lars de Boer", "date": "2026-09-30", "cents": 4500, "months": "sep 2026", "kind": "kostenvergoeding", "counted": false },
-                { "recipient": "Robin de Voorzitter", "date": "2026-09-30", "cents": 30000, "months": "jul tot sep 2026", "kind": "vacatiegeld", "counted": true },
-            ]),
+            years => json!([2026, 2025]),
+            limits => json!({
+                "grenzen": { "month": 22000, "year": 220000, "source": "Wet LB 1964 art. 2 lid 6" },
+                "uurnorm": { "adult": 575, "young": 340, "source": "Belastingdienst, vrijwilligersregeling" },
+            }),
+            regeling => json!({ "grond": "geen_vpb", "inhoudingsplichtig": false }),
+            "notEligible" => false,
             people => json!([
-                { "name": "Noor Jansen", "adult": true, "total": 182000, "percent": 83, "status": "near" },
-                { "name": "Robin de Voorzitter", "adult": true, "total": 90000, "percent": 41, "status": "within" },
-                { "name": "Eva Visser", "adult": false, "total": 24000, "percent": 11, "status": "overMonth" },
+                { "id": 1, "name": "Noor Jansen", "adult": true, "total": 182000, "percent": 83, "status": "near" },
+                { "id": 2, "name": "Robin de Voorzitter", "adult": true, "total": 90000, "percent": 41, "status": "within" },
+                { "id": 3, "name": "Eva Visser", "adult": false, "total": 24000, "percent": 11, "status": "overMonth" },
             ]),
+            payments => json!([
+                payment(1, "Noor Jansen", 1, "2026-10-01", 22000, ("2026-09-01", "2026-09-01"), "vrijwilligersvergoeding", true),
+                payment(2, "Lars de Boer", 4, "2026-09-30", 4500, ("2026-09-01", "2026-09-01"), "kostenvergoeding", false),
+                payment(3, "Robin de Voorzitter", 2, "2026-09-30", 30000, ("2026-07-01", "2026-09-01"), "vacatiegeld", true),
+            ]),
+            ubd => Value::Null,
+            members => json!([]),
+            ontvangers => json!([]),
         },
     ))
 }

@@ -5,24 +5,43 @@ use laravel::auth::Auth;
 use laravel::http::RequestId;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::prelude::*;
+use laravel::time::{SignedDuration, Timestamp};
 use laravel::url;
 use serde::{Deserialize, Serialize};
 
-use crate::http::handlers::{home, sign_in};
+use crate::http::handlers::{account_passkeys, home, sign_in};
 use crate::http::middleware::SignedIn;
 use crate::models::{
     AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, IssuerGrant, KnownDevice, Notice, Passkey, User,
-    VerenigingId,
+    UserId, VerenigingId,
 };
-use crate::oidc::{self, Binding, Client, Expected, OidcError};
+use crate::oidc::{self, Binding, Client, Expected, IdToken, OidcError, Tokens};
 
 const PENDING: &str = "issuer_sign_in";
 
-/// A sign-in that waits for the issuer's answer: the vereniging and what the request bound.
+const REAUTHENTICATED: &str = "issuer_reauthenticated";
+
+/// A sign-in that waits for the issuer's answer: the vereniging, what the request bound and, for a
+/// re-authentication, who asked it.
 #[derive(Serialize, Deserialize)]
 struct Pending {
     vereniging: VerenigingId,
     binding: Binding,
+    reauthentication: Option<Asked>,
+}
+
+/// A re-authentication a signed-in user asked, and when its request left.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Asked {
+    user: UserId,
+    at: i64,
+}
+
+/// A re-authentication the issuer proved, kept in the session until a change uses it.
+#[derive(Serialize, Deserialize)]
+struct Reauthenticated {
+    user: UserId,
+    at: Timestamp,
 }
 
 /// Sends the browser to the vereniging's issuer, or returns `None` when it has none.
@@ -38,16 +57,76 @@ pub(crate) async fn leave(
     let Some(issuer) = vereniging.scope(async || Issuer::of(vereniging).await).await? else {
         return Ok(None);
     };
+
+    send(&issuer, None, session, inertia).map(Some)
+}
+
+/// Sends the signed-in user to their issuer to sign in again (ASVS 5.0 7.5.1), or returns `None`
+/// when the vereniging has no issuer or the user does not sign in through it.
+///
+/// # Errors
+///
+/// Returns the database's error, and an [`OidcError`] when the stored endpoint no longer parses.
+pub(crate) async fn reauthenticate(
+    user: &User,
+    session: &Session,
+    inertia: &Inertia,
+) -> laravel::Result<Option<HttpResponse>> {
+    let Some(issuer) = Issuer::of(user.vereniging_id).await? else {
+        return Ok(None);
+    };
+    if user.issuer_subject_index.is_none() {
+        return Ok(None);
+    }
+    let asked = Asked {
+        user: user.id,
+        at: laravel::now().timestamp().as_second(),
+    };
+
+    send(&issuer, Some(asked), session, inertia).map(Some)
+}
+
+/// Tells whether the session holds a re-authentication of `user` through the issuer from the last
+/// `within`, and uses it up.
+pub(crate) fn reauthenticated(session: &Session, user: UserId, within: SignedDuration) -> bool {
+    Reauthenticated::holds(session.pull(REAUTHENTICATED), user, within)
+}
+
+/// Tells whether the session holds a re-authentication of `user` that a change may still use.
+pub(crate) fn holds_reauthentication(session: &Session, user: UserId, within: SignedDuration) -> bool {
+    Reauthenticated::holds(session.get(REAUTHENTICATED), user, within)
+}
+
+impl Reauthenticated {
+    fn holds(proof: Option<Self>, user: UserId, within: SignedDuration) -> bool {
+        proof.is_some_and(|proof| proof.user == user && laravel::now().timestamp().duration_since(proof.at) < within)
+    }
+}
+
+fn send(issuer: &Issuer, asked: Option<Asked>, session: &Session, inertia: &Inertia) -> laravel::Result<HttpResponse> {
     let binding = Binding::new();
     let redirect_uri = url::route(show, ())?;
     let client = Client {
         id: &issuer.client_id,
         redirect_uri: &redirect_uri,
     };
-    let location = oidc::authorization_url(&issuer.authorization_endpoint, &client, issuer.scopes(), &binding)?;
-    session.put(PENDING, Pending { vereniging, binding });
+    let location = oidc::authorization_url(
+        &issuer.authorization_endpoint,
+        &client,
+        issuer.scopes(),
+        &binding,
+        asked.is_some(),
+    )?;
+    session.put(
+        PENDING,
+        Pending {
+            vereniging: issuer.vereniging_id,
+            binding,
+            reauthentication: asked,
+        },
+    );
 
-    Ok(Some(inertia.location(location)))
+    Ok(inertia.location(location))
 }
 
 /// The issuer's authorization response (RFC 6749 section 4.1.2, RFC 9207 section 2).
@@ -60,7 +139,7 @@ pub struct Callback {
 }
 
 /// Receives the browser back from the issuer and signs its user in, or sends it to the sign-in page
-/// with the reason.
+/// with the reason. A re-authentication goes back to the passkeys of the signed-in user.
 ///
 /// The pending sign-in is pulled first, so each answer works once.
 pub async fn show(
@@ -72,6 +151,13 @@ pub async fn show(
     request: Request,
 ) -> laravel::Result<Redirect> {
     let pending = session.pull::<Pending>(PENDING);
+    if let Some(pending) = pending.as_ref().filter(|pending| pending.reauthentication.is_some()) {
+        return confirm(&callback, pending, &auth, &session, &inertia, &request_id).await;
+    }
+    // A signed-in browser goes home, as from every page only a guest needs.
+    if auth.check().await? {
+        return Ok(redirect!(home::show));
+    }
     let vereniging = pending.as_ref().map(|pending| pending.vereniging);
     let result = match pending {
         Some(pending) => {
@@ -118,10 +204,68 @@ pub async fn show(
     }
 }
 
-/// Checks the answer, exchanges the code, verifies the ID token, reads the userinfo and finds or
-/// makes the account; returns the user, whether the sign-in reaches no role, and whether an
-/// unknown browser is told of (not for the sign-in that made the account).
-async fn complete(callback: &Callback, pending: &Pending, source: &str) -> laravel::Result<(User, bool, Notice)> {
+/// Checks a re-authentication of the signed-in user who asked it, and keeps the proof in the
+/// session; a refusal goes back to the passkeys page with its reason.
+async fn confirm(
+    callback: &Callback,
+    pending: &Pending,
+    auth: &Auth<User>,
+    session: &Session,
+    inertia: &Inertia,
+    request_id: &RequestId,
+) -> laravel::Result<Redirect> {
+    let user = auth
+        .user()
+        .await?
+        .filter(|user| pending.reauthentication.is_some_and(|asked| asked.user == user.id));
+    let result = match &user {
+        Some(user) => {
+            pending
+                .vereniging
+                .scope(async || {
+                    let (issuer, _, token) = answer(callback, pending).await?;
+                    if issuer.signs_in_as(&token, user).await? {
+                        Ok(())
+                    } else {
+                        Err(OidcError::Invalid("sub").into())
+                    }
+                })
+                .await
+        }
+        None => Err(OidcError::Invalid("user").into()),
+    };
+
+    match result {
+        Ok(()) => {
+            if let Some(user) = user {
+                session.put(
+                    REAUTHENTICATED,
+                    Reauthenticated {
+                        user: user.id,
+                        at: laravel::now().timestamp(),
+                    },
+                );
+            }
+        }
+        Err(error) if error.is::<OidcError>() => {
+            // NOTE: ASVS 5.0 16.3.1: a refused re-authentication is logged with ids and the failed check.
+            tracing::info!(
+                request = %request_id,
+                vereniging = %pending.vereniging,
+                reason = %error,
+                "an issuer re-authentication was refused"
+            );
+            inertia.flash("issuer", "refused");
+        }
+        Err(error) => return Err(error),
+    }
+
+    Ok(redirect!(account_passkeys::index))
+}
+
+/// Checks the issuer's answer, exchanges the code and verifies the ID token; a re-authentication
+/// must prove a sign-in since its request.
+async fn answer(callback: &Callback, pending: &Pending) -> laravel::Result<(Issuer, Tokens, IdToken)> {
     let binding = &pending.binding;
     let state = callback.state.as_deref().unwrap_or_default();
     if !oidc::same(state.as_bytes(), binding.state.as_bytes()) {
@@ -158,8 +302,18 @@ async fn complete(callback: &Callback, pending: &Pending, source: &str) -> larav
         nonce: &binding.nonce,
         algorithms: &issuer.algorithms,
         now: laravel::now().timestamp().as_second(),
+        reauthenticated_after: pending.reauthentication.map(|asked| asked.at),
     };
     let token = oidc::verify(&issuer.jwks_uri, &tokens.id_token, &expected).await?;
+
+    Ok((issuer, tokens, token))
+}
+
+/// Checks the answer, exchanges the code, verifies the ID token, reads the userinfo and finds or
+/// makes the account; returns the user, whether the sign-in reaches no role, and whether an
+/// unknown browser is told of (not for the sign-in that made the account).
+async fn complete(callback: &Callback, pending: &Pending, source: &str) -> laravel::Result<(User, bool, Notice)> {
+    let (issuer, tokens, token) = answer(callback, pending).await?;
     let info = oidc::userinfo(&issuer.userinfo_endpoint, &tokens.access_token, &token.subject).await?;
     let (user, notice) = issuer.account(&token, &info).await?;
     if let Some(refresh_token) = &tokens.refresh_token {
