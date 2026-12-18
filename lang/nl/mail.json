@@ -22,6 +22,7 @@
         "title": "Je code voor OpenCash",
         "body": "Vul deze code in om je e-mailadres te bevestigen.",
         "valid": ":minutes minuten geldig.",
+        "sent": "Aangevraagd op :time.",
         "ignore": "Niet aangevraagd? Negeer deze e-mail.",
         "why": "Je krijgt deze e-mail omdat iemand met dit adres een vereniging aanmeldt bij OpenCash."
     },

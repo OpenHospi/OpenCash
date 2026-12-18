@@ -13,7 +13,7 @@ use webauthn_rs::prelude::{
 
 use super::{Passkey, PasskeyError, credential_hash, device_bound, lock, owner, record, registration};
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, User, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, Person, User, UserId, VerenigingId};
 
 /// How many recovery codes a user gets with the first passkey.
 // NOTE: proposal on #57 (10 codes, 120 bits each); ASVS 5.0 6.5.2 lets a secret of 112 bits or
@@ -34,30 +34,52 @@ impl Passkey {
     ) -> laravel::Result<(CreationChallengeResponse, PasskeyRegistration)> {
         Self::refuse_a_second(user).await?;
 
-        registration(webauthn, user, None).await
+        registration(webauthn, user.vereniging_id, user.id, &user.person().await?, None)
     }
 
-    /// Stores a user's first passkey and returns the recovery codes, which are shown only once.
+    /// Starts the enrolment of the first passkey of an applicant whose vereniging and account the
+    /// enrolment itself founds, under the ids taken for them.
     ///
     /// # Errors
     ///
-    /// Returns [`PasskeyError::Refused`] when the authenticator's answer does not verify against the
-    /// challenge, the origin and user verification, [`PasskeyError::Used`] when the user already
-    /// holds a passkey, and a unique violation when the credential belongs to another account.
-    pub async fn enrol(
+    /// Returns [`PasskeyError::Refused`] when the options cannot be made.
+    pub fn start_signup(
         webauthn: &Webauthn,
-        user: &User,
+        vereniging: VerenigingId,
+        user: UserId,
+        applicant: &Person,
+    ) -> laravel::Result<(CreationChallengeResponse, PasskeyRegistration)> {
+        registration(webauthn, vereniging, user, applicant, None)
+    }
+
+    /// Verifies the authenticator's answer to an enrolment against its challenge, the origin and
+    /// user verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the answer does not verify.
+    pub fn verify(
+        webauthn: &Webauthn,
         answer: &RegisterPublicKeyCredential,
         state: &PasskeyRegistration,
-        name: &str,
-    ) -> laravel::Result<Vec<String>> {
-        let credential = webauthn
+    ) -> laravel::Result<Credential> {
+        Ok(webauthn
             .finish_passkey_registration(answer, state)
-            .map_err(|_| PasskeyError::Refused)?;
+            .map_err(|_| PasskeyError::Refused)?)
+    }
+
+    /// Stores a user's first passkey, which [`Passkey::verify`] verified, and returns the recovery
+    /// codes, which are shown only once.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Used`] when the user already holds a passkey, and a unique violation
+    /// when the credential belongs to another account.
+    pub async fn enrol(user: &User, credential: &Credential, name: &str) -> laravel::Result<Vec<String>> {
         // The lock makes a second enrolment through the same link wait, and then refuses it.
         lock(user).await?;
         Self::refuse_a_second(user).await?;
-        Self::store(user, &credential, name).await?;
+        Self::store(user, credential, name).await?;
 
         let random = SystemRandom::new();
         let mut codes = Vec::with_capacity(RECOVERY_CODES);
