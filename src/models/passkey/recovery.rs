@@ -253,7 +253,8 @@ fn hash_bytes(bytes: &[u8]) -> Vec<u8> {
 /// Draws a code of 6 random digits, every one equally likely.
 // NOTE: ASVS 5.0 6.5.3 and 6.5.4: from a CSPRNG, with about 20 bits of entropy. Values at or above
 // the largest multiple of 10^6 below 2^32 are drawn again, so no code is likelier.
-fn six_digits() -> laravel::Result<String> {
+/// Returns a code of six digits from the system's random source, without modulo bias.
+pub(crate) fn six_digits() -> laravel::Result<String> {
     const BOUND: u32 = u32::MAX - u32::MAX % 1_000_000;
     let random = SystemRandom::new();
     loop {
