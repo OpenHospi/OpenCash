@@ -1696,6 +1696,8 @@ const nl = {
         backupWhy:
             'Een passkey met back-up staat ook in je wachtwoordbeheer, een met back-up mogelijk kan daar komen. Een sleutel zonder staat alleen op het apparaat zelf.',
         hardwareKeyDue: 'Je vereniging vraagt een hardwaresleutel. Voeg er een toe voordat je verdergaat.',
+        roleNeedsPasskey: 'Voor de pagina’s van je rol heb je een passkey nodig. Voeg er een toe.',
+        backToDeclaraties: 'Terug naar je declaraties',
         codesLeft: (left: number, total: number) => `${left} van ${total} codes over`,
         newCodes: 'Nieuwe codes maken',
         newCodesTitle: 'Nieuwe herstelcodes maken?',

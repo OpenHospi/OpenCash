@@ -195,3 +195,25 @@ test('the penningmeester switches the IBAN prefill and a member finds the IBAN i
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'declaratie-iban-uit-congressus');
 });
+
+test('a one-factor role holder without a passkey is told to add one and can go back', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const { link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+
+    // The journeys have no issuer to sign in at, so the page is served as a role page sends it.
+    await withProps(page, '/account/passkeys', { roleNeedsPasskey: true });
+    await page.goto('/account/passkeys');
+    await expect(
+        page.getByText('Voor de pagina’s van je rol heb je een passkey nodig. Voeg er een toe.'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'passkey-voor-rol');
+    await page.getByRole('link', { name: 'Terug naar je declaraties' }).click();
+    await expect(page).toHaveURL(/\/declaraties$/);
+});

@@ -1710,6 +1710,8 @@ const en: Messages = {
         backupWhy:
             'A backed-up passkey is also in your password manager; one that can be backed up may end up there. A key that cannot lives only on the device itself.',
         hardwareKeyDue: 'Your association requires a hardware security key. Add one before you continue.',
+        roleNeedsPasskey: 'The pages of your role need a passkey. Add one.',
+        backToDeclaraties: 'Back to your declaraties',
         codesLeft: (left: number, total: number) => `${left} of ${total} codes left`,
         newCodes: 'Create new codes',
         newCodesTitle: 'Create new recovery codes?',

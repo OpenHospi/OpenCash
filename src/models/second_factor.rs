@@ -28,14 +28,36 @@ impl SecondFactor {
     // NOTE: ASVS 5.0 6.8.4 and ARCHITECTURE 4.4: the issuer's `amr` proved one factor, so a role that
     // reads the whole ledger asks OpenCash's own passkey.
     pub async fn asked_of(user: &User) -> laravel::Result<bool> {
-        // The role is read past `User::role`, which hides it during a one-factor session.
-        let holds_role = Role::current()
+        Ok(Self::holds_role(user).await? && !Passkey::of(user).await?.is_empty())
+    }
+
+    /// Returns where a one-factor session of `user` that opened a page of the user's role goes to
+    /// reach it: the second factor with a passkey, adding one without; none for a member.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a [`crate::encryption::KeyError`].
+    // NOTE: owner, 2026-12-18 (#57): a role holder keeps the member pages with one factor and is sent
+    // to the passkey at the first role page.
+    pub async fn step(user: &User) -> laravel::Result<Option<&'static str>> {
+        if !Self::holds_role(user).await? {
+            return Ok(None);
+        }
+        if Passkey::of(user).await?.is_empty() {
+            return Ok(Some("/account/passkeys"));
+        }
+
+        Ok(Some("/sign-in/second-factor"))
+    }
+
+    /// Tells whether `user` holds a role, read past `User::role`, which hides it during a
+    /// one-factor session.
+    async fn holds_role(user: &User) -> laravel::Result<bool> {
+        Role::current()
             .filter(Role::vereniging_id.eq(user.vereniging_id))
             .filter(Role::user_id.eq(user.id))
             .exists()
-            .await?;
-
-        Ok(holds_role && !Passkey::of(user).await?.is_empty())
+            .await
     }
 
     /// Starts the second factor over the passkeys of `user` that count: only the ones that cannot
