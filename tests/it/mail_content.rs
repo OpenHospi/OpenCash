@@ -147,7 +147,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
             }
         )+};
     }
-    let sign_in = format!("/v/{SLUG}");
+    let sign_in = "/sign-in".to_owned();
     check!(
         InvitationMail => 1, [VERENIGING, MEMBER, &sign_in];
         DeclaratieMail => 1, [VERENIGING, DESCRIPTION, "€ 43,21", "/declaraties/"];

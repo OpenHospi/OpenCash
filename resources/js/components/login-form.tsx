@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, router, usePage } from '@inertiajs/react';
-import { useEffect, useId } from 'react';
+import { FingerprintIcon } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,13 +12,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useMessages, validationMessage } from '@/lang';
-import { conditionalMediationAvailable, forgetUnknownPasskey, getPasskey, type RequestOptions } from '@/passkey';
+import {
+    conditionalMediationAvailable,
+    forgetUnknownPasskey,
+    getPasskey,
+    passkeysSupported,
+    type RequestOptions,
+} from '@/passkey';
 
-// shadcn/ui block login-03, for sign-in by e-mail first (docs/ARCHITECTURE.md 4.4): no password, no
-// provider buttons. POST /sign-in sends an address at a domain its vereniging verified to that
-// vereniging's issuer and every other address to the passkey prompt. The browser also offers the
-// user's passkeys in the field's autofill (conditional mediation), and picking one signs in without
-// Verder.
+// shadcn/ui block login-03, for one sign-in screen (docs/ARCHITECTURE.md 4.4): no password. A
+// passkey signs in from the field's autofill (conditional mediation) or the button; POST /sign-in
+// looks the address up and sends it to its issuer, its passkey prompt or the choice of vereniging.
 export function LoginForm({ options }: { options: RequestOptions }) {
     const t = useMessages();
     const emailId = useId();
@@ -29,9 +34,27 @@ export function LoginForm({ options }: { options: RequestOptions }) {
     const issuerMessage =
         typeof issuerRefused === 'string' ? (issuerMessages[issuerRefused] ?? t.signIn.issuer.refused) : null;
 
+    const conditional = useRef<AbortController | null>(null);
+    const [cancelled, setCancelled] = useState(false);
+
+    /** Signs in with a passkey from the browser's own prompt, once the autofill request has ended. */
+    async function signInWithPasskey() {
+        conditional.current?.abort();
+        setCancelled(false);
+        try {
+            const answer = await getPasskey(options);
+            router.post('/sign-in/passkey', answer, {
+                onError: (errors) => forgetUnknownPasskey(errors, options, answer),
+            });
+        } catch {
+            setCancelled(true);
+        }
+    }
+
     useEffect(() => {
         // A pending conditional request blocks the next page's prompt, so it ends with this page.
         const abort = new AbortController();
+        conditional.current = abort;
         void (async () => {
             if (!(await conditionalMediationAvailable())) {
                 return;
@@ -72,7 +95,26 @@ export function LoginForm({ options }: { options: RequestOptions }) {
                                 <FieldError>{errors.email && validationMessage(t, errors.email)}</FieldError>
                             </Field>
                             <Button type="submit">{t.signIn.continue}</Button>
+                            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                                <span className="h-px flex-1 bg-border" />
+                                {t.signIn.or}
+                                <span className="h-px flex-1 bg-border" />
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={!passkeysSupported()}
+                                onClick={() => void signInWithPasskey()}
+                            >
+                                <FingerprintIcon />
+                                {t.signIn.withPasskey}
+                            </Button>
                             <div aria-live="polite">
+                                {cancelled && (
+                                    <Alert variant="destructive">
+                                        <AlertDescription>{t.passkey.cancelled}</AlertDescription>
+                                    </Alert>
+                                )}
                                 {issuerMessage && (
                                     <Alert variant="destructive">
                                         <AlertDescription>{issuerMessage}</AlertDescription>

@@ -292,6 +292,7 @@ const nl = {
         email: 'Vul je e-mailadres in, zoals naam@voorbeeld.nl.',
         passkey: 'Deze passkey werd niet geaccepteerd. Probeer het opnieuw.',
         passkeyUnknown: 'OpenCash kent deze passkey niet. Kies een andere passkey.',
+        noAccount: 'Geen account gevonden. Vraag je penningmeester om een uitnodiging.',
         recoveryCode: 'Vul een van je herstelcodes in.',
         emailedCode: 'Deze code klopt niet. Kijk in je e-mail en probeer het opnieuw.',
         recoveryOver: 'Dit herstel is verlopen. Begin opnieuw.',
@@ -1780,6 +1781,9 @@ const nl = {
         title: 'Inloggen',
         email: 'E-mailadres',
         continue: 'Verder',
+        withPasskey: 'Inloggen met passkey',
+        or: 'of',
+        chooseTitle: 'Kies je vereniging',
         issuer: {
             refused: 'Inloggen via je vereniging is niet gelukt. Probeer het opnieuw.',
             email_taken: 'Dit e-mailadres heeft al een account. Log in met je passkey.',
@@ -1798,8 +1802,7 @@ const nl = {
     },
     recover: {
         title: 'Account herstellen',
-        description: (name: string) =>
-            `Voor ${name}. Je krijgt een code per e-mail als je adres en herstelcode kloppen.`,
+        description: 'Je krijgt een code per e-mail als je adres en herstelcode kloppen.',
         email: 'E-mailadres',
         code: 'Herstelcode',
         continue: 'Verder',

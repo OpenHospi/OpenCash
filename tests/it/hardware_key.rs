@@ -251,7 +251,7 @@ async fn a_role_with_only_a_synced_passkey_adds_a_hardware_key_first(app: Applic
     require(vereniging).await?;
 
     synced.counter += 1;
-    let session = signed_in(&app, "/v/synthetica", &synced, UP | UV | BE | BS).await;
+    let session = signed_in(&app, "/sign-in/passkey", &synced, UP | UV | BE | BS).await;
     session.assert_authenticated();
     app.get("/home")
         .with_cookies_from(&session)
@@ -276,13 +276,13 @@ async fn a_role_with_only_a_synced_passkey_adds_a_hardware_key_first(app: Applic
     app.get("/home").with_cookies_from(&added).await.assert_ok();
 
     synced.counter += 1;
-    signed_in(&app, "/v/synthetica", &synced, UP | UV | BE | BS)
+    signed_in(&app, "/sign-in/passkey", &synced, UP | UV | BE | BS)
         .await
         .assert_status(422)
         .assert_guest();
     assert_eq!(count(vereniging, AuditAction::SyncedPasskeyRefused).await?, 1);
     key.counter += 1;
-    let signed = signed_in(&app, "/v/synthetica", &key, UP | UV).await;
+    let signed = signed_in(&app, "/sign-in/passkey", &key, UP | UV).await;
     signed.assert_authenticated();
     app.get("/home").with_cookies_from(&signed).await.assert_ok();
 

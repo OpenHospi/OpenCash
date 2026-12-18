@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::config::invitations::InvitationLimits;
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{invitations, vereniging_sign_in};
+use crate::http::handlers::{invitations, sign_in};
 use crate::models::{
     AuditAction, AuditRecord, Grant, Passkey, Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
     VerenigingStatus,
@@ -436,7 +436,7 @@ impl SendInvitation {
                         ("invitation", invitation.id.to_string()),
                     ],
                 )?;
-                let sign_in = url::route(vereniging_sign_in::show, &vereniging.slug)?;
+                let sign_in = url::route(sign_in::show, ())?;
                 let message =
                     InvitationMail::new(user.language().await?, &person.name, &vereniging.name, enrol, sign_in)?;
 

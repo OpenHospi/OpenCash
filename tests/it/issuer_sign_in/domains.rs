@@ -93,8 +93,8 @@ impl Dns for FakeDns {
     }
 }
 
-// NOTE: ASVS 5.0 6.8.1 and 6.3.8: a domain routes only after its TXT proof, for one vereniging; every
-// other address gets the passkey prompt.
+// NOTE: ASVS 5.0 6.8.1: a domain routes an address the lookup does not know only after its TXT proof,
+// for one vereniging; every other unknown address is refused (owner, 2026-12-18, #707).
 #[laravel::test]
 async fn a_proven_domain_routes_the_e_mail_page_to_its_issuer(app: Application) -> laravel::Result<()> {
     let idp = Idp::new();
@@ -117,9 +117,9 @@ async fn a_proven_domain_routes_the_e_mail_page_to_its_issuer(app: Application) 
     assert_eq!(domain.domain, "vereniging.example.test");
 
     let passkey = |response: TestResponse| {
-        response.assert_redirect_to("/sign-in/passkey");
+        response.assert_invalid_messages(&[("email", "noAccount")]);
     };
-    // Unproven: the passkey prompt.
+    // Unproven: no account.
     passkey(
         app.post("/sign-in")
             .form([("email", "wie@vereniging.example.test")])
@@ -140,7 +140,7 @@ async fn a_proven_domain_routes_the_e_mail_page_to_its_issuer(app: Application) 
         .form([("email", "wie@vereniging.example.test")])
         .await;
     authorization(&routed);
-    // Another domain, and an unknown address at no domain, get the passkey prompt.
+    // Another domain, and an unknown address at no domain, have no account.
     passkey(app.post("/sign-in").form([("email", "wie@elders.example.test")]).await);
     passkey(app.post("/sign-in").form([("email", "wie@gmail.com")]).await);
 
@@ -184,20 +184,20 @@ async fn a_public_mail_domain_never_routes(app: Application) -> laravel::Result<
     Ok(())
 }
 
+// NOTE: owner, 2026-12-18 (#707): the link of a vereniging is a redirect to its issuer, no page.
 #[laravel::test]
-async fn the_link_of_a_vereniging_without_an_issuer_keeps_the_passkey_prompt(app: Application) -> laravel::Result<()> {
+async fn the_link_of_a_vereniging_without_an_issuer_is_not_found(app: Application) -> laravel::Result<()> {
     let http = fake();
     vereniging(&app, "A").await?;
 
-    let page = app.get("/v/a").await;
-    page.assert_ok().assert_inertia().component("Auth/Passkey");
+    app.get("/v/a").await.assert_not_found();
     http.assert_not_sent(|request| !request.url().starts_with(&openbao()));
 
     Ok(())
 }
 
 #[laravel::test]
-async fn removing_the_issuer_sends_the_link_back_to_the_passkey(app: Application) -> laravel::Result<()> {
+async fn removing_the_issuer_ends_its_link(app: Application) -> laravel::Result<()> {
     let idp = Idp::new();
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
@@ -207,7 +207,7 @@ async fn removing_the_issuer_sends_the_link_back_to_the_passkey(app: Application
     as_user(app.delete(format!("{SETTINGS}/issuer")), a, &pen)
         .await
         .assert_redirect_to(SETTINGS);
-    app.get("/v/a").await.assert_ok();
+    app.get("/v/a").await.assert_not_found();
     let roles = a.scope(async || Role::current().count().await).await?;
     assert_eq!(roles, 1);
 

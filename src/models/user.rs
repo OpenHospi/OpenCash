@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use laravel::auth::{Authenticatable, UserProvider};
 use laravel::container::singleton;
 use laravel::db;
@@ -45,6 +47,9 @@ pub struct User {
     pub issuer_iban: Option<Vec<u8>>,
     /// The blind index of `issuer_iban`, the one a declaratie's IBAN has.
     pub issuer_iban_index: Option<Vec<u8>>,
+    /// The platform-wide blind index of the lower-case e-mail address, which finds the account on
+    /// the sign-in screen ([`encryption::sign_in_index`]).
+    pub sign_in_index: Option<Vec<u8>>,
 }
 
 /// The decrypted person fields of a [`User`].
@@ -149,6 +154,30 @@ impl User {
             name: encryption::encrypt(vereniging, &format!("users/{id}/name"), name.as_bytes()).await?,
             email: encryption::encrypt(vereniging, &format!("users/{id}/email"), email.as_bytes()).await?,
             email_index: encryption::blind_index(vereniging, "users.email", lower.as_bytes()).await?,
+            sign_in_index: Some(encryption::sign_in_index(&lower).await?),
+        })
+        .await
+    }
+
+    /// Returns the accounts of an e-mail address, at most one per vereniging, through the
+    /// platform-wide index; none when OpenCash does not know the address.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when OpenBao fails, and the database's error.
+    pub async fn signing_in(email: &str) -> laravel::Result<Vec<Self>> {
+        let index = encryption::sign_in_index(email).await?;
+        let named = STANDARD.encode(&index);
+        // The policy `sign_in` shows the rows whose index the transaction names, and no other.
+        db::transaction(async |_| {
+            db::query!("SELECT set_config('opencash.sign_in_index', {named}, true)")
+                .statement()
+                .await?;
+            Self::query()
+                .filter(Self::sign_in_index.eq(&index))
+                .order_by(Self::vereniging_id.asc())
+                .get()
+                .await
         })
         .await
     }
