@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, usePage } from '@inertiajs/react';
-import { ChevronRightIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { CircleCheckIcon, CircleIcon, ChevronRightIcon, InfoIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
@@ -23,6 +23,7 @@ import {
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { Progress } from '@/components/ui/progress';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
@@ -58,6 +59,13 @@ interface Ledger {
     }[];
 }
 
+/** The "Aan de slag" list of the penningmeester; the server ticks every item from its data. */
+interface AanDeSlag {
+    items: { item: keyof Messages['aanDeSlag']['items']; href: string; done: boolean; skipped: boolean }[];
+    /** Only the penningmeester skips; the aspirant-penningmeester reads. */
+    canSkip: boolean;
+}
+
 interface Kascommissie {
     /** The label of the boekjaar before, when there is one. */
     previous: string | null;
@@ -78,11 +86,13 @@ interface Kascommissie {
  * read-only view; a member without a role gets the own open declaraties.
  */
 export default function Home({
+    aanDeSlag,
     boekjaren,
     ledger,
     kascommissie,
     declaraties,
 }: {
+    aanDeSlag: AanDeSlag | null;
     boekjaren: Boekjaren | null;
     ledger: Ledger | null;
     kascommissie: Kascommissie | null;
@@ -97,6 +107,7 @@ export default function Home({
             title={t.navigation.overzicht}
             filters={boekjaren && <BoekjaarSelect boekjaren={boekjaren} href="/home" />}
         >
+            {aanDeSlag && <Start list={aanDeSlag} />}
             {boekjaren && ledger ? (
                 <Books ledger={ledger} boekjaar={boekjaren.shown} />
             ) : boekjaren && kascommissie ? (
@@ -127,6 +138,64 @@ export default function Home({
                 </div>
             )}
         </Page>
+    );
+}
+
+/** The work after the signup, each item linking to the screen that does it. */
+function Start({ list }: { list: AanDeSlag }) {
+    const a = useMessages().aanDeSlag;
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>
+                    <h2>{a.title}</h2>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <ItemGroup>
+                    {list.items.map(({ item, href, done, skipped }) => (
+                        <Item key={item} size="sm" className="px-0">
+                            {done ? (
+                                <CircleCheckIcon className="size-5 shrink-0 text-primary" aria-label={a.done} />
+                            ) : (
+                                <CircleIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                            )}
+                            <ItemContent className="flex-row items-center gap-1">
+                                <ItemTitle className={done || skipped ? 'text-muted-foreground' : undefined}>
+                                    <Link href={href} className="underline-offset-4 hover:underline">
+                                        {a.items[item]}
+                                    </Link>
+                                </ItemTitle>
+                                <Tooltip>
+                                    <TooltipTrigger
+                                        render={<Button variant="ghost" size="icon-xs" aria-label={a.hints[item]} />}
+                                    >
+                                        <InfoIcon />
+                                    </TooltipTrigger>
+                                    <TooltipContent className="max-w-64">{a.hints[item]}</TooltipContent>
+                                </Tooltip>
+                            </ItemContent>
+                            <ItemActions>
+                                {skipped && !done && <span className="text-sm text-muted-foreground">{a.skipped}</span>}
+                                {list.canSkip && !done && !skipped && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        aria-label={a.skipItem(a.items[item])}
+                                        onClick={() =>
+                                            router.post('/aan-de-slag/overgeslagen', { item }, { preserveScroll: true })
+                                        }
+                                    >
+                                        {a.skip}
+                                    </Button>
+                                )}
+                            </ItemActions>
+                        </Item>
+                    ))}
+                </ItemGroup>
+            </CardContent>
+        </Card>
     );
 }
 

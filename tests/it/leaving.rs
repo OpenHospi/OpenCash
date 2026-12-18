@@ -556,7 +556,7 @@ async fn the_confirmation_keeps_its_addresses_only_until_it_is_sent(app: Applica
             email: "weg@example.test".to_owned(),
         };
         mail::to(&person)
-            .queue(DeletionConfirmedMail::new(Locale::Nl, "Weg")?)
+            .queue(DeletionConfirmedMail::new(Locale::Nl)?)
             .delay(35.days())
             .await?;
         let payloads = db::query!("SELECT payload FROM jobs").select_as::<String>().await?;
@@ -636,6 +636,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         .map(|route| route["uri"].as_str().unwrap_or_default().to_owned())
         .collect();
     let allowed: BTreeSet<String> = [
+        // The skipped items of "Aan de slag", which hold no bookkeeping.
+        "/aan-de-slag/overgeslagen",
         "/account/passkeys/{passkey}",
         "/admin/sign-in",
         // Lifts a preservation order, a line in the admin chain.

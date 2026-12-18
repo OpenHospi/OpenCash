@@ -253,7 +253,7 @@ impl RetentionMail {
         let why = crate::mail::why(&t, "boekjaar_retention")?;
         let deleted_on = kept_until.checked_add(1.day())?.to_string();
         Ok(Self {
-            subject: subject.replace(":date", &deleted_on),
+            subject,
             t,
             why,
             locale,

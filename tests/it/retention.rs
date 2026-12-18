@@ -201,11 +201,11 @@ async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: 
     let mail = mail::fake();
     app.job(RetentionMailing { ..*job }).await.assert_succeeded();
     mail.assert_sent_where::<RetentionMail>(|notice| {
-        notice.subject() == "Een boekjaar wordt op 2035-09-01 uit OpenCash verwijderd"
+        notice.subject() == "Er staat iets voor je klaar in OpenCash"
             && notice.has_to("pen@example.test")
-            && notice
-                .text()
-                .is_some_and(|text| text.contains("2026-09-01") && text.contains("2027-08-31"))
+            && notice.text().is_some_and(|text| {
+                text.contains("2026-09-01") && text.contains("2027-08-31") && text.contains("2035-09-01")
+            })
     });
 
     run_on(&app, date(2035, 9, 1)).await?;
