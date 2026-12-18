@@ -44,6 +44,8 @@ mod leaving;
 mod log;
 mod mail;
 mod mailables;
+mod mollie;
+mod mollie_live;
 mod overview;
 mod passkey_resets;
 mod passkeys;
