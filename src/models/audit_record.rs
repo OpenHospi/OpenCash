@@ -32,6 +32,9 @@ pub enum AuditAction {
     /// The retention schedule deleted an entry a deleted boekjaar kept for a document still
     /// current; the subject is the entry.
     KeptEntryDeleted,
+    /// The retention schedule deleted the closed file read in before the first boekjaar; the
+    /// subject is the file.
+    XafFileDeleted,
     /// The penningmeester opened a closed boekjaar again; the subject is the boekjaar.
     BoekjaarReopened,
     /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.
