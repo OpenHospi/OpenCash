@@ -1,74 +1,100 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The vereniging a signup founds: its name, its KvK number or a description and a public link
-//! without one, its city, and the applicant's place in the bestuur.
+//! The second step: the vereniging's name, kind, place, boekjaar, btw and role address, and for a
+//! vereniging without KvK number a description and a public link.
 
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use laravel::validation::invalid;
+use serde_json::json;
 
-use super::{SIGNUP, Step, reached, redirect_to};
-use crate::kvk::KvkNumber;
-use crate::models::{BoardRole, SignupVereniging};
+use super::{Page, SIGNUP, reached, redirect_to};
+use crate::kvk::KvkCheck;
+use crate::models::{SignupVereniging, VerenigingKind};
 
 /// The vereniging, as the applicant describes it.
-// NOTE: docs/ARCHITECTURE.md 4.3: a vereniging without KvK registration may sign up with a short
-// description and one public link; a number that is entered is always checked.
+// NOTE: docs/ARCHITECTURE.md 4.3 and 4.9: the boekjaar start has no default; the role address
+// (`bestuur@`) gets the notices about retention and inactivity.
 #[laravel::input]
 #[validate(anyone)]
 pub struct Vereniging {
     #[validate(required.message("name"), max_length(200).message("name"))]
     name: String,
-    no_kvk: bool,
-    #[validate(required_if_declined(no_kvk).message("kvk"), prohibited_if_accepted(no_kvk), digits(8).message("kvk"))]
-    kvk: Option<String>,
-    #[validate(required_if_accepted(no_kvk).message("about"), prohibited_if_declined(no_kvk), max_length(500).message("about"))]
-    about: Option<String>,
-    #[validate(required_if_accepted(no_kvk).message("link"), prohibited_if_declined(no_kvk), url("https").message("link"), max_length(500).message("link"))]
-    link: Option<String>,
+    #[validate(required.message("kindChoice"))]
+    kind: VerenigingKind,
     #[validate(required.message("city"), max_length(100).message("city"))]
     city: String,
-    #[validate(required.message("boardRole"))]
-    board_role: BoardRole,
+    #[validate(required.message("yearStart"), date.message("yearStart"))]
+    year_start: Date,
+    #[validate(required.message("btwChoice"))]
+    btw_plichtig: bool,
+    #[transform(lowercase)]
+    #[validate(required.message("email"), email.message("email"), max_length(254).message("email"))]
+    role_address: String,
+    #[validate(max_length(500).message("about"))]
+    about: Option<String>,
+    #[validate(url("https").message("link"), max_length(500).message("link"))]
+    link: Option<String>,
 }
 
-/// Shows the fields of the vereniging, filled from the signup.
+/// Shows the fields of the vereniging, filled from the signup or from what the KvK source listed.
 pub async fn show(session: Session) -> laravel::Result<Response> {
-    let applying = match reached(&session, Step::Vereniging) {
+    let applying = match reached(&session, Page::Vereniging) {
         Ok(applying) => applying,
         Err(redirect) => return Ok(redirect.into_response()),
     };
+    let found = applying
+        .found
+        .as_ref()
+        .map(|found| json!({ "number": found.number, "name": found.answer.name, "city": found.answer.city }));
 
     Ok(inertia::render(
         "Auth/Signup",
-        props! { step => Step::Vereniging as u8, vereniging => applying.vereniging },
+        props! {
+            page => "vereniging",
+            step => Page::Vereniging.step(),
+            found => found,
+            vereniging => applying.vereniging,
+        },
     )
     .into_response())
 }
 
-/// Keeps the vereniging in the signup and goes on to the boekjaar.
+/// Keeps the vereniging in the signup and goes on to the account.
 pub async fn store(session: Session, Valid(input): Valid<Vereniging>) -> laravel::Result<Redirect> {
-    let mut applying = match reached(&session, Step::Vereniging) {
+    let mut applying = match reached(&session, Page::Vereniging) {
         Ok(applying) => applying,
         Err(redirect) => return Ok(redirect),
     };
-    let kvk_number = match input.kvk.map(KvkNumber::try_from) {
-        Some(Ok(number)) => Some(number),
-        Some(Err(_)) => invalid!(kvk => "kvk"),
-        None => None,
+    let (kvk_number, kvk_check, about, link) = match &applying.found {
+        Some(found) => (Some(found.number.clone()), found.answer.check, None, None),
+        None => {
+            let Some(about) = input.about.filter(|about| !about.trim().is_empty()) else {
+                invalid!(about => "about");
+            };
+            let Some(link) = input.link else {
+                invalid!(link => "link");
+            };
+            (None, KvkCheck::None, Some(about), Some(link))
+        }
     };
     applying.vereniging = Some(SignupVereniging {
         name: input.name,
         kvk_number,
-        about: input.about,
-        link: input.link,
+        kvk_check,
+        about,
+        link,
         city: input.city,
-        board_role: input.board_role,
+        kind: input.kind,
+        btw_plichtig: input.btw_plichtig,
+        boekjaar_start: input.year_start,
+        role_address: input.role_address,
     });
-    // A changed vereniging asks for the boekjaar step again, so the passkey founds what was shown.
+    // A changed vereniging needs a new challenge, so the passkey founds what was shown.
     applying.enrolment = None;
     session.put(SIGNUP, applying);
 
-    Ok(redirect_to(Step::Boekjaar))
+    Ok(redirect_to(Page::Account))
 }

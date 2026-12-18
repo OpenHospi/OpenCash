@@ -70,6 +70,9 @@ pub struct Vereniging {
     /// vereniging's key as record `verenigingen/<id>/role_address`.
     #[default]
     pub role_address: Option<Vec<u8>>,
+    /// The btw-id, encrypted under the vereniging's key as record `verenigingen/<id>/btw_id`.
+    #[default]
+    pub btw_id: Option<Vec<u8>>,
 }
 
 impl Vereniging {

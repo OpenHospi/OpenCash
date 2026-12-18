@@ -42,6 +42,7 @@ interface Props {
     tijdvakken: Tijdvak[];
     sections: { section: `${keyof Messages['rapporten']['sections']}`; rows: BtwRow[] }[];
     total: number;
+    btwId: string | null;
     drill: {
         rubriek: Rubriek;
         back: string;
@@ -50,7 +51,7 @@ interface Props {
 }
 
 /** The omzet and the btw of one tijdvak per rubriek of the aangifte, laid out like the form; a figure opens its lines. */
-export default function Btw({ tijdvak, tijdvakken, sections, total, drill }: Props) {
+export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, drill }: Props) {
     const t = useMessages();
     const r = t.rapporten;
     const { money, date } = useFormat();
@@ -77,7 +78,7 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, drill }: Pro
         <Page
             title={t.navigation.btw}
             crumbs={[{ label: t.navigation.rapporten }]}
-            line={r.reportOnly}
+            line={btwId ? `${t.btw.btwIdShown(btwId)} · ${r.reportOnly}` : r.reportOnly}
             action={<ExportMenu href={`/rapporten/btw?tijdvak=${tijdvak.from}`} />}
             filters={
                 <Field orientation="horizontal" className="w-auto">

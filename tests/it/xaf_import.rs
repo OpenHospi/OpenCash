@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 use super::beginbalans::opening;
 use super::database::check_now;
+use super::exports::files;
 use super::journal::SOURCE;
 use super::verenigingen::{give_role, member, vereniging};
 
@@ -642,6 +643,48 @@ async fn a_confirmed_import_is_kept_as_it_is(app: Application) -> laravel::Resul
     upload(&app, a, &pen, bytes(&file()))
         .await
         .assert_invalid_messages(&[("file", "xafStarted")]);
+
+    Ok(())
+}
+
+// NOTE: owner, 2026-12-18 (#598): the read-in XAF is the vereniging's own record and the source of
+// its beginbalans, so the export of the first boekjaar carries it as it came.
+#[laravel::test]
+async fn the_export_of_the_first_boekjaar_carries_the_read_in_file_as_it_came(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let first = a
+        .scope(async || Ok(app::models::Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+    let export = || {
+        app.get(format!("/exports/{first}"))
+            .acting_as(&pen)
+            .with_session(session(a))
+    };
+    let sent = bytes(&file());
+    upload(&app, a, &pen, sent.clone()).await.assert_redirect();
+
+    // A pending file is no record of the vereniging yet.
+    let pending = files(export().await.assert_ok());
+    assert!(
+        !pending.keys().any(|path| path.starts_with("vorig-pakket/")),
+        "{:?}",
+        pending.keys()
+    );
+    assert!(!String::from_utf8_lossy(&pending["LEESMIJ.txt"]).contains("vorig-pakket"));
+
+    let body = a.scope(async || proposed(None).await).await?;
+    app.post("/beginbalans/xaf/bevestiging")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(body)
+        .await
+        .assert_redirect();
+    let confirmed = files(export().await.assert_ok());
+    assert_eq!(confirmed["vorig-pakket/auditfile-2025-2026.xaf"], sent);
+    assert!(String::from_utf8_lossy(&confirmed["LEESMIJ.txt"]).contains("vorig-pakket/auditfile-2025-2026.xaf"));
+    assert!(
+        String::from_utf8_lossy(&confirmed["MANIFEST.sha256"]).contains("  vorig-pakket/auditfile-2025-2026.xaf\n")
+    );
 
     Ok(())
 }

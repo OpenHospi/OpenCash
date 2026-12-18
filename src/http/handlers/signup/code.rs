@@ -9,7 +9,7 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use super::{SIGNUP, Step, email, reached, redirect_to};
+use super::{Page, SIGNUP, reached, redirect_to, send_code};
 use crate::config::signup::SignupLimits;
 use crate::http::handlers::language::Locale;
 use crate::models::{CODE_ATTEMPTS, CodeCheck, SignupCode};
@@ -24,49 +24,56 @@ pub struct TypedCode {
 
 /// Shows the field for the code, with the attempts left and the wait before a new code.
 pub async fn show(session: Session) -> laravel::Result<Response> {
-    let applying = match reached(&session, Step::Code) {
+    let applying = match reached(&session, Page::Code) {
         Ok(applying) => applying,
         Err(redirect) => return Ok(redirect.into_response()),
+    };
+    let Some(account) = applying.account else {
+        return Ok(redirect_to(Page::Account).into_response());
     };
 
     Ok(inertia::render(
         "Auth/Signup",
         props! {
-            step => Step::Code as u8,
-            email => applying.applicant.email,
-            code => props_of(&applying.code),
+            page => "code",
+            step => Page::Code.step(),
+            email => account.applicant.email,
+            code => props_of(&account.code),
         },
     )
     .into_response())
 }
 
-/// Checks the code: a match confirms the address and goes on to the vereniging; a wrong one takes
-/// an attempt.
+/// Checks the code: a match confirms the address and goes on to the passkey; a wrong one takes an
+/// attempt.
 pub async fn store(session: Session, Valid(input): Valid<TypedCode>) -> laravel::Result<Redirect> {
-    let mut applying = match reached(&session, Step::Code) {
+    let mut applying = match reached(&session, Page::Code) {
         Ok(applying) => applying,
         Err(redirect) => return Ok(redirect),
     };
-    if applying.confirmed {
-        return Ok(redirect_to(Step::Vereniging));
+    let Some(account) = applying.account.as_mut() else {
+        return Ok(redirect_to(Page::Account));
+    };
+    if account.confirmed {
+        return Ok(redirect_to(Page::Passkey));
     }
-    match applying.code.clone().check(&input.code) {
+    match account.code.clone().check(&input.code) {
         CodeCheck::Confirmed => {
-            applying.confirmed = true;
+            account.confirmed = true;
             // NOTE: docs/ARCHITECTURE.md 4.4: a code is used once.
-            applying.code.attempts = CODE_ATTEMPTS;
+            account.code.attempts = CODE_ATTEMPTS;
             session.put(SIGNUP, applying);
-            Ok(redirect_to(Step::Vereniging))
+            Ok(redirect_to(Page::Passkey))
         }
         CodeCheck::Wrong(code) => {
             let left = CODE_ATTEMPTS - code.attempts;
-            applying.code = code;
+            account.code = code;
             session.put(SIGNUP, applying);
             invalid!(code => format!("signupCodeWrong|{left}"));
         }
         CodeCheck::Expired => invalid!(code => "signupCodeExpired"),
         CodeCheck::Blocked => {
-            applying.code.attempts = CODE_ATTEMPTS;
+            account.code.attempts = CODE_ATTEMPTS;
             session.put(SIGNUP, applying);
             invalid!(code => "signupCodeBlocked");
         }
@@ -75,21 +82,24 @@ pub async fn store(session: Session, Valid(input): Valid<TypedCode>) -> laravel:
 
 /// E-mails a new code, which replaces the last one, once the wait after the last one passed.
 pub async fn update(session: Session, limits: Section<SignupLimits>) -> laravel::Result<Redirect> {
-    let mut applying = match reached(&session, Step::Code) {
+    let mut applying = match reached(&session, Page::Code) {
         Ok(applying) => applying,
         Err(redirect) => return Ok(redirect),
     };
-    if applying.confirmed {
-        return Ok(redirect_to(Step::Vereniging));
+    let Some(account) = applying.account.as_mut() else {
+        return Ok(redirect_to(Page::Account));
+    };
+    if account.confirmed {
+        return Ok(redirect_to(Page::Passkey));
     }
-    if applying.code.wait() > 0 {
+    if account.code.wait() > 0 {
         invalid!(code => "signupCodeWait");
     }
     let locale = session.get::<Locale>("locale").unwrap_or_default();
-    applying.code = email::send_code(&applying.applicant.email, locale, &limits).await?;
+    account.code = send_code(&account.applicant.email, locale, &limits).await?;
     session.put(SIGNUP, applying);
 
-    Ok(redirect_to(Step::Code))
+    Ok(redirect_to(Page::Code))
 }
 
 fn props_of(code: &SignupCode) -> serde_json::Value {
