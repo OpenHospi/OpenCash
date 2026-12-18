@@ -1,0 +1,1 @@
+- The penningmeester of a btw-plichtige vereniging enters its btw-id under Instellingen, Btw en vpb. OpenCash keeps it encrypted, checks its form (NL, 9 digits, B, 2 digits), shows it above the btw overview and on its export, and writes it as `taxRegIdent` in the XAF file of the full export.
