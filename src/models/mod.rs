@@ -73,7 +73,9 @@ pub use document::{
     Current, Decoding, Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, MAX_SLOT_WAIT, ReadUpload,
     Typed,
 };
-pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
+pub use fiscal_status::{
+    BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches, NotAnOmzetbelastingnummer, Omzetbelastingnummer,
+};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,
 };
