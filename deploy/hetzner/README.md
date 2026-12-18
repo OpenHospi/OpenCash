@@ -271,8 +271,12 @@ made since that backup are lost, so first export or note them:
    `DB_REKEY_URL` were made at first boot, with `DB_ADMIN_URL` for the admin
    dashboard's own database user and the dashboard's settings `ADMIN_HOST`
    (`admin.opencash.nl`), `ADMIN_GOOGLE_HD` (`openhospi.nl`, the Workspace's
-   primary domain), `ADMIN_GROUP_SUPPORT` and `ADMIN_GROUP_BESTUUR`, and `DB_MIGRATIONS_URL` in
-   `/etc/opencash/migrate.env`; leave them.
+   primary domain), `ADMIN_GROUP_SUPPORT` and `ADMIN_GROUP_BESTUUR`,
+   `ADMIN_NOTIFY_ADDRESS` (`ops@opencash.nl`, which gets a mail for every new
+   signup; the app refuses to start without it), and `DB_MIGRATIONS_URL` in
+   `/etc/opencash/migrate.env`; leave them. A server from before #722 lacks
+   `ADMIN_NOTIFY_ADDRESS`: add `ADMIN_NOTIFY_ADDRESS=ops@opencash.nl` to
+   `/etc/opencash/app.env` before the release that brings it.
 
    Admin sign-in asks, with the person's own token, whether they are a
    direct member of the bestuur group and then of the support group (Cloud

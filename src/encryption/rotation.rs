@@ -39,6 +39,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("issuers", "client_secret"),
     ("mollie_connections", "refresh_token"),
     ("mollie_connections", "organization"),
+    ("mollie_connections", "start_reason"),
     ("mollie_transactions", "description"),
     ("congressus_keys", "key"),
     ("congressus_invoices", "details"),

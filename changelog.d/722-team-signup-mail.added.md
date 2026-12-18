@@ -1,0 +1,1 @@
+- The OpenCash team gets a mail at its own address for every new signup, with the vereniging's name, plaats, soort, KvK check and a button to it in the admin dashboard. Every OpenCash mail now follows dark mode in mail clients that support it.

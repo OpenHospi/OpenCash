@@ -57,6 +57,7 @@ pub async fn vereniging(
         ] }),
         "btw" => json!({ "liable": true, "period": "kwartaal" }),
         "rekeningen" => return Ok(bankrekeningen(&variant)),
+        "mollie" => return Ok(mollie(&variant)),
         "inloggen" => json!({
             "issuer": "https://login.example.org", "domains": [{ "name": "sv-voorbeeld.example.org", "verified": true }, { "name": "example.org", "verified": false }],
             "securityKey": true,
@@ -192,6 +193,45 @@ fn bankrekeningen(variant: &Variant) -> Page {
             ]),
             ledgerAccounts => json!([{ "value": "4", "number": "1110", "name": "Spaarrekening" }]),
             kostenplaatsen,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Koppelingen with Mollie connected: the start to choose, then the opening entry it
+/// proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening booked (`geboekt`).
+fn mollie(variant: &Variant) -> Page {
+    let start = json!({ "on": "2026-09-01", "account": "2010 Mollie-saldo" });
+    let (start, setup) = match variant.state.as_str() {
+        "beginsaldo" => (
+            start,
+            json!({
+                "opening": { "state": "proposed", "on": "2026-09-01", "mollie": 48_215, "ledger": 31_000, "difference": 17_215 },
+                "ledgerAccounts": [
+                    { "value": "3", "number": "0500", "name": "Algemene reserve" },
+                    { "value": "7", "number": "1230", "name": "Nog te ontvangen bedragen" },
+                ],
+            }),
+        ),
+        "onbereikbaar" => (start, json!({ "opening": { "state": "unreachable" } })),
+        "geboekt" => (start, json!({})),
+        _ => (
+            Value::Null,
+            json!({
+                "proposedStart": "2026-09-01",
+                "saldoAccounts": [{ "value": "12", "number": "2010", "name": "Mollie-saldo" }],
+            }),
+        ),
+    };
+
+    inertia::render(
+        "Settings/Koppelingen",
+        props! {
+            shell => shell(variant),
+            congressus => json!({ "savedAt": "2026-09-02T10:00:00Z" }),
+            mollie => json!({ "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start }),
+            setup,
+            mollieAvailable => true,
             canEdit => writes(&variant.role),
         },
     )

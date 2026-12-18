@@ -20,13 +20,15 @@ interface Props {
     error?: string;
     /** The date the field starts with, as an ISO date. */
     defaultValue?: string;
+    /** Called with the chosen day as an ISO date. */
+    onValue?: (value: string) => void;
 }
 
 const calendarLocales = { nl, en: enGB };
 
 // shadcn/ui's Date Picker (Popover with Calendar) in the user's language; the form receives the
 // date as an ISO date (yyyy-mm-dd), without a time or a time zone.
-export function DatePicker({ name, label, error, defaultValue }: Props) {
+export function DatePicker({ name, label, error, defaultValue, onValue }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
     const id = useId();
@@ -62,6 +64,7 @@ export function DatePicker({ name, label, error, defaultValue }: Props) {
                         onSelect={(day) => {
                             setDate(day);
                             setOpen(false);
+                            if (day) onValue?.(format(day, 'yyyy-MM-dd'));
                         }}
                     />
                 </PopoverContent>

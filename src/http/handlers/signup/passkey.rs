@@ -20,7 +20,9 @@ use crate::http::handlers::account_passkeys::proposed_name;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
 use crate::http::middleware::SignedIn;
-use crate::models::{Application, DEVICE_COOKIE, KnownDevice, Notice, Passkey, Signup, SignupSignIn, User, Vereniging};
+use crate::models::{
+    Application, DEVICE_COOKIE, KnownDevice, Notice, Passkey, Signup, SignupSignIn, TeamSignupNotice, User, Vereniging,
+};
 
 /// Shows the passkey button, with a challenge for the ids taken for the vereniging and its
 /// penningmeester.
@@ -114,6 +116,11 @@ pub async fn store(
         }
         Err(error) => return Err(error),
     };
+    // NOTE: #722 (owner, 2026-12-18): the administration stands, so a notice the queue refuses is
+    // reported and never fails the signup.
+    if let Err(error) = TeamSignupNotice::queue(id).await {
+        laravel::report(error);
+    }
     session.forget(SIGNUP);
     auth.login(&user).await?;
     SignedIn::start(&session, user.vereniging_id);
