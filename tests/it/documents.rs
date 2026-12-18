@@ -1149,7 +1149,12 @@ async fn an_overboeking_and_a_memoriaal_keep_their_receipt(app: Application) -> 
         })
         .await?;
     let forms = [
-        vec![("kind", "overboeking"), ("from", &bank), ("to", &savings), ("cents", "10000")],
+        vec![
+            ("kind", "overboeking"),
+            ("from", &bank),
+            ("to", &savings),
+            ("cents", "10000"),
+        ],
         vec![
             ("kind", "memoriaal"),
             ("lines[0][account]", &prepaid),
