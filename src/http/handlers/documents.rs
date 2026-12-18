@@ -258,6 +258,20 @@ pub fn kept<T>(result: laravel::Result<T>) -> laravel::Result<T> {
     }
 }
 
+/// Turns a document another entry took meanwhile into an error on the form's `document` field.
+///
+/// # Errors
+///
+/// Returns the validation error, or the other error unchanged.
+pub fn linked_meanwhile<T>(result: laravel::Result<T>) -> laravel::Result<T> {
+    match result {
+        Err(error) if matches!(error.downcast_ref::<DocumentError>(), Some(DocumentError::Linked)) => {
+            invalid!(document => "documentLinked")
+        }
+        result => result,
+    }
+}
+
 /// Loads the entries the documents are linked to, with their number, description, total and
 /// kostenplaatsen.
 async fn linked(

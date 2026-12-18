@@ -9,7 +9,6 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
-use laravel::validation::invalid;
 use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
@@ -17,8 +16,8 @@ use crate::http::handlers::{documents, home};
 use crate::models::report;
 use crate::models::{
     Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings, Categories,
-    Concept, ConceptId, Document, DocumentError, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, today,
+    Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId,
+    LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -369,12 +368,7 @@ pub async fn store(
     };
     let posted = JournalEntry::post(&user, "POST /boekingen", entry).await?;
     if let Some(document) = document {
-        match Document::link(&user, document, posted.id).await {
-            Err(error) if matches!(error.downcast_ref::<DocumentError>(), Some(DocumentError::Linked)) => {
-                invalid!(document => "documentLinked")
-            }
-            linked => linked?,
-        }
+        documents::linked_meanwhile(Document::link(&user, document, posted.id).await)?;
     }
     if let Some(read) = read {
         Document::keep(&user, read, Some(posted.id)).await?;
