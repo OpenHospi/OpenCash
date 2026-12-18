@@ -175,12 +175,13 @@ made since that backup are lost, so first export or note them:
    - `CNAME` for `admin.opencash.nl` to `opencash.nl.` (the admin dashboard,
      served by the same app);
    - `CAA` for `opencash.nl`: `0 issue "letsencrypt.org"`.
-3. In the Sentry organisation, under Legal & Compliance, check that the data
-   storage region is European Union (EU), that the Data Processing Amendment
-   is signed, and that "Use of aggregated identifying data" is off, so
-   Sentry does not use error messages, stack traces or spans for its own
-   product work (`docs/ARCHITECTURE.md` 4.13). Turn the AI features (Seer)
-   off. Check these again after every change to Sentry's terms.
+
+In the Sentry organisation, under Legal & Compliance, check that the data
+storage region is European Union (EU), that the Data Processing Amendment
+is signed, and that "Use of aggregated identifying data" is off, so Sentry
+does not use error messages, stack traces or spans for its own product work
+(`docs/ARCHITECTURE.md` 4.13). Turn the AI features (Seer) off. Check these
+again after every change to Sentry's terms.
 
 ### The server
 
