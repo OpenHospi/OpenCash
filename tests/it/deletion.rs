@@ -88,7 +88,9 @@ async fn the_deletion_erases_the_queued_and_failed_jobs_of_the_vereniging(app: A
             name: "Ander".to_owned(),
             email: "ander@example.test".to_owned(),
         };
-        mail::to(&other).queue(DeletionConfirmedMail::new(Locale::Nl)?).await?;
+        mail::to(&other)
+            .queue(DeletionConfirmedMail::new(Locale::Nl, "Ander")?)
+            .await?;
         let before = job_ids().await?;
 
         // The founding queues its invitation by id; a recovery code goes out as a sealed mail.
@@ -97,7 +99,9 @@ async fn the_deletion_erases_the_queued_and_failed_jobs_of_the_vereniging(app: A
             name: "Weg".to_owned(),
             email: "WEG@example.test".to_owned(),
         };
-        mail::to(&theirs).queue(DeletionConfirmedMail::new(Locale::Nl)?).await?;
+        mail::to(&theirs)
+            .queue(DeletionConfirmedMail::new(Locale::Nl, "Weg")?)
+            .await?;
         RotateTransitKey { vereniging: gone }.dispatch().await?;
         db::query!(
             "INSERT INTO failed_jobs (job_id, connection, queue, payload, error, failed_at)

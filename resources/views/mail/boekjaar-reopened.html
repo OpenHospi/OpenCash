@@ -8,6 +8,7 @@
 {% block content %}
 {%- set m = t.boekjaar_reopened -%}
 <h1>{{ m.title }}</h1>
-<p>{{ m.body }}</p>
+<p>{{ m.body|replace(":from", starts_on)|replace(":to", ends_on)|replace(":actor", actor) }}</p>
+{% call mail.panel() %}<strong>{{ m.reason }}</strong><br>{{ reason }}{% endcall %}
 {{ mail.button(t.open, link) }}
 {% endblock %}

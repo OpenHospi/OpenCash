@@ -130,27 +130,29 @@ pub struct HardwareKeyMail {
     why: String,
     locale: Locale,
     change: &'static str,
+    vereniging: String,
     link: String,
 }
 
 impl HardwareKeyMail {
-    /// Writes the notice that the requirement went on or off, with `link` to the own passkeys, in
-    /// `locale`.
+    /// Writes the notice that the requirement went on or off in `vereniging`, with `link` to the
+    /// own passkeys, in `locale`.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, on: bool, link: String) -> laravel::Result<Self> {
+    pub fn new(locale: Locale, on: bool, vereniging: &str, link: String) -> laravel::Result<Self> {
         let change = if on { "hardware_key_on" } else { "hardware_key_off" };
         let (t, subject) = crate::mail::strings(locale, change)?;
-        let why = crate::mail::why(&t, change)?;
+        let why = crate::mail::why(&t, change)?.replace(":vereniging", vereniging);
 
         Ok(Self {
-            subject,
+            subject: subject.replace(":vereniging", vereniging),
             t,
             why,
             locale,
             change,
+            vereniging: vereniging.to_owned(),
             link,
         })
     }
@@ -180,7 +182,9 @@ impl HardwareKeyNotice {
                     .first_or_fail()
                     .await?;
                 let link = url::route(account_passkeys::index, ())?;
-                let notice = HardwareKeyMail::new(recipient.language().await?, self.on, link)?;
+                let locale = recipient.language().await?;
+                let named = Vereniging::find_or_fail(vereniging).await?.name;
+                let notice = HardwareKeyMail::new(locale, self.on, &named, link)?;
 
                 Ok((recipient.person().await?, notice))
             })
