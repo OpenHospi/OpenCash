@@ -7,6 +7,7 @@ mod admin;
 mod audit_record;
 mod bank;
 pub mod beginbalans;
+mod betaling_aan_persoon;
 mod begroting;
 mod boekjaar;
 mod booking;
@@ -34,6 +35,10 @@ pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Imported,
     LineDetails, Processing, Proposal, Registration,
+};
+pub use betaling_aan_persoon::{
+    AdultChoice, Betaling, BetalingId, BetalingKind, Grond, Jaaroverzicht, Line, NewBetaling, Ontvanger, OntvangerId,
+    OntvangerJaar, PersonYear, RegelingJaar, Register, UbdDetails, Warning, YearChoice, ubd_cents,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
 pub use boekjaar::{
