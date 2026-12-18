@@ -17,7 +17,7 @@ use serde_json::Value;
 
 use crate::http::handlers::account_passkeys;
 use crate::http::handlers::language::Locale;
-use crate::models::{PasskeyError, User, UserId, VerenigingId};
+use crate::models::{PasskeyError, User, UserId, Vereniging, VerenigingId};
 
 /// The cookie that names the browser a user signs in from.
 pub const DEVICE_COOKIE: &str = "opencash_device";
@@ -134,27 +134,29 @@ pub struct UnknownDeviceMail {
     t: Value,
     why: String,
     locale: Locale,
+    vereniging: String,
     time: String,
     link: String,
 }
 
 impl UnknownDeviceMail {
-    /// Writes the notice of a sign-in at `at`, with `link` to the own passkeys, in `locale`, with the
+    /// Writes the notice of a sign-in to `vereniging` at `at`, with `link` to the own passkeys, in `locale`, with the
     /// time in the Netherlands and no place.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read, or the time zone database
     /// lacks Europe/Amsterdam.
-    pub fn new(locale: Locale, at: Timestamp, link: String) -> laravel::Result<Self> {
+    pub fn new(locale: Locale, vereniging: &str, at: Timestamp, link: String) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "unknown_device")?;
-        let why = crate::mail::why(&t, "unknown_device")?;
+        let why = crate::mail::why(&t, "unknown_device")?.replace(":vereniging", vereniging);
 
         Ok(Self {
-            subject,
+            subject: subject.replace(":vereniging", vereniging),
             t,
             why,
             locale,
+            vereniging: vereniging.to_owned(),
             time: at.in_tz("Europe/Amsterdam")?.strftime("%Y-%m-%d %H:%M").to_string(),
             link,
         })
@@ -186,7 +188,9 @@ impl UnknownDeviceNotice {
                     .first_or_fail()
                     .await?;
                 let link = url::route(account_passkeys::index, ())?;
-                let notice = UnknownDeviceMail::new(user.language().await?, self.at, link)?;
+                let locale = user.language().await?;
+                let named = Vereniging::find_or_fail(vereniging).await?.name;
+                let notice = UnknownDeviceMail::new(locale, &named, self.at, link)?;
 
                 Ok((user.person().await?, notice))
             })

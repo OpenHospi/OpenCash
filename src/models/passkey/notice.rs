@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{account_passkeys, users};
-use crate::models::{User, UserId, VerenigingId};
+use crate::models::{User, UserId, Vereniging, VerenigingId};
 
 /// What changed in a user's passkeys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,25 +58,36 @@ pub struct PasskeyChangedMail {
     why: String,
     locale: Locale,
     change: &'static str,
+    name: String,
+    vereniging: String,
     link: String,
 }
 
 impl PasskeyChangedMail {
-    /// Writes the notice of `change`, with `link` to the account it is about, in `locale`.
+    /// Writes the notice of `change` to the passkeys of `name` in `vereniging`, with `link` to the
+    /// account, in `locale`.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, change: PasskeyChange, link: String) -> laravel::Result<Self> {
+    pub fn new(
+        locale: Locale,
+        change: PasskeyChange,
+        name: &str,
+        vereniging: &str,
+        link: String,
+    ) -> laravel::Result<Self> {
         let change = change.strings();
         let (t, subject) = crate::mail::strings(locale, change)?;
-        let why = crate::mail::why(&t, change)?;
+        let why = crate::mail::why(&t, change)?.replace(":vereniging", vereniging);
         Ok(Self {
-            subject,
+            subject: subject.replace(":name", name),
             t,
             why,
             locale,
             change,
+            name: name.to_owned(),
+            vereniging: vereniging.to_owned(),
             link,
         })
     }
@@ -116,7 +127,10 @@ impl PasskeyNotice {
                 } else {
                     url::route(users::index, ())?
                 };
-                let notice = PasskeyChangedMail::new(recipient.language().await?, self.change, link)?;
+                let changed = user(self.user).await?.person().await?;
+                let locale = recipient.language().await?;
+                let named = Vereniging::find_or_fail(vereniging).await?.name;
+                let notice = PasskeyChangedMail::new(locale, self.change, &changed.name, &named, link)?;
 
                 Ok((recipient.person().await?, notice))
             })

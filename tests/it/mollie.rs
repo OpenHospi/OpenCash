@@ -27,7 +27,7 @@ const ACCESS: &str = "access_SyntheticAccessToken01";
 const SETTINGS: &str = "/settings/koppelingen";
 const MOLLIE: &str = "/integrations/mollie";
 /// Every scope OpenCash asks, as Mollie lists the granted ones.
-pub(crate) const GRANTED: &str = "payments.read refunds.read settlements.read balances.read invoices.read organizations.read webhooks.read webhooks.write";
+pub(crate) const GRANTED: &str = "payments.read refunds.read settlements.read balances.read balance-reports.read invoices.read organizations.read profiles.read payment-links.read webhooks.read webhooks.write";
 
 pub(crate) fn with_mollie() -> Application {
     app::testing::configure()
@@ -154,6 +154,11 @@ async fn the_penningmeester_connects_mollie_and_the_token_stays_encrypted(app: A
     assert_eq!(request["client_id"], CLIENT_ID);
     assert_eq!(request["response_type"], "code");
     assert_eq!(request["scope"], GRANTED);
+    // NOTE: #61: the balance report reconciles the Mollie-saldo, the profile and the payment link
+    // key a payment; asked before any vereniging connects, since an added scope needs a new grant.
+    for scope in ["balance-reports.read", "profiles.read", "payment-links.read"] {
+        assert!(request["scope"].split(' ').any(|asked| asked == scope), "{scope}");
+    }
     assert!(request["redirect_uri"].ends_with("/integrations/mollie/callback"));
     assert!(request["state"].len() >= 32);
 

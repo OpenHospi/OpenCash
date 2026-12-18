@@ -99,3 +99,28 @@ test('support gets no lift of a suspension', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Studentenvereniging Voorbeeld' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Schorsing opheffen' })).toHaveCount(0);
 });
+
+test('the bestuur records a preservation order, which hides the deletion until it is lifted', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging');
+    await page.getByRole('button', { name: 'Bewaarbevel vastleggen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Bewaarbevel voor Studentenvereniging Voorbeeld vastleggen?' });
+    await expect(dialog).toBeVisible();
+    await expect(
+        dialog.getByText('Zolang het loopt, verwijdert het bewaarschema niets van deze vereniging.'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Annuleren' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto('/_fixtures/beheer/vereniging?state=held');
+    await expect(page.getByText('Er loopt een bewaarbevel.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Verwijderen starten' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Bewaarbevel opheffen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('support records no preservation order', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?role=support');
+    await expect(page.getByRole('heading', { level: 1, name: 'Studentenvereniging Voorbeeld' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bewaarbevel vastleggen' })).toHaveCount(0);
+});
