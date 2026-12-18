@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 //! The IBAN prefill from Congressus's `bank` scope: the switch, the scope a sign-in asks, the IBAN
-//! kept at sign-in and the declaratie form it fills.
+//! kept at sign-in, the declaratie form it fills and the "nieuw IBAN" warning it spares.
 
 use app::models::{AuditAction, AuditRecord, User, VerenigingId};
+use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+use crate::bank_import::iban;
+use crate::declaraties::{last, submit};
 use crate::issuer_sign_in::{
     CLIENT_ID, ISSUER, Idp, SECRET, authorization, callback, claims, connect, discovery, info,
 };
@@ -37,7 +40,7 @@ async fn sign_in(app: &Application, idp: &Idp, iban: Value) -> TestResponse {
     back
 }
 
-/// The IBAN the declaratie form of the signed-in member starts with.
+/// The IBAN and holder the declaratie form of the signed-in member starts with.
 async fn prefill(app: &Application, session: &TestResponse) -> Value {
     let page = app.get("/declaraties").with_cookies_from(session).await;
     page.assert_inertia().page().props["prefill"].clone()
@@ -100,7 +103,11 @@ async fn the_iban_from_congressus_fills_the_declaratie_form_and_is_kept_encrypte
 
     let session = sign_in(&app, &idp, json!("nl91 abna 0417 1643 00")).await;
 
-    assert_eq!(prefill(&app, &session).await, IBAN);
+    // NOTE: Congressus kennisbank 2637210 gives no holder, so the member's own name fills it.
+    assert_eq!(
+        prefill(&app, &session).await,
+        json!({ "iban": IBAN, "holder": "Lid Een" })
+    );
     let kept = member(a).await?;
     let sealed = kept.issuer_iban.expect("the IBAN");
     assert!(!sealed.windows(IBAN.len()).any(|part| part == IBAN.as_bytes()));
@@ -214,6 +221,27 @@ async fn the_switch_takes_only_a_boolean(app: Application) -> laravel::Result<()
             .assert_invalid(&["on"]);
     }
     assert!(!audited(a, AuditAction::IbanPrefillOn).await?);
+
+    Ok(())
+}
+
+// NOTE: owner, 2026-12-18 (ARCHITECTURE 4.5): the member's IBAN from Congressus, the vereniging's own
+// member administration, is no "nieuw IBAN"; any other IBAN still is.
+#[laravel::test]
+async fn the_members_iban_from_congressus_is_not_a_new_iban(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    switch(&app, a, &pen, true).await.assert_redirect();
+    sign_in(&app, &idp, json!(iban(7))).await;
+    let lid = member(a).await?;
+
+    submit(&app, a, &lid, 1250, 7).await.assert_redirect();
+    assert!(!last(a).await?.new_iban);
+    submit(&app, a, &lid, 1250, 8).await.assert_redirect();
+    assert!(last(a).await?.new_iban);
 
     Ok(())
 }

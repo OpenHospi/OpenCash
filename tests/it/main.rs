@@ -68,7 +68,6 @@ mod sentry;
 mod sign_in;
 mod signup;
 mod site;
-mod special_categories;
 mod subkostenplaatsen;
 mod tls;
 mod traces;

@@ -77,9 +77,6 @@ pub struct Vereniging {
     /// The items of the "Aan de slag" list the penningmeester skipped.
     #[default]
     pub skipped_start_items: Json<Vec<StartItem>>,
-    /// Whether membership reveals a special category of personal data (AVG art. 9 lid 1).
-    #[default]
-    pub special_categories: bool,
 }
 
 impl Vereniging {
