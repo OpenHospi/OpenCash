@@ -170,7 +170,9 @@ test('the metadata badge tells in full what the dashboard reads', async ({ page 
     await page.getByRole('main').getByRole('button', { name: 'Menu in- of uitklappen' }).focus();
     await page.keyboard.press('Tab');
     await expect(badge).toBeFocused();
-    await expect(page.getByText('Alleen metadata. Geen boekhouding, geen documenten.')).toBeVisible();
+    await expect(page.locator('[data-slot=tooltip-content]')).toHaveText(
+        'Alleen metadata. Geen boekhouding, geen documenten.',
+    );
     await expectNoAxeViolations(page);
 });
 
