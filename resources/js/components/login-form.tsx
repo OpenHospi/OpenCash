@@ -14,14 +14,20 @@ import { useMessages, validationMessage } from '@/lang';
 import { conditionalMediationAvailable, forgetUnknownPasskey, getPasskey, type RequestOptions } from '@/passkey';
 
 // shadcn/ui block login-03, for sign-in by e-mail first (docs/ARCHITECTURE.md 4.4): no password, no
-// provider buttons. POST /sign-in answers every address with the passkey prompt; a domain that routes
-// to its vereniging's issuer is #45. The browser also offers the user's passkeys in the field's
-// autofill (conditional mediation), and picking one signs in without Verder.
+// provider buttons. POST /sign-in sends an address at a domain its vereniging verified to that
+// vereniging's issuer and every other address to the passkey prompt. The browser also offers the
+// user's passkeys in the field's autofill (conditional mediation), and picking one signs in without
+// Verder.
 export function LoginForm({ options }: { options: RequestOptions }) {
     const t = useMessages();
     const emailId = useId();
+    const page = usePage<{ errors: Record<string, string> }>();
     // The autofill posts outside the Form, so its refusal is in the page's errors.
-    const refused = usePage<{ errors: Record<string, string> }>().props.errors.credential;
+    const refused = page.props.errors.credential;
+    const issuerRefused = page.flash.issuer;
+    const issuerMessages: Partial<Record<string, string>> = t.signIn.issuer;
+    const issuerMessage =
+        typeof issuerRefused === 'string' ? (issuerMessages[issuerRefused] ?? t.signIn.issuer.refused) : null;
 
     useEffect(() => {
         // A pending conditional request blocks the next page's prompt, so it ends with this page.
@@ -67,6 +73,11 @@ export function LoginForm({ options }: { options: RequestOptions }) {
                             </Field>
                             <Button type="submit">{t.signIn.continue}</Button>
                             <div aria-live="polite">
+                                {issuerMessage && (
+                                    <Alert variant="destructive">
+                                        <AlertDescription>{issuerMessage}</AlertDescription>
+                                    </Alert>
+                                )}
                                 {refused && (
                                     <Alert variant="destructive">
                                         <AlertDescription>{validationMessage(t, refused)}</AlertDescription>

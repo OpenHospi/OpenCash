@@ -75,6 +75,7 @@ congressus-kennisbank 2781242.html 3e95eb44ab0a75dd579f960a643dc61ddbfeae9f5f5c5
 congressus-kennisbank 4449174.html 9bbd0c29e63aa6c7349188b8c96bdc875d9eb2f839d53342cd82c41b96940621 https://support.congressus.nl/nl/articles/4449174-sepa-machtiging-toevoegen-en-of-iban-met-incasso-machtiging-wijzigen
 congressus-kennisbank 9665410.html 7e03ec115029d9d71d64b51e3dc1aee63a83d4e83a7c980be291b2b33c1becf8 https://support.congressus.nl/nl/articles/9665410-betalingen-ontvangen-en-verwerken
 congressus-kennisbank 18356268.html 89d39ef841cb8fb87ac992243b0ed75c35f92ef6f64ae417bfee662e40ebe9d8 https://support.congressus.nl/nl/articles/18356268-inloggen-met-congressus-via-openid-connect
+congressus-kennisbank discovery/www.histos.nl.json 2b15abaf1c2c991e41d45a78016a84f01042686bd5c15a5eef124c397cdee539 https://www.histos.nl/.well-known/openid-configuration
 processor-terms hetzner/DPA_en.pdf c296623216f708fbd59a3adbcb2064618d9acc6953fa52750ae09a65f1999b13 https://www.hetzner.com/AV/DPA_en.pdf
 processor-terms hetzner/TOM_en.pdf 909c29526f544131bf6c3bb4a9dbba084ab091adfb4783c420fba5b483e50d0b https://www.hetzner.com/AV/TOM_en.pdf
 processor-terms hetzner/subcontractors.pdf c9b57ad50cd2bbb1d9023247b3462c0a43aed0c2d02d50090aa1b38f18a2f81c https://www.hetzner.com/AV/subcontractors.pdf
@@ -185,11 +186,14 @@ ABOUT
   the articles `docs/ARCHITECTURE.md` 4.4, 4.5 and question 11 cite as
   "kennisbank <number>": sign-in with OpenID Connect, the OAuth2 app, the
   scopes, `acr` and `amr`, two-step verification, API keys, SEPA mandates
-  and payments
+  and payments; and one Congressus discovery document, of a vereniging
+  website that serves it publicly, for the endpoints, the scopes and the
+  algorithms a Congressus issuer announces (`docs/ARCHITECTURE.md` 4.4,
+  #45)
 - Licence: none stated on the articles; Congressus's terms reserve all
   rights (`docs/specs/congressus-api/PROVENANCE.md`), so they are cache
   only. An article has no version, so its pin is the hash of its text
-  on the fetch date.
+  on the fetch date; the discovery document is pinned on its bytes.
 ABOUT
       ;;
     processor-terms)
