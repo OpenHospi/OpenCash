@@ -12,6 +12,7 @@ mod recovery;
 mod reset;
 
 pub use hardware_key::{HardwareKeyMail, HardwareKeyNotice, device_bound};
+pub(crate) use recovery::six_digits;
 pub use recovery::{Check, Recovered, Recovery, RecoveryCodeMail};
 pub use reset::{PasskeyReset, ResetError};
 
@@ -29,7 +30,7 @@ use webauthn_rs::prelude::{
 use webauthn_rs_proto::ResidentKeyRequirement;
 
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, User, UserId, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, Person, User, UserId, VerenigingId};
 
 /// Why a passkey ceremony failed.
 #[derive(Debug, thiserror::Error, Status)]
@@ -169,19 +170,15 @@ pub fn backed_up(credential: &Credential) -> bool {
 }
 
 /// Makes the creation options of a discoverable passkey with user verification, ES384 first.
-async fn registration(
+fn registration(
     webauthn: &Webauthn,
-    user: &User,
+    vereniging: VerenigingId,
+    user: UserId,
+    person: &Person,
     exclude: Option<Vec<CredentialID>>,
 ) -> laravel::Result<(CreationChallengeResponse, PasskeyRegistration)> {
-    let person = user.person().await?;
     let (mut options, state) = webauthn
-        .start_passkey_registration(
-            handle(user.vereniging_id, user.id),
-            &person.email,
-            &person.name,
-            exclude,
-        )
+        .start_passkey_registration(handle(vereniging, user), &person.email, &person.name, exclude)
         .map_err(|_| PasskeyError::Refused)?;
     let selection = options.public_key.authenticator_selection.get_or_insert_default();
     selection.resident_key = Some(ResidentKeyRequirement::Required);

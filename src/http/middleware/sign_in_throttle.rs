@@ -52,7 +52,7 @@ pub async fn throttle_sign_in(
 /// address, which one subscriber's line usually holds whole.
 // NOTE: RFC 6177 section 3 and RFC 4291 section 2.5.4: an end site gets at least a /64 and picks
 // any interface id in it, so a limit per IPv6 address alone counts nothing.
-fn network(address: IpAddr) -> IpAddr {
+pub fn network(address: IpAddr) -> IpAddr {
     match address.to_canonical() {
         IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from_bits(v6.to_bits() & !u128::from(u64::MAX))),
         v4 => v4,

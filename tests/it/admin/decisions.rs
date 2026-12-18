@@ -18,8 +18,8 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
             .equals("pending.0.name", "V");
         let show = app.get("/admin/verenigingen/1").with_cookies_from(&support).await;
         let page = show.assert_ok().assert_inertia();
-        // Metadata only: name, link, status, counters and whether it leaves; no ledger figure,
-        // document or key.
+        // Metadata only: name, link, status, counters, whether it leaves and its signup; no ledger
+        // figure, document or key.
         let vereniging = page.prop("vereniging").cloned().expect("a vereniging");
         let mut keys: Vec<&str> = vereniging
             .as_object()
@@ -31,13 +31,23 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
         assert_eq!(
             keys,
             [
+                "about",
+                "board_role",
+                "city",
                 "documents",
+                "email_domain",
+                "fast_lane",
                 "id",
                 "journal_entries",
+                "kvk_check",
+                "kvk_number",
                 "leaving",
+                "link",
                 "name",
+                "sign_in",
                 "slug",
                 "status",
+                "submitted_at",
                 "users"
             ]
         );

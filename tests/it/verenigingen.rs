@@ -582,6 +582,10 @@ pub(crate) async fn two_verenigingen() -> laravel::Result<()> {
         })
         .await?;
     }
+    // The seed picks its ids, so a vereniging founded after it takes the next free one.
+    db::query!("SELECT setval('verenigingen_id_seq', 2)")
+        .statement()
+        .await?;
 
     Ok(())
 }

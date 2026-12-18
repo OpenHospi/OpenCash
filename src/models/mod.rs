@@ -28,6 +28,7 @@ pub mod report;
 pub mod rgs;
 mod role;
 mod sign_in_domain;
+mod signup;
 mod subkostenplaats;
 mod user;
 mod vereniging;
@@ -76,6 +77,10 @@ pub use passkey::{
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
+pub use signup::{
+    Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
+    SignupVereniging, fast_lane, names_another_legal_form,
+};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
 pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
