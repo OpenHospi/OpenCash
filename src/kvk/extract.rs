@@ -244,8 +244,7 @@ pub fn legal_form(rechtsvorm: &str) -> Outcome {
         "vereniging met beperkte rechtsbevoegdheid",
         "vereniging zonder volledige rechtsbevoegdheid",
     ];
-    // NOTE: owner question on #726: a vereniging van eigenaars counts as no vereniging until
-    // answered.
+    // NOTE: owner, 2026-12-18 (#726): a vereniging van eigenaars is excluded from OpenCash.
     const OTHER: [&str; 13] = [
         "coöperatie",
         "onderlinge waarborgmaatschappij",

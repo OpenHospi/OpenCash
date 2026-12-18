@@ -1,6 +1,6 @@
 ---
 name: verenigingen-only
-description: OpenCash is for verenigingen only (mainly studie- en studentenverenigingen), never stichtingen, BVs, other legal forms, ZZP or eenmanszaak; Dutch market only; verenigingen without KvK registration may join without the check (owner 2026-12-14)
+description: OpenCash is for verenigingen only (mainly studie- en studentenverenigingen), never stichtingen, BVs, verenigingen van eigenaars, other legal forms, ZZP or eenmanszaak; Dutch market only; verenigingen without KvK registration may join without the check (owner 2026-12-14)
 metadata:
   type: project
 ---
@@ -25,6 +25,9 @@ contributions and commissies.
   the optional signed KvK extract gives the rechtsvorm and a pass moves the
   signup up the queue ([[kvk-check-provider]]). The extract is optional, so
   never claim the onboarding enforces "vereniging only"; a person decides.
+- **No vereniging van eigenaars** (owner, 2026-12-18, #726): an extract
+  with that rechtsvorm does not pass; the signup goes to the normal review
+  without the fast lane.
 - **Without KvK:** a vereniging without KvK registration (beperkte
   rechtsbevoegdheid) may join, without the KvK check (owner, 2026-12-14).
 

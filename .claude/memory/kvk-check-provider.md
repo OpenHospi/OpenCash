@@ -31,6 +31,5 @@ the KvK and OpenCash nothing, and its seal proves the content.
 **How to apply:** never treat a failed or unknown answer as a pass, and
 never reject automatically. A vereniging without KvK registration may join
 without the check (owner, 2026-12-14): onboarding offers "no KvK number" as
-an explicit choice, and it never sees the extract card. Whether a
-vereniging van eigenaars counts is an open owner question on #726; until
-answered it is not a vereniging.
+an explicit choice, and it never sees the extract card. A vereniging van
+eigenaars is excluded ([[verenigingen-only]]).

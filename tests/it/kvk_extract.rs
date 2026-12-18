@@ -10,10 +10,14 @@ use std::sync::OnceLock;
 use app::config::database::ADMIN_CONNECTION;
 use app::config::services::OpenBao;
 use app::kvk::extract::{Outcome, legal_form};
-use app::models::{AuditAction, AuditRecord, Document, KvkExtract, Vereniging, VerenigingId, VerenigingStatus};
+use app::models::{
+    AuditAction, AuditRecord, Document, KvkExtract, Signup, TeamKvkExtractMail, Vereniging, VerenigingId,
+    VerenigingStatus,
+};
 use jiff::{SignedDuration, Timestamp};
 use laravel::db;
 use laravel::http::client::{self, Attachment, Request};
+use laravel::mail;
 use laravel::model::update;
 use laravel::storage;
 use laravel::stream::TryStreamExt;
@@ -24,6 +28,7 @@ use serde_json::Value;
 use crate::database::with_own_database;
 use crate::roles::{Cast, as_user};
 use crate::seal::{CA_CRL_URL, STAMPS_CRL_URL, Seal, Sealer, pki};
+use crate::signup::{found, kvk_answers, signed_up};
 
 const HOME: &str = "/home";
 const UPLOAD: &str = "/kvk-uittreksel";
@@ -431,6 +436,21 @@ async fn the_review_queue_reads_the_outcome_and_puts_a_pass_first(app: Applicati
             .assert_redirect_to(HOME);
             assert_eq!(review().await?.as_deref(), Some("- unknown_legal_form"));
 
+            // NOTE: owner, 2026-12-18 (#726): a vereniging van eigenaars takes no fast lane.
+            upload(
+                app,
+                &cast,
+                &cast.pen,
+                Seal {
+                    lines: lines("90000025", "Vereniging van Eigenaars"),
+                    ..extract("90000025")
+                }
+                .pdf(),
+            )
+            .await
+            .assert_redirect_to(HOME);
+            assert_eq!(review().await?.as_deref(), Some("- other_legal_form"));
+
             upload(app, &cast, &cast.pen, extract("90000025").pdf())
                 .await
                 .assert_redirect_to(HOME);
@@ -443,7 +463,7 @@ async fn the_review_queue_reads_the_outcome_and_puts_a_pass_first(app: Applicati
 }
 
 // NOTE: Handelsregisterbesluit 2008 art. 28 and 30: the verenigingen pass; the coöperatie, the
-// OWM and (until the owner decides, #726) the vereniging van eigenaars do not; the rest is unknown.
+// OWM and the vereniging van eigenaars (owner, 2026-12-18, #726) do not; the rest is unknown.
 #[test]
 fn sorts_the_rechtsvormen_of_the_handelsregister() {
     for (rechtsvorm, outcome) in [
@@ -461,4 +481,80 @@ fn sorts_the_rechtsvormen_of_the_handelsregister() {
     ] {
         assert_eq!(legal_form(rechtsvorm), outcome, "{rechtsvorm}");
     }
+}
+
+/// The app with the synthetic trusted list and the team's address that hears of a passed extract.
+fn notifying() -> Application {
+    app::testing::configure()
+        .with_envs([
+            ("KVK_TRUSTED_LIST", test_anchor()),
+            ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
+        ])
+        .create()
+}
+
+// NOTE: #726 (owner, 2026-12-18): a passed extract moves the application up, so the team hears of
+// it, with the metadata of the admin dashboard only; a refusal sends nothing.
+#[laravel::test(app = notifying)]
+async fn a_passed_extract_mails_the_team_its_metadata_only(app: Application) -> laravel::Result<()> {
+    let _kvk = kvk_answers(found());
+    let signed_in = signed_up(&app, "Synthetica <b>", "pen@example.test", [203, 0, 113, 40]).await;
+    signed_in.assert_redirect_to("/recovery-codes");
+    let vereniging = Vereniging::by_slug("synthetica-b").await?;
+    let kvk = vereniging.kvk_number.clone().expect("a KvK number");
+    let mail = mail::fake();
+    let send = async |seal: Seal| {
+        app.post(UPLOAD)
+            .attach("file", Attachment::from_data(seal.pdf(), "uittreksel.pdf"))
+            .with_cookies_from(&signed_in)
+            .await
+            .assert_redirect_to(HOME);
+    };
+
+    for rechtsvorm in ["Stichting", "Vereniging van eigenaars"] {
+        send(Seal {
+            lines: lines(&kvk, rechtsvorm),
+            ..extract(&kvk)
+        })
+        .await;
+        mail.assert_not_sent::<TeamKvkExtractMail>();
+    }
+    let signup = vereniging
+        .id
+        .scope(async || Signup::find_or_fail(vereniging.id).await)
+        .await?;
+    assert!(!signup.fast_lane);
+    assert_eq!(
+        stored(vereniging.id).await?.map(|kept| kept.outcome),
+        Some(Outcome::OtherLegalForm)
+    );
+
+    send(extract(&kvk)).await;
+    mail.assert_sent_times::<TeamKvkExtractMail>(1);
+    let sent = mail.sent::<TeamKvkExtractMail>();
+    let email = &sent[0];
+    assert!(email.has_to("team@example.test"));
+    assert_eq!(email.subject(), "KvK-uittreksel gecontroleerd: Synthetica <b>");
+    let link = format!("http://localhost/admin/verenigingen/{}", vereniging.id);
+    let html = email.html().unwrap_or_default();
+    assert!(
+        html.contains("Synthetica &lt;b&gt;") && !html.contains("Synthetica <b>"),
+        "{html}"
+    );
+    for part in [html, email.text().unwrap_or_default()] {
+        for needle in ["Utrecht", link.as_str()] {
+            assert!(part.contains(needle), "lacks {needle}: {part}");
+        }
+        for personal in [
+            "pen@",
+            "example.test",
+            "Voorbeeld, Pen",
+            "Studievereniging Voorbeeld",
+            kvk.as_str(),
+        ] {
+            assert!(!part.contains(personal), "holds {personal}: {part}");
+        }
+    }
+
+    Ok(())
 }

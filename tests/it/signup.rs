@@ -802,7 +802,13 @@ async fn a_signup_mails_the_team_its_metadata_only(app: Application) -> laravel:
         "{html}"
     );
     for part in [html, text] {
-        for needle in ["Utrecht", "Studievereniging", "Rechtspersoon, actief", link.as_str()] {
+        for needle in [
+            "Utrecht",
+            "Studievereniging",
+            "Rechtspersoon, actief",
+            "Snelle route",
+            link.as_str(),
+        ] {
             assert!(part.contains(needle), "lacks {needle}: {part}");
         }
         for personal in [

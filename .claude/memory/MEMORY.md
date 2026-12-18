@@ -8,7 +8,7 @@ One line per memory, one fact per file. OpenCash's own decisions come first, the
 ## OpenCash
 
 - [opencash-purpose](opencash-purpose.md): OpenCash is free accounting software (boekhouding) offered as a service at opencash.nl for Dutch verenigingen with commissies, mainly student associations; repo OpenHospi/OpenCash (owner 2026-12-14)
-- [verenigingen-only](verenigingen-only.md): OpenCash is for verenigingen only (mainly studie- en studentenverenigingen), never stichtingen, BVs, other legal forms, ZZP or eenmanszaak; Dutch market only; verenigingen without KvK registration may join without the check (owner 2026-12-14)
+- [verenigingen-only](verenigingen-only.md): OpenCash is for verenigingen only (mainly studie- en studentenverenigingen), never stichtingen, BVs, verenigingen van eigenaars, other legal forms, ZZP or eenmanszaak; Dutch market only; verenigingen without KvK registration may join without the check (owner 2026-12-14, 2026-12-18)
 - [target-audience-student-associations](target-audience-student-associations.md): The main audience is studie- en studentenverenigingen; the motto is "Voor studenten, door studenten." (owner 2026-12-14)
 - [free-forever-donations](free-forever-donations.md): OpenCash is free forever, financed by donations: never subscriptions, paid plans, paywalls or feature tiers; Mollie is never used to bill OpenCash customers; donations via Open Collective through a fiscal host, which one is open (owner 2026-12-14, 2026-12-15)
 - [reports-only-no-filing](reports-only-no-filing.md): OpenCash only reports figures and overviews for BTW, VPB and the jaarrekening; it never files aangiftes with the Belastingdienst, so no Digipoort or SBR filing integration (owner 2026-12-14)
