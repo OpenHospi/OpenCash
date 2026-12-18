@@ -4,7 +4,7 @@
 [package]
 name = "opencash-bank"
 version = "0.1.0"
-description = "Bank statement records and the camt.053 reader"
+description = "Bank statement records, the camt.053 reader and the pain.001 writer"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
