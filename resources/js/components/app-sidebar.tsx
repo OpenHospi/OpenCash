@@ -64,10 +64,7 @@ export interface Shell {
 }
 
 /** Names a status of the vereniging that limits the app: in review, read-only before deletion, or leaving on a date. */
-export type Banner =
-    | { kind: 'pending' }
-    | { kind: 'readonly'; date: string }
-    | { kind: 'leaving'; date: string };
+export type Banner = { kind: 'pending' } | { kind: 'readonly'; date: string } | { kind: 'leaving'; date: string };
 
 const icons: Partial<Record<PageKey, typeof LayoutDashboardIcon>> = {
     overzicht: LayoutDashboardIcon,
