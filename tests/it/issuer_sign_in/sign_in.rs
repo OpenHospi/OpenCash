@@ -9,15 +9,14 @@ use super::*;
 // NOTE: OIDC Core 1.0 section 3.1.2.1 and RFC 7636 section 4.3: code flow, PKCE S256, state and nonce;
 // ASVS 5.0 10.2.3: only the scopes OpenCash needs.
 #[laravel::test]
-async fn the_link_of_a_vereniging_with_an_issuer_goes_to_its_authorization_endpoint(
-    app: Application,
-) -> laravel::Result<()> {
+async fn an_invitation_goes_to_the_issuers_authorization_endpoint(app: Application) -> laravel::Result<()> {
     let idp = Idp::new();
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
+    let (_, link) = invite(&app, a, "lid@example.test").await?;
 
-    let request = authorization(&app.get("/v/a").await);
+    let request = authorization(&accept_through_issuer(&app, &link).await);
     assert_eq!(request["response_type"], "code");
     assert_eq!(request["client_id"], CLIENT_ID);
     assert_eq!(request["scope"], "openid email profile");
@@ -36,7 +35,7 @@ async fn the_link_of_a_vereniging_with_an_issuer_goes_to_its_authorization_endpo
     })
     .await?;
     assert_eq!(
-        authorization(&app.get("/v/a").await)["scope"],
+        authorization(&accept_through_issuer(&app, &link).await)["scope"],
         "openid email profile bank"
     );
 
@@ -44,14 +43,16 @@ async fn the_link_of_a_vereniging_with_an_issuer_goes_to_its_authorization_endpo
 }
 
 #[laravel::test]
-async fn a_member_signs_in_with_one_factor_into_a_new_account_without_a_role(app: Application) -> laravel::Result<()> {
+async fn an_invited_member_links_the_issuer_account_and_signs_in_with_one_factor(
+    app: Application,
+) -> laravel::Result<()> {
     let idp = Idp::new();
     let http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
     let before = users(a).await?;
 
-    let back = sign_in(&app, &idp, "1234", "lid@example.test").await;
+    let back = join(&app, &idp, a, "1234", "lid@example.test").await;
     back.assert_redirect_to("/home");
 
     // NOTE: RFC 6749 section 2.3.1: client_secret_basic, and RFC 7636 section 4.5: the verifier.
@@ -70,20 +71,31 @@ async fn a_member_signs_in_with_one_factor_into_a_new_account_without_a_role(app
             && request.data()["grant_type"] == "authorization_code"
     });
     assert_eq!(users(a).await?, before + 1);
-    let (user, role, audited) = a
+    let (user, role, audited, accepted) = a
         .scope(async || {
             let user = User::query().order_by(User::id.desc()).first_or_fail().await?;
             let role = user.role().await?;
-            let audited = AuditRecord::query()
-                .filter(AuditRecord::action.eq(AuditAction::SignedInWithOneFactor))
-                .filter(AuditRecord::subject_id.eq(i64::from(user.id)))
+            let mut audited = Vec::new();
+            for action in [AuditAction::SignedInWithOneFactor, AuditAction::IssuerAccountLinked] {
+                audited.push(
+                    AuditRecord::query()
+                        .filter(AuditRecord::action.eq(action))
+                        .filter(AuditRecord::subject_id.eq(i64::from(user.id)))
+                        .exists()
+                        .await?,
+                );
+            }
+            let accepted = Invitation::query()
+                .filter(Invitation::user_id.eq(user.id))
+                .filter(Invitation::accepted_at.is_not_null())
                 .exists()
                 .await?;
-            Ok((user, role, audited))
+            Ok((user, role, audited, accepted))
         })
         .await?;
     assert!(role.is_none());
-    assert!(audited);
+    assert_eq!(audited, [true, true]);
+    assert!(accepted);
     assert_eq!(a.scope(async || user.person().await).await?.email, "lid@example.test");
     assert!(user.issuer_subject.is_some());
 
@@ -108,13 +120,13 @@ async fn an_issuer_sign_in_from_an_unknown_browser_tells_the_user(app: Applicati
     connect(&app, a, &pen).await;
     let queue = queue::fake();
 
-    let first = sign_in(&app, &idp, "77", "zeven@example.test").await;
+    let first = join(&app, &idp, a, "77", "zeven@example.test").await;
     first.assert_redirect_to("/home");
     let known = first.cookie(DEVICE_COOKIE).expect("the device cookie");
     queue.assert_not_pushed::<UnknownDeviceNotice>();
 
     // The browser of the first sign-in is known.
-    let start = app.get("/v/a").await;
+    let start = start(&app, "zeven@example.test").await;
     let request = authorization(&start);
     idp.answer(
         idp.sign(&claims("77", &request["nonce"])),
@@ -144,7 +156,7 @@ async fn a_one_factor_sign_in_reaches_no_role_until_the_amr_proves_more(app: App
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
-    sign_in(&app, &idp, "77", "bestuur@example.test")
+    join(&app, &idp, a, "77", "bestuur@example.test")
         .await
         .assert_redirect_to("/home");
     let user = a
@@ -170,7 +182,7 @@ async fn a_one_factor_sign_in_reaches_no_role_until_the_amr_proves_more(app: App
         .assert_redirect_to("/account/passkeys");
 
     // RFC 8176: `mfa` proves more than one factor.
-    let start = app.get("/v/a").await;
+    let start = start(&app, "bestuur@example.test").await;
     let request = authorization(&start);
     let mut strong = claims("77", &request["nonce"]);
     strong["amr"] = json!(["pwd", "mfa"]);
@@ -200,7 +212,7 @@ async fn an_issuer_sign_in_reaches_no_role_where_a_hardware_key_is_required(app:
     let _queue = queue::fake();
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
-    sign_in(&app, &idp, "88", "kas@example.test")
+    join(&app, &idp, a, "88", "kas@example.test")
         .await
         .assert_redirect_to("/home");
     a.scope(async || {
@@ -210,7 +222,7 @@ async fn an_issuer_sign_in_reaches_no_role_where_a_hardware_key_is_required(app:
     })
     .await?;
 
-    let start = app.get("/v/a").await;
+    let start = start(&app, "kas@example.test").await;
     let request = authorization(&start);
     let mut strong = claims("88", &request["nonce"]);
     strong["amr"] = json!(["pwd", "mfa"]);
@@ -226,7 +238,8 @@ async fn an_issuer_sign_in_reaches_no_role_where_a_hardware_key_is_required(app:
     Ok(())
 }
 
-/// Starts a sign-in, lets `change` spoil the answer, and asserts that it is refused with nothing made.
+/// Starts a sign-in of the linked member `lid@example.test`, lets `change` spoil the answer, and
+/// asserts that it is refused with nothing made.
 async fn refused(
     app: &Application,
     idp: &Idp,
@@ -234,7 +247,7 @@ async fn refused(
     change: impl FnOnce(&HashMap<String, String>) -> (String, Value, String),
 ) -> laravel::Result<()> {
     let before = users(a).await?;
-    let start = app.get("/v/a").await;
+    let start = start(app, "lid@example.test").await;
     let request = authorization(&start);
     let (id_token, info, query) = change(&request);
     idp.answer(id_token, info);
@@ -254,6 +267,9 @@ async fn refuses_every_answer_that_fails_a_check(app: Application) -> laravel::R
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
+    join(&app, &idp, a, "1", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
     let ok = |request: &HashMap<String, String>| format!("code=c&state={}", request["state"]);
     let idp = &idp;
     let spoiled = |change: fn(&mut Value)| {
@@ -339,7 +355,10 @@ async fn each_answer_works_once(app: Application) -> laravel::Result<()> {
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
-    let start = app.get("/v/a").await;
+    join(&app, &idp, a, "5", "vijf@example.test")
+        .await
+        .assert_redirect_to("/home");
+    let start = start(&app, "vijf@example.test").await;
     let request = authorization(&start);
     idp.answer(
         idp.sign(&claims("5", &request["nonce"])),
@@ -355,29 +374,193 @@ async fn each_answer_works_once(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 
-// NOTE: ASVS 5.0 6.8.1 and auth-security: an e-mail address never links an account.
+// NOTE: ASVS 5.0 6.8.1 and the owner's decision on #707 and #709 (2026-12-18): joining is by
+// invitation only, and an e-mail address never links an account.
 #[laravel::test]
-async fn an_address_that_signs_in_with_a_passkey_is_never_linked_by_e_mail(app: Application) -> laravel::Result<()> {
+async fn an_uninvited_subject_makes_no_account_whatever_its_address(app: Application) -> laravel::Result<()> {
     let idp = Idp::new();
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
+    join(&app, &idp, a, "1", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
+    let (invited, _) = invite(&app, a, "nieuw@example.test").await?;
     let before = users(a).await?;
 
-    let back = sign_in(&app, &idp, "1", "pen@example.test").await;
-    back.assert_redirect_to("/sign-in");
-    assert_reason(&app, &back, "email_taken").await;
+    // The sign-in of a linked member comes back as another subject, whatever address it names: that
+    // of a passkey account, of an invited user who did not use the link, a new one, or none.
+    for (sub, info) in [
+        ("2", info("2", "pen@example.test")),
+        ("3", info("3", "nieuw@example.test")),
+        ("4", info("4", "ander@example.test")),
+        ("5", json!({ "sub": "5" })),
+    ] {
+        let start = start(&app, "lid@example.test").await;
+        let request = authorization(&start);
+        idp.answer(idp.sign(&claims(sub, &request["nonce"])), info);
+        let back = callback(&app, &start, &format!("code=c&state={}", request["state"])).await;
+        back.assert_redirect_to("/sign-in");
+        assert_reason(&app, &back, "not_invited").await;
+        app.get("/home").with_cookies_from(&back).await.assert_redirect();
+    }
     assert_eq!(users(a).await?, before);
-    let pen_row = a.scope(async || User::find_or_fail(pen.id).await).await?;
-    assert!(pen_row.issuer_subject.is_none());
+    for user in [pen.id, invited.id] {
+        let row = a.scope(async || User::find_or_fail(user).await).await?;
+        assert!(row.issuer_subject.is_none());
+    }
 
-    // Without an address the issuer gives, no account is made either.
-    let start = app.get("/v/a").await;
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 6.4.1: the link is used once; OIDC Core 1.0 section 5.7: one subject is one account.
+#[laravel::test]
+async fn an_invitation_links_one_subject_once(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+
+    // The address at the issuer may differ from the invited one.
+    let (user, link) = invite(&app, a, "lid@example.test").await?;
+    let start = accept_through_issuer(&app, &link).await;
     let request = authorization(&start);
-    idp.answer(idp.sign(&claims("2", &request["nonce"])), json!({ "sub": "2" }));
+    idp.answer(
+        idp.sign(&claims("41", &request["nonce"])),
+        info("41", "ander-adres@example.test"),
+    );
+    callback(&app, &start, &format!("code=c&state={}", request["state"]))
+        .await
+        .assert_redirect_to("/home");
+    let linked = a.scope(async || User::find_or_fail(user.id).await).await?;
+    assert!(linked.issuer_subject.is_some());
+    assert_eq!(a.scope(async || linked.person().await).await?.email, "lid@example.test");
+    // The sign-in page finds the account by the invited address.
+    sign_in(&app, &idp, "41", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
+
+    // The used link starts nothing, and its signature does not cover the issuer's route.
+    app.get(&link).await.assert_status(410);
+    app.post(link.replacen('?', "/issuer?", 1)).await.assert_forbidden();
+
+    // An invitation of another user cannot take a linked subject, nor link a second one to a user.
+    let (_, other) = invite(&app, a, "tweede@example.test").await?;
+    let start = accept_through_issuer(&app, &other).await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("41", &request["nonce"])),
+        info("41", "ander-adres@example.test"),
+    );
     let back = callback(&app, &start, &format!("code=c&state={}", request["state"])).await;
-    assert_reason(&app, &back, "no_email").await;
-    assert_eq!(users(a).await?, before);
+    assert_reason(&app, &back, "other_account").await;
+    let queue = queue::fake();
+    a.scope(async || Invitation::after_reset(&pen, user.id).await).await?;
+    let renewed = sent_link(&app, &queue, "lid@example.test").await;
+    let start = accept_through_issuer(&app, &renewed).await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("42", &request["nonce"])),
+        info("42", "lid@example.test"),
+    );
+    let back = callback(&app, &start, &format!("code=c&state={}", request["state"])).await;
+    assert_reason(&app, &back, "other_account").await;
+    // Its own subject accepts it.
+    let start = accept_through_issuer(&app, &renewed).await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("41", &request["nonce"])),
+        info("41", "ander-adres@example.test"),
+    );
+    callback(&app, &start, &format!("code=c&state={}", request["state"]))
+        .await
+        .assert_redirect_to("/home");
+    app.get(&renewed).await.assert_status(410);
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 6.4.1: an invitation is accepted once, by its passkey or its issuer account.
+#[laravel::test]
+async fn an_invitation_used_while_at_the_issuer_links_nothing(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    let (user, link) = invite(&app, a, "lid@example.test").await?;
+    let first = accept_through_issuer(&app, &link).await;
+    let second = accept_through_issuer(&app, &link).await;
+
+    let request = authorization(&first);
+    idp.answer(
+        idp.sign(&claims("51", &request["nonce"])),
+        info("51", "lid@example.test"),
+    );
+    callback(&app, &first, &format!("code=c&state={}", request["state"]))
+        .await
+        .assert_redirect_to("/home");
+    let request = authorization(&second);
+    idp.answer(
+        idp.sign(&claims("52", &request["nonce"])),
+        info("52", "lid@example.test"),
+    );
+    let back = callback(&app, &second, &format!("code=c&state={}", request["state"])).await;
+    assert_reason(&app, &back, "invitation_used").await;
+    let linked = a.scope(async || User::find_or_fail(user.id).await).await?;
+    assert!(linked.issuer_subject.is_some());
+    sign_in(&app, &idp, "51", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
+    let back = sign_in(&app, &idp, "52", "lid@example.test").await;
+    assert_reason(&app, &back, "not_invited").await;
+
+    Ok(())
+}
+
+// NOTE: owner decision on #709 (2026-12-18): an invitation that offers a role gives it when the
+// issuer account accepts it; a one-factor sign-in still reaches no role (ASVS 5.0 6.3.3).
+#[laravel::test]
+async fn an_issuer_account_accepts_an_invitation_into_a_role(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    let queue = queue::fake();
+    let user = a
+        .scope(async || {
+            let user = User::register(a, "Bestuur Een", "bestuur@example.test").await?;
+            Invitation::from_console(&user, Offer::Role(Grant::Bestuur), "test").await?;
+            Ok(user)
+        })
+        .await?;
+    let link = sent_link(&app, &queue, "bestuur@example.test").await;
+    let start = accept_through_issuer(&app, &link).await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("61", &request["nonce"])),
+        info("61", "bestuur@example.test"),
+    );
+    let back = callback(&app, &start, &format!("code=c&state={}", request["state"])).await;
+    back.assert_redirect();
+    let role = a.scope(async || user.role().await).await?.expect("the role");
+    assert_eq!(role.kind, RoleKind::Bestuur);
+    // A one-factor role holder without a passkey is sent to add one (#681).
+    app.get("/boekingen")
+        .with_cookies_from(&back)
+        .await
+        .assert_redirect_to("/account/passkeys");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invitation_of_a_vereniging_without_an_issuer_offers_only_the_passkey(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, _pen) = vereniging(&app, "A").await?;
+    let (_, link) = invite(&app, a, "lid@example.test").await?;
+    let page = app.get(&link).await;
+    assert_eq!(page.assert_ok().assert_inertia().prop("issuer"), Some(&Value::Null));
 
     Ok(())
 }
@@ -390,7 +573,7 @@ async fn the_e_mail_page_sends_an_issuer_account_to_its_issuer(app: Application)
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
-    sign_in(&app, &idp, "61", "lid@gmail.com")
+    join(&app, &idp, a, "61", "lid@gmail.com")
         .await
         .assert_redirect_to("/home");
 

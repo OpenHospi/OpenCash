@@ -56,7 +56,6 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
                 "link",
                 "name",
                 "sign_in",
-                "slug",
                 "status",
                 "submitted_at",
                 "users"

@@ -52,7 +52,7 @@ async fn its_own_host_serves_the_dashboard_and_nothing_else(app: Application) ->
             "/boekingen",
             "/documenten",
             "/settings/users",
-            "/v/v-1",
+            "/invitations/1",
             "/api/version",
             "/admin/sign-in",
         ] {

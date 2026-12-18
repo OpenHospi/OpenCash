@@ -346,7 +346,7 @@ test('the sign-in screen refuses an unknown address and lets an address at two v
     // The autofill of each new sign-in page would answer at once, so the key refuses until the choice.
     await key.verifies(false);
 
-    await page.getByLabel('E-mailadres').fill(`niemand.${second.slug}@example.test`);
+    await page.getByLabel('E-mailadres').fill(`niemand.${second.tag}@example.test`);
     await page.getByRole('button', { name: 'Verder' }).click();
     await expect(page.getByText('Geen account gevonden. Vraag je penningmeester om een uitnodiging.')).toBeVisible();
     await expectNoAxeViolations(page);

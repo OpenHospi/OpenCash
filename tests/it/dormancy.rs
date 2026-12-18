@@ -148,7 +148,7 @@ async fn a_member_without_a_role_keeps_nothing_awake(app: Application) -> larave
 #[laravel::test]
 async fn a_passkey_sign_in_records_the_day(app: Application) -> laravel::Result<()> {
     at(&app, date(2029, 6, 3), 9, 0, 0)?;
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let _queue = queue::fake();
     let (enrolment, _) = enrolled(&app, &link).await;
     enrolment.assert_authenticated();

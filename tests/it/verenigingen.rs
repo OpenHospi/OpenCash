@@ -96,17 +96,20 @@ async fn the_command_creates_a_vereniging_with_its_penningmeester(app: Applicati
     .await
 }
 
+// NOTE: decision on #709 (2026-12-18): no address names a vereniging, so it has no slug and no row
+// is shown by one before sign-in.
 #[laravel::test]
-async fn the_default_sign_in_slug_drops_accents_and_punctuation(app: Application) -> laravel::Result<()> {
-    for (name, slug) in [
-        ("Synthetica", "synthetica"),
-        ("Café Noir", "cafe-noir"),
-        ("S.V. 't Voorbeeld!", "sv-t-voorbeeld"),
-    ] {
-        let (id, _) = vereniging(&app, name).await?;
-        let stored = id.scope(async || Vereniging::find_or_fail(id).await).await?.slug;
-        assert_eq!(stored, slug, "{name}");
-    }
+async fn no_vereniging_has_a_slug_or_a_row_shown_before_sign_in(_app: Application) -> laravel::Result<()> {
+    let columns = db::query!(
+        "SELECT count(*) FROM information_schema.columns WHERE table_name = 'verenigingen' AND column_name = 'slug'"
+    )
+    .scalar::<i64>()
+    .await?;
+    let policies =
+        db::query!("SELECT count(*) FROM pg_policies WHERE tablename = 'verenigingen' AND policyname = 'sign_in'")
+            .scalar::<i64>()
+            .await?;
+    assert_eq!((columns, policies), (Some(0), Some(0)));
 
     Ok(())
 }
@@ -314,7 +317,7 @@ async fn a_vereniging_without_a_standard_kostenplaats_is_refused_at_commit(app: 
         async |_| {
             let refused = c
                 .scope(async || {
-                    db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'C', 'c')")
+                    db::query!("INSERT INTO verenigingen (id, name) VALUES (current_vereniging(), 'C')")
                         .insert()
                         .await
                 })
@@ -563,7 +566,7 @@ pub(crate) async fn two_verenigingen() -> laravel::Result<()> {
             db::query!("SELECT set_config('opencash.vereniging_id', {id}, true)")
                 .statement()
                 .await?;
-            db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'V', 'v-' || current_vereniging())")
+            db::query!("INSERT INTO verenigingen (id, name) VALUES (current_vereniging(), 'V')")
                 .insert()
                 .await?;
             let vereniging = serde_json::from_str(&id).expect("an id");
