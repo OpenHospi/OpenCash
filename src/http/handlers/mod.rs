@@ -68,6 +68,7 @@ pub mod leave_confirmations;
 pub mod leaving;
 pub mod mollie_authorizations;
 pub mod mollie_connections;
+pub mod mollie_days;
 pub mod mollie_openings;
 pub mod mollie_starts;
 pub mod omzetbelastingnummers;

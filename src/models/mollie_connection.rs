@@ -426,7 +426,8 @@ impl MollieConnection {
     }
 
     /// Reads Mollie's balance at the start and the Mollie-saldo account's, while no opening
-    /// entry is posted; `None` before the start is chosen or after the entry.
+    /// entry is posted; `None` before the start is chosen, after the entry, or once the boekjaar
+    /// of the start is no longer open.
     ///
     /// # Errors
     ///
@@ -436,6 +437,18 @@ impl MollieConnection {
         let (Some(on), Some(account), None) = (self.pull_from, self.account_id, self.opening_entry_id) else {
             return Ok(None);
         };
+        let open = Boekjaar::query()
+            .filter(
+                Boekjaar::vereniging_id.eq(self.vereniging_id)
+                    & Boekjaar::starts_on.le(on)
+                    & Boekjaar::ends_on.ge(on)
+                    & Boekjaar::state.eq(BoekjaarState::Open),
+            )
+            .exists()
+            .await?;
+        if !open {
+            return Ok(None);
+        }
         let access = self.access().await?;
         let mollie = mollie::balance_report(&access, on)
             .await
