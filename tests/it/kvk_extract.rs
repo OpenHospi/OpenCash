@@ -11,8 +11,7 @@ use app::config::database::ADMIN_CONNECTION;
 use app::config::services::OpenBao;
 use app::kvk::extract::{Outcome, legal_form};
 use app::models::{
-    AuditAction, AuditRecord, Document, KvkExtract, Signup, TeamKvkExtractMail, Vereniging, VerenigingId,
-    VerenigingStatus,
+    AuditAction, AuditRecord, Document, KvkExtract, TeamKvkExtractMail, Vereniging, VerenigingId, VerenigingStatus,
 };
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
@@ -29,7 +28,7 @@ use serde_json::Value;
 use crate::database::with_own_database;
 use crate::roles::{Cast, as_user};
 use crate::seal::{CA_CRL_URL, STAMPS_CRL_URL, Seal, Sealer, pki};
-use crate::signup::{found, kvk_answers, signed_up};
+use crate::signup::{found, founded, kvk_answers, signed_up};
 
 const HOME: &str = "/home";
 const UPLOAD: &str = "/kvk-uittreksel";
@@ -501,7 +500,7 @@ async fn a_passed_extract_mails_the_team_its_metadata_only(app: Application) -> 
     let _kvk = kvk_answers(found());
     let signed_in = signed_up(&app, "Synthetica <b>", "pen@example.test", [203, 0, 113, 40]).await;
     signed_in.assert_redirect_to("/recovery-codes");
-    let vereniging = Vereniging::by_slug("synthetica-b").await?;
+    let (vereniging, signup) = founded(&signed_in).await?;
     let kvk = vereniging.kvk_number.clone().expect("a KvK number");
     let mail = mail::fake();
     let send = async |seal: Seal| {
@@ -520,10 +519,6 @@ async fn a_passed_extract_mails_the_team_its_metadata_only(app: Application) -> 
         .await;
         mail.assert_not_sent::<TeamKvkExtractMail>();
     }
-    let signup = vereniging
-        .id
-        .scope(async || Signup::find_or_fail(vereniging.id).await)
-        .await?;
     assert!(!signup.fast_lane);
     assert_eq!(
         stored(vereniging.id).await?.map(|kept| kept.outcome),

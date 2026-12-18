@@ -202,7 +202,7 @@ async fn signed_up_without_kvk(app: &Application, name: &str, email: &str, ip: i
 }
 
 /// Reads the vereniging the signup signed its applicant in to, with its signup.
-async fn founded(response: &TestResponse) -> laravel::Result<(Vereniging, Signup)> {
+pub(crate) async fn founded(response: &TestResponse) -> laravel::Result<(Vereniging, Signup)> {
     let id = response
         .session("signed_in")
         .and_then(|signed_in| signed_in["vereniging"].as_i64())
