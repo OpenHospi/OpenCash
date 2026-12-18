@@ -13,6 +13,7 @@ import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 
@@ -33,18 +34,26 @@ interface Bank {
     value: string;
     name: string;
     iban: string;
+    /** Whether OpenCash writes a payment file for the bank of this account. */
+    file: boolean;
 }
 
 interface Props {
-    payout: 'hand' | 'sepa';
     banks: Bank[];
     declaraties: Declaratie[];
+    /** The penningmeester pays; every other role only reads. */
+    canPay: boolean;
 }
+
+type Method = 'file' | 'hand';
 
 const PAYMENT_FILES = '/declaraties/betaalbestanden';
 
-/** The approved declaraties that wait for payment, and the SEPA payment file the penningmeester makes of them. */
-export default function Uitbetalen({ payout, banks, declaraties }: Props) {
+/**
+ * The approved declaraties that wait for payment, and the SEPA payment file the penningmeester makes of them
+ * for an account whose bank OpenCash writes one for.
+ */
+export default function Uitbetalen({ banks, declaraties, canPay }: Props) {
     const t = useMessages();
     const d = t.declaraties;
     const format = useFormat();
@@ -53,11 +62,15 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
     const download = page.flash.download;
     const [bank, setBank] = useState(banks[0]?.value ?? '');
     const [chosen, setChosen] = useState<number[]>([]);
+    const [picked, setPicked] = useState<Method | null>(null);
+    const account = banks.find(({ value }) => value === bank);
+    const method: Method = account?.file ? (picked ?? 'file') : 'hand';
+    const filing = canPay && method === 'file';
+    const inFiles = declaraties.some((declaratie) => declaratie.file);
     const open = declaraties.filter((declaratie) => !declaratie.file);
     const total = declaraties
         .filter((declaratie) => chosen.includes(declaratie.id))
         .reduce((sum, declaratie) => sum + declaratie.cents, 0);
-    const sepa = payout === 'sepa';
     const error = errors.declaraties ?? errors.bank;
 
     useEffect(() => {
@@ -78,8 +91,7 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
             title={t.navigation.uitbetalen}
             crumbs={[{ label: t.navigation.declaraties, href: '/declaraties' }]}
             action={
-                sepa &&
-                banks.length > 0 && (
+                filing && (
                     <>
                         <Tooltip>
                             <TooltipTrigger
@@ -98,43 +110,59 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
             }
             line={chosen.length > 0 ? d.chosen(chosen.length, format.money(total)) : undefined}
             filters={
-                sepa &&
+                canPay &&
                 banks.length > 0 && (
-                    <Field orientation="horizontal" className="w-full min-w-0 sm:w-auto">
-                        <FieldLabel htmlFor="bank" className="flex-none">
-                            {d.payFrom}
-                        </FieldLabel>
-                        <Select
-                            items={banks.map(({ value, name, iban }) => ({ value, label: `${name} · ${iban}` }))}
-                            value={bank}
-                            onValueChange={(value: string | null) => value && setBank(value)}
-                        >
-                            <SelectTrigger id="bank" className="min-w-0 flex-1 sm:flex-none">
-                                <SelectValue className="truncate" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {banks.map((item) => (
-                                    <SelectItem key={item.value} value={item.value}>
-                                        {item.name} · <span className="tabular-nums">{item.iban}</span>
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </Field>
+                    <>
+                        <Field orientation="horizontal" className="w-full min-w-0 sm:w-auto">
+                            <FieldLabel htmlFor="bank" className="flex-none">
+                                {d.payFrom}
+                            </FieldLabel>
+                            <Select
+                                items={banks.map(({ value, name, iban }) => ({ value, label: `${name} · ${iban}` }))}
+                                value={bank}
+                                onValueChange={(value: string | null) => {
+                                    if (!value) return;
+                                    setBank(value);
+                                    setPicked(null);
+                                }}
+                            >
+                                <SelectTrigger id="bank" className="min-w-0 flex-1 sm:flex-none">
+                                    <SelectValue className="truncate" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {banks.map((item) => (
+                                        <SelectItem key={item.value} value={item.value}>
+                                            {item.name} · <span className="tabular-nums">{item.iban}</span>
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </Field>
+                        {account?.file && (
+                            <ToggleGroup
+                                variant="outline"
+                                aria-label={d.method}
+                                value={[method]}
+                                onValueChange={(value: string[]) => {
+                                    const next = value[0];
+                                    if (next === 'file' || next === 'hand') setPicked(next);
+                                }}
+                            >
+                                <ToggleGroupItem value="file">{d.methodFile}</ToggleGroupItem>
+                                <ToggleGroupItem value="hand">{d.methodHand}</ToggleGroupItem>
+                            </ToggleGroup>
+                        )}
+                    </>
                 )
             }
         >
-            {!sepa && (
+            {canPay && account && !account.file && (
                 <Alert>
                     <InfoIcon />
-                    <AlertDescription>
-                        <Link href="/settings/bankrekeningen" className="underline underline-offset-4">
-                            {d.byHand}
-                        </Link>
-                    </AlertDescription>
+                    <AlertDescription>{d.noFile}</AlertDescription>
                 </Alert>
             )}
-            {sepa && banks.length === 0 && (
+            {canPay && banks.length === 0 && (
                 <Alert>
                     <InfoIcon />
                     <AlertDescription>
@@ -161,7 +189,7 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
                         <TableCaption className="sr-only">{d.payCaption}</TableCaption>
                         <TableHeader className="bg-muted">
                             <TableRow>
-                                {sepa && (
+                                {filing && (
                                     <TableHead scope="col" className="w-10">
                                         <Checkbox
                                             aria-label={d.chooseAll}
@@ -184,7 +212,7 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
                                 <TableHead scope="col" className="text-right">
                                     {t.common.amount}
                                 </TableHead>
-                                {sepa && (
+                                {inFiles && (
                                     <TableHead scope="col">
                                         <span className="sr-only">{d.inFile}</span>
                                     </TableHead>
@@ -194,7 +222,7 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
                         <TableBody>
                             {declaraties.map((declaratie) => (
                                 <TableRow key={declaratie.id}>
-                                    {sepa && (
+                                    {filing && (
                                         <TableCell>
                                             {!declaratie.file && (
                                                 <Checkbox
@@ -236,7 +264,7 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
                                     <TableCell className="text-right tabular-nums">
                                         {format.money(declaratie.cents)}
                                     </TableCell>
-                                    {sepa && (
+                                    {inFiles && (
                                         <TableCell>
                                             {declaratie.file && (
                                                 <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:justify-end sm:gap-2">
@@ -251,20 +279,22 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
                                                             {d.downloadAgain}
                                                         </span>
                                                     </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        aria-label={d.releaseOf(declaratie.description)}
-                                                        onClick={() =>
-                                                            router.post(
-                                                                `/declaraties/${declaratie.id}/vrijgave`,
-                                                                {},
-                                                                { preserveScroll: true },
-                                                            )
-                                                        }
-                                                    >
-                                                        {d.release}
-                                                    </Button>
+                                                    {canPay && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            aria-label={d.releaseOf(declaratie.description)}
+                                                            onClick={() =>
+                                                                router.post(
+                                                                    `/declaraties/${declaratie.id}/vrijgave`,
+                                                                    {},
+                                                                    { preserveScroll: true },
+                                                                )
+                                                            }
+                                                        >
+                                                            {d.release}
+                                                        </Button>
+                                                    )}
                                                 </div>
                                             )}
                                         </TableCell>

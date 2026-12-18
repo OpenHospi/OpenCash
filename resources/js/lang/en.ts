@@ -411,7 +411,7 @@ const en: Messages = {
         declaratieAccount: 'Switch on Expense claims payable in the chart of accounts, and book the repayment on it.',
         declaratieDecided: 'This expense claim has been decided already.',
         declaratiePaid: 'This expense claim is not approved, or paid already.',
-        paymentFileByHand: 'Switch on the SEPA payment file under Bank accounts.',
+        paymentFileNoProfile: 'OpenCash makes no payment file for the bank of this account.',
         paymentFileBank: 'Choose a bank account of the association.',
         paymentFileMany: 'Choose at most 500 expense claims.',
         paymentFileDeclaratie: 'A chosen expense claim is not approved, paid already or in a payment file already.',
@@ -1432,7 +1432,10 @@ const en: Messages = {
         releaseOf: (description: string) => `Release ${description} from the payment file`,
         nothingToPay: 'No approved expense claims waiting for payment.',
         noBank: 'Add a bank account of the association first.',
-        byHand: 'The association pays expense claims by hand. Switch on the SEPA payment file under Bank accounts.',
+        method: 'Pay with',
+        methodFile: 'SEPA file',
+        methodHand: 'Pay yourself',
+        noFile: 'OpenCash makes no payment file for this bank. Pay the expense claims yourself at the bank.',
         fileHint: 'Upload the file at the bank. The bank statement then closes each expense claim in To process.',
     },
     rapporten: {
@@ -1676,7 +1679,6 @@ const en: Messages = {
         none: 'No bank accounts yet.',
         changeKostenplaats: 'Change cost centre',
         kostenplaatsOf: (name: string) => `Cost centre of ${name}`,
-        payout: 'Pay expense claims with a SEPA payment file',
     },
     inloggen: {
         prefillIban: 'Prefill the IBAN from Congressus',
@@ -1689,6 +1691,11 @@ const en: Messages = {
         unverified: 'Not verified',
         addDomain: 'Add domain',
         issuerHeading: 'Issuer',
+        congressusRefresh: 'In your Congressus app, switch on Refresh token toestaan.',
+        noRefreshToken:
+            'Your issuer gave no refresh token at the last sign-in. A member you remove there stays signed in until the session ends.',
+        noRefreshTokenCongressus:
+            'Congressus gave no refresh token at the last sign-in. Switch on Refresh token toestaan in your Congressus app, or a member you remove there stays signed in until the session ends.',
         kind: 'Kind',
         kinds: { congressus: 'Congressus', generic: 'Another OpenID Connect issuer' },
         address: 'Website or issuer URL',
