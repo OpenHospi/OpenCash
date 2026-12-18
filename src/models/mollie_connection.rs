@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use laravel::auth::{Authorizable, policy};
+use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::errors::Status;
 use laravel::model::{create, model, update};
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::mollie::Mollie;
 use crate::encryption::{self, KeyError};
-use crate::models::{AuditAction, AuditRecord, RoleKind, User, UserId, Vereniging, VerenigingId, VerenigingStatus};
+use crate::models::{AuditAction, AuditRecord, IntegrationPolicy, User, UserId, VerenigingId};
 use crate::mollie::{self, MollieError, Organization, Tokens};
 
 /// The vereniging's own Mollie account, connected through Mollie Connect (`docs/ARCHITECTURE.md`
@@ -79,7 +79,7 @@ impl MollieConnection {
         organization: &Organization,
         source: &str,
     ) -> laravel::Result<Self> {
-        actor.authorize(MolliePolicy::connect, ()).await?;
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
         let granted: Vec<&str> = tokens.scope.split_whitespace().collect();
         if !mollie::SCOPES.split(' ').all(|scope| granted.contains(&scope)) {
             return Err(MollieConnectionError::MissingScope.into());
@@ -140,7 +140,7 @@ impl MollieConnection {
     /// Returns a `403` unless `actor` may connect Mollie, a `404` without a connection, and the
     /// errors of [`Self::end`].
     pub async fn disconnect(actor: &User, source: &str) -> laravel::Result<()> {
-        actor.authorize(MolliePolicy::connect, ()).await?;
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
         let connection = Self::query()
             .filter(Self::vereniging_id.eq(actor.vereniging_id))
             .lock_for_update()
@@ -226,25 +226,4 @@ fn record(id: i64, field: &str) -> String {
 
 async fn seal(vereniging: VerenigingId, id: i64, field: &str, plaintext: &[u8]) -> laravel::Result<Vec<u8>> {
     encryption::encrypt(vereniging, &record(id, field), plaintext).await
-}
-
-/// Who may connect and disconnect the vereniging's Mollie account.
-pub struct MolliePolicy;
-
-#[policy]
-impl MolliePolicy {
-    /// Allows the penningmeester of an active vereniging; a pending one reaches no third party until
-    /// the OpenCash team approved it (ARCHITECTURE 4.3).
-    pub async fn connect(user: &User) -> laravel::Result<bool> {
-        let penningmeester = user
-            .role()
-            .await?
-            .is_some_and(|role| role.kind == RoleKind::Penningmeester);
-        if !penningmeester {
-            return Ok(false);
-        }
-        let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
-
-        Ok(vereniging.status == VerenigingStatus::Active)
-    }
 }

@@ -1,15 +1,23 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
-import { CircleCheckIcon, NotebookPenIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
+import { router, useForm } from '@inertiajs/react';
+import {
+    CircleCheckIcon,
+    CopyCheckIcon,
+    CopyXIcon,
+    NotebookPenIcon,
+    TriangleAlertIcon,
+    UploadIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
 import { FormDialog } from '@/components/form-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
-import { RowActions, rowActionsCell } from '@/components/row-actions';
+import { PossibleDuplicate } from '@/components/possible-duplicate';
+import { type RowAction, RowActions, rowActionsCell } from '@/components/row-actions';
 import type { Subkostenplaatsen } from '@/components/subkostenplaats-select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -47,6 +55,7 @@ export default function TeVerwerken({ canBook, accounts, lines, parked, ...choic
     const t = useMessages();
     const v = t.teVerwerken;
     const format = useFormat();
+    const decisions = useDecisions();
 
     return (
         <Page
@@ -165,6 +174,7 @@ export default function TeVerwerken({ canBook, accounts, lines, parked, ...choic
                                         </TableCell>
                                         <TableCell className="whitespace-normal">
                                             <div className="font-medium">{who}</div>
+                                            {line.possibleDuplicate && <PossibleDuplicate />}
                                             <div className="text-muted-foreground">
                                                 {line.description ||
                                                     (line.code && bankTransactionFamilyLabel(t, line.code))}
@@ -215,6 +225,7 @@ export default function TeVerwerken({ canBook, accounts, lines, parked, ...choic
                                                                 />
                                                             ),
                                                         },
+                                                        ...(line.possibleDuplicate ? decisions(line.id) : []),
                                                     ]}
                                                 />
                                             </TableCell>
@@ -228,6 +239,18 @@ export default function TeVerwerken({ canBook, accounts, lines, parked, ...choic
             )}
         </Page>
     );
+}
+
+/** Keeps a possible duplicate as a line of its own, or confirms it, which takes it off the list. */
+function useDecisions(): (line: number) => RowAction[] {
+    const v = useMessages().teVerwerken;
+    const decide = (line: number, decision: 'confirmed' | 'kept') =>
+        router.post(`${TE_VERWERKEN}/${line}/dubbel`, { decision }, { preserveScroll: true });
+
+    return (line) => [
+        { label: v.keepBoth, icon: CopyCheckIcon, onSelect: () => decide(line, 'kept') },
+        { label: v.confirmDuplicate, icon: CopyXIcon, destructive: true, onSelect: () => decide(line, 'confirmed') },
+    ];
 }
 
 /** Uploads one camt.053 statement file; its new lines join the list. */

@@ -29,6 +29,7 @@ mod passkey;
 pub mod report;
 pub mod rgs;
 mod role;
+mod second_factor;
 mod sign_in_domain;
 mod signup;
 mod subkostenplaats;
@@ -41,8 +42,8 @@ pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewA
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
-    BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Imported,
-    LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration,
+    BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Duplicate,
+    Imported, LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
 pub use betaling_aan_persoon::{
@@ -66,7 +67,7 @@ pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,
 };
-pub use issuer::{Connection, Issuer, IssuerError, IssuerKind, IssuerPolicy};
+pub use issuer::{Connection, Issuer, IssuerError, IssuerKind};
 pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
@@ -74,13 +75,14 @@ pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use leaving::{
     DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
 };
-pub use mollie_connection::{MollieConnection, MollieConnectionError, MolliePolicy};
+pub use mollie_connection::{MollieConnection, MollieConnectionError};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
+pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
@@ -88,7 +90,7 @@ pub use signup::{
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
-pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
+pub use vereniging::{IntegrationPolicy, Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
 pub use xaf_import::{XafImport, XafImportAccount, XafImportAccountId, XafImportId};
 
 /// Defines the id of a model, so one id never passes for another.

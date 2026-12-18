@@ -731,7 +731,18 @@ async fn a_refused_file_takes_the_files_kept_before_it_out_of_the_storage(app: A
         .assert_invalid_messages(&[("files", "documentLocked")]);
     // The storage is cleared in the background once the rollback ends.
     let until = Instant::now() + Duration::from_secs(5);
-    while disk.all_files("").try_next().await?.is_some() && Instant::now() < until {
+    while Instant::now() < until {
+        match disk.all_files("").try_next().await {
+            Ok(None) => break,
+            Ok(Some(_)) => {}
+            // NOTE: laravel-rust-http 0.4.0 `storage/local.rs` lists a folder the clean-up may
+            // remove before the listing reads it, which reports NotFound; the clean-up is not done.
+            Err(error)
+                if error
+                    .downcast_ref::<std::io::Error>()
+                    .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound) => {}
+            Err(error) => return Err(error),
+        }
         laravel::task::sleep(Duration::from_millis(20)).await;
     }
     nothing_kept(a, &disk).await

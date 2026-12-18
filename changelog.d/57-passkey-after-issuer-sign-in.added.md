@@ -1,0 +1,1 @@
+- A board member, kascommissie member or aspirant-penningmeester who signs in through Congressus is asked for their passkey right after, and reaches the books only once it is given. A refused passkey sends the member an e-mail.

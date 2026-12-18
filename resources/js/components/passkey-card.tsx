@@ -29,6 +29,7 @@ export function PasskeyCard({
     ceremony,
     onError,
     automatic = false,
+    refused = false,
 }: {
     title: string;
     description?: string;
@@ -39,9 +40,12 @@ export function PasskeyCard({
     /** Runs with the server's refusal of an answer, and the answer. */
     onError?: (errors: Record<string, string>, answer: RequestPayload) => void;
     automatic?: boolean;
+    /** The server refused the last answer with a redirect, which carries no validation error. */
+    refused?: boolean;
 }) {
     const t = useMessages();
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
+    const refusal = errors.credential ?? (refused ? 'passkey' : undefined);
     const [failed, setFailed] = useState(false);
     const [busy, setBusy] = useState(false);
     const buttonRef = useRef<HTMLButtonElement>(null);
@@ -50,8 +54,8 @@ export function PasskeyCard({
         ? t.passkey.unsupported
         : failed
           ? cancelled
-          : errors.credential
-            ? validationMessage(t, errors.credential)
+          : refusal
+            ? validationMessage(t, refusal)
             : null;
     const showButton = !automatic || (supported && message !== null);
 
@@ -73,7 +77,7 @@ export function PasskeyCard({
     }
 
     // Runs once when the page opens; a refused answer the server sent back waits for the button.
-    const [startsAutomatically] = useState(automatic && supported && !errors.credential);
+    const [startsAutomatically] = useState(automatic && supported && !refusal);
     useEffect(() => {
         if (!startsAutomatically) {
             return;
