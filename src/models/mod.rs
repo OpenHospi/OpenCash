@@ -31,6 +31,7 @@ mod leaving;
 mod mollie_connection;
 mod mollie_day;
 mod mollie_transaction;
+pub mod notice;
 mod passkey;
 mod payment_file;
 mod recurring_booking;
@@ -48,7 +49,7 @@ pub mod xaf_switch;
 
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
-pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
+pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminRole, AdminVereniging};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
     HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata, ProposedLine, RatioBasis,
@@ -119,7 +120,9 @@ pub use signup::{
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
-pub use vereniging::{IntegrationPolicy, Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
+pub use vereniging::{
+    IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, Vereniging, VerenigingId, VerenigingStatus,
+};
 pub use xaf_switch::{
     XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId,
 };

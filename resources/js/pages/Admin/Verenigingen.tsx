@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link } from '@inertiajs/react';
-import { Building2Icon } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { Building2Icon, CheckIcon } from 'lucide-react';
 
+import { AdminNotice } from '@/components/admin-notice';
 import type { AdminPerson } from '@/components/admin-sidebar';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -46,9 +48,22 @@ interface Props {
 export default function Verenigingen({ base, admin, verenigingen }: Props) {
     const t = useMessages();
     const a = t.admin;
+    const sent = usePage().flash.noticeSent === true;
 
     return (
-        <AdminLayout title={a.verenigingen} base={base} admin={admin} section="verenigingen">
+        <AdminLayout
+            title={a.verenigingen}
+            base={base}
+            admin={admin}
+            section="verenigingen"
+            action={admin.role === 'bestuur' && <AdminNotice base={base} />}
+        >
+            {sent && (
+                <Alert role="status">
+                    <CheckIcon />
+                    <AlertDescription>{a.noticeSent}</AlertDescription>
+                </Alert>
+            )}
             {verenigingen.length === 0 ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>
