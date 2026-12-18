@@ -219,7 +219,10 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('link', { name: 'Btw en vpb' }).click();
     await page.getByRole('button', { name: 'Ingangsdatum' }).click();
-    await page.locator('[data-today]').getByRole('button').click();
+    // Btw-plichtig from the first day of the boekjaar, so the tijdvak before the switch never depends on today.
+    const firstDay = page.locator('[data-day="2026-09-01"]');
+    while (!(await firstDay.isVisible())) await page.locator('.rdp-button_previous').click();
+    await firstDay.getByRole('button').click();
     await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
     await page.getByRole('button', { name: 'Status vastleggen' }).click();
     await expect(page.getByRole('heading', { level: 3, name: 'Aangiften' })).toBeVisible();
@@ -229,8 +232,7 @@ test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page
     await page
         .getByLabel('XAF van dit boekjaar tot de overstap')
         .setInputFiles({ name: 'lopend.xaf', mimeType: 'application/xml', buffer: Buffer.from(xafCurrent()) });
-    // The btw status starts today, so the switch lies after the end of the tijdvak that holds today.
-    await page.getByLabel('Eerste dag in OpenCash').fill('2027-03-01');
+    await page.getByLabel('Eerste dag in OpenCash').fill('2026-12-01');
     await page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }).click();
 
     await expect(page.getByRole('heading', { level: 3, name: 'Btw-aangiften in het vorige pakket' })).toBeVisible();
