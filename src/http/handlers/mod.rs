@@ -64,6 +64,7 @@ pub mod rgs_moves;
 pub mod roles;
 pub mod sessions;
 pub mod sign_in;
+pub mod signup;
 pub mod site;
 pub mod subkostenplaatsen;
 pub mod subkostenplaatsen_layer;

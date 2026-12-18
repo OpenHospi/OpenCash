@@ -32,7 +32,8 @@ pub async fn store(
         .scope(async || {
             let invitation = Invitation::open(enrolment.user, enrolment.invitation).await?;
             let user = User::find_or_fail(enrolment.user).await?;
-            let codes = Passkey::enrol(&webauthn, &user, &answer, &enrolment.state, proposed_name(&request)).await?;
+            let credential = Passkey::verify(&webauthn, &answer, &enrolment.state)?;
+            let codes = Passkey::enrol(&user, &credential, proposed_name(&request)).await?;
             invitation.accept().await?;
 
             Ok((user, codes))

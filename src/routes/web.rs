@@ -16,8 +16,8 @@ use crate::http::handlers::{
     document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
     journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations,
     leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
-    recovery_codes, reports, rgs_moves, roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer,
-    te_verwerken, user_invitations, users, vereniging_sign_in,
+    recovery_codes, reports, rgs_moves, roles, sessions, sign_in, signup, site, subkostenplaatsen,
+    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -65,6 +65,25 @@ pub fn routes(route: &mut Router) {
             .post("/v/{slug}/recovery/passkey", account_recovery_passkey::store)
             .middleware(throttle_sign_in);
         route.post("/passkeys", passkeys::store).middleware(throttle_sign_in);
+        route.get("/aanmelden", signup::email::show);
+        route
+            .post("/aanmelden", signup::email::store)
+            .middleware(throttle_sign_in);
+        route.get("/aanmelden/code", signup::code::show);
+        route
+            .post("/aanmelden/code", signup::code::store)
+            .middleware(throttle_sign_in);
+        route
+            .put("/aanmelden/code", signup::code::update)
+            .middleware(throttle_sign_in);
+        route.get("/aanmelden/vereniging", signup::vereniging::show);
+        route.post("/aanmelden/vereniging", signup::vereniging::store);
+        route.get("/aanmelden/boekjaar", signup::boekjaar::show);
+        route.post("/aanmelden/boekjaar", signup::boekjaar::store);
+        route.get("/aanmelden/passkey", signup::passkey::show);
+        route
+            .post("/aanmelden/passkey", signup::passkey::store)
+            .middleware(throttle_sign_in);
     });
 
     // An account with a passkey may be signed in when it opens its invitation.

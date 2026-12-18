@@ -24,6 +24,7 @@ mod passkey;
 pub mod report;
 pub mod rgs;
 mod role;
+mod signup;
 mod subkostenplaats;
 mod user;
 mod vereniging;
@@ -65,6 +66,10 @@ pub use passkey::{
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
+pub use signup::{
+    Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
+    SignupVereniging, fast_lane, names_another_legal_form,
+};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
 pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
