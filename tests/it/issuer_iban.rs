@@ -21,7 +21,7 @@ const SWITCH: &str = "/settings/sign-in/iban-prefill";
 const IBAN: &str = "NL91ABNA0417164300";
 
 async fn switch(app: &Application, vereniging: VerenigingId, actor: &User, on: bool) -> TestResponse {
-    as_user(app.put(SWITCH).json(&json!({ "on": on })), vereniging, actor).await
+    as_user(app.put(SWITCH).json(json!({ "on": on })), vereniging, actor).await
 }
 
 /// Signs member `1234` in through the vereniging's link, with `iban` as the userinfo's `IBAN`.
@@ -203,7 +203,7 @@ async fn the_switch_takes_only_a_boolean(app: Application) -> laravel::Result<()
         json!({ "on": [true] }),
         json!({ "on": null }),
     ] {
-        as_user(app.put(SWITCH).json(&body), a, &pen)
+        as_user(app.put(SWITCH).json(body), a, &pen)
             .await
             .assert_invalid(&["on"]);
     }
