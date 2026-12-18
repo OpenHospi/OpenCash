@@ -138,7 +138,7 @@ async fn delete_vereniging(
     // NOTE: docs/ARCHITECTURE.md 5.1: OpenCash's access to the vereniging's Mollie account ends
     // with it; the refresh token decrypts only while the key exists.
     let ended = vereniging
-        .scope(async || MollieConnection::end_for_exit(vereniging, "vereniging:delete").await)
+        .scope(async || MollieConnection::end_unattended(vereniging, "vereniging:delete").await)
         .await;
     match ended {
         Err(error) if error.is::<KeyError>() => console.warn(

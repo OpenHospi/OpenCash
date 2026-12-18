@@ -77,6 +77,9 @@ pub struct Vereniging {
     /// The items of the "Aan de slag" list the penningmeester skipped.
     #[default]
     pub skipped_start_items: Json<Vec<StartItem>>,
+    /// The last day a role holder signed in, from which the dormancy counts.
+    #[default]
+    pub role_signed_in_on: Date,
 }
 
 impl Vereniging {
