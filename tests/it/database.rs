@@ -307,3 +307,37 @@ async fn the_app_refuses_to_connect_as_the_owner(app: Application) -> laravel::R
 
     Ok(())
 }
+
+/// `opencash-deploy` refuses a release whose `migrate:status` marks a migration `ran, not
+/// registered` (deploy/hetzner/README.md, "Deploying and going back"); this pins the line it reads.
+#[laravel::test]
+async fn migrate_status_marks_a_migration_of_a_newer_release(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "migrate_status_newer_release", 1, &[], async |own| {
+        let migrations = db::connection("migrations")?;
+        db::query!(
+            migrations,
+            "INSERT INTO migrations (migration, batch) VALUES ('9999_12_31_000000_from_a_newer_release', 99)"
+        )
+        .statement()
+        .await?;
+
+        let status = own.command("migrate:status --database migrations").await;
+        status.assert_successful();
+        // The same filter as the deploy script's awk: the name, then the status at the line's end.
+        let unknown: Vec<&str> = status
+            .output()
+            .lines()
+            .filter(|line| line.ends_with(" ran, not registered"))
+            .filter_map(|line| line.split_whitespace().next())
+            .collect();
+        assert_eq!(
+            unknown,
+            ["9999_12_31_000000_from_a_newer_release"],
+            "{}",
+            status.output()
+        );
+
+        Ok(())
+    })
+    .await
+}

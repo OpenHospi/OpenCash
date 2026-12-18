@@ -5,13 +5,16 @@
 # through sudo). SSH_ORIGINAL_COMMAND is "deploy <version>"; stdin holds two
 # lines, a user name and the calling job's GitHub token, which gh needs to
 # read the release's attestation. Fetches the aarch64 release, checks its
-# sha256 and its build provenance, migrates, swaps the release atomically,
-# restarts the units and checks the version; an earlier version rolls back.
+# sha256 and its build provenance, refuses a release that does not know every
+# migration the database ran, migrates, swaps the release atomically, restarts
+# the units and checks the version; an earlier version rolls back. sudo
+# resets the environment but SSH_ORIGINAL_COMMAND, so only
+# scripts/checks/deploy.sh sets DEPLOY_ROOT and DEPLOY_LOCK.
 set -euo pipefail
 umask 022
 repo=OpenHospi/OpenCash
 target=aarch64-unknown-linux-gnu
-root=/opt/opencash
+root="${DEPLOY_ROOT:-/opt/opencash}"
 fail() {
   echo "opencash-deploy: $*" >&2
   exit 1
@@ -25,7 +28,7 @@ IFS= read -r _ || true
 IFS= read -r token || true
 [[ -n ${token:-} ]] || fail "no GitHub token on stdin, so the attestation cannot be read"
 
-exec 9>/run/lock/opencash-deploy.lock
+exec 9>"${DEPLOY_LOCK:-/run/lock/opencash-deploy.lock}"
 flock -n 9 || fail "another deploy is running"
 
 name="opencash-$version-$target"
@@ -55,9 +58,19 @@ if [[ ! -d $release ]]; then
   mv -T "$work/$name" "$release"
 fi
 
-systemd-run --quiet --wait --pipe --collect --uid=opencash --gid=opencash \
-  -p EnvironmentFile=/etc/opencash/app.env -p EnvironmentFile=/etc/opencash/migrate.env \
-  -p WorkingDirectory="$release" "$release/opencash" migrate --force --database migrations ||
+opencash() {
+  systemd-run --quiet --wait --pipe --collect --uid=opencash --gid=opencash \
+    -p EnvironmentFile=/etc/opencash/app.env -p EnvironmentFile=/etc/opencash/migrate.env \
+    -p WorkingDirectory="$release" "$release/opencash" "$@"
+}
+# NOTE: laravel-rust 0.4 migrations.md, "Checking which migrations have run": `ran, not
+# registered` marks a migration the database ran that this release does not have. Migrations are
+# forward only (same, "Changing a migration that has run"), so going back past one means restoring a backup.
+unknown="$(opencash migrate:status --database migrations | awk '/ ran, not registered$/ { print $1 }')" ||
+  fail "cannot read the database's migrations; the running version is unchanged"
+[[ -z $unknown ]] ||
+  fail "the database ran migrations v$version does not have: $(paste -sd' ' - <<<"$unknown"); going back past a migration means restoring a backup (deploy/hetzner/README.md, Restore); the running version is unchanged"
+opencash migrate --force --database migrations ||
   fail "the migration failed; the running version is unchanged"
 
 previous="$(readlink "$root/current" || true)"
