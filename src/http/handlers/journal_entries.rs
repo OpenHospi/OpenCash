@@ -16,8 +16,8 @@ use crate::http::handlers::{documents, home};
 use crate::models::report;
 use crate::models::{
     Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings, Categories,
-    Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, today,
+    Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId,
+    LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -364,7 +364,7 @@ pub async fn store(
     let entry = booking.entry(user.vereniging_id, Categories::OfKind).await?;
     let posted = JournalEntry::post(&user, "POST /boekingen", entry).await?;
     if let Some(document) = document {
-        documents::linked(Document::link(&user, document, posted.id).await)?;
+        documents::linked_meanwhile(Document::link(&user, document, posted.id).await)?;
     }
     if let Some(file) = file {
         documents::kept(Document::upload(&user, &file, Some(posted.id)).await)?;

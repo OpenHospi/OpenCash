@@ -264,7 +264,7 @@ pub fn kept(result: laravel::Result<Document>) -> laravel::Result<Document> {
 /// # Errors
 ///
 /// Returns the validation error, or the other error unchanged.
-pub fn linked<T>(result: laravel::Result<T>) -> laravel::Result<T> {
+pub fn linked_meanwhile<T>(result: laravel::Result<T>) -> laravel::Result<T> {
     match result {
         Err(error) if matches!(error.downcast_ref::<DocumentError>(), Some(DocumentError::Linked)) => {
             invalid!(document => "documentLinked")

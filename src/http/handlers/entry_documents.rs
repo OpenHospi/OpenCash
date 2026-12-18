@@ -8,7 +8,7 @@ use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use super::documents::{kept, linked};
+use super::documents::{kept, linked_meanwhile};
 use crate::models::{Document, DocumentId, JournalEntryId, User};
 
 /// A new file, or a document without an entry.
@@ -31,7 +31,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     match (addition.files, addition.document) {
         (Some(file), None) => kept(Document::upload(&user, &file, Some(entry)).await).map(drop)?,
-        (None, Some(document)) => linked(Document::link(&user, document, entry).await)?,
+        (None, Some(document)) => linked_meanwhile(Document::link(&user, document, entry).await)?,
         _ => invalid!(files => "required"),
     }
 
