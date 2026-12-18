@@ -154,6 +154,8 @@ for (const { path, h1, current } of shellPages) {
         await expectNoAxeViolations(page);
         await page.getByRole('button', { name: 'Menu in- of uitklappen' }).click();
         const menu = page.getByRole('dialog');
+        // The sheet's slide-in starts once Base UI drops its starting style; axe then waits it out.
+        await expect(menu).not.toHaveAttribute('data-starting-style');
         await expect(menu.getByRole('link', { name: current })).toHaveAttribute('aria-current', 'page');
         await expect(menu.getByText('beheer@example.test')).toBeVisible();
         await expectNoAxeViolations(page);
