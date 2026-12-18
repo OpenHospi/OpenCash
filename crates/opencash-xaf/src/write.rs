@@ -12,7 +12,7 @@ use quick_xml::escape::escape;
 use crate::error::{ErrorKind, Location, XafError};
 use crate::model::{AccountKind, FiscalYear, LedgerAccount, OpeningLine, Transaction};
 use crate::schema::{NAMESPACE, Schema};
-use crate::tree::Tree;
+use crate::tree;
 
 /// A boekjaar to write: the header, the vereniging, the chart of accounts, the beginbalans and
 /// the entries, which all go into one memoriaal journal.
@@ -79,7 +79,7 @@ impl Auditfile {
         self.transactions(&mut out)?;
         out.push_str("</company>\n</auditfile>\n");
 
-        let tree = Tree::parse(out.as_bytes())?;
+        let tree = tree::parse(out.as_bytes())?;
         Schema::xaf()
             .map_err(|error| XafError {
                 location: Location::default(),

@@ -20,10 +20,12 @@ interface Props {
     admin: AdminPerson;
     vereniging: AdminVereniging;
     deletionStartedAt: string | null;
+    /** The applicant's name, which only a claim keeps. */
+    applicant: string | null;
 }
 
 /** The metadata of one vereniging, with the decisions of the stichting's bestuur for that role. */
-export default function Vereniging({ base, admin, vereniging, deletionStartedAt }: Props) {
+export default function Vereniging({ base, admin, vereniging, deletionStartedAt, applicant }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { date } = useFormat();
@@ -37,6 +39,22 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
         [a.entries, vereniging.journal_entries],
         [a.documents, vereniging.documents],
     ];
+    const signup: [string, string | null][] = [
+        [a.submitted, vereniging.submitted_at && date(vereniging.submitted_at)],
+        [a.kvkNumber, vereniging.kvk_number],
+        [a.kvkResult, vereniging.kvk_check && a.kvkChecks[vereniging.kvk_check]],
+        [a.fast, vereniging.fast_lane === null ? null : vereniging.fast_lane ? a.yes : a.no],
+        [a.city, vereniging.city],
+        [a.login, vereniging.sign_in && a.signIns[vereniging.sign_in]],
+        [a.domain, vereniging.email_domain],
+        [a.boardRole, vereniging.board_role && t.signup.roles[vereniging.board_role]],
+        [a.about, vereniging.about],
+        [a.link, vereniging.link],
+        [a.applicant, applicant],
+    ];
+    for (const [label, value] of signup) {
+        if (value !== null) facts.push([label, value]);
+    }
 
     return (
         <AdminFrame title={vereniging.name} base={base} admin={admin}>
@@ -51,7 +69,7 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
                 {facts.map(([label, value]) => (
                     <div key={label} className="contents">
                         <dt className="text-muted-foreground">{label}</dt>
-                        <dd className="tabular-nums">{value}</dd>
+                        <dd className="tabular-nums break-words">{value}</dd>
                     </div>
                 ))}
             </dl>

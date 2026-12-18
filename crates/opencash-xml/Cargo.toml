@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "opencash-xml"
+version = "0.1.0"
+description = "A bounded XML element tree for the readers of untrusted bank statements and audit files"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+quick-xml = "0.42.0"
+thiserror = "2"
+
+# The tree takes untrusted files: no wrap and no panic.
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+arithmetic_side_effects = "deny"
+as_conversions = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unwrap_used = "deny"
