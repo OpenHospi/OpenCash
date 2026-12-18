@@ -18,7 +18,7 @@ async fn the_review_reads_the_signup_without_the_applicant(app: Application) -> 
         }
         let google = Google::new();
         let support = signed_in(app, &google, &SUPPORTER).await;
-        let queue = app.get("/admin").with_cookies_from(&support).await;
+        let queue = app.get("/admin/aanmeldingen").with_cookies_from(&support).await;
         let page = queue.assert_ok().assert_inertia();
         let pending = page
             .prop("pending")

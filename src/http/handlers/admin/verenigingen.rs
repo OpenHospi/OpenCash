@@ -8,23 +8,19 @@ use laravel::prelude::*;
 use crate::config::admin::AdminDashboard;
 use crate::models::{Admin, AdminAction, AdminAuditRecord, AdminVereniging, VerenigingStatus};
 
-/// Lists the verenigingen: the review queue of pending ones first, then every other, with their
-/// metadata only.
+/// Lists every vereniging past its signup, with its metadata only; the signups waiting for review
+/// are on the Aanmeldingen page.
 pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> laravel::Result<Page> {
     let admin = Admin::of(&session)?;
     let verenigingen = AdminVereniging::query()
+        .filter(AdminVereniging::status.ne(VerenigingStatus::Pending))
         .order_by(AdminVereniging::id.asc())
         .get()
         .await?;
-    let (mut pending, others): (Vec<_>, Vec<_>) = verenigingen
-        .into_iter()
-        .partition(|vereniging| vereniging.status == VerenigingStatus::Pending);
-    // NOTE: docs/ARCHITECTURE.md 4.3: the fast lane comes first, then the oldest signup.
-    pending.sort_by_key(|vereniging| (vereniging.fast_lane != Some(true), vereniging.submitted_at));
 
     Ok(inertia::render(
         "Admin/Verenigingen",
-        props! { base => dashboard.base(), admin => admin.shown(), pending => pending, others => others },
+        props! { base => dashboard.base(), admin => admin.shown(), verenigingen => verenigingen },
     ))
 }
 
