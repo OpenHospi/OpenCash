@@ -279,6 +279,13 @@ ABOUT
   esac
 }
 
+# PROVENANCE.md on stdin without what moves on every fetch while the pins
+# hold: the fetch date and the size of a page as served.
+volatile_masked() {
+  sed -E -e 's/^- Fetched: [0-9]{4}-[0-9]{2}-[0-9]{2} /- Fetched: DATE /' \
+    -e 's/\([0-9]+ bytes as served\)/(SIZE bytes as served)/'
+}
+
 fetch() {
   local tree path want url got dest digest row
   for tree in "${trees[@]}"; do
@@ -307,7 +314,6 @@ fetch() {
     mkdir -p .vendor-cache
     mv "$tmp/$tree" ".vendor-cache/$tree"
     dest="docs/specs/$tree"
-    rm -rf "$dest"
     mkdir -p "$dest"
     {
       cat << 'PROV'
@@ -345,7 +351,13 @@ PROV
    script and the digest of the "$row" row.
 2. Run \`scripts/checks/versions.sh\`.
 PROV
-    } > "$dest/PROVENANCE.md"
+    } > "$tmp/$tree.provenance"
+    if [[ -f "$dest/PROVENANCE.md" ]] &&
+      [[ "$(volatile_masked < "$dest/PROVENANCE.md")" = "$(volatile_masked < "$tmp/$tree.provenance")" ]]; then
+      say "$tree: no pin moved, PROVENANCE.md kept"
+    else
+      mv "$tmp/$tree.provenance" "$dest/PROVENANCE.md"
+    fi
     say "$tree: $(corpus_file_count ".vendor-cache/$tree") files cached, digest $digest"
   done
 }
@@ -375,6 +387,12 @@ self_test() {
   [[ "$(pin_of "$work/a.html")" != "$(pin_of "$work/b.html")" ]] ||
     fail "a page without an element kept its pin when its navigation changed"
   (pin_of "$work/d.html" main) > /dev/null 2>&1 && fail "a page without <main> was pinned"
+  [[ "$(printf -- '- Fetched: 2026-12-18 by x\n- a.html pin 1 (99858 bytes as served)\n' | volatile_masked)" = \
+    "$(printf -- '- Fetched: 2027-01-05 by x\n- a.html pin 1 (99852 bytes as served)\n' | volatile_masked)" ]] ||
+    fail "a new fetch date or page size with the same pin would restamp PROVENANCE.md"
+  [[ "$(printf -- '- a.html pin 1 (9 bytes as served)\n' | volatile_masked)" != \
+    "$(printf -- '- a.html pin 2 (9 bytes as served)\n' | volatile_masked)" ]] ||
+    fail "a moved pin would keep the old PROVENANCE.md"
   say "self-test passed"
 }
 

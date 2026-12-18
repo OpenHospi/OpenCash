@@ -73,7 +73,7 @@ export function seedCast() {
     });
     expect(run.status, run.stderr).toBe(0);
     const invitations = run.stderr.split('\n').flatMap((line) => {
-        const role = /to="([\w-]+)@example\.test"/.exec(line)?.[1];
+        const role = /to="[^"<]*<([\w-]+)@example\.test>"/.exec(line)?.[1];
         const link = /https?:\/\/[^\s"\\]+\/invitations\/[^\s"\\]+/.exec(line)?.[0];
         return role && link ? [{ role, link: new URL(link).pathname + new URL(link).search }] : [];
     });

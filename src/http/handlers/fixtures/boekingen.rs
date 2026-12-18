@@ -116,7 +116,8 @@ pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>
         }),
         "2026-0026" => {
             let mut asset = posted("0100", "Inventaris", Some("100 Algemeen"), 120000, 0);
-            asset["asset"] = json!({ "date": "2026-10-05", "cost": 120000, "kostenplaats": "Algemeen", "id": null });
+            asset["asset"] =
+                json!({ "line": 1, "date": "2026-10-05", "cost": 120000, "kostenplaats": "Algemeen", "id": null });
             json!({
                 "total": 120000, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie",
                 "postedBy": "Sam de Penningmeester", "postedAt": "2026-10-05T11:20:00Z",

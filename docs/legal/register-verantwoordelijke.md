@@ -65,9 +65,9 @@ Voor de verwerkingen 2.1 tot en met 2.7 is de grondslag het gerechtvaardigd bela
 
 - **Doel:** OpenCash en de boekhoudingen beveiligen tegen inbraak en misbruik (AVG overweging 49).
 - **Betrokkenen:** bezoekers en gebruikers van OpenCash; het controleteam van de stichting.
-- **Gegevens:** het aantal inlogpogingen per IP-adres en per browser; het aantal aanmeldingen per IP-adres; logs van de servers; het logboek van de sleutelserver, waarin waarden onleesbaar gemaakt zijn; het logboek van de beslissingen van het controleteam, met alleen kenmerken.
+- **Gegevens:** het aantal inlogpogingen per IP-adres en per browser; het aantal aanmeldingen per IP-adres; de logs van de webserver (IP-adres, tijd, opgevraagde pagina, statuscode, verwijzende pagina en browser); de overige logs van de servers; het logboek van de sleutelserver, waarin waarden onleesbaar gemaakt zijn; het logboek van de beslissingen van het controleteam, met alleen kenmerken.
 - **Ontvangers:** Hetzner (hoofdstuk 3).
-- **Wissen:** de tellers van inlogpogingen na 1 minuut, de tellers van aanmeldingen per IP-adres na 24 uur; de rest na 1 jaar.
+- **Wissen:** de tellers van inlogpogingen na 1 minuut, de tellers van aanmeldingen per IP-adres na 24 uur, de logs van de webserver na 14 dagen; de rest na 1 jaar.
 
 ### 2.6 Foutmeldingen en metingen
 

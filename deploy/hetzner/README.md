@@ -19,7 +19,7 @@ Nuremberg (NBG1).
 
 | Part | How | Listens on |
 |---|---|---|
-| nginx | Ubuntu package; serves `opencash.nl` and `admin.opencash.nl` to the app and redirects `www` to the apex; terminates TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate; no access log, and an error log of level `crit` (#616) | 80, 443 |
+| nginx | Ubuntu package; serves `opencash.nl` and `admin.opencash.nl` to the app and redirects `www` to the apex; terminates TLS 1.3 with X25519MLKEM768 first, X25519 and P-256 as fallback; a Let's Encrypt ECDSA certificate; an access log in the combined format and an error log of level `warn`, both deleted after 14 days (#662) | 80, 443 |
 | `opencash-web.service` | the release binary, user `opencash` | 127.0.0.1:8000 |
 | `opencash-queue.service` | `opencash queue:work` | none |
 | `opencash-ssr.service` | `node bootstrap/ssr/app.js` of the release, Ubuntu's `nodejs`: renders the first page of a visit for the app (`INERTIA_SSR=true`); without it the app renders on the client | 127.0.0.1:13714 |
@@ -31,7 +31,7 @@ Nuremberg (NBG1).
 | `restore-test.timer` | `opencash-restore-test` on the first of every month at 04:00: restores the newest backup in the bucket into a throwaway PostgreSQL cluster and a throwaway OpenBao, checks them, removes both | 127.0.0.1:8210 and 8211 during the run |
 | `openbao-watch.timer` | `opencash-bao-watch` every five minutes, as `openbao`: fails on unusual use in the OpenBao audit log (`docs/operations/openbao.md`) and marks a new vereniging key | none |
 | `openbao-snapshot.path` | starts `backup.service` when the watch marked a new vereniging key | none |
-| logrotate | rotates `/var/log/openbao/audit.log` every day and keeps 90 days; OpenBao reopens the file on the reload's SIGHUP | none |
+| logrotate | rotates `/var/log/openbao/audit.log` every day and keeps 90 days, OpenBao reopens the file on the reload's SIGHUP; rotates `/var/log/nginx/*.log` every day and deletes them after 14 days, nginx reopens them on USR1 | none |
 | `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `restore-test`, `openbao`, `openbao-watch` or an `opencash-*` unit fails | none |
 | `localhost-tls.timer` | renews the localhost certificates of PostgreSQL and OpenBao | none |
 
@@ -398,27 +398,25 @@ archive from `cloud-init.yaml`, compare it the same way, install the changed
 files, and reload what reads them (`systemctl daemon-reload`, nginx,
 OpenBao); `opencash-first-boot` never runs twice.
 
-### No access log on a server from before it (#616)
+### The nginx logs on a server from before it (#662)
 
-A server whose first boot predates #616 writes every request, with the
-client's IP address and the path, to `/var/log/nginx/access.log`, and a path
-such as `/v/<slug>` names a vereniging. Once, as `admin`, from the new `root/`:
+A server whose first boot predates #662 keeps no access log, or keeps it with
+Ubuntu's own rotation. Once, as `admin`, from the new `root/`:
 
 ```sh
 sudo install -m 644 /etc/opencash/nginx/http.conf /etc/nginx/sites-available/opencash
+sudo install -m 644 /etc/logrotate.d/nginx /etc/logrotate.d/nginx
 sudo nginx -t && sudo systemctl reload nginx
 sudo nginx -T 2>/dev/null | grep -E '^\s*(access_log|error_log)'
-sudo rm -f /var/log/nginx/access.log*
-sudo find /var/log/nginx -name 'error.log*' -delete
-sudo systemctl reload nginx
+sudo logrotate --debug /etc/logrotate.d/nginx
 ```
 
-`nginx -T` shows Ubuntu's own `access_log` and `error_log` lines next to
-`access_log off;` and `error_log /var/log/nginx/error.log crit;`; `off`
-cancels every `access_log` of the http level, and the http level's
-`error_log` replaces the one it would inherit (nginx, `ngx_http_log_module`
-and `ngx_core_module`). After a few requests, `/var/log/nginx/access.log`
-does not exist.
+`nginx -T` shows no `access_log off;`, so nginx writes Ubuntu's or its own
+default access log, `/var/log/nginx/access.log` in the combined format
+(nginx, `ngx_http_log_module`), and `error_log /var/log/nginx/error.log warn;`
+at the http level. `logrotate --debug` lists both logs with a daily rotation
+and 14 rotations kept. After a few requests, `/var/log/nginx/access.log`
+holds them; after 14 days no rotated log is older than 14 days.
 
 ### The admin dashboard on a server from before it (#366)
 
