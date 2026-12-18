@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: MIT -->
+<!-- RegioBank camt.053.001.02 profile built to its CAMT.053 description (26-07-2024). Synthetic: the account IBAN has the account number 1, every other IBAN uses the bank code TEST, every name and reference is made up. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>CAMT053REB000000000003</MsgId>
+      <CreDtTm>2026-10-02T00:05:19.527081</CreDtTm>
+    </GrpHdr>
+    <Stmt>
+      <Id>CAMT05300000000000300001</Id>
+      <ElctrncSeqNb>26274</ElctrncSeqNb>
+      <CreDtTm>2026-10-02T00:05:19.527081</CreDtTm>
+      <Acct>
+        <Id>
+          <IBAN>NL88RBRB0000000001</IBAN>
+        </Id>
+        <Ccy>EUR</Ccy>
+        <Svcr>
+          <FinInstnId>
+            <BIC>RBRBNL21</BIC>
+          </FinInstnId>
+        </Svcr>
+      </Acct>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>OPBD</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy="EUR">250.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-10-01</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>CLBD</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy="EUR">212.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2026-10-01</Dt>
+        </Dt>
+      </Bal>
+      <Ntry>
+        <NtryRef>1</NtryRef>
+        <Amt Ccy="EUR">38.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <RvslInd>true</RvslInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2026-10-01</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2026-10-01</Dt>
+        </ValDt>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>IDDT</Cd>
+              <SubFmlyCd>UPDD</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>Terugboeking Europese incasso</Cd>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>E2E-REB-0001</EndToEndId>
+              <MndtId>MANDAAT-0001</MndtId>
+            </Refs>
+            <RltdPties>
+              <Dbtr>
+                <Nm>Synthetisch Lid</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL58TEST0000000005</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RtrInf>
+              <Rsn>
+                <Cd>MS02</Cd>
+              </Rsn>
+            </RtrInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>
