@@ -87,7 +87,7 @@ impl PasskeyReset {
             .await?;
             return reset.carry_out(actor, &target).await;
         }
-        let open = Self::open(actor)
+        let open = Self::open(actor.vereniging_id)
             .filter(Self::user_id.eq(user))
             .lock_for_update()
             .first()
@@ -121,7 +121,7 @@ impl PasskeyReset {
     pub async fn confirm(actor: &User, user: UserId) -> laravel::Result<Self> {
         actor.authorize(RolePolicy::appoint, ()).await?;
         let target = Self::target(actor, user).await?;
-        let mut reset = Self::open(actor)
+        let mut reset = Self::open(actor.vereniging_id)
             .filter(Self::user_id.eq(user))
             .filter(Self::proposed_by.ne(actor.id))
             .lock_for_update()
@@ -149,7 +149,7 @@ impl PasskeyReset {
     // confirms.
     pub async fn withdraw(actor: &User, user: UserId) -> laravel::Result<Self> {
         actor.authorize(RolePolicy::appoint, ()).await?;
-        let mut reset = Self::open(actor)
+        let mut reset = Self::open(actor.vereniging_id)
             .filter(Self::user_id.eq(user))
             .filter(Self::proposed_by.eq(actor.id))
             .lock_for_update()
@@ -167,11 +167,11 @@ impl PasskeyReset {
         Ok(reset)
     }
 
-    /// The proposals of the actor's vereniging that are neither confirmed, withdrawn nor marked
-    /// expired; one may still be past [`Self::LIFETIME_DAYS`].
-    pub fn open(actor: &User) -> Builder<Self> {
+    /// The proposals of the vereniging that are neither confirmed, withdrawn nor marked expired;
+    /// one may still be past [`Self::LIFETIME_DAYS`].
+    pub fn open(vereniging: VerenigingId) -> Builder<Self> {
         Self::query()
-            .filter(Self::vereniging_id.eq(actor.vereniging_id))
+            .filter(Self::vereniging_id.eq(vereniging))
             .filter(Self::confirmed_at.is_null())
             .filter(Self::withdrawn_at.is_null())
             .filter(Self::expired_at.is_null())
@@ -183,8 +183,37 @@ impl PasskeyReset {
         self.proposed_at.plus(Self::LIFETIME_DAYS.days()).is_past()
     }
 
-    /// Marks a proposal past its lifetime as expired, at the moment it expired, when a new
-    /// proposal for the same user takes its place.
+    /// Marks every open proposal of every vereniging that is past [`Self::LIFETIME_DAYS`] as
+    /// expired, each vereniging inside its own scope; the schedule runs it every hour.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error; the verenigingen done before it keep their expiry.
+    pub async fn expire_lapsed() -> laravel::Result<()> {
+        let before = laravel::now().timestamp().minus(Self::LIFETIME_DAYS.days());
+        let verenigingen = db::query!("SELECT verenigingen_with_open_passkey_resets({before})")
+            .select_as::<VerenigingId>()
+            .await?;
+        for vereniging in verenigingen {
+            vereniging
+                .scope(async || {
+                    let lapsed = Self::open(vereniging)
+                        .filter(Self::proposed_at.lt(before))
+                        .lock_for_update()
+                        .get()
+                        .await?;
+                    for reset in lapsed {
+                        reset.expire().await?;
+                    }
+                    Ok(())
+                })
+                .await?;
+        }
+
+        Ok(())
+    }
+
+    /// Marks a proposal past its lifetime as expired, at the moment it expired.
     async fn expire(mut self) -> laravel::Result<()> {
         let at = self.proposed_at.plus(Self::LIFETIME_DAYS.days());
         update!(self { expired_at: at }).await?;
