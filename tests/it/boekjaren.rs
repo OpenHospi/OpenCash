@@ -1,10 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use app::http::middleware::SignedIn;
 use app::models::{
     Aangifteperiode, Aangifteschema, Account, AccountChange, AuditAction, AuditRecord, Boekjaar, BoekjaarId,
-    BoekjaarState, Grant, Length, ReopenedMail, ReopenedNotice, Reopening, User, Vereniging, VerenigingId,
+    BoekjaarState, Grant, JournalEntry, Length, NewEntry, NewLine, ReopenedMail, ReopenedNotice, Reopening, User,
+    Vereniging, VerenigingId,
 };
+use laravel::testing::{TestRequest, TestResponse};
+use opencash_money::{Amount, Side, Signed};
+use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laravel::db;
@@ -757,4 +762,310 @@ async fn a_closed_boekjaar_keeps_the_rgs_codes_it_closed_with(app: Application) 
         Ok(())
     })
     .await
+}
+
+const BOEKJAREN: &str = "/settings/boekjaren";
+
+/// Sends `request` as `user`, signed in to their vereniging just now.
+async fn as_user(request: TestRequest, user: &User) -> TestResponse {
+    let now = laravel::now().timestamp();
+    let signed_in = SignedIn {
+        vereniging: user.vereniging_id,
+        at: now,
+        seen: now,
+    };
+
+    request
+        .acting_as(user)
+        .with_session(json!({ "signed_in": signed_in }))
+        .from(BOEKJAREN)
+        .await
+}
+
+/// Gives the penningmeester's vereniging a bestuurslid, an aspirant-penningmeester, a kascommissie
+/// member and a member without a role, in that order.
+async fn other_roles(pen: &User) -> laravel::Result<Vec<User>> {
+    pen.vereniging_id
+        .scope(async || {
+            Ok(vec![
+                member(pen, "bestuurslid", Grant::Bestuur).await?,
+                member(pen, "aspirant", Grant::AspirantPenningmeester).await?,
+                member(
+                    pen,
+                    "kas",
+                    Grant::Kascommissie {
+                        appointed_on: date(2026, 10, 1),
+                    },
+                )
+                .await?,
+                User::register(pen.vereniging_id, "lid", "lid@example.test").await?,
+            ])
+        })
+        .await
+}
+
+async fn first_boekjaar(pen: &User) -> laravel::Result<Boekjaar> {
+    pen.vereniging_id
+        .scope(async || Boekjaar::query().order_by(Boekjaar::starts_on).first_or_fail().await)
+        .await
+}
+
+async fn state_of(pen: &User, id: BoekjaarId) -> laravel::Result<(BoekjaarState, Option<Date>)> {
+    let boekjaar = pen
+        .vereniging_id
+        .scope(async || Boekjaar::find_or_fail(id).await)
+        .await?;
+
+    Ok((boekjaar.state, boekjaar.vastgesteld_on))
+}
+
+/// Posts 10,00 from the bank to the kas on `on`.
+async fn transfer(pen: &User, on: Date) -> laravel::Result<JournalEntry> {
+    pen.vereniging_id
+        .scope(async || {
+            let id = async |number: &str| -> laravel::Result<_> {
+                Ok(Account::query()
+                    .filter(Account::number.eq(number))
+                    .first_or_fail()
+                    .await?
+                    .id)
+            };
+            let line = |account, side| NewLine {
+                account,
+                booking: Signed::new(side, Amount::new(1_000).expect("a positive amount")),
+                kostenplaats: None,
+                subkostenplaats: None,
+                btw_code: None,
+                rgs_mutatie: None,
+            };
+            let lines = vec![
+                line(id("1000").await?, Side::Debit),
+                line(id("1100").await?, Side::Credit),
+            ];
+            JournalEntry::post(pen, "boekjaren-test", NewEntry::new(on, "Kas".to_owned(), lines)?).await
+        })
+        .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5: the bestuur and the aspirant-penningmeester see the settings and
+// change nothing; the kascommissie and a member without a role do not see them.
+#[laravel::test]
+async fn the_section_lists_the_boekjaren_to_who_sees_the_settings(app: Application) -> laravel::Result<()> {
+    let (_, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let others = other_roles(&pen).await?;
+
+    for (user, can_edit) in [(&pen, true), (&others[0], false), (&others[1], false)] {
+        as_user(app.get(BOEKJAREN), user)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .component("Settings/Boekjaren")
+            .has_count("boekjaren", 1)
+            .equals("boekjaren.0.label", "2026-2027")
+            .equals("boekjaren.0.state", "open")
+            .equals("boekjaren.0.first", true)
+            .equals("next", json!({ "from": "2027-09-01", "to": "2028-08-31" }))
+            .equals("canEdit", can_edit);
+    }
+    for user in &others[2..] {
+        as_user(app.get(BOEKJAREN), user).await.assert_forbidden();
+    }
+    app.get(BOEKJAREN).await.assert_redirect_to("/sign-in");
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-15): a boekjaar is open, afgesloten or
+// vastgesteld; the penningmeester reopens a closed one with a reason until the ALV adopts it.
+#[laravel::test]
+async fn the_penningmeester_opens_closes_reopens_and_adopts_a_boekjaar(app: Application) -> laravel::Result<()> {
+    let (_, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let first = first_boekjaar(&pen).await?.id;
+    let queue = queue::fake();
+
+    as_user(app.post(BOEKJAREN), &pen).await.assert_redirect();
+    let page = as_user(app.get(BOEKJAREN), &pen).await;
+    page.assert_inertia()
+        .has_count("boekjaren", 2)
+        .equals("boekjaren.0.label", "2027-2028")
+        .equals("boekjaren.0.first", false)
+        .equals("next", json!({ "from": "2028-09-01", "to": "2029-08-31" }));
+
+    as_user(app.post(format!("{BOEKJAREN}/{first}/afsluiting")), &pen)
+        .await
+        .assert_redirect();
+    assert_eq!(state_of(&pen, first).await?, (BoekjaarState::Afgesloten, None));
+    // NOTE: reliability.md and BW 2:10 lid 1: a closed boekjaar takes no new entry.
+    let refused = transfer(&pen, date(2027, 3, 1)).await.expect_err("a closed boekjaar");
+    assert_eq!(refused.status(), 422, "{refused}");
+    transfer(&pen, date(2027, 9, 1)).await?;
+
+    for reason in ["", "   "] {
+        as_user(
+            app.post(format!("{BOEKJAREN}/{first}/heropening"))
+                .form([("reason", reason)]),
+            &pen,
+        )
+        .await
+        .assert_invalid_messages(&[("reason", "reopenReason")]);
+    }
+    assert_eq!(queue.pushed::<ReopenedNotice>().len(), 0);
+    as_user(
+        app.post(format!("{BOEKJAREN}/{first}/heropening"))
+            .form([("reason", "Late bon")]),
+        &pen,
+    )
+    .await
+    .assert_redirect();
+    assert_eq!(state_of(&pen, first).await?, (BoekjaarState::Open, None));
+    assert_eq!(queue.pushed::<ReopenedNotice>().len(), 1, "the bestuur hears of it");
+    transfer(&pen, date(2027, 3, 1)).await?;
+
+    as_user(app.post(format!("{BOEKJAREN}/{first}/afsluiting")), &pen)
+        .await
+        .assert_redirect();
+    // NOTE: BW 2:48 lid 1: the ALV adopts the jaarstukken after the boekjaar.
+    for alv in ["2027-08-31", ""] {
+        as_user(
+            app.post(format!("{BOEKJAREN}/{first}/vaststelling"))
+                .form([("alv_on", alv)]),
+            &pen,
+        )
+        .await
+        .assert_invalid_messages(&[("alv_on", "alvOn")]);
+    }
+    as_user(
+        app.post(format!("{BOEKJAREN}/{first}/vaststelling"))
+            .form([("alv_on", "2027-10-14")]),
+        &pen,
+    )
+    .await
+    .assert_redirect();
+    assert_eq!(
+        state_of(&pen, first).await?,
+        (BoekjaarState::Vastgesteld, Some(date(2027, 10, 14)))
+    );
+
+    // A vastgesteld boekjaar is final.
+    as_user(
+        app.post(format!("{BOEKJAREN}/{first}/heropening"))
+            .form([("reason", "Nog een bon")]),
+        &pen,
+    )
+    .await
+    .assert_not_found();
+    as_user(app.post(format!("{BOEKJAREN}/{first}/afsluiting")), &pen)
+        .await
+        .assert_not_found();
+    pen.vereniging_id
+        .scope(async || {
+            for action in [
+                AuditAction::BoekjaarClosed,
+                AuditAction::BoekjaarReopened,
+                AuditAction::BoekjaarVastgesteld,
+            ] {
+                assert!(
+                    AuditRecord::query()
+                        .filter(AuditRecord::action.eq(action))
+                        .exists()
+                        .await?,
+                    "{action:?} is audited"
+                );
+            }
+            Ok(())
+        })
+        .await
+}
+
+// NOTE: BW 2:10a: another length than twelve months needs the date of the statuten change, and a
+// boekjaar ends with a month (Uitvoeringsregeling AWR 1994 art. 25, #276).
+#[laravel::test]
+async fn a_transition_year_needs_its_statuten_date_and_a_month_end(app: Application) -> laravel::Result<()> {
+    let (_, pen) = vereniging(&app, &["2026-09-01"]).await?;
+
+    for (fields, field, message) in [
+        (vec![("ends_on", "2028-12-31")], "statuten_on", "statutenOn"),
+        (
+            vec![("ends_on", "2028-12-15"), ("statuten_on", "2027-06-01")],
+            "ends_on",
+            "boekjaarEnd",
+        ),
+        (
+            vec![("ends_on", "2027-06-30"), ("statuten_on", "2027-06-01")],
+            "ends_on",
+            "boekjaarEnd",
+        ),
+    ] {
+        as_user(app.post(BOEKJAREN).form(fields), &pen)
+            .await
+            .assert_invalid_messages(&[(field, message)]);
+    }
+    pen.vereniging_id
+        .scope(async || {
+            assert_eq!(Boekjaar::query().count().await?, 1);
+            Ok(())
+        })
+        .await?;
+
+    as_user(
+        app.post(BOEKJAREN)
+            .form([("ends_on", "2028-12-31"), ("statuten_on", "2027-06-01")]),
+        &pen,
+    )
+    .await
+    .assert_redirect();
+    pen.vereniging_id
+        .scope(async || {
+            assert_eq!(
+                boekjaren().await?,
+                [
+                    (date(2026, 9, 1), date(2027, 8, 31)),
+                    (date(2027, 9, 1), date(2028, 12, 31))
+                ]
+            );
+            Ok(())
+        })
+        .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.12: only the penningmeester opens, closes, reopens and adopts, and
+// only the boekjaren of the own vereniging.
+#[laravel::test]
+async fn only_the_penningmeester_changes_a_boekjaar_of_the_own_vereniging(app: Application) -> laravel::Result<()> {
+    let (_, pen) = vereniging(&app, &["2026-09-01"]).await?;
+    let (_, pen_b) = vereniging(&app, &["2027-01-01"]).await?;
+    let others = other_roles(&pen).await?;
+    let first = first_boekjaar(&pen).await?.id;
+
+    let actions = |id: BoekjaarId| {
+        [
+            (BOEKJAREN.to_owned(), vec![]),
+            (format!("{BOEKJAREN}/{id}/afsluiting"), vec![]),
+            (format!("{BOEKJAREN}/{id}/heropening"), vec![("reason", "Late bon")]),
+            (format!("{BOEKJAREN}/{id}/vaststelling"), vec![("alv_on", "2027-10-14")]),
+        ]
+    };
+    for user in &others {
+        for (url, fields) in actions(first) {
+            as_user(app.post(url).form(fields), user).await.assert_forbidden();
+        }
+    }
+    // B's penningmeester reaches none of A's boekjaren, and sees only B's own.
+    for (url, fields) in actions(first).into_iter().skip(1) {
+        as_user(app.post(url).form(fields), &pen_b).await.assert_not_found();
+    }
+    as_user(app.get(BOEKJAREN), &pen_b)
+        .await
+        .assert_inertia()
+        .has_count("boekjaren", 1)
+        .equals("boekjaren.0.label", "2027");
+    pen.vereniging_id
+        .scope(async || {
+            assert_eq!(boekjaren().await?, [(date(2026, 9, 1), date(2027, 8, 31))]);
+            Ok(())
+        })
+        .await?;
+    assert_eq!(state_of(&pen, first).await?, (BoekjaarState::Open, None));
+
+    Ok(())
 }

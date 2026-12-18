@@ -3,8 +3,8 @@
 
 use app::encryption::rotation::ReplaceDataKey;
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Boekjaar, BtwPlicht, BtwStatus,
-    Grant, JournalEntry, JournalLine, Role, User, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Boekjaar, BoekjaarState, BtwPlicht,
+    BtwStatus, Grant, JournalEntry, JournalLine, Role, User, VerenigingId,
 };
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -890,6 +890,27 @@ async fn a_boekjaar_does_not_close_while_a_line_waits(app: Application) -> larav
         .has_count("lines", 0)
         .equals("parked", -8_450);
     a.scope(async || Boekjaar::close(&pen, first).await).await
+}
+
+// NOTE: docs/ARCHITECTURE.md 6: the section Boekjaren names why a boekjaar does not close.
+#[laravel::test]
+async fn closing_a_boekjaar_with_a_waiting_line_names_the_lines(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let first = a
+        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+
+    app.post(format!("/settings/boekjaren/{first}/afsluiting"))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .from("/settings/boekjaren")
+        .await
+        .assert_invalid_messages(&[("boekjaar", "boekjaarLinesWaiting")]);
+    let open = a.scope(async || Boekjaar::find_or_fail(first).await).await?;
+    assert_eq!(open.state, BoekjaarState::Open);
+
+    Ok(())
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.5: only the penningmeester imports and processes; every role reads
