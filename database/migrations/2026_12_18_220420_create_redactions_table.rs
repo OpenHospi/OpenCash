@@ -21,10 +21,12 @@ DECLARE
 BEGIN
     kept.description := OLD.description;
     kept.reason := OLD.reason;
-    IF kept IS NOT DISTINCT FROM OLD AND (NEW.reason IS NULL) = (OLD.reason IS NULL)
-        AND (current_user = 'opencash_rekey'
-             OR (NEW.description = OLD.description OR redacted(OLD.vereniging_id, OLD.id, NULL, 'description'))
-                AND (NEW.reason IS NOT DISTINCT FROM OLD.reason OR redacted(OLD.vereniging_id, OLD.id, NULL, 'reason'))) THEN
+    IF kept IS DISTINCT FROM OLD OR (NEW.reason IS NULL) <> (OLD.reason IS NULL) THEN
+        NULL;
+    ELSIF current_user = 'opencash_rekey' THEN
+        RETURN NEW;
+    ELSIF (NEW.description = OLD.description OR redacted(OLD.vereniging_id, OLD.id, NULL, 'description'))
+        AND (NEW.reason IS NOT DISTINCT FROM OLD.reason OR redacted(OLD.vereniging_id, OLD.id, NULL, 'reason')) THEN
         RETURN NEW;
     END IF;
     RAISE EXCEPTION '% are posted and never change; post a correction', TG_TABLE_NAME
@@ -37,7 +39,16 @@ BEGIN
         AND to_jsonb(NEW) - 'current_until' - 'current_open' = to_jsonb(OLD) - 'current_until' - 'current_open' THEN
         RETURN NEW;
     END IF;
-    IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NOT NULL
+    -- A replacement of the data key re-encrypts the name and counterparty, as the rekey user only.
+    IF TG_OP = 'UPDATE' AND current_user = 'opencash_rekey'
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.journal_entry_id, NEW.cents,
+             NEW.dated_on)
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages,
+             OLD.journal_entry_id, OLD.cents, OLD.dated_on) THEN
+        RETURN NEW;
+    END IF;
+    -- A redaction of the same transaction takes the name or counterparty out of a linked document.
+    IF TG_OP = 'UPDATE' AND current_user <> 'opencash_rekey' AND OLD.journal_entry_id IS NOT NULL
         AND to_jsonb(NEW) - 'name' - 'counterparty' = to_jsonb(OLD) - 'name' - 'counterparty'
         AND (NEW.counterparty IS NULL) = (OLD.counterparty IS NULL)
         AND (NEW.name = OLD.name OR redacted(OLD.vereniging_id, OLD.journal_entry_id, OLD.id, 'name'))
@@ -55,14 +66,6 @@ BEGIN
     IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NULL
         AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages)
             IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages) THEN
-        RETURN NEW;
-    END IF;
-    -- A replacement of the data key re-encrypts the name and counterparty, as the rekey user only.
-    IF TG_OP = 'UPDATE' AND current_user = 'opencash_rekey'
-        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.journal_entry_id, NEW.cents,
-             NEW.dated_on)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages,
-             OLD.journal_entry_id, OLD.cents, OLD.dated_on) THEN
         RETURN NEW;
     END IF;
     IF TG_OP = 'DELETE' AND OLD.journal_entry_id IS NULL THEN

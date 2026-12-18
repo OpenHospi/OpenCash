@@ -86,7 +86,7 @@ export function RedactDialog({
     return (
         <FormDialog
             trigger={
-                <Button variant="outline">
+                <Button variant="ghost">
                     <EraserIcon data-icon="inline-start" />
                     {b.redact}
                 </Button>
