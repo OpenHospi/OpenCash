@@ -351,6 +351,7 @@ const en: Messages = {
         xafAccountKind: (account: string) =>
             `Account ${account} is a balance account in one file and not in the other.`,
         xafProjectKostenplaats: 'A line has a cost centre that differs from the cost centre of its project.',
+        xafFiledFuture: 'This date lies in the future.',
         btwCode: 'Choose a btw box.',
         subkostenplaatsUnknown: 'This sub cost centre does not belong to the association.',
         bankEntryUnreadable: (name: string) => `${name} in the ZIP file is no camt.053 statement OpenCash can read.`,
@@ -604,6 +605,9 @@ const en: Messages = {
             codes: 'Codes in the file',
             kinds: { cost: 'Cost centre', project: 'Project', vat: 'Btw code' },
             targets: { cost: 'Cost centre', project: 'Sub cost centre', vat: 'Btw box' },
+            mapFor: (code: string) => `Mapping for ${code}`,
+            filed: 'Btw returns in the previous package',
+            filedOn: (tijdvak: string) => `Filed on (${tijdvak})`,
             noVatCodes:
                 'The association files btw, but the file has no btw codes. The history then counts in no btw return.',
             account: 'OpenCash account',
@@ -1603,6 +1607,8 @@ const en: Messages = {
         tijdvak: 'Return period',
         aangegevenOn: 'Filed on',
         notAangegeven: 'Not filed',
+        elsewhere: (on: string) => `Filed elsewhere on ${on}`,
+        elsewhereUnknown: 'Filed elsewhere, date unknown',
         mark: 'Filed',
         markShort: 'Mark',
         markFor: (tijdvak: string) => `Mark ${tijdvak} as filed`,
@@ -1626,6 +1632,9 @@ const en: Messages = {
         payout: 'Pay expense claims with a SEPA payment file',
     },
     inloggen: {
+        prefillIban: 'Prefill the IBAN from Congressus',
+        prefillIbanHint:
+            "Asks Congressus for the bank scope at sign-in, so a member's IBAN fills the declaratie form. Allow the bank scope in your Congressus app first.",
         issuer: 'Congressus issuer',
         domains: 'Domains',
         verified: 'Verified',

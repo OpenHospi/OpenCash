@@ -26,7 +26,7 @@ De gegevens hieronder komen uit de [privacyverklaring](privacyverklaring.md), de
 
 ## 2. De verwerkingen (lid 1 onder b, c, d en f)
 
-Voor de verwerkingen 2.1 tot en met 2.6 is de grondslag het gerechtvaardigd belang van de stichting (AVG art. 6 lid 1 onder f); de afweging staat in de belangenafweging. Voor 2.7 en 2.8 is de grondslag een wettelijke plicht (art. 6 lid 1 onder c): voor 2.7 art. 28 lid 3 onder b, voor 2.8 de wet die de vordering noemt. De ontvangers die in elke verwerking terugkomen, staan in hoofdstuk 3.
+Voor de verwerkingen 2.1 tot en met 2.5 is de grondslag het gerechtvaardigd belang van de stichting (AVG art. 6 lid 1 onder f); de afweging staat in de belangenafweging. Voor 2.6 en 2.7 is de grondslag een wettelijke plicht (art. 6 lid 1 onder c): voor 2.6 art. 28 lid 3 onder b, voor 2.7 de wet die de vordering noemt. De ontvangers die in elke verwerking terugkomen, staan in hoofdstuk 3.
 
 ### 2.1 Aanmelden van een vereniging
 
@@ -36,15 +36,7 @@ Voor de verwerkingen 2.1 tot en met 2.6 is de grondslag het gerechtvaardigd bela
 - **Ontvangers:** het controleteam van de stichting; Hetzner en Google Workspace (hoofdstuk 3).
 - **Wissen:** afgewezen: naam en e-mailadres 30 dagen na de definitieve beslissing, de beslissing na 12 maanden. Goedgekeurd: zolang de vereniging OpenCash gebruikt; daarna verdwijnen de gegevens met haar administratie (verwerkersovereenkomst artikel 15 en 16).
 
-### 2.2 Een tweede aanmelding met hetzelfde KvK-nummer
-
-- **Doel:** nagaan wie de vereniging echt vertegenwoordigt.
-- **Betrokkenen:** wie de tweede aanmelding doet.
-- **Gegevens:** de naam van de aanvrager, naast de gegevens van 2.1.
-- **Ontvangers:** het controleteam van de stichting; Hetzner (hoofdstuk 3).
-- **Wissen:** 30 dagen na de definitieve beslissing.
-
-### 2.3 Accepteren van de verwerkersovereenkomst
+### 2.2 Accepteren van de verwerkersovereenkomst
 
 - **Doel:** weten dat wie de verwerkersovereenkomst accepteert, dat namens de vereniging mag.
 - **Betrokkenen:** de bestuursleden die accepteren; de bestuurders die het openbare handelsregister noemt.
@@ -52,15 +44,15 @@ Voor de verwerkingen 2.1 tot en met 2.6 is de grondslag het gerechtvaardigd bela
 - **Ontvangers:** het controleteam van de stichting; Hetzner en Google Workspace, voor de bevestigingsmail (hoofdstuk 3).
 - **Wissen:** 30 dagen na de definitieve beslissing; daarna blijft alleen "gecontroleerd" met de datum.
 
-### 2.4 Beveiligingslogs
+### 2.3 Beveiligingslogs
 
 - **Doel:** OpenCash en de boekhoudingen beveiligen tegen inbraak en misbruik (AVG overweging 49).
 - **Betrokkenen:** bezoekers en gebruikers van OpenCash; het controleteam van de stichting.
-- **Gegevens:** het aantal inlogpogingen per IP-adres en per browser; het aantal aanmeldingen per IP-adres; logs van de servers; het logboek van de sleutelserver, waarin waarden onleesbaar gemaakt zijn; het logboek van de beslissingen van het controleteam, met alleen kenmerken.
+- **Gegevens:** het aantal inlogpogingen per IP-adres en per browser; het aantal aanmeldingen per IP-adres; de logs van de webserver (IP-adres, tijd, opgevraagde pagina, statuscode, verwijzende pagina en browser); de overige logs van de servers; het logboek van de sleutelserver, waarin waarden onleesbaar gemaakt zijn; het logboek van de beslissingen van het controleteam, met alleen kenmerken.
 - **Ontvangers:** Hetzner (hoofdstuk 3).
-- **Wissen:** de tellers van inlogpogingen na 1 minuut, de tellers van aanmeldingen per IP-adres na 24 uur; de rest na 1 jaar.
+- **Wissen:** de tellers van inlogpogingen na 1 minuut, de tellers van aanmeldingen per IP-adres na 24 uur, de logs van de webserver na 14 dagen; de rest na 1 jaar.
 
-### 2.5 Foutmeldingen en metingen
+### 2.4 Foutmeldingen en metingen
 
 - **Doel:** fouten vinden en oplossen.
 - **Betrokkenen:** gebruikers van OpenCash. Foutmeldingen en metingen horen geen persoonsgegevens te bevatten; het register noemt ze voor de zekerheid.
@@ -68,7 +60,7 @@ Voor de verwerkingen 2.1 tot en met 2.6 is de grondslag het gerechtvaardigd bela
 - **Ontvangers:** Sentry (hoofdstuk 3).
 - **Wissen:** na 90 dagen.
 
-### 2.6 E-mail over aanmeldingen en hulp
+### 2.5 E-mail over aanmeldingen en hulp
 
 - **Doel:** een aanmelding afhandelen en vragen beantwoorden. Uitnodigingen en berichten aan gebruikers stuurt de stichting voor de vereniging, als verwerker.
 - **Betrokkenen:** wie een vereniging aanmeldt, en iedereen die <support@opencash.nl> mailt.
@@ -76,7 +68,7 @@ Voor de verwerkingen 2.1 tot en met 2.6 is de grondslag het gerechtvaardigd bela
 - **Ontvangers:** Google Workspace en Hetzner (hoofdstuk 3).
 - **Wissen:** berichten aan en van support 2 jaar na het laatste bericht; het logboek van verzonden e-mail na 90 dagen.
 
-### 2.7 Geheimhoudingsverklaringen van het team
+### 2.6 Geheimhoudingsverklaringen van het team
 
 - **Doel:** vastleggen dat iedereen die voor OpenCash bij gegevens van verenigingen of gebruikers kan, geheimhouding beloofde voordat die persoon toegang kreeg (AVG art. 28 lid 3 onder b).
 - **Betrokkenen:** de vrijwilligers van het OpenCash-team.
@@ -84,7 +76,7 @@ Voor de verwerkingen 2.1 tot en met 2.6 is de grondslag het gerechtvaardigd bela
 - **Ontvangers:** het bestuur van de stichting.
 - **Wissen:** zolang de persoon toegang heeft, en daarna nog 5 jaar (BW 3:310 lid 1).
 
-### 2.8 Vorderingen van politie, justitie of een andere instantie
+### 2.7 Vorderingen van politie, justitie of een andere instantie
 
 - **Doel:** een vordering controleren, alleen geven wat zij afdwingt, en vastleggen wat de stichting gaf.
 - **Betrokkenen:** de personen om wie een vordering gaat, en wie de vordering doet.
@@ -104,7 +96,7 @@ De stichting verkoopt geen gegevens en gebruikt ze niet voor reclame. Deze bedri
 
 De accounts bij deze drie bedrijven staan op naam van de stichting, en de stichting sloot met elk een verwerkersovereenkomst.
 
-Verder krijgen politie, justitie of een andere instantie gegevens, alleen als de wet de stichting verplicht, en nooit meer dan gevraagd mag worden (2.8).
+Verder krijgen politie, justitie of een andere instantie gegevens, alleen als de wet de stichting verplicht, en nooit meer dan gevraagd mag worden (2.7).
 
 ## 4. Doorgifte buiten de EER (lid 1 onder e)
 

@@ -3,7 +3,7 @@
 
 # Privacyverklaring OpenCash
 
-> **Concept, nog niet vastgesteld.** Versie van 17 december 2026. Geen jurist heeft deze tekst nagekeken en hij staat nog niet op opencash.nl.
+> **Concept, nog niet vastgesteld.** Versie van 18 december 2026. Geen jurist heeft deze tekst nagekeken en hij staat nog niet op opencash.nl.
 
 Deze verklaring heeft twee lagen. De korte versie staat bij het aanmeldformulier en in de uitnodigingsmail. De volledige versie staat op opencash.nl.
 
@@ -50,9 +50,9 @@ Voor alles in deze tabel is de grondslag ons gerechtvaardigd belang (AVG art. 6 
 | Wat | Welke gegevens | Waar ze vandaan komen | Ons belang | Hoelang |
 |---|---|---|---|---|
 | **Aanmelden van een vereniging** | je naam, e-mailadres en rol in het bestuur; naam, KvK-nummer en plaats van de vereniging; hoe je inlogt en bij welke uitgever; het domein van je e-mailadres; je IP-adres voor de limiet op aanmeldingen. Zonder KvK-inschrijving: een korte omschrijving en één openbare link. | van jou | OpenCash alleen aan echte verenigingen geven, en voorkomen dat iemand OpenCash gebruikt voor spam of phishing, of een vereniging claimt die niet de zijne is | afgewezen: naam en e-mailadres 30 dagen na de definitieve beslissing, de beslissing 12 maanden. Goedgekeurd: zolang de vereniging OpenCash gebruikt; daarna verdwijnen de gegevens met haar administratie, zoals de verwerkersovereenkomst dat regelt (artikel 15 en 16) |
-| **Een tweede aanmelding met hetzelfde KvK-nummer** | je naam, naast de gegevens hierboven | van jou | nagaan wie de vereniging echt vertegenwoordigt | 30 dagen na de definitieve beslissing |
 | **Accepteren van de verwerkersovereenkomst** | je naam, functie en of je de vereniging alleen of samen met anderen mag vertegenwoordigen. Wij vergelijken dat één keer met het handelsregister van de KvK. | van jou; de namen van de bestuurders uit het openbare handelsregister | weten dat wie de overeenkomst accepteert, dat namens de vereniging mag | 30 dagen na de definitieve beslissing; daarna bewaren wij alleen "gecontroleerd" met de datum |
-| **Beveiligingslogs** | het aantal inlogpogingen per IP-adres en per browser; het aantal aanmeldingen per IP-adres; logs van de servers; het logboek van de sleutelserver, waarin waarden onleesbaar gemaakt zijn; het logboek van de beslissingen van ons controleteam, met alleen kenmerken | van je browser en van onze servers | OpenCash en de boekhoudingen beveiligen tegen inbraak en misbruik (AVG overweging 49) | de tellers van inlogpogingen 1 minuut, de tellers van aanmeldingen per IP-adres 24 uur; de rest 1 jaar |
+| **Beveiligingslogs** | het aantal inlogpogingen per IP-adres en per browser; het aantal aanmeldingen per IP-adres; de logs van de webserver: je IP-adres, de tijd, de opgevraagde pagina, de statuscode, de pagina waar je vandaan kwam en je browser; de overige logs van de servers; het logboek van de sleutelserver, waarin waarden onleesbaar gemaakt zijn; het logboek van de beslissingen van ons controleteam, met alleen kenmerken | van je browser en van onze servers | OpenCash en de boekhoudingen beveiligen tegen inbraak en misbruik (AVG overweging 49) | de tellers van inlogpogingen 1 minuut, de tellers van aanmeldingen per IP-adres 24 uur, de logs van de webserver 14 dagen; de rest 1 jaar |
+
 | **Foutmeldingen en metingen** | bij een fout het soort fout, de statuscode en de plek in de code; bij een meting van een verzoek de route, zoals `/v/{slug}`, de statuscode en de duur. Wij sturen geen namen, e-mailadressen, IP-adressen van gebruikers, bedragen of inhoud van verzoeken mee. | van onze servers | fouten vinden en oplossen | 90 dagen |
 | **E-mail over je aanmelding en hulp** | je naam, e-mailadres en de tekst van berichten over je aanmelding die wij sturen, en van berichten die jij naar <support@opencash.nl> stuurt | van jou en van ons | je aanmelding afhandelen en je vragen beantwoorden | berichten aan en van support: 2 jaar na het laatste bericht; het logboek van verzonden e-mail: 90 dagen |
 
