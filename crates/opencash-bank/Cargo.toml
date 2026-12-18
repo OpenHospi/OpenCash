@@ -4,7 +4,7 @@
 [package]
 name = "opencash-bank"
 version = "0.1.0"
-description = "Bank statement records, the camt.053 reader and the pain.001 writer"
+description = "Bank statement records, the camt.053 reader, the ZIP unpacker and the pain.001 writer"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -16,10 +16,12 @@ opencash-money = { version = "0.1.0", path = "../opencash-money" }
 quick-xml = "0.42.0"
 sha2 = "0.11.3"
 thiserror = "2"
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # The reader takes untrusted files and holds money: no wrap, no panic, no
 # float (clippy.toml bans the float types).

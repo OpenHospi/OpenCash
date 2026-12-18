@@ -16,6 +16,8 @@ use aws_lc_rs::digest::{SHA256, digest};
 use laravel::db;
 use laravel::http::Sender;
 use laravel::prelude::*;
+use opencash_money::Cents;
+use opencash_xaf::{AccountKind, Auditfile, FiscalYear, LedgerAccount, OpeningLine, Transaction, TransactionLine};
 use zip::CompressionMethod;
 use zip::write::{SimpleFileOptions, StreamWriter, ZipWriter};
 
@@ -24,7 +26,9 @@ use super::super::reports::{balans, btw, grootboek, kostenplaatsen, saldibalans,
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
-use crate::models::{BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, VerenigingId};
+use crate::models::{
+    BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, Vereniging, VerenigingId, today,
+};
 use crate::rules::BtwForm;
 use crate::rules::btw_tarieven::TARIEVEN;
 
@@ -177,17 +181,17 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
     archive
         .csv("perioden.csv", &["periode", "van", "tot_en_met"], &periods(boekjaar))
         .await?;
-    accounts(&mut archive, boekjaar).await?;
+    let chart = accounts(&mut archive, boekjaar).await?;
+    let opening = report::opening_saldi(boekjaar).await?;
     archive
         .csv(
             "beginbalans.csv",
             &["rekening", "debet", "credit"],
-            &report::opening_saldi(boekjaar)
-                .await?
-                .into_iter()
+            &opening
+                .iter()
                 .map(|saldo| {
                     vec![
-                        saldo.number,
+                        saldo.number.clone(),
                         decimal(saldo.cents.max(0)),
                         decimal((-saldo.cents).max(0)),
                     ]
@@ -196,7 +200,8 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
         )
         .await?;
     let doc_refs = documents(&mut archive, boekjaar).await?;
-    lines(&mut archive, boekjaar, &doc_refs).await?;
+    let transactions = lines(&mut archive, boekjaar, &doc_refs).await?;
+    auditfile(&mut archive, boekjaar, chart, opening, transactions).await?;
     totals(&mut archive, boekjaar).await?;
     archive
         .csv(
@@ -258,11 +263,27 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
 /// The text that opens the export, in Dutch and in English.
 fn readme(boekjaar: &Boekjaar) -> String {
     let label = boekjaar.label();
+    let (xaf, xaf_en) = match FiscalYear::new(boekjaar.starts_on, boekjaar.ends_on) {
+        Ok(_) => (
+            "- auditfile.xaf: het boekjaar als XML Auditfile Financieel 4.0 (XAF) van de Belastingdienst,\n  \
+             met de kostenplaats in <cost> en de subkostenplaats in <project>.",
+            "auditfile.xaf holds the boekjaar as the Belastingdienst's XML Auditfile Financieel 4.0 (XAF),\n\
+             with the kostenplaats in <cost> and the subkostenplaats in <project>.",
+        ),
+        Err(_) => (
+            "- Geen auditfile.xaf: dit boekjaar loopt over drie kalenderjaren en XAF 4.0 kent alleen een\n  \
+             boekjaar van een of twee kalenderjaren.",
+            "There is no auditfile.xaf: this boekjaar reaches into three calendar years, and XAF 4.0 only\n\
+             names a boekjaar of one or two calendar years.",
+        ),
+    };
     format!(
         include_str!("leesmij.txt"),
         boekjaar = label,
         begin = boekjaar.starts_on,
-        einde = boekjaar.ends_on
+        einde = boekjaar.ends_on,
+        xaf = xaf,
+        xaf_en = xaf_en,
     )
 }
 
@@ -307,8 +328,8 @@ struct AccountRow {
 }
 
 /// Writes the chart of accounts and its RGS koppeling as the boekjaar holds it: a closed boekjaar
-/// keeps the code each account had when it closed.
-async fn accounts(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<()> {
+/// keeps the code each account had when it closed. Returns the chart for the audit file.
+async fn accounts(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<Vec<LedgerAccount>> {
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
     let rows = db::query!(
         "SELECT a.id, a.number, a.name, a.name_en, a.enabled, k.number AS kostenplaats,
@@ -326,10 +347,24 @@ async fn accounts(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result
     .await?;
     let mut chart = Vec::with_capacity(rows.len());
     let mut koppeling = Vec::with_capacity(rows.len());
+    let mut ledger = Vec::with_capacity(rows.len());
     for row in rows {
+        let name = open(vereniging, format!("accounts/{}/name", row.id), &row.name).await?;
+        // NOTE: XMLAuditfileFinancieel_4.0_FunHie, ledgerAccount/accTp: B for the balans, P for
+        // the result, which is the first letter of the account's RGS code.
+        ledger.push(LedgerAccount {
+            id: row.number.clone(),
+            description: name.clone(),
+            kind: if row.rgs_code.starts_with('B') {
+                AccountKind::Balance
+            } else {
+                AccountKind::ProfitAndLoss
+            },
+            rgs_code: Some(row.rgs_code.clone()),
+        });
         chart.push(vec![
             row.number.clone(),
-            open(vereniging, format!("accounts/{}/name", row.id), &row.name).await?,
+            name,
             open(vereniging, format!("accounts/{}/name_en", row.id), &row.name_en).await?,
             row.enabled.to_string(),
             row.kostenplaats
@@ -356,7 +391,9 @@ async fn accounts(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result
             &["rekening", "rgs_versie", "rgs_code", "debet_credit"],
             &koppeling,
         )
-        .await
+        .await?;
+
+    Ok(ledger)
 }
 
 #[derive(db::FromRow)]
@@ -380,12 +417,12 @@ struct LineRow {
 }
 
 /// Writes every line of every entry of the boekjaar, the opening entry marked, with the docRefs of
-/// the entry's documents.
+/// the entry's documents. Returns the entries but the opening entry for the audit file.
 async fn lines(
     archive: &mut Archive,
     boekjaar: &Boekjaar,
     doc_refs: &HashMap<i64, Vec<String>>,
-) -> laravel::Result<()> {
+) -> laravel::Result<Vec<Transaction>> {
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
     let rows = db::query!(
         "SELECT e.id AS entry_id, e.number, e.booked_on::text AS booked_on, e.description, e.reason, e.opening,
@@ -406,6 +443,7 @@ async fn lines(
     .await?;
     let mut texts: Option<(i64, String, String)> = None;
     let mut table = Vec::with_capacity(rows.len());
+    let mut transactions: Vec<Transaction> = Vec::new();
     for row in rows {
         // The rows come entry by entry, so each entry's texts open once.
         if texts.as_ref().is_none_or(|(entry, _, _)| *entry != row.entry_id) {
@@ -431,6 +469,32 @@ async fn lines(
             .zip(row.subkostenplaats)
             .map(|(kostenplaats, number)| format!("{kostenplaats:03}.{number:02}"))
             .unwrap_or_default();
+        let refs = doc_refs
+            .get(&row.entry_id)
+            .map(|refs| refs.join(" "))
+            .unwrap_or_default();
+        // NOTE: XMLAuditfileFinancieel_4.0_FunHie, openingBalance: the beginbalans goes only there,
+        // never under transactions. The kostenplaats goes in trLine/cost and the subkostenplaats in
+        // trLine/project, the element the XSD has for it (docs/ARCHITECTURE.md 4.5).
+        if !row.opening {
+            let number = boekjaar.entry_number(row.number);
+            if transactions.last().is_none_or(|last| last.nr != number) {
+                transactions.push(Transaction {
+                    doc_ref: if refs.is_empty() { number.clone() } else { refs.clone() },
+                    nr: number,
+                    description: description.clone(),
+                    booked_on: row.booked_on.parse()?,
+                    user: row.posted_by.to_string(),
+                    lines: Vec::new(),
+                });
+            }
+            transactions.last_mut().or_abort(500)?.lines.push(TransactionLine {
+                account: row.account.clone(),
+                cents: Cents::new(row.amount)?,
+                cost: (!kostenplaats.is_empty()).then(|| kostenplaats.clone()),
+                project: (!subkostenplaats.is_empty()).then(|| subkostenplaats.clone()),
+            });
+        }
         table.push(vec![
             row.number.to_string(),
             row.booked_on,
@@ -448,10 +512,7 @@ async fn lines(
             reason.clone(),
             row.posted_by.to_string(),
             row.posted_at,
-            doc_refs
-                .get(&row.entry_id)
-                .map(|refs| refs.join(" "))
-                .unwrap_or_default(),
+            refs,
         ]);
     }
 
@@ -479,7 +540,48 @@ async fn lines(
             ],
             &table,
         )
-        .await
+        .await?;
+
+    Ok(transactions)
+}
+
+/// Writes the boekjaar as an XML Auditfile Financieel 4.0, unless it reaches into three calendar
+/// years, which XAF cannot name; LEESMIJ then says so.
+// NOTE: docs/ARCHITECTURE.md 4.11 and the ODB package XML Auditfile Financieel 4.0.3: one RGScode
+// per ledgerAccount and the boekjaar's RGS version in the header. The vereniging's btw number and
+// KvK number are not kept in OpenCash, so taxRegIdent stays empty and Commercenr is left out.
+async fn auditfile(
+    archive: &mut Archive,
+    boekjaar: &Boekjaar,
+    accounts: Vec<LedgerAccount>,
+    opening: Vec<report::OpeningSaldo>,
+    transactions: Vec<Transaction>,
+) -> laravel::Result<()> {
+    let Ok(fiscal_year) = FiscalYear::new(boekjaar.starts_on, boekjaar.ends_on) else {
+        return Ok(());
+    };
+    let file = Auditfile {
+        fiscal_year,
+        created_on: today()?,
+        software_version: env!("CARGO_PKG_VERSION").to_owned(),
+        rgs_version: boekjaar.rgs_version.clone(),
+        company_name: Vereniging::find_or_fail(boekjaar.vereniging_id).await?.name,
+        commerce_nr: None,
+        tax_reg_ident: String::new(),
+        accounts,
+        opening: opening
+            .into_iter()
+            .map(|saldo| {
+                Ok(OpeningLine {
+                    account: saldo.number,
+                    cents: Cents::new(saldo.cents)?,
+                })
+            })
+            .collect::<laravel::Result<_>>()?,
+        transactions,
+    };
+
+    archive.add("auditfile.xaf", file.to_xml()?.as_bytes(), true).await
 }
 
 #[derive(db::FromRow)]
@@ -928,6 +1030,8 @@ async fn bank_files(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Resu
         let bytes = file.original().await?;
         let extension = if bytes.trim_ascii_start().starts_with(b"<") {
             "xml"
+        } else if bytes.starts_with(b"PK\x03\x04") {
+            "zip"
         } else {
             "txt"
         };

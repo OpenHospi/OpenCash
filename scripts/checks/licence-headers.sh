@@ -34,7 +34,7 @@ readonly KINDS='\.(rs|ts|tsx|js|mjs|css|html|sh|ya?ml|toml|md)$|(^|/)(\.editorco
 # CC-BY-SA-4.0), the assistant instruction files, the shadcn/ui files its
 # CLI writes and its vendored Tailwind CSS, and the generated rules-as-code
 # modules.
-readonly SKIPPED='^(docs/specs/|resources/css/vendor/|src/rules/btw_rubrieken\.rs$|src/rules/btw_tarieven\.rs$|resources/js/lib/btw-rubrieken\.ts$|resources/js/lib/bank-transaction-codes\.ts$|resources/js/components/ui/|resources/js/hooks/(use-mobile|use-highlighted-code)\.ts$|resources/js/lib/highlighter\.tsx$|LICENSES/|LICENSE$|CODE_OF_CONDUCT\.md$|changelog\.d/[^/]+\.(added|changed|deprecated|removed|fixed|security)\.md$|CLAUDE\.md$|AGENTS\.md$|\.claude/|\.agents/|\.idea/)'
+readonly SKIPPED='^(docs/specs/|resources/css/vendor/|src/rules/btw_rubrieken\.rs$|src/rules/btw_tarieven\.rs$|src/rules/vrijwilligersregeling\.rs$|resources/js/lib/btw-rubrieken\.ts$|resources/js/lib/bank-transaction-codes\.ts$|resources/js/components/ui/|resources/js/hooks/(use-mobile|use-highlighted-code)\.ts$|resources/js/lib/highlighter\.tsx$|LICENSES/|LICENSE$|CODE_OF_CONDUCT\.md$|changelog\.d/[^/]+\.(added|changed|deprecated|removed|fixed|security)\.md$|CLAUDE\.md$|AGENTS\.md$|\.claude/|\.agents/|\.idea/)'
 
 # REUSE-IgnoreStart
 # check_file <path>: prints a defect line for the file, if any.

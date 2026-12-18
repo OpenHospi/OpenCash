@@ -203,9 +203,8 @@ impl Issuer {
     pub async fn account(&self, token: &IdToken, info: &UserInfo) -> laravel::Result<(User, Notice)> {
         let vereniging = self.vereniging_id;
         let subject = format!("{}\n{}", self.issuer, token.subject);
-        let index = encryption::blind_index(vereniging, "users.issuer_subject", subject.as_bytes()).await?;
-        let retiring = encryption::retiring_blind_index(vereniging, "users.issuer_subject", subject.as_bytes()).await?;
-        let indexes: Vec<Vec<u8>> = std::iter::once(index.clone()).chain(retiring).collect();
+        let indexes = self.subject_indexes(&subject).await?;
+        let index = indexes[0].clone();
         if let Some(user) = User::query()
             .filter(User::vereniging_id.eq(vereniging))
             .filter(User::issuer_subject_index.is_in(&indexes))
@@ -241,6 +240,29 @@ impl Issuer {
         AuditRecord::write(Some(user.id), AuditAction::IssuerAccountCreated, user.id.into(), None).await?;
 
         Ok((user, Notice::Skip))
+    }
+
+    /// Returns the blind index of `subject` under the current key, then under a retiring one.
+    async fn subject_indexes(&self, subject: &str) -> laravel::Result<Vec<Vec<u8>>> {
+        let vereniging = self.vereniging_id;
+        let index = encryption::blind_index(vereniging, "users.issuer_subject", subject.as_bytes()).await?;
+        let retiring = encryption::retiring_blind_index(vereniging, "users.issuer_subject", subject.as_bytes()).await?;
+
+        Ok(std::iter::once(index).chain(retiring).collect())
+    }
+
+    /// Tells whether the ID token names the issuer identity `user` signs in as.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the data key cannot be unwrapped.
+    pub async fn signs_in_as(&self, token: &IdToken, user: &User) -> laravel::Result<bool> {
+        let Some(index) = &user.issuer_subject_index else {
+            return Ok(false);
+        };
+        let subject = format!("{}\n{}", self.issuer, token.subject);
+
+        Ok(self.subject_indexes(&subject).await?.contains(index))
     }
 }
 

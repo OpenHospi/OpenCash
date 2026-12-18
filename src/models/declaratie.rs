@@ -245,8 +245,10 @@ impl Declaratie {
         };
         let document = match Document::keep(actor, file, None).await {
             Ok(document) => document,
-            Err(error) if error.is::<crate::models::DocumentError>() => invalid!(receipt => "documentUnreadable"),
-            Err(error) => return Err(error),
+            Err(error) => match error.downcast_ref::<crate::models::DocumentError>() {
+                Some(refusal) => invalid!(receipt => refusal.message()),
+                None => return Err(error),
+            },
         };
 
         let iban_index = BankLine::index_of_counterparty(vereniging, &payee.iban).await?;

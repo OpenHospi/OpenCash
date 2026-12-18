@@ -291,18 +291,24 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     }
     // Every member hands in declaraties; whoever reads them all sees the queue as well.
     let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });
+    let mut children = Vec::new();
     if user.can(DeclaratiePolicy::view_any, ()).await? {
         let count = Declaratie::count_waiting(user.vereniging_id).await?;
-        let mut children = vec![
-            json!({ "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count }),
-            json!({ "href": "/declaraties/alle", "page": "alleDeclaraties" }),
-        ];
+        children.push(json!({ "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count }));
+        children.push(json!({ "href": "/declaraties/alle", "page": "alleDeclaraties" }));
         // Uitbetalen is the penningmeester's, while the vereniging pays by a SEPA file.
         if user.can(LedgerPolicy::configure, ()).await?
             && Vereniging::find_or_fail(user.vereniging_id).await?.declaratie_payout == DeclaratiePayout::Sepa
         {
             children.push(json!({ "href": "/declaraties/uitbetalen", "page": "uitbetalen" }));
         }
+    }
+    // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur, the kascommissie and the aspirant-penningmeester
+    // see the register of payments to people.
+    if user.can(LedgerPolicy::view, ()).await? {
+        children.push(json!({ "href": "/betalingen-aan-personen", "page": "betalingenAanPersonen" }));
+    }
+    if !children.is_empty() {
         declaraties["children"] = json!(children);
     }
     items.push(declaraties);

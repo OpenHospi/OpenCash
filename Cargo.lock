@@ -3927,6 +3927,7 @@ dependencies = [
  "mimalloc",
  "opencash-bank",
  "opencash-money",
+ "opencash-xaf",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
@@ -3960,6 +3961,7 @@ dependencies = [
  "quick-xml",
  "sha2",
  "thiserror 2.0.21",
+ "zip",
 ]
 
 [[package]]
@@ -3967,6 +3969,17 @@ name = "opencash-money"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "opencash-xaf"
+version = "0.1.0"
+dependencies = [
+ "jiff 1.1.1",
+ "opencash-money",
+ "quick-xml",
+ "regex",
  "thiserror 2.0.21",
 ]
 
