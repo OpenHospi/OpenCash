@@ -412,6 +412,11 @@ const nl = {
         tooManyInvitations: 'Je hebt veel uitnodigingen verstuurd. Probeer het later opnieuw.',
         ingangsdatum: 'Kies een ingangsdatum.',
         btwId: 'Vul het btw-id in als NL, 9 cijfers, B en 2 cijfers, zoals NL123456789B01.',
+        omzetbelastingnummer: 'Vul het omzetbelastingnummer in als 9 cijfers, B en 2 cijfers, zoals 123456782B01.',
+        omzetbelastingnummerZeros: 'Een omzetbelastingnummer begint niet met 000.',
+        omzetbelastingnummerSubnummer: 'Het subnummer na de B is niet 00.',
+        omzetbelastingnummerElfproef:
+            'Dit omzetbelastingnummer klopt niet: de 9 cijfers voor de B halen de elfproef niet.',
         btwStatus: 'Kies btw-plichtig, KOR of niet btw-plichtig.',
         tooManySaldi: 'Een beginbalans heeft hoogstens 1.000 regels.',
         beginbalansPosted: 'Dit boekjaar heeft al een beginbalans. Corrigeer de boeking.',
@@ -995,6 +1000,7 @@ const nl = {
         withoutKvk: 'Verder zonder KvK-nummer',
         otherNumber: 'Ander nummer',
         inUseLine: 'Vraag de penningmeester of een ander bestuurslid om je uit te nodigen.',
+        inUseNewBestuur: 'Nieuw bestuur en heeft niemand van jullie nog toegang? Mail ons met jullie KvK-nummer:',
         kind: 'Soort vereniging',
         kinds: {
             studievereniging: 'Studievereniging',
@@ -1102,6 +1108,7 @@ const nl = {
         signInOff: 'Inloggen bij het beheer staat uit op deze server.',
         signInRefused: 'Dit account heeft geen toegang tot het beheer.',
         signInUnavailable: 'Google is niet bereikbaar. Probeer het later opnieuw.',
+        signInGroups: 'Google kon je beheergroepen niet lezen.',
         signOut: 'Uitloggen',
         roles: { support: 'Support', bestuur: 'Bestuur' },
         verenigingen: 'Verenigingen',
@@ -1654,6 +1661,12 @@ const nl = {
         unmarkFor: (tijdvak: string) => `Markering weghalen van ${tijdvak}`,
         btwId: 'Btw-id',
         btwIdSave: 'Btw-id opslaan',
+        omzetbelastingnummer: 'Omzetbelastingnummer',
+        omzetbelastingnummerSave: 'Omzetbelastingnummer opslaan',
+        vies: {
+            invalid: 'VIES kent dit btw-id niet. Het is wel opgeslagen; controleer het nummer.',
+            unreachable: 'VIES is niet bereikbaar. Het btw-id is opgeslagen.',
+        },
         btwIdShown: (btwId: string) => `Btw-id ${btwId}`,
     },
     bankrekeningen: {
@@ -1679,6 +1692,11 @@ const nl = {
         unverified: 'Niet geverifieerd',
         addDomain: 'Domein toevoegen',
         issuerHeading: 'Uitgever',
+        congressusRefresh: 'Zet in je Congressus-app Refresh token toestaan aan.',
+        noRefreshToken:
+            'Je uitgever gaf bij de laatste inlog geen refresh token. Een lid dat je daar verwijdert, blijft ingelogd tot de sessie afloopt.',
+        noRefreshTokenCongressus:
+            'Congressus gaf bij de laatste inlog geen refresh token. Zet Refresh token toestaan aan in je Congressus-app, anders blijft een lid dat je daar verwijdert ingelogd tot de sessie afloopt.',
         kind: 'Soort',
         kinds: { congressus: 'Congressus', generic: 'Andere OpenID Connect-uitgever' },
         address: 'Website of issuer-URL',

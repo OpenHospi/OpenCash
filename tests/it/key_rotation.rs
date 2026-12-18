@@ -29,7 +29,7 @@ type Values = BTreeMap<String, (Vec<u8>, Vec<u8>)>;
 
 async fn values(vereniging: VerenigingId) -> laravel::Result<Values> {
     let mut values = Values::new();
-    for (table, column) in ENCRYPTED {
+    for &(table, column) in ENCRYPTED {
         let rows = vereniging
             .scope(async || {
                 db::table(table)
@@ -499,7 +499,7 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
             "{table}.{column} is neither re-encrypted by ReplaceDataKey nor known as not encrypted"
         );
     }
-    for pair in ENCRYPTED {
+    for &pair in ENCRYPTED {
         assert!(
             columns
                 .iter()

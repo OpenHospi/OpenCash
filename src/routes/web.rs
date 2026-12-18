@@ -17,11 +17,11 @@ use crate::http::handlers::{
     document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home,
     iban_prefill, integrations, invitations, issuer_reauthentications, issuer_sign_in, journal_entries,
     kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving,
-    mollie_authorizations, mollie_connections, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets,
-    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings,
-    recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_domains, sign_in_settings,
-    signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations,
-    users, vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
+    mollie_authorizations, mollie_connections, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions,
+    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
+    recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_domains,
+    sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
+    user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -258,6 +258,7 @@ pub fn routes(route: &mut Router) {
         route.put("/settings/btw", fiscal_status::update);
         route.post("/settings/btw/status", btw_statuses::store);
         route.put("/settings/btw/btw-id", btw_ids::update);
+        route.put("/settings/btw/omzetbelastingnummer", omzetbelastingnummers::update);
         route.get("/settings/sign-in", sign_in_settings::index);
         route.put("/settings/sign-in/issuer", sign_in_settings::update);
         route.delete("/settings/sign-in/issuer", sign_in_settings::destroy);

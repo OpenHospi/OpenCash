@@ -24,10 +24,11 @@ use crate::models::{
 /// values they index (`users.email`, `users.issuer_subject`, `users.issuer_iban`, `bank_accounts.iban`, the
 /// line key and counterparty IBAN in `bank_lines.details`, the IBAN of a declaratie), and the files of each
 /// document and each kept bank statement file in storage move too.
-pub const ENCRYPTED: [(&str, &str); 42] = [
+pub const ENCRYPTED: &[(&str, &str)] = &[
     ("recurring_bookings", "form"),
     ("recurring_bookings", "iban"),
     ("verenigingen", "btw_id"),
+    ("verenigingen", "omzetbelastingnummer"),
     ("verenigingen", "role_address"),
     ("users", "name"),
     ("users", "email"),
@@ -165,7 +166,7 @@ impl ReplaceDataKey {
         // Unwrapped only now, so the keys of this run are the ones the swap stored.
         let keys = keys(vereniging).await?;
         let mut changed = 0;
-        for (table, column) in ENCRYPTED {
+        for &(table, column) in ENCRYPTED {
             changed += reencrypt(vereniging, table, column, attempt).await?;
         }
         changed += reindex_users(vereniging, &keys, attempt).await?;

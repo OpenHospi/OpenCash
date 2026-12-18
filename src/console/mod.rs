@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-mod clear_declaraties;
 mod create_vereniging;
 mod delete_vereniging;
 mod keys;
@@ -14,7 +13,7 @@ use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
-use crate::models::{IssuerGrant, PasskeyReset, retention};
+use crate::models::{Declaratie, IssuerGrant, PasskeyReset, retention};
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
 // days, and a refused one fails `schedule:run`, whose unit mails the team.
@@ -38,6 +37,12 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(retention::run)
         .name("boekjaar-retention")
+        .daily()
+        .without_overlapping_for(1.hours());
+    // NOTE: docs/ARCHITECTURE.md 4.5: a rejected declaratie loses its receipt and IBAN 12 months on.
+    schedule
+        .call(Declaratie::clear_rejected)
+        .name("declaraties-retention")
         .daily()
         .without_overlapping_for(1.hours());
 }

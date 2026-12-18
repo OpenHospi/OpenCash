@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The admin dashboard's sign-in through OpenHospi's own Google Workspace: OpenID Connect with the
-//! authorization code flow, and the person's Workspace groups read once with their own token.
+//! authorization code flow, and the person's membership of the two admin groups asked with their
+//! own token.
 //!
 //! The framework's social login checks `state`, PKCE and the ID token's `aud`, and waives the
 //! signature (laravel-rust 0.4 `social-login.md`, "Reading profiles from the provider's API"); it
@@ -31,15 +32,13 @@ const JWKS: &str = "https://www.googleapis.com/oauth2/v3/certs";
 const ISSUER: &str = "https://accounts.google.com";
 const SCOPES: &str = "openid email profile https://www.googleapis.com/auth/cloud-identity.groups.readonly";
 
-// NOTE: Cloud Identity API v1, groups.memberships.searchDirectGroups: works on every Workspace
-// edition, where searchTransitiveGroups needs Enterprise or Cloud Identity Premium.
-const GROUPS: &str = "https://cloudidentity.googleapis.com/v1/groups/-/memberships:searchDirectGroups";
+// NOTE: Cloud Identity API v1, groups.lookup and groups.memberships.lookup: both work on every
+// Workspace edition, where checkTransitiveMembership needs Enterprise or Cloud Identity Premium.
+const GROUP_LOOKUP: &str = "https://cloudidentity.googleapis.com/v1/groups:lookup";
+const MEMBERSHIP_LOOKUP: &str = "https://cloudidentity.googleapis.com/v1/groups/{group}/memberships:lookup";
 
 /// How far the ID token's `iat` may lie ahead of this server's clock.
 const CLOCK_SKEW: i64 = 60;
-
-/// The most pages of groups read; an admin account is in a handful.
-const MAX_PAGES: usize = 5;
 
 const PENDING: &str = "admin.sign_in";
 
@@ -58,9 +57,42 @@ pub enum SignInError {
     /// Google's answer failed a check; the reason names the check, never a value.
     #[error("Google's answer failed a check: {0}")]
     Untrusted(&'static str),
+    /// Google refused the named call.
+    #[error("Google refused the {0}: {1}")]
+    Refused(&'static str, Refusal),
+    /// Google did not give the person's groups, refused or unreadable.
+    #[error("Google did not give the groups: {}", .0.as_ref().map_or_else(|| "an unreadable answer".to_owned(), Refusal::to_string))]
+    GroupsUnread(Option<Refusal>),
     /// The account is outside the Workspace, its address is unverified, or it is in no admin group.
     #[error("the account is no admin")]
     NotAdmin,
+}
+
+/// What Google said when it refused a call: the HTTP status, Google's error reason, such as
+/// `SERVICE_DISABLED` or `invalid_grant`, and its message with every e-mail address masked.
+#[derive(Debug)]
+pub struct Refusal {
+    pub status: u16,
+    pub reason: Option<String>,
+    pub message: Option<String>,
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "status {}, reason {}, message {}",
+            self.status,
+            self.reason.as_deref().unwrap_or("none"),
+            self.message.as_deref().unwrap_or("none")
+        )
+    }
+}
+
+/// Why a call to Google gave no answer to read.
+enum Failure {
+    Refused(Refusal),
+    Unreadable,
 }
 
 /// The sign-in a session started, kept until its callback.
@@ -152,8 +184,8 @@ pub async fn finish(
     }
     let code = callback.code.as_deref().ok_or(SignInError::InvalidState)?;
 
-    let tokens: Tokens = json(
-        client::post(TOKEN)
+    let tokens: Tokens = answer(
+        &client::post(TOKEN)
             .form([
                 ("grant_type", "authorization_code"),
                 ("code", code),
@@ -164,9 +196,9 @@ pub async fn finish(
             ])
             .timeout(10.seconds())
             .await?,
-        "token response",
+        "token request",
     )?;
-    let keys: Keys = json(client::get(JWKS).timeout(10.seconds()).await?, "JWKS")?;
+    let keys: Keys = answer(&client::get(JWKS).timeout(10.seconds()).await?, "JWKS request")?;
     let claims = verify(
         &tokens.id_token,
         &keys,
@@ -305,65 +337,132 @@ fn decode<T: DeserializeOwned>(part: &str) -> Option<T> {
         .and_then(|json| serde_json::from_slice(&json).ok())
 }
 
-fn json<T: DeserializeOwned>(response: client::Response, what: &'static str) -> Result<T, SignInError> {
+fn json<T: DeserializeOwned>(response: &client::Response) -> Result<T, Failure> {
     if !response.successful() {
-        return Err(SignInError::Untrusted(what));
+        return Err(Failure::Refused(refusal(response)));
     }
-    response.json().map_err(|_| SignInError::Untrusted(what))
+    response.json().map_err(|_| Failure::Unreadable)
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Groups {
-    #[serde(default)]
-    memberships: Vec<Membership>,
-    next_page_token: Option<String>,
+/// Reads the answer to the token or JWKS request as [`json`] does, naming the call when it fails.
+fn answer<T: DeserializeOwned>(response: &client::Response, what: &'static str) -> Result<T, SignInError> {
+    json(response).map_err(|failure| match failure {
+        Failure::Refused(refusal) => SignInError::Refused(what, refusal),
+        Failure::Unreadable => SignInError::Untrusted(what),
+    })
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Membership {
-    group_key: GroupKey,
-}
+/// The longest message of Google's kept in a refusal.
+const MAX_MESSAGE: usize = 300;
 
-#[derive(Deserialize)]
-struct GroupKey {
-    id: String,
-}
-
-/// Reads the security groups the person is a direct member of, with their own access token, and
-/// returns the role they give: bestuur before support.
-async fn role(access_token: &str, email: &str, workspace: &Workspace<'_>) -> Result<AdminRole, SignInError> {
-    // The address goes into a CEL string literal, so one that could end it is refused.
-    if email.contains(['\'', '\\']) {
-        return Err(SignInError::NotAdmin);
+/// Reads a refusal: Google's error reason is the `reason` of an `ErrorInfo` detail or the `status`
+/// of a Google API error, or the `error` of an OAuth token error, and is kept only as an
+/// upper-case or snake-case code. The message is the API error's `message` or the OAuth
+/// `error_description`; Google may quote the request in it, so every word with an `@` is masked.
+// NOTE: Google AIP-193 "Errors" (Status.message, ErrorInfo.reason, Status.status) and RFC 6749
+// 5.2 (`error`, `error_description`).
+fn refusal(response: &client::Response) -> Refusal {
+    let body: Value = response.json().unwrap_or_default();
+    let error = body.get("error");
+    let reason = match error {
+        Some(Value::String(code)) => Some(code.as_str()),
+        Some(error @ Value::Object(_)) => error
+            .get("details")
+            .and_then(Value::as_array)
+            .and_then(|details| details.iter().find_map(|detail| detail.get("reason")?.as_str()))
+            .or_else(|| error.get("status")?.as_str()),
+        _ => None,
     }
-    let query = format!("member_key_id == '{email}' && 'cloudidentity.googleapis.com/groups.security' in labels");
-    let (mut support, mut bestuur) = (false, false);
-    let mut page_token: Option<String> = None;
-    for _ in 0..MAX_PAGES {
-        let mut request = client::get(GROUPS)
-            .token(access_token)
-            .query([("query", query.as_str())])
-            .timeout(10.seconds());
-        if let Some(token) = &page_token {
-            request = request.query([("pageToken", token.as_str())]);
-        }
-        let groups: Groups = json(request.await?, "groups")?;
-        for membership in &groups.memberships {
-            let group = &membership.group_key.id;
-            support |= group.eq_ignore_ascii_case(workspace.support_group);
-            bestuur |= group.eq_ignore_ascii_case(workspace.bestuur_group);
-        }
-        page_token = groups.next_page_token.filter(|token| !token.is_empty());
-        if page_token.is_none() {
+    .filter(|reason| reason.len() <= 64 && reason.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_'));
+    let message = error
+        .and_then(|error| error.get("message"))
+        .or_else(|| body.get("error_description"))
+        .and_then(Value::as_str)
+        .map(masked)
+        .filter(|message| !message.is_empty());
+
+    Refusal {
+        status: response.status().as_u16(),
+        reason: reason.map(str::to_owned),
+        message,
+    }
+}
+
+/// Google's message on one line, at most [`MAX_MESSAGE`] characters, with every word that holds
+/// an `@` replaced by `<e-mail>`.
+fn masked(message: &str) -> String {
+    let mut line = String::new();
+    for word in message.split_whitespace() {
+        let word: String = if word.contains('@') {
+            "<e-mail>".to_owned()
+        } else {
+            word.chars().filter(|c| !c.is_control()).collect()
+        };
+        if line.chars().count() + word.chars().count() + 1 > MAX_MESSAGE {
             break;
         }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(&word);
+    }
+    line
+}
+
+/// The answer to `groups:lookup`: the group's resource name, `groups/{id}`.
+#[derive(Deserialize)]
+struct Group {
+    name: String,
+}
+
+/// Asks Google, with the person's own token, whether they are a direct member of the bestuur
+/// group and then of the support group, and returns the role of the first group that has them.
+// NOTE: searchDirectGroups answers 400 INVALID_ARGUMENT to a non-admin caller in OpenHospi's
+// Workspace with every label; groups.lookup and memberships.lookup answer it. A group hides its
+// members from a non-admin unless its "Who can view members" includes Group Members.
+async fn role(access_token: &str, email: &str, workspace: &Workspace<'_>) -> Result<AdminRole, SignInError> {
+    for (group, role) in [
+        (workspace.bestuur_group, AdminRole::Bestuur),
+        (workspace.support_group, AdminRole::Support),
+    ] {
+        if is_member(access_token, email, group).await? {
+            return Ok(role);
+        }
     }
 
-    match (bestuur, support) {
-        (true, _) => Ok(AdminRole::Bestuur),
-        (false, true) => Ok(AdminRole::Support),
-        (false, false) => Err(SignInError::NotAdmin),
+    Err(SignInError::NotAdmin)
+}
+
+/// Whether the person is a direct member of the group with this address: the membership lookup
+/// answers 200 for a member and 404 for anyone else; every other answer is an error.
+async fn is_member(access_token: &str, email: &str, group: &str) -> Result<bool, SignInError> {
+    let found = client::get(GROUP_LOOKUP)
+        .token(access_token)
+        .query([("groupKey.id", group)])
+        .timeout(10.seconds())
+        .await?;
+    let Group { name } = json(&found).map_err(groups_unread)?;
+    let id = name
+        .strip_prefix("groups/")
+        .filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+        .ok_or(SignInError::GroupsUnread(None))?;
+    let membership = client::get(MEMBERSHIP_LOOKUP)
+        .url_parameters([("group", id)])
+        .token(access_token)
+        .query([("memberKey.id", email)])
+        .timeout(10.seconds())
+        .await?;
+    if membership.status().as_u16() == 404 {
+        return Ok(false);
     }
+    json::<Value>(&membership).map_err(groups_unread)?;
+
+    Ok(true)
+}
+
+fn groups_unread(failure: Failure) -> SignInError {
+    SignInError::GroupsUnread(match failure {
+        Failure::Refused(refusal) => Some(refusal),
+        Failure::Unreadable => None,
+    })
 }

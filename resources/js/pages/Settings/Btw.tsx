@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { InfoIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -9,6 +9,7 @@ import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { SettingsLayout } from '@/components/settings-layout';
 import { useVerenigingSections } from '@/lib/settings-sections';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -42,17 +43,31 @@ type Props = {
     switches: Switches;
     /** The btw-id, shown once the vereniging is or was an ondernemer for the btw, KOR included. */
     btwId: string | null;
+    /** The optional omzetbelastingnummer, shown beside the btw-id. */
+    omzetbelastingnummer: string | null;
     ondernemer: boolean;
     canEdit: boolean;
-    errors: Partial<Record<'ingangsdatum' | 'status' | 'tijdvak' | 'aangegeven_on' | 'btw_id', string>>;
+    errors: Partial<
+        Record<'ingangsdatum' | 'status' | 'tijdvak' | 'aangegeven_on' | 'btw_id' | 'omzetbelastingnummer', string>
+    >;
 };
 
 const btw = '/settings/btw';
 const switchFields = { vpbPlichtig: 'vpb_plichtig', voorraad: 'voorraad', boekverkoop: 'boekverkoop' } as const;
 
-// The settings section Btw en vpb: the btw status per ingangsdatum, the btw-id, and the switches that
-// show the vpb, voorraad and boekverkoop accounts. Only the penningmeester changes them.
-export default function Btw({ statuses, tijdvakken, switches, btwId, ondernemer, canEdit, errors }: Props) {
+// The settings section Btw en vpb: the btw status per ingangsdatum, the btw-id with what VIES said of
+// it, the omzetbelastingnummer, and the switches that show the vpb, voorraad and boekverkoop accounts.
+// Only the penningmeester changes them.
+export default function Btw({
+    statuses,
+    tijdvakken,
+    switches,
+    btwId,
+    omzetbelastingnummer,
+    ondernemer,
+    canEdit,
+    errors,
+}: Props) {
     const t = useMessages();
     const format = useFormat();
     const form = useRef<HTMLFormElement>(null);
@@ -147,7 +162,25 @@ export default function Btw({ statuses, tijdvakken, switches, btwId, ondernemer,
             {ondernemer && (
                 <>
                     <Separator />
-                    <BtwIdField btwId={btwId} canEdit={canEdit} error={errors.btw_id} />
+                    <ViesAnswer />
+                    <NumberField
+                        name="btw_id"
+                        label={t.btw.btwId}
+                        save={t.btw.btwIdSave}
+                        placeholder="NL123456789B01"
+                        value={btwId}
+                        canEdit={canEdit}
+                        error={errors.btw_id}
+                    />
+                    <NumberField
+                        name="omzetbelastingnummer"
+                        label={t.btw.omzetbelastingnummer}
+                        save={t.btw.omzetbelastingnummerSave}
+                        placeholder="123456782B01"
+                        value={omzetbelastingnummer}
+                        canEdit={canEdit}
+                        error={errors.omzetbelastingnummer}
+                    />
                 </>
             )}
             {tijdvakken.length > 0 && (
@@ -182,18 +215,50 @@ export default function Btw({ statuses, tijdvakken, switches, btwId, ondernemer,
     );
 }
 
-/** The btw-id, which the penningmeester enters or removes and the btw overview and the XAF name. */
-function BtwIdField({ btwId, canEdit, error }: { btwId: string | null; canEdit: boolean; error?: string }) {
+/** What VIES said of the btw-id just saved: a warning when it does not know it or cannot answer. */
+function ViesAnswer() {
     const t = useMessages();
-    const [value, setValue] = useState(btwId ?? '');
+    const answer = usePage().flash.vies;
+    if (answer !== 'invalid' && answer !== 'unreachable') {
+        return null;
+    }
+
+    return (
+        <Alert variant="destructive">
+            <AlertDescription>{t.btw.vies[answer]}</AlertDescription>
+        </Alert>
+    );
+}
+
+/** A tax number the penningmeester enters or removes: the btw-id or the omzetbelastingnummer. */
+function NumberField({
+    name,
+    label,
+    save,
+    placeholder,
+    value: stored,
+    canEdit,
+    error,
+}: {
+    name: 'btw_id' | 'omzetbelastingnummer';
+    label: string;
+    save: string;
+    placeholder: string;
+    value: string | null;
+    canEdit: boolean;
+    error?: string;
+}) {
+    const t = useMessages();
+    const [value, setValue] = useState(stored ?? '');
+    const id = name.replace('_', '-');
 
     if (!canEdit) {
         return (
-            <section aria-labelledby="btw-id" className="flex flex-col gap-2">
-                <h3 id="btw-id" className="font-medium">
-                    {t.btw.btwId}
+            <section aria-labelledby={id} className="flex flex-col gap-2">
+                <h3 id={id} className="font-medium">
+                    {label}
                 </h3>
-                <p className="text-sm tabular-nums">{btwId ?? '–'}</p>
+                <p className="text-sm tabular-nums">{stored ?? '–'}</p>
             </section>
         );
     }
@@ -203,17 +268,17 @@ function BtwIdField({ btwId, canEdit, error }: { btwId: string | null; canEdit: 
             className="flex flex-col gap-4"
             onSubmit={(event) => {
                 event.preventDefault();
-                router.put(`${btw}/btw-id`, { btw_id: value }, { preserveScroll: true });
+                router.put(`${btw}/${id}`, { [name]: value }, { preserveScroll: true });
             }}
         >
             <Field data-invalid={error ? true : undefined} className="max-w-64">
-                <FieldLabel htmlFor="btw-id">{t.btw.btwId}</FieldLabel>
+                <FieldLabel htmlFor={id}>{label}</FieldLabel>
                 <Input
-                    id="btw-id"
+                    id={id}
                     value={value}
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder="NL123456789B01"
+                    placeholder={placeholder}
                     className="tabular-nums"
                     aria-invalid={error ? true : undefined}
                     onChange={(event) => setValue(event.currentTarget.value)}
@@ -221,7 +286,7 @@ function BtwIdField({ btwId, canEdit, error }: { btwId: string | null; canEdit: 
                 <FieldError>{error && validationMessage(t, error)}</FieldError>
             </Field>
             <Button type="submit" className="self-start">
-                {t.btw.btwIdSave}
+                {save}
             </Button>
         </form>
     );

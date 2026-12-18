@@ -293,7 +293,7 @@ async fn a_later_entry_that_refers_to_the_boekjaar_postpones_it(app: Application
     .await
 }
 
-async fn hold(vereniging: VerenigingId, action: &str) -> laravel::Result<()> {
+pub(crate) async fn hold(vereniging: VerenigingId, action: &str) -> laravel::Result<()> {
     db::using_connection(ADMIN_CONNECTION, async {
         db::query!(
             "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
