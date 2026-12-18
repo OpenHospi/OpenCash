@@ -9,19 +9,19 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_number_length, account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey,
-    accounts, art9_grounds, asset_depreciations, asset_disposals, asset_settings, assets, bank_accounts,
-    bank_line_bookings, bank_line_duplicates, bank_statements, beginbalans, begrotingen, betalingen_aan_personen,
-    boekjaar_adoptions, boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids,
-    btw_statuses, budget_warning, buffer_floor, chart_of_accounts, concepts, corrections, current_session,
-    declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections,
-    declaraties, document_details, document_files, document_pages, documents, entry_documents, exports, fiscal_status,
-    hardware_key, home, iban_prefill, integrations, invitations, issuer_reauthentications, issuer_sign_in,
-    journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations,
-    leaving, mollie_authorizations, mollie_connections, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets,
+    accounts, asset_depreciations, asset_disposals, asset_settings, assets, bank_accounts, bank_line_bookings,
+    bank_line_duplicates, bank_statements, beginbalans, begrotingen, betalingen_aan_personen, boekjaar_adoptions,
+    boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids, btw_statuses,
+    budget_warning, buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals,
+    declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details,
+    document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home,
+    iban_prefill, integrations, invitations, issuer_reauthentications, issuer_sign_in, journal_entries,
+    kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving,
+    mollie_authorizations, mollie_connections, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets,
     passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, rgs_moves, roles,
     second_factor, sessions, sign_in, sign_in_domains, sign_in_settings, signup, site, skipped_start_items,
-    special_categories, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
-    vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
+    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{declaratie_payouts, payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -264,8 +264,6 @@ pub fn routes(route: &mut Router) {
         route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
         route.post("/aan-de-slag/overgeslagen", skipped_start_items::store);
         route.delete("/aan-de-slag/overgeslagen", skipped_start_items::destroy);
-        route.put("/settings/bijzondere-gegevens", special_categories::update);
-        route.post("/settings/bijzondere-gegevens/grondslag", art9_grounds::store);
         route.get("/settings/boekjaren", boekjaren::index);
         route.post("/settings/boekjaren", boekjaren::store);
         route.post("/settings/boekjaren/{boekjaar}/afsluiting", boekjaar_closings::store);
