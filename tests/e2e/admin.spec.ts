@@ -124,3 +124,68 @@ test('support records no preservation order', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Studentenvereniging Voorbeeld' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Bewaarbevel vastleggen' })).toHaveCount(0);
 });
+
+const shellPages = [
+    { path: '/_fixtures/beheer', h1: 'Verenigingen', current: 'Verenigingen' },
+    { path: '/_fixtures/beheer?state=empty', h1: 'Verenigingen', current: 'Verenigingen' },
+    { path: '/_fixtures/beheer/aanmeldingen', h1: 'Aanmeldingen', current: 'Aanmeldingen' },
+    { path: '/_fixtures/beheer/aanmeldingen?state=empty', h1: 'Aanmeldingen', current: 'Aanmeldingen' },
+    { path: '/_fixtures/beheer/vereniging', h1: 'Studentenvereniging Voorbeeld', current: 'Verenigingen' },
+    { path: '/_fixtures/beheer/vereniging?state=pending', h1: 'Dispuut Voorbeeld', current: 'Aanmeldingen' },
+    { path: '/_fixtures/admin', h1: 'Aanmeldingen', current: 'Aanmeldingen' },
+];
+
+for (const { path, h1, current } of shellPages) {
+    test(`${path} stands in the admin shell on a desktop`, async ({ page }) => {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible();
+        const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
+        await expect(nav.getByRole('link', { name: 'Verenigingen' })).toBeVisible();
+        await expect(nav.getByRole('link', { name: 'Aanmeldingen' })).toBeVisible();
+        await expect(nav.getByRole('link', { name: current })).toHaveAttribute('aria-current', 'page');
+        await expect(page.getByText('Alleen metadata', { exact: true })).toBeVisible();
+        await expectNoAxeViolations(page);
+    });
+
+    test(`${path} opens its menu on a phone`, async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible();
+        await expectNoAxeViolations(page);
+        await page.getByRole('button', { name: 'Menu in- of uitklappen' }).click();
+        const menu = page.getByRole('dialog');
+        await expect(menu.getByRole('link', { name: current })).toHaveAttribute('aria-current', 'page');
+        await expect(menu.getByText('beheer@example.test')).toBeVisible();
+        await expectNoAxeViolations(page);
+    });
+}
+
+test('the metadata badge tells in full what the dashboard reads', async ({ page }) => {
+    await page.goto('/_fixtures/beheer');
+    await page.getByText('Alleen metadata', { exact: true }).focus();
+    await expect(page.getByRole('tooltip')).toHaveText('Alleen metadata. Geen boekhouding, geen documenten.');
+});
+
+test('the admin menu names the admin and role and signs out', async ({ page }) => {
+    await page.goto('/_fixtures/beheer?role=support');
+    await page.getByRole('button', { name: /beheer@example\.test/ }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByText('Support', { exact: true })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Uitloggen', exact: true })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Overal uitloggen' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+});
+
+test('an empty list says so', async ({ page }) => {
+    await page.goto('/_fixtures/beheer?state=empty');
+    await expect(page.getByText('Nog geen verenigingen.')).toBeVisible();
+    await page.goto('/_fixtures/beheer/aanmeldingen?state=empty');
+    await expect(page.getByText('Geen aanmeldingen in afwachting.')).toBeVisible();
+});
+
+test('the vereniging page shows its metadata and its signup as cards', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?state=pending');
+    await expect(page.getByRole('heading', { level: 2, name: 'Gegevens' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Aanmelding' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Aanmeldingen' }).first()).toBeVisible();
+});
