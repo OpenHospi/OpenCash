@@ -7,10 +7,10 @@ Vendored verbatim by `scripts/vendor/rfcs.sh` from the RFC Editor
 (<https://www.rfc-editor.org/rfc/>), the text form of each, as published. Never edit a file here:
 change the pin in docs/VERSIONS.md and re-run the script.
 
-- Fetched: 2026-12-17
-- Files: 35
+- Fetched: 2026-12-18
+- Files: 36
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `354de594f2f5419ed013605422cc6d0ebfe262854f6eb791544d82e03b63f5b3`
+  `PROVENANCE.md` excluded): `ade1c3e5512067aae854dc1b780ea60199d5edaf76716255ce1498c9f6db36f8`
 - Licence: an RFC published from 2009-12-28 is "Copyright (c) <year> IETF
   Trust and the persons identified as the document authors. All rights
   reserved." and "subject to BCP 78 and the IETF Trust's Legal Provisions
@@ -21,7 +21,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
   is permitted to do so, a non-exclusive, royalty-free, worldwide right and
   license under all copyrights and rights of authors: i. to copy, publish,
   display and distribute IETF Contributions and IETF Documents in full and
-  without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8176, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9116, RFC 9180, RFC 9207, RFC 9449, RFC 9580, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
+  without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8176, RFC 8259, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9116, RFC 9180, RFC 9207, RFC 9449, RFC 9580, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
   2015-03-25, fall under TLP 5.0
   (<https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>);
   RFC 5869, RFC 6177, RFC 6265, RFC 6749, RFC 6750, RFC 6890 and RFC 7009, published before, under TLP 4.0, effective
@@ -63,6 +63,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
 | RFC 7662 | OAuth 2.0 Token Introspection | October 2015 | PROPOSED STANDARD | none | `2b7d688cb849f093e860557ac97e6cddac2556d69a4386561b22cdf97bf13657` |
 | RFC 7748 | Elliptic Curves for Security | January 2016 | INFORMATIONAL | none | `279ca0ecc5e92e2962e27b846986aeb74729d9dd34bd4a04a362f80dcb596ad3` |
 | RFC 8176 | Authentication Method Reference Values | June 2017 | PROPOSED STANDARD | none | `1ce9b7b6b8af9871b6e03c03c59537c17e10f678546cd2742efbee8a5aa116da` |
+| RFC 8259 | The JavaScript Object Notation (JSON) Data Interchange Format | December 2017 | INTERNET STANDARD | none | `61a5378f4255c720beb2a4b4a63b29540147c140f36988bf086291989b4cd2d7` |
 | RFC 8414 | OAuth 2.0 Authorization Server Metadata | June 2018 | PROPOSED STANDARD | none | `16c816e4e0fdbffb7e910ff3017867bf39debe9cb7f52f5cbc508a052ed660e8` |
 | RFC 8725 | JSON Web Token Best Current Practices | February 2020 | BEST CURRENT PRACTICE | none | `737b7013a2495dcfd5481cf4c57c87e2455d537c4cec1140c9096a71fcef0812` |
 | RFC 9068 | JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens | October 2021 | PROPOSED STANDARD | none | `68d3ff3910c0f2340fd7b93b430e00053da845b6eebe095ebef0c8bfda5e14c5` |

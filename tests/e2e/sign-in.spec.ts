@@ -58,7 +58,7 @@ async function signOutAndStay(
 
 test('an invited penningmeester enrols a passkey, keeps the codes and signs in again', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
-    const { slug, link } = invite(testInfo);
+    const { email, link } = invite(testInfo);
     const key = await authenticator(page, { transport: 'internal' });
     const mediations = await recordMediation(page);
 
@@ -115,20 +115,20 @@ test('an invited penningmeester enrols a passkey, keeps the codes and signs in a
     await expect(page.getByLabel('E-mailadres')).toHaveAttribute('autocomplete', 'username webauthn');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '5-inloggen-e-mail');
-    // The vereniging's link asks for the passkey by itself.
-    await page.goto(`/v/${slug}`);
+    // The button asks for the passkey in the browser's own prompt.
+    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
     // Verder leads to the passkey page, which asks by itself too.
     await signOutAndStay(page, key, mediations, 'Overal uitloggen');
-    await page.getByLabel('E-mailadres').fill('sam@example.test');
+    await page.getByLabel('E-mailadres').fill(email);
     await page.getByRole('button', { name: 'Verder' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
 test('a passkey the server no longer knows is signalled to the browser', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
-    const { slug, link } = invite(testInfo);
+    const { link } = invite(testInfo);
     const key = await authenticator(page, { transport: 'internal' });
     const signals = await recordUnknownSignals(page);
 
@@ -157,10 +157,10 @@ test('a passkey the server no longer knows is signalled to the browser', async (
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, '7-passkey-onbekend');
 
-    // The vereniging's link signals it too.
+    // The passkey prompt signals it too.
     await signals.clear();
     await key.holdsOnly(stale);
-    await page.goto(`/v/${slug}`);
+    await page.goto('/sign-in/passkey');
     await expect(refused).toBeVisible();
     await expect.poll(signals.last).toBe(unknown);
     await expect.poll(async () => (await key.credentials()).length).toBe(0);
@@ -170,7 +170,7 @@ test('a passkey the server no longer knows is signalled to the browser', async (
 
 test('a hardware security key enrols and signs in', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
-    const { slug, link } = invite(testInfo);
+    const { link } = invite(testInfo);
     await authenticator(page, { transport: 'usb' });
 
     await page.goto(link);
@@ -191,13 +191,13 @@ test('a hardware security key enrols and signs in', async ({ page }, testInfo) =
     await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
 
-    await page.goto(`/v/${slug}`);
+    await page.goto('/sign-in/passkey');
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
 test('a passkey prompt that fails offers to try again', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
-    const { slug, link } = invite(testInfo);
+    const { link } = invite(testInfo);
     const key = await authenticator(page, { transport: 'internal' });
     const mediations = await recordMediation(page);
     await page.goto(link);
@@ -209,7 +209,7 @@ test('a passkey prompt that fails offers to try again', async ({ page }, testInf
     await signOutAndStay(page, key, mediations, 'Uitloggen');
 
     await key.verifies(false);
-    await page.goto(`/v/${slug}`);
+    await page.goto('/sign-in/passkey');
     await expect(page.getByRole('alert')).toContainText('Het inloggen is afgebroken.');
     await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toBeFocused();
     await expectNoAxeViolations(page);
@@ -230,7 +230,7 @@ test('a passkey prompt that fails offers to try again', async ({ page }, testInf
 // the key; Chrome's virtual authenticator names it `cable`.
 test('a phone as the key (hybrid) enrols and signs in', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
-    const { slug, link } = invite(testInfo);
+    const { link } = invite(testInfo);
     await authenticator(page, { transport: 'cable' });
 
     await page.goto(link);
@@ -244,13 +244,13 @@ test('a phone as the key (hybrid) enrols and signs in', async ({ page }, testInf
     await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
 
-    await page.goto(`/v/${slug}`);
+    await page.goto('/sign-in/passkey');
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
 test('a user adds a second passkey and removes the first after signing in afresh', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
-    const { slug, link } = invite(testInfo);
+    const { link } = invite(testInfo);
     const laptop = await authenticator(page, { transport: 'internal' });
 
     await page.goto(link);
@@ -324,6 +324,42 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await page.getByRole('button', { name: /Sam Proef/ }).click();
     await page.getByRole('menuitem', { name: 'Uitloggen', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
-    await page.goto(`/v/${slug}`);
+    await page.goto('/sign-in/passkey');
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+});
+
+test('the sign-in screen refuses an unknown address and lets an address at two verenigingen choose', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    const first = invite(testInfo, { name: 'Studievereniging Eerste' });
+    const second = invite(testInfo, { name: 'Studievereniging Tweede', email: first.email });
+    const key = await authenticator(page, { transport: 'internal' });
+    const mediations = await recordMediation(page);
+    await page.goto(second.link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await downloading;
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await signOutAndStay(page, key, mediations, 'Uitloggen');
+    // The autofill of each new sign-in page would answer at once, so the key refuses until the choice.
+    await key.verifies(false);
+
+    await page.getByLabel('E-mailadres').fill(`niemand.${second.slug}@example.test`);
+    await page.getByRole('button', { name: 'Verder' }).click();
+    await expect(page.getByText('Geen account gevonden. Vraag je penningmeester om een uitnodiging.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '8-geen-account');
+
+    await page.getByLabel('E-mailadres').fill(first.email);
+    await page.getByRole('button', { name: 'Verder' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Kies je vereniging' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Studievereniging Eerste' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '8-kies-vereniging');
+
+    await key.verifies(true);
+    await page.getByRole('button', { name: 'Studievereniging Tweede' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });

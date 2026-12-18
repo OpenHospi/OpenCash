@@ -47,7 +47,14 @@ interface Setup {
 }
 
 interface Props {
-    congressus: { savedAt: string } | null;
+    congressus: {
+        savedAt: string;
+        syncOutcome: SyncOutcome | null;
+        syncedAt: string | null;
+        syncAttemptedAt: string | null;
+        refused: { id: number | null; field: string }[];
+        invoices: number;
+    } | null;
     mollie: {
         organization: string;
         connectedAt: string;
@@ -62,6 +69,8 @@ const SETTINGS = '/settings/koppelingen';
 const MOLLIE = '/integrations/mollie';
 const CONGRESSUS = '/integrations/congressus';
 
+type SyncOutcome = 'synced' | 'expired' | 'refused' | 'no_financial_module' | 'unreachable';
+
 // The settings section Koppelingen: the vereniging's Congressus API key (docs/ARCHITECTURE.md 4.4)
 // and its own Mollie account, connected through Mollie Connect (5.1). No key or token reaches the
 // page. Only the penningmeester of an approved vereniging connects or disconnects.
@@ -70,14 +79,21 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
     const k = t.koppelingen;
     const format = useFormat();
     const sections = useVerenigingSections();
-    const outcome = usePage().flash.mollie;
+    const flash = usePage().flash;
+    const outcome = flash.mollie;
     const message = typeof outcome === 'string' ? k.outcomes[outcome] : undefined;
+    const queued = flash.congressus === 'queued';
 
     return (
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
             {message && (
                 <Alert variant={outcome === 'connected' ? 'default' : 'destructive'}>
                     <AlertDescription>{message}</AlertDescription>
+                </Alert>
+            )}
+            {queued && (
+                <Alert>
+                    <AlertDescription>{k.syncQueued}</AlertDescription>
                 </Alert>
             )}
             <CongressusCard congressus={congressus} canEdit={canEdit} />
@@ -170,6 +186,7 @@ function CongressusCard({ congressus, canEdit }: { congressus: Props['congressus
                     {congressus ? k.congressusSaved(format.date(congressus.savedAt)) : k.congressusLine}
                 </CardDescription>
             </CardHeader>
+            {congressus && <SyncStatus congressus={congressus} />}
             {canEdit && (
                 <>
                     <CardContent>
@@ -200,6 +217,14 @@ function CongressusCard({ congressus, canEdit }: { congressus: Props['congressus
                             {congressus ? k.congressusReplace : k.congressusSave}
                         </Button>
                         {congressus && (
+                            <Button
+                                variant="outline"
+                                onClick={() => router.post(`${CONGRESSUS}/sync`, {}, { preserveScroll: true })}
+                            >
+                                {k.syncNow}
+                            </Button>
+                        )}
+                        {congressus && (
                             <AlertDialog>
                                 <AlertDialogTrigger render={<Button variant="outline" />}>
                                     {k.congressusRemove}
@@ -224,6 +249,43 @@ function CongressusCard({ congressus, canEdit }: { congressus: Props['congressus
                 </>
             )}
         </Card>
+    );
+}
+
+/** How the last sale invoice sync ended, and the invoices it refused. */
+function SyncStatus({ congressus }: { congressus: NonNullable<Props['congressus']> }) {
+    const k = useMessages().koppelingen;
+    const format = useFormat();
+    const { syncOutcome, syncedAt, syncAttemptedAt, refused, invoices } = congressus;
+    const lastRead = syncedAt ? k.syncRead(invoices, format.dateTime(syncedAt)) : undefined;
+
+    return (
+        <CardContent className="flex flex-col gap-3">
+            {syncOutcome === null && <p className="text-sm text-muted-foreground">{k.syncNever}</p>}
+            {lastRead && <p className="text-sm">{lastRead}</p>}
+            {syncOutcome !== null && syncOutcome !== 'synced' && (
+                <Alert variant="destructive">
+                    <AlertDescription>
+                        {k.syncOutcomes[syncOutcome]}
+                        {syncAttemptedAt && ` ${k.syncAttempted(format.dateTime(syncAttemptedAt))}`}
+                    </AlertDescription>
+                </Alert>
+            )}
+            {refused.length > 0 && (
+                <Alert variant="destructive">
+                    <AlertDescription>
+                        <p>{k.syncRefused(refused.length)}</p>
+                        <ul className="list-disc pl-5">
+                            {refused.map((one, index) => (
+                                <li key={`${one.id ?? 'none'}-${one.field}-${index}`}>
+                                    {k.syncRefusedInvoice(one.id, one.field)}
+                                </li>
+                            ))}
+                        </ul>
+                    </AlertDescription>
+                </Alert>
+            )}
+        </CardContent>
     );
 }
 

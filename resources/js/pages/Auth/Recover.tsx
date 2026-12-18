@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useMessages, validationMessage } from '@/lang';
 
 /** Starts the recovery of an account that lost every passkey: the e-mail address and a recovery code. */
-export default function Recover({ vereniging, slug }: { vereniging: string; slug: string }) {
+export default function Recover() {
     const t = useMessages();
     const emailId = useId();
     const codeId = useId();
@@ -24,10 +24,10 @@ export default function Recover({ vereniging, slug }: { vereniging: string; slug
                     <CardTitle className="text-xl">
                         <h1>{t.recover.title}</h1>
                     </CardTitle>
-                    <CardDescription>{t.recover.description(vereniging)}</CardDescription>
+                    <CardDescription>{t.recover.description}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Form action={`/v/${slug}/recovery`} method="post">
+                    <Form action="/recovery" method="post">
                         {({ errors, processing }) => (
                             <FieldGroup>
                                 <Field data-invalid={errors.email ? true : undefined}>
@@ -62,7 +62,7 @@ export default function Recover({ vereniging, slug }: { vereniging: string; slug
                     </Form>
                 </CardContent>
             </Card>
-            <Link href={`/v/${slug}`} className="self-center text-sm underline underline-offset-4">
+            <Link href="/sign-in" className="self-center text-sm underline underline-offset-4">
                 {t.recover.back}
             </Link>
         </AuthFrame>

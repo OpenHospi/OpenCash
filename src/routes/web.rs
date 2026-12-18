@@ -12,17 +12,18 @@ use crate::http::handlers::{
     accounts, asset_depreciations, asset_disposals, asset_settings, assets, bank_accounts, bank_line_bookings,
     bank_line_duplicates, bank_statements, beginbalans, begrotingen, betalingen_aan_personen, boekjaar_adoptions,
     boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids, btw_statuses,
-    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_keys, corrections, current_session,
-    declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections,
-    declaraties, document_currents, document_details, document_files, document_pages, documents, entry_documents,
-    exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations, invitations,
-    issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
+    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_keys, congressus_syncs, corrections,
+    current_session, declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts,
+    declaratie_rejections, declaraties, document_currents, document_details, document_files, document_pages, documents,
+    entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations,
+    invitations, issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
     kostenplaatsgroepen, language, leave_confirmations, leaving, mollie_authorizations, mollie_connections,
     mollie_openings, mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions,
     passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
-    recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_domains,
-    sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
-    user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
+    recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_choices,
+    sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer,
+    te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations,
+    xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -53,22 +54,26 @@ pub fn routes(route: &mut Router) {
         route.get("/", site::home);
         route.get("/sign-in", sign_in::show);
         route.post("/sign-in", sign_in::store).middleware(throttle_sign_in);
+        route.get("/sign-in/vereniging", sign_in_choices::show);
+        route
+            .post("/sign-in/vereniging", sign_in_choices::store)
+            .middleware(throttle_sign_in);
         route.get("/sign-in/passkey", passkey_sign_in::show);
         route
             .post("/sign-in/passkey", passkey_sign_in::store)
             .middleware(throttle_sign_in);
         route.get("/v/{slug}", vereniging_sign_in::show);
-        route.get("/v/{slug}/recovery", account_recovery::show);
+        route.get("/recovery", account_recovery::show);
         route
-            .post("/v/{slug}/recovery", account_recovery::store)
+            .post("/recovery", account_recovery::store)
             .middleware(throttle_sign_in);
-        route.get("/v/{slug}/recovery/code", account_recovery_code::show);
+        route.get("/recovery/code", account_recovery_code::show);
         route
-            .post("/v/{slug}/recovery/code", account_recovery_code::store)
+            .post("/recovery/code", account_recovery_code::store)
             .middleware(throttle_sign_in);
-        route.get("/v/{slug}/recovery/passkey", account_recovery_passkey::show);
+        route.get("/recovery/passkey", account_recovery_passkey::show);
         route
-            .post("/v/{slug}/recovery/passkey", account_recovery_passkey::store)
+            .post("/recovery/passkey", account_recovery_passkey::store)
             .middleware(throttle_sign_in);
         route.post("/passkeys", passkeys::store).middleware(throttle_sign_in);
         route.get("/aanmelden", signup::kvk::show);
@@ -279,6 +284,7 @@ pub fn routes(route: &mut Router) {
         route.get("/settings/koppelingen", integrations::index);
         route.post("/integrations/congressus", congressus_keys::store);
         route.delete("/integrations/congressus", congressus_keys::destroy);
+        route.post("/integrations/congressus/sync", congressus_syncs::store);
         route.post("/integrations/mollie", mollie_connections::store);
         route.delete("/integrations/mollie", mollie_connections::destroy);
         route.get("/integrations/mollie/callback", mollie_authorizations::show);
