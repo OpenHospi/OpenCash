@@ -184,14 +184,22 @@ test('the penningmeester switches the IBAN prefill and a member finds the IBAN i
     await page.goto('/settings/sign-in');
     const prefill = page.getByRole('switch', { name: 'IBAN uit Congressus invullen' });
     await expect(prefill).not.toBeChecked();
+    await expect(
+        page.getByText('Zet eerst in je Congressus-app de scope bank aan bij Maximum access scope.'),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'inloggen-iban');
 
     // A synthetic IBAN, the example of Congressus kennisbank 2637210.
-    await withProps(page, '/declaraties', { prefill: 'NL91ABNA0417164300', previous: null });
+    await withProps(page, '/declaraties', {
+        prefill: { iban: 'NL91ABNA0417164300', holder: 'Sam Proef' },
+        previous: null,
+    });
     await page.goto('/declaraties');
     await page.getByRole('button', { name: 'Nieuwe declaratie' }).click();
-    await expect(page.getByRole('dialog').getByRole('textbox', { name: 'IBAN' })).toHaveValue('NL91ABNA0417164300');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('textbox', { name: 'IBAN' })).toHaveValue('NL91ABNA0417164300');
+    await expect(dialog.getByRole('textbox', { name: 'Naam rekeninghouder' })).toHaveValue('Sam Proef');
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'declaratie-iban-uit-congressus');
 });

@@ -203,25 +203,32 @@ function IssuerForm({ issuer, redirectUri, canEdit }: Omit<Props, 'domains'>) {
     );
 }
 
-// Congressus's `bank` scope gives the member's IBAN at sign-in, which fills the declaratie form.
+// Congressus's `bank` scope gives the member's IBAN at sign-in, which fills the declaratie form; the
+// vereniging allows the scope in its Congressus app first (kennisbank 2637210).
 function IbanPrefill({ on, canEdit }: { on: boolean; canEdit: boolean }) {
     const l = useMessages().inloggen;
     const id = useId();
 
     return (
-        <div className="flex items-center gap-3">
-            <Switch
-                checked={on}
-                disabled={!canEdit}
-                aria-labelledby={id}
-                onCheckedChange={(checked) =>
-                    router.put(`${SETTINGS}/iban-prefill`, { on: checked }, { preserveScroll: true })
-                }
-            />
-            <h3 id={id} className="font-medium">
-                {l.prefillIban}
-            </h3>
-            <Hint text={l.prefillIbanHint} />
+        <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-3">
+                <Switch
+                    checked={on}
+                    disabled={!canEdit}
+                    aria-labelledby={id}
+                    aria-describedby={`${id}-step`}
+                    onCheckedChange={(checked) =>
+                        router.put(`${SETTINGS}/iban-prefill`, { on: checked }, { preserveScroll: true })
+                    }
+                />
+                <h3 id={id} className="font-medium">
+                    {l.prefillIban}
+                </h3>
+                <Hint text={l.prefillIbanHint} />
+            </div>
+            <p id={`${id}-step`} className="text-sm text-muted-foreground">
+                {l.prefillIbanStep}
+            </p>
         </div>
     );
 }
