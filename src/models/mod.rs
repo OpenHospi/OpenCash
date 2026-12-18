@@ -87,7 +87,8 @@ pub use fiscal_status::{
     BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches, NotAnOmzetbelastingnummer, Omzetbelastingnummer,
 };
 pub use invitation::{
-    Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,
+    FromCongressus, Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer,
+    SendInvitation,
 };
 pub use issuer::{Connection, Invited, Issuer, IssuerError, IssuerKind};
 pub use issuer_grant::IssuerGrant;
