@@ -220,7 +220,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
         "documents" => Some(AuditAction::DocumentReencrypted),
         _ => None,
     };
-    let rekey = per_row.is_some() || table == "bank_lines";
+    let rekey = per_row.is_some() || matches!(table, "bank_lines" | "declaraties");
     loop {
         let batch = vereniging.scope(async || {
             let rows = db::table(table)
@@ -253,8 +253,8 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
 
             Ok((rows.last().map(|(id, _)| *id), count))
         });
-        // NOTE: the triggers that keep posted entries, linked documents and bank lines let only the
-        // rekey user rewrite their ciphertext (database/roles.sql), so their batches run as that user.
+        // NOTE: the triggers that keep posted entries, linked documents, bank lines and declaraties let
+        // only the rekey user rewrite their ciphertext (database/roles.sql), so their batches run as it.
         let (last, count) = if rekey {
             db::using_connection(REKEY_CONNECTION, batch).await?
         } else {
@@ -362,44 +362,43 @@ async fn reindex_bank_accounts(vereniging: VerenigingId, keys: &Keys, attempt: &
     }
 }
 
-/// Rebuilds the blind index of every declaratie's IBAN under the current index key, a batch per
-/// transaction, and returns how many changed.
+/// Rebuilds the blind index of every declaratie's IBAN under the current index key, as the rekey
+/// user, a batch per transaction, and returns how many changed.
 async fn reindex_declaraties(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
     let mut after = 0_i64;
     let mut changed = 0;
     loop {
-        let (last, count) = vereniging
-            .scope(async || {
-                let rows = db::table("declaraties")
-                    .select(["id", "iban", "iban_index"])
-                    .filter(col("vereniging_id").eq(vereniging) & col("id").gt(after))
-                    .order_by("id")
-                    .limit(BATCH)
-                    .lock_for_update()
-                    .get::<(i64, Option<Vec<u8>>, Option<Vec<u8>>)>()
-                    .await?;
-                let mut count = 0;
-                for (id, iban, index) in &rows {
-                    let Some(iban) = iban else { continue };
-                    let record = format!("declaraties/{id}/iban");
-                    let iban = String::from_utf8(keys.open(vereniging, &record, iban)?)
-                        .map_err(|_| KeyError::Undecryptable)?;
-                    let new_index = BankLine::index_of_counterparty(vereniging, &iban).await?;
-                    if index.as_ref() != Some(&new_index) {
-                        db::table("declaraties")
-                            .filter(col("vereniging_id").eq(vereniging) & col("id").eq(*id))
-                            .update(Values::new().set("iban_index", new_index))
-                            .await?;
-                        count += 1;
-                    }
+        let batch = vereniging.scope(async || {
+            let rows = db::table("declaraties")
+                .select(["id", "iban", "iban_index"])
+                .filter(col("vereniging_id").eq(vereniging) & col("id").gt(after))
+                .order_by("id")
+                .limit(BATCH)
+                .lock_for_update()
+                .get::<(i64, Option<Vec<u8>>, Option<Vec<u8>>)>()
+                .await?;
+            let mut count = 0;
+            for (id, iban, index) in &rows {
+                let Some(iban) = iban else { continue };
+                let record = format!("declaraties/{id}/iban");
+                let iban =
+                    String::from_utf8(keys.open(vereniging, &record, iban)?).map_err(|_| KeyError::Undecryptable)?;
+                let new_index = BankLine::index_of_counterparty(vereniging, &iban).await?;
+                if index.as_ref() != Some(&new_index) {
+                    db::table("declaraties")
+                        .filter(col("vereniging_id").eq(vereniging) & col("id").eq(*id))
+                        .update(Values::new().set("iban_index", new_index))
+                        .await?;
+                    count += 1;
                 }
-                if count > 0 {
-                    audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
-                }
+            }
+            if count > 0 {
+                audit(AuditAction::FieldsReencrypted, vereniging, attempt).await?;
+            }
 
-                Ok((rows.last().map(|(id, ..)| *id), count))
-            })
-            .await?;
+            Ok((rows.last().map(|(id, ..)| *id), count))
+        });
+        let (last, count) = db::using_connection(REKEY_CONNECTION, batch).await?;
         changed += count;
         match last {
             Some(id) => after = id,
