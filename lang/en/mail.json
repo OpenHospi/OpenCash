@@ -54,6 +54,13 @@
         "ignore": "Did not ask for it? Someone knows your e-mail address and a recovery code. Contact the board right away.",
         "why": "You get this e-mail because someone with your e-mail address and one of your recovery codes wants to recover your account."
     },
+    "declaratie_submitted": {
+        "subject": "Your expense claim was submitted",
+        "title": "Expense claim submitted",
+        "body": "Your expense claim at :vereniging was submitted. The treasurer will review it.",
+        "unexpected": "Not submitted by you? Contact the treasurer straight away.",
+        "why": "You get this e-mail because an expense claim was submitted in your name at :vereniging."
+    },
     "hardware_key_on": {
         "subject": "A hardware security key is now required at :vereniging",
         "title": "Hardware security key required",
@@ -86,5 +93,12 @@
         "body": "At :time (Dutch time), someone signed in to your account at :vereniging from a device or browser you have not signed in from in the last 90 days.",
         "unexpected": "Wasn't you? Remove any passkey you don't recognise under My account right away, and contact the board.",
         "why": "You get this e-mail because someone signed in to your account at :vereniging."
+    },
+    "deletion_confirmed": {
+        "subject": "The records of :vereniging have been deleted",
+        "title": "Deleted from OpenCash",
+        "body": "OpenCash deleted the records of :vereniging, from the backups as well. The key went first, so nothing of them can be read any more.",
+        "bewaarplicht": "The vereniging keeps its records itself, with the export the board downloaded.",
+        "why": "You get this e-mail because you were on the board of :vereniging when the end date was set, or because the vereniging signed up with this address."
     }
 }

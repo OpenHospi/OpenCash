@@ -6,11 +6,9 @@ import {
     CopyIcon,
     DownloadIcon,
     FileTextIcon,
-    HashIcon,
     InfoIcon,
     KeyRoundIcon,
     LockIcon,
-    PencilIcon,
     PlusIcon,
     Trash2Icon,
     TriangleAlertIcon,
@@ -21,7 +19,6 @@ import {
 import { Link, router } from '@inertiajs/react';
 import { createContext, Fragment, useContext, useState, type ComponentProps, type ReactNode } from 'react';
 
-import { type AccountKind, KindBadge } from '@/components/account-link';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 
 import { DatePicker } from '@/components/DatePicker';
@@ -63,9 +60,7 @@ type Role = keyof Messages['leden']['roles'];
 type Props = { canEdit: boolean } & (
     | { section: 'vereniging'; data: VerenigingData }
     | { section: 'gebruikers'; data: LedenData }
-    | { section: 'kostenplaatsen'; data: KostenplaatsenData }
     | { section: 'begroting'; data: BegrotingData }
-    | { section: 'rekeningschema'; data: RekeningschemaData }
     | { section: 'boekjaren'; data: BoekjarenData }
     | { section: 'rekeningen'; data: BankData }
     | { section: 'btw'; data: BtwData }
@@ -96,7 +91,9 @@ function Checkbox({ disabled, ...props }: ComponentProps<typeof UiCheckbox>) {
 export default function Instellingen(props: Props) {
     const t = useMessages();
     const sections = t.settings.vereniging.sections;
-    const href = (key: Section) => `/_fixtures/instellingen/${key}`;
+    // Rekeningschema is the real page, shown on its own fixture.
+    const href = (key: Section) =>
+        key === 'rekeningschema' ? '/_fixtures/rekeningschema' : `/_fixtures/instellingen/${key}`;
     const { body, action, wide } = sectionBody(props);
 
     return (
@@ -122,15 +119,8 @@ function sectionBody(props: Props): { body: ReactNode; action?: ReactNode; wide?
             return { body: <Vereniging {...props.data} /> };
         case 'gebruikers':
             return { body: <Leden {...props.data} />, action: <Invite /> };
-        case 'kostenplaatsen':
-            return {
-                body: <Kostenplaatsen {...props.data} />,
-                action: props.data.canManage && <AddKostenplaats groups={props.data.groups} next={props.data.next} />,
-            };
         case 'begroting':
             return { body: <Begroting {...props.data} />, wide: true };
-        case 'rekeningschema':
-            return { body: <Rekeningschema {...props.data} />, action: <AddAccount {...props.data} /> };
         case 'boekjaren':
             return { body: <Boekjaren {...props.data} /> };
         case 'btw':
@@ -335,123 +325,6 @@ function Invite() {
                         ))}
                     </SelectContent>
                 </Select>
-            </Field>
-        </FormDialog>
-    );
-}
-
-interface ChartAccount {
-    number: string;
-    name: string;
-    rgs: string;
-    kind: AccountKind;
-    on: boolean;
-}
-
-interface RekeningschemaData {
-    accounts: ChartAccount[];
-}
-
-function Rekeningschema({ accounts }: RekeningschemaData) {
-    const t = useMessages();
-    const rubrieken: Partial<Record<string, string>> = t.account.rubrieken;
-    const groups = [...Map.groupBy(accounts, (account) => account.number.charAt(0))];
-
-    return (
-        <div className="overflow-x-auto rounded-lg border">
-            <Table>
-                <TableCaption className="sr-only">{t.rekeningschema.caption}</TableCaption>
-                <TableHeader className="bg-muted">
-                    <TableRow>
-                        <TableHead scope="col" className="w-20">
-                            {t.rekeningschema.number}
-                        </TableHead>
-                        <TableHead scope="col">{t.common.name}</TableHead>
-                        <TableHead scope="col" className="hidden md:table-cell">
-                            {t.rapporten.kind}
-                        </TableHead>
-                        <TableHead scope="col" className="hidden sm:table-cell">
-                            {t.rekeningschema.rgs}
-                        </TableHead>
-                        <TableHead scope="col" className="w-16">
-                            {t.rekeningschema.on}
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                {groups.map(([rubriek, items]) => (
-                    <TableBody key={rubriek}>
-                        <TableRow className="bg-muted/50">
-                            <TableHead scope="colgroup" colSpan={5} className="font-semibold">
-                                {rubriek} · {rubrieken[rubriek]}
-                            </TableHead>
-                        </TableRow>
-                        {items.map((account) => (
-                            <TableRow key={account.number}>
-                                <TableCell className="tabular-nums">{account.number}</TableCell>
-                                <TableCell className="whitespace-normal">
-                                    <Link
-                                        href={`/_fixtures/rekening?nummer=${account.number}`}
-                                        className="underline-offset-4 hover:underline"
-                                    >
-                                        {account.name}
-                                    </Link>
-                                </TableCell>
-                                <TableCell className="hidden md:table-cell">
-                                    <KindBadge kind={account.kind} />
-                                </TableCell>
-                                <TableCell className="hidden font-mono text-xs sm:table-cell">{account.rgs}</TableCell>
-                                <TableCell>
-                                    <Switch
-                                        defaultChecked={account.on}
-                                        aria-label={t.rekeningschema.onFor(`${account.number} ${account.name}`)}
-                                    />
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                ))}
-            </Table>
-        </div>
-    );
-}
-
-function AddAccount({ accounts }: RekeningschemaData) {
-    const t = useMessages();
-    const codes = [...new Set(accounts.map((account) => account.rgs))].map((value) => ({ value, label: value }));
-
-    return (
-        <FormDialog
-            trigger={
-                <Button>
-                    <PlusIcon data-icon="inline-start" />
-                    {t.rekeningschema.add}
-                </Button>
-            }
-            title={t.rekeningschema.addTitle}
-            submit={t.common.save}
-        >
-            <Field>
-                <FieldLabel htmlFor="account-rgs">{t.rekeningschema.rgs}</FieldLabel>
-                <Select items={codes}>
-                    <SelectTrigger id="account-rgs" className="font-mono">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {codes.map((code) => (
-                            <SelectItem key={code.value} value={code.value} className="font-mono">
-                                {code.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </Field>
-            <Field>
-                <FieldLabel htmlFor="account-number">{t.rekeningschema.number}</FieldLabel>
-                <Input id="account-number" inputMode="numeric" className="max-w-32 tabular-nums" required />
-            </Field>
-            <Field>
-                <FieldLabel htmlFor="account-name">{t.common.name}</FieldLabel>
-                <Input id="account-name" required />
             </Field>
         </FormDialog>
     );
@@ -768,30 +641,6 @@ function Inloggen({ issuer, domains, securityKey }: InloggenData) {
     );
 }
 
-interface KostenplaatsenData {
-    kostenplaatsen: {
-        id: number;
-        number: string;
-        name: string;
-        fixed?: boolean;
-        active: boolean;
-        /** Booking lines use it, so it cannot be deleted. */
-        used: boolean;
-        commissie: boolean;
-    }[];
-    /** One name per range of a hundred kostenplaats numbers; `from` is its first number, `next` the number a new one gets. */
-    groups: { from: string; name: string; next: string | null }[];
-    /** The number a new kostenplaats gets while the vereniging has no groups. */
-    next: string;
-    /** Only the penningmeester manages the kostenplaatsen and their subkostenplaatsen. */
-    canManage: boolean;
-    subkostenplaatsen: {
-        on: boolean;
-        /** `kostenplaats` is the number of the kostenplaats; `number` the two digits within it. */
-        list: { id: number; kostenplaats: string; number: string; name: string; active: boolean; used: boolean }[];
-    };
-}
-
 interface BegrotingData {
     boekjaar: string;
     /** The begrote baten and lasten per kostenplaats in the version shown, and the saldo the server computed. */
@@ -802,212 +651,6 @@ interface BegrotingData {
     version: string;
     versions: { key: string; name: string; decided: string; current: boolean }[];
     editable: boolean;
-}
-
-type Shown = keyof Messages['kostenplaatsen']['shown'];
-
-/** Places a kostenplaats or subkostenplaats under the chosen filter. */
-const visible = (shown: Shown, active: boolean) => shown === 'all' || (shown === 'active') === active;
-
-/**
- * The ⋯ menu of a kostenplaats or subkostenplaats: rename, renumber, switch on or off, and delete
- * while no booking line uses it.
- */
-function PlaceActions({
-    id,
-    name,
-    number,
-    prefix,
-    digits,
-    active,
-    commissie,
-    fixed = false,
-    inUse,
-    renameTitle,
-}: {
-    id: string;
-    name: string;
-    number: string;
-    prefix?: string;
-    digits: number;
-    active: boolean;
-    /** Only a kostenplaats can be a commissie. */
-    commissie?: boolean;
-    fixed?: boolean;
-    inUse?: string;
-    renameTitle: string;
-}) {
-    const t = useMessages();
-    const k = t.kostenplaatsen;
-    const [on, setOn] = useState(active);
-    const [isCommissie, setCommissie] = useState(commissie === true);
-
-    return (
-        <RowActions
-            name={name}
-            actions={[
-                {
-                    label: t.common.rename,
-                    icon: PencilIcon,
-                    disabled: fixed,
-                    dialog: (dialog) => (
-                        <FormDialog {...dialog} title={renameTitle} submit={t.common.save}>
-                            <Field>
-                                <FieldLabel htmlFor={`${id}-name`}>{t.common.name}</FieldLabel>
-                                <Input id={`${id}-name`} name="name" defaultValue={name} required />
-                            </Field>
-                        </FormDialog>
-                    ),
-                },
-                {
-                    label: k.renumber,
-                    icon: HashIcon,
-                    dialog: (dialog) => (
-                        <FormDialog {...dialog} title={k.renumberOf(name)} submit={t.common.save}>
-                            <Field>
-                                <FieldLabel htmlFor={`${id}-number`}>{k.number}</FieldLabel>
-                                <InputGroup className="w-28">
-                                    {prefix && (
-                                        <InputGroupAddon className="pr-0 tabular-nums">{prefix}</InputGroupAddon>
-                                    )}
-                                    <InputGroupInput
-                                        id={`${id}-number`}
-                                        name="number"
-                                        defaultValue={number}
-                                        inputMode="numeric"
-                                        maxLength={digits}
-                                        pattern={`[0-9]{${digits}}`}
-                                        required
-                                        className="tabular-nums"
-                                    />
-                                </InputGroup>
-                            </Field>
-                        </FormDialog>
-                    ),
-                },
-                ...(commissie === undefined
-                    ? []
-                    : [{ label: k.commissie, checked: isCommissie, onCheckedChange: setCommissie }]),
-                { label: k.active, checked: on, onCheckedChange: setOn, disabled: fixed },
-                {
-                    label: t.common.remove,
-                    icon: Trash2Icon,
-                    destructive: true,
-                    disabled: fixed || inUse !== undefined,
-                    hint: inUse,
-                    onSelect: () => undefined,
-                },
-            ]}
-        />
-    );
-}
-
-function Kostenplaatsen({ kostenplaatsen, groups, canManage, subkostenplaatsen }: KostenplaatsenData) {
-    const t = useMessages();
-    const k = t.kostenplaatsen;
-    const [shown, setShown] = useState<Shown>('all');
-    const shownItems = (Object.keys(k.shown) as Shown[]).map((value) => ({ value, label: k.shown[value] }));
-
-    return (
-        <form onSubmit={(event) => event.preventDefault()} className="flex flex-col gap-8">
-            <Field orientation="horizontal" className="w-auto">
-                <FieldLabel htmlFor="kostenplaatsen-shown" className="flex-none">
-                    {k.show}
-                </FieldLabel>
-                <Select
-                    items={shownItems}
-                    value={shown}
-                    onValueChange={(value: Shown | null) => value && setShown(value)}
-                >
-                    <SelectTrigger id="kostenplaatsen-shown" className="w-40">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {shownItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </Field>
-            <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                    <TableCaption className="sr-only">{k.caption}</TableCaption>
-                    <TableHeader className="bg-muted">
-                        <TableRow>
-                            <TableHead scope="col" className="w-20">
-                                {k.number}
-                            </TableHead>
-                            <TableHead scope="col">{t.common.name}</TableHead>
-                            {canManage && (
-                                <TableHead scope="col" className="w-12">
-                                    <span className="sr-only">{t.common.actions}</span>
-                                </TableHead>
-                            )}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {kostenplaatsen
-                            .filter((kostenplaats) => visible(shown, kostenplaats.active))
-                            .map((kostenplaats) => (
-                                <TableRow key={kostenplaats.id}>
-                                    <TableCell className="text-muted-foreground tabular-nums">
-                                        {kostenplaats.number}
-                                    </TableCell>
-                                    <TableHead scope="row" className="font-normal">
-                                        <span className="flex items-center gap-2">
-                                            {kostenplaats.name}
-                                            {kostenplaats.commissie && <Badge variant="secondary">{k.commissie}</Badge>}
-                                            {!kostenplaats.active && <Badge variant="outline">{k.inactive}</Badge>}
-                                            {kostenplaats.fixed && (
-                                                <Tooltip>
-                                                    <TooltipTrigger
-                                                        render={
-                                                            <Badge
-                                                                variant="outline"
-                                                                className="font-normal"
-                                                                tabIndex={0}
-                                                            />
-                                                        }
-                                                    >
-                                                        <LockIcon />
-                                                        {k.fixed}
-                                                    </TooltipTrigger>
-                                                    <TooltipContent>{k.fixedWhy}</TooltipContent>
-                                                </Tooltip>
-                                            )}
-                                        </span>
-                                    </TableHead>
-                                    {canManage && (
-                                        <TableCell className={rowActionsCell}>
-                                            <PlaceActions
-                                                id={`kostenplaats-${kostenplaats.id}`}
-                                                name={kostenplaats.name}
-                                                number={kostenplaats.number}
-                                                digits={3}
-                                                active={kostenplaats.active}
-                                                commissie={kostenplaats.commissie}
-                                                fixed={kostenplaats.fixed === true}
-                                                inUse={kostenplaats.used ? k.inUse : undefined}
-                                                renameTitle={k.renameTitle}
-                                            />
-                                        </TableCell>
-                                    )}
-                                </TableRow>
-                            ))}
-                    </TableBody>
-                </Table>
-            </div>
-            <Groups groups={groups} canManage={canManage} />
-            <Subkostenplaatsen
-                {...subkostenplaatsen}
-                shown={shown}
-                canManage={canManage}
-                kostenplaatsen={kostenplaatsen.map(({ number, name }) => ({ number, name }))}
-            />
-        </form>
-    );
 }
 
 /** The budget per kostenplaats in one version, editable while it is the current one. */
@@ -1145,259 +788,6 @@ function BudgetVersions({
                 </FormDialog>
             )}
         </div>
-    );
-}
-
-/** Names the groups of kostenplaatsen, one per range of a hundred numbers. */
-function Groups({ groups, canManage }: { groups: KostenplaatsenData['groups']; canManage: boolean }) {
-    const t = useMessages();
-    const b = t.begroting;
-    const range = (from: string) => `${from} – ${from.slice(0, 1)}99`;
-
-    return (
-        <section aria-labelledby="groepen" className="flex max-w-xl flex-col gap-3">
-            <h3 id="groepen" className="font-medium">
-                {b.groups}
-            </h3>
-            <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                    <TableCaption className="sr-only">{b.groups}</TableCaption>
-                    <TableHeader className="bg-muted">
-                        <TableRow>
-                            <TableHead scope="col" className="w-32">
-                                {b.range}
-                            </TableHead>
-                            <TableHead scope="col">{t.common.name}</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {groups.map((group) => (
-                            <TableRow key={group.from}>
-                                <TableHead scope="row" className="font-normal tabular-nums">
-                                    {range(group.from)}
-                                </TableHead>
-                                <TableCell>
-                                    {canManage ? (
-                                        <Input
-                                            name={`groep[${group.from}]`}
-                                            defaultValue={group.name}
-                                            aria-label={b.groupFor(range(group.from))}
-                                            required
-                                        />
-                                    ) : (
-                                        group.name
-                                    )}
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
-        </section>
-    );
-}
-
-/** Turns the subkostenplaatsen on for the vereniging and lists them per kostenplaats (docs/ARCHITECTURE.md 4.5). */
-function Subkostenplaatsen({
-    on,
-    list,
-    shown,
-    canManage,
-    kostenplaatsen,
-}: KostenplaatsenData['subkostenplaatsen'] & {
-    shown: Shown;
-    canManage: boolean;
-    kostenplaatsen: { number: string; name: string }[];
-}) {
-    const t = useMessages();
-    const a = t.subkostenplaatsen;
-    const k = t.kostenplaatsen;
-    const [enabled, setEnabled] = useState(on);
-    const names = new Map(kostenplaatsen.map(({ number, name }) => [number, name]));
-
-    return (
-        <section aria-labelledby="subkostenplaatsen" className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-                <Switch
-                    checked={enabled}
-                    onCheckedChange={setEnabled}
-                    disabled={!canManage}
-                    aria-labelledby="subkostenplaatsen"
-                />
-                <h3 id="subkostenplaatsen" className="font-medium">
-                    {a.setting}
-                </h3>
-                {enabled && canManage && <AddSubkostenplaats kostenplaatsen={kostenplaatsen} />}
-            </div>
-            {enabled && (
-                <div className="overflow-x-auto rounded-lg border">
-                    <Table>
-                        <TableCaption className="sr-only">{a.list}</TableCaption>
-                        <TableHeader className="bg-muted">
-                            <TableRow>
-                                <TableHead scope="col" className="w-28">
-                                    {k.number}
-                                </TableHead>
-                                <TableHead scope="col">{a.label}</TableHead>
-                                <TableHead scope="col">{t.common.kostenplaats}</TableHead>
-                                {canManage && (
-                                    <TableHead scope="col" className="w-12">
-                                        <span className="sr-only">{t.common.actions}</span>
-                                    </TableHead>
-                                )}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {list
-                                .filter((sub) => visible(shown, sub.active))
-                                .map((sub) => (
-                                    <TableRow key={sub.id}>
-                                        <TableCell>
-                                            <span className="text-muted-foreground tabular-nums">
-                                                {sub.kostenplaats}.{sub.number}
-                                            </span>
-                                        </TableCell>
-                                        <TableHead scope="row" className="font-normal whitespace-normal">
-                                            <span className="flex flex-wrap items-center gap-2">
-                                                {sub.name}
-                                                {!sub.active && <Badge variant="outline">{k.inactive}</Badge>}
-                                            </span>
-                                        </TableHead>
-                                        <TableCell>
-                                            <span className="text-muted-foreground tabular-nums">
-                                                {sub.kostenplaats}
-                                            </span>{' '}
-                                            {names.get(sub.kostenplaats)}
-                                        </TableCell>
-                                        {canManage && (
-                                            <TableCell className={rowActionsCell}>
-                                                <PlaceActions
-                                                    id={`subkostenplaats-${sub.id}`}
-                                                    name={sub.name}
-                                                    number={sub.number}
-                                                    prefix={`${sub.kostenplaats}.`}
-                                                    digits={2}
-                                                    active={sub.active}
-                                                    inUse={sub.used ? a.inUse : undefined}
-                                                    renameTitle={a.renameTitle}
-                                                />
-                                            </TableCell>
-                                        )}
-                                    </TableRow>
-                                ))}
-                        </TableBody>
-                    </Table>
-                </div>
-            )}
-        </section>
-    );
-}
-
-/**
- * Adds a kostenplaats by name and group; the number comes filled in as the next free one in the
- * group, and may be changed.
- */
-function AddKostenplaats({ groups, next }: Pick<KostenplaatsenData, 'groups' | 'next'>) {
-    const t = useMessages();
-    const open = groups.filter((group) => group.next !== null);
-    const [group, setGroup] = useState(open[0]?.from ?? '');
-    const [number, setNumber] = useState(open[0]?.next ?? next);
-    const items = open.map((item) => ({ value: item.from, label: `${item.from} ${item.name}` }));
-
-    return (
-        <FormDialog
-            trigger={
-                <Button>
-                    <PlusIcon data-icon="inline-start" />
-                    {t.kostenplaatsen.add}
-                </Button>
-            }
-            title={t.kostenplaatsen.add}
-            submit={t.common.save}
-        >
-            <Field>
-                <FieldLabel htmlFor="new-kostenplaats">{t.common.name}</FieldLabel>
-                <Input id="new-kostenplaats" name="name" required />
-            </Field>
-            {items.length > 0 && (
-                <Field>
-                    <FieldLabel htmlFor="new-kostenplaats-group">{t.kostenplaatsen.group}</FieldLabel>
-                    <Select
-                        name="group"
-                        items={items}
-                        value={group}
-                        onValueChange={(value: string | null) => {
-                            if (value === null) return;
-                            setGroup(value);
-                            setNumber(open.find((item) => item.from === value)?.next ?? next);
-                        }}
-                    >
-                        <SelectTrigger id="new-kostenplaats-group" className="w-full">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {items.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
-            )}
-            <Field>
-                <FieldLabel htmlFor="new-kostenplaats-number">{t.kostenplaatsen.number}</FieldLabel>
-                <Input
-                    id="new-kostenplaats-number"
-                    name="number"
-                    value={number}
-                    onChange={(event) => setNumber(event.target.value)}
-                    inputMode="numeric"
-                    maxLength={3}
-                    pattern="[0-9]{3}"
-                    required
-                    className="w-20 tabular-nums"
-                />
-            </Field>
-        </FormDialog>
-    );
-}
-
-/** Adds a subkostenplaats by name under a kostenplaats; it gets the next free number there. */
-function AddSubkostenplaats({ kostenplaatsen }: { kostenplaatsen: { number: string; name: string }[] }) {
-    const t = useMessages();
-    const items = kostenplaatsen.map(({ number, name }) => ({ value: number, label: `${number} ${name}` }));
-    return (
-        <FormDialog
-            trigger={
-                <Button variant="outline" size="sm" className="ml-auto">
-                    <PlusIcon data-icon="inline-start" />
-                    {t.subkostenplaatsen.add}
-                </Button>
-            }
-            title={t.subkostenplaatsen.add}
-            submit={t.common.save}
-        >
-            <Field>
-                <FieldLabel htmlFor="subkostenplaats-kostenplaats">{t.common.kostenplaats}</FieldLabel>
-                <Select name="kostenplaats" items={items} defaultValue={items[0]?.value}>
-                    <SelectTrigger id="subkostenplaats-kostenplaats" className="w-full">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {items.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </Field>
-            <Field>
-                <FieldLabel htmlFor="new-subkostenplaats">{t.common.name}</FieldLabel>
-                <Input id="new-subkostenplaats" required />
-            </Field>
-        </FormDialog>
     );
 }
 

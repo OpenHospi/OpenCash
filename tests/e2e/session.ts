@@ -105,12 +105,20 @@ export async function authenticator(
             automaticPresenceSimulation: true,
         },
     });
+    const credentials = async () => (await client.send('WebAuthn.getCredentials', { authenticatorId })).credentials;
     return {
         /** Makes the authenticator pass or fail user verification from now on. */
         verifies: (isUserVerified: boolean) =>
             client.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified }),
         /** Takes the authenticator away, as a person who puts a device down. */
         remove: () => client.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }),
+        /** Lists the credentials the authenticator holds. */
+        credentials,
+        /** Replaces the authenticator's credentials with `credential`. */
+        holdsOnly: async (credential: Awaited<ReturnType<typeof credentials>>[number]) => {
+            await client.send('WebAuthn.clearCredentials', { authenticatorId });
+            await client.send('WebAuthn.addCredential', { authenticatorId, credential });
+        },
     };
 }
 

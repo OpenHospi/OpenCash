@@ -8,6 +8,7 @@ import { type DragEvent, type KeyboardEvent, type ReactNode, useId, useRef, useS
 import { type Account, AccountSearch } from '@/components/AccountSearch';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
 import { AmountInput } from '@/components/AmountInput';
+import { type Budgets, BudgetNote } from '@/components/budget-note';
 import { LineFooter, LineHeader, LineRow, SimpleSelect } from '@/components/booking-lines';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
@@ -72,11 +73,7 @@ interface Props {
     btw: boolean;
     /** The percent of each tariff today, which the form proposes the btw of a line from. */
     tarieven: { hoog: number | null; laag: number | null };
-    /**
-     * Per kostenplaats id with begrote lasten: the lasten a booking may still add before it reaches
-     * the warning threshold (`near`, null once past it) and before it goes over budget (`over`).
-     */
-    budgets: Record<string, { near: number | null; over: number }>;
+    budgets: Budgets;
     /** The own concept the form goes on with. */
     concept: { id: number; form: Draft } | null;
     /** The entry being corrected, with its lines as a memoriaal. */
@@ -981,52 +978,5 @@ function NewSubkostenplaats({ kostenplaats, onClose }: { kostenplaats?: Numbered
                 <FieldError>{error && validationMessage(t, error)}</FieldError>
             </Field>
         </FormDialog>
-    );
-}
-
-/**
- * Notes, without blocking, each kostenplaats this booking takes past the warning threshold or over
- * budget. The server computed how much room each kostenplaats has; the form only adds its own lines
- * per kostenplaats to compare.
- */
-// NOTE: owner's answer on #391 (docs/ARCHITECTURE.md 4.5): a budget never blocks a booking.
-function BudgetNote({
-    budgets,
-    kostenplaatsen,
-    added,
-}: {
-    budgets: Props['budgets'];
-    kostenplaatsen: Numbered[];
-    added: { kostenplaats: string; cents: number }[];
-}) {
-    const n = useMessages().newBooking;
-    const sums = new Map<string, number>();
-    for (const line of added) {
-        sums.set(line.kostenplaats, (sums.get(line.kostenplaats) ?? 0) + line.cents);
-    }
-    const notes = kostenplaatsen.flatMap((kostenplaats): { warning: 'near' | 'over'; text: string }[] => {
-        const room = budgets[kostenplaats.value];
-        const cents = sums.get(kostenplaats.value) ?? 0;
-        if (!room || cents <= 0) return [];
-        const label = `${kostenplaats.number} ${kostenplaats.name}`;
-        if (cents > room.over) return [{ warning: 'over', text: n.budgetOver(label) }];
-        if (room.near !== null && cents >= room.near) return [{ warning: 'near', text: n.budgetNear(label) }];
-        return [];
-    });
-
-    return (
-        <div aria-live="polite">
-            {notes.length > 0 && (
-                <Alert>
-                    {notes.some((note) => note.warning === 'over') ? <CircleAlertIcon /> : <TriangleAlertIcon />}
-                    <AlertTitle>{n.budgetNote}</AlertTitle>
-                    <AlertDescription>
-                        {notes.map((note) => (
-                            <p key={note.text}>{note.text}</p>
-                        ))}
-                    </AlertDescription>
-                </Alert>
-            )}
-        </div>
     );
 }

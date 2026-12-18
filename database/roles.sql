@@ -16,6 +16,6 @@ CREATE ROLE opencash_owner LOGIN NOSUPERUSER NOBYPASSRLS;
 -- run each test as opencash (src/testing.rs). opencash is no member of the owner.
 GRANT opencash TO opencash_owner;
 CREATE ROLE opencash_admin LOGIN NOSUPERUSER NOBYPASSRLS;
--- Re-encrypts posted entries and linked documents under a new data key, and nothing else.
+-- Re-encrypts posted entries, linked documents, bank lines and declaraties under a new data key, and nothing else.
 CREATE ROLE opencash_rekey LOGIN NOSUPERUSER NOBYPASSRLS;
 -- Production, once: CREATE DATABASE opencash OWNER opencash_owner;

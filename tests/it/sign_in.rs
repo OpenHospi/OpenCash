@@ -566,6 +566,30 @@ async fn passkey_sign_in_refuses_a_replayed_challenge_and_a_counter_that_did_not
     Ok(())
 }
 
+// NOTE: WebAuthn Level 3, 5.1.10.2: a credential id the relying party does not recognise is
+// told to the browser, which signals it with signalUnknownCredential; a known passkey that fails
+// keeps the plain refusal.
+#[laravel::test]
+async fn a_removed_passkey_is_refused_as_unknown(app: Application) -> laravel::Result<()> {
+    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, mut passkey) = enrolled(&app, &link).await;
+
+    passkey.counter = 2;
+    signed_in(&app, "/v/synthetica", &passkey, UP)
+        .await
+        .assert_invalid_messages(&[("credential", "passkey")]);
+    vereniging.scope(async || Passkey::query().delete().await).await?;
+    passkey.counter = 3;
+    for prompt in ["/v/synthetica", "/sign-in/passkey"] {
+        signed_in(&app, prompt, &passkey, UP | UV)
+            .await
+            .assert_invalid_messages(&[("credential", "passkeyUnknown")])
+            .assert_guest();
+    }
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_link_of_another_vereniging_refuses_the_passkey(app: Application) -> laravel::Result<()> {
     let (_, link) = invited(&app, "A", "a").await?;

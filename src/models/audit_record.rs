@@ -35,6 +35,10 @@ pub enum AuditAction {
     AangifteschemaChanged,
     /// The penningmeester set a row of the btw status; the subject is the vereniging.
     BtwStatusChanged,
+    /// The penningmeester marked a btw tijdvak as aangegeven; the subject is the vereniging.
+    BtwTijdvakAangegeven,
+    /// The penningmeester took the mark off a btw tijdvak; the subject is the vereniging.
+    BtwTijdvakHeropend,
     /// The penningmeester set the vpb, voorraad and boekverkoop switches; the subject is the
     /// vereniging.
     FiscalSwitchesChanged,
@@ -45,6 +49,9 @@ pub enum AuditAction {
     AccountChanged,
     /// Every account number got longer; the subject is the vereniging.
     AccountNumbersLengthened,
+    /// The penningmeester confirmed the move to a later RGS release, which applies when the next
+    /// boekjaar opens; the subject is the vereniging.
+    RgsMoveConfirmed,
     /// A kostenplaats was added; the subject is the kostenplaats.
     KostenplaatsAdded,
     /// A kostenplaats was renamed, renumbered, switched on or off, or marked as a commissie or not;
@@ -99,11 +106,27 @@ pub enum AuditAction {
     BankFileKept,
     /// A bank line was booked from Te verwerken; the subject is the line.
     BankLineProcessed,
+    /// A member submitted a declaratie; the subject is the declaratie.
+    DeclaratieSubmitted,
+    /// The penningmeester approved and booked a declaratie; the subject is the declaratie.
+    DeclaratieApproved,
+    /// The penningmeester rejected a declaratie; the subject is the declaratie.
+    DeclaratieRejected,
+    /// A bank line repaid an approved declaratie; the subject is the declaratie.
+    DeclaratiePaid,
+    /// A rejected declaratie lost its receipt and IBAN at the end of their retention; the subject
+    /// is the declaratie.
+    DeclaratieCleared,
     /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
     BoekjaarExported,
-    /// The bestuur set or moved the last day before the vereniging leaves OpenCash; the subject is
-    /// the vereniging.
+    /// A bestuurslid proposed the last day before the vereniging leaves OpenCash; the subject is the
+    /// vereniging.
+    LeaveDateProposed,
+    /// A second bestuurslid confirmed the proposed last day, which now holds; the subject is the
+    /// vereniging.
     LeaveDateSet,
+    /// A bestuurslid withdrew the end date and any open proposal; the subject is the vereniging.
+    LeaveDateWithdrawn,
     /// The OpenCash team recorded the end of the vereffening; the subject is the vereniging.
     LiquidationEnded,
     /// A user added a passkey; the subject is the passkey.
@@ -116,6 +139,12 @@ pub enum AuditAction {
     RecoveryCodeUsed,
     /// A bestuurslid proposed to reset the passkeys of a penningmeester; the subject is the reset.
     PasskeyResetProposed,
+    /// The bestuurslid who proposed to reset the passkeys of a penningmeester withdrew it; the
+    /// subject is the reset.
+    PasskeyResetWithdrawn,
+    /// A proposal to reset the passkeys of a penningmeester expired unconfirmed, recorded when a
+    /// new proposal took its place; the subject is the reset.
+    PasskeyResetExpired,
     /// Every passkey of a user was revoked by someone else, who sent a new invitation; the subject
     /// is the reset.
     PasskeysReset,
@@ -174,7 +203,7 @@ pub struct AuditRecord {
     pub id: i64,
     #[default]
     pub vereniging_id: VerenigingId,
-    /// Who acted: `None` for the operator at the console.
+    /// Who acted: `None` for the operator at the console, or for a proposal that expired.
     pub actor_id: Option<UserId>,
     pub action: AuditAction,
     pub subject_id: i64,

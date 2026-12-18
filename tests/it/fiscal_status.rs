@@ -3,8 +3,8 @@
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, BtwPlicht, BtwStatus, FiscalSwitches, Grant, JournalEntry, NewEntry, NewLine,
-    Role, User, Vereniging, VerenigingId,
+    Account, AuditAction, AuditRecord, BtwAangifte, BtwPlicht, BtwStatus, FiscalSwitches, Grant, JournalEntry,
+    NewEntry, NewLine, Role, User, Vereniging, VerenigingId,
 };
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -365,4 +365,186 @@ async fn the_form_refuses_a_status_it_does_not_know(app: Application) -> laravel
     assert_eq!(a.scope(async || BtwStatus::query().count().await).await?, 0);
 
     Ok(())
+}
+
+/// Posts 121,00 from the bank to contributie on `on`, the btw lines with btw-code 1a when `btw`.
+async fn sale(pen: &User, on: Date, btw: bool) -> laravel::Result<JournalEntry> {
+    let id = async |number: &str| -> laravel::Result<_> {
+        Ok(Account::query()
+            .filter(Account::number.eq(number))
+            .first_or_fail()
+            .await?
+            .id)
+    };
+    let code = btw.then(|| "1a".to_owned());
+    let line = |account, side, cents: i64, btw_code: Option<String>| NewLine {
+        account,
+        booking: Signed::new(side, Amount::new(cents).expect("a positive amount")),
+        kostenplaats: None,
+        subkostenplaats: None,
+        btw_code,
+        rgs_mutatie: None,
+    };
+    let lines = vec![
+        line(id("1100").await?, Side::Debit, 12_100, None),
+        line(id("8000").await?, Side::Credit, 10_000, code.clone()),
+        line(id("1600").await?, Side::Credit, 2_100, code),
+    ];
+    JournalEntry::post(
+        pen,
+        "fiscal-status-test",
+        NewEntry::new(on, "Verkoop".to_owned(), lines)?,
+    )
+    .await
+}
+
+/// Marks the tijdvak from `tijdvak` as aangegeven on 10 December 2026, through the form.
+async fn mark(app: &Application, vereniging: VerenigingId, user: &User, tijdvak: &str) -> TestResponse {
+    as_user(
+        app.post(format!("{BTW}/aangiften"))
+            .form([("tijdvak", tijdvak), ("aangegeven_on", "2026-12-10")]),
+        vereniging,
+        user,
+    )
+    .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.7 and 4.12 (owner, 2026-12-14): an aangegeven tijdvak takes no new
+// entry with a btw-code; entries without one still go in. The tijdvak of a boekjaar from
+// 1 September is a boekjaarkwartaal (Uitvoeringsregeling AWR 1994 art. 25 lid 2).
+#[laravel::test]
+async fn an_aangegeven_tijdvak_refuses_new_lines_with_a_btw_code(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await)
+        .await?;
+
+    mark(&app, a, &pen, "2026-09-01").await.assert_redirect();
+    let page = as_user(app.get(BTW), a, &pen).await;
+    let tijdvak = page
+        .assert_inertia()
+        .prop("tijdvakken")
+        .and_then(|tijdvakken| {
+            tijdvakken
+                .as_array()?
+                .iter()
+                .find(|tijdvak| tijdvak["from"] == "2026-09-01")
+                .cloned()
+        })
+        .unwrap_or_default();
+    assert_eq!(
+        (&tijdvak["to"], &tijdvak["aangifte"]["on"]),
+        (&json!("2026-11-30"), &json!("2026-12-10"))
+    );
+    let id = tijdvak["aangifte"]["id"].as_i64().unwrap_or_default();
+
+    a.scope(async || {
+        assert_eq!(audited(AuditAction::BtwTijdvakAangegeven).await?, 1);
+        // Without a btw-code, and in the next tijdvak, an entry still goes in.
+        sale(&pen, date(2026, 10, 1), false).await?;
+        sale(&pen, date(2026, 12, 1), true).await?;
+        Ok(())
+    })
+    .await?;
+
+    // Without the mark the tijdvak takes btw lines again.
+    as_user(app.delete(format!("{BTW}/aangiften/{id}")), a, &pen)
+        .await
+        .assert_redirect();
+    a.scope(async || {
+        assert_eq!(audited(AuditAction::BtwTijdvakHeropend).await?, 1);
+        sale(&pen, date(2026, 10, 2), true).await?;
+        Ok(())
+    })
+    .await?;
+
+    mark(&app, a, &pen, "2026-09-01").await.assert_redirect();
+    let refused = a.scope(async || sale(&pen, date(2026, 10, 3), true).await).await;
+    let error = refused.expect_err("an aangegeven tijdvak");
+    assert_eq!(error.status(), 422, "{error}");
+    assert!(error.to_string().contains("aangegeven"), "{error}");
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.7: a btw status never starts inside a tijdvak marked as aangegeven.
+#[laravel::test]
+async fn a_btw_status_never_starts_inside_an_aangegeven_tijdvak(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    a.scope(async || BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await)
+        .await?;
+    mark(&app, a, &pen, "2026-09-01").await.assert_redirect();
+
+    as_user(
+        app.post(format!("{BTW}/status"))
+            .form([("ingangsdatum", "2026-10-01"), ("status", "kor")]),
+        a,
+        &pen,
+    )
+    .await
+    .assert_invalid_messages(&[("ingangsdatum", "btwTijdvakAangegeven")]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_penningmeester_marks_a_tijdvak_of_the_own_vereniging(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let holders = a
+        .scope(async || {
+            BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
+            let mut holders = Vec::new();
+            for (name, grant) in [
+                ("bestuurslid", Some(Grant::Bestuur)),
+                (
+                    "kas",
+                    Some(Grant::Kascommissie {
+                        appointed_on: date(2026, 10, 1),
+                    }),
+                ),
+                ("aspirant", Some(Grant::AspirantPenningmeester)),
+                ("lid", None),
+            ] {
+                let user = member(name).await?;
+                if let Some(grant) = grant {
+                    give_role(&pen, user.id, grant).await?;
+                }
+                assert_forbidden(BtwAangifte::mark(&user, date(2026, 9, 1), date(2026, 12, 10)).await);
+                holders.push(user);
+            }
+            Ok(holders)
+        })
+        .await?;
+    for holder in &holders {
+        mark(&app, a, holder, "2026-09-01").await.assert_forbidden();
+    }
+
+    // A tijdvak starts on its own first day, and is marked once.
+    mark(&app, a, &pen, "2026-10-01")
+        .await
+        .assert_invalid_messages(&[("tijdvak", "btwTijdvak")]);
+    mark(&app, a, &pen, "2026-09-01").await.assert_redirect();
+    mark(&app, a, &pen, "2026-09-01")
+        .await
+        .assert_invalid_messages(&[("tijdvak", "btwTijdvakAangegeven")]);
+
+    let id = a
+        .scope(async || Ok(BtwAangifte::query().first_or_fail().await?.id))
+        .await?;
+    for holder in &holders {
+        as_user(app.delete(format!("{BTW}/aangiften/{id}")), a, holder)
+            .await
+            .assert_forbidden();
+    }
+    // B's penningmeester never reaches A's mark.
+    as_user(app.delete(format!("{BTW}/aangiften/{id}")), b, &pen_b)
+        .await
+        .assert_not_found();
+    let page = as_user(app.get(BTW), b, &pen_b).await;
+    assert_eq!(page.assert_inertia().prop("tijdvakken").cloned(), Some(json!([])));
+    a.scope(async || {
+        assert!(BtwAangifte::query().exists().await?);
+        Ok(())
+    })
+    .await
 }

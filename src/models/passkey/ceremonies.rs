@@ -140,7 +140,8 @@ impl Passkey {
     /// # Errors
     ///
     /// Returns [`PasskeyError::Refused`] when the answer does not verify (origin, challenge, user
-    /// verification, signature, signature counter) or names no passkey of the vereniging, and
+    /// verification, signature, signature counter) or comes through another vereniging's link,
+    /// [`PasskeyError::Unknown`] when it names a passkey the user does not hold, and
     /// [`PasskeyError::NotDeviceBound`] for a passkey that can be backed up of a user who needs and
     /// holds one that cannot.
     pub async fn sign_in(
@@ -164,7 +165,7 @@ impl Passkey {
                     .filter(Self::credential.eq(credential_hash(credential_id)))
                     .first()
                     .await?
-                    .ok_or(PasskeyError::Refused)?;
+                    .ok_or(PasskeyError::Unknown)?;
                 let opened = encryption::decrypt(vereniging, &record(row.id, "passkey"), &row.passkey).await?;
                 let credential: Credential = serde_json::from_slice(&opened)?;
                 let result = webauthn

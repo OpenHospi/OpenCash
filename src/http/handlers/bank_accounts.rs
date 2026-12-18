@@ -14,8 +14,16 @@ use serde_json::json;
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, te_verwerken};
 use crate::models::{
-    Account, AccountId, BankAccount, BankStatement, Kostenplaats, LedgerPolicy, Registration, RolePolicy, User, today,
+    Account, AccountId, BankAccount, BankAccountId, BankStatement, Kostenplaats, KostenplaatsId, LedgerPolicy,
+    Registration, RolePolicy, User, today,
 };
+
+/// The kostenplaats a bank account belongs to, or none.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct KostenplaatsChoice {
+    kostenplaats: Option<KostenplaatsId>,
+}
 
 /// Lists the bank accounts with their ledger account, kostenplaats and last statement.
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
@@ -29,7 +37,19 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         .into_iter()
         .map(|account| (account.id, account))
         .collect();
-    let names = Kostenplaats::labels(vereniging).await?;
+    let mut places = HashMap::new();
+    for place in Kostenplaats::query()
+        .filter(Kostenplaats::vereniging_id.eq(vereniging))
+        .get()
+        .await?
+    {
+        let item = json!({
+            "value": place.id.to_string(),
+            "number": format!("{:03}", place.number),
+            "name": place.decrypt_name().await?,
+        });
+        places.insert(place.id, item);
+    }
     let banks = BankAccount::of(vereniging).await?;
     let mut accounts = Vec::with_capacity(banks.len());
     for bank in &banks {
@@ -45,7 +65,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             "name": if english { name_en } else { name },
             "iban": te_verwerken::grouped(&bank.decrypt_iban().await?),
             "ledger": account.number,
-            "kostenplaats": account.kostenplaats_id.and_then(|id| names.get(&id)),
+            "kostenplaats": account.kostenplaats_id.and_then(|id| places.get(&id)),
             "statement": statement.map(|statement| statement.closing_on),
         }));
     }
@@ -81,6 +101,22 @@ pub async fn store(
     Valid(form): Valid<Registration>,
 ) -> laravel::Result<Redirect> {
     BankAccount::register(&user, form).await?;
+
+    Ok(redirect!(index))
+}
+
+/// Moves a bank account to another kostenplaats, or unlinks it.
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<BankAccountId>,
+    Valid(choice): Valid<KostenplaatsChoice>,
+) -> laravel::Result<Redirect> {
+    BankAccount::query()
+        .filter(BankAccount::vereniging_id.eq(user.vereniging_id) & BankAccount::id.eq(id))
+        .first_or_fail()
+        .await?
+        .set_kostenplaats(&user, choice.kostenplaats)
+        .await?;
 
     Ok(redirect!(index))
 }

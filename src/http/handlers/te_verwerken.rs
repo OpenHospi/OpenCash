@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries};
 use crate::models::{
-    Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, BtwStatus, LedgerPolicy, User,
+    Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, BtwStatus, Declaratie, LedgerPolicy, User,
     VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
@@ -100,6 +100,7 @@ pub async fn lines(
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
     let proposals = BankLine::proposals(vereniging).await?;
+    let repayments = Declaratie::repayments(vereniging).await?;
     let mut plichtig: HashMap<Date, bool> = HashMap::new();
     let mut lines = Vec::with_capacity(waiting.len());
     for line in waiting {
@@ -115,7 +116,27 @@ pub async fn lines(
         let tarieven =
             btw.then(|| json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }));
         let details = line.decrypt_details().await?;
-        let proposal = line.counterparty_index.as_ref().and_then(|index| proposals.get(index));
+        // NOTE: docs/ARCHITECTURE.md 4.5: an outgoing line of a declaratie's amount to its IBAN
+        // repays it, booked against the account its approval credited.
+        let repayment = line
+            .counterparty_index
+            .as_ref()
+            .and_then(|index| repayments.get(index))
+            .zip(line.cents.checked_neg())
+            .and_then(|(amounts, cents)| amounts.get(&cents));
+        let proposal = match repayment {
+            Some(repayment) => Some(json!({
+                "account": repayment.account,
+                "kostenplaats": null,
+                "subkostenplaats": null,
+                "declaratie": repayment.declaratie,
+            })),
+            None => line
+                .counterparty_index
+                .as_ref()
+                .and_then(|index| proposals.get(index))
+                .map(|proposal| json!(proposal)),
+        };
         lines.push(json!({
             "id": line.id,
             "account": names.get(&line.bank_account_id),

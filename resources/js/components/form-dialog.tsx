@@ -63,7 +63,8 @@ export function FormDialog({
                     }}
                     className="grid gap-6"
                 >
-                    <DialogHeader>
+                    {/* The close button sits in the top right corner, over a long title. */}
+                    <DialogHeader className="pr-8">
                         <DialogTitle>{title}</DialogTitle>
                         {line && <DialogDescription>{line}</DialogDescription>}
                     </DialogHeader>

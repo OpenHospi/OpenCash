@@ -144,9 +144,9 @@ export default function Passkeys({ passkeys, confirm, add, proposedName, hardwar
                 {passkeys.map((passkey) => (
                     <Item key={passkey.id} variant="outline">
                         <ItemMedia variant="icon">{passkey.deviceBound ? <KeyRoundIcon /> : <CloudIcon />}</ItemMedia>
-                        <ItemContent>
-                            <ItemTitle>
-                                {passkey.name}
+                        <ItemContent className="min-w-0">
+                            <ItemTitle className="line-clamp-none max-w-full flex-wrap">
+                                <span className="min-w-0 wrap-anywhere">{passkey.name}</span>
                                 <Tooltip>
                                     <TooltipTrigger
                                         render={<Badge variant="outline" className="font-normal" tabIndex={0} />}

@@ -37,6 +37,16 @@ pub(crate) async fn check_now() -> laravel::Result<()> {
     .map(drop)
 }
 
+/// A vereniging id no other test uses, so deleting its Transit key touches no other test.
+///
+/// Every numbered database copy counts its ids from the same start, so the keys of low ids are
+/// shared by the tests that run at the same time; a test that deletes a key takes its ids from here
+/// in a database of its own ([`with_own_database`]).
+pub(crate) fn unique_id() -> i64 {
+    let nanos = laravel::now().timestamp().as_nanosecond();
+    i64::try_from(nanos % 1_000_000_000_000).expect("fits") + 1_000_000_000_000
+}
+
 /// Runs `test` with an application on a pool of `connections` that commit, in a database of the test's own that
 /// `migrate:fresh` rebuilds first and [`two_verenigingen`] seeds.
 ///

@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 //! The reset of another user's passkeys: by the penningmeester at once, and for a penningmeester by
-//! two bestuursleden; the sessions end, the codes are void and a new invitation keeps the role.
+//! two bestuursleden, whose proposal expires or is withdrawn; the sessions end, the codes are void
+//! and a new invitation keeps the role.
 
 use std::cell::RefCell;
 
 use app::models::{
-    AuditAction, AuditRecord, Grant, Invitation, InvitationMail, Passkey, PasskeyChange, PasskeyNotice, RoleKind,
-    SendInvitation, User, UserId, VerenigingId,
+    AuditAction, AuditRecord, Grant, Invitation, InvitationMail, Passkey, PasskeyChange, PasskeyNotice, PasskeyReset,
+    RoleKind, SendInvitation, User, UserId, VerenigingId,
 };
 use laravel::db;
 use laravel::mail;
@@ -234,14 +235,7 @@ async fn a_penningmeester_reaches_no_user_of_another_vereniging(app: Application
 #[laravel::test]
 async fn two_bestuursleden_reset_the_passkeys_of_the_penningmeester(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
-    let second = cast
-        .id
-        .scope(async || {
-            let user = member("tweede").await?;
-            give_role(&cast.pen, user.id, Grant::Bestuur).await?;
-            Ok(user)
-        })
-        .await?;
+    let second = second_bestuurslid(&cast).await?;
     with_passkeys(cast.id, &[&cast.pen]).await?;
     let reset = reset_of(&cast.pen);
 
@@ -305,6 +299,227 @@ async fn two_bestuursleden_reset_the_passkeys_of_the_penningmeester(app: Applica
         Some(Some(second.id))
     );
     queue.assert_pushed::<SendInvitation>();
+
+    Ok(())
+}
+
+/// Gives the vereniging of `cast` a second bestuurslid, who may confirm a proposal.
+async fn second_bestuurslid(cast: &Cast) -> laravel::Result<User> {
+    cast.id
+        .scope(async || {
+            let user = member("tweede").await?;
+            give_role(&cast.pen, user.id, Grant::Bestuur).await?;
+            Ok(user)
+        })
+        .await
+}
+
+async fn proposals(vereniging: VerenigingId) -> laravel::Result<Vec<PasskeyReset>> {
+    vereniging
+        .scope(async || PasskeyReset::query().order_by(PasskeyReset::id).get().await)
+        .await
+}
+
+// NOTE: decision on #443 (2026-12-18): a proposal to reset the penningmeester's passkeys expires
+// after 7 days; the confirmation a minute before still counts, one a minute after is refused.
+#[laravel::test]
+async fn a_proposal_expires_after_seven_days(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let second = second_bestuurslid(&cast).await?;
+    with_passkeys(cast.id, &[&cast.pen]).await?;
+    let reset = reset_of(&cast.pen);
+    let _queue = queue::fake();
+    app.freeze_second();
+    as_user(app.post(&reset), cast.id, &cast.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+
+    app.travel((7 * 24 * 60 + 1).minutes());
+    as_user(app.put(&reset), cast.id, &second)
+        .await
+        .assert_redirect_back_with_errors(&["role"]);
+    as_user(app.delete(&reset), cast.id, &cast.bestuurslid)
+        .await
+        .assert_redirect_back_with_errors(&["role"]);
+    assert_eq!(
+        state(cast.id, &cast.pen).await?,
+        (1, 10, false, Some(RoleKind::Penningmeester))
+    );
+    as_user(app.get(USERS), cast.id, &second)
+        .await
+        .assert_inertia()
+        .satisfies("people", |people: Vec<serde_json::Value>| {
+            people
+                .iter()
+                .all(|person| person["resetProposedBy"] == serde_json::Value::Null)
+        });
+
+    // A new proposal takes the place of the expired one, which is recorded as expired.
+    as_user(app.post(&reset), cast.id, &second)
+        .await
+        .assert_redirect_to(USERS);
+    let rows = proposals(cast.id).await?;
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].expired_at, Some(rows[0].proposed_at.plus(7.days())));
+    assert_eq!((rows[1].proposed_by, rows[1].expired_at), (second.id, None));
+    assert_eq!(
+        audited(cast.id, AuditAction::PasskeyResetExpired).await?,
+        [(None, rows[0].id)]
+    );
+    assert_eq!(audited(cast.id, AuditAction::PasskeyResetProposed).await?.len(), 2);
+    as_user(app.put(&reset), cast.id, &cast.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+    assert_eq!(state(cast.id, &cast.pen).await?.0, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_proposal_still_counts_on_its_seventh_day(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let second = second_bestuurslid(&cast).await?;
+    with_passkeys(cast.id, &[&cast.pen]).await?;
+    let reset = reset_of(&cast.pen);
+    let _queue = queue::fake();
+    app.freeze_second();
+    as_user(app.post(&reset), cast.id, &cast.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+
+    app.travel((7 * 24 * 60 - 1).minutes());
+    as_user(app.put(&reset), cast.id, &second)
+        .await
+        .assert_redirect_to(USERS);
+    assert_eq!(state(cast.id, &cast.pen).await?.0, 0);
+    assert!(audited(cast.id, AuditAction::PasskeyResetExpired).await?.is_empty());
+
+    Ok(())
+}
+
+// NOTE: decision on #443 (2026-12-18): the proposer withdraws an open proposal before a second
+// bestuurslid confirms it; the withdrawal is audited.
+#[laravel::test]
+async fn the_proposer_withdraws_a_proposal(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let second = second_bestuurslid(&cast).await?;
+    with_passkeys(cast.id, &[&cast.pen]).await?;
+    let reset = reset_of(&cast.pen);
+    let _queue = queue::fake();
+    as_user(app.post(&reset), cast.id, &cast.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+
+    as_user(app.delete(&reset), cast.id, &cast.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+
+    let rows = proposals(cast.id).await?;
+    assert!(rows[0].withdrawn_at.is_some());
+    assert_eq!(
+        audited(cast.id, AuditAction::PasskeyResetWithdrawn).await?,
+        [(Some(cast.bestuurslid.id), rows[0].id)]
+    );
+    as_user(app.put(&reset), cast.id, &second).await.assert_not_found();
+    as_user(app.delete(&reset), cast.id, &cast.bestuurslid)
+        .await
+        .assert_not_found();
+    assert_eq!(
+        state(cast.id, &cast.pen).await?,
+        (1, 10, false, Some(RoleKind::Penningmeester))
+    );
+
+    // A withdrawn proposal leaves room for a new one.
+    as_user(app.post(&reset), cast.id, &second)
+        .await
+        .assert_redirect_to(USERS);
+    assert_eq!(proposals(cast.id).await?.len(), 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_proposer_withdraws_a_proposal(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let b = Cast::new(&app, "B").await?;
+    let second = second_bestuurslid(&cast).await?;
+    with_passkeys(cast.id, &[&cast.pen]).await?;
+    let reset = reset_of(&cast.pen);
+    let _queue = queue::fake();
+    as_user(app.post(&reset), cast.id, &cast.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+
+    as_user(app.delete(&reset), cast.id, &second).await.assert_not_found();
+    for actor in [&cast.kascommissie, &cast.aspirant, &cast.lid] {
+        as_user(app.delete(&reset), cast.id, actor).await.assert_forbidden();
+    }
+    for actor in [&b.pen, &b.bestuurslid] {
+        as_user(app.delete(&reset), b.id, actor).await.assert_not_found();
+    }
+    assert!(proposals(cast.id).await?[0].withdrawn_at.is_none());
+    assert!(audited(cast.id, AuditAction::PasskeyResetWithdrawn).await?.is_empty());
+
+    Ok(())
+}
+
+// NOTE: decision on #443 (2026-12-18) and #505: the hourly task marks each lapsed proposal of every
+// vereniging expired at the moment it lapsed, writes its audit record once and leaves the rest open.
+#[laravel::test]
+async fn the_schedule_expires_lapsed_proposals_of_every_vereniging(app: Application) -> laravel::Result<()> {
+    let a = Cast::new(&app, "A").await?;
+    let b = Cast::new(&app, "B").await?;
+    with_passkeys(a.id, &[&a.pen]).await?;
+    with_passkeys(b.id, &[&b.pen]).await?;
+    let _queue = queue::fake();
+    app.freeze_second();
+    as_user(app.post(reset_of(&a.pen)), a.id, &a.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+    app.travel(2.days());
+    as_user(app.post(reset_of(&b.pen)), b.id, &b.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+
+    app.travel((5 * 24 * 60 + 1).minutes());
+    PasskeyReset::expire_lapsed().await?;
+    let lapsed = proposals(a.id).await?;
+    assert_eq!(lapsed[0].expired_at, Some(lapsed[0].proposed_at.plus(7.days())));
+    assert_eq!(
+        audited(a.id, AuditAction::PasskeyResetExpired).await?,
+        [(None, lapsed[0].id)]
+    );
+    assert_eq!(proposals(b.id).await?[0].expired_at, None);
+    assert!(audited(b.id, AuditAction::PasskeyResetExpired).await?.is_empty());
+
+    app.travel(2.days());
+    PasskeyReset::expire_lapsed().await?;
+    PasskeyReset::expire_lapsed().await?;
+    let later = proposals(b.id).await?;
+    assert_eq!(later[0].expired_at, Some(later[0].proposed_at.plus(7.days())));
+    assert_eq!(
+        audited(b.id, AuditAction::PasskeyResetExpired).await?,
+        [(None, later[0].id)]
+    );
+    assert_eq!(audited(a.id, AuditAction::PasskeyResetExpired).await?.len(), 1);
+    assert_eq!(
+        state(a.id, &a.pen).await?,
+        (1, 10, false, Some(RoleKind::Penningmeester))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_app_finds_the_verenigingen_with_open_proposals(_app: Application) -> laravel::Result<()> {
+    let callers = db::query!(
+        "SELECT r.rolname FROM pg_roles r
+         WHERE r.rolname IN ('opencash', 'opencash_admin', 'opencash_rekey')
+           AND has_function_privilege(r.oid, 'verenigingen_with_open_passkey_resets(timestamptz)', 'EXECUTE')"
+    )
+    .select_as::<String>()
+    .await?;
+    assert_eq!(callers, ["opencash"]);
 
     Ok(())
 }

@@ -1,1 +1,0 @@
-- The documented production database restore now restores into a new database and swaps it in by name, so a failed restore leaves the live database untouched and no table of a later migration survives.

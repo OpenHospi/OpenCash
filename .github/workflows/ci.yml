@@ -134,6 +134,7 @@ jobs:
         run: |
           bash scripts/checks/conflict-markers.sh --self-test
           bash scripts/checks/conflict-markers.sh
+          bash .claude/hooks/conflict_markers_guard.sh --self-test
           bash scripts/checks/dco.sh --self-test
       - name: The environment-file guard
         if: ${{ !cancelled() }}
@@ -367,6 +368,15 @@ jobs:
         run: cargo build --locked
       - name: Playwright journeys with the axe scan
         run: npm run test:e2e
+      # The trace of each failed journey's retry; open it with `npx playwright show-trace`.
+      - name: Upload the Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
 
   # ---- 5. Supply chain -----------------------------------------------------
   # Pull requests only: the action compares the dependency graph of base and

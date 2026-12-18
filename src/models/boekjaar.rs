@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    AuditAction, AuditRecord, BankError, BankLine, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+    Account, AuditAction, AuditRecord, BankError, BankLine, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
 };
 
 super::id! {
@@ -107,13 +107,15 @@ impl Boekjaar {
         Ok(boekjaar)
     }
 
-    /// Opens the boekjaar after the last one.
+    /// Opens the boekjaar after the last one, on the RGS release the penningmeester confirmed
+    /// (`Account::move_to_confirmed_rgs`).
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, and the database's error.
     pub async fn open_next(actor: &User, length: Length) -> laravel::Result<Self> {
         actor.authorize(BoekjaarPolicy::manage, ()).await?;
+        Account::move_to_confirmed_rgs(actor).await?;
 
         Self::open(None, length).await
     }
@@ -283,6 +285,11 @@ impl Boekjaren {
     /// Returns the boekjaar the page shows.
     pub fn shown(&self) -> &Boekjaar {
         &self.all[self.shown]
+    }
+
+    /// Takes the boekjaar shown.
+    pub fn into_shown(mut self) -> Boekjaar {
+        self.all.swap_remove(self.shown)
     }
 
     /// The props of the boekjaar select: every boekjaar by id and label, and the one shown.

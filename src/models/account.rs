@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use std::collections::HashMap;
+
 use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::model::{Fill, create, model, row, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
-use laravel::validation::Sometimes;
+use laravel::validation::{Sometimes, invalid};
 use serde::{Deserialize, Serialize};
 
 use crate::encryption::{self, KeyError};
@@ -68,10 +70,11 @@ impl AccountKind {
     }
 }
 
-/// An enabled account as the booking forms offer it.
+/// An account as the booking forms and the chart of accounts offer it.
 #[derive(Debug)]
 pub struct Bookable {
     pub id: AccountId,
+    pub enabled: bool,
     pub number: String,
     pub name: String,
     pub name_en: String,
@@ -85,6 +88,7 @@ pub struct Bookable {
 #[derive(db::FromRow)]
 struct BookableRow {
     id: AccountId,
+    enabled: bool,
     number: String,
     name: Vec<u8>,
     name_en: Vec<u8>,
@@ -201,10 +205,10 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, and the database's refusal of a number or an
-    /// RGS code an account may not carry.
+    /// Returns a `403` when `actor` is not the penningmeester, and the database's refusal of a
+    /// number or an RGS code an account may not carry.
     pub async fn add(actor: &User, account: NewAccount) -> laravel::Result<Self> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         let (vereniging, id) = (actor.vereniging_id, next_id().await?);
         let name = encrypt_name(vereniging, id, "name", &account.name).await?;
         let name_en = encrypt_name(vereniging, id, "name_en", &account.name_en).await?;
@@ -228,10 +232,10 @@ impl Account {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, a `404` for an account of another vereniging,
-    /// and the database's refusal of the change.
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` for an account of another
+    /// vereniging, and the database's refusal of the change.
     pub async fn change(actor: &User, account: &mut Self, change: AccountChange) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         laravel::abort_unless(account.vereniging_id == actor.vereniging_id, 404)?;
         let (vereniging, id) = (account.vereniging_id, account.id);
         if let Sometimes::Present(name) = &change.name {
@@ -253,41 +257,29 @@ impl Account {
     /// # Errors
     ///
     /// Returns the database's error, and a [`KeyError`] when a name does not decrypt.
-    // NOTE: RGS 3.9: BLimKas and BLimBan are the kas and bank accounts.
     pub async fn bookable(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
-        let rows = db::query!(
-            "SELECT a.id, a.number, a.name, a.name_en, a.kostenplaats_id, a.rgs_code, r.debit_credit,
-                    rubriek.debit_credit AS rubriek_debit_credit,
-                    a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money
-               FROM accounts a
-               JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
-               JOIN rgs_codes rubriek ON rubriek.version = a.rgs_version AND rubriek.code = left(a.rgs_code, 4)
-              WHERE a.vereniging_id = {vereniging} AND a.enabled AND account_shown(a, {on})
-              ORDER BY a.number"
-        )
-        .select_as::<BookableRow>()
-        .await?;
+        listed(vereniging, on, false).await
+    }
 
-        let mut bookable = Vec::with_capacity(rows.len());
-        for row in rows {
-            let (name, name_en) = decrypt_names(vereniging, row.id, &row.name, &row.name_en).await?;
-            bookable.push(Bookable {
-                kind: AccountKind::of(
-                    &row.rgs_code,
-                    row.debit_credit.as_deref(),
-                    row.rubriek_debit_credit.as_deref(),
-                ),
-                rgs_code: row.rgs_code,
-                id: row.id,
-                number: row.number,
-                name,
-                name_en,
-                money: row.money,
-                kostenplaats_id: row.kostenplaats_id,
-            });
-        }
+    /// Lists the accounts of `vereniging` the chart of accounts shows on `on`: those of
+    /// [`Self::bookable`] and the disabled ones the penningmeester can enable.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a [`KeyError`] when a name does not decrypt.
+    pub async fn chart(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<Bookable>> {
+        listed(vereniging, on, true).await
+    }
 
-        Ok(bookable)
+    /// Lists the bookable codes of the RGS release a new account of the current vereniging takes.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn rgs_codes() -> laravel::Result<Vec<String>> {
+        db::query!("SELECT code FROM rgs_codes WHERE version = current_rgs_version() AND bookable ORDER BY code")
+            .select_as::<String>()
+            .await
     }
 
     /// Decrypts the Dutch and the English name.
@@ -314,11 +306,325 @@ impl Account {
             .await
     }
 
-    /// Tells whether the first digit puts the account on the side of its RGS code: 0 to 3 on the
-    /// balans, 4 to 9 in the staat van baten en lasten.
-    pub fn fits_its_side(&self) -> bool {
-        self.rgs_code.starts_with('B') == self.number.starts_with(['0', '1', '2', '3'])
+    /// Tells whether the first digit of `number` puts an account on the side of `rgs_code`: 0 to 3
+    /// on the balans, 4 to 9 in the staat van baten en lasten.
+    pub fn fits_side(number: &str, rgs_code: &str) -> bool {
+        rgs_code.starts_with('B') == number.starts_with(['0', '1', '2', '3'])
     }
+}
+
+/// An account on its way to a later RGS release: the bookable codes the mapping gives it, and the
+/// code the penningmeester chose.
+#[derive(Debug, PartialEq, Eq, Serialize, db::FromRow)]
+pub struct RgsChoice {
+    pub id: AccountId,
+    pub number: String,
+    pub rgs_code: String,
+    /// None, one, or more than one when the release split the code.
+    #[db(json)]
+    pub targets: Vec<String>,
+    pub chosen: Option<String>,
+}
+
+impl RgsChoice {
+    /// Tells whether the penningmeester has to choose: the mapping gives no single bookable code.
+    pub fn needs_choice(&self) -> bool {
+        self.targets.len() != 1
+    }
+
+    fn target(&self) -> Option<&String> {
+        self.chosen
+            .as_ref()
+            .or_else(|| self.targets.first().filter(|_| !self.needs_choice()))
+    }
+}
+
+/// The move of a vereniging's accounts to a later RGS release, as the Rekeningschema shows it.
+#[derive(Debug)]
+pub struct RgsMove {
+    pub version: String,
+    /// Confirmed with a code for every account, so it applies when the next boekjaar opens.
+    pub confirmed: bool,
+    /// The accounts that need a choice, chosen or not.
+    pub choices: Vec<RgsChoice>,
+}
+
+/// The confirmed move went through a dry run, which rolls back.
+#[derive(Debug, thiserror::Error)]
+#[error("the RGS move was only tried")]
+struct Tried;
+
+impl Account {
+    /// Returns the move to a later RGS release that waits for the vereniging: the confirmed one,
+    /// or else the release a loaded mapping leads to from the vereniging's own.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn rgs_move(vereniging: VerenigingId) -> laravel::Result<Option<RgsMove>> {
+        let confirmed = db::query!("SELECT to_version FROM rgs_moves WHERE vereniging_id = {vereniging} LIMIT 1")
+            .scalar::<String>()
+            .await?;
+        let version = match &confirmed {
+            Some(version) => Some(version.clone()),
+            None => {
+                db::query!(
+                    "SELECT m.to_version FROM rgs_mappings m JOIN accounts a ON a.rgs_version = m.from_version
+                      WHERE a.vereniging_id = {vereniging} ORDER BY m.to_version LIMIT 1"
+                )
+                .scalar::<String>()
+                .await?
+            }
+        };
+        let Some(version) = version else {
+            return Ok(None);
+        };
+        let choices: Vec<_> = choices(vereniging, &version)
+            .await?
+            .into_iter()
+            .filter(RgsChoice::needs_choice)
+            .collect();
+
+        Ok(Some(RgsMove {
+            confirmed: confirmed.is_some() && choices.iter().all(|choice| choice.chosen.is_some()),
+            version,
+            choices,
+        }))
+    }
+
+    /// Lists the bookable codes of RGS release `version` in the rubriek (level 2) of `rgs_code`:
+    /// what the penningmeester chooses from when the mapping gives an account no code.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn rubriek_codes(version: &str, rgs_code: &str) -> laravel::Result<Vec<String>> {
+        db::query!(
+            "SELECT code FROM rgs_codes
+              WHERE version = {version} AND bookable AND left(code, 4) = left({rgs_code}, 4) ORDER BY code"
+        )
+        .select_as::<String>()
+        .await
+    }
+
+    /// Confirms the move of every account of the actor's vereniging to RGS release `version`,
+    /// through the mapping of the release, from the next boekjaar on. `chosen` holds the
+    /// penningmeester's code per account, which the mapping yields to. Returns the accounts the
+    /// mapping moves to no single bookable code and `chosen` leaves open, and then confirms
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a `404` when no mapping leads from
+    /// the vereniging's release to `version`, a `422` for a chosen code the release cannot book on
+    /// that account's side of the balans, and the database's refusal of the move, tried in full
+    /// and rolled back.
+    // NOTE: RGS 3.9 workbook, sheet RGS3.9def-versus-RGS3.8: a release maps each earlier code to
+    // what it became, and a split code to several; a code is never guessed among them.
+    pub async fn confirm_rgs_move(
+        actor: &User,
+        version: &str,
+        chosen: &HashMap<AccountId, String>,
+    ) -> laravel::Result<Vec<RgsChoice>> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mapped = db::query!(
+            "SELECT EXISTS (SELECT FROM rgs_mappings m JOIN accounts a ON a.rgs_version = m.from_version
+                             WHERE a.vereniging_id = {vereniging} AND m.to_version = {version})"
+        )
+        .scalar::<bool>()
+        .await?;
+        laravel::abort_unless(mapped == Some(true), 404)?;
+        let mut choices = choices(vereniging, version).await?;
+        for choice in &mut choices {
+            let Some(code) = chosen.get(&choice.id) else {
+                continue;
+            };
+            let (id, current) = (choice.id, &choice.rgs_code);
+            let bookable = db::query!(
+                "SELECT EXISTS (SELECT FROM rgs_codes WHERE version = {version} AND code = {code} AND bookable
+                                   AND left(code, 1) = left({current}, 1))"
+            )
+            .scalar::<bool>()
+            .await?;
+            if bookable != Some(true) {
+                invalid!(format!("codes.{id}") => "rgsCode");
+            }
+            choice.chosen = Some(code.clone());
+        }
+        if choices.iter().any(|choice| choice.target().is_none()) {
+            return Ok(choices.into_iter().filter(|choice| choice.target().is_none()).collect());
+        }
+
+        db::query!("DELETE FROM rgs_moves WHERE vereniging_id = {vereniging}")
+            .delete()
+            .await?;
+        plan(vereniging, version, &choices).await?;
+        let tried = db::transaction(async |_| {
+            move_accounts(actor, vereniging).await?;
+            Err::<(), laravel::Error>(Tried.into())
+        })
+        .await;
+        if let Err(error) = tried
+            && !error.is::<Tried>()
+        {
+            return Err(error);
+        }
+
+        AuditRecord::write(Some(actor.id), AuditAction::RgsMoveConfirmed, vereniging.into(), None).await?;
+
+        Ok(Vec::new())
+    }
+
+    /// Moves the actor's vereniging to the RGS release the penningmeester confirmed, as its next
+    /// boekjaar opens; each boekjaar still open keeps the codes of its own release. An account
+    /// added since the confirmation follows the mapping when it gives one bookable code; otherwise
+    /// the move waits for the next boekjaar after a new choice. A move the database refuses now is
+    /// dropped, so the Rekeningschema asks for it again.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: docs/ARCHITECTURE.md 4.8 (owner, 2026-12-18 on #515): a new RGS release applies from the
+    // next boekjaar, and open boekjaren keep the codes they started with.
+    pub(crate) async fn move_to_confirmed_rgs(actor: &User) -> laravel::Result<()> {
+        let vereniging = actor.vereniging_id;
+        let Some(RgsMove {
+            version,
+            confirmed: true,
+            ..
+        }) = Self::rgs_move(vereniging).await?
+        else {
+            return Ok(());
+        };
+        let choices = choices(vereniging, &version).await?;
+        if choices.iter().any(|choice| choice.target().is_none()) {
+            return Ok(());
+        }
+        plan(vereniging, &version, &choices).await?;
+        if db::transaction(async |_| move_accounts(actor, vereniging).await)
+            .await
+            .is_err()
+        {
+            // NOTE: no specification governs this: our own design. The boekjaar still opens, on
+            // the release it had, and the choice goes back to the penningmeester; the log names
+            // the vereniging only, as the error may name an account.
+            tracing::warn!(vereniging = %vereniging, "the confirmed RGS move was refused");
+            db::query!("DELETE FROM rgs_moves WHERE vereniging_id = {vereniging}")
+                .delete()
+                .await?;
+        }
+
+        Ok(())
+    }
+}
+
+/// Lists the accounts of `vereniging` that its status shows on `on` or that hold a balance in an
+/// open boekjaar, by number, with their kind; the disabled ones only when `disabled` asks for them.
+// NOTE: RGS 3.9: BLimKas and BLimBan are the kas and bank accounts.
+async fn listed(vereniging: VerenigingId, on: Date, disabled: bool) -> laravel::Result<Vec<Bookable>> {
+    let rows = db::query!(
+        "SELECT a.id, a.enabled, a.number, a.name, a.name_en, a.kostenplaats_id, a.rgs_code, r.debit_credit,
+                rubriek.debit_credit AS rubriek_debit_credit,
+                a.rgs_code LIKE 'BLimKas%' OR a.rgs_code LIKE 'BLimBan%' AS money
+           FROM accounts a
+           JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
+           JOIN rgs_codes rubriek ON rubriek.version = a.rgs_version AND rubriek.code = left(a.rgs_code, 4)
+          WHERE a.vereniging_id = {vereniging} AND (a.enabled OR {disabled}) AND account_shown(a, {on})
+          ORDER BY a.number"
+    )
+    .select_as::<BookableRow>()
+    .await?;
+
+    let mut listed = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (name, name_en) = decrypt_names(vereniging, row.id, &row.name, &row.name_en).await?;
+        listed.push(Bookable {
+            kind: AccountKind::of(
+                &row.rgs_code,
+                row.debit_credit.as_deref(),
+                row.rubriek_debit_credit.as_deref(),
+            ),
+            rgs_code: row.rgs_code,
+            id: row.id,
+            enabled: row.enabled,
+            number: row.number,
+            name,
+            name_en,
+            money: row.money,
+            kostenplaats_id: row.kostenplaats_id,
+        });
+    }
+
+    Ok(listed)
+}
+
+/// Lists every account of `vereniging` not on RGS release `version`, by number, with the bookable
+/// codes the mapping gives it and the code the penningmeester confirmed.
+async fn choices(vereniging: VerenigingId, version: &str) -> laravel::Result<Vec<RgsChoice>> {
+    db::query!(
+        "SELECT a.id, a.number, a.rgs_code,
+                coalesce(jsonb_agg(m.to_code ORDER BY m.to_code) FILTER (WHERE r.bookable), '[]') AS targets,
+                c.to_code AS chosen
+           FROM accounts a
+           LEFT JOIN rgs_mappings m ON m.from_version = a.rgs_version AND m.from_code = a.rgs_code
+                                   AND m.to_version = {version}
+           LEFT JOIN rgs_codes r ON r.version = m.to_version AND r.code = m.to_code
+           LEFT JOIN rgs_moves c ON c.vereniging_id = a.vereniging_id AND c.account_id = a.id
+                                AND c.to_version = {version}
+          WHERE a.vereniging_id = {vereniging} AND a.rgs_version <> {version}
+          GROUP BY a.id, c.to_code
+          ORDER BY a.number"
+    )
+    .select_as::<RgsChoice>()
+    .await
+}
+
+/// Stores the code each account moves to: the chosen one, or else the single one the mapping gives.
+async fn plan(vereniging: VerenigingId, version: &str, choices: &[RgsChoice]) -> laravel::Result<()> {
+    for choice in choices {
+        let (id, code) = (choice.id, choice.target().or_abort(500)?);
+        db::query!(
+            "INSERT INTO rgs_moves (vereniging_id, account_id, to_version, to_code)
+             VALUES ({vereniging}, {id}, {version}, {code})
+             ON CONFLICT (vereniging_id, account_id) DO UPDATE SET to_version = EXCLUDED.to_version, to_code = EXCLUDED.to_code"
+        )
+        .insert()
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// Moves each account to the code `rgs_moves` holds for it, after each open boekjaar on the
+/// account's release took the account's code as its own.
+async fn move_accounts(actor: &User, vereniging: VerenigingId) -> laravel::Result<()> {
+    db::query!(
+        "INSERT INTO boekjaar_accounts (vereniging_id, boekjaar_id, account_id, rgs_version, rgs_code)
+         SELECT a.vereniging_id, b.id, a.id, a.rgs_version, a.rgs_code
+           FROM accounts a
+           JOIN boekjaren b ON b.vereniging_id = a.vereniging_id AND b.state = 'open' AND b.rgs_version = a.rgs_version
+          WHERE a.vereniging_id = {vereniging}
+         ON CONFLICT DO NOTHING"
+    )
+    .insert()
+    .await?;
+    let moved = db::query!(
+        "UPDATE accounts a SET rgs_version = m.to_version, rgs_code = m.to_code
+           FROM rgs_moves m
+          WHERE m.vereniging_id = {vereniging} AND a.vereniging_id = m.vereniging_id AND a.id = m.account_id
+         RETURNING a.id"
+    )
+    .select_as::<AccountId>()
+    .await?;
+    db::query!("DELETE FROM rgs_moves WHERE vereniging_id = {vereniging}")
+        .delete()
+        .await?;
+    for id in moved {
+        AuditRecord::write(Some(actor.id), AuditAction::AccountChanged, id.into(), None).await?;
+    }
+
+    Ok(())
 }
 
 impl Vereniging {
@@ -326,10 +632,10 @@ impl Vereniging {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` may not book, and a `422` for a length outside 4 to 6 or
-    /// shorter than the current one.
+    /// Returns a `403` when `actor` is not the penningmeester, and a validation error on `length`
+    /// for a length outside 4 to 6 or shorter than the current one.
     pub async fn lengthen_account_numbers(actor: &User, length: i16) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::book, ()).await?;
+        actor.authorize(LedgerPolicy::configure, ()).await?;
         let id = actor.vereniging_id;
         let changed = db::query!(
             "UPDATE verenigingen SET account_number_length = {length}
@@ -337,7 +643,9 @@ impl Vereniging {
         )
         .update()
         .await?;
-        laravel::abort_unless(changed == 1, 422)?;
+        if changed != 1 {
+            invalid!(length => "accountNumberLength");
+        }
         // A deferred foreign key checks every number against the new length at commit.
         db::query!(
             "UPDATE accounts SET number = rpad(number, {length}, '0'), number_length = {length}

@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 import { useForm } from '@inertiajs/react';
-import { PlusIcon } from 'lucide-react';
+import { FolderIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
+import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,7 +22,7 @@ interface BankAccount {
     name: string;
     iban: string;
     ledger: string;
-    kostenplaats: string | null;
+    kostenplaats: Numbered | null;
     statement: string | null;
 }
 
@@ -35,7 +36,8 @@ interface Props {
 const SETTINGS = '/settings/bankrekeningen';
 
 // The settings section Bankrekeningen: each bank account of the vereniging with the ledger account
-// its lines book to (docs/ARCHITECTURE.md 5). Only the penningmeester adds one.
+// its lines book to and the kostenplaats that owns it (docs/ARCHITECTURE.md 4.5 and 5). Only the
+// penningmeester adds one or changes its kostenplaats.
 export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatsen, canEdit }: Props) {
     const t = useMessages();
     const b = t.bankrekeningen;
@@ -57,24 +59,52 @@ export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatse
                                 <TableHead scope="col" className="hidden sm:table-cell">
                                     {b.lastStatement}
                                 </TableHead>
+                                {canEdit && (
+                                    <TableHead scope="col" className={rowActionsCell}>
+                                        <span className="sr-only">{t.common.actions}</span>
+                                    </TableHead>
+                                )}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {accounts.map((account) => (
                                 <TableRow key={account.id}>
-                                    <TableCell>
+                                    <TableCell className="whitespace-normal">
                                         <div className="font-medium">{account.name}</div>
                                         <div className="text-muted-foreground tabular-nums">{account.iban}</div>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="whitespace-normal">
                                         <div className="tabular-nums">{account.ledger}</div>
                                         {account.kostenplaats && (
-                                            <div className="text-muted-foreground">{account.kostenplaats}</div>
+                                            <div className="text-muted-foreground">
+                                                <span className="tabular-nums">{account.kostenplaats.number}</span>{' '}
+                                                {account.kostenplaats.name}
+                                            </div>
                                         )}
                                     </TableCell>
                                     <TableCell className="hidden tabular-nums sm:table-cell">
                                         {account.statement ? format.date(account.statement) : ''}
                                     </TableCell>
+                                    {canEdit && (
+                                        <TableCell className={rowActionsCell}>
+                                            <RowActions
+                                                name={account.name}
+                                                actions={[
+                                                    {
+                                                        label: b.changeKostenplaats,
+                                                        icon: FolderIcon,
+                                                        dialog: (dialog) => (
+                                                            <KostenplaatsDialog
+                                                                {...dialog}
+                                                                account={account}
+                                                                kostenplaatsen={kostenplaatsen}
+                                                            />
+                                                        ),
+                                                    },
+                                                ]}
+                                            />
+                                        </TableCell>
+                                    )}
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -158,6 +188,49 @@ function Register({ ledgerAccounts, kostenplaatsen }: { ledgerAccounts: Numbered
                 </FieldLabel>
             </Field>
             {error('own') && <FieldError>{error('own')}</FieldError>}
+        </FormDialog>
+    );
+}
+
+/** Moves a bank account to another kostenplaats, or to none. */
+function KostenplaatsDialog({
+    account,
+    kostenplaatsen,
+    ...dialog
+}: RowDialog & { account: BankAccount; kostenplaatsen: Numbered[] }) {
+    const t = useMessages();
+    const b = t.bankrekeningen;
+    const current = account.kostenplaats;
+    const items =
+        current && !kostenplaatsen.some((item) => item.value === current.value)
+            ? [...kostenplaatsen, current]
+            : kostenplaatsen;
+    const form = useForm({ kostenplaats: current?.value ?? '' });
+    const error = form.errors.kostenplaats && validationMessage(t, form.errors.kostenplaats);
+
+    return (
+        <FormDialog
+            {...dialog}
+            title={b.kostenplaatsOf(account.name)}
+            submit={t.common.save}
+            onSubmit={() => {
+                form.transform((data) => ({ kostenplaats: data.kostenplaats || null }));
+                form.put(`${SETTINGS}/${account.id}`, {
+                    preserveScroll: true,
+                    onSuccess: () => dialog.onOpenChange(false),
+                });
+            }}
+        >
+            <NumberedSelect
+                id={`bank-kostenplaats-${account.id}`}
+                name="kostenplaats"
+                label={b.kostenplaats}
+                items={items}
+                defaultValue={current?.value}
+                optional
+                onValue={(value) => form.setData('kostenplaats', value)}
+            />
+            {error && <FieldError>{error}</FieldError>}
         </FormDialog>
     );
 }

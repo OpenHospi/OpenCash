@@ -7,7 +7,9 @@ use app::config::database::REKEY_CONNECTION;
 use app::encryption::rotation::{ENCRYPTED, ReplaceDataKey};
 use app::encryption::{self, KeyError};
 use app::http::handlers::language::Locale;
-use app::models::{AuditAction, AuditRecord, Begroting, Boekjaar, Document, JournalEntry, User, VerenigingId};
+use app::models::{
+    AuditAction, AuditRecord, Begroting, Boekjaar, Declaratie, Document, JournalEntry, User, VerenigingId,
+};
 use laravel::db::{self, col};
 use laravel::http::client::Attachment;
 use laravel::queue;
@@ -411,6 +413,7 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("bank_accounts", "iban_index"),
         ("bank_lines", "counterparty_index"),
         ("bank_lines", "line_key"),
+        ("declaraties", "iban_index"),
         ("known_devices", "hash"),
         ("passkeys", "credential"),
         ("recovery_codes", "hash"),
@@ -591,6 +594,18 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
             "bank_lines.line_key:SELECT",
             "bank_lines.line_key:UPDATE",
             "bank_lines.vereniging_id:SELECT",
+            "declaraties.description:SELECT",
+            "declaraties.description:UPDATE",
+            "declaraties.holder:SELECT",
+            "declaraties.holder:UPDATE",
+            "declaraties.iban:SELECT",
+            "declaraties.iban:UPDATE",
+            "declaraties.iban_index:SELECT",
+            "declaraties.iban_index:UPDATE",
+            "declaraties.id:SELECT",
+            "declaraties.reason:SELECT",
+            "declaraties.reason:UPDATE",
+            "declaraties.vereniging_id:SELECT",
             "documents.counterparty:SELECT",
             "documents.counterparty:UPDATE",
             "documents.id:SELECT",
@@ -653,4 +668,102 @@ async fn a_replacement_fails_closed_on_a_value_no_key_opens(app: Application) ->
     );
 
     Ok(())
+}
+
+// NOTE: a declaratie's IBAN index finds the bank line that repays it, so a new key rebuilds it
+// under the same field as the bank line's counterparty index.
+#[laravel::test]
+async fn replacing_the_data_key_rebuilds_the_declaratie_iban_index(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "replacing_the_data_key_rebuilds_the_decl", 4, &[], async |app| {
+        let _disk = storage::fake("local")?;
+        let (a, pen) = vereniging(app, "A", "pen@example.test").await?;
+        let iban = super::bank_import::iban(7);
+        app.post("/declaraties")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .form([
+                ("date", "2026-10-05"),
+                ("cents", "3495"),
+                ("description", "Boodschappen borrel"),
+                ("iban", iban.as_str()),
+                ("holder", "Pen"),
+            ])
+            .attach("receipt", Attachment::from_data(photo(), "bon.png"))
+            .await
+            .assert_redirect();
+        let before = a.scope(async || Declaratie::query().first_or_fail().await).await?;
+        // A member's rejected declaratie carries a reason, which the rekey user rewrites too.
+        let lid = a
+            .scope(async || User::register(a, "Lid", "lid@example.test").await)
+            .await?;
+        app.post("/declaraties")
+            .acting_as(&lid)
+            .with_session(session(a))
+            .form([
+                ("date", "2026-10-05"),
+                ("cents", "1250"),
+                ("description", "Taart"),
+                ("iban", iban.as_str()),
+                ("holder", "Lid"),
+            ])
+            .attach("receipt", Attachment::from_data(photo(), "bon.png"))
+            .await
+            .assert_redirect();
+        let rejected = a
+            .scope(async || {
+                Declaratie::query()
+                    .order_by(Declaratie::id.desc())
+                    .first_or_fail()
+                    .await
+            })
+            .await?;
+        app.post(format!("/declaraties/{}/afwijzing", rejected.id))
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(json!({ "reason": "Geen bon" }))
+            .await
+            .assert_redirect();
+        let rejected = a
+            .scope(async || {
+                Declaratie::query()
+                    .filter(Declaratie::id.eq(rejected.id))
+                    .first_or_fail()
+                    .await
+            })
+            .await?;
+
+        let _queue = queue::fake();
+        replace(app, a, false).await;
+        app.travel(16.minutes());
+        replace(app, a, true).await;
+
+        let after = app
+            .scope(async || a.scope(async || Declaratie::query().first_or_fail().await).await)
+            .await?;
+        assert_ne!(after.iban_index, before.iban_index, "the IBAN index is rebuilt");
+        let expected = app
+            .scope(async || encryption::blind_index(a, "bank_lines.counterparty", iban.as_bytes()).await)
+            .await?;
+        assert_eq!(after.iban_index, Some(expected), "under the bank line's field");
+        assert_ne!(after.iban, before.iban, "the IBAN is re-encrypted");
+        let payee = app.scope(async || after.payee().await).await?.expect("a payee");
+        assert_eq!(payee.iban, iban);
+        let reasoned = app
+            .scope(async || {
+                a.scope(async || {
+                    Declaratie::query()
+                        .filter(Declaratie::id.eq(rejected.id))
+                        .first_or_fail()
+                        .await
+                })
+                .await
+            })
+            .await?;
+        assert_ne!(reasoned.reason, rejected.reason, "the reason is re-encrypted");
+        let reason = app.scope(async || reasoned.decrypt_reason().await).await?;
+        assert_eq!(reason.as_deref(), Some("Geen bon"));
+
+        Ok(())
+    })
+    .await
 }

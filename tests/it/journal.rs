@@ -520,7 +520,8 @@ async fn a_result_line_always_carries_a_kostenplaats(app: Application) -> larave
             db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'C', 'c')")
                 .insert()
                 .await?;
-            encryption::create_data_key(c).await?;
+            encryption::create_key(c).await?;
+            encryption::store_data_key(c).await?;
             let pen = User::register(c, "Pen", "pen@example.test").await?;
             create!(Role {
                 user_id: pen.id,

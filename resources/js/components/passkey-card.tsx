@@ -27,6 +27,7 @@ export function PasskeyCard({
     cancelled,
     action,
     ceremony,
+    onError,
     automatic = false,
 }: {
     title: string;
@@ -35,6 +36,8 @@ export function PasskeyCard({
     cancelled: string;
     action: string;
     ceremony: (signal: AbortSignal) => Promise<RequestPayload>;
+    /** Runs with the server's refusal of an answer, and the answer. */
+    onError?: (errors: Record<string, string>, answer: RequestPayload) => void;
     automatic?: boolean;
 }) {
     const t = useMessages();
@@ -57,7 +60,10 @@ export function PasskeyCard({
         setFailed(false);
         try {
             const answer = await ceremony(signal);
-            router.post(action, answer, { onFinish: () => setBusy(false) });
+            router.post(action, answer, {
+                onError: (errors) => onError?.(errors, answer),
+                onFinish: () => setBusy(false),
+            });
         } catch {
             if (!signal.aborted) {
                 setFailed(true);

@@ -3,8 +3,8 @@
 
 use app::encryption::rotation::ReplaceDataKey;
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Boekjaar, BtwPlicht, BtwStatus,
-    Grant, JournalEntry, JournalLine, Role, User, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Boekjaar, BoekjaarState, BtwPlicht,
+    BtwStatus, Grant, JournalEntry, JournalLine, Kostenplaats, KostenplaatsId, Role, User, VerenigingId,
 };
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -892,6 +892,27 @@ async fn a_boekjaar_does_not_close_while_a_line_waits(app: Application) -> larav
     a.scope(async || Boekjaar::close(&pen, first).await).await
 }
 
+// NOTE: docs/ARCHITECTURE.md 6: the section Boekjaren names why a boekjaar does not close.
+#[laravel::test]
+async fn closing_a_boekjaar_with_a_waiting_line_names_the_lines(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let first = a
+        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+
+    app.post(format!("/settings/boekjaren/{first}/afsluiting"))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .from("/settings/boekjaren")
+        .await
+        .assert_invalid_messages(&[("boekjaar", "boekjaarLinesWaiting")]);
+    let open = a.scope(async || Boekjaar::find_or_fail(first).await).await?;
+    assert_eq!(open.state, BoekjaarState::Open);
+
+    Ok(())
+}
+
 // NOTE: docs/ARCHITECTURE.md 4.5: only the penningmeester imports and processes; every role reads
 // Te verwerken, and a member without a role reaches none of it.
 #[laravel::test]
@@ -1077,4 +1098,134 @@ fn grouped(iban: &str) -> String {
         .map(|chunk| chunk.iter().collect::<String>())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+async fn bank_owner(vereniging: VerenigingId) -> laravel::Result<Option<KostenplaatsId>> {
+    let bank = number(vereniging, "1100").await?;
+    vereniging
+        .scope(async || Ok(Account::find_or_fail(bank).await?.kostenplaats_id))
+        .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-15): a kostenplaats may have its own bank
+// account; the penningmeester changes the link from Bankrekeningen as from Kostenplaatsen.
+#[laravel::test]
+async fn the_penningmeester_moves_a_bank_account_to_another_kostenplaats(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    register(&app, a, &pen, 1).await.assert_redirect();
+    let (bank, almanak, reis, kas) = a
+        .scope(async || {
+            let almanak = Kostenplaats::add(&pen, 310, "Almanakcommissie").await?;
+            let kas = Account::query()
+                .filter(Account::number.eq("1000"))
+                .first_or_fail()
+                .await?
+                .id;
+            almanak.own_accounts(&pen, &[kas]).await?;
+            Ok((
+                BankAccount::query().first_or_fail().await?.id,
+                almanak.id,
+                Kostenplaats::add(&pen, 320, "Reiscommissie").await?.id,
+                kas,
+            ))
+        })
+        .await?;
+    let put = |kostenplaats: Option<KostenplaatsId>| {
+        app.put(format!("/settings/bankrekeningen/{bank}"))
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(json!({ "kostenplaats": kostenplaats }))
+    };
+    let changed = || async {
+        let account = number(a, "1100").await?;
+        a.scope(async || {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::AccountChanged))
+                .filter(AuditRecord::subject_id.eq(i64::from(account)))
+                .count()
+                .await
+        })
+        .await
+    };
+
+    put(Some(almanak)).await.assert_redirect();
+    assert_eq!(bank_owner(a).await?, Some(almanak));
+    app.get("/settings/bankrekeningen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("accounts.0.kostenplaats.value", almanak.to_string())
+        .equals("accounts.0.kostenplaats.number", "310")
+        .equals("accounts.0.kostenplaats.name", "Almanakcommissie");
+    put(Some(reis)).await.assert_redirect();
+    assert_eq!(bank_owner(a).await?, Some(reis), "moved, not refused");
+    put(Some(reis)).await.assert_redirect();
+    assert_eq!(changed().await?, 3, "a move is two changes; the same kostenplaats none");
+    put(None).await.assert_redirect();
+    assert_eq!(bank_owner(a).await?, None);
+    let kas_owner = a
+        .scope(async || Ok(Account::find_or_fail(kas).await?.kostenplaats_id))
+        .await?;
+    assert_eq!(kas_owner, Some(almanak), "the kostenplaats keeps its other accounts");
+    app.get("/settings/bankrekeningen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("accounts.0.kostenplaats", Value::Null);
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5 and 4.8: only the penningmeester links a kostenplaats to its own
+// accounts, and only within the own vereniging.
+#[laravel::test]
+async fn only_the_penningmeester_changes_a_bank_accounts_kostenplaats(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    register(&app, a, &pen, 1).await.assert_redirect();
+    register(&app, b, &pen_b, 2).await.assert_redirect();
+    let (bank, almanak, bestuurslid, booker, nobody) = a
+        .scope(async || {
+            let bestuurslid = member("bestuurslid").await?;
+            give_role(&pen, bestuurslid.id, Grant::Bestuur).await?;
+            let booker = member("booker").await?;
+            give_role(&pen, booker.id, Grant::Bestuur).await?;
+            Role::set_may_book(&pen, booker.id, true).await?;
+            Ok((
+                BankAccount::query().first_or_fail().await?.id,
+                Kostenplaats::add(&pen, 310, "Almanakcommissie").await?.id,
+                bestuurslid,
+                booker,
+                member("nobody").await?,
+            ))
+        })
+        .await?;
+    let (bank_b, feest_b) = b
+        .scope(async || {
+            Ok((
+                BankAccount::query().first_or_fail().await?.id,
+                Kostenplaats::add(&pen_b, 210, "Feest").await?.id,
+            ))
+        })
+        .await?;
+    let put = |user: &User, bank, kostenplaats: KostenplaatsId| {
+        app.put(format!("/settings/bankrekeningen/{bank}"))
+            .acting_as(user)
+            .with_session(session(a))
+            .json(json!({ "kostenplaats": kostenplaats }))
+    };
+
+    for user in [&bestuurslid, &booker, &nobody] {
+        put(user, bank, almanak).await.assert_forbidden();
+    }
+    assert_eq!(bank_owner(a).await?, None);
+    put(&pen, bank, feest_b).await.assert_invalid(&["kostenplaats"]);
+    put(&pen, bank_b, almanak).await.assert_not_found();
+    assert_eq!((bank_owner(a).await?, bank_owner(b).await?), (None, None));
+
+    Ok(())
 }

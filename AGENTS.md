@@ -118,7 +118,9 @@ Another bookkeeping package is prior art, never the oracle.
 
 ## Commands
 
-- Run tests: `cargo test` (filter by name: `cargo test posts`).
+- Run tests: `scripts/dev/with-scratch-services.sh <scratch dir> -- cargo test`
+  (filter by name: `-- cargo test posts`); `cargo test` refuses any OpenBao
+  but the throwaway one, because the tests leave a Transit key per vereniging.
 - Run app commands: `laravel <command>` (`laravel route:list`,
   `laravel list`, `laravel migrate`), or `cargo run -- <command>` when the
   `laravel` CLI is not installed.
@@ -131,12 +133,12 @@ Another bookkeeping package is prior art, never the oracle.
 - The local gate before a pull request: `cargo fmt --check`,
   `cargo clippy --all-targets -- -D warnings`, `cargo test`,
   `npm run types:check`, `npm run check`, `npm run build`.
-- In a worktree, without the main checkout's environment file, run the
-  tests and the browser journeys against fresh services of their own:
-  `scripts/dev/with-scratch-services.sh <scratch dir> -- cargo test` (or
-  `-- npm run test:e2e`, or `-- laravel make:migration <name>`). It starts a TLS PostgreSQL and a dev OpenBao on
-  free ports, exports `DATABASE_URL`, `OPENBAO_ADDR` and `OPENBAO_TOKEN`,
-  and stops both by PID when the command ends.
+- Run the tests and the browser journeys against fresh services of their
+  own: `scripts/dev/with-scratch-services.sh <scratch dir> -- cargo test`
+  (or `-- npm run test:e2e`, or `-- laravel make:migration <name>`). It
+  starts a TLS PostgreSQL and a dev OpenBao on free ports, exports
+  `DATABASE_URL`, `OPENBAO_ADDR`, `OPENBAO_TOKEN` and
+  `OPENBAO_THROWAWAY_ADDR`, and stops both by PID when the command ends.
 
 ## Framework conventions
 

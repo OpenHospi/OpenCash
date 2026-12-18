@@ -18,6 +18,7 @@ export interface AdminVereniging {
     users: number;
     journal_entries: number;
     documents: number;
+    leaving: boolean;
 }
 
 interface Props {

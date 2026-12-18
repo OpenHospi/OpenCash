@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use std::collections::HashSet;
+
 use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::errors::Status;
@@ -91,10 +93,26 @@ impl Document {
     // contents, and the kept file is written again by OpenCash, so nothing of the upload runs.
     pub async fn upload(actor: &User, file: &UploadedFile, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::book, ()).await?;
-        let vereniging = actor.vereniging_id;
         if let Some(entry) = entry {
             may_attach(actor, entry).await?;
         }
+
+        Self::keep(actor, file, entry).await
+    }
+
+    /// Keeps an upload of `actor`, linked to `entry` when given, as [`Document::upload`] does
+    /// once it checked who may upload; a declaratie keeps its receipt this way for every member.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DocumentError::Kind`] or [`DocumentError::Unreadable`] for a file OpenCash does
+    /// not keep, a [`KeyError`], and the error of the file storage.
+    pub(crate) async fn keep(
+        actor: &User,
+        file: &UploadedFile,
+        entry: Option<JournalEntryId>,
+    ) -> laravel::Result<Self> {
+        let vereniging = actor.vereniging_id;
         let pdf = match file.content_type() {
             Some("application/pdf") => true,
             Some("image/jpeg" | "image/png" | "image/webp") => false,
@@ -175,10 +193,34 @@ impl Document {
     ///
     /// Returns the database's error.
     pub async fn unlinked(vereniging: VerenigingId) -> laravel::Result<u64> {
-        Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.is_null())
-            .count()
-            .await
+        let count = db::query!(
+            "SELECT count(*) FROM documents d
+              WHERE d.vereniging_id = {vereniging} AND d.journal_entry_id IS NULL
+                AND NOT EXISTS (SELECT FROM declaraties x WHERE x.vereniging_id = d.vereniging_id AND x.document_id = d.id)"
+        )
+        .scalar::<i64>()
+        .await?
+        .or_abort(500)?;
+
+        Ok(u64::try_from(count)?)
+    }
+
+    /// Lists the receipts of declaraties that have no entry: they wait for the penningmeester, or
+    /// were rejected, and stay out of Documenten.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn receipts_waiting(vereniging: VerenigingId) -> laravel::Result<HashSet<DocumentId>> {
+        Ok(db::query!(
+            "SELECT document_id FROM declaraties
+              WHERE vereniging_id = {vereniging} AND document_id IS NOT NULL AND journal_entry_id IS NULL"
+        )
+        .select_as::<Receipt>()
+        .await?
+        .into_iter()
+        .map(|receipt| receipt.document_id)
+        .collect())
     }
 
     /// Links a document without an entry to a posted entry of the same vereniging; it stays linked.
@@ -197,6 +239,17 @@ impl Document {
             .first_or_fail()
             .await?;
         if document.journal_entry_id.is_some() {
+            return Err(DocumentError::Linked.into());
+        }
+        // A declaratie's receipt goes only to the entry its approval posts.
+        let held = db::query!(
+            "SELECT EXISTS (SELECT FROM declaraties WHERE vereniging_id = {vereniging} AND document_id = {id}
+                              AND journal_entry_id IS DISTINCT FROM {entry})"
+        )
+        .scalar::<bool>()
+        .await?
+        .or_abort(500)?;
+        if held {
             return Err(DocumentError::Linked.into());
         }
         may_attach(actor, entry).await?;
@@ -328,6 +381,15 @@ impl Document {
         Ok(moved)
     }
 
+    /// Deletes the stored file and preview pages; deleting them again succeeds.
+    ///
+    /// # Errors
+    ///
+    /// Returns the storage's error.
+    pub(crate) async fn delete_files(&self) -> laravel::Result<()> {
+        storage::delete_directory(&format!("documents/{}/{}", self.vereniging_id, self.id)).await
+    }
+
     async fn put(&self, file: &str, plaintext: &[u8]) -> laravel::Result<()> {
         let sealed = encryption::encrypt(self.vereniging_id, &record(self.id, file), plaintext).await?;
 
@@ -344,6 +406,11 @@ impl Document {
     fn path(&self, file: &str) -> String {
         format!("documents/{}/{}/{file}", self.vereniging_id, self.id)
     }
+}
+
+#[derive(db::FromRow)]
+struct Receipt {
+    document_id: DocumentId,
 }
 
 /// Checks that `entry` is a posted entry of `actor`'s vereniging, and that `actor` is the

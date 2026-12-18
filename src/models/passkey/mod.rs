@@ -34,10 +34,14 @@ use crate::models::{AuditAction, AuditRecord, User, UserId, VerenigingId};
 /// Why a passkey ceremony failed.
 #[derive(Debug, thiserror::Error, Status)]
 pub enum PasskeyError {
-    /// The answer of the authenticator does not verify, or names no passkey of the vereniging.
+    /// The answer of the authenticator does not verify, or comes through another vereniging's link.
     #[error("the passkey was refused")]
     #[status(422)]
     Refused,
+    /// The answer names a passkey no user holds, such as one removed or reset.
+    #[error("the passkey is unknown")]
+    #[status(422)]
+    Unknown,
     /// The user already holds a passkey, so the invitation is used.
     #[error("the invitation was used")]
     #[status(410)]

@@ -14,9 +14,10 @@ use laravel::validation::Sometimes;
 use serde_json::{Value, json};
 
 use crate::http::handlers::home;
+use crate::http::handlers::language::Locale;
 use crate::models::{
-    Kostenplaats, KostenplaatsId, Kostenplaatsgroep, LedgerPolicy, RolePolicy, Subkostenplaats, SubkostenplaatsId,
-    User, Vereniging,
+    Account, Kostenplaats, KostenplaatsId, Kostenplaatsgroep, LedgerPolicy, RolePolicy, Subkostenplaats,
+    SubkostenplaatsId, User, Vereniging, today,
 };
 
 // NOTE: laravel-rust 0.4 validation.md, "Custom messages and labels": each message is a key of
@@ -48,10 +49,26 @@ pub struct KostenplaatsChange {
     commissie: Sometimes<bool>,
 }
 
-/// Lists the kostenplaatsen and, while the layer is on, their subkostenplaatsen.
-pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+/// Lists the kostenplaatsen with their own kas and bank accounts, the enabled ones they may take,
+/// and, while the layer is on, their subkostenplaatsen.
+pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
+    let english = matches!(Locale::of(&request), Locale::En);
+    let money: Vec<(Option<KostenplaatsId>, Value)> = Account::chart(vereniging, today()?)
+        .await?
+        .into_iter()
+        .filter(|account| account.money && (account.enabled || account.kostenplaats_id.is_some()))
+        .map(|account| {
+            let row = json!({
+                "id": account.id,
+                "number": account.number,
+                "name": if english { account.name_en } else { account.name },
+                "kostenplaatsId": account.kostenplaats_id,
+            });
+            (account.kostenplaats_id, row)
+        })
+        .collect();
     let places = Kostenplaats::query()
         .filter(Kostenplaats::vereniging_id.eq(vereniging))
         .order_by(Kostenplaats::number)
@@ -75,6 +92,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             "active": place.active,
             "commissie": place.is_commissie,
             "used": used.contains(&place.id),
+            "accounts": money
+                .iter()
+                .filter(|(linked, _)| *linked == Some(place.id))
+                .map(|(_, account)| account)
+                .collect::<Vec<_>>(),
         }));
     }
     let taken: Vec<i32> = places.iter().map(|place| place.number).collect();
@@ -139,6 +161,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             }),
             canBook => user.can(LedgerPolicy::book, ()).await?,
             canConfigure => user.can(LedgerPolicy::configure, ()).await?,
+            moneyAccounts => money.into_iter().map(|(_, account)| account).collect::<Vec<_>>(),
         },
     ))
 }

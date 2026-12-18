@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { expect, test, type Page } from '@playwright/test';
@@ -124,6 +125,64 @@ test('an invited penningmeester enrols a passkey, keeps the codes and signs in a
     await page.getByLabel('E-mailadres').fill('sam@example.test');
     await page.getByRole('button', { name: 'Verder' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+});
+
+test('a passkey the server no longer knows is signalled to the browser', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const { slug, link } = invite(testInfo);
+    const key = await authenticator(page, { transport: 'internal' });
+    await page.addInitScript(() => {
+        // Records each signal the page sends, then passes it on to the authenticator.
+        const signal = PublicKeyCredential.signalUnknownCredential.bind(PublicKeyCredential);
+        PublicKeyCredential.signalUnknownCredential = async (options) => {
+            sessionStorage.setItem('unknown', options.credentialId);
+            return signal(options);
+        };
+    });
+
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await downloading;
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+
+    // The authenticator now holds only a passkey of the same account that OpenCash never stored,
+    // as after a reset; the e-mail page's autofill answers with it after signing out.
+    const [enrolled] = await key.credentials();
+    const unknown = randomBytes(16).toString('base64url');
+    const privateKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+        .privateKey.export({ type: 'pkcs8', format: 'der' })
+        .toString('base64');
+    const stale = {
+        ...enrolled,
+        credentialId: Buffer.from(unknown, 'base64url').toString('base64'),
+        privateKey,
+        signCount: 0,
+    };
+    const refused = page
+        .getByRole('alert')
+        .filter({ hasText: 'OpenCash kent deze passkey niet. Kies een andere passkey.' });
+    await key.holdsOnly(stale);
+    await page.getByRole('button', { name: /Sam Proef/ }).click();
+    await page.getByRole('menuitem', { name: 'Overal uitloggen', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+    await expect(refused).toBeVisible();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('unknown'))).toBe(unknown);
+    await expect.poll(async () => (await key.credentials()).length).toBe(0);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '7-passkey-onbekend');
+
+    // The vereniging's link signals it too.
+    await page.evaluate(() => sessionStorage.removeItem('unknown'));
+    await key.holdsOnly(stale);
+    await page.goto(`/v/${slug}`);
+    await expect(refused).toBeVisible();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('unknown'))).toBe(unknown);
+    await expect.poll(async () => (await key.credentials()).length).toBe(0);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '7-passkey-onbekend-link');
 });
 
 test('a hardware security key enrols and signs in', async ({ page }, testInfo) => {

@@ -10,7 +10,9 @@ pub mod beginbalans;
 mod begroting;
 mod boekjaar;
 mod booking;
+mod btw_aangifte;
 mod concept;
+mod declaratie;
 mod document;
 mod fiscal_status;
 mod invitation;
@@ -21,13 +23,14 @@ mod kostenplaats;
 mod leaving;
 mod passkey;
 pub mod report;
+pub mod rgs;
 mod role;
 mod sign_in_domain;
 mod subkostenplaats;
 mod user;
 mod vereniging;
 
-pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, ShowWhen};
+pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
@@ -40,7 +43,13 @@ pub use boekjaar::{
     Length, ReopenedMail, ReopenedNotice, Reopening, ReopeningId, today,
 };
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
+pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
+pub use declaratie::{
+    Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
+    DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,
+    TE_BETALEN_DECLARATIES,
+};
 pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, Typed};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
@@ -50,7 +59,9 @@ pub use issuer::{Connection, Issuer, IssuerError, IssuerKind, IssuerPolicy};
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
-pub use leaving::{LIQUIDATION_DAYS, LeaveError, LeavePolicy, READ_ONLY_DAYS, TENANT_TABLES};
+pub use leaving::{
+    DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
+};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,

@@ -8,14 +8,16 @@ use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey, bank_accounts,
-    bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights, btw_statuses, budget_warning,
-    buffer_floor, concepts, corrections, current_session, document_details, document_files, document_pages, documents,
-    entry_documents, exports, fiscal_status, hardware_key, home, invitations, issuer_sign_in, journal_entries,
-    kostenplaatsen, kostenplaatsgroepen, language, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys,
-    penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in, sign_in_domains,
-    sign_in_settings, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
-    vereniging_sign_in,
+    account_number_length, account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey,
+    accounts, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, boekjaar_adoptions,
+    boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_statuses, budget_warning,
+    buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
+    declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files,
+    document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
+    issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language,
+    leave_confirmations, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals,
+    penningmeesters, recovery_codes, reports, rgs_moves, roles, sessions, sign_in, sign_in_domains, sign_in_settings,
+    site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -98,6 +100,17 @@ pub fn routes(route: &mut Router) {
         route.get("/documenten/{document}/bestand", document_files::show);
         route.get("/documenten/{document}/pagina/{page}", document_pages::show);
         route.post("/boekingen/{entry}/correctie", corrections::store);
+        route.get("/declaraties", declaraties::index);
+        // One receipt of at most 10 MB, with room for the form around it.
+        route
+            .post("/declaraties", declaraties::store)
+            .middleware(LimitUploads::megabytes(11));
+        route.get("/declaraties/beoordelen", declaratie_queue::index);
+        route.get("/declaraties/alle", declaratie_overview::index);
+        route.get("/declaraties/{declaratie}", declaraties::show);
+        route.get("/declaraties/{declaratie}/bon/{page}", declaratie_receipts::show);
+        route.post("/declaraties/{declaratie}/goedkeuring", declaratie_approvals::store);
+        route.post("/declaraties/{declaratie}/afwijzing", declaratie_rejections::store);
         route.get("/te-verwerken", te_verwerken::index);
         route.post("/te-verwerken", bank_statements::store);
         route.post("/te-verwerken/{line}/boeking", bank_line_bookings::store);
@@ -127,6 +140,7 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/users/{user}/penningmeester", penningmeesters::store);
         route.post("/settings/users/{user}/passkey-reset", passkey_resets::store);
         route.put("/settings/users/{user}/passkey-reset", passkey_resets::update);
+        route.delete("/settings/users/{user}/passkey-reset", passkey_resets::destroy);
         route.get("/rapporten/grootboek", reports::grootboek::index);
         route.get("/rapporten/grootboek/{account}", reports::grootboek::show);
         route.get("/rapporten/saldibalans", reports::saldibalans::show);
@@ -146,6 +160,10 @@ pub fn routes(route: &mut Router) {
         route.post("/kostenplaatsen", kostenplaatsen::store);
         route.patch("/kostenplaatsen/{kostenplaats}", kostenplaatsen::update);
         route.delete("/kostenplaatsen/{kostenplaats}", kostenplaatsen::destroy);
+        route.put(
+            "/kostenplaatsen/{kostenplaats}/rekeningen",
+            kostenplaats_accounts::update,
+        );
         route.put("/settings/subkostenplaatsen", subkostenplaatsen_layer::update);
         route.post("/subkostenplaatsen", subkostenplaatsen::store);
         route.patch("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::update);
@@ -156,8 +174,14 @@ pub fn routes(route: &mut Router) {
         route.post("/begrotingen", begrotingen::store);
         route.put("/begrotingen/{begroting}", begrotingen::update);
         route.put("/begrotingen/{begroting}/vaststelling", begrotingen::adopt);
+        route.get("/settings/rekeningschema", chart_of_accounts::index);
+        route.post("/settings/rekeningschema/overstap", rgs_moves::store);
+        route.put("/settings/rekeningschema/nummerlengte", account_number_length::update);
+        route.post("/accounts", accounts::store);
+        route.patch("/accounts/{account}", accounts::update);
         route.get("/settings/bankrekeningen", bank_accounts::index);
         route.post("/settings/bankrekeningen", bank_accounts::store);
+        route.put("/settings/bankrekeningen/{bank}", bank_accounts::update);
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);
         route.post("/settings/btw/status", btw_statuses::store);
@@ -167,9 +191,18 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/sign-in/domains", sign_in_domains::store);
         route.put("/settings/sign-in/domains/{domain}", sign_in_domains::update);
         route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
+        route.get("/settings/boekjaren", boekjaren::index);
+        route.post("/settings/boekjaren", boekjaren::store);
+        route.post("/settings/boekjaren/{boekjaar}/afsluiting", boekjaar_closings::store);
+        route.post("/settings/boekjaren/{boekjaar}/heropening", boekjaar_reopenings::store);
+        route.post("/settings/boekjaren/{boekjaar}/vaststelling", boekjaar_adoptions::store);
         route.get("/settings/export", exports::index);
         route.get("/exports/{boekjaar}", exports::show);
         route.put("/settings/vertrek", leaving::update);
+        route.delete("/settings/vertrek", leaving::destroy);
+        route.post("/settings/vertrek/bevestiging", leave_confirmations::store);
+        route.post("/settings/btw/aangiften", btw_aangiften::store);
+        route.delete("/settings/btw/aangiften/{aangifte}", btw_aangiften::destroy);
     });
 
     route.fallback(async || laravel::abort(404));

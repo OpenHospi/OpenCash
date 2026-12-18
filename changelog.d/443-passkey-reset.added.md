@@ -1,1 +1,0 @@
-- The penningmeester resets the passkeys of a member who lost them and has no recovery code: the passkeys and recovery codes stop working, every session ends and a new invitation keeps the role. A penningmeester's own reset is proposed by a bestuurslid and confirmed by a second; the person and the bestuur get an e-mail (OWASP ASVS 5.0 6.5.6, 6.3.7).

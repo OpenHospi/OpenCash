@@ -1,1 +1,0 @@
-- The bestuur role of the admin dashboard lifts the suspension of a vereniging, with a reason that the admin log keeps; the vereniging returns to the status it had before the suspension, active or pending.

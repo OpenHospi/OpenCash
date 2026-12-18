@@ -5,9 +5,10 @@
 //! passkeys are revoked, the sessions end and a new invitation enrols a new passkey.
 
 use laravel::auth::Authorizable;
-use laravel::db;
+use laravel::db::{self, Builder};
 use laravel::errors::Status;
 use laravel::model::{create, model, update};
+use laravel::prelude::*;
 use laravel::time::Timestamp;
 
 use super::notice::PasskeyChange;
@@ -25,6 +26,11 @@ pub enum ResetError {
     #[error("the user holds no passkey")]
     #[status(422)]
     NoPasskey,
+    /// The proposal is older than [`PasskeyReset::LIFETIME_DAYS`] and can no longer be confirmed or
+    /// withdrawn.
+    #[error("the proposal expired")]
+    #[status(422)]
+    Expired,
 }
 
 /// A reset of a user's passkeys: done at once by the penningmeester, or for a penningmeester
@@ -40,9 +46,15 @@ pub struct PasskeyReset {
     pub proposed_at: Timestamp,
     pub confirmed_by: Option<UserId>,
     pub confirmed_at: Option<Timestamp>,
+    pub withdrawn_at: Option<Timestamp>,
+    pub expired_at: Option<Timestamp>,
 }
 
 impl PasskeyReset {
+    /// The days a proposal waits for a second bestuurslid before it expires.
+    // NOTE: decision on #443 (2026-12-18).
+    pub const LIFETIME_DAYS: i64 = 7;
+
     /// Resets the passkeys of another user of the actor's vereniging, or, when that user is a
     /// penningmeester, proposes the reset for a second bestuurslid to confirm.
     ///
@@ -75,13 +87,16 @@ impl PasskeyReset {
             .await?;
             return reset.carry_out(actor, &target).await;
         }
-        let open = Self::query()
+        let open = Self::open(actor.vereniging_id)
             .filter(Self::user_id.eq(user))
-            .filter(Self::confirmed_at.is_null())
+            .lock_for_update()
             .first()
             .await?;
         if let Some(open) = open {
-            return Ok(open);
+            if !open.expired() {
+                return Ok(open);
+            }
+            open.expire().await?;
         }
         let reset = create!(PasskeyReset {
             user_id: user,
@@ -101,18 +116,20 @@ impl PasskeyReset {
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not in the bestuur, a `404` when nobody else proposed a
-    /// reset of the user, and [`ResetError::Own`] for the actor's own account.
+    /// reset of the user, [`ResetError::Own`] for the actor's own account and
+    /// [`ResetError::Expired`] for a proposal older than [`Self::LIFETIME_DAYS`].
     pub async fn confirm(actor: &User, user: UserId) -> laravel::Result<Self> {
         actor.authorize(RolePolicy::appoint, ()).await?;
         let target = Self::target(actor, user).await?;
-        let mut reset = Self::query()
-            .filter(Self::vereniging_id.eq(actor.vereniging_id))
+        let mut reset = Self::open(actor.vereniging_id)
             .filter(Self::user_id.eq(user))
-            .filter(Self::confirmed_at.is_null())
             .filter(Self::proposed_by.ne(actor.id))
             .lock_for_update()
             .first_or_fail()
             .await?;
+        if reset.expired() {
+            return Err(ResetError::Expired.into());
+        }
         update!(reset {
             confirmed_by: actor.id,
             confirmed_at: laravel::now().timestamp(),
@@ -120,6 +137,87 @@ impl PasskeyReset {
         .await?;
 
         reset.carry_out(actor, &target).await
+    }
+
+    /// Withdraws the actor's own open proposal to reset a user's passkeys.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not in the bestuur, a `404` when the actor has no open
+    /// proposal for the user and [`ResetError::Expired`] for one older than [`Self::LIFETIME_DAYS`].
+    // NOTE: decision on #443 (2026-12-18): only the proposer withdraws, before a second bestuurslid
+    // confirms.
+    pub async fn withdraw(actor: &User, user: UserId) -> laravel::Result<Self> {
+        actor.authorize(RolePolicy::appoint, ()).await?;
+        let mut reset = Self::open(actor.vereniging_id)
+            .filter(Self::user_id.eq(user))
+            .filter(Self::proposed_by.eq(actor.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        if reset.expired() {
+            return Err(ResetError::Expired.into());
+        }
+        update!(reset {
+            withdrawn_at: laravel::now().timestamp(),
+        })
+        .await?;
+        AuditRecord::write(Some(actor.id), AuditAction::PasskeyResetWithdrawn, reset.id, None).await?;
+
+        Ok(reset)
+    }
+
+    /// The proposals of the vereniging that are neither confirmed, withdrawn nor marked expired;
+    /// one may still be past [`Self::LIFETIME_DAYS`].
+    pub fn open(vereniging: VerenigingId) -> Builder<Self> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .filter(Self::confirmed_at.is_null())
+            .filter(Self::withdrawn_at.is_null())
+            .filter(Self::expired_at.is_null())
+    }
+
+    /// Tells whether an unconfirmed proposal is older than [`Self::LIFETIME_DAYS`].
+    #[must_use]
+    pub fn expired(&self) -> bool {
+        self.proposed_at.plus(Self::LIFETIME_DAYS.days()).is_past()
+    }
+
+    /// Marks every open proposal of every vereniging that is past [`Self::LIFETIME_DAYS`] as
+    /// expired, each vereniging inside its own scope; the schedule runs it every hour.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error; the verenigingen done before it keep their expiry.
+    pub async fn expire_lapsed() -> laravel::Result<()> {
+        let before = laravel::now().timestamp().minus(Self::LIFETIME_DAYS.days());
+        let verenigingen = db::query!("SELECT verenigingen_with_open_passkey_resets({before})")
+            .select_as::<VerenigingId>()
+            .await?;
+        for vereniging in verenigingen {
+            vereniging
+                .scope(async || {
+                    let lapsed = Self::open(vereniging)
+                        .filter(Self::proposed_at.lt(before))
+                        .lock_for_update()
+                        .get()
+                        .await?;
+                    for reset in lapsed {
+                        reset.expire().await?;
+                    }
+                    Ok(())
+                })
+                .await?;
+        }
+
+        Ok(())
+    }
+
+    /// Marks a proposal past its lifetime as expired, at the moment it expired.
+    async fn expire(mut self) -> laravel::Result<()> {
+        let at = self.proposed_at.plus(Self::LIFETIME_DAYS.days());
+        update!(self { expired_at: at }).await?;
+        AuditRecord::write(None, AuditAction::PasskeyResetExpired, self.id, None).await
     }
 
     /// Finds another user of the actor's vereniging who holds a passkey, and locks the user's row

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { randomBytes } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 
 import { defineConfig, devices } from '@playwright/test';
 
@@ -22,14 +23,22 @@ process.env.OPENCASH_LEGAL_NAME = 'Stichting Voorbeeld';
 process.env.OPENCASH_KVK = '12345678';
 process.env.OPENCASH_ADDRESS = 'Voorbeeldstad';
 process.env.OPENCASH_EMAIL = 'info@example.test';
+// Every worker's browser signs in from 127.0.0.1, so the server's limit per address (60 a minute)
+// would count a parallel run as one client and answer 429; each worker gets that limit, and the
+// limit per session stays as it is.
+process.env.SIGN_IN_LIMIT_PER_ADDRESS = String(60 * availableParallelism());
 
 export default defineConfig({
     testDir: 'tests/e2e',
     globalSetup: './tests/e2e/global-setup.ts',
     forbidOnly: Boolean(process.env.CI),
+    // On CI a failed journey runs once more with a trace, which the e2e job uploads; a journey that
+    // passes only on the retry still fails the run.
+    retries: process.env.CI ? 1 : 0,
+    failOnFlakyTests: Boolean(process.env.CI),
     reporter: process.env.CI ? 'github' : 'list',
     // WebAuthn binds a passkey to a host name, never an IP address (WebAuthn Level 3, 5.1.3).
-    use: { baseURL: `http://localhost:${port}` },
+    use: { baseURL: `http://localhost:${port}`, trace: 'on-first-retry' },
     projects: [
         { name: 'light', use: { ...devices['Desktop Chrome'], colorScheme: 'light' } },
         { name: 'dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },

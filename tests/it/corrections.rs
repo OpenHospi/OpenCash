@@ -311,7 +311,7 @@ async fn every_ledger_role_reads_an_entry_and_only_who_books_corrects_it(app: Ap
 }
 
 /// The btw per rubriek of the fourth quarter of 2026, as the aangifte shows it.
-async fn btw_per_rubriek(a: VerenigingId) -> laravel::Result<Vec<(String, i64)>> {
+pub async fn btw_per_rubriek(a: VerenigingId) -> laravel::Result<Vec<(String, i64)>> {
     let mut figures: Vec<_> = a
         .scope(async || btw_figures(a, date(2026, 10, 1), date(2026, 12, 31)).await)
         .await?

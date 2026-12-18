@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 use app::models::{
-    Account, AccountChange, AuditAction, AuditRecord, Grant, Kostenplaats, NewAccount, ShowWhen, Vereniging,
+    Account, AccountChange, AuditAction, AuditRecord, Grant, Kostenplaats, NewAccount, Role, ShowWhen, Vereniging,
 };
 use laravel::db;
 use laravel::testing::prelude::*;
@@ -114,7 +114,11 @@ async fn the_default_list_follows_the_rubrieken(app: Application) -> laravel::Re
 
     id.scope(async || {
         for account in Account::query().get().await? {
-            assert!(account.fits_its_side(), "{}", account.number);
+            assert!(
+                Account::fits_side(&account.number, &account.rgs_code),
+                "{}",
+                account.number
+            );
             if account.number.starts_with('7') {
                 assert!(account.rgs_code.starts_with("WKpr"), "{}", account.number);
             }
@@ -378,14 +382,12 @@ async fn a_first_digit_off_its_side_is_stored_with_a_warning(app: Application) -
     let (id, pen) = vereniging(&app, "Synthetica").await?;
 
     id.scope(async || {
-        let odd = Account::add(&pen, new_account("1990", "WBedAlkOal")).await?;
-        assert!(!odd.fits_its_side());
-        assert!(
-            !Account::add(&pen, new_account("4990", "BLimKasKas"))
-                .await?
-                .fits_its_side()
-        );
-        assert!(account("1000").await?.fits_its_side());
+        for (number, code) in [("1990", "WBedAlkOal"), ("4990", "BLimKasKas")] {
+            let odd = Account::add(&pen, new_account(number, code)).await?;
+            assert!(!Account::fits_side(&odd.number, &odd.rgs_code), "{number}");
+        }
+        let kas = account("1000").await?;
+        assert!(Account::fits_side(&kas.number, &kas.rgs_code));
 
         Ok(())
     })
@@ -393,11 +395,17 @@ async fn a_first_digit_off_its_side_is_stored_with_a_warning(app: Application) -
 }
 
 #[laravel::test]
-async fn only_who_may_book_changes_the_chart(app: Application) -> laravel::Result<()> {
+async fn only_the_penningmeester_changes_the_chart(app: Application) -> laravel::Result<()> {
     let (id, pen) = vereniging(&app, "Synthetica").await?;
 
     id.scope(async || {
         let mut kas = account("1000").await?;
+        let booking = member("booking").await?;
+        give_role(&pen, booking.id, Grant::Bestuur).await?;
+        Role::set_may_book(&pen, booking.id, true).await?;
+        assert_forbidden(Account::add(&booking, new_account("1010", "BLimKasKas")).await);
+        assert_forbidden(Account::change(&booking, &mut kas, AccountChange::default()).await);
+        assert_forbidden(Vereniging::lengthen_account_numbers(&booking, 5).await);
         for (name, grant) in [
             ("bestuurslid", Grant::Bestuur),
             (

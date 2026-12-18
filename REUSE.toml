@@ -37,6 +37,7 @@ path = [
   "database/schema/.gitkeep",
   "docs/research/default-chart-of-accounts.csv",
   "database/rgs/rgs-3.9.csv",
+  "database/rgs/mapping-3.8-3.9.csv",
   "src/rules/btw_rubrieken.rs",
   "src/rules/btw_tarieven.rs",
   "resources/js/lib/btw-rubrieken.ts",

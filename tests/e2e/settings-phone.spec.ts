@@ -9,6 +9,7 @@ import { authenticator, screenshot, seedCast } from './session';
 const pages = [
     { path: '/settings/users', heading: 'Gebruikers en rollen', shot: 'instellingen-gebruikers' },
     { path: '/settings/kostenplaatsen', heading: 'Kostenplaatsen', shot: 'instellingen-kostenplaatsen' },
+    { path: '/settings/boekjaren', heading: 'Boekjaren', shot: 'instellingen-boekjaren' },
     { path: '/settings/btw', heading: 'Btw en vpb', shot: 'instellingen-btw' },
     { path: '/settings/export', heading: 'Export en opzeggen', shot: 'instellingen-export' },
     { path: '/account/passkeys', heading: 'Passkeys', shot: 'account-passkeys' },
@@ -27,6 +28,29 @@ async function expectNoOverflow(page: Page) {
         };
     });
     expect(overflow).toEqual({ page: false, tables: [] });
+}
+
+/** Fails when a passkey's row actions leave its text's side, as a long name can push them below it. */
+async function expectPasskeyActionsBesideText(page: Page) {
+    const rows = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('[data-slot=item-content]')).map((content) => {
+            const text = content.getBoundingClientRect();
+            const actions = content.parentElement?.querySelector('[data-slot=item-actions]')?.getBoundingClientRect();
+            return actions !== undefined && actions.left >= text.right - 1 && actions.top < text.bottom;
+        }),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every(Boolean)).toBe(true);
+}
+
+for (const width of [320, 390]) {
+    test(`a long passkey name keeps its actions beside it at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto('/_fixtures/account/passkeys');
+        await expect(page.getByText('Wachtwoordmanager op de laptop van het bestuur')).toBeVisible();
+        await expectPasskeyActionsBesideText(page);
+        await expectNoAxeViolations(page);
+    });
 }
 
 test('every settings page fits a phone, with each row action in reach', async ({ page }, testInfo) => {
@@ -73,6 +97,21 @@ test('every settings page fits a phone, with each row action in reach', async ({
         await action.scrollIntoViewIfNeeded();
         await expect(action).toBeInViewport({ ratio: 1 });
     }
+
+    await page.goto('/account/passkeys');
+    await page.getByRole('button', { name: /^Acties voor / }).click();
+    await page.getByRole('menuitem', { name: 'Naam wijzigen' }).click();
+    await page.getByRole('textbox', { name: 'Naam' }).fill('Wachtwoordmanager op de laptop van het bestuur');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByText('Wachtwoordmanager op de laptop van het bestuur')).toBeVisible();
+    for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expectPasskeyActionsBesideText(page);
+        await expectNoOverflow(page);
+    }
+    await expectNoAxeViolations(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/settings/users');
 
     // On a phone the sections are a select.
     await page.getByRole('combobox', { name: 'Onderdelen' }).click();
