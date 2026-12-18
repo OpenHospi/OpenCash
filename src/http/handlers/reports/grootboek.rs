@@ -44,7 +44,7 @@ pub async fn index(
             .download(format)?
             .into_response());
     }
-    let saldi = report::saldi(boekjaren.shown()).await?;
+    let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let groups: Vec<_> = KINDS
         .iter()
         .map(|&kind| {
@@ -97,10 +97,10 @@ pub async fn show(
         .filter(Account::vereniging_id.eq(vereniging) & Account::id.eq(id))
         .first_or_fail()
         .await?;
-    let kind = Nature::of(vereniging, id).await?.kind();
     let (name, name_en) = account.names().await?;
     let boekjaren = Boekjaren::of(vereniging, query.boekjaar).await?;
     let boekjaar = boekjaren.shown();
+    let kind = Nature::of(boekjaar, id).await?.kind();
     let names = Kostenplaats::labels(vereniging).await?;
     let months = months(boekjaar);
     let mut selection = Selection::whole(boekjaar);
@@ -260,7 +260,7 @@ fn kostenplaats_options(labels: &HashMap<KostenplaatsId, String>) -> Vec<Value> 
 ///
 /// Returns the database's error and a `500` when the strings lack a key.
 pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Table> {
-    let saldi = report::saldi(boekjaar).await?;
+    let saldi = report::saldi(boekjaar, boekjaar).await?;
     let mut table = Table::new(locale, "grootboek", boekjaar.label())?.columns(&["account", "kind", "eindsaldo"])?;
     for kind in KINDS {
         let word = table.kind(kind)?;

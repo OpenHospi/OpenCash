@@ -34,15 +34,15 @@ pub async fn show(
             .download(format)?
             .into_response());
     }
-    let saldi = report::saldi(boekjaren.shown()).await?;
+    let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?.saldo;
-    let carrier = report::result_account(user.vereniging_id).await?;
+    let carrier = report::result_account(boekjaren.shown()).await?;
     // NOTE: #88: a first boekjaar compares with its beginbalans, the balans the vereniging ended
     // the boekjaar before OpenCash with.
     let (prior, previous, previous_result) = match prior_boekjaar(&boekjaren) {
         Some(boekjaar) => (
             Some(Prior::Boekjaar(boekjaar)),
-            Some(report::saldi(boekjaar).await?),
+            Some(report::saldi(boekjaar, boekjaren.shown()).await?),
             report::result(boekjaar).await?.saldo,
         ),
         None => {
@@ -159,15 +159,15 @@ fn add_result(
 /// Returns the database's error, a key error when a name does not decrypt, and a `500` when the
 /// strings lack a key.
 pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Result<Table> {
-    let saldi = report::saldi(boekjaren.shown()).await?;
+    let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?.saldo;
-    let carrier = report::result_account(boekjaren.shown().vereniging_id).await?;
+    let carrier = report::result_account(boekjaren.shown()).await?;
     // NOTE: #88: a first boekjaar compares with its beginbalans, the balans the vereniging ended
     // the boekjaar before OpenCash with.
     let (_, previous, previous_result) = match prior_boekjaar(boekjaren) {
         Some(boekjaar) => (
             Some(Prior::Boekjaar(boekjaar)),
-            Some(report::saldi(boekjaar).await?),
+            Some(report::saldi(boekjaar, boekjaren.shown()).await?),
             report::result(boekjaar).await?.saldo,
         ),
         None => {

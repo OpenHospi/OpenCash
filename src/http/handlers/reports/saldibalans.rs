@@ -35,9 +35,9 @@ pub async fn show(
             .download(format)?
             .into_response());
     }
-    let saldi = report::saldi(boekjaren.shown()).await?;
+    let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let earlier = report::earlier_result(boekjaren.shown()).await?;
-    let carrier = report::result_account(user.vereniging_id).await?;
+    let carrier = report::result_account(boekjaren.shown()).await?;
     let totals = report::saldibalans_totals(boekjaren.shown()).await?;
     let rows: Vec<_> = saldi
         .iter()
@@ -72,9 +72,9 @@ pub async fn show(
 ///
 /// Returns the database's error and a `500` when the strings lack a key.
 pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Table> {
-    let saldi = report::saldi(boekjaar).await?;
+    let saldi = report::saldi(boekjaar, boekjaar).await?;
     let earlier = report::earlier_result(boekjaar).await?;
-    let carrier = report::result_account(boekjaar.vereniging_id).await?;
+    let carrier = report::result_account(boekjaar).await?;
     let totals = report::saldibalans_totals(boekjaar).await?;
     let mut table =
         Table::new(locale, "saldibalans", boekjaar.label())?.columns(&["account", "kind", "debit", "credit"])?;
