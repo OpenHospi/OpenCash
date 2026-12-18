@@ -8,7 +8,7 @@ use app::encryption::rotation::{ENCRYPTED, ReplaceDataKey};
 use app::encryption::{self, KeyError};
 use app::http::handlers::language::Locale;
 use app::models::{
-    AuditAction, AuditRecord, Begroting, Boekjaar, Declaratie, Document, JournalEntry, User, VerenigingId,
+    AuditAction, AuditRecord, Begroting, Boekjaar, Declaratie, Document, JournalEntry, User, Vereniging, VerenigingId,
 };
 use laravel::db::{self, col};
 use laravel::http::client::Attachment;
@@ -183,6 +183,27 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
             );
         }
         let (old, _) = stored(a).await?;
+        let role_address = async || {
+            a.scope(async || {
+                db::query!("SELECT role_address FROM verenigingen WHERE id = {a}")
+                    .scalar::<Vec<u8>>()
+                    .await
+            })
+            .await
+        };
+        app.scope(async || {
+            let sealed =
+                encryption::encrypt(a, &format!("verenigingen/{a}/role_address"), b"bestuur@example.test").await?;
+            a.scope(async || {
+                db::query!("UPDATE verenigingen SET role_address = {sealed} WHERE id = {a}")
+                    .update()
+                    .await
+                    .map(drop)
+            })
+            .await
+        })
+        .await?;
+        let address_before = role_address().await?;
 
         let queue = queue::fake();
         app.command_args(["keys:replace", &a.to_string()])
@@ -200,6 +221,15 @@ async fn replacing_the_data_key_reencrypts_every_field_and_index(app: Applicatio
         for (record, (sealed, _)) in &after {
             assert_ne!(sealed, &before[record].0, "{record} is re-encrypted");
         }
+        let address_after = role_address().await?;
+        assert_ne!(address_after, address_before, "the role address is re-encrypted");
+        let address = a.scope(async || Vereniging::find_or_fail(a).await).await?;
+        assert_eq!(
+            app.scope(async || address.decrypt_role_address().await)
+                .await?
+                .as_deref(),
+            Some("bestuur@example.test")
+        );
         let reindexed = a
             .scope(async || User::query().filter(User::id.eq(pen.id)).first_or_fail().await)
             .await?;
@@ -403,6 +433,8 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("passkeys", "credential"),
         ("recovery_codes", "hash"),
         ("users", "email_index"),
+        // Re-encrypted on its own, as the vereniging's row has no vereniging_id.
+        ("verenigingen", "role_address"),
     ];
     let columns = db::query!(
         "SELECT table_name::text, column_name::text FROM information_schema.columns

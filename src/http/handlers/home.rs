@@ -13,7 +13,7 @@ use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
-    RoleKind, RolePolicy, User, Vereniging, today,
+    RoleKind, RolePolicy, User, Vereniging, VerenigingStatus, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -333,7 +333,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         "vereniging": vereniging.name,
         "user": { "name": person.name, "email": person.email },
         "account": "/account/passkeys",
-        "banner": null,
+        "banner": (vereniging.status == VerenigingStatus::Pending).then(|| json!({ "kind": "pending" })),
         "readOnly": read_only,
         "navigation": navigation,
     }))

@@ -288,15 +288,16 @@ impl DeletionConfirmedMail {
 
 impl Vereniging {
     /// Returns who hears that the vereniging is deleted, each with the mail in their language: the
-    /// bestuur of the day the end date was confirmed and the first penningmeester, whose address
-    /// the signup gave. Read before the key goes, since nothing decrypts after.
+    /// bestuur of the day the end date was confirmed and the role address the signup gave, or the
+    /// first penningmeester of a vereniging `vereniging:create` made. Read before the key goes,
+    /// since nothing decrypts after.
     ///
     /// # Errors
     ///
     /// Returns a [`crate::encryption::KeyError`] when an address does not decrypt, and the
     /// database's error.
-    // NOTE: decision on #104 (2026-12-18): the bestuursleden with an account when the end date was
-    // set and the contact address of the signup; `vereniging:create` takes that address.
+    // NOTE: decisions on #104 and #494 (2026-12-18): the bestuursleden with an account when the end
+    // date was set and the contact address of the signup, in the first penningmeester's language.
     pub async fn deletion_recipients(&self) -> laravel::Result<Vec<(Person, DeletionConfirmedMail)>> {
         #[derive(db::FromRow)]
         struct Recipient {
@@ -316,8 +317,20 @@ impl Vereniging {
             .order_by(User::id)
             .first_or_fail()
             .await?;
-        ids.push(first.id);
-        let mut recipients = Vec::with_capacity(ids.len());
+        let mut recipients = Vec::with_capacity(ids.len() + 1);
+        match self.decrypt_role_address().await? {
+            Some(email) => {
+                let mail = DeletionConfirmedMail::new(first.language().await?, &self.name)?;
+                recipients.push((
+                    Person {
+                        name: self.name.clone(),
+                        email,
+                    },
+                    mail,
+                ));
+            }
+            None => ids.push(first.id),
+        }
         for user in User::query()
             .filter(User::vereniging_id.eq(self.id) & User::id.is_in(ids))
             .get()
