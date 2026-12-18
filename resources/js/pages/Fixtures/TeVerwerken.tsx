@@ -1,10 +1,18 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { CircleCheckIcon, NotebookPenIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
+import {
+    CircleCheckIcon,
+    CopyCheckIcon,
+    CopyXIcon,
+    NotebookPenIcon,
+    TriangleAlertIcon,
+    UploadIcon,
+} from 'lucide-react';
 
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
+import { PossibleDuplicate } from '@/components/possible-duplicate';
 import { RowActions, rowActionsCell } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +39,7 @@ interface Line {
     description: string;
     cents: number;
     proposal: { account: string; kostenplaats: string | null; subkostenplaats: string | null } | null;
+    possibleDuplicate?: boolean;
 }
 
 // The imported bank lines that wait for a booking, under each account's bank and ledger balance.
@@ -141,6 +150,7 @@ export default function TeVerwerken({
                                 </TableCell>
                                 <TableCell className="whitespace-normal">
                                     <div className="font-medium">{line.counterparty}</div>
+                                    {line.possibleDuplicate && <PossibleDuplicate />}
                                     <div className="text-muted-foreground">{line.description}</div>
                                     <div className="text-muted-foreground tabular-nums sm:hidden">
                                         {format.date(line.date)}
@@ -176,6 +186,21 @@ export default function TeVerwerken({
                                                     icon: NotebookPenIcon,
                                                     onSelect: () => undefined,
                                                 },
+                                                ...(line.possibleDuplicate
+                                                    ? [
+                                                          {
+                                                              label: t.teVerwerken.keepBoth,
+                                                              icon: CopyCheckIcon,
+                                                              onSelect: () => undefined,
+                                                          },
+                                                          {
+                                                              label: t.teVerwerken.confirmDuplicate,
+                                                              icon: CopyXIcon,
+                                                              destructive: true,
+                                                              onSelect: () => undefined,
+                                                          },
+                                                      ]
+                                                    : []),
                                             ]}
                                         />
                                     )}

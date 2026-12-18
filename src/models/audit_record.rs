@@ -108,6 +108,13 @@ pub enum AuditAction {
     BankFileKept,
     /// A bank line was booked from Te verwerken; the subject is the line.
     BankLineProcessed,
+    /// A stored bank line read again moved from its line key of version 1 to version 2; the subject
+    /// is the line.
+    BankLineKeyUpgraded,
+    /// The penningmeester confirmed a possible duplicate as a duplicate; the subject is the line.
+    BankLineDuplicateConfirmed,
+    /// The penningmeester kept a possible duplicate as a line of its own; the subject is the line.
+    BankLineDuplicateKept,
     /// A member submitted a declaratie; the subject is the declaratie.
     DeclaratieSubmitted,
     /// The penningmeester approved and booked a declaratie; the subject is the declaratie.
@@ -158,6 +165,12 @@ pub enum AuditAction {
     /// A user signed in through the vereniging's issuer with an `amr` of `mfa`, `hwk` or `swk`; the
     /// subject is the user.
     SignedInWithMoreFactors,
+    /// A user who signed in through the issuer with one factor added a passkey as the second
+    /// factor; the subject is the user.
+    SecondFactorPassed,
+    /// A passkey given as the second factor after a sign-in through the issuer was refused; the
+    /// subject is the user.
+    SecondFactorFailed,
     /// A first sign-in through the vereniging's issuer made an account without a role; the subject
     /// is the user.
     IssuerAccountCreated,
