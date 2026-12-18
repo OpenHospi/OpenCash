@@ -17,7 +17,7 @@ use regex::Regex;
 use thiserror::Error;
 
 use crate::error::{ErrorKind, XafError};
-use crate::tree::{El, Tree};
+use crate::tree::{self, El, Tree, XafElement};
 
 /// The XSD of the ODB package XML Auditfile Financieel 4.0.3, vendored under `docs/specs/`.
 pub const XSD: &str = include_str!(
@@ -85,7 +85,7 @@ impl Schema {
 
     fn read(xsd: &str) -> Result<Self, SchemaError> {
         let unsupported = |what: &str| SchemaError(what.to_owned());
-        let tree = Tree::parse(xsd.as_bytes()).map_err(|error| SchemaError(error.to_string()))?;
+        let tree = tree::parse(xsd.as_bytes()).map_err(|error| SchemaError(error.to_string()))?;
         let schema = tree.root().ok_or_else(|| unsupported("no root"))?;
         if !is_xs(schema, "schema") {
             return Err(unsupported("a root other than xsd:schema"));
