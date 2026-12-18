@@ -40,16 +40,23 @@ export interface AdminVereniging {
 interface Props {
     base: string;
     admin: AdminPerson;
+    pendingCount: number;
     verenigingen: AdminVereniging[];
 }
 
 /** Every vereniging past its signup, with its metadata only. */
-export default function Verenigingen({ base, admin, verenigingen }: Props) {
+export default function Verenigingen({ base, admin, pendingCount, verenigingen }: Props) {
     const t = useMessages();
     const a = t.admin;
 
     return (
-        <AdminLayout title={a.verenigingen} base={base} admin={admin} section="verenigingen">
+        <AdminLayout
+            title={a.verenigingen}
+            base={base}
+            admin={admin}
+            pendingCount={pendingCount}
+            section="verenigingen"
+        >
             {verenigingen.length === 0 ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>

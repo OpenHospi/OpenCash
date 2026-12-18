@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Building2Icon, InboxIcon } from 'lucide-react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
@@ -32,11 +32,20 @@ export type AdminSection = 'verenigingen' | 'aanmeldingen';
 
 // shadcn/ui block sidebar-07 as the app uses it, for the OpenCash team: the dashboard's two lists
 // and the admin's own menu.
-export function AdminSidebar({ base, admin, section }: { base: string; admin: AdminPerson; section: AdminSection }) {
+export function AdminSidebar({
+    base,
+    admin,
+    section,
+    pendingCount,
+}: {
+    base: string;
+    admin: AdminPerson;
+    section: AdminSection;
+    /** The signups waiting for review, which every admin page passes. */
+    pendingCount: number;
+}) {
     const t = useMessages();
     const a = t.admin;
-    // Every admin page passes the number of signups waiting for review.
-    const { pendingCount } = usePage<{ pendingCount: number }>().props;
     const items = [
         { key: 'verenigingen', href: `${base}/`, label: a.verenigingen, Icon: Building2Icon, count: 0 },
         { key: 'aanmeldingen', href: `${base}/aanmeldingen`, label: a.queue, Icon: InboxIcon, count: pendingCount },

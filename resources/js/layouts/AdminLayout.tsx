@@ -30,6 +30,7 @@ export function AdminLayout({
     base,
     admin,
     section,
+    pendingCount,
     crumb,
     children,
 }: {
@@ -38,6 +39,7 @@ export function AdminLayout({
     base: string;
     admin: AdminPerson;
     section: AdminSection;
+    pendingCount: number;
     /** The list above the page in the breadcrumb. */
     crumb?: { label: string; href: string };
     children: ReactNode;
@@ -55,7 +57,7 @@ export function AdminLayout({
                 >
                     {t.layout.skip}
                 </a>
-                <AdminSidebar base={base} admin={admin} section={section} />
+                <AdminSidebar base={base} admin={admin} section={section} pendingCount={pendingCount} />
                 <SidebarInset id="main" tabIndex={-1} className="overflow-y-auto">
                     <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
                         <SidebarTrigger className="-ml-1" />
