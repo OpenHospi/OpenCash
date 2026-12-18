@@ -1676,6 +1676,11 @@ const nl = {
         unverified: 'Niet geverifieerd',
         addDomain: 'Domein toevoegen',
         issuerHeading: 'Uitgever',
+        congressusRefresh: 'Zet in je Congressus-app Refresh token toestaan aan.',
+        noRefreshToken:
+            'Je uitgever gaf bij de laatste inlog geen refresh token. Een lid dat je daar verwijdert, blijft ingelogd tot de sessie afloopt.',
+        noRefreshTokenCongressus:
+            'Congressus gaf bij de laatste inlog geen refresh token. Zet Refresh token toestaan aan in je Congressus-app, anders blijft een lid dat je daar verwijdert ingelogd tot de sessie afloopt.',
         kind: 'Soort',
         kinds: { congressus: 'Congressus', generic: 'Andere OpenID Connect-uitgever' },
         address: 'Website of issuer-URL',
