@@ -159,8 +159,15 @@ async fn a_one_factor_sign_in_reaches_no_role_until_the_amr_proves_more(app: App
     let one = sign_in(&app, &idp, "77", "bestuur@example.test").await;
     let home = app.get("/home").with_cookies_from(&one).await;
     assert_eq!(home.assert_ok().assert_inertia().prop("ledger"), Some(&Value::Null));
-    app.get("/boekingen").with_cookies_from(&one).await.assert_forbidden();
-    app.get(SETTINGS).with_cookies_from(&one).await.assert_forbidden();
+    // Without a passkey, a role page sends the one-factor session to add one (owner, 2026-12-18).
+    app.get("/boekingen")
+        .with_cookies_from(&one)
+        .await
+        .assert_redirect_to("/account/passkeys");
+    app.get(SETTINGS)
+        .with_cookies_from(&one)
+        .await
+        .assert_redirect_to("/account/passkeys");
 
     // RFC 8176: `mfa` proves more than one factor.
     let start = app.get("/v/a").await;
@@ -210,7 +217,10 @@ async fn an_issuer_sign_in_reaches_no_role_where_a_hardware_key_is_required(app:
     idp.answer(idp.sign(&strong), info("88", "kas@example.test"));
     let more = callback(&app, &start, &format!("code=c2&state={}", request["state"])).await;
     more.assert_redirect_to("/home");
-    app.get("/boekingen").with_cookies_from(&more).await.assert_forbidden();
+    app.get("/boekingen")
+        .with_cookies_from(&more)
+        .await
+        .assert_redirect_to("/account/passkeys");
     app.get("/home").with_cookies_from(&more).await.assert_ok();
 
     Ok(())

@@ -4,6 +4,7 @@
 //! Where the dashboard is served, its sign-in through Google, and its session.
 
 use super::*;
+use crate::log::capture;
 
 #[laravel::test]
 async fn a_local_server_serves_the_dashboard_under_admin(app: Application) {
@@ -140,14 +141,23 @@ async fn a_member_of_an_admin_group_signs_in_and_nothing_of_google_is_kept(app: 
             .await;
         response.assert_redirect_to("/admin");
 
-        // The groups are read once, with the person's own token, for security groups only.
+        // Google is asked, with the person's own token, for the bestuur group and then whether the
+        // person is its direct member; a bestuur member is never asked about support.
+        // NOTE: Cloud Identity API v1 groups.lookup (`groupKey.id`, the group's address) and
+        // groups.memberships.lookup (`memberKey.id`, the member's address).
         http.assert_sent(|request| {
-            request
-                .url()
-                .starts_with("https://cloudidentity.googleapis.com/v1/groups/-/memberships:searchDirectGroups?")
+            request.url()
+                == "https://cloudidentity.googleapis.com/v1/groups:lookup\
+                    ?groupKey.id=opencash-admin-bestuur%40opencash.nl"
                 && request.has_header("authorization", "Bearer synthetic-access")
-                && request.url().contains("groups.security")
         });
+        http.assert_sent(|request| {
+            request.url()
+                == "https://cloudidentity.googleapis.com/v1/groups/bestuur/memberships:lookup\
+                    ?memberKey.id=bestuur%40openhospi.nl"
+                && request.has_header("authorization", "Bearer synthetic-access")
+        });
+        http.assert_not_sent(|request| request.url().contains("support"));
         http.assert_sent(|request| {
             request.url() == "https://oauth2.googleapis.com/token" && request.data()["code_verifier"].is_string()
         });
@@ -236,6 +246,116 @@ async fn every_refused_account_gets_the_same_message(app: Application) -> larave
                 .assert_redirect_to("/admin/sign-in");
             assert!(audited(AdminAction::SignedIn).await?.is_empty(), "{case}");
         }
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: Google AIP-193 "Errors": a refusal carries its status, an ErrorInfo reason and a message;
+// the log keeps those three with every address masked, so a disabled API, a refused query and a
+// non-member can be told apart.
+#[laravel::test]
+async fn groups_google_does_not_give_have_their_own_message_and_log_line(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_groups_unread", 2, &SIGN_IN, async |app| {
+        let google = Google::new();
+        let disabled = client::response().status(403).json(json!({
+            "error": {
+                "code": 403,
+                "message": "Cloud Identity API has not been used in project 12345 before or it is disabled.",
+                "status": "PERMISSION_DENIED",
+                "details": [{
+                    "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                    "reason": "SERVICE_DISABLED",
+                    "domain": "googleapis.com",
+                }],
+            }
+        }));
+        let invalid = client::response().status(400).json(json!({
+            "error": {
+                "code": 400,
+                "message": "Invalid query: member_key_id == 'bestuur@openhospi.nl' is not supported.",
+                "status": "INVALID_ARGUMENT",
+            }
+        }));
+        let missing = client::response().status(404).json(json!({
+            "error": { "code": 404, "message": "Group does not exist.", "status": "NOT_FOUND" }
+        }));
+        let cases: [(client::FakeResponse, &str); 4] = [
+            (missing, "status 404, reason NOT_FOUND, message Group does not exist."),
+            (
+                disabled,
+                "status 403, reason SERVICE_DISABLED, message Cloud Identity API has not been used in project 12345",
+            ),
+            (
+                invalid,
+                "status 400, reason INVALID_ARGUMENT, message Invalid query: member_key_id == <e-mail> is not supported.",
+            ),
+            (client::response().json(json!(["no", "groups"])), "an unreadable answer"),
+        ];
+        for (groups, logged) in cases {
+            let started = app.get("/admin/auth/google/redirect").await;
+            let params = sent_to_google(&started);
+            let claims = Google::claims(&BOARD_MEMBER, param(&params, "nonce"));
+            let _google = google.answer_groups(google.sign(&claims), groups);
+            let (lines, response) = capture(
+                app.get(format!(
+                    "/auth/google/callback?state={}&code=synthetic-code",
+                    param(&params, "state")
+                ))
+                .with_cookies_from(&started),
+            )
+            .await;
+            response.assert_redirect_to("/admin/sign-in");
+            app.get("/admin/sign-in")
+                .with_cookies_from(&response)
+                .await
+                .assert_inertia()
+                .flash("signIn", "groups");
+            assert!(lines.contains(logged), "{lines}");
+            for kept_out in ["synthetic-access", "synthetic-code", BOARD_MEMBER.email] {
+                assert!(!lines.contains(kept_out), "the log holds a value it must not: {lines}");
+            }
+        }
+        assert!(audited(AdminAction::SignedIn).await?.is_empty());
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_refused_token_request_logs_googles_status_and_reason(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_token_refused", 2, &SIGN_IN, async |app| {
+        let started = app.get("/admin/auth/google/redirect").await;
+        let params = sent_to_google(&started);
+        let _google = client::fake()
+            .with(
+                "oauth2.googleapis.com/token",
+                client::response()
+                    .status(400)
+                    .json(json!({ "error": "invalid_grant", "error_description": "Bad Request" })),
+            )
+            .prevent_stray_requests();
+        let (lines, response) = capture(
+            app.get(format!(
+                "/auth/google/callback?state={}&code=synthetic-code",
+                param(&params, "state")
+            ))
+            .with_cookies_from(&started),
+        )
+        .await;
+        response.assert_redirect_to("/admin/sign-in");
+        app.get("/admin/sign-in")
+            .with_cookies_from(&response)
+            .await
+            .assert_inertia()
+            .flash("signIn", "refused");
+        assert!(
+            lines.contains("Google refused the token request: status 400, reason invalid_grant, message Bad Request"),
+            "{lines}"
+        );
+        assert!(!lines.contains("synthetic-code"), "{lines}");
 
         Ok(())
     })

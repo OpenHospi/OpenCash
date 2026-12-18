@@ -16,8 +16,8 @@ use webauthn_rs::prelude::{
 
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::{home, issuer_sign_in};
-use crate::http::middleware::SignedIn;
-use crate::models::{Issuer, Passkey, PasskeyError, User, backed_up, device_bound};
+use crate::http::middleware::{ONE_FACTOR, SignedIn};
+use crate::models::{Issuer, Passkey, PasskeyError, SecondFactor, User, UserId, backed_up, device_bound};
 
 const CEREMONY: &str = "account_passkeys";
 
@@ -144,6 +144,10 @@ pub async fn index(
         }));
     }
 
+    // A one-factor role holder without a passkey lands here from a page of the role (#57).
+    let role_needs_passkey = laravel::context::get_hidden::<UserId>(ONE_FACTOR) == Some(user.id)
+        && SecondFactor::step(&user).await? == Some("/account/passkeys");
+
     Ok(inertia::render(
         "Account/Passkeys",
         props! {
@@ -154,6 +158,7 @@ pub async fn index(
             add => add,
             proposedName => proposed_name(&request),
             hardwareKeyDue => SignedIn::is_hardware_key_due(&session),
+            roleNeedsPasskey => role_needs_passkey,
         },
     ))
 }
