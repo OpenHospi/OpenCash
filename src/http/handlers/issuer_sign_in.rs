@@ -9,11 +9,12 @@ use laravel::time::{SignedDuration, Timestamp};
 use laravel::url;
 use serde::{Deserialize, Serialize};
 
+use crate::http::handlers::second_factor;
 use crate::http::handlers::{account_passkeys, home, sign_in};
 use crate::http::middleware::SignedIn;
 use crate::models::{
-    AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, KnownDevice, Notice, Passkey, User, UserId,
-    VerenigingId,
+    AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, KnownDevice, Notice, Passkey, SecondFactor, User,
+    UserId, VerenigingId,
 };
 use crate::oidc::{self, Binding, Client, Expected, IdToken, OidcError, Tokens};
 
@@ -179,6 +180,9 @@ pub async fn show(
                 SignedIn::start(&session, user.vereniging_id);
             }
             let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), notice).await?;
+            if without_role && SecondFactor::asked_of(&user).await? {
+                return Ok(redirect!(second_factor::show).with_cookie(device));
+            }
 
             Ok(Redirect::intended(home::show, ()).with_cookie(device))
         }

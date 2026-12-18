@@ -67,6 +67,7 @@ pub mod recovery_codes;
 pub mod reports;
 pub mod rgs_moves;
 pub mod roles;
+pub mod second_factor;
 pub mod sessions;
 pub mod sign_in;
 pub mod sign_in_domains;
