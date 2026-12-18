@@ -65,7 +65,7 @@ export default function TeVerwerken({
                     >
                         <Field>
                             <FieldLabel htmlFor="statement">{t.common.file}</FieldLabel>
-                            <Input id="statement" type="file" accept=".xml" required />
+                            <Input id="statement" type="file" accept=".xml,.zip" required />
                         </Field>
                     </FormDialog>
                 )

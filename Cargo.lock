@@ -3957,10 +3957,12 @@ version = "0.1.0"
 dependencies = [
  "jiff 1.1.1",
  "opencash-money",
+ "opencash-xml",
  "proptest",
  "quick-xml",
  "sha2",
  "thiserror 2.0.21",
+ "zip",
 ]
 
 [[package]]
@@ -3977,8 +3979,17 @@ version = "0.1.0"
 dependencies = [
  "jiff 1.1.1",
  "opencash-money",
+ "opencash-xml",
  "quick-xml",
  "regex",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "opencash-xml"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
  "thiserror 2.0.21",
 ]
 

@@ -1031,6 +1031,8 @@ async fn bank_files(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Resu
         let bytes = file.original().await?;
         let extension = if bytes.trim_ascii_start().starts_with(b"<") {
             "xml"
+        } else if bytes.starts_with(b"PK\x03\x04") {
+            "zip"
         } else {
             "txt"
         };

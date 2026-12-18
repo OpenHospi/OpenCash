@@ -3,8 +3,7 @@
 
 //! Why an audit file is refused, and where.
 
-use std::fmt;
-
+pub use opencash_xml::Location;
 use thiserror::Error;
 
 /// A refused audit file: what is wrong and where. The message names elements
@@ -16,26 +15,6 @@ pub struct XafError {
     pub location: Location,
     /// What is wrong.
     pub kind: ErrorKind,
-}
-
-/// A place in the file: the line, and the element path where one is known,
-/// such as `auditfile/company/generalLedger/ledgerAccount[2]/accTp`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Location {
-    /// The line, from 1.
-    pub line: u32,
-    /// The element path, empty outside the root element.
-    pub path: String,
-}
-
-impl fmt::Display for Location {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.path.is_empty() {
-            write!(f, "line {}", self.line)
-        } else {
-            write!(f, "line {}, {}", self.line, self.path)
-        }
-    }
 }
 
 /// What makes a file unreadable: first the XML, then the XSD, then the rules
@@ -111,4 +90,29 @@ pub enum ErrorKind {
     /// An amount outside the range OpenCash keeps.
     #[error("an amount outside the range OpenCash keeps")]
     AmountRange,
+}
+
+impl From<opencash_xml::Error> for XafError {
+    fn from(error: opencash_xml::Error) -> Self {
+        use opencash_xml::ErrorKind as Xml;
+
+        let kind = match error.kind {
+            Xml::Encoding => ErrorKind::Encoding,
+            Xml::XmlVersion => ErrorKind::XmlVersion,
+            Xml::IllegalCharacter => ErrorKind::IllegalCharacter,
+            Xml::DocumentType => ErrorKind::DocumentType,
+            Xml::UndeclaredEntity => ErrorKind::UndeclaredEntity,
+            Xml::Malformed(message) => ErrorKind::Malformed(message),
+            Xml::TooDeep(depth) => ErrorKind::TooDeep(depth),
+            Xml::TooLong(chars) => ErrorKind::TooLong(chars),
+            Xml::Namespace => ErrorKind::Namespace,
+            Xml::MixedContent => ErrorKind::UnexpectedText,
+            Xml::UnexpectedAttribute(name) => ErrorKind::UnexpectedAttribute(name),
+        };
+
+        Self {
+            location: error.location,
+            kind,
+        }
+    }
 }

@@ -21,7 +21,7 @@ use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 use zip::ZipArchive;
 
-use super::bank_import::{iban, imported};
+use super::bank_import::{LINES, by_iban, camt, iban, imported, upload_as, zipped};
 use super::documents::{pdf, session};
 use super::verenigingen::{give_role, member, vereniging};
 
@@ -542,6 +542,30 @@ async fn the_export_holds_the_bank_files_and_lines_with_their_ibans(app: Applica
             .collect::<Vec<_>>(),
         vec![("125.00", "Synthetisch Lid"), ("-40.50", "Synthetische Drukkerij")]
     );
+
+    Ok(())
+}
+
+// NOTE: BW 2:10 lid 4 and AWR art. 52 lid 5: a ZIP file the bank delivered goes along as a ZIP file.
+#[laravel::test]
+async fn the_export_names_a_kept_zip_file_by_its_kind(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let statement = camt(&by_iban(&iban(1)), 108_450, "2026-10-01", "2026-10-02", &LINES, "EUR");
+    let archive = zipped(&[("1.xml", &statement)]);
+    upload_as(&app, a, &pen, archive.clone(), "afschriften.zip")
+        .await
+        .assert_redirect();
+    let first = a
+        .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+
+    let files = files(&export(&app, a, &pen, first).await);
+    let kept: Vec<_> = files.keys().filter(|name| name.starts_with("bankbestanden/")).collect();
+    assert_eq!(kept.len(), 2);
+    let zip: Vec<_> = kept.iter().filter(|name| name.ends_with(".zip")).collect();
+    assert_eq!(zip.len(), 1, "{kept:?}");
+    assert_eq!(files[*zip[0]], archive);
 
     Ok(())
 }

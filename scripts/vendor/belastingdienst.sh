@@ -20,6 +20,10 @@
 #           tree digest hash the page with the nonce and the `ver` values
 #           blanked (page_normalize); the file itself stays verbatim as
 #           served.
+#           A page of an earlier year (the vrijwilligersregeling of 2024
+#           and 2025, whose amounts the live page no longer states) comes
+#           from its dated Internet Archive capture, fetched with `id_` so
+#           the bytes are the page as the Belastingdienst served it.
 #   odb/    for every `Belastingdienst ODB ...` row, the versioned
 #           documentation package of Ondersteuning Digitaal Berichtenverkeer
 #           (odb.belastingdienst.nl) for one aangifte stream or for the XML
@@ -76,6 +80,8 @@ sv-omzet-en-btw 0e1b6321ce19194ca01444e699ab7dfa875e51ddf09e8c9ba1fcf42e6e4e62c1
 sv-winst-en-vpb 3c94601632d11e40c8fb6560b32374a72669db2fddeb084b56b60dfdc4486ee8 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/winst-en-vennootschapsbelasting/
 sv-vrijwilligers ad8e39c06790b94d86a05daf5780c6df08aec566a39357f4f0e3652035213de8 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/
 sv-vrijwilligersregeling c7dabca73c079ad8e957e2c38c7ccb4419acf7a9961cd7b468139717bbbff539 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/vrijwilligersregeling
+sv-vrijwilligersregeling-2024 b1ff93d01393acaee44cdf38cc1fdc41738b4f5031bd3a10996cf1e79971763b https://web.archive.org/web/20240714052950id_/https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/vrijwilligersregeling
+sv-vrijwilligersregeling-2025 ab0eaf455678839e8ef433cdd525f4ce431c0ee085d8119e110b98d367de823d https://web.archive.org/web/20250514182842id_/https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/vrijwilligersregeling
 sv-giften 5023bbf7b99a28c2653c6357b677baae8b942ad8471829a34305e908053c45b8 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/giften-en-erfenissen/
 sv-als-er-iets-verandert 83bdfe66c674653106837d2b5de01aa19f630befe664358c298c5238ba93510d https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/als-er-iets-verandert/
 sv-check afd59ef418770d2314832bb79f0235f5a3f31dc396c1e4aa398a2d692980f1ce https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/hulpmiddel-check-voor-stichtingen-en-verenigingen
@@ -107,18 +113,18 @@ btw-aangifte-corrigeren a8bc36a05082119992f80701055ae9f473b53abe7210041f5dadccc9
 administratie-bewaren 8ef5505ac4c63ed8d3cc5e7ea6e301b7f5b37a953af8e7d6eae0741377502d95 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/hoelang-moet-u-gegevens-bewaren
 administratie-opzetten 4c5784b0df4044ff022def0c9e3d796357386804c92d497cffee1beaf8fc33c9 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/een_administratie_opzetten
 anbi-voorwaarden f2c7d5a1daf45cb9060fac505359b1e48800b2dbcd4c9103c461a47e51e14077 https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/goede_doelen/algemeen_nut_beogende_instellingen/aan_welke_voorwaarden_moet_een_anbi_voldoen/
-sv-copyright 4b2f6ebcea2a2ffac372086192556ea6497d87b7050705b237e30f72661cc06c https://stichtingenvereniging.belastingdienst.nl/copyright/
-sv-aftrek-voorbelasting d17b3f01c8d39feee99e6a4c7715b9a0c1587ba6864b5123afed06346fc95ed7 https://stichtingenvereniging.belastingdienst.nl/aangifte/aangifte-omzetbelasting/aftrek-voorbelasting/
-odb-copyright dbce01d57bb13074144b02efa16b992e242633d56328a025b62e8b8afb485eee https://odb.belastingdienst.nl/copyright/
+sv-copyright 59145b218d6dd970771d24cd32718d45f037fa17982ef1810e19818f748cf3b7 https://stichtingenvereniging.belastingdienst.nl/copyright/
+sv-aftrek-voorbelasting 67c3c2b7f72d2d841fd706d01d377f5f8d8fb88d33b6fa4c8751a87f77c12fdb https://stichtingenvereniging.belastingdienst.nl/aangifte/aangifte-omzetbelasting/aftrek-voorbelasting/
+odb-copyright f6e0647dfb991085d12631ded3bdd23d25ccd5b5045b7a082ec6ddb808ec8e18 https://odb.belastingdienst.nl/copyright/
 PAGES
 }
 
-# Writes page $1 to $2 with the WordPress nonce value blanked
-# (`var wtBlocks = {"nonce":"..."`) and the value of every `ver` query of an
+# Writes page $1 to $2 with the WordPress nonce values blanked
+# (`var wtBlocks = {"nonce":"..."`, `"restNonce":"..."`) and the value of every `ver` query of an
 # asset link blanked (`style.css?ver=2.5.21`, `&#038;ver=...`): the parts of a
 # WordPress page that change between two fetches of the same text.
 page_normalize() {
-  sed -E -e 's/("nonce":")[0-9a-f]+"/\1"/g' \
+  sed -E -e 's/("(nonce|restNonce)":")[0-9a-f]+"/\1"/g' \
     -e "s/((\?|&|&#038;|&amp;)ver=)[^\"'&#[:space:]]+/\1/g" "$1" > "$2"
 }
 
@@ -266,7 +272,9 @@ here: change the pin and re-run the script.
 - Source: <https://www.belastingdienst.nl/> and
   <https://stichtingenvereniging.belastingdienst.nl/> (the Stichting en
   Vereniging Loket; guidance pages) and <https://odb.belastingdienst.nl/> (Ondersteuning Digitaal Berichtenverkeer,
-  the documentation for software that files through Digipoort)
+  the documentation for software that files through Digipoort); a page of an
+  earlier year from its dated capture on <https://web.archive.org/>, as served
+  by the Belastingdienst on the capture date
 - Fetched: $fetched
 - Pages: $(corpus_file_count "$dest/pages"), each pinned by URL and sha256 in
   the script; their tree digest is the "$pages_item" row. Each sha256 and

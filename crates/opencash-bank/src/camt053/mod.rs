@@ -15,7 +15,7 @@ use value::{
 };
 
 use crate::error::{ErrorKind, ReadError};
-use crate::xml::{El, Field, Tree, many, one, opt};
+use crate::xml::{El, Element, Field, many, one, opt, parse};
 use crate::{
     AccountNumber, BalanceKind, BankAccountKind, BankBalance, BankFile, BankStatement, BankTransaction, Camt053Version,
     CreditDebit, Page, StatementAccount,
@@ -132,12 +132,12 @@ const ACCOUNT_KINDS_V02: &[&str] = &[
 ///
 /// Returns a [`ReadError`] that names the refusal and where it happened.
 pub fn read_camt053(input: &[u8]) -> Result<BankFile, ReadError> {
-    let tree = Tree::parse(input)?;
+    let tree = parse(input)?;
     let root = tree.root().ok_or_else(|| ReadError {
         location: Default::default(),
         kind: ErrorKind::UnknownMessage,
     })?;
-    let version = match tree.namespace.as_str() {
+    let version = match root.namespace().unwrap_or_default() {
         NAMESPACE_V02 => Camt053Version::V02,
         NAMESPACE_V08 => Camt053Version::V08,
         _ => return Err(root.error(ErrorKind::UnknownMessage)),
@@ -190,6 +190,14 @@ fn statement(
     if let Some(created) = fields.opt("CreDtTm") {
         date(created)?;
     }
+    // NOTE: Triodos camt.053 description: FrToDt gives the booking day in UTC, from
+    // 00:00:00.000Z to 23:59:59.999Z. The period only passes the schema's check; the
+    // balances and booking dates carry the statement's days, so no time zone moves a line.
+    if let Some(period) = fields.opt("FrToDt") {
+        let period = period.fields(&[one("FrDtTm"), one("ToDtTm")])?;
+        date(period.one("FrDtTm")?)?;
+        date(period.one("ToDtTm")?)?;
+    }
     let account = statement_account(fields.one("Acct")?, v08)?;
     let seen = seen.entry(account.number.clone()).or_default();
     let balances = fields
@@ -222,7 +230,7 @@ fn statement(
 fn statement_account(el: El<'_>, v08: bool) -> Result<StatementAccount, ReadError> {
     let fields = el.fields(if v08 { ACCOUNT_V08 } else { ACCOUNT_V02 })?;
     if let Some(currency) = fields.opt("Ccy") {
-        let value = currency.text()?;
+        let value = currency.value()?;
         if value.len() != 3 || !value.bytes().all(|b| b.is_ascii_uppercase()) {
             return Err(currency.error(ErrorKind::InvalidValue));
         }

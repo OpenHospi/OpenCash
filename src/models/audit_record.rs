@@ -196,6 +196,16 @@ pub enum AuditAction {
     /// A passkey that can be backed up was refused, or did not count, for a role that needs one that
     /// cannot; the subject is the user.
     SyncedPasskeyRefused,
+    /// A payment to a person went into the register; the subject is the payment.
+    BetalingRecorded,
+    /// A payment recorded in error left the register; the subject is the payment.
+    BetalingRemoved,
+    /// What the register holds about a person changed: the age in a year, or the address and date
+    /// of birth; the subject is the person.
+    OntvangerChanged,
+    /// The vereniging recorded its ground for the vrijwilligersregeling or whether it is
+    /// inhoudingsplichtig in a calendar year; the subject is the year.
+    RegelingJaarSet,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

@@ -245,17 +245,21 @@ pub struct Client<'a> {
     pub redirect_uri: &'a str,
 }
 
-/// Returns the authorization URL of the code flow with PKCE S256, `state` and `nonce`.
+/// Returns the authorization URL of the code flow with PKCE S256, `state` and `nonce`; with
+/// `reauthenticate` the issuer signs the user in again, whatever session it holds.
 ///
 /// # Errors
 ///
 /// Returns [`OidcError::UnsafeUrl`] when the stored endpoint no longer parses.
-// NOTE: OIDC Core 1.0 section 3.1.2.1 and RFC 7636 section 4.3.
+// NOTE: OIDC Core 1.0 section 3.1.2.1 and RFC 7636 section 4.3. `prompt=login` with `max_age=0` asks an
+// active re-authentication and an `auth_time` in the ID token; Congressus supports both (kennisbank
+// 18356268).
 pub fn authorization_url(
     authorization_endpoint: &str,
     client: &Client<'_>,
     scopes: &str,
     binding: &Binding,
+    reauthenticate: bool,
 ) -> Result<String, OidcError> {
     let mut url = endpoint(authorization_endpoint)?;
     let challenge = jwt::base64url(aws_lc_rs::digest::digest(
@@ -271,6 +275,11 @@ pub fn authorization_url(
         .append_pair("nonce", &binding.nonce)
         .append_pair("code_challenge", &challenge)
         .append_pair("code_challenge_method", "S256");
+    if reauthenticate {
+        url.query_pairs_mut()
+            .append_pair("prompt", "login")
+            .append_pair("max_age", "0");
+    }
 
     Ok(url.into())
 }
@@ -329,6 +338,8 @@ pub struct Expected<'a> {
     pub nonce: &'a str,
     pub algorithms: &'a [SigningAlg],
     pub now: i64,
+    /// When the request that asked a re-authentication left, for a token that must prove one.
+    pub reauthenticated_after: Option<i64>,
 }
 
 /// How far the issuer's clock may run ahead of OpenCash's, in seconds.
@@ -381,6 +392,15 @@ fn claims_of(claims: &Value, expected: &Expected<'_>) -> Result<IdToken, OidcErr
     let nonce = claims["nonce"].as_str().unwrap_or_default();
     if !same(nonce.as_bytes(), expected.nonce.as_bytes()) {
         return Err(OidcError::Invalid("nonce"));
+    }
+    // NOTE: OIDC Core 1.0 section 3.1.2.1 (`max_age`) and section 3.1.3.7 item 13: after `max_age=0` the
+    // token carries `auth_time`, and a sign-in from before the request proves no re-authentication.
+    if let Some(after) = expected.reauthenticated_after
+        && !claims["auth_time"]
+            .as_i64()
+            .is_some_and(|auth_time| auth_time >= after - SKEW && auth_time <= expected.now + SKEW)
+    {
+        return Err(OidcError::Invalid("auth_time"));
     }
     let subject = claims["sub"]
         .as_str()
