@@ -110,7 +110,8 @@
         "export": "Download de export voor die datum als de vereniging het boekjaar langer wil bewaren.",
         "button": "Naar de export",
         "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat :vereniging zich met dit adres aanmeldde.",
-        "open": "Deze boekingen hebben een document en staan op debiteuren of crediteuren, en die rekening staat niet op nul. Hoort een ervan bij een vordering of schuld die nog open is? Zet dan bij het document Actueel tot, dan blijft het bewaard."
+        "open": "Deze boekingen hebben een document en staan op debiteuren of crediteuren, en die rekening staat niet op nul. Hoort een ervan bij een vordering of schuld die nog open is? Zet dan bij het document Actueel tot, dan blijft het bewaard.",
+        "xaf_body": "De XAF van boekjaar :from tot en met :to uit het vorige pakket van :vereniging is 7 jaar na het einde bewaard en daarna een jaar als export. Op :date verwijdert OpenCash die XAF."
     },
     "kept_retention": {
         "subject": "Documenten van :vereniging worden op :date uit OpenCash verwijderd",
@@ -126,5 +127,19 @@
         "body": "Om :time (Nederlandse tijd) logde iemand via je vereniging in op je account bij :vereniging, en de passkey die daarna werd gevraagd, is geweigerd.",
         "unexpected": "Was jij dit niet? Wijzig meteen je wachtwoord bij je vereniging, verwijder onder Mijn account elke passkey die je niet herkent en neem contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat een inlog op je account bij :vereniging mislukte bij de passkey."
+    },
+    "dormancy_notice": {
+        "subject": "Niemand met een rol logt in bij :vereniging",
+        "title": "Niemand met een rol logt in",
+        "body": "Sinds :since heeft niemand met een rol bij :vereniging ingelogd in OpenCash. Logt er vóór :dormant_on niemand met een rol in, dan wordt de administratie alleen-lezen en stopt de koppeling met Mollie. Eén inlog van iemand met een rol is genoeg.",
+        "retention": "De bewaartermijnen lopen gewoon door; OpenCash verwijdert niets eerder.",
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "dormant": {
+        "subject": "De administratie van :vereniging is alleen-lezen",
+        "title": "Administratie alleen-lezen",
+        "body": "Sinds :since heeft niemand met een rol bij :vereniging ingelogd in OpenCash. Daarom is de administratie sinds :dormant_on alleen-lezen en is de koppeling met Mollie gestopt. Eén inlog van iemand met een rol maakt haar weer actief; Mollie koppel je daarna opnieuw.",
+        "retention": "De bewaartermijnen lopen gewoon door; OpenCash verwijdert niets eerder.",
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
     }
 }

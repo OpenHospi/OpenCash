@@ -1,1 +1,0 @@
-- Signing up no longer asks whether membership reveals a faith, political opinion or trade-union membership, and invitations never wait for a ground of GDPR article 9: whether a vereniging processes such data, and on which ground, is its own responsibility as controller.

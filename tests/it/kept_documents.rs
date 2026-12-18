@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 use super::assets::{algemeen, line_of, make, purchase, result_account};
 use super::database::check_now;
 use super::documents::{photo, session};
+use super::dormancy::sign_in;
 use super::retention::{Books, boekjaar_exists, books, post, run_on};
 use super::verenigingen::{give_role, member, vereniging};
 
@@ -245,6 +246,8 @@ async fn a_current_document_outlasts_its_boekjaar_and_goes_on_its_own_date(app: 
         })
         .await?;
     app.travel_to(date(2035, 9, 2).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    // The penningmeester signs in after the years the test skips, or the vereniging sleeps.
+    sign_in(&app, &pen).await?;
     let kept = row(&app, &pen, a, shown, receipt).await;
     assert_eq!(kept["entry"], json!({ "id": null, "number": "2026-0003" }));
     assert_eq!(kept["kept"], json!({ "until": null, "by": "actueel" }));
@@ -411,6 +414,7 @@ async fn the_first_notice_lists_documents_that_may_belong_to_an_open_claim(app: 
         vereniging: a,
         boekjaar: first,
         first: true,
+        xaf_file: None,
     })
     .await
     .assert_succeeded();
@@ -426,6 +430,7 @@ async fn the_first_notice_lists_documents_that_may_belong_to_an_open_claim(app: 
         vereniging: a,
         boekjaar: first,
         first: true,
+        xaf_file: None,
     })
     .await
     .assert_succeeded();

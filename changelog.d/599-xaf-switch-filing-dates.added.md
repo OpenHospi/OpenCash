@@ -1,1 +1,0 @@
-- When a vereniging switches to OpenCash, the penningmeester can give the date each btw tijdvak before the switch was filed from the previous package. Under Instellingen, Btw en vpb such a tijdvak shows as filed elsewhere, with its date or with "Elders ingediend, datum onbekend".

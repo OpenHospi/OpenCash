@@ -25,6 +25,7 @@ for (const { slug, path } of screens) {
 for (const path of [
     '/_fixtures/boekingen',
     '/_fixtures/boekingen/concepten',
+    '/_fixtures/boekingen/terugkerend',
     '/_fixtures/te-verwerken',
     '/_fixtures/declaraties',
     '/_fixtures/declaraties/beoordelen',
@@ -521,6 +522,7 @@ test('an asset from the beginbalans asks its cost, purchase date and depreciatio
 
 for (const [path, row, name] of [
     ['/_fixtures/boekingen/concepten', /^Acties voor/, 'Verwijderen'],
+    ['/_fixtures/boekingen/terugkerend', /^Acties voor/, 'Stoppen'],
     ['/_fixtures/boekingen/nieuw', null, /^Regel \d+ verwijderen$/],
     ['/_fixtures/instellingen/kostenplaatsen', 'Acties voor Kerstdiner', 'Verwijderen'],
     ['/_fixtures/account/passkeys', /^Acties voor/, 'Verwijderen'],

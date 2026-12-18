@@ -1,1 +1,0 @@
-- The penningmeester links a kostenplaats to its own kas and bank accounts from its row menu under Instellingen, Kostenplaatsen; an account that is no kas or bank account, or that another kostenplaats owns, is refused.

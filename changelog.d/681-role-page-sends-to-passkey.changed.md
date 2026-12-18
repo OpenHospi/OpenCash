@@ -1,1 +1,0 @@
-- A board member, kascommissie member or aspirant-penningmeester who signs in through the issuer with one factor keeps the member pages. Opening a page of their role now sends them to give their passkey, or to add one with a link back to their declaraties, instead of showing a refusal.
