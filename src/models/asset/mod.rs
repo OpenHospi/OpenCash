@@ -7,6 +7,7 @@
 
 mod booking;
 mod herziening;
+mod pro_rata;
 mod register;
 pub mod schedule;
 
@@ -25,6 +26,7 @@ use crate::models::{
 
 pub use booking::{DepreciationProposal, Disposal, ProposedLine};
 pub use herziening::HerzieningRow;
+pub use pro_rata::{HerzieningRatio, HerzieningRatioId, ProRata, RatioBasis, RatioError, Ratios};
 pub use register::{Pending, Reconciled, Registered};
 use schedule::Straight;
 

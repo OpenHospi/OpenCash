@@ -253,6 +253,9 @@ pub enum AuditAction {
     AssetDisposed,
     AssetsDepreciated,
     AssetSettingsSet,
+    /// The penningmeester set a deduction ratio of a boekjaar for the herziening; the subject is the
+    /// ratio.
+    HerzieningRatioSet,
     /// A payment to a person went into the register; the subject is the payment.
     BetalingRecorded,
     /// A payment recorded in error left the register; the subject is the payment.

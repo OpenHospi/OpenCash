@@ -15,14 +15,14 @@ use crate::http::handlers::{
     budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_keys, corrections, current_session,
     declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections,
     declaraties, document_currents, document_details, document_files, document_pages, documents, entry_documents,
-    exports, fiscal_status, hardware_key, home, iban_prefill, integrations, invitations, issuer_reauthentications,
-    issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language,
-    leave_confirmations, leaving, mollie_authorizations, mollie_connections, omzetbelastingnummers, ontvanger_gegevens,
-    ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
-    recovery_codes, recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in,
-    sign_in_choices, sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen,
-    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren,
-    xaf_import_confirmations, xaf_imports,
+    exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations, invitations,
+    issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
+    kostenplaatsgroepen, language, leave_confirmations, leaving, mollie_authorizations, mollie_connections,
+    omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys,
+    penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings, recurring_skips, reports, rgs_moves,
+    roles, second_factor, sessions, sign_in, sign_in_choices, sign_in_domains, sign_in_settings, signup, site,
+    skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
+    vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -224,6 +224,7 @@ pub fn routes(route: &mut Router) {
         route.get("/rapporten/balans", reports::balans::show);
         route.get("/rapporten/btw", reports::btw::show);
         route.get("/rapporten/herziening", reports::herziening::show);
+        route.put("/rapporten/herziening/verhouding", herziening_ratios::update);
         route.get(
             "/rapporten/staat-van-baten-en-lasten",
             reports::staat_van_baten_en_lasten::show,
