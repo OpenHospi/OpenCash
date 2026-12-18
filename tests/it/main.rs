@@ -56,6 +56,7 @@ mod mail_content;
 mod mailables;
 mod mollie;
 mod mollie_live;
+mod mollie_pull;
 mod overview;
 mod passkey_resets;
 mod passkeys;
