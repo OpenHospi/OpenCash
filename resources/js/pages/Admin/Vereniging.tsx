@@ -5,13 +5,15 @@ import { useForm, usePage } from '@inertiajs/react';
 import { CheckIcon } from 'lucide-react';
 import { useState } from 'react';
 
-import { type AdminPerson, AdminFrame } from '@/components/admin-frame';
+import type { AdminPerson } from '@/components/admin-sidebar';
 import { FormDialog } from '@/components/form-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
+import { AdminLayout } from '@/layouts/AdminLayout';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { AdminVereniging } from './Verenigingen';
 
@@ -37,70 +39,111 @@ export default function Vereniging({ base, admin, vereniging, deletionStartedAt 
         [a.entries, vereniging.journal_entries],
         [a.documents, vereniging.documents],
     ];
-    const signup: [string, string | null][] = [
-        [a.submitted, vereniging.submitted_at && date(vereniging.submitted_at)],
-        [a.kvkNumber, vereniging.kvk_number],
-        [a.kvkResult, vereniging.kvk_check && a.kvkChecks[vereniging.kvk_check]],
-        [a.kvkExtract, vereniging.kvk_extract && a.kvkExtracts[vereniging.kvk_extract]],
-        [a.fast, vereniging.fast_lane === null ? null : vereniging.fast_lane ? a.yes : a.no],
-        [a.city, vereniging.city],
-        [a.login, vereniging.sign_in && a.signIns[vereniging.sign_in]],
-        [a.domain, vereniging.email_domain],
-        [a.boardRole, vereniging.board_role && t.signup.roles[vereniging.board_role]],
-        [a.kind, vereniging.kind && t.signup.kinds[vereniging.kind]],
-        [t.signup.btw, vereniging.btw_plichtig === null ? null : vereniging.btw_plichtig ? a.yes : a.no],
-        [a.about, vereniging.about],
-        [a.link, vereniging.link],
-    ];
-    for (const [label, value] of signup) {
-        if (value !== null) facts.push([label, value]);
-    }
+    const signup = (
+        [
+            [a.submitted, vereniging.submitted_at && date(vereniging.submitted_at)],
+            [a.kvkNumber, vereniging.kvk_number],
+            [a.kvkResult, vereniging.kvk_check && a.kvkChecks[vereniging.kvk_check]],
+            [a.kvkExtract, vereniging.kvk_extract && a.kvkExtracts[vereniging.kvk_extract]],
+            [a.fast, vereniging.fast_lane === null ? null : vereniging.fast_lane ? a.yes : a.no],
+            [a.city, vereniging.city],
+            [a.login, vereniging.sign_in && a.signIns[vereniging.sign_in]],
+            [a.domain, vereniging.email_domain],
+            [a.boardRole, vereniging.board_role && t.signup.roles[vereniging.board_role]],
+            [a.kind, vereniging.kind && t.signup.kinds[vereniging.kind]],
+            [t.signup.btw, vereniging.btw_plichtig === null ? null : vereniging.btw_plichtig ? a.yes : a.no],
+            [a.about, vereniging.about],
+            [a.link, vereniging.link],
+        ] satisfies [string, string | null][]
+    ).filter((fact): fact is [string, string] => fact[1] !== null);
+    const pending = vereniging.status === 'pending';
+    const notes = [deletionStartedAt && a.deletionStarted(date(deletionStartedAt)), vereniging.held && a.held].filter(
+        (note) => typeof note === 'string',
+    );
 
     return (
-        <AdminFrame title={vereniging.name} base={base} admin={admin}>
-            <h1 className="text-2xl font-semibold tracking-tight">{vereniging.name}</h1>
+        <AdminLayout
+            title={vereniging.name}
+            base={base}
+            admin={admin}
+            section={pending ? 'aanmeldingen' : 'verenigingen'}
+            crumb={
+                pending ? { label: a.queue, href: `${base}/aanmeldingen` } : { label: a.verenigingen, href: `${base}/` }
+            }
+        >
             {changed && (
                 <Alert role="status">
                     <CheckIcon />
                     <AlertDescription>{a.changed}</AlertDescription>
                 </Alert>
             )}
-            <dl className="grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-                {facts.map(([label, value]) => (
-                    <div key={label} className="contents">
-                        <dt className="text-muted-foreground">{label}</dt>
-                        <dd className="tabular-nums break-words">{value}</dd>
-                    </div>
-                ))}
-            </dl>
-            {deletionStartedAt && <p>{a.deletionStarted(date(deletionStartedAt))}</p>}
-            {vereniging.held && <p>{a.held}</p>}
-            {admin.role === 'bestuur' && (
-                <div className="flex flex-wrap gap-2">
-                    {vereniging.status === 'suspended' ? (
-                        <Reason
-                            label={a.lift}
-                            title={a.liftTitle(vereniging.name)}
-                            href={`${href}/suspension`}
-                            method="delete"
-                        />
-                    ) : (
-                        vereniging.status !== 'rejected' && (
-                            <Reason
-                                label={a.suspend}
-                                title={a.suspendTitle(vereniging.name)}
-                                href={`${href}/suspension`}
-                                method="post"
-                            />
-                        )
-                    )}
-                    <Hold name={vereniging.name} href={`${href}/hold`} held={vereniging.held} />
-                    {vereniging.leaving && !vereniging.held && !deletionStartedAt && (
-                        <StartDeletion name={vereniging.name} href={`${href}/deletion`} />
-                    )}
-                </div>
-            )}
-        </AdminFrame>
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+                <Facts title={a.details} facts={facts} />
+                {signup.length > 0 && <Facts title={a.signup} facts={signup} />}
+                {(admin.role === 'bestuur' || notes.length > 0) && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>
+                                <h2>{a.decisions}</h2>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-4">
+                            {notes.map((note) => (
+                                <p key={note}>{note}</p>
+                            ))}
+                            {admin.role === 'bestuur' && (
+                                <div className="flex flex-wrap gap-2">
+                                    {vereniging.status === 'suspended' ? (
+                                        <Reason
+                                            label={a.lift}
+                                            title={a.liftTitle(vereniging.name)}
+                                            href={`${href}/suspension`}
+                                            method="delete"
+                                        />
+                                    ) : (
+                                        vereniging.status !== 'rejected' && (
+                                            <Reason
+                                                label={a.suspend}
+                                                title={a.suspendTitle(vereniging.name)}
+                                                href={`${href}/suspension`}
+                                                method="post"
+                                            />
+                                        )
+                                    )}
+                                    <Hold name={vereniging.name} href={`${href}/hold`} held={vereniging.held} />
+                                    {vereniging.leaving && !vereniging.held && !deletionStartedAt && (
+                                        <StartDeletion name={vereniging.name} href={`${href}/deletion`} />
+                                    )}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+        </AdminLayout>
+    );
+}
+
+/** A card of label and value pairs. */
+function Facts({ title, facts }: { title: string; facts: [string, string | number][] }) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>
+                    <h2>{title}</h2>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+                    {facts.map(([label, value]) => (
+                        <div key={label} className="contents">
+                            <dt className="text-muted-foreground">{label}</dt>
+                            <dd className="tabular-nums break-words">{value}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </CardContent>
+        </Card>
     );
 }
 

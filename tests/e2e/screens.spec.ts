@@ -97,7 +97,7 @@ test('the budget card shows the booked amount alone with the budget on its own l
     }
 });
 
-for (const mail of ['uitnodiging', 'boekjaar-heropend', 'code']) {
+for (const mail of ['uitnodiging', 'boekjaar-heropend', 'code', 'aanmelding']) {
     for (const lang of ['nl', 'en']) {
         const path = `/_fixtures/mail/${mail}?lang=${lang}`;
         test(`the e-mail ${path} has the OpenCash logo and passes the axe scan`, async ({ page }) => {

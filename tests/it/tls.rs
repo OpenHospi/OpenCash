@@ -87,6 +87,7 @@ fn start(environment: &str, url: &str) {
             ("DB_REKEY_URL", url),
             ("DB_ADMIN_URL", url),
             ("ADMIN_HOST", "admin.example.test"),
+            ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
         ])
         .with_envs(OPENBAO)
         .create();
@@ -99,6 +100,7 @@ fn production_needs_the_rekey_users_own_url() {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", "production"),
+            ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
             (
                 "DATABASE_URL",
                 "postgres://opencash@db.example.test/opencash?sslrootcert=system",
@@ -160,6 +162,7 @@ fn start_with(extra: (&str, &str)) {
             ("DB_REKEY_URL", url),
             ("DB_ADMIN_URL", url),
             ("ADMIN_HOST", "admin.example.test"),
+            ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
             extra,
         ])
         .with_envs(OPENBAO)

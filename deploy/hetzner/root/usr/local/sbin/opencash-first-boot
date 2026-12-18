@@ -78,6 +78,7 @@ ADMIN_GOOGLE_CLIENT_SECRET=
 ADMIN_GOOGLE_HD=openhospi.nl
 ADMIN_GROUP_SUPPORT=opencash-admin-support@opencash.nl
 ADMIN_GROUP_BESTUUR=opencash-admin-bestuur@opencash.nl
+ADMIN_NOTIFY_ADDRESS=ops@opencash.nl
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database

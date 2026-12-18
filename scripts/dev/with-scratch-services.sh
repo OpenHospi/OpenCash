@@ -39,6 +39,15 @@ for tool in initdb pg_ctl psql bao openssl node; do
   }
 done
 
+# A migration can pass on one minor of PostgreSQL and fail on another, so the scratch server runs the
+# version CI runs, as docs/VERSIONS.md pins it.
+pinned="$(sed -n 's/^| PostgreSQL (tests and CI) | \([0-9][0-9.]*\) .*/\1/p' "$root/docs/VERSIONS.md")"
+running="$("$(dirname "$(command -v pg_ctl)")/postgres" --version | sed -n 's/.* \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')"
+if [[ -z $pinned || $running != "$pinned" ]]; then
+  echo "$0: PostgreSQL ${running:-of unknown version} is on the PATH; CI runs ${pinned:-a version docs/VERSIONS.md does not name} (docs/VERSIONS.md)" >&2
+  exit 1
+fi
+
 free_port() {
   node -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); });'
 }

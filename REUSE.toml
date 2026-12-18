@@ -85,7 +85,7 @@ SPDX-License-Identifier = "MIT"
 
 # The favicons and the e-mail logo scripts/brand/favicons.sh renders from assets/brand/.
 [[annotations]]
-path = ["public/favicon.ico", "public/apple-touch-icon.png", "public/mail/opencash-lockup.png"]
+path = ["public/favicon.ico", "public/apple-touch-icon.png", "public/mail/opencash-lockup.png", "public/mail/opencash-lockup-dark.png"]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"
 SPDX-License-Identifier = "MIT"

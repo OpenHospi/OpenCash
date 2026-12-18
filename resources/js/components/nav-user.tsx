@@ -34,13 +34,23 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { isTheme, themes, useTheme } from '@/components/theme-provider';
 import { useMessages } from '@/lang';
-import { signOut } from '@/session';
 
 const themeIcons = { system: MonitorIcon, light: SunIcon, dark: MoonIcon };
 
 // shadcn/ui block sidebar-07's user menu, with what OpenCash offers: the user's own settings, the
-// language, the theme, signing out here and signing out on every device.
-export function NavUser({ user, account }: { user: { name: string; email: string }; account: string | null }) {
+// language, the theme, signing out here and, where the frame offers it, on every device.
+export function NavUser({
+    user,
+    account,
+    onSignOut,
+    onSignOutEverywhere,
+}: {
+    /** The first line names the person, the second their e-mail address or role. */
+    user: { name: string; email: string };
+    account: string | null;
+    onSignOut: () => void;
+    onSignOutEverywhere?: () => void;
+}) {
     const t = useMessages();
     const { isMobile } = useSidebar();
     const { theme, setTheme } = useTheme();
@@ -124,14 +134,16 @@ export function NavUser({ user, account }: { user: { name: string; email: string
                             </DropdownMenuSubContent>
                         </DropdownMenuSub>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => signOut('/sign-in')}>
+                        <DropdownMenuItem onClick={onSignOut}>
                             <LogOutIcon />
                             {t.session.signOut}
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => signOut('/sessions')}>
-                            <MonitorSmartphoneIcon />
-                            {t.session.endAll}
-                        </DropdownMenuItem>
+                        {onSignOutEverywhere && (
+                            <DropdownMenuItem onClick={onSignOutEverywhere}>
+                                <MonitorSmartphoneIcon />
+                                {t.session.endAll}
+                            </DropdownMenuItem>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             </SidebarMenuItem>

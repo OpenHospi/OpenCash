@@ -283,6 +283,12 @@ pub enum AuditAction {
     /// A bestuurslid uploaded the KvK extract and OpenCash checked it; the subject is the
     /// extract's row, which keeps what the check found.
     KvkExtractChecked,
+    /// The penningmeester chose the day the Mollie pull starts and the Mollie-saldo account; the
+    /// subject is the connection.
+    MollieStartChosen,
+    /// The penningmeester posted the entry that brings the Mollie-saldo account to Mollie's
+    /// balance at the start; the subject is the connection.
+    MollieOpeningPosted,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.
