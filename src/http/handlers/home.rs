@@ -12,8 +12,9 @@ use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
-    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
-    RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging, VerenigingStatus, today,
+    Declaratie, DeclaratiePayout, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId,
+    Kostenplaats, LedgerPolicy, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging,
+    VerenigingStatus, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -343,6 +344,12 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         let count = Declaratie::count_waiting(user.vereniging_id).await?;
         children.push(json!({ "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count }));
         children.push(json!({ "href": "/declaraties/alle", "page": "alleDeclaraties" }));
+        // Uitbetalen is the penningmeester's, while the vereniging pays by a SEPA file.
+        if user.can(LedgerPolicy::configure, ()).await?
+            && Vereniging::find_or_fail(user.vereniging_id).await?.declaratie_payout == DeclaratiePayout::Sepa
+        {
+            children.push(json!({ "href": "/declaraties/uitbetalen", "page": "uitbetalen" }));
+        }
     }
     // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur, the kascommissie and the aspirant-penningmeester
     // see the register of payments to people.
