@@ -1,1 +1,0 @@
-- The penningmeester can let OpenCash prefill a member's IBAN from Congressus: with the new switch under Settings > Sign-in, a member who signs in through Congressus finds their IBAN already in the declaratie form.

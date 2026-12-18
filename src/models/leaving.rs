@@ -240,6 +240,21 @@ impl Vereniging {
             .and_then(|last| last.tomorrow().ok())
     }
 
+    /// Returns the last of the read-only days when `today` is one of them, or after them while the
+    /// deletion waits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the date leaves the calendar.
+    pub fn read_only_until(&self, today: Date) -> laravel::Result<Option<Date>> {
+        Ok(self
+            .read_only_from()
+            .filter(|from| *from <= today)
+            .and(self.deletable_from())
+            .map(|from| from.yesterday())
+            .transpose()?)
+    }
+
     /// The first day on which a person of the OpenCash team may start the deletion: after the
     /// 30 days after the end date, or the 90 days after the vereffening ended.
     pub fn deletable_from(&self) -> Option<Date> {
@@ -350,6 +365,7 @@ impl Vereniging {
 /// is not here.
 pub const TENANT_TABLES: &[&str] = &[
     "herziening_ratios",
+    "congressus_keys",
     "recurring_bookings",
     "retention_deletions",
     "retention_notices",

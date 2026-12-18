@@ -411,6 +411,7 @@ async fn the_first_notice_lists_documents_that_may_belong_to_an_open_claim(app: 
         vereniging: a,
         boekjaar: first,
         first: true,
+        xaf_file: None,
     })
     .await
     .assert_succeeded();
@@ -426,6 +427,7 @@ async fn the_first_notice_lists_documents_that_may_belong_to_an_open_claim(app: 
         vereniging: a,
         boekjaar: first,
         first: true,
+        xaf_file: None,
     })
     .await
     .assert_succeeded();

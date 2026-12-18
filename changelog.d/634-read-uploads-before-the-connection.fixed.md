@@ -1,1 +1,0 @@
-- A slow upload no longer keeps other requests waiting: OpenCash reads uploaded files before a request takes its database connection.

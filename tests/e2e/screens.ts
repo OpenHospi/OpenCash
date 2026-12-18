@@ -22,6 +22,7 @@ export const screens: Screen[] = [
     { slug: 'boekingen-leeg', path: '/_fixtures/boekingen?state=empty' },
     { slug: 'boekingen-zoeken', path: '/_fixtures/boekingen?zoek=drukwerk&verberg=1' },
     { slug: 'concepten', path: '/_fixtures/boekingen/concepten' },
+    { slug: 'terugkerend', path: '/_fixtures/boekingen/terugkerend' },
     { slug: 'boeking', path: '/_fixtures/boekingen/2026-0021' },
     { slug: 'boeking-correctie', path: '/_fixtures/boekingen/2026-0025' },
     { slug: 'boeking-tegenboeking', path: '/_fixtures/boekingen/2026-0024' },

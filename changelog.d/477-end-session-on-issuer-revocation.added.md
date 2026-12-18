@@ -1,1 +1,0 @@
-- A member whom the association removes from Congressus, or whose Congressus account stops being active, loses every OpenCash session within 5 minutes: OpenCash keeps the refresh token of each sign-in through the issuer, encrypted, and asks the issuer about it every 4 minutes. This needs "Refresh token toestaan" on in the association's Congressus app.
