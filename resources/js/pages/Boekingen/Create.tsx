@@ -29,6 +29,7 @@ import { cn } from 'cn';
 
 type Kind = keyof Messages['newBooking']['kinds'];
 type Errors = Partial<Record<string, string>>;
+type Rubriek = keyof Messages['rapporten']['rubrieken'];
 
 /** A line of a saved concept; every field may still be empty. */
 interface DraftLine {
@@ -41,7 +42,9 @@ interface DraftLine {
     debit: number | null;
     credit: number | null;
     /** The rubriek of the aangifte a memoriaal line counts in, kept from the line it corrects. */
-    rubriek?: string | null;
+    rubriek?: Rubriek | null;
+    /** The RGS mutatie code of a memoriaal line on a balans account, kept from the line it corrects. */
+    rgs_mutatie?: string | null;
 }
 
 /** The form a concept saved, as the server decrypted it. */
@@ -721,7 +724,9 @@ interface Row {
     subkostenplaats?: string;
     debit: number;
     credit: number;
-    rubriek?: string;
+    rubriek?: Rubriek;
+    /** The mutatie code with the account it belongs to; it goes when the account changes. */
+    mutatie?: { account: string; code: string };
 }
 
 function Memoriaal({
@@ -756,6 +761,8 @@ function Memoriaal({
                       debit: line.debit ?? 0,
                       credit: line.credit ?? 0,
                       rubriek: line.rubriek ?? undefined,
+                      mutatie:
+                          account && line.rgs_mutatie ? { account: account.number, code: line.rgs_mutatie } : undefined,
                   };
               })
             : [empty(0), empty(1)],
@@ -886,7 +893,8 @@ function Memoriaal({
                                     error(path('debit')) ??
                                     error(path('kostenplaats')) ??
                                     error(path('subkostenplaats')) ??
-                                    error(path('rubriek'))
+                                    error(path('rubriek')) ??
+                                    error(path('rgs_mutatie'))
                                 }
                                 onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
                             />
@@ -901,7 +909,13 @@ function Memoriaal({
                                 onCents={(cents) => update(row.key, { credit: cents ?? 0 })}
                             />
                             {row.rubriek && (
-                                <input type="hidden" name={`lines[${index}][rubriek]`} value={row.rubriek} />
+                                <p className="col-span-full text-sm text-muted-foreground @3xl:col-start-2 @3xl:-col-end-2 @3xl:row-start-2">
+                                    {n.rubriekOf(row.rubriek, t.rapporten.rubrieken[row.rubriek])}
+                                    <input type="hidden" name={`lines[${index}][rubriek]`} value={row.rubriek} />
+                                </p>
+                            )}
+                            {row.mutatie?.account === row.account && (
+                                <input type="hidden" name={`lines[${index}][rgs_mutatie]`} value={row.mutatie.code} />
                             )}
                         </LineRow>
                     );

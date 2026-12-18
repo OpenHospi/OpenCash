@@ -63,6 +63,7 @@ pub async fn create(
                 btw: None,
                 btw_cents: None,
                 rubriek: line.btw_code,
+                rgs_mutatie: line.rgs_mutatie,
             })
         })
         .collect::<laravel::Result<Vec<_>>>()?;

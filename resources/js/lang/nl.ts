@@ -226,7 +226,7 @@ const nl = {
         other: 'Deze pagina kan niet worden getoond.',
     },
     validation: {
-        liftReason: 'Geef een reden voor het opheffen van de schorsing.',
+        adminReason: 'Geef een reden.',
         preservationOrder: 'Bevestig dat er geen bewaarbevel loopt.',
         boekjaarClosed: 'Deze datum valt niet in een open boekjaar.',
         date: 'Vul een geldige datum in.',
@@ -237,6 +237,7 @@ const nl = {
         account: 'Kies een rekening uit de lijst.',
         moneyAccount: 'Kies een kas- of bankrekening.',
         sameAccount: 'Kies een andere rekening dan bij Van.',
+        rgsMutatie: 'Deze RGS-mutatiecode hoort niet bij deze rekening.',
         twoLines: 'Een memoriaal heeft minstens twee regels.',
         debitOrCredit: 'Vul debet of credit in, niet allebei.',
         kostenplaats: 'Kies een actieve kostenplaats, alleen bij baten of lasten.',
@@ -373,6 +374,7 @@ const nl = {
         to: 'Naar',
         documentHint: 'Foto of PDF',
         fromDocument: 'Boeken vanuit document',
+        rubriekOf: (rubriek: string, name: string) => `Btw-rubriek ${rubriek}: ${name}`,
         differenceOf: (amount: string) => `Verschil ${amount}`,
         correcting: (number: string) => `Je corrigeert ${number}`,
         reasonRequired: 'Geef een reden voor de correctie.',
@@ -810,6 +812,7 @@ const nl = {
         deletionTitle: (name: string) => `Verwijderen van ${name} starten?`,
         deletionStarted: (date: string) => `Verwijderen gestart op ${date}.`,
         noPreservationOrder: 'Er loopt geen bevel om gegevens van deze vereniging te bewaren.',
+        reasonPrivacy: 'Zet geen persoonsgegevens in de reden.',
         changed: 'Opgeslagen.',
     },
     koppelingenExtra: {

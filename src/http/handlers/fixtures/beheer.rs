@@ -45,14 +45,14 @@ pub async fn index(Query(variant): Query<Variant>) -> Page {
 }
 
 /// Shows the metadata of one vereniging, with the bestuur's decisions (`?role=support` without,
-/// `?state=suspended` for a suspended one).
+/// `?state=suspended` or `?state=rejected` for a suspended or a rejected one).
 pub async fn show(Query(variant): Query<Variant>) -> Page {
     inertia::render(
         "Admin/Vereniging",
         props! {
             base => "/admin",
             admin => admin(&variant),
-            vereniging => json!({ "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": if variant.state == "suspended" { "suspended" } else { "active" }, "users": 14, "journal_entries": 1204, "documents": 388 }),
+            vereniging => json!({ "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": match variant.state.as_str() { "suspended" => "suspended", "rejected" => "rejected", _ => "active" }, "users": 14, "journal_entries": 1204, "documents": 388 }),
             deletionStartedAt => if variant.state == "deleting" { json!("2026-12-17T10:00:00Z") } else { Value::Null },
         },
     )

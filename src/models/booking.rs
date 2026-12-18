@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use laravel::db;
 use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
@@ -97,6 +98,8 @@ pub struct BookingLine {
     pub btw_cents: Option<i64>,
     /// The rubriek of the aangifte a memoriaal line counts in, as the line it corrects did.
     pub rubriek: Option<String>,
+    /// The RGS mutatie code of a memoriaal line on a balans account, as the line it corrects had.
+    pub rgs_mutatie: Option<String>,
 }
 
 /// A booking form as its author saves it for later: any field may still be empty.
@@ -137,6 +140,7 @@ pub struct DraftLine {
     #[validate(min_value(0).message("btwAmount"))]
     pub btw_cents: Option<i64>,
     pub rubriek: Option<String>,
+    pub rgs_mutatie: Option<String>,
 }
 
 /// The accounts, kostenplaatsen and subkostenplaatsen a line may name.
@@ -205,6 +209,7 @@ impl Booking {
             BookingKind::Overboeking => (self.transfer_lines(&choices)?, false),
             BookingKind::Memoriaal => (self.memoriaal_lines(&choices)?, false),
         };
+        check_mutaties(vereniging, &lines).await?;
         let reason = self.reason.filter(|reason| !reason.trim().is_empty());
         if differs && reason.is_none() {
             invalid!(reason => "btwReason");
@@ -351,10 +356,38 @@ impl Booking {
                 if let Some(rubriek) = &line.rubriek {
                     booked.btw_code = Some(choices.rubriek(index, rubriek, self.date)?.to_owned());
                 }
+                booked.rgs_mutatie.clone_from(&line.rgs_mutatie);
                 Ok(booked)
             })
             .collect()
     }
+}
+
+/// Checks the RGS mutatie code of each line that carries one: a level-5 code under the RGS code
+/// of its balans account, in the account's RGS version. Only a memoriaal line carries one, so the
+/// line's index is its index on the form.
+// NOTE: RGS 3.9 (referentiegrootboekschema.nl): a level-5 mutatie code under a balans code names
+// the kind of movement; the journal_line_rgs_mutatie trigger refuses any other code again.
+async fn check_mutaties(vereniging: VerenigingId, lines: &[NewLine]) -> laravel::Result<()> {
+    for (index, line) in lines.iter().enumerate() {
+        let Some(mutatie) = line.rgs_mutatie.as_deref() else {
+            continue;
+        };
+        let account = line.account;
+        let known = db::query!(
+            "SELECT EXISTS (SELECT FROM accounts a
+                              JOIN rgs_codes r ON r.version = a.rgs_version AND r.parent = a.rgs_code
+                             WHERE a.vereniging_id = {vereniging} AND a.id = {account} AND a.rgs_code LIKE 'B%'
+                               AND r.code = {mutatie} AND r.level = 5)"
+        )
+        .scalar::<bool>()
+        .await?;
+        if known != Some(true) {
+            invalid!(format!("lines.{index}.rgs_mutatie") => "rgsMutatie");
+        }
+    }
+
+    Ok(())
 }
 
 fn amount() -> laravel::Error {
