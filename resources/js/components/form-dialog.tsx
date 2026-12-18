@@ -53,7 +53,8 @@ export function FormDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             {trigger && <DialogTrigger render={trigger} />}
-            <DialogContent className="sm:max-w-md" finalFocus={finalFocus}>
+            {/* A long form scrolls inside the dialog, so its buttons stay reachable on a short screen. */}
+            <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md" finalFocus={finalFocus}>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();

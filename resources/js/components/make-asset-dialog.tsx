@@ -124,7 +124,7 @@ export function MakeAssetDialog({
                     name="kostenplaats"
                     label={t.common.kostenplaats}
                     items={kostenplaatsen}
-                    defaultValue={line.kostenplaats ?? null}
+                    defaultValue={line.kostenplaats ?? kostenplaatsen[0]?.value ?? null}
                 />
                 <Field data-invalid={errors.life ? true : undefined}>
                     <FieldLabel htmlFor="asset-life">{v.life}</FieldLabel>

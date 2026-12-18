@@ -22,10 +22,10 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     await dialog.getByRole('textbox', { name: 'Naam' }).fill('Tapinstallatie');
     // Taken into use two years before the beginbalans: back two years in the calendar.
     await dialog.getByRole('button', { name: 'Aanschaf', exact: true }).click();
-    await page.locator('[data-day] button').first().focus();
-    await page.keyboard.press('Shift+PageUp');
-    await page.keyboard.press('Shift+PageUp');
-    await page.keyboard.press('Enter');
+    for (let month = 0; month < 24; month++) {
+        await page.locator('.rdp-button_previous').click();
+    }
+    await page.locator('[data-day$="-15"] button').click();
     await dialog.getByRole('textbox', { name: 'Aanschafprijs' }).fill('1.500');
     await dialog.getByRole('spinbutton', { name: 'Levensduur in jaren' }).fill('5');
     await expectNoAxeViolations(page);
@@ -34,7 +34,7 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
 
     await page.getByRole('link', { name: 'Vaste activa' }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Vaste activa' })).toBeVisible();
-    await expect(page.getByRole('rowheader', { name: /Tapinstallatie/ })).toBeVisible();
+    await expect(page.getByRole('rowheader', { name: 'Tapinstallatie Roerende zaak' })).toBeVisible();
     await expect(page.getByText('Sluit aan op de balans')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Afschrijving boeken' })).toBeVisible();
     await expectNoAxeViolations(page);
