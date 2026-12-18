@@ -8,6 +8,7 @@ mod audit_record;
 mod bank;
 pub mod beginbalans;
 mod begroting;
+mod betaling_aan_persoon;
 mod boekjaar;
 mod booking;
 mod btw_aangifte;
@@ -39,6 +40,10 @@ pub use bank::{
     LineDetails, Processing, Proposal, Registration,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
+pub use betaling_aan_persoon::{
+    AdultChoice, Betaling, BetalingId, BetalingKind, Grond, Jaaroverzicht, Line, NewBetaling, Ontvanger, OntvangerId,
+    OntvangerJaar, PersonYear, RegelingJaar, Register, UbdDetails, Warning, YearChoice, ubd_cents,
+};
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
     Length, ReopenedMail, ReopenedNotice, Reopening, ReopeningId, today,
@@ -51,7 +56,7 @@ pub use declaratie::{
     DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,
     TE_BETALEN_DECLARATIES,
 };
-pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, Typed};
+pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, Typed};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,

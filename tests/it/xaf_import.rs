@@ -6,8 +6,8 @@
 use app::http::middleware::SignedIn;
 use app::models::xaf_import::prior_year;
 use app::models::{
-    Account, AuditAction, AuditRecord, Grant, JournalEntry, JournalLine, Kostenplaats, User, Vereniging,
-    VerenigingId, XafImport, XafImportAccount,
+    Account, AuditAction, AuditRecord, Grant, JournalEntry, JournalLine, Kostenplaats, User, Vereniging, VerenigingId,
+    XafImport, XafImportAccount,
 };
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -628,11 +628,11 @@ async fn a_confirmed_import_is_kept_as_it_is(app: Application) -> laravel::Resul
         .assert_redirect();
 
     for statement in [
-            "DELETE FROM xaf_imports",
-            "UPDATE xaf_imports SET fiscal_year = '2024'",
-            "UPDATE xaf_import_accounts SET closing = 0",
-            "DELETE FROM xaf_import_accounts",
-        ] {
+        "DELETE FROM xaf_imports",
+        "UPDATE xaf_imports SET fiscal_year = '2024'",
+        "UPDATE xaf_import_accounts SET closing = 0",
+        "DELETE FROM xaf_import_accounts",
+    ] {
         let refused = a
             .scope(async || db::transaction(async |tx| tx.query(statement).unprepared().await.map(drop)).await)
             .await;
@@ -645,4 +645,3 @@ async fn a_confirmed_import_is_kept_as_it_is(app: Application) -> laravel::Resul
 
     Ok(())
 }
-
