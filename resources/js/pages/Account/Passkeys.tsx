@@ -192,9 +192,7 @@ function AddDialog({
                 line={m.issuerFirst}
                 submit={m.next}
                 onSubmit={() => router.post('/account/passkeys/issuer')}
-            >
-                {null}
-            </FormDialog>
+            />
         );
     }
 
