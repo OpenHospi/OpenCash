@@ -10,11 +10,11 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     account_number_length, account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey,
     accounts, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, boekjaar_adoptions,
-    boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_statuses, budget_warning,
-    buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
-    declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files,
-    document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
-    issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language,
+    boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids, btw_statuses,
+    budget_warning, buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals,
+    declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details,
+    document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home,
+    invitations, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language,
     leave_confirmations, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals,
     penningmeesters, recovery_codes, reports, rgs_moves, roles, sessions, sign_in, sign_in_domains, sign_in_settings,
     site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
@@ -185,6 +185,7 @@ pub fn routes(route: &mut Router) {
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);
         route.post("/settings/btw/status", btw_statuses::store);
+        route.put("/settings/btw/btw-id", btw_ids::update);
         route.get("/settings/sign-in", sign_in_settings::index);
         route.put("/settings/sign-in/issuer", sign_in_settings::update);
         route.delete("/settings/sign-in/issuer", sign_in_settings::destroy);

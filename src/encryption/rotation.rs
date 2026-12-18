@@ -24,7 +24,8 @@ use crate::models::{
 /// values they index (`users.email`, `users.issuer_subject`, `bank_accounts.iban`, the line key and counterparty IBAN in
 /// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
 /// bank statement file in storage move too.
-pub const ENCRYPTED: [(&str, &str); 25] = [
+pub const ENCRYPTED: [(&str, &str); 26] = [
+    ("verenigingen", "btw_id"),
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
@@ -223,11 +224,13 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
         _ => None,
     };
     let rekey = per_row.is_some() || matches!(table, "bank_lines" | "declaraties");
+    // The vereniging's own row is the one whose id is the vereniging.
+    let owner = if table == "verenigingen" { "id" } else { "vereniging_id" };
     loop {
         let batch = vereniging.scope(async || {
             let rows = db::table(table)
                 .select(["id", column])
-                .filter(col("vereniging_id").eq(vereniging) & col("id").gt(after))
+                .filter(col(owner).eq(vereniging) & col("id").gt(after))
                 .order_by("id")
                 .limit(BATCH)
                 .lock_for_update()
@@ -241,7 +244,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
                     continue;
                 };
                 db::table(table)
-                    .filter(col("vereniging_id").eq(vereniging) & col("id").eq(*id))
+                    .filter(col(owner).eq(vereniging) & col("id").eq(*id))
                     .update(Values::new().set(column, sealed))
                     .await?;
                 if let Some(action) = per_row {

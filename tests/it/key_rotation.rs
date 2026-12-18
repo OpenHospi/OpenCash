@@ -8,7 +8,7 @@ use app::encryption::rotation::{ENCRYPTED, ReplaceDataKey};
 use app::encryption::{self, KeyError};
 use app::http::handlers::language::Locale;
 use app::models::{
-    AuditAction, AuditRecord, Begroting, Boekjaar, Declaratie, Document, JournalEntry, User, VerenigingId,
+    AuditAction, AuditRecord, Begroting, Boekjaar, Declaratie, Document, JournalEntry, User, Vereniging, VerenigingId,
 };
 use laravel::db::{self, col};
 use laravel::http::client::Attachment;
@@ -75,8 +75,8 @@ async fn replace(app: &Application, vereniging: VerenigingId, finish: bool) {
     app.job(ReplaceDataKey { vereniging, finish }).await.assert_succeeded();
 }
 
-/// A vereniging with a member who chose a language, the kostenplaats Algemeen, a posted entry and
-/// a receipt linked to it, whose files sit in the returned fake storage.
+/// A vereniging with a btw-id, a member who chose a language, the kostenplaats Algemeen, a posted
+/// entry and a receipt linked to it, whose files sit in the returned fake storage.
 async fn with_data(app: &Application) -> laravel::Result<(VerenigingId, User, FakeDisk)> {
     let disk = storage::fake("local")?;
     let (a, pen) = vereniging(app, "A", "pen@example.test").await?;
@@ -86,6 +86,7 @@ async fn with_data(app: &Application) -> laravel::Result<(VerenigingId, User, Fa
             // An adopted begroting, whose name a new key still re-encrypts.
             let boekjaar = Boekjaar::query().first_or_fail().await?.id;
             Begroting::add(&pen, boekjaar, "Begroting", Some(ON)).await?;
+            Vereniging::set_btw_id(&pen, Some("NL123456789B01")).await?;
             JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await
         })
         .await?;

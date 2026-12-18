@@ -59,6 +59,9 @@ pub struct Vereniging {
     /// The number of digits of every account number, 4 to 6.
     #[default]
     pub account_number_length: i16,
+    /// The btw-id, encrypted under the vereniging's key as record `verenigingen/<id>/btw_id`.
+    #[default]
+    pub btw_id: Option<Vec<u8>>,
 }
 
 impl Vereniging {

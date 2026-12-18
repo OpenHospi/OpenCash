@@ -334,6 +334,7 @@ const nl = {
         accepted: 'Diegene heeft de uitnodiging al aangenomen.',
         tooManyInvitations: 'Je hebt veel uitnodigingen verstuurd. Probeer het later opnieuw.',
         ingangsdatum: 'Kies een ingangsdatum.',
+        btwId: 'Vul het btw-id in als NL, 9 cijfers, B en 2 cijfers, zoals NL123456789B01.',
         btwStatus: 'Kies btw-plichtig, KOR of niet btw-plichtig.',
         tooManySaldi: 'Een beginbalans heeft hoogstens 1.000 regels.',
         beginbalansPosted: 'Dit boekjaar heeft al een beginbalans. Corrigeer de boeking.',
@@ -1347,6 +1348,9 @@ const nl = {
         markFor: (tijdvak: string) => `${tijdvak} markeren als aangegeven`,
         unmark: 'Markering weghalen',
         unmarkFor: (tijdvak: string) => `Markering weghalen van ${tijdvak}`,
+        btwId: 'Btw-id',
+        btwIdSave: 'Btw-id opslaan',
+        btwIdShown: (btwId: string) => `Btw-id ${btwId}`,
     },
     bankrekeningen: {
         add: 'Rekening toevoegen',

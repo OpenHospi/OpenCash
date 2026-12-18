@@ -330,6 +330,7 @@ const en: Messages = {
         accepted: 'They accepted the invitation already.',
         tooManyInvitations: 'You sent many invitations. Try again later.',
         ingangsdatum: 'Choose a start date.',
+        btwId: 'Enter the btw-id as NL, 9 digits, B and 2 digits, such as NL123456789B01.',
         btwStatus: 'Choose liable for btw, KOR or not liable for btw.',
         tooManySaldi: 'An opening balance has at most 1,000 lines.',
         beginbalansPosted: 'This financial year has its opening balance already. Correct the entry.',
@@ -1363,6 +1364,9 @@ const en: Messages = {
         markFor: (tijdvak: string) => `Mark ${tijdvak} as filed`,
         unmark: 'Remove the mark',
         unmarkFor: (tijdvak: string) => `Remove the mark from ${tijdvak}`,
+        btwId: 'Btw-id',
+        btwIdSave: 'Save btw-id',
+        btwIdShown: (btwId: string) => `Btw-id ${btwId}`,
     },
     bankrekeningen: {
         add: 'Add account',

@@ -10,7 +10,7 @@ use std::io::{Cursor, Read};
 use app::models::report;
 use app::models::{
     Account, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BtwPlicht, BtwStatus, Document, Grant, JournalEntry,
-    Kostenplaats, Length, NewEntry, NewLine, Subkostenplaats, User, VerenigingId,
+    Kostenplaats, Length, NewEntry, NewLine, Subkostenplaats, User, Vereniging, VerenigingId,
 };
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::http::client::Attachment;
@@ -334,8 +334,12 @@ async fn the_export_holds_the_boekjaar_as_an_xaf_file_valid_against_the_xsd(app:
         })
         .await?;
 
+    a.scope(async || Vereniging::set_btw_id(&pen, Some("NL123456789B01")).await)
+        .await?;
+
     let first_files = files(&export(&app, a, &pen, first).await);
     let xaf = String::from_utf8(first_files["auditfile.xaf"].clone()).expect("the audit file is UTF-8");
+    assert!(xaf.contains("<taxRegIdent>NL123456789B01</taxRegIdent>"));
     let imported = opencash_xaf::read(xaf.as_bytes()).expect("the audit file validates against the XSD");
 
     assert_eq!(imported.fiscal_year, "2026-2027");

@@ -32,6 +32,7 @@
     "rubriek": "Rubriek",
     "omzet": "Omzet",
     "btwAmount": "Btw",
+    "btwId": "Btw-id",
     "totalBtw": "Te betalen of terug te vragen",
     "previous": "Vorig jaar",
     "signatures": "Ondertekend door de bestuurders",

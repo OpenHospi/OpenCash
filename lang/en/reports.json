@@ -32,6 +32,7 @@
     "rubriek": "Box",
     "omzet": "Turnover",
     "btwAmount": "VAT",
+    "btwId": "VAT ID",
     "totalBtw": "To pay or to reclaim",
     "previous": "Prior year",
     "signatures": "Signed by the board members",
