@@ -127,6 +127,18 @@ fn amounts_are_read_exactly_to_four_decimals() {
 }
 
 #[test]
+fn an_amount_written_back_reads_the_same() -> serde_json::Result<()> {
+    for literal in ["12.3456", "-0.5", "0", "900719925474.0993"] {
+        let amount = Euros::parse(literal).expect("a synthetic amount");
+        let written = serde_json::to_string(&amount)?;
+        assert_eq!(serde_json::from_str::<Euros>(&written)?, amount, "{written}");
+    }
+    assert_eq!(serde_json::to_string(&Euros::from_ten_thousandths(-5_000))?, "-0.5000");
+
+    Ok(())
+}
+
+#[test]
 fn amounts_in_another_form_are_refused() {
     assert_eq!(Euros::parse("12.34567"), Err(EurosError::TooPrecise));
     for literal in [

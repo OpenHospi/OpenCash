@@ -6,14 +6,14 @@
 use std::fmt;
 
 use serde::de::{self, Deserializer};
+use serde::ser::{self, Serializer};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 /// An amount in ten-thousandths of a euro, read exactly from the JSON number Congressus sends.
 // NOTE: Congressus API v30, "Responses": "Monetary amounts are JSON numbers in euros with up to
 // four decimals … Read them into a decimal type rather than a binary float".
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Euros(i64);
 
 /// Why a Congressus amount was refused.
@@ -99,6 +99,15 @@ impl fmt::Display for Euros {
         let magnitude = self.0.unsigned_abs();
         let scale = Self::SCALE.unsigned_abs();
         write!(f, "{sign}{}.{:04}", magnitude / scale, magnitude % scale)
+    }
+}
+
+/// Writes the amount as the JSON number in euros it was read from, so it reads back the same.
+impl Serialize for Euros {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        RawValue::from_string(self.to_string())
+            .map_err(ser::Error::custom)?
+            .serialize(serializer)
     }
 }
 
