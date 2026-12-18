@@ -91,7 +91,6 @@ export const screens: Screen[] = [
     ...[
         'vereniging',
         'gebruikers',
-        'rekeningschema',
         'kostenplaatsen',
         'begroting',
         'boekjaren',

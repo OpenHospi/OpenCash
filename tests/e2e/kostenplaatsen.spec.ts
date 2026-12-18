@@ -52,6 +52,19 @@ test('the penningmeester names a group and adds, changes and removes kostenplaat
     await page.keyboard.press('Escape');
     await expect(page.getByRole('rowheader', { name: 'Borrel Commissie' })).toBeVisible();
 
+    // A kostenplaats owns a kas or bank account of the vereniging, and lets it go again.
+    await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
+    await page.getByRole('menuitem', { name: 'Eigen rekeningen' }).click();
+    await expect(dialog.getByRole('checkbox')).toHaveCount(3);
+    await dialog.getByRole('checkbox', { name: '1000 Kas' }).check();
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Borrel Commissie 1000 Kas' })).toBeVisible();
+    await page.getByRole('button', { name: 'Acties voor Bar' }).click();
+    await page.getByRole('menuitem', { name: 'Eigen rekeningen' }).click();
+    await expect(dialog.getByRole('checkbox', { name: '1000 Kas' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
     await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
     await page.getByRole('menuitemcheckbox', { name: 'Actief' }).click();
     await page.keyboard.press('Escape');
@@ -68,4 +81,10 @@ test('the penningmeester names a group and adds, changes and removes kostenplaat
     await expect(page.getByRole('menuitem', { name: 'Verwijderen' })).toBeDisabled();
     await expect(page.getByRole('menuitemcheckbox', { name: 'Actief' })).toBeDisabled();
     await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Acties voor Borrel' }).click();
+    await page.getByRole('menuitem', { name: 'Eigen rekeningen' }).click();
+    await dialog.getByRole('checkbox', { name: '1000 Kas' }).uncheck();
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByRole('rowheader', { name: 'Borrel Commissie Inactief', exact: true })).toBeVisible();
 });

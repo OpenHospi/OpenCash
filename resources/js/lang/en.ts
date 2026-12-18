@@ -283,6 +283,8 @@ const en: Messages = {
         begrotingVoorlopig: 'The previous version is still provisional. Change it, or adopt it first.',
         begrotingAdopted: 'The general meeting adopted this version. Start a revised budget.',
         kostenplaatsLinked: 'Sub cost centres or an account belong to this cost centre. Remove them first.',
+        ownAccount: 'Choose a cash or bank account of the association.',
+        ownAccountTaken: 'This account belongs to another cost centre. Unlink it there first.',
         standardKostenplaats: 'Algemeen is the default cost centre and stays active.',
         documentKind: 'Choose a PDF or a photo (JPEG, PNG or WebP).',
         documentSize: 'A document is at most 10 MB.',
@@ -991,6 +993,9 @@ const en: Messages = {
         inactive: 'Inactive',
         show: 'Show',
         shown: { all: 'All', active: 'Active', inactive: 'Inactive' },
+        ownAccounts: 'Own accounts',
+        ownAccountsOf: (name: string) => `Own cash and bank accounts of ${name}`,
+        noMoneyAccounts: 'No cash or bank account is free. Add one under Chart of accounts.',
         budget: (year: string) => `Budget ${year}`,
     },
     numbered: {

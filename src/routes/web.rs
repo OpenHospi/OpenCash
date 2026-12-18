@@ -14,10 +14,10 @@ use crate::http::handlers::{
     buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
     declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files,
     document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
-    journal_entries, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving, other_sessions,
-    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
-    rgs_moves, roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
-    user_invitations, users, vereniging_sign_in,
+    journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations,
+    leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
+    recovery_codes, reports, rgs_moves, roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer,
+    te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -159,6 +159,10 @@ pub fn routes(route: &mut Router) {
         route.post("/kostenplaatsen", kostenplaatsen::store);
         route.patch("/kostenplaatsen/{kostenplaats}", kostenplaatsen::update);
         route.delete("/kostenplaatsen/{kostenplaats}", kostenplaatsen::destroy);
+        route.put(
+            "/kostenplaatsen/{kostenplaats}/rekeningen",
+            kostenplaats_accounts::update,
+        );
         route.put("/settings/subkostenplaatsen", subkostenplaatsen_layer::update);
         route.post("/subkostenplaatsen", subkostenplaatsen::store);
         route.patch("/subkostenplaatsen/{subkostenplaats}", subkostenplaatsen::update);

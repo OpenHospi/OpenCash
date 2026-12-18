@@ -21,7 +21,6 @@ import {
 import { Link, router } from '@inertiajs/react';
 import { createContext, Fragment, useContext, useState, type ComponentProps, type ReactNode } from 'react';
 
-import { type AccountKind, KindBadge } from '@/components/account-link';
 import { BoekjaarSelect } from '@/components/boekjaar-select';
 
 import { DatePicker } from '@/components/DatePicker';
@@ -65,7 +64,6 @@ type Props = { canEdit: boolean } & (
     | { section: 'gebruikers'; data: LedenData }
     | { section: 'kostenplaatsen'; data: KostenplaatsenData }
     | { section: 'begroting'; data: BegrotingData }
-    | { section: 'rekeningschema'; data: RekeningschemaData }
     | { section: 'boekjaren'; data: BoekjarenData }
     | { section: 'rekeningen'; data: BankData }
     | { section: 'btw'; data: BtwData }
@@ -96,7 +94,9 @@ function Checkbox({ disabled, ...props }: ComponentProps<typeof UiCheckbox>) {
 export default function Instellingen(props: Props) {
     const t = useMessages();
     const sections = t.settings.vereniging.sections;
-    const href = (key: Section) => `/_fixtures/instellingen/${key}`;
+    // Rekeningschema is the real page, shown on its own fixture.
+    const href = (key: Section) =>
+        key === 'rekeningschema' ? '/_fixtures/rekeningschema' : `/_fixtures/instellingen/${key}`;
     const { body, action, wide } = sectionBody(props);
 
     return (
@@ -129,8 +129,6 @@ function sectionBody(props: Props): { body: ReactNode; action?: ReactNode; wide?
             };
         case 'begroting':
             return { body: <Begroting {...props.data} />, wide: true };
-        case 'rekeningschema':
-            return { body: <Rekeningschema {...props.data} />, action: <AddAccount {...props.data} /> };
         case 'boekjaren':
             return { body: <Boekjaren {...props.data} /> };
         case 'btw':
@@ -335,123 +333,6 @@ function Invite() {
                         ))}
                     </SelectContent>
                 </Select>
-            </Field>
-        </FormDialog>
-    );
-}
-
-interface ChartAccount {
-    number: string;
-    name: string;
-    rgs: string;
-    kind: AccountKind;
-    on: boolean;
-}
-
-interface RekeningschemaData {
-    accounts: ChartAccount[];
-}
-
-function Rekeningschema({ accounts }: RekeningschemaData) {
-    const t = useMessages();
-    const rubrieken: Partial<Record<string, string>> = t.account.rubrieken;
-    const groups = [...Map.groupBy(accounts, (account) => account.number.charAt(0))];
-
-    return (
-        <div className="overflow-x-auto rounded-lg border">
-            <Table>
-                <TableCaption className="sr-only">{t.rekeningschema.caption}</TableCaption>
-                <TableHeader className="bg-muted">
-                    <TableRow>
-                        <TableHead scope="col" className="w-20">
-                            {t.rekeningschema.number}
-                        </TableHead>
-                        <TableHead scope="col">{t.common.name}</TableHead>
-                        <TableHead scope="col" className="hidden md:table-cell">
-                            {t.rapporten.kind}
-                        </TableHead>
-                        <TableHead scope="col" className="hidden sm:table-cell">
-                            {t.rekeningschema.rgs}
-                        </TableHead>
-                        <TableHead scope="col" className="w-16">
-                            {t.rekeningschema.on}
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                {groups.map(([rubriek, items]) => (
-                    <TableBody key={rubriek}>
-                        <TableRow className="bg-muted/50">
-                            <TableHead scope="colgroup" colSpan={5} className="font-semibold">
-                                {rubriek} · {rubrieken[rubriek]}
-                            </TableHead>
-                        </TableRow>
-                        {items.map((account) => (
-                            <TableRow key={account.number}>
-                                <TableCell className="tabular-nums">{account.number}</TableCell>
-                                <TableCell className="whitespace-normal">
-                                    <Link
-                                        href={`/_fixtures/rekening?nummer=${account.number}`}
-                                        className="underline-offset-4 hover:underline"
-                                    >
-                                        {account.name}
-                                    </Link>
-                                </TableCell>
-                                <TableCell className="hidden md:table-cell">
-                                    <KindBadge kind={account.kind} />
-                                </TableCell>
-                                <TableCell className="hidden font-mono text-xs sm:table-cell">{account.rgs}</TableCell>
-                                <TableCell>
-                                    <Switch
-                                        defaultChecked={account.on}
-                                        aria-label={t.rekeningschema.onFor(`${account.number} ${account.name}`)}
-                                    />
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                ))}
-            </Table>
-        </div>
-    );
-}
-
-function AddAccount({ accounts }: RekeningschemaData) {
-    const t = useMessages();
-    const codes = [...new Set(accounts.map((account) => account.rgs))].map((value) => ({ value, label: value }));
-
-    return (
-        <FormDialog
-            trigger={
-                <Button>
-                    <PlusIcon data-icon="inline-start" />
-                    {t.rekeningschema.add}
-                </Button>
-            }
-            title={t.rekeningschema.addTitle}
-            submit={t.common.save}
-        >
-            <Field>
-                <FieldLabel htmlFor="account-rgs">{t.rekeningschema.rgs}</FieldLabel>
-                <Select items={codes}>
-                    <SelectTrigger id="account-rgs" className="font-mono">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {codes.map((code) => (
-                            <SelectItem key={code.value} value={code.value} className="font-mono">
-                                {code.label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </Field>
-            <Field>
-                <FieldLabel htmlFor="account-number">{t.rekeningschema.number}</FieldLabel>
-                <Input id="account-number" inputMode="numeric" className="max-w-32 tabular-nums" required />
-            </Field>
-            <Field>
-                <FieldLabel htmlFor="account-name">{t.common.name}</FieldLabel>
-                <Input id="account-name" required />
             </Field>
         </FormDialog>
     );

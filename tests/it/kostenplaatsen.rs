@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Kostenplaatsgroep, NewEntry,
-    NewLine, Role, Subkostenplaats, User, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Kostenplaatsgroep,
+    NewEntry, NewLine, Role, Subkostenplaats, User, VerenigingId,
 };
 use laravel::db;
 use laravel::testing::prelude::*;
@@ -109,7 +109,9 @@ fn a_new_kostenplaats_takes_the_next_free_ten() {
 }
 
 #[laravel::test]
-async fn whoever_books_adds_and_changes_a_kostenplaats_with_an_audit_record(app: Application) -> laravel::Result<()> {
+async fn the_penningmeester_adds_and_changes_a_kostenplaats_with_an_audit_record(
+    app: Application,
+) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
 
     a.scope(async || {
@@ -194,8 +196,10 @@ async fn a_used_kostenplaats_and_algemeen_are_never_removed(app: Application) ->
     Ok(())
 }
 
+// NOTE: docs/ARCHITECTURE.md 4.5: the penningmeester renumbers the kostenplaatsen, as she keeps
+// the chart of accounts (4.8); a bestuurslid the bestuur lets book only books on them.
 #[laravel::test]
-async fn only_who_may_book_manages_kostenplaatsen(app: Application) -> laravel::Result<()> {
+async fn only_the_penningmeester_manages_kostenplaatsen(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
 
     a.scope(async || {
@@ -217,16 +221,23 @@ async fn only_who_may_book_manages_kostenplaatsen(app: Application) -> laravel::
             assert_forbidden(found.renumber(&holder, 230).await);
             assert_forbidden(found.set_active(&holder, false).await);
             assert_forbidden(found.set_commissie(&holder, true).await);
+            assert_forbidden(found.own_accounts(&holder, &[]).await);
             assert_forbidden(found.remove(&holder).await);
             assert_forbidden(Kostenplaatsgroep::name_all(&holder, &BTreeMap::new()).await);
         }
         let nobody = member("nobody").await?;
         assert_forbidden(Kostenplaats::add(&nobody, 220, "Bar").await);
 
-        // A bestuurslid the bestuur lets book manages them, but names no group.
         let booker = with_role(&pen, "booker", Grant::Bestuur).await?;
         Role::set_may_book(&pen, booker.id, true).await?;
-        assert_eq!(Kostenplaats::add(&booker, 220, "Bar").await?.number, 220);
+        assert_forbidden(Kostenplaats::add(&booker, 220, "Bar").await);
+        let mut found = Kostenplaats::of(&booker, borrel).await?;
+        assert_forbidden(found.rename(&booker, "Bar").await);
+        assert_forbidden(found.renumber(&booker, 230).await);
+        assert_forbidden(found.set_active(&booker, false).await);
+        assert_forbidden(found.set_commissie(&booker, true).await);
+        assert_forbidden(found.own_accounts(&booker, &[]).await);
+        assert_forbidden(found.remove(&booker).await);
         assert_forbidden(Kostenplaatsgroep::name_all(&booker, &BTreeMap::new()).await);
 
         Ok(())
@@ -447,4 +458,203 @@ async fn the_penningmeester_names_and_clears_the_groups(app: Application) -> lar
     assert!(db::is_check_violation(&out_of_range.unwrap_err()));
 
     Ok(())
+}
+
+async fn account_id(number: &str) -> laravel::Result<AccountId> {
+    Account::query()
+        .filter(Account::number.eq(number))
+        .first_or_fail()
+        .await
+        .map(|account| account.id)
+}
+
+async fn owner_of(account: AccountId) -> laravel::Result<Option<KostenplaatsId>> {
+    Ok(Account::find_or_fail(account).await?.kostenplaats_id)
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5 (owner, 2026-12-15): a kostenplaats may have its own kas or bank
+// account, which stays an account of the vereniging; RGS 3.9 BLimKas and BLimBan are those.
+#[laravel::test]
+async fn the_penningmeester_links_and_unlinks_own_kas_and_bank_accounts(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    a.scope(async || {
+        let almanak = Kostenplaats::add(&pen, 310, "Almanakcommissie").await?;
+        let (kas, bank, spaar) = (
+            account_id("1000").await?,
+            account_id("1100").await?,
+            account_id("1110").await?,
+        );
+        almanak.own_accounts(&pen, &[kas, bank]).await?;
+        assert_eq!(owner_of(kas).await?, Some(almanak.id));
+        assert_eq!(owner_of(bank).await?, Some(almanak.id));
+        assert_eq!(owner_of(spaar).await?, None);
+        let changed = |account: AccountId| async move {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::AccountChanged))
+                .filter(AuditRecord::subject_id.eq(i64::from(account)))
+                .count()
+                .await
+        };
+        assert_eq!(changed(kas).await?, 1);
+
+        almanak.own_accounts(&pen, &[bank, spaar]).await?;
+        assert_eq!(owner_of(kas).await?, None, "left out, so unlinked");
+        assert_eq!(owner_of(spaar).await?, Some(almanak.id));
+        assert_eq!(
+            (changed(kas).await?, changed(bank).await?),
+            (2, 1),
+            "bank stays as it was"
+        );
+
+        let cost = account_id("4010").await?;
+        assert_eq!(status(almanak.own_accounts(&pen, &[cost]).await), 422, "no kas or bank");
+        let reis = Kostenplaats::add(&pen, 320, "Reiscommissie").await?;
+        assert_eq!(status(reis.own_accounts(&pen, &[bank]).await), 422, "another's own");
+        assert_eq!(owner_of(bank).await?, Some(almanak.id));
+
+        let linked = Kostenplaats::of(&pen, almanak.id).await?;
+        assert_eq!(status(linked.remove(&pen).await), 422, "linked");
+        almanak.own_accounts(&pen, &[]).await?;
+        assert_eq!((owner_of(bank).await?, owner_of(spaar).await?), (None, None));
+        Kostenplaats::of(&pen, almanak.id).await?.remove(&pen).await?;
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_kostenplaats_never_takes_an_account_of_another_vereniging(app: Application) -> laravel::Result<()> {
+    let (a, pen_a) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let (bank_b, feest_b) = b
+        .scope(async || {
+            Ok((
+                account_id("1100").await?,
+                Kostenplaats::add(&pen_b, 210, "Feest").await?.id,
+            ))
+        })
+        .await?;
+
+    let almanak = a
+        .scope(async || {
+            let almanak = Kostenplaats::add(&pen_a, 310, "Almanakcommissie").await?;
+            assert_eq!(status(almanak.own_accounts(&pen_a, &[bank_b]).await), 422);
+
+            Ok(almanak.id)
+        })
+        .await?;
+    app.put(format!("/kostenplaatsen/{almanak}/rekeningen"))
+        .acting_as(&pen_a)
+        .with_session(session(a))
+        .json(json!({ "accounts": [bank_b] }))
+        .await
+        .assert_invalid(&["accounts"]);
+    app.put(format!("/kostenplaatsen/{feest_b}/rekeningen"))
+        .acting_as(&pen_a)
+        .with_session(session(a))
+        .json(json!({ "accounts": [] }))
+        .await
+        .assert_not_found();
+    b.scope(async || {
+        assert_eq!(owner_of(bank_b).await?, None);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn the_kostenplaats_form_links_its_own_accounts(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (almanak, kas, cost) = a
+        .scope(async || {
+            Ok((
+                Kostenplaats::add(&pen, 310, "Almanakcommissie").await?.id,
+                account_id("1000").await?,
+                account_id("4010").await?,
+            ))
+        })
+        .await?;
+    let path = format!("/kostenplaatsen/{almanak}/rekeningen");
+
+    app.put(&path)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({ "accounts": [kas] }))
+        .await
+        .assert_redirect();
+    app.put(&path)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({ "accounts": [cost] }))
+        .await
+        .assert_invalid(&["accounts"]);
+    app.get("/settings/kostenplaatsen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("kostenplaatsen.1.accounts.0.number", "1000")
+        .equals("kostenplaatsen.1.accounts.0.name", "Kas")
+        .has_count("kostenplaatsen.0.accounts", 0)
+        .equals("moneyAccounts.0.number", "1000")
+        .equals("moneyAccounts.0.kostenplaatsId", json!(almanak))
+        .equals("moneyAccounts.1.kostenplaatsId", serde_json::Value::Null);
+
+    let (bestuurslid, booker, kascommissie, aspirant, nobody) = a
+        .scope(async || {
+            let booker = with_role(&pen, "booker", Grant::Bestuur).await?;
+            Role::set_may_book(&pen, booker.id, true).await?;
+            let kascommissie = with_role(
+                &pen,
+                "kascommissie",
+                Grant::Kascommissie {
+                    appointed_on: date(2026, 10, 1),
+                },
+            )
+            .await?;
+            Ok((
+                with_role(&pen, "bestuurslid", Grant::Bestuur).await?,
+                booker,
+                kascommissie,
+                with_role(&pen, "aspirant", Grant::AspirantPenningmeester).await?,
+                member("nobody").await?,
+            ))
+        })
+        .await?;
+    for user in [&bestuurslid, &booker, &kascommissie, &aspirant, &nobody] {
+        app.put(&path)
+            .acting_as(user)
+            .with_session(session(a))
+            .json(json!({ "accounts": [] }))
+            .await
+            .assert_forbidden();
+        app.post("/kostenplaatsen")
+            .acting_as(user)
+            .with_session(session(a))
+            .json(json!({ "name": "Bar", "number": 220 }))
+            .await
+            .assert_forbidden();
+        app.patch(format!("/kostenplaatsen/{almanak}"))
+            .acting_as(user)
+            .with_session(session(a))
+            .json(json!({ "active": false }))
+            .await
+            .assert_forbidden();
+        app.delete(format!("/kostenplaatsen/{almanak}"))
+            .acting_as(user)
+            .with_session(session(a))
+            .await
+            .assert_forbidden();
+    }
+    a.scope(async || {
+        assert_eq!(owner_of(kas).await?, Some(almanak));
+        assert!(Kostenplaats::of(&pen, almanak).await?.active);
+
+        Ok(())
+    })
+    .await
 }
