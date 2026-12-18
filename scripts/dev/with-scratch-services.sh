@@ -15,7 +15,8 @@
 # (sslmode=verify-full). The script exports DATABASE_URL, OPENBAO_ADDR,
 # OPENBAO_TOKEN, OPENBAO_THROWAWAY_ADDR (cargo test refuses any other
 # OpenBao, src/testing.rs), SESSION_DRIVER, APP_ENV (local unless set), a free
-# E2E_PORT for the journeys' server and RUST_TEST_THREADS, runs the command, then stops both services by PID and
+# E2E_PORT for the journeys' server, RUST_TEST_THREADS and a TMPDIR of its
+# own, runs the command, then stops both services by PID and
 # removes the folder. It needs initdb, pg_ctl and psql (PostgreSQL 18), bao
 # (OpenBao, docs/VERSIONS.md), openssl and node on the PATH. On macOS, Homebrew's openbao formula links
 # bao; postgresql@18 is keg-only, so add "$(brew --prefix postgresql@18)/bin"
@@ -72,11 +73,17 @@ token="$(openssl rand -hex 24)"
 bao server -dev -dev-root-token-id="$token" -dev-listen-address="127.0.0.1:$bao_port" >"$run/openbao.log" 2>&1 &
 bao_pid=$!
 export BAO_ADDR="http://127.0.0.1:$bao_port" BAO_TOKEN="$token"
-for _ in $(seq 60); do
-  bao status >/dev/null 2>&1 && break
+# A loaded machine can take well over 30 seconds to start a dev server, so wait up to two minutes
+# for it to serve its mounts and stop with its log when it does not.
+for _ in $(seq 240); do
+  bao secrets list >/dev/null 2>&1 && break
   sleep 0.5
 done
-bao secrets enable transit >/dev/null
+bao secrets enable transit >/dev/null || {
+  echo "$0: OpenBao did not start:" >&2
+  tail -n 20 "$run/openbao.log" >&2
+  exit 1
+}
 unset BAO_ADDR BAO_TOKEN
 
 export DATABASE_URL="postgres://opencash@localhost:$pg_port/opencash?sslmode=verify-full&sslrootcert=$run/tls/ca.crt"
@@ -90,6 +97,12 @@ export APP_ENV="${APP_ENV:-local}"
 # At most 16 tests at once, each with a pool of 4 (src/testing.rs), stay under the scratch
 # PostgreSQL's max_connections of 100 on a machine with more cores.
 export RUST_TEST_THREADS="${RUST_TEST_THREADS:-16}"
+# laravel-rust-database 0.4.0 locks a test's database copy with a file in the temporary directory
+# named after the database name alone (src/db/migrations/refresh.rs, `Slot::lease`), so parallel
+# runs against their own servers would share one numbering, and a run would build a copy for every
+# number another run holds.
+mkdir "$run/tmp"
+export TMPDIR="$run/tmp"
 # The port of the server the browser journeys start (playwright.config.ts).
 E2E_PORT="$(free_port)"
 export E2E_PORT
