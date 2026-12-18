@@ -269,3 +269,20 @@ test('a receipt the server cannot read posts nothing and the form keeps what was
     await page.getByRole('link', { name: 'Boekingen' }).first().click();
     await expect(page.getByText('Nog geen boekingen')).toBeVisible();
 });
+
+test('every booking tab takes a receipt', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('button', { name: 'Nieuwe boeking', exact: true }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
+    for (const tab of ['Geld uit', 'Geld in', 'Overboeking', 'Memoriaal']) {
+        await page.getByRole('tab', { name: tab }).click();
+        const panel = page.getByRole('tabpanel', { name: tab });
+        await expect(panel.getByLabel('Document')).toBeAttached();
+        await expect(panel.getByText('Bestand kiezen of foto maken')).toBeVisible();
+        await expectNoAxeViolations(page);
+        await screenshot(page, testInfo, `boeking-bon-${tab.toLowerCase().replace(' ', '-')}`);
+    }
+});

@@ -39,9 +39,9 @@ type Props = {
     statuses: { ingangsdatum: string; status: Status }[];
     tijdvakken: Tijdvak[];
     switches: Switches;
-    /** The btw-id, shown once the vereniging is or was btw-plichtig. */
+    /** The btw-id, shown once the vereniging is or was an ondernemer for the btw, KOR included. */
     btwId: string | null;
-    plichtig: boolean;
+    ondernemer: boolean;
     canEdit: boolean;
     errors: Partial<Record<'ingangsdatum' | 'status' | 'tijdvak' | 'aangegeven_on' | 'btw_id', string>>;
 };
@@ -51,7 +51,7 @@ const switchFields = { vpbPlichtig: 'vpb_plichtig', voorraad: 'voorraad', boekve
 
 // The settings section Btw en vpb: the btw status per ingangsdatum, the btw-id, and the switches that
 // show the vpb, voorraad and boekverkoop accounts. Only the penningmeester changes them.
-export default function Btw({ statuses, tijdvakken, switches, btwId, plichtig, canEdit, errors }: Props) {
+export default function Btw({ statuses, tijdvakken, switches, btwId, ondernemer, canEdit, errors }: Props) {
     const t = useMessages();
     const format = useFormat();
     const form = useRef<HTMLFormElement>(null);
@@ -143,7 +143,7 @@ export default function Btw({ statuses, tijdvakken, switches, btwId, plichtig, c
                     </form>
                 )}
             </section>
-            {plichtig && (
+            {ondernemer && (
                 <>
                     <Separator />
                     <BtwIdField btwId={btwId} canEdit={canEdit} error={errors.btw_id} />

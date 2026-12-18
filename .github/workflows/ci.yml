@@ -12,7 +12,7 @@
 #   2. rust-lint: rustfmt, clippy with -D warnings, and cargo-deny.
 #   3. rust-test: cargo test against a PostgreSQL that speaks TLS 1.3 only,
 #      verified (.github/actions/postgres-tls), and a dev-mode OpenBao
-#      (.github/actions/openbao).
+#      (.github/actions/openbao). The live Mollie tests run in mollie-live.yml.
 #   4. frontend: npm ci, `npm run check` (Vite Plus), `npm run types:check`
 #      and `npm run build`; docs: the docs.opencash.nl build (docs-site/);
 #      e2e: the Playwright journeys with the axe scan.

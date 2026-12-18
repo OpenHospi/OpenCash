@@ -348,6 +348,7 @@ const en: Messages = {
         bankUnknownAccount: (last: string) =>
             `Account ${last} is no bank account of the association. Add it in Settings.`,
         bankLineProcessed: 'This bank line is booked already.',
+        bankLineDecided: 'This bank line is decided already.',
         bankOwn: 'Declare that the account belongs to the association.',
         bankLedger: 'Choose an enabled bank account from the chart of accounts.',
         bankLedgerTaken: 'This ledger account has a bank account already.',
@@ -1253,6 +1254,11 @@ const en: Messages = {
         counterparty: 'Counterparty',
         proposal: 'Proposal',
         noProposal: 'No proposal',
+        possibleDuplicate: 'Possible duplicate',
+        possibleDuplicateWhy:
+            'A line with the same date, amount and counterparty was read before. Choose whether this line is the same one or a line of its own.',
+        confirmDuplicate: 'Is a duplicate',
+        keepBoth: 'Keep both',
         book: 'Book',
         bookTitle: (who: string) => `Book: ${who}`,
         account: 'Contra account',
@@ -1591,6 +1597,21 @@ const en: Messages = {
         notConnected: 'Not connected',
         connect: 'Connect',
         manage: 'Manage',
+        mollieLine: 'Payments and settlements of your Mollie account.',
+        mollieConnect: 'Connect with Mollie',
+        connectedTo: (organization: string, date: string) => `Connected to ${organization} since ${date}`,
+        disconnect: 'Disconnect',
+        disconnectConfirm:
+            'OpenCash revokes its access at Mollie and reads no more payments and settlements. What is booked stays.',
+        unavailable: 'Mollie is not set up on this server.',
+        outcomes: {
+            connected: 'Mollie is connected.',
+            denied: 'The connection was declined at Mollie.',
+            invalid: 'This answer from Mollie belongs to no connection of this session. Try again.',
+            scopes: 'Mollie granted fewer permissions than OpenCash needs. Connect again and grant all of them.',
+            refused: 'Mollie refused the connection. Try again.',
+            unreachable: 'Mollie cannot be reached. Try again later.',
+        } as Record<string, string>,
     },
     exportAndLeave: {
         export: 'Export',

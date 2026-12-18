@@ -9,14 +9,18 @@ use std::collections::BTreeSet;
 use app::config::database::ADMIN_CONNECTION;
 use app::encryption::rotation::RotateTransitKey;
 use app::http::handlers::language::Locale;
-use app::models::{DeletionConfirmedMail, Person, Vereniging, VerenigingId, today};
+use app::models::{DeletionConfirmedMail, MollieConnection, Person, User, Vereniging, VerenigingId, today};
+use app::mollie::{Organization, Tokens};
 use laravel::db;
+use laravel::http::Method;
+use laravel::http::client::{self, Request};
 use laravel::mail;
 use laravel::storage;
 use laravel::testing::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::database::{unique_id, with_own_database};
+use super::verenigingen::accepted;
 
 const TOKEN_QUESTION: &str = "The one-off OpenBao token that may delete this vereniging's key";
 
@@ -179,6 +183,53 @@ async fn the_deletion_follows_the_exit_in_order(app: Application) -> laravel::Re
             .assert_error_output_contains("since it left");
         own.travel_back();
         assert!(early.scope(async || Vereniging::find(early).await).await?.is_some());
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: docs/ARCHITECTURE.md 5.1 and Mollie docs "Revoke tokens": OpenCash's access to the
+// vereniging's Mollie account ends with the vereniging, while its key can still decrypt the token.
+#[laravel::test]
+async fn the_deletion_revokes_the_mollie_connection_first(app: Application) -> laravel::Result<()> {
+    let envs = [
+        ("MOLLIE_CLIENT_ID", "app_SyntheticClient01"),
+        ("MOLLIE_CLIENT_SECRET", "synthetic-client-secret"),
+    ];
+    with_own_database(&app, "the_deletion_revokes_mollie", 4, &envs, async |own| {
+        let gone = liquidated(own).await?;
+        let tokens: Tokens = serde_json::from_value(json!({
+            "access_token": "access_SyntheticAccessToken01",
+            "refresh_token": "refresh_SyntheticRefreshToken01",
+            "scope": app::mollie::SCOPES,
+        }))?;
+        let organization: Organization =
+            serde_json::from_value(json!({ "id": "org_12345678", "name": "Synthetische Studievereniging" }))?;
+        gone.scope(async || {
+            let pen = User::query().first_or_fail().await?;
+            accepted(pen.id).await?;
+            MollieConnection::connect(&pen, &tokens, &organization, "test").await
+        })
+        .await?;
+        start_deletion(gone).await?;
+        let bao = own.config().section::<app::config::services::OpenBao>().clone();
+        let http = client::fake()
+            .allow_stray_requests([format!("{}/*", bao.address.trim_end_matches('/'))])
+            .with("api.mollie.com/oauth2/tokens", 204);
+
+        own.command_args(["vereniging:delete", &gone.to_string()])
+            .expects_confirmation(question(gone), true)
+            .expects_password(TOKEN_QUESTION, &bao.token)
+            .await
+            .assert_successful();
+
+        http.assert_sent(|request: &Request| {
+            request.method() == Method::DELETE
+                && request.url() == "https://api.mollie.com/oauth2/tokens"
+                && request.data()["token"] == "refresh_SyntheticRefreshToken01"
+        });
+        assert!(gone.scope(async || Vereniging::find(gone).await).await?.is_none());
 
         Ok(())
     })

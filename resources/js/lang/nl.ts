@@ -353,6 +353,7 @@ const nl = {
         bankUnknownAccount: (last: string) =>
             `Rekening ${last} is geen bankrekening van de vereniging. Voeg haar toe bij Instellingen.`,
         bankLineProcessed: 'Deze bankregel is al geboekt.',
+        bankLineDecided: 'Over deze bankregel is al beslist.',
         bankOwn: 'Verklaar dat de rekening van de vereniging is.',
         bankLedger: 'Kies een ingeschakelde bankrekening uit het rekeningschema.',
         bankLedgerTaken: 'Deze grootboekrekening heeft al een bankrekening.',
@@ -1257,6 +1258,11 @@ const nl = {
         counterparty: 'Tegenpartij',
         proposal: 'Voorstel',
         noProposal: 'Geen voorstel',
+        possibleDuplicate: 'Mogelijk dubbel',
+        possibleDuplicateWhy:
+            'Een regel met dezelfde datum, hetzelfde bedrag en dezelfde tegenpartij is al ingelezen. Kies of deze regel dezelfde is of een eigen regel.',
+        confirmDuplicate: 'Is dubbel',
+        keepBoth: 'Beide houden',
         book: 'Boeken',
         bookTitle: (who: string) => `Boeken: ${who}`,
         account: 'Tegenrekening',
@@ -1576,6 +1582,21 @@ const nl = {
         notConnected: 'Niet gekoppeld',
         connect: 'Koppelen',
         manage: 'Beheren',
+        mollieLine: 'Betalingen en uitbetalingen van jullie Mollie-account.',
+        mollieConnect: 'Koppelen met Mollie',
+        connectedTo: (organization: string, date: string) => `Gekoppeld met ${organization} sinds ${date}`,
+        disconnect: 'Ontkoppelen',
+        disconnectConfirm:
+            'OpenCash trekt zijn toegang bij Mollie in en leest daarna geen betalingen en uitbetalingen meer. Wat al geboekt is, blijft staan.',
+        unavailable: 'Mollie is op deze server niet ingesteld.',
+        outcomes: {
+            connected: 'Mollie is gekoppeld.',
+            denied: 'De koppeling is bij Mollie geweigerd.',
+            invalid: 'Dit antwoord van Mollie hoort bij geen koppeling van deze sessie. Probeer het opnieuw.',
+            scopes: 'Mollie gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en geef alle rechten.',
+            refused: 'Mollie weigerde de koppeling. Probeer het opnieuw.',
+            unreachable: 'Mollie is niet bereikbaar. Probeer het later opnieuw.',
+        } as Record<string, string>,
     },
     exportAndLeave: {
         export: 'Export',

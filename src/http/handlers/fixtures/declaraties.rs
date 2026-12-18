@@ -26,6 +26,7 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
                 { "id": 2, "date": "2026-09-29", "counterparty": "J. de Vries", "description": "Contributie 2026-2027", "cents": 2500, "proposal": { "account": "8000 Contributie", "kostenplaats": numbered("Algemeen"), "subkostenplaats": null } },
                 { "id": 3, "date": "2026-09-30", "counterparty": "Voorbeeld Catering", "description": "Borrel 26-09", "cents": -18750, "proposal": { "account": "4010 Eten en drinken", "kostenplaats": numbered("Borrel"), "subkostenplaats": (variant.subkostenplaatsen != "uit").then(|| numbered("Borrel november")) } },
                 { "id": 4, "date": "2026-09-30", "counterparty": "E. Visser", "description": "Declaratie 14", "cents": -3495, "proposal": { "account": "1600 Te betalen declaraties", "kostenplaats": null, "subkostenplaats": null } },
+                { "id": 5, "date": "2026-09-30", "counterparty": "Studievereniging Voorbeeld", "description": "Sponsoring almanak", "cents": 15000, "proposal": null, "possibleDuplicate": true },
             ]),
         },
     ))

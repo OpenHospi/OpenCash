@@ -11,6 +11,7 @@ pub mod http;
 pub mod kvk;
 pub mod mail;
 pub mod models;
+pub mod mollie;
 pub mod oidc;
 pub mod routes;
 pub mod rules;

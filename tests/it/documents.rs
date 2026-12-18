@@ -731,7 +731,18 @@ async fn a_refused_file_takes_the_files_kept_before_it_out_of_the_storage(app: A
         .assert_invalid_messages(&[("files", "documentLocked")]);
     // The storage is cleared in the background once the rollback ends.
     let until = Instant::now() + Duration::from_secs(5);
-    while disk.all_files("").try_next().await?.is_some() && Instant::now() < until {
+    while Instant::now() < until {
+        match disk.all_files("").try_next().await {
+            Ok(None) => break,
+            Ok(Some(_)) => {}
+            // NOTE: laravel-rust-http 0.4.0 `storage/local.rs` lists a folder the clean-up may
+            // remove before the listing reads it, which reports NotFound; the clean-up is not done.
+            Err(error)
+                if error
+                    .downcast_ref::<std::io::Error>()
+                    .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound) => {}
+            Err(error) => return Err(error),
+        }
         laravel::task::sleep(Duration::from_millis(20)).await;
     }
     nothing_kept(a, &disk).await
@@ -1188,6 +1199,67 @@ async fn a_slow_receipt_holds_no_lock_another_booking_waits_on(app: Application)
             Ok(())
         })
         .await
+    })
+    .await
+}
+
+// NOTE: BW 2:10 lid 1 and AWR art. 52 lid 1: every entry may carry its source document, so an
+// overboeking and a memoriaal take a receipt on the form as Geld uit and Geld in do.
+#[laravel::test]
+async fn an_overboeking_and_a_memoriaal_keep_their_receipt(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let [bank, savings, prepaid, drukwerk] = a
+        .scope(async || {
+            let mut ids = Vec::new();
+            for number in ["1100", "1110", "1240", "4300"] {
+                ids.push(
+                    Account::query()
+                        .filter(Account::number.eq(number))
+                        .first_or_fail()
+                        .await?
+                        .id
+                        .to_string(),
+                );
+            }
+            Ok(ids.try_into().expect("four accounts"))
+        })
+        .await?;
+    let forms = [
+        vec![
+            ("kind", "overboeking"),
+            ("from", &bank),
+            ("to", &savings),
+            ("cents", "10000"),
+        ],
+        vec![
+            ("kind", "memoriaal"),
+            ("lines[0][account]", &prepaid),
+            ("lines[0][debit]", "60000"),
+            ("lines[1][account]", &drukwerk),
+            ("lines[1][credit]", "60000"),
+        ],
+    ];
+    for mut form in forms {
+        form.extend([("date", "2026-10-05"), ("description", "Spaarrekening")]);
+        app.post("/boekingen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .from("/boekingen/nieuw")
+            .form(form)
+            .attach("files", Attachment::from_data(pdf(), "bon.pdf"))
+            .await
+            .assert_redirect_to("/boekingen");
+    }
+
+    a.scope(async || {
+        let entries = JournalEntry::query().order_by(JournalEntry::number).get().await?;
+        assert_eq!(entries.len(), 2);
+        for entry in entries {
+            let documents = Document::of_entry(&entry).await?;
+            assert_eq!(documents.len(), 1, "entry {} keeps its receipt", entry.number);
+        }
+        Ok(())
     })
     .await
 }

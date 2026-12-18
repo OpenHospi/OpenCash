@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use laravel::auth::policy;
 use laravel::db;
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use super::{Account, Boekjaar, Invitation, Length, Offer, Person, User};
+use super::{Account, Boekjaar, Invitation, Length, Offer, Person, RoleKind, User};
 use crate::encryption::{self, KeyError};
 
 super::id! {
@@ -294,4 +295,25 @@ async fn set_current(id: &str) -> laravel::Result<()> {
         .statement()
         .await
         .map(drop)
+}
+
+/// Who may connect an integration of the vereniging: its sign-in issuer and domains, or Mollie.
+pub struct IntegrationPolicy;
+
+#[policy]
+impl IntegrationPolicy {
+    /// Allows the penningmeester of an active vereniging; a pending one reaches no third party until
+    /// the OpenCash team approved it (ARCHITECTURE 4.3).
+    pub async fn connect(user: &User) -> laravel::Result<bool> {
+        let penningmeester = user
+            .role()
+            .await?
+            .is_some_and(|role| role.kind == RoleKind::Penningmeester);
+        if !penningmeester {
+            return Ok(false);
+        }
+        let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
+
+        Ok(vereniging.status == VerenigingStatus::Active)
+    }
 }

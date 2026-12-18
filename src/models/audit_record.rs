@@ -110,6 +110,13 @@ pub enum AuditAction {
     BankFileKept,
     /// A bank line was booked from Te verwerken; the subject is the line.
     BankLineProcessed,
+    /// A stored bank line read again moved from its line key of version 1 to version 2; the subject
+    /// is the line.
+    BankLineKeyUpgraded,
+    /// The penningmeester confirmed a possible duplicate as a duplicate; the subject is the line.
+    BankLineDuplicateConfirmed,
+    /// The penningmeester kept a possible duplicate as a line of its own; the subject is the line.
+    BankLineDuplicateKept,
     /// A member submitted a declaratie; the subject is the declaratie.
     DeclaratieSubmitted,
     /// The penningmeester approved and booked a declaratie; the subject is the declaratie.
@@ -219,6 +226,12 @@ pub enum AuditAction {
     /// The vereniging recorded its ground for the vrijwilligersregeling or whether it is
     /// inhoudingsplichtig in a calendar year; the subject is the year.
     RegelingJaarSet,
+    /// The penningmeester connected the vereniging's Mollie account, or connected it again; the
+    /// subject is the connection.
+    MollieConnected,
+    /// The Mollie connection ended and its token was revoked: by the penningmeester, or because the
+    /// vereniging left; the subject is the connection.
+    MollieDisconnected,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and
