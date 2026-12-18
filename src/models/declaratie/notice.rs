@@ -11,9 +11,10 @@ use serde_json::Value;
 use super::{Declaratie, DeclaratieId};
 use crate::http::handlers::declaraties;
 use crate::http::handlers::language::Locale;
-use crate::models::{User, VerenigingId};
+use crate::http::handlers::reports::export::money;
+use crate::models::{User, Vereniging, VerenigingId};
 
-/// The e-mail to the submitter of a declaratie, with a link to it and nothing of its content.
+/// The e-mail to the submitter of a declaratie, with its amount, its description and a link to it.
 // NOTE: docs/ARCHITECTURE.md 4.4 (owner, 2026-12-15): a member gets an e-mail for every submitted
 // declaratie, so one submitted from a taken-over session does not go unseen.
 #[derive(Debug, Mailable)]
@@ -23,23 +24,30 @@ pub struct DeclaratieMail {
     t: Value,
     why: String,
     locale: Locale,
+    vereniging: String,
+    amount: String,
+    description: String,
     link: String,
 }
 
 impl DeclaratieMail {
-    /// Writes the e-mail about the declaratie at `link`, in `locale`.
+    /// Writes the e-mail about the declaratie `description` of `cents` in `vereniging`, at `link`, in
+    /// `locale`.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, link: String) -> laravel::Result<Self> {
+    pub fn new(locale: Locale, vereniging: &str, cents: i64, description: &str, link: String) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "declaratie_submitted")?;
-        let why = crate::mail::why(&t, "declaratie_submitted")?;
+        let why = crate::mail::why(&t, "declaratie_submitted")?.replace(":vereniging", vereniging);
         Ok(Self {
             subject,
             t,
             why,
             locale,
+            vereniging: vereniging.to_owned(),
+            amount: money(cents, locale),
+            description: description.to_owned(),
             link,
         })
     }
@@ -71,6 +79,9 @@ impl DeclaratieNotice {
                     .await?;
                 let notice = DeclaratieMail::new(
                     submitter.language().await?,
+                    &Vereniging::find_or_fail(vereniging).await?.name,
+                    declaratie.cents,
+                    &declaratie.decrypt_description().await?,
                     url::route(declaraties::show, declaratie.id)?,
                 )?;
 

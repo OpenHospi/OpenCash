@@ -1,0 +1,1 @@
+- Every e-mail about something in OpenCash has a button to it, and the e-mail about a submitted declaratie shows its amount.

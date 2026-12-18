@@ -19,6 +19,7 @@ export interface AdminVereniging {
     journal_entries: number;
     documents: number;
     leaving: boolean;
+    held: boolean;
     submitted_at: string | null;
     kvk_number: string | null;
     kvk_check: keyof Messages['admin']['kvkChecks'] | null;

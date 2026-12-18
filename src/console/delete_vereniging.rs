@@ -94,6 +94,17 @@ async fn delete_vereniging(
         ));
         return Ok(1);
     }
+    let held = db::using_connection(
+        MIGRATIONS_CONNECTION,
+        db::query!("SELECT vereniging_held({vereniging})").scalar::<bool>(),
+    )
+    .await?;
+    if held == Some(true) {
+        console.error(format!(
+            "The bestuur recorded an order to preserve the data of vereniging `{vereniging}`; lift it first."
+        ));
+        return Ok(1);
+    }
     let checked = console
         .confirm(format!(
             "Did you check that no order to preserve data runs for vereniging `{vereniging}`?"

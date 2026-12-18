@@ -383,25 +383,30 @@ pub struct InvitationMail {
     t: Value,
     why: String,
     locale: Locale,
+    name: String,
+    vereniging: String,
     hours: i64,
     enrol: String,
     sign_in: String,
 }
 
 impl InvitationMail {
-    /// Writes the invitation with the links `enrol` and `sign_in` in `locale`.
+    /// Writes the invitation of `name` to `vereniging`, with the links `enrol` and `sign_in`, in
+    /// `locale`.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, enrol: String, sign_in: String) -> laravel::Result<Self> {
+    pub fn new(locale: Locale, name: &str, vereniging: &str, enrol: String, sign_in: String) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "invitation")?;
-        let why = crate::mail::why(&t, "invitation")?;
+        let why = crate::mail::why(&t, "invitation")?.replace(":vereniging", vereniging);
         Ok(Self {
-            subject,
+            subject: subject.replace(":vereniging", vereniging),
             t,
             why,
             locale,
+            name: name.to_owned(),
+            vereniging: vereniging.to_owned(),
             hours: INVITATION_LIFETIME,
             enrol,
             sign_in,
@@ -451,7 +456,8 @@ impl SendInvitation {
                     ],
                 )?;
                 let sign_in = url::route(vereniging_sign_in::show, &vereniging.slug)?;
-                let message = InvitationMail::new(user.language().await?, enrol, sign_in)?;
+                let message =
+                    InvitationMail::new(user.language().await?, &person.name, &vereniging.name, enrol, sign_in)?;
 
                 Ok(Some((person, message)))
             })

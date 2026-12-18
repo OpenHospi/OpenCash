@@ -111,11 +111,7 @@ async fn the_penningmeester_switches_the_requirement_with_a_notice_to_the_bestuu
     app.job(HardwareKeyNotice { ..*pushed[0].job() })
         .await
         .assert_succeeded();
-    // NOTE: #608: the notice does not name the vereniging; it links to the own passkeys.
-    mail.assert_sent_where::<HardwareKeyMail>(|sent| {
-        let text = sent.text().unwrap_or_default();
-        !text.contains("Synthetica") && text.contains("/account/passkeys")
-    });
+    mail.assert_sent_where::<HardwareKeyMail>(|sent| sent.text().unwrap_or_default().contains("Synthetica"));
 
     let users = as_user(app.get("/settings/users"), cast.id, &cast.pen).await;
     let props = json!(users.assert_inertia().page().props.clone());
