@@ -23,6 +23,10 @@
         "title": "Privacy statement",
         "description": "How Stichting OpenHospi handles the data of the people who use OpenCash."
     },
+    "gebruiksvoorwaarden": {
+        "title": "Terms of use",
+        "description": "The terms for using OpenCash, next to the processing agreement."
+    },
     "verwerkersovereenkomst": {
         "title": "Processing agreement",
         "description": "The agreement between an association and OpenCash about the data in the bookkeeping."
