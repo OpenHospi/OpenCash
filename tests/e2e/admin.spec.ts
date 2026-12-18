@@ -162,8 +162,12 @@ for (const { path, h1, current } of shellPages) {
 
 test('the metadata badge tells in full what the dashboard reads', async ({ page }) => {
     await page.goto('/_fixtures/beheer');
-    await page.getByText('Alleen metadata', { exact: true }).focus();
-    await expect(page.getByRole('tooltip')).toHaveText('Alleen metadata. Geen boekhouding, geen documenten.');
+    // The badge follows the sidebar's toggle in the top bar and opens its tooltip on keyboard focus.
+    await page.getByRole('main').getByRole('button', { name: 'Menu in- of uitklappen' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByText('Alleen metadata', { exact: true })).toBeFocused();
+    await expect(page.getByText('Alleen metadata. Geen boekhouding, geen documenten.')).toBeVisible();
+    await expectNoAxeViolations(page);
 });
 
 test('the admin menu names the admin and role and signs out', async ({ page }) => {
