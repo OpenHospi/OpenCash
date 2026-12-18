@@ -39,7 +39,7 @@ type Warning =
     | { kind: 'hourly'; paidOn: string; centsPerHour: number; norm: number };
 
 interface Props {
-    canBook: boolean;
+    canEdit: boolean;
     person: { id: number; name: string; adult: boolean; member: boolean };
     year: number;
     limits: Limits;
@@ -62,7 +62,7 @@ interface Props {
  * Shows one person's calendar year month by month against the limits of that year, with their
  * source, the warnings and, above a limit, what to do next.
  */
-export default function Show({ canBook, person, year, limits, notEligible, months, total, warnings, payments }: Props) {
+export default function Show({ canEdit, person, year, limits, notEligible, months, total, warnings, payments }: Props) {
     const t = useMessages();
     const p = t.personen;
     const { date, money } = useFormat();
@@ -97,7 +97,7 @@ export default function Show({ canBook, person, year, limits, notEligible, month
                     <Checkbox
                         id="adult"
                         checked={person.adult}
-                        disabled={!canBook}
+                        disabled={!canEdit}
                         onCheckedChange={(checked) =>
                             router.put(page, { year, adult: checked === true }, { preserveScroll: true })
                         }
