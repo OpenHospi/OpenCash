@@ -62,6 +62,24 @@ test('the penningmeester registers the bank account, uploads a statement and boo
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'bankrekeningen');
 
+    await page.getByRole('button', { name: /^Acties voor / }).click();
+    await page.getByRole('menuitem', { name: 'Kostenplaats wijzigen' }).click();
+    const change = page.getByRole('dialog', { name: /^Kostenplaats van / });
+    await expect(change.getByRole('combobox', { name: 'Kostenplaats (optioneel)' })).toHaveValue('');
+    await change.getByRole('combobox', { name: 'Kostenplaats (optioneel)' }).fill('100');
+    await page.getByRole('option', { name: '100 Algemeen' }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'bankrekening-kostenplaats');
+    await change.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(change).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /100 Algemeen/ })).toBeVisible();
+    await screenshot(page, testInfo, 'bankrekeningen-kostenplaats');
+    await page.getByRole('button', { name: /^Acties voor / }).click();
+    await page.getByRole('menuitem', { name: 'Kostenplaats wijzigen' }).click();
+    await expect(change.getByRole('combobox', { name: 'Kostenplaats (optioneel)' })).toHaveValue('100 Algemeen');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: /^Acties voor / })).toBeFocused();
+
     await page.goto('/te-verwerken');
     await expect(page.getByRole('heading', { level: 1, name: 'Te verwerken' })).toBeVisible();
     await page.getByRole('button', { name: 'Afschrift uploaden' }).click();

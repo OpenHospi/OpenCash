@@ -1347,6 +1347,8 @@ const nl = {
         kostenplaats: 'Kostenplaats (optioneel)',
         own: 'Deze rekening staat op naam van de vereniging.',
         none: 'Nog geen bankrekeningen.',
+        changeKostenplaats: 'Kostenplaats wijzigen',
+        kostenplaatsOf: (name: string) => `Kostenplaats van ${name}`,
     },
     inloggen: {
         issuer: 'Congressus-issuer',

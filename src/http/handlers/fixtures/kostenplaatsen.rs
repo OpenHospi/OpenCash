@@ -88,17 +88,14 @@ fn next_free(from: u32) -> Option<u32> {
         .find(|&number| !taken(number))
 }
 
-/// The groups with the number a new kostenplaats in each gets, and the next free ten after the
-/// highest number for a vereniging without groups.
+/// Every range of a hundred with its group name, if any, and the number a new kostenplaats in it
+/// gets, and the next free ten after the highest number for a vereniging without groups.
 pub(super) fn numbering() -> (Vec<Value>, u32) {
-    let groups = GROUPS
-        .iter()
-        .map(|&(from, name)| {
-            let next = from
-                .parse()
-                .ok()
-                .and_then(next_free)
-                .map(|number| format!("{number:03}"));
+    let groups = (1..=9_u32)
+        .map(|hundred| {
+            let from = (hundred * 100).to_string();
+            let name = GROUPS.iter().find(|group| group.0 == from).map(|group| group.1);
+            let next = next_free(hundred * 100).map(|number| format!("{number:03}"));
             json!({ "from": from, "name": name, "next": next })
         })
         .collect();

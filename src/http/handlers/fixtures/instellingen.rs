@@ -38,26 +38,7 @@ pub async fn vereniging(
                 { "name": "Kim van de Kascommissie", "email": "kascommissie@example.org", "role": "kascommissie" },
             ],
         }),
-        "kostenplaatsen" => {
-            let (groups, next) = super::kostenplaatsen::numbering();
-            json!({
-            "kostenplaatsen": super::kostenplaatsen::places(),
-            "groups": groups,
-            "next": format!("{next:03}"),
-            "canManage": writes(&variant.role),
-            "subkostenplaatsen": {
-                "on": variant.subkostenplaatsen != "uit",
-                "list": [
-                    { "id": 5, "kostenplaats": "210", "number": "01", "name": "Borrel november", "active": true, "used": true },
-                    { "id": 6, "kostenplaats": "210", "number": "02", "name": "Borrel december", "active": true, "used": true },
-                    { "id": 1, "kostenplaats": "310", "number": "01", "name": "Gala", "active": true, "used": true },
-                    { "id": 2, "kostenplaats": "310", "number": "02", "name": "Introweek", "active": true, "used": true },
-                    { "id": 3, "kostenplaats": "310", "number": "03", "name": "Kerstdiner", "active": false, "used": false },
-                    { "id": 4, "kostenplaats": "320", "number": "01", "name": "Studiereis", "active": true, "used": true },
-                ],
-            },
-            })
-        }
+        "kostenplaatsen" => return Ok(kostenplaatsen(&variant)),
         "begroting" => {
             let versions = super::kostenplaatsen::VERSIONS;
             let current = versions[versions.len() - 1].0;
@@ -137,6 +118,62 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
         "Fixtures/Account",
         props! { shell => shell(&variant), section, data },
     ))
+}
+
+/// The real Kostenplaatsen, with Almanakcommissie owning a bank account and the subkostenplaatsen
+/// on unless `?subkostenplaatsen=uit`.
+fn kostenplaatsen(variant: &Variant) -> Page {
+    let money = [
+        (1, "1000", "Kas", None),
+        (2, "1100", "Bank", None),
+        (3, "1101", "Bank Almanakcommissie", Some(2)),
+    ]
+    .map(|(id, number, name, owner)| json!({ "id": id, "number": number, "name": name, "kostenplaatsId": owner }));
+    let kostenplaatsen: Vec<Value> = super::kostenplaatsen::places()
+        .into_iter()
+        .map(|mut place| {
+            let accounts: Vec<&Value> = money
+                .iter()
+                .filter(|account| account["kostenplaatsId"] == place["id"])
+                .collect();
+            place["accounts"] = json!(accounts);
+            place
+        })
+        .collect();
+    let (groups, next) = super::kostenplaatsen::numbering();
+    let sub = |id: u32, place: u32, number: &str, name: &str, active: bool| {
+        let kostenplaats = match place {
+            5 => "210",
+            3 => "310",
+            _ => "320",
+        };
+        json!({ "id": id, "kostenplaatsId": place, "kostenplaats": kostenplaats, "number": number, "name": name, "active": active, "used": active })
+    };
+
+    inertia::render(
+        "Settings/Kostenplaatsen",
+        props! {
+            shell => shell(variant),
+            canViewUsers => variant.role != "kascommissie",
+            kostenplaatsen,
+            groups,
+            next => format!("{next:03}"),
+            subkostenplaatsen => json!({
+                "on": variant.subkostenplaatsen != "uit",
+                "list": [
+                    sub(5, 5, "01", "Borrel november", true),
+                    sub(6, 5, "02", "Borrel december", true),
+                    sub(1, 3, "01", "Gala", true),
+                    sub(2, 3, "02", "Introweek", true),
+                    sub(3, 3, "03", "Kerstdiner", false),
+                    sub(4, 4, "01", "Studiereis", true),
+                ],
+            }),
+            canBook => writes(&variant.role),
+            canConfigure => writes(&variant.role),
+            moneyAccounts => money,
+        },
+    )
 }
 
 /// The real Rekeningschema with a move to a later RGS release waiting: a split code and a code

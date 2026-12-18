@@ -1,0 +1,1 @@
+- The penningmeester changes the kostenplaats of a bank account from its row menu under Instellingen, Bank- en kasrekeningen, or removes it.
