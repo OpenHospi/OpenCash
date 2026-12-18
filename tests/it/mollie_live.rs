@@ -32,7 +32,12 @@ async fn mollie_accepts_the_client_credentials_of_the_connect_app(app: Applicati
     let config = app.config().section::<Mollie>().clone();
     let connect = config.app().expect("the Mollie Connect app");
 
-    let refused = mollie::exchange(connect, "http://localhost:8000/integrations/mollie/callback", "auth_NeverIssued").await;
+    let refused = mollie::exchange(
+        connect,
+        "http://localhost:8000/integrations/mollie/callback",
+        "auth_NeverIssued",
+    )
+    .await;
 
     match refused {
         Err(MollieError::Refused(status)) => assert_ne!(status, 401, "Mollie refused the client id or secret"),
