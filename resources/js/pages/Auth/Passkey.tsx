@@ -6,7 +6,7 @@ import { Link } from '@inertiajs/react';
 import { AuthFrame } from '@/components/auth-frame';
 import { PasskeyCard } from '@/components/passkey-card';
 import { useMessages } from '@/lang';
-import { getPasskey, type RequestOptions } from '@/passkey';
+import { forgetUnknownPasskey, getPasskey, type RequestOptions } from '@/passkey';
 
 /**
  * Asks for a passkey: of one vereniging behind its own link, of any after the e-mail page, or of the
@@ -34,6 +34,7 @@ export default function Passkey({
                 cancelled={t.passkey.cancelled}
                 action={action}
                 ceremony={(signal) => getPasskey(options, { signal })}
+                onError={(errors, answer) => forgetUnknownPasskey(errors, options, answer)}
                 automatic
             />
             <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">

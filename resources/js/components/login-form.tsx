@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, router } from '@inertiajs/react';
+import { Form, router, usePage } from '@inertiajs/react';
 import { useEffect, useId } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useMessages, validationMessage } from '@/lang';
-import { conditionalMediationAvailable, getPasskey, type RequestOptions } from '@/passkey';
+import { conditionalMediationAvailable, forgetUnknownPasskey, getPasskey, type RequestOptions } from '@/passkey';
 
 // shadcn/ui block login-03, for sign-in by e-mail first (docs/ARCHITECTURE.md 4.4): no password, no
 // provider buttons. POST /sign-in answers every address with the passkey prompt; a domain that routes
@@ -20,6 +20,8 @@ import { conditionalMediationAvailable, getPasskey, type RequestOptions } from '
 export function LoginForm({ options }: { options: RequestOptions }) {
     const t = useMessages();
     const emailId = useId();
+    // The autofill posts outside the Form, so its refusal is in the page's errors.
+    const refused = usePage<{ errors: Record<string, string> }>().props.errors.credential;
 
     useEffect(() => {
         // A pending conditional request blocks the next page's prompt, so it ends with this page.
@@ -30,7 +32,9 @@ export function LoginForm({ options }: { options: RequestOptions }) {
             }
             try {
                 const answer = await getPasskey(options, { signal: abort.signal, conditional: true });
-                router.post('/sign-in/passkey', answer);
+                router.post('/sign-in/passkey', answer, {
+                    onError: (errors) => forgetUnknownPasskey(errors, options, answer),
+                });
             } catch {
                 // Aborted or dismissed: the address and Verder still work.
             }
@@ -63,9 +67,9 @@ export function LoginForm({ options }: { options: RequestOptions }) {
                             </Field>
                             <Button type="submit">{t.signIn.continue}</Button>
                             <div aria-live="polite">
-                                {errors.credential && (
+                                {refused && (
                                     <Alert variant="destructive">
-                                        <AlertDescription>{validationMessage(t, errors.credential)}</AlertDescription>
+                                        <AlertDescription>{validationMessage(t, refused)}</AlertDescription>
                                     </Alert>
                                 )}
                             </div>

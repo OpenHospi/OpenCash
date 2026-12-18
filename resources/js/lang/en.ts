@@ -258,6 +258,7 @@ const en: Messages = {
         language: 'Choose Nederlands or English.',
         email: 'Enter your e-mail address, such as name@example.org.',
         passkey: 'This passkey was not accepted. Try again.',
+        passkeyUnknown: 'OpenCash does not know this passkey. Choose another passkey.',
         recoveryCode: 'Enter one of your recovery codes.',
         emailedCode: 'This code is not right. Check your e-mail and try again.',
         recoveryOver: 'This recovery has expired. Start again.',
