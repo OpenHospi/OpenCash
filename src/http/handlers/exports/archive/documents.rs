@@ -21,7 +21,8 @@ struct DocumentRow {
     uploaded_at: String,
 }
 
-/// Writes the documents of the entries of the boekjaar and every document still to link, each
+/// Writes the documents of the entries of the boekjaar, every document still to link and those a
+/// deleted boekjaar kept, each
 /// under its docRef, and `index.csv`, which links each to its entry. Returns the docRefs per entry.
 pub(super) async fn documents(
     archive: &mut Archive,
@@ -33,7 +34,10 @@ pub(super) async fn documents(
                 to_char(d.uploaded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS uploaded_at
            FROM documents d
            LEFT JOIN journal_entries e ON e.vereniging_id = d.vereniging_id AND e.id = d.journal_entry_id
-          WHERE d.vereniging_id = {vereniging} AND (e.boekjaar_id = {id} OR d.journal_entry_id IS NULL)
+          WHERE d.vereniging_id = {vereniging}
+            AND (e.boekjaar_id = {id} OR d.journal_entry_id IS NULL
+                 OR EXISTS (SELECT FROM kept_entries k
+                             WHERE k.vereniging_id = d.vereniging_id AND k.journal_entry_id = d.journal_entry_id))
           ORDER BY d.id"
     )
     .select_as::<DocumentRow>()

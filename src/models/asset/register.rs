@@ -195,8 +195,8 @@ impl Asset {
         .await
     }
 
-    /// Returns until when the documents of `entry` are kept, or `None` while an asset it bought or
-    /// disposed of is still on the balance sheet.
+    /// Returns until when the documents of `entry` are kept, or `None` while an asset it bought,
+    /// wrote off or disposed of is still on the balance sheet.
     ///
     /// # Errors
     ///
@@ -207,7 +207,11 @@ impl Asset {
         let assets = db::query!(
             "SELECT s.id FROM assets s
                JOIN journal_lines l ON l.vereniging_id = s.vereniging_id AND l.id = s.journal_line_id
-              WHERE s.vereniging_id = {vereniging} AND (l.journal_entry_id = {id} OR s.disposal_entry_id = {id})"
+              WHERE s.vereniging_id = {vereniging}
+                AND (l.journal_entry_id = {id} OR s.disposal_entry_id = {id}
+                     OR EXISTS (SELECT FROM asset_depreciations d
+                                 WHERE d.vereniging_id = s.vereniging_id AND d.asset_id = s.id
+                                   AND d.journal_entry_id = {id}))"
         )
         .select_as::<super::AssetId>()
         .await?;
