@@ -2,21 +2,32 @@
 // SPDX-License-Identifier: MIT
 
 use app::models::{AuditAction, AuditRecord, Declaratie, DeclaratieStatus, Document, VerenigingId};
+use laravel::db;
 use laravel::queue;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use serde_json::json;
 
+use super::database::{unique_id, with_own_database};
 use super::declaraties::{get, last, post, submit};
+use super::retention::hold;
 use super::roles::Cast;
 
-const QUESTION: &str = "Did you check that no order to preserve data runs for vereniging";
-
-async fn clear(app: &Application, vereniging: VerenigingId, checked: bool) -> laravel::testing::TestCommandResult {
-    app.command_args(["declaraties:clear", &vereniging.to_string()])
-        .expects_confirmation(format!("{QUESTION} `{vereniging}`?"), checked)
-        .await
+/// Submits a declaratie for the cast's member and rejects it as its penningmeester.
+async fn reject_one(app: &Application, cast: &Cast) -> laravel::Result<Declaratie> {
+    submit(app, cast.id, &cast.lid, 4500, 7).await.assert_redirect();
+    let declaratie = last(cast.id).await?;
+    post(
+        app,
+        cast.id,
+        &cast.pen,
+        &format!("/declaraties/{}/afwijzing", declaratie.id),
+        json!({ "reason": "Geen bon" }),
+    )
+    .await
+    .assert_redirect();
+    Ok(declaratie)
 }
 
 async fn cleared_records(a: VerenigingId) -> laravel::Result<u64> {
@@ -30,7 +41,8 @@ async fn cleared_records(a: VerenigingId) -> laravel::Result<u64> {
 }
 
 // NOTE: AVG art. 5 lid 1 onder e; owner, 2026-12-15: the receipt and IBAN of a rejected
-// declaratie go 12 months after the rejection, counted in Dutch calendar days; the decision stays.
+// declaratie go 12 months after the rejection, counted in Dutch calendar days, in every vereniging;
+// the decision stays.
 #[laravel::test]
 async fn a_rejected_declaraties_receipt_and_iban_go_on_the_day_twelve_months_on(
     app: Application,
@@ -39,6 +51,7 @@ async fn a_rejected_declaraties_receipt_and_iban_go_on_the_day_twelve_months_on(
     let _queue = queue::fake();
     let cast = Cast::new(&app, "A").await?;
     let a = cast.id;
+    let other = Cast::new(&app, "B").await?;
     submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
     let approved = last(a).await?.id;
     submit(&app, a, &cast.lid, 4500, 7).await.assert_redirect();
@@ -67,22 +80,18 @@ async fn a_rejected_declaraties_receipt_and_iban_go_on_the_day_twelve_months_on(
     )
     .await
     .assert_redirect();
+    let elsewhere = reject_one(&app, &other).await?;
 
     // The day before the 12 months, nothing goes.
     app.travel_to(date(2027, 10, 12).at(23, 59, 0, 0).in_tz("Europe/Amsterdam")?);
-    clear(&app, a, true)
-        .await
-        .assert_successful()
-        .assert_error_output_contains("Removed the receipt and IBAN of 0 rejected");
+    Declaratie::clear_rejected().await?;
     assert!(last(a).await?.iban.is_some());
     disk.assert_exists(&files).await;
+    assert_eq!(cleared_records(a).await?, 0);
 
     // On the day itself, the receipt, its files and the IBAN go; the decision and reason stay.
     app.travel_to(date(2027, 10, 13).at(0, 0, 30, 0).in_tz("Europe/Amsterdam")?);
-    clear(&app, a, true)
-        .await
-        .assert_successful()
-        .assert_error_output_contains("Removed the receipt and IBAN of 1 rejected");
+    Declaratie::clear_rejected().await?;
     let kept = last(a).await?;
     assert_eq!(kept.id, rejected.id);
     assert_eq!(
@@ -103,6 +112,13 @@ async fn a_rejected_declaraties_receipt_and_iban_go_on_the_day_twelve_months_on(
     assert!(!gone, "the receipt's row is deleted");
     disk.assert_missing(&files).await;
     assert_eq!(cleared_records(a).await?, 1);
+    let cleared_elsewhere = last(other.id).await?;
+    assert_eq!(cleared_elsewhere.id, elsewhere.id);
+    assert_eq!(
+        (cleared_elsewhere.document_id, cleared_elsewhere.iban.as_ref()),
+        (None, None),
+        "every vereniging is cleared"
+    );
     let page = get(&app, a, &cast.lid, &format!("/declaraties/{}", rejected.id)).await;
     page.assert_ok();
 
@@ -116,32 +132,44 @@ async fn a_rejected_declaraties_receipt_and_iban_go_on_the_day_twelve_months_on(
         })
         .await?;
     assert!(paid.iban.is_some() && paid.document_id.is_some());
-    clear(&app, a, true).await.assert_successful();
+    Declaratie::clear_rejected().await?;
     assert_eq!(cleared_records(a).await?, 1);
     Ok(())
 }
 
+// NOTE: docs/ARCHITECTURE.md 4.14: nothing of a vereniging goes while a preservation order for
+// it runs; the order holds no other vereniging. The hold is an admin record, so it commits.
 #[laravel::test]
-async fn nothing_goes_without_the_check_for_an_order_to_preserve(app: Application) -> laravel::Result<()> {
-    let _disk = storage::fake("local")?;
-    let _queue = queue::fake();
-    let cast = Cast::new(&app, "A").await?;
-    let a = cast.id;
-    submit(&app, a, &cast.lid, 4500, 7).await.assert_redirect();
-    let id = last(a).await?.id;
-    post(
-        &app,
-        a,
-        &cast.pen,
-        &format!("/declaraties/{id}/afwijzing"),
-        json!({ "reason": "Geen bon" }),
-    )
-    .await
-    .assert_redirect();
-    app.travel(400.days());
+async fn a_held_vereniging_keeps_its_rejected_declaraties_until_the_hold_is_lifted(
+    app: Application,
+) -> laravel::Result<()> {
+    with_own_database(&app, "declaratie_holds", 4, &[], async |own| {
+        let _disk = storage::fake("local")?;
+        let _queue = queue::fake();
+        let start = unique_id();
+        db::query!("SELECT setval('verenigingen_id_seq', {start})")
+            .statement()
+            .await?;
+        let held = Cast::new(own, "A").await?;
+        let free = Cast::new(own, "B").await?;
+        reject_one(own, &held).await?;
+        reject_one(own, &free).await?;
+        hold(held.id, "hold_started").await?;
+        own.travel(400.days());
 
-    clear(&app, a, false).await.assert_failed();
-    assert!(last(a).await?.iban.is_some());
-    assert_eq!(cleared_records(a).await?, 0);
-    Ok(())
+        Declaratie::clear_rejected().await?;
+        assert!(last(held.id).await?.iban.is_some(), "kept under the hold");
+        assert_eq!(cleared_records(held.id).await?, 0);
+        assert!(
+            last(free.id).await?.iban.is_none(),
+            "the hold keeps no other vereniging"
+        );
+
+        hold(held.id, "hold_lifted").await?;
+        Declaratie::clear_rejected().await?;
+        assert!(last(held.id).await?.iban.is_none(), "gone once the hold is lifted");
+        assert_eq!(cleared_records(held.id).await?, 1);
+        Ok(())
+    })
+    .await
 }
