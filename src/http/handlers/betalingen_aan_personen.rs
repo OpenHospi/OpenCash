@@ -115,8 +115,8 @@ pub async fn index(
         }
         ubd = Some(shown);
     }
-    let can_book = user.can(LedgerPolicy::book, ()).await?;
-    let (members, known) = if can_book {
+    let can_edit = user.can(LedgerPolicy::configure, ()).await?;
+    let (members, known) = if can_edit {
         choices(&user).await?
     } else {
         (Vec::new(), Vec::new())
@@ -127,7 +127,7 @@ pub async fn index(
         "BetalingenAanPersonen/Index",
         props! {
             shell => home::shell(&user).await?,
-            canBook => can_book,
+            canEdit => can_edit,
             year,
             years => years(year)?,
             limits => limits(year),

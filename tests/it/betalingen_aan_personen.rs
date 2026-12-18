@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 use app::models::{
-    AuditAction, AuditRecord, Betaling, BetalingKind, Jaaroverzicht, Line, Ontvanger, User, VerenigingId, Warning,
-    ubd_cents,
+    AuditAction, AuditRecord, Betaling, BetalingKind, Jaaroverzicht, Line, Ontvanger, Role, User, VerenigingId,
+    Warning, ubd_cents,
 };
 use laravel::queue;
 use laravel::storage;
@@ -288,7 +288,7 @@ async fn the_register_shows_to_every_role_and_no_other_member(app: Application) 
 // NOTE: docs/ARCHITECTURE.md 4.5: the kascommissie and the aspirant-penningmeester read and change
 // nothing; a member without a role reaches only the own declaraties.
 #[laravel::test]
-async fn only_who_books_records_or_removes_a_payment(app: Application) -> laravel::Result<()> {
+async fn only_the_penningmeester_records_or_removes_a_payment(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
     let a = cast.id;
     let body = payment("Synthetisch", 5_000, "vacatiegeld", "2026-09-01", "2026-09-01");
@@ -299,7 +299,7 @@ async fn only_who_books_records_or_removes_a_payment(app: Application) -> larave
 
     post(&app, a, &cast.pen, REGISTER, body).await.assert_redirect();
     let id = betalingen(a).await?[0].id;
-    for refused in [&cast.kascommissie, &cast.aspirant, &cast.lid] {
+    for refused in [&cast.kascommissie, &cast.aspirant, &cast.lid, &cast.bestuurslid] {
         let response = app
             .delete(format!("{REGISTER}/{id}"))
             .acting_as(refused)
@@ -449,6 +449,62 @@ async fn own_costs_from_a_declaratie_count_beside_an_allowance(app: Application)
     assert_eq!(person["name"], "lid");
     assert_eq!(person["total"], 23_000, "the declared reiskosten of October count");
     assert_eq!(person["status"], "overMonth");
+
+    Ok(())
+}
+
+// NOTE: owner decision on #101 (2026-12-18): the register holds personal data, so only the
+// penningmeester writes it, also when the bestuur let a bestuurslid book.
+#[laravel::test]
+async fn a_bestuurslid_who_books_reads_the_register_and_writes_nothing(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    a.scope(async || Role::set_may_book(&cast.pen, cast.bestuurslid.id, true).await)
+        .await?;
+    let body = payment("Synthetisch", 5_000, "vacatiegeld", "2026-09-01", "2026-09-01");
+    post(&app, a, &cast.pen, REGISTER, body.clone()).await.assert_redirect();
+    let rows = betalingen(a).await?;
+    let (id, ontvanger) = (rows[0].id, rows[0].ontvanger_id);
+    let person = format!("{REGISTER}/personen/{ontvanger}");
+
+    let booker = &cast.bestuurslid;
+    post(&app, a, booker, REGISTER, body).await.assert_forbidden();
+    app.delete(format!("{REGISTER}/{id}"))
+        .acting_as(booker)
+        .with_session(session(a))
+        .await
+        .assert_forbidden();
+    put(
+        &app,
+        a,
+        booker,
+        &format!("{REGISTER}/jaar"),
+        json!({ "year": 2026, "grond": "geen" }),
+    )
+    .await
+    .assert_forbidden();
+    put(&app, a, booker, &person, json!({ "year": 2026, "adult": true }))
+        .await
+        .assert_forbidden();
+    put(
+        &app,
+        a,
+        booker,
+        &format!("{person}/gegevens"),
+        json!({ "year": 2026, "address": "Voorbeeldstraat 1, 1234 AB Voorbeeld", "birth_date": "2000-01-01" }),
+    )
+    .await
+    .assert_forbidden();
+    assert_eq!(betalingen(a).await?.len(), 1, "the refusals changed nothing");
+
+    let page = get(&app, a, booker, &format!("{REGISTER}?jaar=2026")).await;
+    page.assert_ok();
+    assert_eq!(prop(&page, "canEdit"), false);
+    let shown = get(&app, a, booker, &format!("{person}?jaar=2026")).await;
+    shown.assert_ok();
+    assert_eq!(prop(&shown, "canEdit"), false);
+    let own = get(&app, a, &cast.pen, &format!("{REGISTER}?jaar=2026")).await;
+    assert_eq!(prop(&own, "canEdit"), true);
 
     Ok(())
 }

@@ -313,6 +313,26 @@ const en: Messages = {
         bankKind: 'Choose a camt.053 file (.xml) or a ZIP file of camt.053 files.',
         bankSize: 'A statement is at most 10 MB.',
         bankUnreadable: 'This is no camt.053 statement OpenCash can read.',
+        xafKind: 'Choose an XAF file (.xaf or .xml).',
+        xafSize: 'An XAF file is at most 32 MB.',
+        xafInvalid: (place: string) => {
+            const [line, path] = place.split(/:(.*)/s);
+            return `This is no valid XAF 4.0 file: line ${line}, ${path || 'the file'}.`;
+        },
+        xafUnbalanced: (place: string) => {
+            const [line, path] = place.split(/:(.*)/s);
+            return `Debit and credit differ: line ${line}, ${path}.`;
+        },
+        xafYear: (date: string) => `The financial year in this file must end the day before ${date}.`,
+        xafNumberLong: (number: string) => `Account ${number} has more than 6 digits.`,
+        xafNumberDigits: (number: string) => `Account ${number} is no number of digits only.`,
+        xafStarted: 'The first financial year holds an entry already. Enter the opening balance by hand.',
+        xafRows: 'Map every account of the file once.',
+        xafAccount: 'Choose an account on the same side of the balance sheet.',
+        xafKostenplaats: 'Only an income or expense account takes a cost centre.',
+        xafNumberFree: 'No account number after this one is free.',
+        xafResultAccount: 'Enable an account with RGS code BEivOreRvh (result of the year) for the result.',
+        xafEmpty: 'The file has no balance to book.',
         bankEntryUnreadable: (name: string) => `${name} in the ZIP file is no camt.053 statement OpenCash can read.`,
         bankZipDamaged: 'This ZIP file is damaged or OpenCash cannot unpack it.',
         bankZipEntries: 'This ZIP file holds too many files. Upload the statements in smaller parts.',
@@ -361,6 +381,19 @@ const en: Messages = {
         boekjaarLinesWaiting: 'Bank lines of this financial year still wait in To process. Process them first.',
         reopenReason: 'Give a reason to reopen the financial year.',
         alvOn: 'Pick the date of the ALV, after the end of the financial year.',
+        name: 'Enter a name of at most 200 characters.',
+        kvk: 'Enter a KvK number of 8 digits.',
+        about: 'Describe the vereniging in at most 500 characters.',
+        link: 'Enter a public link that starts with https://.',
+        city: 'Enter the town or city.',
+        boardRole: 'Choose your role on the board.',
+        yearStart: 'Choose the first day of the financial year.',
+        signupCode: 'Enter the 6-digit code.',
+        signupCodeWrong: (left: string) =>
+            `This code is not right. ${left} ${left === '1' ? 'attempt' : 'attempts'} left.`,
+        signupCodeExpired: 'This code has expired. Ask for a new code.',
+        signupCodeBlocked: 'Too many attempts. Ask for a new code.',
+        signupCodeWait: 'Wait a moment before you ask for a new code.',
     },
     layout: {
         skip: 'Skip to content',
@@ -481,7 +514,8 @@ const en: Messages = {
         reason: 'Reason',
     },
     banner: {
-        pending: 'Your sign-up is being checked. Invitations, e-mail and integrations open after that.',
+        pending:
+            'Your sign-up is being checked. Until then you can invite one board member; other e-mail and integrations wait. If it is rejected, you have 30 days to export and appeal.',
         readonly: (date: string) =>
             `Read only until ${date}. After that OpenCash deletes everything. Download your export now.`,
         dormant: 'This administration is dormant: read only, integrations off. Sign in as a role holder to wake it.',
@@ -523,6 +557,22 @@ const en: Messages = {
         import: 'Read XAF',
         none: 'No opening balance yet.',
         entry: (number: string) => `Entry ${number}`,
+        xaf: {
+            title: (year: string) => `Map XAF ${year}`,
+            line: (date: string, result: string) =>
+                `Closing balances at ${date}. The result of ${result} goes to the result of the year.`,
+            file: 'XAF file',
+            read: 'Read',
+            fileAccount: 'Account in the file',
+            closing: 'Closing balance',
+            account: 'OpenCash account',
+            newAccount: (number: string) => `New account ${number}`,
+            rgs: 'RGS code',
+            kostenplaats: 'Cost centre',
+            confirm: 'Confirm mapping and book',
+            discard: 'Remove file',
+            history: (year: string) => `Audit file ${year}`,
+        },
     },
     jaarafsluiting: {
         title: (year: string) => `Year end ${year}`,
@@ -834,6 +884,20 @@ const en: Messages = {
         done: 'Your administration is ready.',
         doneLine: 'You can book right away. Invitations and integrations open after the check, within one working day.',
         start: 'Go to OpenCash',
+        roles: {
+            voorzitter: 'Chair',
+            secretaris: 'Secretary',
+            penningmeester: 'Treasurer',
+            bestuurslid: 'General board member',
+        },
+        privacy: [
+            'Stichting OpenHospi makes OpenCash and is responsible for the data you enter here. We use your name, your e-mail address, your role on the board and the details of your vereniging to check your signup and to create your account. We do this because we want to give OpenCash only to real verenigingen and to prevent misuse of OpenCash (legitimate interest, GDPR art. 6(1)(f)).',
+            'A person on our team reviews every signup. If we reject it, we delete your name and e-mail address 30 days after the final decision, and the decision itself after 12 months. What you put in the bookkeeping belongs to your vereniging; the processing agreement (verwerkersovereenkomst) covers it.',
+        ],
+        privacyMore: 'Full privacy statement',
+        passkeyLine: 'You sign in with this passkey. Then your administration is ready.',
+        already: 'Already have an account?',
+        signIn: 'Sign in',
     },
     takeover: {
         title: 'New board takes over',
@@ -862,6 +926,21 @@ const en: Messages = {
             claim: 'Already in use',
             failed: 'Source unreachable',
         },
+        kvkChecks: {
+            passed: 'Legal entity, active',
+            not_found: 'Not found',
+            inactive: 'No longer active',
+            other_type: 'Not a legal entity',
+            unexpected: 'Unexpected answer',
+            unavailable: 'Source unreachable',
+            in_use: 'Already in use (claim)',
+            none: 'No KvK number',
+        },
+        signIns: { passkey: 'Passkey', congressus: 'Congressus' },
+        kvkNumber: 'KvK number',
+        city: 'City',
+        link: 'Public link',
+        boardRole: 'Role on the board',
         approve: 'Approve',
         reject: 'Reject',
         reason: 'Reason',

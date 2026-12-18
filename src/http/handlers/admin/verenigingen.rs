@@ -16,9 +16,11 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
         .order_by(AdminVereniging::id.asc())
         .get()
         .await?;
-    let (pending, others): (Vec<_>, Vec<_>) = verenigingen
+    let (mut pending, others): (Vec<_>, Vec<_>) = verenigingen
         .into_iter()
         .partition(|vereniging| vereniging.status == VerenigingStatus::Pending);
+    // NOTE: docs/ARCHITECTURE.md 4.3: the fast lane comes first, then the oldest signup.
+    pending.sort_by_key(|vereniging| (vereniging.fast_lane != Some(true), vereniging.submitted_at));
 
     Ok(inertia::render(
         "Admin/Verenigingen",
@@ -26,7 +28,8 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
     ))
 }
 
-/// Shows the metadata of one vereniging, and records that the admin opened it.
+/// Shows the metadata of one vereniging with its signup, the applicant's name only for a claim,
+/// and records that the admin opened it.
 pub async fn show(
     session: Session,
     dashboard: Section<AdminDashboard>,
@@ -43,6 +46,12 @@ pub async fn show(
 
     Ok(inertia::render(
         "Admin/Vereniging",
-        props! { base => dashboard.base(), admin => admin.shown(), vereniging => vereniging, deletionStartedAt => deletion },
+        props! {
+            base => dashboard.base(),
+            admin => admin.shown(),
+            applicant => vereniging.applicant.as_deref(),
+            vereniging => vereniging,
+            deletionStartedAt => deletion,
+        },
     ))
 }

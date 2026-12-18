@@ -8,6 +8,7 @@
 pub(crate) mod database_user;
 mod decisions;
 mod sign_in;
+mod signups;
 
 use app::config::database::ADMIN_CONNECTION;
 use app::models::{

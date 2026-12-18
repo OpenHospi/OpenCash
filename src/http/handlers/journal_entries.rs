@@ -364,7 +364,7 @@ pub async fn store(
     let entry = booking.entry(user.vereniging_id, Categories::OfKind).await?;
     let posted = JournalEntry::post(&user, "POST /boekingen", entry).await?;
     if let Some(document) = document {
-        Document::link(&user, document, posted.id).await?;
+        documents::linked_meanwhile(Document::link(&user, document, posted.id).await)?;
     }
     if let Some(file) = file {
         documents::kept(Document::upload(&user, &file, Some(posted.id)).await)?;

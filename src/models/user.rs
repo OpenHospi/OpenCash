@@ -9,6 +9,7 @@ use laravel::mail::Address;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
 
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
@@ -47,7 +48,7 @@ pub struct User {
 }
 
 /// The decrypted person fields of a [`User`].
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Person {
     pub name: String,
     pub email: String,
@@ -109,12 +110,27 @@ impl User {
     /// Returns a [`KeyError`] when the data key cannot be unwrapped, and a unique violation (or a
     /// `409` while a data key replacement runs) when the e-mail address is taken in the vereniging.
     pub async fn register(vereniging: VerenigingId, name: &str, email: &str) -> laravel::Result<Self> {
-        // The id comes first, because it is bound into the ciphertext.
-        let id = db::query!("SELECT nextval('users_id_seq')")
+        Self::register_as(Self::next_id().await?, vereniging, name, email).await
+    }
+
+    /// Takes the id of a new user, which comes first because it is bound into the ciphertext.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn next_id() -> laravel::Result<UserId> {
+        db::query!("SELECT nextval('users_id_seq')")
             .scalar::<UserId>()
             .await?
-            .or_abort(500)?;
+            .or_abort(500)
+    }
 
+    /// Creates user `id`, which [`User::next_id`] took, as [`User::register`] does.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`User::register`].
+    pub async fn register_as(id: UserId, vereniging: VerenigingId, name: &str, email: &str) -> laravel::Result<Self> {
         // NOTE: while a data key replacement runs, a row not yet reindexed holds the index under the
         // retiring key, which the unique index cannot compare with a new one.
         let lower = email.to_lowercase();

@@ -5,7 +5,7 @@
 //! the OpenCash team, and every e-mail.
 
 use laravel::inertia::{self, Page, props};
-use laravel::mail::{self, Email, Message};
+use laravel::mail::{self, Email};
 use laravel::prelude::*;
 use laravel::time::civil::date;
 use laravel::url;
@@ -13,8 +13,7 @@ use serde_json::json;
 
 use super::Variant;
 use crate::http::handlers::language::Locale;
-use crate::mail::{strings, why as mail_why};
-use crate::models::{InvitationMail, ReopenedMail};
+use crate::models::{InvitationMail, ReopenedMail, SignupCodeMail};
 
 /// Picks the step of the signup (`?stap=2`), a vereniging without KvK number (`?kvk=geen`) and a
 /// refused code (`?code=fout`, `verlopen` or `geblokkeerd`).
@@ -102,12 +101,14 @@ pub async fn mail(Params(name): Params<String>, Query(query): Query<MailQuery>) 
             "Sam de Penningmeester",
             "Late bon van de feestcommissie".to_owned(),
         )?),
-        "code" => {
-            let (t, subject) = strings(locale, "signup_code")?;
-            let why = mail_why(&t, "signup_code")?;
-            let data = data! { t, why, locale, code => "482913", minutes => 15 };
-            mail::render(Message::new().subject(subject).view(view("mail.signup-code", data)))
-        }
+        "code" => mail::render(SignupCodeMail::new(
+            locale,
+            "482913",
+            date(2026, 12, 15)
+                .at(10, 12, 0, 0)
+                .in_tz("Europe/Amsterdam")?
+                .timestamp(),
+        )?),
         _ => Err(laravel::abort(404)),
     }
 }
