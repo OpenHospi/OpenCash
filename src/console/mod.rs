@@ -13,7 +13,7 @@ use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
-use crate::models::{Declaratie, IssuerGrant, PasskeyReset, dormancy, retention};
+use crate::models::{Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, dormancy, retention};
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
 // days, and a refused one fails `schedule:run`, whose unit mails the team.
@@ -29,6 +29,13 @@ fn schedule(schedule: &mut Schedule) {
         .name("issuer-grants-check")
         .every_minute()
         .without_overlapping_for(10.minutes());
+    // NOTE: decision of 2026-12-18 on #61: the scheduled pull is the source of truth and a webhook
+    // only starts it early; every 15 minutes keeps the daily proposal current. Our own interval.
+    schedule
+        .call(MollieTransaction::pull_all)
+        .name("mollie-pull")
+        .every_fifteen_minutes()
+        .without_overlapping_for(30.minutes());
     // NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"): the notices and the dormancy follow the days.
     schedule
         .call(dormancy::run)

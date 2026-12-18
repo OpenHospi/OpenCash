@@ -28,6 +28,7 @@ mod known_device;
 mod kostenplaats;
 mod leaving;
 mod mollie_connection;
+mod mollie_transaction;
 mod passkey;
 mod payment_file;
 mod recurring_booking;
@@ -48,7 +49,8 @@ pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewA
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
-    HerzieningRow, NewAsset, Opening, Pending, ProposedLine, Reconciled, Registered,
+    HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata, ProposedLine, RatioBasis,
+    RatioError, Ratios, Reconciled, Registered,
 };
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
@@ -92,6 +94,7 @@ pub use leaving::{
     DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
 };
 pub use mollie_connection::{MollieConnection, MollieConnectionError};
+pub use mollie_transaction::{MollieTransaction, MollieTransactionId, recognition_key};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,

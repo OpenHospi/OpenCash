@@ -7,6 +7,7 @@ use laravel::errors::Status;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
+use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::config::mollie::Mollie;
@@ -29,6 +30,12 @@ pub struct MollieConnection {
     pub connected_by: UserId,
     #[default]
     pub connected_at: Timestamp,
+    /// The day the first pull reads back to; until the penningmeester chose it, nothing is pulled.
+    #[default]
+    pub pull_from: Option<Date>,
+    /// The newest balance transaction the scheduled pull has read.
+    #[default]
+    pub pulled_until: Option<String>,
 }
 
 /// Why connecting or disconnecting Mollie did not happen.
@@ -188,6 +195,40 @@ impl MollieConnection {
         self.delete().await?;
 
         AuditRecord::write(actor, AuditAction::MollieDisconnected, id, Some(source)).await
+    }
+
+    /// Returns a fresh access token for the connection, and keeps the refresh token Mollie
+    /// issues with it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MollieConnectionError::NotConfigured`] without a Mollie app, a
+    /// [`MollieConnectionError::Mollie`] when Mollie refuses or does not answer, a [`KeyError`]
+    /// and the database's error.
+    // NOTE: Mollie docs "Generate tokens": the refresh grant answers with a new access token,
+    // valid an hour, and a refresh token, which OpenCash stores in place of the old one.
+    pub async fn access(&mut self) -> laravel::Result<mollie::Access> {
+        let config = laravel::config();
+        let app = config
+            .section::<Mollie>()
+            .app()
+            .ok_or(MollieConnectionError::NotConfigured)?;
+        let token = self.decrypt_refresh_token().await?;
+        let tokens = mollie::refresh(app, &token)
+            .await
+            .map_err(MollieConnectionError::Mollie)?;
+        if tokens.refresh_token != token {
+            let sealed = seal(
+                self.vereniging_id,
+                self.id,
+                "refresh_token",
+                tokens.refresh_token.as_bytes(),
+            )
+            .await?;
+            update!(self { refresh_token: sealed }).await?;
+        }
+
+        Ok(mollie::Access::connected(tokens.access_token))
     }
 
     /// Decrypts the refresh token.

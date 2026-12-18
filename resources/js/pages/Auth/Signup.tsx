@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, Head, Link, router, useForm } from '@inertiajs/react';
-import { CircleAlertIcon, InfoIcon } from 'lucide-react';
+import { CircleAlertIcon } from 'lucide-react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { type ReactNode, useEffect, useState } from 'react';
 
@@ -27,7 +27,7 @@ import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Hint } from '@/components/hint';
 import { useMessages, validationMessage } from '@/lang';
 import { type CreationOptions, createPasskey } from '@/passkey';
 
@@ -157,18 +157,6 @@ function Aside() {
             </div>
             <p className="text-lg font-semibold">{s.motto}</p>
         </aside>
-    );
-}
-
-/** An info icon with its text in a tooltip. */
-function Hint({ text }: { text: string }) {
-    return (
-        <Tooltip>
-            <TooltipTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label={text} />}>
-                <InfoIcon />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{text}</TooltipContent>
-        </Tooltip>
     );
 }
 

@@ -33,7 +33,6 @@ interface Application {
     fast: boolean;
     about?: string;
     link?: string;
-    applicant?: string;
 }
 interface Appeal {
     id: string;
@@ -44,7 +43,7 @@ interface Appeal {
     note: string;
 }
 
-/** The review queue with its decisions and the appeals, in the admin frame; never a vereniging's books. */
+/** The OpenCash team's own frame: the review queue with metadata only and the appeals; it never shows a vereniging's books. */
 export default function Admin({
     base,
     admin,
@@ -123,11 +122,6 @@ export default function Admin({
                                         )}
                                         {application.link && (
                                             <div className="text-muted-foreground break-all">{application.link}</div>
-                                        )}
-                                        {application.applicant && (
-                                            <div className="text-muted-foreground">
-                                                {a.applicant}: {application.applicant}
-                                            </div>
                                         )}
                                     </TableHead>
                                     <TableCell className="whitespace-normal">{a.kvk[application.kvk]}</TableCell>
