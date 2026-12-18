@@ -160,7 +160,7 @@ Run the checks CI runs before you open a pull request:
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                   # the feature tests need the PostgreSQL in DATABASE_URL and the OpenBao in OPENBAO_ADDR
+scripts/dev/with-scratch-services.sh "${TMPDIR:-/tmp}/opencash" -- cargo test
 npm run check && npm run types:check && npm run build
 ```
 

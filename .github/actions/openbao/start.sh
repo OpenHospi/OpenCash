@@ -30,4 +30,6 @@ timeout 60 bash -c 'until ./bao status >/dev/null 2>&1; do sleep 1; done'
 {
   echo "OPENBAO_ADDR=$BAO_ADDR"
   echo "OPENBAO_TOKEN=$token"
+  # The tests run only against an OpenBao named as thrown away after the run (src/testing.rs).
+  echo "OPENBAO_THROWAWAY_ADDR=$BAO_ADDR"
 } >>"${GITHUB_ENV:?}"
