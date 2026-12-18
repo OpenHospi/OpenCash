@@ -107,20 +107,20 @@ fn a_bank_that_takes_version_03_gets_the_same_payments_in_its_schema() {
 // description. The IBANs are synthetic, with each bank's code.
 #[test]
 fn each_bank_gets_the_version_it_describes_and_others_none() {
-    for (account, version) in [
-        ("NL02ABNA0123456789", Some(Pain001Version::V09)),
-        ("NL20INGB0001234567", Some(Pain001Version::V09)),
-        ("NL57ASNB0123456789", Some(Pain001Version::V09)),
-        ("NL12SNSB0123456789", Some(Pain001Version::V09)),
-        ("NL32RBRB0123456789", Some(Pain001Version::V09)),
-        ("NL18RABO0123459876", Some(Pain001Version::V03)),
-        ("NL70TRIO0123456789", None),
-        ("NL23BUNQ0123456789", None),
-        ("NL68KNAB0123456789", None),
-        ("NL69TEST0000000001", None),
-        ("DE89370400440532013000", None),
+    for (account, bank, version) in [
+        ("NL02ABNA0123456789", "ABNA", Some(Pain001Version::V09)),
+        ("NL20INGB0001234567", "INGB", Some(Pain001Version::V09)),
+        ("NL57ASNB0123456789", "ASNB", Some(Pain001Version::V09)),
+        ("NL12SNSB0123456789", "SNSB", Some(Pain001Version::V09)),
+        ("NL32RBRB0123456789", "RBRB", Some(Pain001Version::V09)),
+        ("NL18RABO0123459876", "RABO", Some(Pain001Version::V03)),
+        ("NL70TRIO0123456789", "TRIO", None),
+        ("NL23BUNQ0123456789", "BUNQ", None),
+        ("NL68KNAB0123456789", "KNAB", None),
+        ("NL69TEST0000000001", "TEST", None),
+        ("DE89370400440532013000", "DE", None),
     ] {
-        assert_eq!(Pain001Version::of_bank(&iban(account)), version, "{account}");
+        assert_eq!(Pain001Version::of_bank(&iban(account)), version, "{bank}");
     }
 }
 
