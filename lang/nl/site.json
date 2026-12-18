@@ -23,6 +23,10 @@
         "title": "Privacyverklaring",
         "description": "Hoe Stichting OpenHospi omgaat met de gegevens van wie OpenCash gebruikt."
     },
+    "gebruiksvoorwaarden": {
+        "title": "Gebruiksvoorwaarden",
+        "description": "De afspraken over het gebruik van OpenCash, naast de verwerkersovereenkomst."
+    },
     "verwerkersovereenkomst": {
         "title": "Verwerkersovereenkomst",
         "description": "De afspraken tussen een vereniging en OpenCash over de gegevens in de boekhouding."

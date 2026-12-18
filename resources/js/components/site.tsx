@@ -215,6 +215,7 @@ export function SiteLayout({ publisher, children }: { publisher: Publisher; chil
                                 links={[
                                     { href: '/juridisch/privacyverklaring', label: t.site.pages.privacy },
                                     { href: '/juridisch/verwerkersovereenkomst', label: t.site.pages.processing },
+                                    { href: '/juridisch/gebruiksvoorwaarden', label: t.site.pages.terms },
                                     { href: '/juridisch/export', label: t.site.pages.export },
                                     { href: '/juridisch/toegankelijkheid', label: t.site.pages.accessibility },
                                     { href: '/juridisch/kwetsbaarheid-melden', label: t.site.pages.vulnerability },
