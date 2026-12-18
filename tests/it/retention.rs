@@ -1,0 +1,339 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The retention schedule: each boekjaar stays 7 years after its end, one more year for the
+//! export only, and then goes after three notices (docs/ARCHITECTURE.md 4.11).
+
+use app::config::database::ADMIN_CONNECTION;
+use app::models::retention::{self, RetentionMail, RetentionMailing};
+use app::models::{
+    Account, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, JournalEntry, JournalEntryId, Length,
+    NewEntry, NewLine, User, VerenigingId,
+};
+use laravel::db;
+use laravel::http::client::Attachment;
+use laravel::mail;
+use laravel::queue;
+use laravel::storage;
+use laravel::testing::prelude::*;
+use laravel::time::civil::{Date, date};
+use opencash_money::{Amount, Side, Signed};
+use serde_json::Value;
+
+use super::database::{check_now, unique_id, with_own_database};
+use super::documents::{photo, session};
+use super::verenigingen::vereniging;
+
+const SOURCE: &str = "retention-test";
+
+async fn account(number: &str) -> laravel::Result<AccountId> {
+    Ok(Account::query()
+        .filter(Account::number.eq(number))
+        .first_or_fail()
+        .await?
+        .id)
+}
+
+/// Posts `cents` from `credit` to `debit` on `on`.
+async fn post(pen: &User, on: Date, debit: &str, credit: &str, cents: i64) -> laravel::Result<JournalEntry> {
+    let line = async |number: &str, side: Side| -> laravel::Result<NewLine> {
+        Ok(NewLine {
+            account: account(number).await?,
+            booking: Signed::new(side, Amount::new(cents).expect("a positive amount")),
+            kostenplaats: None,
+            subkostenplaats: None,
+            btw_code: None,
+            rgs_mutatie: None,
+        })
+    };
+    let lines = vec![line(debit, Side::Debit).await?, line(credit, Side::Credit).await?];
+    JournalEntry::post(
+        pen,
+        SOURCE,
+        NewEntry::new(on, "Synthetische boeking".to_owned(), lines)?,
+    )
+    .await
+}
+
+/// The books of the tests: three boekjaren from 2026-09-01, with entries in each, and the
+/// receipt of the first year's expense in the storage.
+struct Books {
+    first: BoekjaarId,
+    third: BoekjaarId,
+    expense: JournalEntryId,
+}
+
+async fn books(app: &Application, a: VerenigingId, pen: &User) -> laravel::Result<Books> {
+    let (first, third, expense) = a
+        .scope(async || {
+            let first = Boekjaar::query().first_or_fail().await?.id;
+            Boekjaar::open_next(pen, Length::TwelveMonths).await?;
+            let third = Boekjaar::open_next(pen, Length::TwelveMonths).await?.id;
+            post(pen, date(2026, 9, 5), "1100", "0500", 100_000).await?;
+            post(pen, date(2026, 10, 1), "1100", "8000", 50_000).await?;
+            let expense = post(pen, date(2026, 10, 10), "4010", "1100", 12_000).await?.id;
+            post(pen, date(2027, 10, 1), "1100", "8000", 40_000).await?;
+            post(pen, date(2028, 10, 1), "1100", "8000", 30_000).await?;
+            post(pen, date(2028, 11, 1), "4010", "1100", 5_000).await?;
+            check_now().await?;
+            Ok((first, third, expense))
+        })
+        .await?;
+    app.post(format!("/boekingen/{expense}/documenten"))
+        .acting_as(pen)
+        .with_session(session(a))
+        .attach("files", Attachment::from_data(photo(), "bon.png"))
+        .await
+        .assert_redirect();
+
+    Ok(Books { first, third, expense })
+}
+
+fn reports(books: &Books, bank: AccountId) -> Vec<String> {
+    let year = books.third;
+    vec![
+        format!("/rapporten/grootboek?boekjaar={year}"),
+        format!("/rapporten/grootboek/{bank}?boekjaar={year}"),
+        format!("/rapporten/saldibalans?boekjaar={year}"),
+        format!("/rapporten/balans?boekjaar={year}"),
+        format!("/rapporten/staat-van-baten-en-lasten?boekjaar={year}"),
+        format!("/rapporten/kostenplaatsen?boekjaar={year}"),
+    ]
+}
+
+/// The props of every report of the third boekjaar, as the penningmeester reads them.
+async fn figures(app: &Application, a: VerenigingId, pen: &User, pages: &[String]) -> Vec<Value> {
+    let mut figures = Vec::with_capacity(pages.len());
+    for page in pages {
+        let response = app.get(page).acting_as(pen).with_session(session(a)).await;
+        let mut props = response.assert_ok().assert_inertia().page().props.clone();
+        // The flash, the errors and the user's own data are no figures.
+        for shared in ["auth", "flash", "errors", "boekjaren", "vereniging", "locale"] {
+            props.remove(shared);
+        }
+        figures.push(Value::Object(props));
+    }
+    figures
+}
+
+async fn boekjaar_exists(a: VerenigingId, id: BoekjaarId) -> laravel::Result<bool> {
+    a.scope(async || {
+        Boekjaar::query()
+            .filter(Boekjaar::vereniging_id.eq(a))
+            .filter(Boekjaar::id.eq(id))
+            .exists()
+            .await
+    })
+    .await
+}
+
+/// Runs the daily schedule on `on`, just after midnight in the Netherlands.
+async fn run_on(app: &Application, on: Date) -> laravel::Result<()> {
+    app.travel_to(on.at(0, 5, 0, 0).in_tz("Europe/Amsterdam")?);
+    retention::run().await
+}
+
+// NOTE: BW 2:10 lid 3 and AWR art. 52 lid 4 (7 years); docs/ARCHITECTURE.md 4.11 (owner,
+// 2026-12-15): one more year as an export, notices 3 months, 1 month and 1 week before.
+#[laravel::test]
+async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&app, a, &pen).await?;
+    let receipt = a
+        .scope(async || {
+            Document::query()
+                .filter(Document::journal_entry_id.eq(books.expense))
+                .first_or_fail()
+                .await
+        })
+        .await?
+        .id;
+    let file = format!("documents/{a}/{receipt}");
+    disk.assert_exists(&format!("{file}/1")).await;
+    let bank = a.scope(async || account("1100").await).await?;
+    let pages = reports(&books, bank);
+
+    // The first boekjaar ends 2027-08-31: in the app until 2034-08-31, then the export only.
+    app.travel_to(date(2034, 8, 31).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    app.get(format!("/boekingen/{}", books.expense))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_ok();
+    app.travel_to(date(2034, 9, 1).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    app.get(format!("/boekingen/{}", books.expense))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_not_found();
+    app.get(format!("/exports/{}", books.first))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_ok();
+
+    let before = figures(&app, a, &pen, &pages).await;
+
+    let queue = queue::fake();
+    run_on(&app, date(2035, 5, 30)).await?;
+    assert!(
+        queue.pushed::<RetentionMailing>().is_empty(),
+        "no notice before 3 months"
+    );
+    for (on, notices) in [
+        (date(2035, 5, 31), 1),
+        (date(2035, 6, 1), 1),
+        (date(2035, 7, 31), 2),
+        (date(2035, 8, 24), 3),
+        (date(2035, 8, 31), 3),
+    ] {
+        run_on(&app, on).await?;
+        assert_eq!(queue.pushed::<RetentionMailing>().len(), notices, "notices on {on}");
+        assert!(boekjaar_exists(a, books.first).await?, "kept on {on}");
+    }
+    let pushed = queue.pushed::<RetentionMailing>();
+    let job = pushed[0].job();
+    assert_eq!((job.vereniging, job.boekjaar), (a, books.first));
+
+    let mail = mail::fake();
+    app.job(RetentionMailing { ..*job }).await.assert_succeeded();
+    mail.assert_sent_where::<RetentionMail>(|notice| {
+        notice.subject() == "Een boekjaar wordt op 2035-09-01 uit OpenCash verwijderd"
+            && notice.has_to("pen@example.test")
+            && notice
+                .text()
+                .is_some_and(|text| text.contains("2026-09-01") && text.contains("2027-08-31"))
+    });
+
+    run_on(&app, date(2035, 9, 1)).await?;
+    assert!(!boekjaar_exists(a, books.first).await?, "deleted the day after");
+    assert!(
+        !disk.exists(&format!("{file}/1")).await?,
+        "the receipt left the storage"
+    );
+    assert!(boekjaar_exists(a, books.third).await?);
+    a.scope(async || {
+        let deleted = AuditRecord::query()
+            .filter(AuditRecord::action.eq(AuditAction::BoekjaarDeleted))
+            .get()
+            .await?;
+        assert_eq!(deleted.len(), 1);
+        assert_eq!(deleted[0].subject_id, i64::from(books.first));
+        assert!(
+            Document::query()
+                .filter(Document::id.eq(receipt))
+                .first()
+                .await?
+                .is_none(),
+            "the receipt's row went with its boekjaar"
+        );
+        Ok(())
+    })
+    .await?;
+
+    app.travel_to(date(2034, 9, 1).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    let after = figures(&app, a, &pen, &pages).await;
+    assert_eq!(before, after, "every report of a later boekjaar is the same");
+
+    app.command_args(["audit:verify", &a.to_string()])
+        .await
+        .assert_successful();
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.11: a later entry that answers one of the boekjaar postpones it.
+#[laravel::test]
+async fn a_later_entry_that_refers_to_the_boekjaar_postpones_it(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let _queue = queue::fake();
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&app, a, &pen).await?;
+    a.scope(async || {
+        JournalEntry::reverse(
+            &pen,
+            SOURCE,
+            books.expense,
+            date(2028, 12, 1),
+            "Terugboeking".to_owned(),
+        )
+        .await?;
+        check_now().await
+    })
+    .await?;
+    for on in [date(2035, 5, 31), date(2035, 8, 24), date(2035, 9, 1)] {
+        run_on(&app, on).await?;
+    }
+    assert!(
+        boekjaar_exists(a, books.first).await?,
+        "kept while a later entry refers to it"
+    );
+    a.scope(async || {
+        assert_eq!(
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::BoekjaarDeleted))
+                .count()
+                .await?,
+            0
+        );
+        Ok(())
+    })
+    .await
+}
+
+async fn hold(vereniging: VerenigingId, action: &str) -> laravel::Result<()> {
+    db::using_connection(ADMIN_CONNECTION, async {
+        db::query!(
+            "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+             VALUES ('synthetic-sub', 'bestuur', {action}, {vereniging})"
+        )
+        .statement()
+        .await
+    })
+    .await
+    .map(drop)
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.14: nothing of a vereniging goes while a preservation order for
+// it runs; the order holds no other vereniging. The hold is an admin record, so it commits.
+#[laravel::test]
+async fn nothing_goes_while_a_hold_runs_and_the_hold_keeps_no_other(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "retention_holds", 4, &[], async |own| {
+        storage::fake("local")?;
+        let queue = queue::fake();
+        let start = unique_id();
+        db::query!("SELECT setval('verenigingen_id_seq', {start})")
+            .statement()
+            .await?;
+        let (a, pen) = vereniging(own, "A").await?;
+        let (b, _) = vereniging(own, "B").await?;
+        let books = books(own, a, &pen).await?;
+        let other = b.scope(async || Boekjaar::query().first_or_fail().await).await?.id;
+        hold(a, "hold_started").await?;
+        for on in [date(2035, 5, 31), date(2035, 8, 24), date(2035, 9, 1), date(2036, 1, 1)] {
+            run_on(own, on).await?;
+        }
+        assert!(boekjaar_exists(a, books.first).await?, "kept under the hold");
+        assert!(!boekjaar_exists(b, other).await?, "the hold keeps no other vereniging");
+        let notices: Vec<_> = queue
+            .pushed::<RetentionMailing>()
+            .iter()
+            .map(|pushed| (pushed.job().vereniging, pushed.job().boekjaar))
+            .filter(|(vereniging, _)| [a, b].contains(vereniging))
+            .collect();
+        assert!(
+            notices
+                .iter()
+                .all(|notice| [(a, books.first), (b, other)].contains(notice)),
+            "each vereniging hears of its own boekjaar: {notices:?}"
+        );
+
+        hold(a, "hold_lifted").await?;
+        run_on(own, date(2036, 1, 2)).await?;
+        assert!(!boekjaar_exists(a, books.first).await?, "gone once the hold is lifted");
+
+        Ok(())
+    })
+    .await
+}

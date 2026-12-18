@@ -27,6 +27,8 @@ pub enum AuditAction {
     BookingWithdrawn,
     /// The penningmeester closed a boekjaar; the subject is the boekjaar.
     BoekjaarClosed,
+    /// The retention schedule deleted a boekjaar whose retention ended; the subject is the boekjaar.
+    BoekjaarDeleted,
     /// The penningmeester opened a closed boekjaar again; the subject is the boekjaar.
     BoekjaarReopened,
     /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.

@@ -650,6 +650,8 @@ async fn every_table_is_a_framework_table_or_forces_row_level_security(_app: App
             "job_batch_jobs",
             "job_batches",
             "jobs",
+            // The amounts every report sums, a security_invoker view over tables with their own policies.
+            "ledger_amounts",
             "migrations",
             "refreshed_database",
             "sessions",

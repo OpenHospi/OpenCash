@@ -101,5 +101,13 @@
         "body": "OpenCash deleted the records of :vereniging, from the backups as well. The key went first, so nothing of them can be read any more.",
         "bewaarplicht": "The vereniging keeps its records itself, with the export the board downloaded.",
         "why": "You get this e-mail because you were on the board of :vereniging when the end date was set, or because the vereniging signed up with this address."
+    },
+    "boekjaar_retention": {
+        "subject": "A boekjaar will be deleted from OpenCash on :date",
+        "title": "A boekjaar will be deleted",
+        "body": "The boekjaar :from to :to was kept for 7 years after its end and one more year as an export. On :date OpenCash deletes it, with its documents and bank files.",
+        "export": "Download the export before that date if the vereniging wants to keep the boekjaar longer.",
+        "button": "Go to the export",
+        "why": "You get this e-mail because you are on the bestuur of the vereniging, or because the vereniging signed up with this address."
     }
 }

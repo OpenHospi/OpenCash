@@ -25,6 +25,7 @@ mod kostenplaats;
 mod leaving;
 mod passkey;
 pub mod report;
+pub mod retention;
 pub mod rgs;
 mod role;
 mod sign_in_domain;

@@ -638,6 +638,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
     let allowed: BTreeSet<String> = [
         "/account/passkeys/{passkey}",
         "/admin/sign-in",
+        // Lifts a preservation order, a line in the admin chain.
+        "/admin/verenigingen/{admin_vereniging}/hold",
         "/admin/verenigingen/{admin_vereniging}/suspension",
         // A payment recorded in error in the register of payments to people, which books nothing.
         "/betalingen-aan-personen/{betaling}",

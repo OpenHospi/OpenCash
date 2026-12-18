@@ -280,16 +280,15 @@ impl BankAccount {
     }
 
     /// Returns the balance of the bank's ledger account on `on`, in cents, debit positive: every
-    /// posted line up to that day, the beginbalans included.
+    /// posted line up to that day and the saldo carried from a deleted boekjaar, the beginbalans included.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
     pub async fn ledger_on(&self, on: Date) -> laravel::Result<i64> {
         db::query!(
-            "SELECT coalesce(sum(l.amount), 0)::bigint FROM journal_lines l
-               JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
-              WHERE l.vereniging_id = {self.vereniging_id} AND l.account_id = {self.account_id} AND e.booked_on <= {on}"
+            "SELECT coalesce(sum(amount), 0)::bigint FROM ledger_amounts
+              WHERE vereniging_id = {self.vereniging_id} AND account_id = {self.account_id} AND booked_on <= {on}"
         )
         .scalar::<i64>()
         .await?

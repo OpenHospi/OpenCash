@@ -101,5 +101,13 @@
         "body": "OpenCash heeft de administratie van :vereniging verwijderd, ook uit de back-ups. De sleutel ging eerst, dus niets ervan is nog te lezen.",
         "bewaarplicht": "De vereniging bewaart haar administratie zelf, met de export die het bestuur downloadde.",
         "why": "Je krijgt deze e-mail omdat je bestuurslid was van :vereniging toen de einddatum werd vastgelegd, of omdat de vereniging zich met dit adres aanmeldde."
+    },
+    "boekjaar_retention": {
+        "subject": "Een boekjaar wordt op :date uit OpenCash verwijderd",
+        "title": "Een boekjaar wordt verwijderd",
+        "body": "Het boekjaar :from tot en met :to is 7 jaar na het einde bewaard en daarna een jaar als export. Op :date verwijdert OpenCash het, met de documenten en bankbestanden ervan.",
+        "export": "Download de export voor die datum als de vereniging het boekjaar langer wil bewaren.",
+        "button": "Naar de export",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van de vereniging zit, of omdat de vereniging zich met dit adres aanmeldde."
     }
 }

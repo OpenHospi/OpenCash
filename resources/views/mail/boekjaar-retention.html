@@ -1,0 +1,16 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.boekjaar_retention -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":from", starts_on)|replace(":to", ends_on)|replace(":date", deleted_on) }}</p>
+<p>{{ m.export }}</p>
+{{ mail.button(m.button, export) }}
+{% endblock %}
+
+{% block subcopy %}{% if not mail_text %}{% call mail.subcopy() %}{{ t.fallback }}<br><a href="{{ export }}">{{ export }}</a>{% endcall %}{% endif %}{% endblock %}
