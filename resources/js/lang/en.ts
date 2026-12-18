@@ -1099,6 +1099,7 @@ const en: Messages = {
         signInOff: 'Admin sign-in is off on this server.',
         signInRefused: 'This account has no access to the admin dashboard.',
         signInUnavailable: 'Google cannot be reached. Try again later.',
+        signInGroups: 'Google could not read your admin groups.',
         signOut: 'Sign out',
         roles: { support: 'Support', bestuur: 'Board' },
         verenigingen: 'Associations',
