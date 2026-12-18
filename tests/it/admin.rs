@@ -547,6 +547,11 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
             .json(json!({ "no_preservation_order": true }))
             .await
             .assert_forbidden();
+        // The role is checked before the input, so support learns nothing from a validation error.
+        app.post("/admin/verenigingen/1/deletion")
+            .with_cookies_from(&support)
+            .await
+            .assert_forbidden();
         assert!(audited(AdminAction::VerenigingSuspended).await?.is_empty());
         assert!(audited(AdminAction::DeletionStarted).await?.is_empty());
 
