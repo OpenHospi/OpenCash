@@ -119,7 +119,7 @@ pub struct Declaratie {
 pub struct Submission {
     #[validate(
         required.message("required"),
-        mimes("pdf", "jpg", "png", "webp").message("documentKind"),
+        mimes("pdf", "jpg", "png", "webp", "heif").message("documentKind"),
         max_kilobytes(10240).message("documentSize")
     )]
     pub receipt: Option<UploadedFile>,

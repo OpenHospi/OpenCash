@@ -256,6 +256,12 @@ async fn a_file_that_is_no_pdf_or_photo_is_refused_whatever_its_name(app: Applic
         ),
         (b"%PDF-1.4\nthis is no pdf at all".to_vec(), "kapot.pdf"),
         (b"\x89PNG\r\n\x1a\nbroken".to_vec(), "kapot.png"),
+        // An e-invoice is never encoded again: it is refused until OpenCash reads one.
+        (
+            b"<?xml version=\"1.0\"?><Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"/>"
+                .to_vec(),
+            "factuur.xml",
+        ),
     ] {
         app.post("/documenten")
             .acting_as(&pen)
@@ -270,6 +276,316 @@ async fn a_file_that_is_no_pdf_or_photo_is_refused_whatever_its_name(app: Applic
         Ok(())
     })
     .await
+}
+
+/// A 5 by 7 pixel font for the receipt's text, one row of five `#` or `.` per line.
+const FONT: [(char, [&str; 7]); 25] = [
+    ('0', [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."]),
+    ('1', ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."]),
+    ('2', [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"]),
+    ('3', ["####.", "....#", "....#", ".###.", "....#", "....#", "####."]),
+    ('4', ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."]),
+    ('6', ["..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."]),
+    ('7', ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."]),
+    ('8', [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."]),
+    ('9', [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."]),
+    ('A', [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"]),
+    ('D', ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."]),
+    ('E', ["#####", "#....", "#....", "####.", "#....", "#....", "#####"]),
+    ('H', ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"]),
+    ('K', ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"]),
+    ('L', ["#....", "#....", "#....", "#....", "#....", "#....", "#####"]),
+    ('M', ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"]),
+    ('O', [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."]),
+    ('P', ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."]),
+    ('R', ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"]),
+    ('S', [".####", "#....", "#....", ".###.", "....#", "....#", "####."]),
+    ('T', ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."]),
+    ('U', ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."]),
+    ('-', [".....", ".....", ".....", ".###.", ".....", ".....", "....."]),
+    (',', [".....", ".....", ".....", ".....", ".##..", "..#..", ".#..."]),
+    (' ', [".....", ".....", ".....", ".....", ".....", ".....", "....."]),
+];
+/// The supplier, the date and the amount on the synthetic receipt.
+const RECEIPT: [&str; 3] = ["SUPERMARKT DE HOEK", "17-12-2026", "TOTAAL 12,34"];
+/// The pixels of one font pixel in the photo: a letter is 56 pixels high, as a receipt's print is
+/// in a 12-megapixel phone photo of the whole receipt.
+const DOT: u32 = 8;
+const LEFT: u32 = 600;
+const TOP: u32 = 800;
+
+fn glyph(letter: char) -> [&'static str; 7] {
+    FONT.iter()
+        .find(|(known, _)| *known == letter)
+        .map(|(_, rows)| *rows)
+        .expect("the font has the letter")
+}
+
+/// Whether font pixel (`column`, `row`) of letter `index` on line `line` is ink.
+fn ink(line: usize, index: usize, column: usize, row: usize) -> bool {
+    let letter = RECEIPT[line].chars().nth(index).expect("the line has the letter");
+    glyph(letter)[row].as_bytes()[column] == b'#'
+}
+
+/// The top-left pixel in the photo of font pixel (`column`, `row`) of letter `index` on `line`.
+fn origin(line: usize, index: usize, column: usize, row: usize) -> (u32, u32) {
+    let at = |n: usize| u32::try_from(n).expect("a small number");
+    (
+        LEFT + (at(index) * 6 + at(column)) * DOT,
+        TOP + (at(line) * 12 + at(row)) * DOT,
+    )
+}
+
+/// A synthetic 12-megapixel phone photo of a receipt as a JPEG: paper with grain and uneven light,
+/// with the supplier, the date and the amount printed on it.
+fn receipt_photo() -> Vec<u8> {
+    let (width, height) = (4032, 3024);
+    let mut image = RgbImage::new(width, height);
+    let mut seed: u32 = 0x9E37_79B9;
+    for (x, y, pixel) in image.enumerate_pixels_mut() {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        let grain = i32::try_from(seed % 19).expect("small") - 9;
+        let light = i32::try_from((x + y) / 160).expect("small");
+        let base = 245 - light + grain;
+        let value = |offset: i32| u8::try_from((base - offset).clamp(0, 255)).expect("clamped");
+        *pixel = Rgb([value(0), value(3), value(10)]);
+    }
+    for (line, text) in RECEIPT.iter().enumerate() {
+        for index in 0..text.chars().count() {
+            for row in 0..7 {
+                for column in 0..5 {
+                    if !ink(line, index, column, row) {
+                        continue;
+                    }
+                    let (x, y) = origin(line, index, column, row);
+                    for dy in 0..DOT {
+                        for dx in 0..DOT {
+                            let pixel = image.get_pixel_mut(x + dx, y + dy);
+                            *pixel = Rgb(pixel.0.map(|value| value / 8));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 92)
+        .encode_image(&image)
+        .expect("a JPEG encodes");
+    jpeg
+}
+
+/// Reads every letter of the receipt back from the kept photo: each font pixel's centre must be
+/// dark where the letter has ink and light where it has none, so no letter turns into another.
+fn unreadable_letters(kept: &RgbImage, scale: f64) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for (line, text) in RECEIPT.iter().enumerate() {
+        for (index, letter) in text.chars().enumerate() {
+            let mut misread = 0;
+            for row in 0..7 {
+                for column in 0..5 {
+                    let (x, y) = origin(line, index, column, row);
+                    let centre = |start: u32| {
+                        let from = (f64::from(start) + f64::from(DOT) * 0.25) * scale;
+                        let to = (f64::from(start) + f64::from(DOT) * 0.75) * scale;
+                        (from.ceil() as u32)..=(to.floor() as u32)
+                    };
+                    let mut sum = 0_u32;
+                    let mut count = 0_u32;
+                    for py in centre(y) {
+                        for px in centre(x) {
+                            sum += u32::from(kept.get_pixel(px, py).0[1]);
+                            count += 1;
+                        }
+                    }
+                    if (sum / count.max(1) < 128) != ink(line, index, column, row) {
+                        misread += 1;
+                    }
+                }
+            }
+            if misread > 0 {
+                wrong.push(format!("{letter:?} on line {line} at {index}: {misread} of 35 pixels"));
+            }
+        }
+    }
+    wrong
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.10 (owner, 2026-12-15): a photo of about 2 to 4 MB is kept at about
+// 400 KB and stays legible: a JPEG of quality 80 with its longest side at 2000 pixels.
+#[laravel::test]
+async fn a_receipt_photo_is_kept_small_and_legible(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let upload = receipt_photo();
+    assert!(
+        (2 * 1024 * 1024..4 * 1024 * 1024).contains(&upload.len()),
+        "the phone photo is between 2 and 4 MB: {} bytes",
+        upload.len()
+    );
+
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(upload, "bon.jpg"))
+        .await
+        .assert_redirect();
+    let document = a.scope(async || Document::query().first_or_fail().await).await?;
+    let kept = app
+        .get(format!("/documenten/{}/bestand", document.id))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    kept.assert_ok().assert_header("content-type", "image/jpeg");
+    let jpeg = kept.bytes().to_vec();
+    assert!(
+        jpeg.len() <= 450 * 1024,
+        "the kept photo is at most about 400 KB: {} bytes",
+        jpeg.len()
+    );
+    let image = image::load_from_memory_with_format(&jpeg, ImageFormat::Jpeg)
+        .expect("the kept photo is a JPEG")
+        .to_rgb8();
+    assert_eq!(image.dimensions(), (2000, 1500));
+    let unreadable = unreadable_letters(&image, 2000.0 / 4032.0);
+    assert!(
+        unreadable.is_empty(),
+        "the supplier, date and amount stay legible: {unreadable:?}"
+    );
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.10 and #105: a HEIC photo, as an iPhone takes it, is kept as an
+// upright JPEG like any other photo.
+#[laravel::test]
+async fn a_heic_photo_is_encoded_again_as_a_jpeg(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    // A synthetic 4000 by 3000 HEIC, written by macOS `sips` from a generated PNG: a red band over
+    // a dark left and a light right half.
+    let heic = include_bytes!("fixtures/receipt.heic");
+
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(heic.to_vec(), "IMG_0001.HEIC"))
+        .await
+        .assert_redirect();
+    let document = a.scope(async || Document::query().first_or_fail().await).await?;
+    let kept = app
+        .get(format!("/documenten/{}/bestand", document.id))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    kept.assert_ok().assert_header("content-type", "image/jpeg");
+    let image = image::load_from_memory_with_format(kept.bytes(), ImageFormat::Jpeg)
+        .expect("the kept photo is a JPEG")
+        .to_rgb8();
+    assert_eq!(image.dimensions(), (2000, 1500), "the longest side is 2000 pixels");
+    let [red, green, _] = image.get_pixel(1000, 100).0;
+    assert!(red > 150 && green < 90, "the band is red: {red}, {green}");
+    assert!(image.get_pixel(400, 1000).0[1] < 80, "the left half is dark");
+    assert!(image.get_pixel(1600, 1000).0[1] > 200, "the right half is light");
+    for file in stored(&disk).await? {
+        assert!(!holds(&file, heic), "the HEIC never reaches the storage");
+    }
+    Ok(())
+}
+
+/// A PNG of `width` by `height` pixels whose header claims the canvas while its data is a few
+/// bytes, as a decompression bomb does.
+fn claimed_png(width: u32, height: u32) -> Vec<u8> {
+    fn crc(bytes: &[u8]) -> u32 {
+        !bytes.iter().fold(!0_u32, |crc, &byte| {
+            (0..8).fold(crc ^ u32::from(byte), |crc, _| {
+                if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xEDB8_8320
+                } else {
+                    crc >> 1
+                }
+            })
+        })
+    }
+    let chunk = |kind: &[u8], data: &[u8]| {
+        let body = [kind, data].concat();
+        let length = u32::try_from(data.len()).expect("a small chunk");
+        [&length.to_be_bytes()[..], &body, &crc(&body).to_be_bytes()].concat()
+    };
+    let header = [&width.to_be_bytes()[..], &height.to_be_bytes(), &[8, 2, 0, 0, 0]].concat();
+    [
+        &b"\x89PNG\r\n\x1a\n"[..],
+        &chunk(b"IHDR", &header),
+        &chunk(b"IDAT", &[0x78, 0x9C, 0x63, 0, 0, 0, 1, 0, 1]),
+        &chunk(b"IEND", &[]),
+    ]
+    .concat()
+}
+
+/// Makes the synthetic HEIC claim a canvas of `width` by `height` pixels: its image size property
+/// (`ispe`) and its grid both say so, while its tiles stay as small as they were.
+fn claim_heic(heic: &mut [u8], width: u16, height: u16) {
+    let at = |heic: &[u8], needle: &[u8]| {
+        heic.windows(needle.len())
+            .position(|window| window == needle)
+            .expect("the fixture has the box")
+    };
+    let ispe = at(
+        heic,
+        &[b'i', b's', b'p', b'e', 0, 0, 0, 0, 0, 0, 0x0F, 0xA0, 0, 0, 0x0B, 0xB8],
+    ) + 8;
+    heic[ispe..ispe + 8]
+        .copy_from_slice(&[&u32::from(width).to_be_bytes()[..], &u32::from(height).to_be_bytes()].concat());
+    let grid = at(heic, &[0, 0, 5, 7, 0x0F, 0xA0, 0x0B, 0xB8]) + 4;
+    heic[grid..grid + 4].copy_from_slice(&[width.to_be_bytes(), height.to_be_bytes()].concat());
+}
+
+// NOTE: OWASP File Upload Cheat Sheet, "File Content Validation": an image is checked against a
+// size before it is decoded, so a small file cannot claim a canvas that fills the server's memory.
+#[laravel::test]
+async fn a_photo_too_large_to_decode_is_refused(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    let mut heic = include_bytes!("fixtures/receipt.heic").to_vec();
+    claim_heic(&mut heic, 11_000, 11_000);
+    for (bytes, name) in [
+        (claimed_png(20_000, 100), "bon.png"),
+        (claimed_png(11_000, 11_000), "bon.png"),
+        (heic, "IMG_0002.HEIC"),
+    ] {
+        let response = app
+            .post("/documenten")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .attach("files[]", Attachment::from_data(bytes, name))
+            .await;
+        response.assert_invalid_messages(&[("files", "documentUnreadable")]);
+    }
+    assert!(stored(&disk).await?.is_empty());
+    a.scope(async || {
+        assert_eq!(Document::query().count().await?, 0);
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_file_over_10_mb_is_refused(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let mut large = photo();
+    large.resize(10 * 1024 * 1024 + 1024, 0);
+
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(large, "bon.png"))
+        .await
+        .assert_invalid_messages(&[("files", "documentSize")]);
+    assert!(stored(&disk).await?.is_empty());
+    Ok(())
 }
 
 #[laravel::test]

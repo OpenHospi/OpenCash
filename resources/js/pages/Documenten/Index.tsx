@@ -401,7 +401,7 @@ function Upload() {
                 <Input
                     id="upload"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
                     multiple
                     required
                     aria-invalid={error ? true : undefined}
