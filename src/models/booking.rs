@@ -221,15 +221,20 @@ impl Booking {
         self.build(vereniging, categories, None).await
     }
 
-    /// Turns a Geld uit form into a balanced entry of `vereniging` whose total goes to `counter`, an
-    /// account of the ledger, in place of a kas or bank account.
+    /// Turns a Geld uit or Geld in form into a balanced entry of `vereniging` whose total goes to
+    /// `counter`, an account of the ledger, in place of a kas or bank account.
     ///
     /// # Errors
     ///
     /// Returns the errors of [`Booking::entry`], and a validation error on `account` when
     /// `counter` is no enabled account.
-    pub async fn entry_against(self, vereniging: VerenigingId, counter: AccountId) -> laravel::Result<NewEntry> {
-        self.build(vereniging, Categories::OfKind, Some(counter)).await
+    pub async fn entry_against(
+        self,
+        vereniging: VerenigingId,
+        categories: Categories,
+        counter: AccountId,
+    ) -> laravel::Result<NewEntry> {
+        self.build(vereniging, categories, Some(counter)).await
     }
 
     async fn build(
