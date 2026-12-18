@@ -19,7 +19,7 @@ BEGIN
       JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
       JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
      WHERE l.vereniging_id = NEW.vereniging_id AND l.id = NEW.journal_line_id;
-    IF line.rgs_code !~ '^B(Mva|Iva)[A-Z][a-z]{2}Vvp$' OR line.amount <= 0 OR line.answered THEN
+    IF NOT FOUND OR line.rgs_code !~ '^B(Mva|Iva)[A-Z][a-z]{2}Vvp$' OR line.amount <= 0 OR line.answered THEN
         RAISE EXCEPTION 'line % is no standing debit on an asset account', NEW.journal_line_id
             USING ERRCODE = 'check_violation', CONSTRAINT = 'assets_line';
     END IF;
@@ -35,6 +35,7 @@ BEGIN
         RAISE EXCEPTION 'an asset takes the amount and date of line % once', NEW.journal_line_id
             USING ERRCODE = 'check_violation', CONSTRAINT = 'assets_line';
     END IF;
+    NEW.booked_on := line.booked_on;
 
     RETURN NEW;
 END $$;

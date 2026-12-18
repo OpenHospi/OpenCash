@@ -288,6 +288,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             documenten["count"] = json!(Document::unlinked(user.vereniging_id).await?);
         }
         items.push(documenten);
+        items.push(json!({ "href": "/vaste-activa", "page": "vasteActiva" }));
     }
     // Every member hands in declaraties; whoever reads them all sees the queue as well.
     let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });
@@ -309,6 +310,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         ];
         if BtwStatus::plichtig_since(user.vereniging_id).await?.is_some() {
             rapporten.push(json!({ "href": "/rapporten/btw", "page": "btw" }));
+            rapporten.push(json!({ "href": "/rapporten/herziening", "page": "herziening" }));
         }
         items.push(json!({ "page": "rapporten", "children": rapporten }));
     }

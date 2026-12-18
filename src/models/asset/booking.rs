@@ -21,7 +21,8 @@ struct Accounts {
     cost: Account,
     contra: Account,
     expense: Account,
-    result: Account,
+    /// The account of a disposal's result, by RGS code; looked up only when a disposal has one.
+    result: String,
 }
 
 // NOTE: RGS 3.9: each asset group <B(Mva|Iva)xxx> keeps its cost on Vvp and its depreciation on Cae,
@@ -50,7 +51,7 @@ async fn accounts(vereniging: VerenigingId, cost: AccountId) -> laravel::Result<
     Ok(Accounts {
         contra: find(format!("{group}Cae")).await?,
         expense: find(format!("{expense}{suffix}")).await?,
-        result: find(format!("{result}{suffix}")).await?,
+        result: format!("{result}{suffix}"),
         cost,
     })
 }
@@ -361,16 +362,21 @@ impl Asset {
         if let Some(account) = &proceeds_account {
             lines.push(line(account, Side::Debit, disposal.proceeds, None, None)?);
         }
-        match result.signum() {
-            1 => lines.push(line(&accounts.result, Side::Credit, result, kostenplaats, None)?),
-            -1 => lines.push(line(
-                &accounts.result,
-                Side::Debit,
-                result.checked_neg().or_abort(500)?,
+        if result != 0 {
+            let account = Account::query()
+                .filter(Account::vereniging_id.eq(vereniging) & Account::rgs_code.eq(accounts.result.as_str()))
+                .order_by(Account::number)
+                .first()
+                .await?
+                .ok_or(AssetError::NoAccount(accounts.result))?;
+            let side = if result > 0 { Side::Credit } else { Side::Debit };
+            lines.push(line(
+                &account,
+                side,
+                result.checked_abs().or_abort(500)?,
                 kostenplaats,
                 None,
-            )?),
-            _ => {}
+            )?);
         }
         let entry = JournalEntry::post(actor, source, NewEntry::new(on, description, lines)?).await?;
         if year > 0 {

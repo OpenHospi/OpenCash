@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
-import { FileTextIcon, InfoIcon, Undo2Icon } from 'lucide-react';
+import { FileTextIcon, InfoIcon, PackagePlusIcon, Undo2Icon } from 'lucide-react';
 
 import { AddDocument } from '@/components/add-document';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
+import { MakeAssetDialog } from '@/components/make-asset-dialog';
+import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -50,6 +52,8 @@ interface Entry {
         subkostenplaats: string | null;
         debit: number;
         credit: number;
+        /** On an asset account: the asset made of the line, or what a new one takes from it. */
+        asset: { id: number | null; date: string; cost: number; kostenplaats: string | null } | null;
     }[];
     /** The total of either side, in cents. */
     total: number;
@@ -65,13 +69,24 @@ interface Props {
     documents: DocumentFile[];
     /** The documents still to link, which the entry may get. */
     unlinked: { value: string; label: string }[];
+    /** The active kostenplaatsen, for an asset made of a line. */
+    kostenplaatsen: Numbered[];
+    assetLife: number | null;
 }
 
 /**
  * Shows one posted entry: who posted it and when, its lines, its correction links (docs/ARCHITECTURE.md
  * 4.12) and its documents beside them (4.10).
  */
-export default function Show({ canCorrect, canAddDocument, entry, documents, unlinked }: Props) {
+export default function Show({
+    canCorrect,
+    canAddDocument,
+    entry,
+    documents,
+    unlinked,
+    kostenplaatsen,
+    assetLife,
+}: Props) {
     const t = useMessages();
     const { date, dateTime, money } = useFormat();
     const b = t.boeking;
@@ -171,6 +186,41 @@ export default function Show({ canCorrect, canAddDocument, entry, documents, unl
                                                 {line.number}
                                             </span>{' '}
                                             {line.name}
+                                            {line.asset && (
+                                                <div className="mt-1">
+                                                    {line.asset.id !== null ? (
+                                                        <Button
+                                                            variant="link"
+                                                            size="sm"
+                                                            className="h-auto px-0"
+                                                            nativeButton={false}
+                                                            render={<Link href="/vaste-activa" />}
+                                                        >
+                                                            {t.vasteActiva.view}
+                                                        </Button>
+                                                    ) : (
+                                                        canCorrect && (
+                                                            <MakeAssetDialog
+                                                                line={{ ...line.asset, line: line.id }}
+                                                                kostenplaatsen={kostenplaatsen}
+                                                                life={assetLife}
+                                                                trigger={
+                                                                    <Button
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        aria-label={t.vasteActiva.makeOf(
+                                                                            `${line.number} ${line.name}`,
+                                                                        )}
+                                                                    >
+                                                                        <PackagePlusIcon data-icon="inline-start" />
+                                                                        {t.vasteActiva.make}
+                                                                    </Button>
+                                                                }
+                                                            />
+                                                        )
+                                                    )}
+                                                </div>
+                                            )}
                                         </TableHead>
                                         <TableCell className="hidden whitespace-normal sm:table-cell">
                                             {line.kostenplaats ?? ''}

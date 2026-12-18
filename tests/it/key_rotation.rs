@@ -582,6 +582,10 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
     assert_eq!(
         granted,
         [
+            "assets.id:SELECT",
+            "assets.name:SELECT",
+            "assets.name:UPDATE",
+            "assets.vereniging_id:SELECT",
             "audit_records.action:INSERT",
             "audit_records.actor_id:INSERT",
             "audit_records.source:INSERT",
