@@ -992,6 +992,7 @@ const en: Messages = {
         withoutKvk: 'Continue without a KvK number',
         otherNumber: 'Other number',
         inUseLine: 'Ask the treasurer or another board member to invite you.',
+        inUseNewBestuur: 'A new board and none of you has access? E-mail us your KvK number:',
         kind: 'Kind of association',
         kinds: {
             studievereniging: 'Study association',
