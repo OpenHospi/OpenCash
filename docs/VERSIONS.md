@@ -151,6 +151,7 @@ vendored bytes again, and `scripts/checks/versions.sh` runs every `--check`.
 | RFC 7662 | OAuth 2.0 Token Introspection, sha256 `2b7d688cb849f093e860557ac97e6cddac2556d69a4386561b22cdf97bf13657` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 7748 | Elliptic Curves for Security, sha256 `279ca0ecc5e92e2962e27b846986aeb74729d9dd34bd4a04a362f80dcb596ad3` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 8176 | Authentication Method Reference Values, sha256 `1ce9b7b6b8af9871b6e03c03c59537c17e10f678546cd2742efbee8a5aa116da` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
+| RFC 8259 | The JavaScript Object Notation (JSON) Data Interchange Format, sha256 `61a5378f4255c720beb2a4b4a63b29540147c140f36988bf086291989b4cd2d7` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 8414 | OAuth 2.0 Authorization Server Metadata, sha256 `16c816e4e0fdbffb7e910ff3017867bf39debe9cb7f52f5cbc508a052ed660e8` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 8725 | JSON Web Token Best Current Practices, sha256 `737b7013a2495dcfd5481cf4c57c87e2455d537c4cec1140c9096a71fcef0812` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |
 | RFC 9068 | JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens, sha256 `68d3ff3910c0f2340fd7b93b430e00053da845b6eebe095ebef0c8bfda5e14c5` | `scripts/vendor/rfcs.sh`, `docs/specs/rfc/PROVENANCE.md` |

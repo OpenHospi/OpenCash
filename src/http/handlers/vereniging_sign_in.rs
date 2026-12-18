@@ -1,27 +1,20 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use laravel::container::Inject;
 use laravel::inertia::Inertia;
 use laravel::prelude::*;
-use webauthn_rs::prelude::Webauthn;
 
-use crate::http::handlers::{issuer_sign_in, passkey_sign_in};
+use crate::http::handlers::issuer_sign_in;
 use crate::models::Vereniging;
 
-/// Shows the vereniging's own sign-in link: its issuer when it has one, otherwise the passkey prompt
-/// for its accounts only.
-// NOTE: ARCHITECTURE 4.4 (owner, 2026-12-15): the link goes straight to the vereniging's issuer.
-pub async fn show(
-    Params(slug): Params<String>,
-    webauthn: Inject<Webauthn>,
-    session: Session,
-    inertia: Inertia,
-) -> laravel::Result<Response> {
+/// Sends a sign-in link to the vereniging's issuer; a vereniging without one has no such link.
+// NOTE: owner, 2026-12-18 (#707): the link is a redirect, no page; #709 replaces it with the
+// invitation's own way to the issuer.
+pub async fn show(Params(slug): Params<String>, session: Session, inertia: Inertia) -> laravel::Result<Response> {
     let vereniging = Vereniging::by_slug(&slug).await?;
-    if let Some(leave) = issuer_sign_in::leave(vereniging.id, &session, &inertia).await? {
-        return Ok(leave.into_response());
-    }
+    let leave = issuer_sign_in::leave(vereniging.id, &session, &inertia)
+        .await?
+        .or_abort(404)?;
 
-    Ok(passkey_sign_in::prompt(&webauthn, &session, Some(&vereniging))?.into_response())
+    Ok(leave.into_response())
 }

@@ -147,6 +147,39 @@ pub async fn blind_index(vereniging: VerenigingId, field: &str, value: &[u8]) ->
     Ok(keys(vereniging).await?.current.index(field, value))
 }
 
+/// The Transit key whose HMAC indexes every e-mail address across the verenigingen.
+const SIGN_IN_KEY: &str = "sign-in-lookup";
+
+#[derive(Deserialize)]
+struct Hmac {
+    hmac: String,
+}
+
+/// Returns the platform-wide blind index of an e-mail address: the HMAC-SHA-256 of the address in
+/// lower case under OpenBao's own `sign-in-lookup` key, which never leaves OpenBao. It lets the
+/// sign-in screen find the verenigingen of an address before it knows one.
+///
+/// # Errors
+///
+/// Returns a [`KeyError`] when OpenBao fails or answers with another key version than the first.
+// NOTE: OpenBao 2.7 Transit API: POST /transit/hmac/:name answers `vault:v<version>:<base64>`; the key
+// is never rotated, as a new version would index every address anew (ARCHITECTURE 4.4).
+pub async fn sign_in_index(email: &str) -> laravel::Result<Vec<u8>> {
+    let body = json!({ "input": STANDARD.encode(email.to_lowercase()) });
+    let path = format!("hmac/{SIGN_IN_KEY}");
+    let response = match transit(&path, body.clone()).await {
+        Err(KeyError::Refused(400)) => {
+            transit(&format!("keys/{SIGN_IN_KEY}"), json!({ "type": "aes256-gcm96" })).await?;
+            transit(&path, body).await?
+        }
+        answer => answer?,
+    };
+    let hmac = data::<Hmac>(&response)?.hmac;
+    let encoded = hmac.strip_prefix("vault:v1:").ok_or(KeyError::Malformed)?;
+
+    Ok(STANDARD.decode(encoded).map_err(|_| KeyError::Malformed)?)
+}
+
 /// Moves a value to the vereniging's current data key: returns it sealed again when only the
 /// retiring key opens it, and `None` when the current key already does.
 ///

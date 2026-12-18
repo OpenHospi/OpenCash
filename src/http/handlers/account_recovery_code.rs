@@ -20,41 +20,26 @@ pub struct EmailedCode {
 }
 
 /// Shows the field for the e-mailed code, or the start of a recovery when none waits.
-pub async fn show(Params(slug): Params<String>, session: Session) -> laravel::Result<Response> {
-    let vereniging = Vereniging::by_slug(&slug).await?;
-    if !session
-        .get::<Recovery>(RECOVERY)
-        .is_some_and(|recovery| recovery.vereniging == vereniging.id)
-    {
-        return Ok(redirect!(account_recovery::show, slug).into_response());
-    }
+pub async fn show(session: Session) -> laravel::Result<Response> {
+    let Some(id) = session.get::<Recovery>(RECOVERY).map(|recovery| recovery.vereniging) else {
+        return Ok(redirect!(account_recovery::show).into_response());
+    };
+    let vereniging = id.scope(async || Vereniging::find_or_fail(id).await).await?;
 
-    Ok(inertia::render(
-        "Auth/RecoveryCode",
-        props! { vereniging => vereniging.name, slug => vereniging.slug },
-    )
-    .into_response())
+    Ok(inertia::render("Auth/RecoveryCode", props! { vereniging => vereniging.name }).into_response())
 }
 
 /// Checks the e-mailed code: a match goes on to the new passkey, a wrong code takes another try
 /// until the recovery is over.
-pub async fn store(
-    Params(slug): Params<String>,
-    session: Session,
-    Valid(input): Valid<EmailedCode>,
-) -> laravel::Result<Redirect> {
-    let vereniging = Vereniging::by_slug(&slug).await?;
-    let recovery = session
-        .pull::<Recovery>(RECOVERY)
-        .filter(|recovery| recovery.vereniging == vereniging.id);
-    let Some(recovery) = recovery else {
+pub async fn store(session: Session, Valid(input): Valid<EmailedCode>) -> laravel::Result<Redirect> {
+    let Some(recovery) = session.pull::<Recovery>(RECOVERY) else {
         invalid!(code => "recoveryOver");
     };
 
     match recovery.check(&input.code) {
         Check::Passed(recovered) => {
             session.put(RECOVERED, recovered);
-            Ok(redirect!(account_recovery_passkey::show, slug))
+            Ok(redirect!(account_recovery_passkey::show))
         }
         Check::Wrong(recovery) => {
             session.put(RECOVERY, recovery);

@@ -32,7 +32,12 @@ pub async fn store(
         Err(error) => match error.downcast_ref::<CongressusError>() {
             Some(CongressusError::Expired) => invalid!(key => "congressusExpired"),
             Some(CongressusError::Refused(_)) => invalid!(key => "congressusRefused"),
-            Some(CongressusError::Unreachable(_) | CongressusError::Failed(_) | CongressusError::RateLimited(_)) => {
+            Some(
+                CongressusError::Unreachable(_)
+                | CongressusError::Failed(_)
+                | CongressusError::RateLimited(_)
+                | CongressusError::Unreadable,
+            ) => {
                 invalid!(key => "congressusUnreachable")
             }
             None => Err(error),

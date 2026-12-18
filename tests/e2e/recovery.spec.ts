@@ -13,7 +13,7 @@ test('a recovery code and the e-mailed code give a lost account a new passkey', 
     // One journey at a time reads the recovery code from the shared mail log.
     test.skip(testInfo.project.name !== 'light', 'the mail log tells the codes of two runs apart by order only');
     test.setTimeout(180_000);
-    const { slug, link } = invite(testInfo);
+    const { email, link } = invite(testInfo);
 
     // Sam enrols a passkey and keeps the recovery codes.
     await authenticator(first, { transport: 'internal' });
@@ -30,13 +30,13 @@ test('a recovery code and the e-mailed code give a lost account a new passkey', 
     // With the phone lost, Sam starts again in a new browser.
     const page = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
     await authenticator(page, { transport: 'internal' });
-    await page.goto(`/v/${slug}`);
+    await page.goto('/sign-in/passkey');
     await page.getByRole('link', { name: 'Passkey kwijt?' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Account herstellen' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'account-herstellen');
     const since = mailLogEnd();
-    await page.getByLabel('E-mailadres').fill('sam@example.test');
+    await page.getByLabel('E-mailadres').fill(email);
     await page.getByLabel('Herstelcode').fill(code);
     await page.getByRole('button', { name: 'Verder' }).click();
 

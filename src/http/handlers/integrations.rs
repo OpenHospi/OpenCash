@@ -14,8 +14,8 @@ use crate::config::mollie::Mollie;
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Account, Bookable, CongressusKey, IntegrationPolicy, MollieConnection, MollieConnectionError, RolePolicy, User,
-    today,
+    Account, Bookable, CongressusInvoice, CongressusKey, IntegrationPolicy, MollieConnection, MollieConnectionError,
+    RolePolicy, User, today,
 };
 
 /// Shows the Congressus API key and whether Mollie is connected, to which organisation and since
@@ -26,9 +26,20 @@ pub async fn index(
     request: Request,
 ) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
-    let congressus = CongressusKey::of(user.vereniging_id)
-        .await?
-        .map(|key| json!({ "savedAt": key.saved_at }));
+    let congressus = match CongressusKey::of(user.vereniging_id).await? {
+        Some(key) => Some(json!({
+            "savedAt": key.saved_at,
+            "syncOutcome": key.sync_outcome,
+            "syncedAt": key.synced_at,
+            "syncAttemptedAt": key.sync_attempted_at,
+            "refused": key.refused,
+            "invoices": CongressusInvoice::query()
+                .filter(CongressusInvoice::vereniging_id.eq(user.vereniging_id))
+                .count()
+                .await?,
+        })),
+        None => None,
+    };
     let can_edit = user.can(IntegrationPolicy::connect, ()).await?;
     let english = matches!(Locale::of(&request), Locale::En);
     let mut setup = json!({});

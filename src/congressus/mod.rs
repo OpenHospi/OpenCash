@@ -4,6 +4,9 @@
 //! The Congressus API, called with the API key a vereniging gave OpenCash (`docs/ARCHITECTURE.md`
 //! 4.4, "Congressus-API").
 
+pub mod invoices;
+pub mod money;
+
 use laravel::errors::Status;
 use laravel::http::client::{self, PendingRequest, Response};
 use laravel::prelude::*;
@@ -34,6 +37,10 @@ pub enum CongressusError {
     #[error("Congressus asks to wait {0} seconds")]
     #[status(503)]
     RateLimited(u64),
+    /// Congressus answered, but not with the JSON its API reference describes.
+    #[error("Congressus answered with an unreadable body")]
+    #[status(502)]
+    Unreadable,
     /// Congressus answered with another error status.
     #[error("Congressus answered with status {0}")]
     #[status(502)]

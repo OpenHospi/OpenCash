@@ -7,15 +7,7 @@ import { useMessages } from '@/lang';
 import { type CreationOptions, createPasskey } from '@/passkey';
 
 /** Creates the new passkey of an account whose recovery passed both codes. */
-export default function RecoveryPasskey({
-    vereniging,
-    slug,
-    options,
-}: {
-    vereniging: string;
-    slug: string;
-    options: CreationOptions;
-}) {
+export default function RecoveryPasskey({ vereniging, options }: { vereniging: string; options: CreationOptions }) {
     const t = useMessages();
 
     return (
@@ -25,7 +17,7 @@ export default function RecoveryPasskey({
                 description={t.enrol.description(vereniging)}
                 button={t.enrol.button}
                 cancelled={t.enrol.cancelled}
-                action={`/v/${slug}/recovery/passkey`}
+                action="/recovery/passkey"
                 ceremony={() => createPasskey(options)}
             />
         </AuthFrame>

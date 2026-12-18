@@ -15,7 +15,7 @@ use crate::sign_in::{Authenticator, UP, UV, enrolled, invited};
 /// Signs in with `passkey` from a browser that holds the device cookie `device`, if any.
 async fn sign_in(app: &Application, passkey: &mut Authenticator, device: Option<&str>) -> TestResponse {
     passkey.counter += 1;
-    let prompt = app.get("/v/synthetica");
+    let prompt = app.get("/sign-in/passkey");
     let page = match device {
         Some(device) => prompt.cookie(DEVICE_COOKIE, device).await,
         None => prompt.await,
@@ -158,7 +158,7 @@ async fn a_browser_known_to_one_account_is_unknown_to_another(app: Application) 
     let queue = queue::fake();
 
     passkey.counter += 1;
-    let page = app.get("/v/analogica").cookie(DEVICE_COOKIE, &cookie).await;
+    let page = app.get("/sign-in/passkey").cookie(DEVICE_COOKIE, &cookie).await;
     let options: Value = page.assert_inertia().prop("options").cloned().expect("options");
     let response = app
         .post("/sign-in/passkey")

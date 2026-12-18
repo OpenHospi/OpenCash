@@ -11,25 +11,23 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 
 /**
  * Creates a vereniging with the console command, run by the binary global-setup.ts built, and
- * returns its slug and the invitation link the e-mail carries (the log mailer writes it to the
- * command's output).
+ * returns its slug, the penningmeester's address and the invitation link the e-mail carries (the
+ * log mailer writes it to the command's output).
  */
-export function invite(testInfo: TestInfo) {
+export function invite(testInfo: TestInfo, { name = 'Studievereniging Proef', email = '' } = {}) {
     const binary = process.env.OPENCASH_BIN;
     if (!binary) throw new Error('global-setup.ts sets OPENCASH_BIN');
     const slug = `proef-${testInfo.project.name}-${testInfo.workerIndex}-${Date.now()}`;
-    const run = spawnSync(
-        binary,
-        ['vereniging:create', 'Studievereniging Proef', 'Sam Proef', 'sam@example.test', '2026-09-01', '--slug', slug],
-        {
-            encoding: 'utf8',
-            env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr', QUEUE_CONNECTION: 'sync' },
-        },
-    );
+    // Each journey has its own address, so the sign-in screen finds one account for it.
+    const address = email || `sam.${slug}@example.test`;
+    const run = spawnSync(binary, ['vereniging:create', name, 'Sam Proef', address, '2026-09-01', '--slug', slug], {
+        encoding: 'utf8',
+        env: { ...process.env, MAIL_MAILER: 'log', LOG_CHANNEL: 'stderr', QUEUE_CONNECTION: 'sync' },
+    });
     expect(run.status, run.stderr).toBe(0);
     const link = /https?:\/\/[^\s"\\]+\/invitations\/[^\s"\\]+/.exec(run.stderr)?.[0];
     expect(link).toBeTruthy();
-    return { slug, link: new URL(link ?? '').pathname + new URL(link ?? '').search };
+    return { slug, email: address, link: new URL(link ?? '').pathname + new URL(link ?? '').search };
 }
 
 /** The log mailer's output of every queue run, which the workers of both projects share. */

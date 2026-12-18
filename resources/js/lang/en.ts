@@ -296,6 +296,7 @@ const en: Messages = {
             'Congressus refuses this key. Check in Congressus Manager that it is right and has the rights.',
         congressusUnreachable: 'Congressus cannot be reached. Try again later.',
         passkeyUnknown: 'OpenCash does not know this passkey. Choose another passkey.',
+        noAccount: 'No account found. Ask your treasurer for an invitation.',
         recoveryCode: 'Enter one of your recovery codes.',
         emailedCode: 'This code is not right. Check your e-mail and try again.',
         recoveryOver: 'This recovery has expired. Start again.',
@@ -1599,8 +1600,6 @@ const en: Messages = {
     vereniging: {
         name: 'Name',
         kvk: 'KvK number',
-        link: 'Sign-in link',
-        linkFixed: 'The sign-in link is fixed and does not change.',
         notices: 'Address for notices',
     },
     leden: {
@@ -1805,6 +1804,23 @@ const en: Messages = {
         congressusRemove: 'Remove key',
         congressusRemoveConfirm:
             'OpenCash forgets the key and reads nothing from Congressus after. What is booked stays.',
+        syncNow: 'Fetch now',
+        syncQueued: 'OpenCash is fetching the invoices from Congressus.',
+        syncNever: 'No invoices fetched yet.',
+        syncRead: (count: number, at: string) =>
+            `${count === 1 ? '1 invoice' : `${count} invoices`} read, last on ${at}.`,
+        syncAttempted: (at: string) => `(${at})`,
+        syncRefused: (count: number) =>
+            count === 1
+                ? 'Congressus sent 1 invoice in a form OpenCash refuses:'
+                : `Congressus sent ${count} invoices in a form OpenCash refuses:`,
+        syncRefusedInvoice: (id: number | null, field: string) => `Invoice ${id ?? 'without id'}: ${field}`,
+        syncOutcomes: {
+            expired: 'The Congressus key has expired; extend it in Congressus Manager and save it again.',
+            refused: 'Congressus refuses the key. Check in Congressus Manager that it has the rights.',
+            no_financial_module: 'Your Congressus has no financial module, so there are no invoices to read.',
+            unreachable: 'Congressus cannot be reached. OpenCash tries again.',
+        } as Record<string, string>,
         mollieLine: 'Payments and settlements of your Mollie account.',
         mollieConnect: 'Connect with Mollie',
         connectedTo: (organization: string, date: string) => `Connected to ${organization} since ${date}`,
@@ -1884,6 +1900,9 @@ const en: Messages = {
         title: 'Sign in',
         email: 'E-mail address',
         continue: 'Continue',
+        withPasskey: 'Sign in with a passkey',
+        or: 'or',
+        chooseTitle: 'Choose your association',
         issuer: {
             refused: 'Signing in through your association did not work. Please try again.',
             email_taken: 'This e-mail address already has an account. Sign in with your passkey.',
@@ -1902,7 +1921,7 @@ const en: Messages = {
     },
     recover: {
         title: 'Recover your account',
-        description: (name: string) => `For ${name}. You get a code by e-mail if your address and recovery code match.`,
+        description: 'You get a code by e-mail if your address and recovery code match.',
         email: 'E-mail address',
         code: 'Recovery code',
         continue: 'Continue',
