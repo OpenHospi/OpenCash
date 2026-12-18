@@ -1,0 +1,1 @@
+- A vereniging no longer has a sign-in link of its own under `/v/`. Everyone signs in on the one sign-in screen, and an invitation link works without naming the vereniging.

@@ -67,6 +67,7 @@ mod payment_files;
 mod recovery;
 mod recurring_bookings;
 mod redactions;
+mod rekey_user;
 mod reports;
 mod retention;
 mod rgs_mutatie;

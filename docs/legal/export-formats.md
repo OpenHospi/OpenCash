@@ -47,6 +47,8 @@ Under Instellingen, Export en opzeggen, the treasurer or a board member download
 | `btw-codes.csv` | The VAT rates with their validity |
 | `kostenplaatsen.csv`, `kostenplaatsgroepen.csv`, `subkostenplaatsen.csv`, `begrotingen.csv`, `begrotingsregels.csv` | The cost centres and the budget per cost centre |
 | `bankrekeningen.csv`, `bankafschriften.csv`, `bankregels.csv`, `bankbestanden.csv` | The bank accounts with their IBAN, the imported statements and their lines |
+| `declaraties.csv` | Every expense claim with an expense in this year, open and rejected ones too: id, submitter, submitted at, date, description, amount, IBAN, account holder, new IBAN, docref of the receipt, status, kind, cost centre, sub cost centre, decided by, decided at, reason of a rejection, entry, paid in entry. A rejected claim loses its receipt and IBAN after 12 months and is exported without them |
+| `ontvangers.csv`, `ontvanger-jaren.csv`, `betalingen-aan-personen.csv`, `vrijwilligersregeling.csv` | The register of payments to people: each payee with name and, for payments to third parties, address and date of birth; "21 or older" per calendar year; each payment in this year with date, amount, months, kind and minutes; and per calendar year the ground for the volunteer allowance scheme and whether the vereniging withholds wage tax |
 | `gebruikers.csv`, `rollen.csv` | Who worked in OpenCash, with name and e-mail address |
 | `auditlog.csv` | Every change, with the hash of the chain |
 | `index.csv` | Each document with its entry |

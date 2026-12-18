@@ -22,7 +22,6 @@ pub async fn database() -> laravel::Result<()> {
         Vereniging::found(
             id,
             "Studievereniging Proef".to_owned(),
-            format!("proef-{id}"),
             &person("Sam Proef", "penningmeester"),
             date(2026, 9, 1),
             Length::TwelveMonths,

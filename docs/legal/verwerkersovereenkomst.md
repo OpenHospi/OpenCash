@@ -226,7 +226,7 @@ Op welke plek en onder welk recht onze servers vallen, staat ook op <https://ope
 
 De export is een ZIP-bestand per boekjaar. Jullie kunnen het zonder OpenCash lezen:
 
-- tabellen (CSV) met rekeningen, beginbalans, boekingen, relaties, btw-codes, kostenplaatsen met budgetten, declaraties en het logboek van wijzigingen;
+- tabellen (CSV) met rekeningen, beginbalans, boekingen, relaties, btw-codes, kostenplaatsen met budgetten, declaraties met hun besluit, het register van betalingen aan personen met de ontvangers, en het logboek van wijzigingen;
 - de rapporten (PDF);
 - alle documenten en bankbestanden zoals jullie ze hebben; een foto van een bon kan verkleind zijn;
 - een lijst die elk document aan zijn boeking koppelt, een controlelijst en een leesmij-bestand.
