@@ -14,7 +14,7 @@ use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
-use crate::models::{IssuerGrant, PasskeyReset};
+use crate::models::{IssuerGrant, PasskeyReset, dormancy};
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
 // days, and a refused one fails `schedule:run`, whose unit mails the team.
@@ -30,6 +30,12 @@ fn schedule(schedule: &mut Schedule) {
         .name("issuer-grants-check")
         .every_minute()
         .without_overlapping_for(10.minutes());
+    // NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"): the notices and the dormancy follow the days.
+    schedule
+        .call(dormancy::run)
+        .name("vereniging-dormancy")
+        .daily()
+        .without_overlapping_for(1.hours());
     // A failed mail keeps its addresses under the application key; the team retries it within a
     // week or it goes. No specification governs the week: our own design (#519).
     // NOTE: OWASP ASVS 5.0 14.2.7 and AVG art. 5 lid 1 onder e (storage limitation).

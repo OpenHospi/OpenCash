@@ -80,6 +80,9 @@ pub struct Vereniging {
     /// Whether membership reveals a special category of personal data (AVG art. 9 lid 1).
     #[default]
     pub special_categories: bool,
+    /// The last day a role holder signed in, from which the dormancy counts.
+    #[default]
+    pub role_signed_in_on: Date,
 }
 
 impl Vereniging {

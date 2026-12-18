@@ -377,6 +377,13 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     if let Some(href) = settings {
         navigation.push(json!({ "end": true, "items": [{ "href": href, "page": "instellingen" }] }));
     }
+    let banner = if vereniging.status == VerenigingStatus::Pending {
+        Some(json!({ "kind": "pending" }))
+    } else if vereniging.is_dormant()? {
+        Some(json!({ "kind": "dormant" }))
+    } else {
+        None
+    };
     let read_only = match user.role().await?.map(|role| role.kind) {
         Some(RoleKind::Kascommissie) => Some("kascommissie"),
         Some(RoleKind::AspirantPenningmeester) => Some("aspirant"),
@@ -387,7 +394,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         "vereniging": vereniging.name,
         "user": { "name": person.name, "email": person.email },
         "account": "/account/passkeys",
-        "banner": (vereniging.status == VerenigingStatus::Pending).then(|| json!({ "kind": "pending" })),
+        "banner": banner,
         "readOnly": read_only,
         "navigation": navigation,
     }))

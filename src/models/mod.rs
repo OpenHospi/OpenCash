@@ -16,6 +16,7 @@ mod btw_aangifte;
 mod concept;
 mod declaratie;
 mod document;
+pub mod dormancy;
 mod fiscal_status;
 mod invitation;
 mod issuer;
