@@ -417,6 +417,32 @@ async fn a_statement_of_another_account_is_refused_whole(app: Application) -> la
     Ok(())
 }
 
+// NOTE: docs/ARCHITECTURE.md 5 (#21) and the Triodos camt.053 description: without NtryRef or
+// AcctSvcrRef every line has the derived key, so the same file uploaded twice adds no line twice.
+#[laravel::test]
+async fn a_triodos_file_uploaded_twice_adds_each_line_once(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let triodos = include_bytes!("../../crates/opencash-bank/tests/fixtures/profiles/triodos/daily.xml");
+    let (a, pen) = vereniging(&app, "A").await?;
+    let bank = number(a, "1100").await?;
+    app.post("/settings/bankrekeningen")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({ "account": bank, "iban": "NL29TRIO0000000001", "own": true }))
+        .await
+        .assert_redirect();
+    for _ in 0..2 {
+        upload(&app, a, &pen, triodos.to_vec()).await.assert_redirect();
+    }
+    let stored = lines(a).await?;
+    assert_eq!(
+        stored.iter().map(|line| line.cents).collect::<Vec<_>>(),
+        [159_500, -90_200, -5_856]
+    );
+
+    Ok(())
+}
+
 // NOTE: .claude/rules/reliability.md, "Currency is EUR": a foreign-currency entry is refused.
 #[laravel::test]
 async fn a_non_euro_entry_is_refused_by_name(app: Application) -> laravel::Result<()> {
