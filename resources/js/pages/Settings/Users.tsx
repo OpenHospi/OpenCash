@@ -7,6 +7,7 @@ import {
     InfoIcon,
     KeyRoundIcon,
     MailIcon,
+    Undo2Icon,
     UserCheckIcon,
     UserCogIcon,
     UserPlusIcon,
@@ -135,6 +136,12 @@ export default function Users({ people, invites, me, can, hardwareKey, errors }:
                         icon: KeyRoundIcon,
                         destructive: true,
                         dialog: (dialog) => <Reset person={person} confirmation {...dialog} />,
+                    });
+                } else {
+                    list.push({
+                        label: t.leden.withdrawReset,
+                        icon: Undo2Icon,
+                        onSelect: () => router.delete(`${users}/${person.id}/passkey-reset`, options),
                     });
                 }
             } else if (person.role !== 'penningmeester' && can.change) {

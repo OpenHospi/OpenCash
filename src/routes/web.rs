@@ -136,6 +136,7 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/users/{user}/penningmeester", penningmeesters::store);
         route.post("/settings/users/{user}/passkey-reset", passkey_resets::store);
         route.put("/settings/users/{user}/passkey-reset", passkey_resets::update);
+        route.delete("/settings/users/{user}/passkey-reset", passkey_resets::destroy);
         route.get("/rapporten/grootboek", reports::grootboek::index);
         route.get("/rapporten/grootboek/{account}", reports::grootboek::show);
         route.get("/rapporten/saldibalans", reports::saldibalans::show);

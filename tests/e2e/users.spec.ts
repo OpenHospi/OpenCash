@@ -193,6 +193,54 @@ test('the penningmeester resets the lost passkey of a bestuurslid, who enrols a 
     await expectNoAxeViolations(page);
 });
 
+test("a bestuurslid proposes to reset the penningmeester's passkeys and withdraws the proposal", async ({
+    page,
+    browser,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    const { slug, link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await page.goto('/settings/users');
+
+    const since = mailLogEnd();
+    await page.getByRole('button', { name: 'Uitnodigen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Iemand uitnodigen' });
+    await dialog.getByLabel('Naam').fill('Noor Lid');
+    await dialog.getByLabel('E-mailadres').fill('noor@example.test');
+    await dialog.getByRole('combobox', { name: 'Rol' }).click();
+    await page.getByRole('option', { name: 'Bestuur' }).click();
+    await dialog.getByRole('button', { name: 'Uitnodigen' }).click();
+    await expect(dialog).toBeHidden();
+    const noor = await (await browser.newContext({ colorScheme: testInfo.project.use.colorScheme })).newPage();
+    await authenticator(noor, { transport: 'internal' });
+    await noor.goto(await queuedInvitation(slug, since));
+    await noor.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await noor.getByRole('button', { name: 'Downloaden' }).click();
+    await noor.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(noor.getByRole('heading', { level: 1 })).toBeVisible();
+
+    // Noor proposes the reset; a second bestuurslid would confirm it.
+    await noor.goto('/settings/users');
+    const row = noor.getByRole('row', { name: /Sam Proef/ });
+    await row.getByRole('button', { name: 'Acties voor Sam Proef' }).click();
+    await noor.getByRole('menuitem', { name: 'Reset van passkeys voorstellen' }).click();
+    await noor.getByRole('alertdialog').getByRole('button', { name: 'Reset van passkeys voorstellen' }).click();
+    await expect(noor.getByRole('alertdialog')).toBeHidden();
+    await expect(row.getByText('Reset voorgesteld').filter({ visible: true })).toBeVisible();
+    await expectNoAxeViolations(noor);
+    await screenshot(noor, testInfo, 'reset-voorgesteld');
+
+    // She withdraws it before anyone confirms.
+    await row.getByRole('button', { name: 'Acties voor Sam Proef' }).click();
+    await noor.getByRole('menuitem', { name: 'Voorstel voor reset intrekken' }).click();
+    await expect(row.getByText('Reset voorgesteld')).toHaveCount(0);
+    await expectNoAxeViolations(noor);
+});
+
 test('the penningmeester requires a hardware security key for every role', async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     await signInAsPenningmeester(page, testInfo);
