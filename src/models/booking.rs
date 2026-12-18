@@ -209,7 +209,7 @@ impl Booking {
             BookingKind::Overboeking => (self.transfer_lines(&choices)?, false),
             BookingKind::Memoriaal => (self.memoriaal_lines(&choices)?, false),
         };
-        check_mutaties(vereniging, &lines).await?;
+        check_mutaties(vereniging, self.date, &lines).await?;
         let reason = self.reason.filter(|reason| !reason.trim().is_empty());
         if differs && reason.is_none() {
             invalid!(reason => "btwReason");
@@ -364,11 +364,11 @@ impl Booking {
 }
 
 /// Checks the RGS mutatie code of each line that carries one: a level-5 code under the RGS code
-/// of its balans account, in the account's RGS version. Only a memoriaal line carries one, so the
+/// its balans account has in the boekjaar of `on`. Only a memoriaal line carries one, so the
 /// line's index is its index on the form.
 // NOTE: RGS 3.9 (referentiegrootboekschema.nl): a level-5 mutatie code under a balans code names
 // the kind of movement; the journal_line_rgs_mutatie trigger refuses any other code again.
-async fn check_mutaties(vereniging: VerenigingId, lines: &[NewLine]) -> laravel::Result<()> {
+async fn check_mutaties(vereniging: VerenigingId, on: Date, lines: &[NewLine]) -> laravel::Result<()> {
     for (index, line) in lines.iter().enumerate() {
         let Some(mutatie) = line.rgs_mutatie.as_deref() else {
             continue;
@@ -376,9 +376,13 @@ async fn check_mutaties(vereniging: VerenigingId, lines: &[NewLine]) -> laravel:
         let account = line.account;
         let known = db::query!(
             "SELECT EXISTS (SELECT FROM accounts a
-                              JOIN rgs_codes r ON r.version = a.rgs_version AND r.parent = a.rgs_code
-                             WHERE a.vereniging_id = {vereniging} AND a.id = {account} AND a.rgs_code LIKE 'B%'
-                               AND r.code = {mutatie} AND r.level = 5)"
+                              JOIN boekjaren b ON b.vereniging_id = a.vereniging_id AND {on} BETWEEN b.starts_on AND b.ends_on
+                              LEFT JOIN boekjaar_accounts k ON k.vereniging_id = a.vereniging_id AND k.boekjaar_id = b.id
+                                                           AND k.account_id = a.id
+                              JOIN rgs_codes r ON r.version = coalesce(k.rgs_version, a.rgs_version)
+                                              AND r.parent = coalesce(k.rgs_code, a.rgs_code)
+                             WHERE a.vereniging_id = {vereniging} AND a.id = {account}
+                               AND coalesce(k.rgs_code, a.rgs_code) LIKE 'B%' AND r.code = {mutatie} AND r.level = 5)"
         )
         .scalar::<bool>()
         .await?;

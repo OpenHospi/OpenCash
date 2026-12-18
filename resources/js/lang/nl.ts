@@ -241,6 +241,7 @@ const nl = {
         moneyAccount: 'Kies een kas- of bankrekening.',
         sameAccount: 'Kies een andere rekening dan bij Van.',
         rgsMutatie: 'Deze RGS-mutatiecode hoort niet bij deze rekening.',
+        rgsCode: 'Kies een boekbare code uit deze RGS-versie, aan dezelfde kant van de balans.',
         twoLines: 'Een memoriaal heeft minstens twee regels.',
         debitOrCredit: 'Vul debet of credit in, niet allebei.',
         kostenplaats: 'Kies een actieve kostenplaats, alleen bij baten of lasten.',
@@ -1240,6 +1241,15 @@ const nl = {
         on: 'Aan',
         onFor: (name: string) => `${name} aan`,
         caption: 'Rekeningschema',
+        rgsMove: {
+            title: (version: string) => `RGS ${version} staat klaar`,
+            confirmed: (version: string) => `Vanaf het volgende boekjaar: RGS ${version}`,
+            choose: 'Vanaf het volgende boekjaar gelden de nieuwe codes. Kies een code voor elke rekening hieronder.',
+            automatic: 'Vanaf het volgende boekjaar gelden de nieuwe codes. Alle rekeningen gaan vanzelf over.',
+            choiceFor: (account: string, code: string) => `${account} (nu ${code})`,
+            confirm: 'Overstap bevestigen',
+            change: 'Keuze opslaan',
+        },
     },
     boekjaren: {
         caption: 'Boekjaren',

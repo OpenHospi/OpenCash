@@ -1,0 +1,1 @@
+- Instellingen, Rekeningschema lists the chart of accounts on its RGS codes. When a later RGS release is loaded, the penningmeester chooses a code for each account the release splits or drops and confirms the move; the new codes apply from the next boekjaar, and a boekjaar still open keeps the codes it started with.

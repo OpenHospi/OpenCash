@@ -237,6 +237,7 @@ const en: Messages = {
         moneyAccount: 'Choose a cash or bank account.',
         sameAccount: 'Choose another account than under From.',
         rgsMutatie: 'This RGS movement code does not belong to this account.',
+        rgsCode: 'Choose a bookable code of this RGS release, on the same side of the balance sheet.',
         twoLines: 'A journal entry has at least two lines.',
         debitOrCredit: 'Fill in debit or credit, not both.',
         kostenplaats: 'Choose an active cost centre, on income or expenses only.',
@@ -1256,6 +1257,15 @@ const en: Messages = {
         on: 'On',
         onFor: (name: string) => `${name} on`,
         caption: 'Chart of accounts',
+        rgsMove: {
+            title: (version: string) => `RGS ${version} is ready`,
+            confirmed: (version: string) => `From the next financial year: RGS ${version}`,
+            choose: 'The new codes apply from the next financial year. Choose a code for each account below.',
+            automatic: 'The new codes apply from the next financial year. Every account moves by itself.',
+            choiceFor: (account: string, code: string) => `${account} (now ${code})`,
+            confirm: 'Confirm the move',
+            change: 'Save the choice',
+        },
     },
     boekjaren: {
         caption: 'Financial years',

@@ -106,6 +106,9 @@ export const screens: Screen[] = [
     { slug: 'instellingen-koppelingen-geen-sleutel', path: '/_fixtures/instellingen/koppelingen?state=geen-sleutel' },
     { slug: 'instellingen-export-bezig', path: '/_fixtures/instellingen/export?state=bezig' },
     { slug: 'instellingen-export-klaar', path: '/_fixtures/instellingen/export?state=klaar' },
+    { slug: 'rekeningschema-rgs', path: '/_fixtures/rekeningschema' },
+    { slug: 'rekeningschema-rgs-bevestigd', path: '/_fixtures/rekeningschema?state=bevestigd' },
+    { slug: 'rekeningschema-rgs-bestuur', path: '/_fixtures/rekeningschema?role=bestuur' },
     ...['profiel', 'passkeys', 'herstelcodes', 'weergave', 'sessies'].map((section) => ({
         slug: `account-${section}`,
         path: `/_fixtures/account/${section}`,

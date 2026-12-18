@@ -58,6 +58,7 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "instellingen",
         "instellingen/gebruikers",
         "instellingen/begroting",
+        "rekeningschema",
         "account",
         "account/passkeys",
         "documenten",
