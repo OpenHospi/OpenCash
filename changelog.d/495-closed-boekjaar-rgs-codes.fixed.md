@@ -1,0 +1,1 @@
+- The reports of a closed boekjaar keep the RGS codes its accounts had when it closed, so changing an account's RGS code later no longer moves its balans, staat van baten en lasten or btw overview. The balans has headings for the RGS groups BOdb, BVfi and BEga.

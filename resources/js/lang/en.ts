@@ -45,7 +45,10 @@ const en: Messages = {
             items: {
                 boekhouding: ['Double-entry bookkeeping', 'Entries in one general ledger, with the receipt attached.'],
                 kostenplaatsen: ['Cost centres', 'A cost centre per committee, with a budget per financial year.'],
-                rapporten: ['Reports', 'General ledger, trial balance, income and expenditure, and per cost centre.'],
+                rapporten: [
+                    'Reports',
+                    'General ledger, trial balance, balance sheet, income and expenditure, per cost centre and the btw overview.',
+                ],
                 btw: [
                     'Btw overview',
                     'The figures for your btw return. You file the return with the Belastingdienst yourself.',
