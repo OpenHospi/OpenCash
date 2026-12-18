@@ -1,0 +1,109 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The Congressus API, called with the API key a vereniging gave OpenCash (`docs/ARCHITECTURE.md`
+//! 4.4, "Congressus-API").
+
+use laravel::errors::Status;
+use laravel::http::client::{self, PendingRequest, Response};
+use laravel::prelude::*;
+
+// NOTE: Congressus API v30 OpenAPI (docs/specs/congressus-api), `servers` and "Authentication": a
+// bearer token against the v30 base.
+const API: &str = "https://api.congressus.nl/v30";
+
+/// How long OpenCash waits for Congressus.
+const TIMEOUT: i64 = 10;
+
+/// Why a call to Congressus gave no answer OpenCash can use.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum CongressusError {
+    /// Congressus did not answer in time or could not be reached.
+    #[error("Congressus could not be reached")]
+    #[status(502)]
+    Unreachable(#[source] client::Error),
+    /// The key is past its "Valid until" date.
+    #[error("the Congressus API key has expired")]
+    #[status(422)]
+    Expired,
+    /// Congressus refuses the key: revoked, unknown, or without the rights the call needs.
+    #[error("Congressus refused the API key with status {0}")]
+    #[status(422)]
+    Refused(u16),
+    /// The administration is over its rate limit; Congressus asks to wait this many seconds.
+    #[error("Congressus asks to wait {0} seconds")]
+    #[status(503)]
+    RateLimited(u64),
+    /// Congressus answered with another error status.
+    #[error("Congressus answered with status {0}")]
+    #[status(502)]
+    Failed(u16),
+}
+
+/// Calls the Congressus API with a vereniging's API key.
+pub struct Congressus {
+    key: String,
+}
+
+impl Congressus {
+    /// Calls the API with `key`.
+    #[must_use]
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+
+    /// Returns the key, to store it encrypted.
+    #[must_use]
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    /// Returns the API with the key; callers add the method and path, such as `.get("/vat-categories")`.
+    pub fn api(&self) -> PendingRequest {
+        client::base_url(API)
+            .token(&self.key)
+            .accept_json()
+            .timeout(TIMEOUT.seconds())
+    }
+
+    /// Asks Congressus whether the key works, with the call the sale invoice sync makes first.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CongressusError`] when the key does not work or Congressus does not answer.
+    pub async fn check(&self) -> Result<(), CongressusError> {
+        send(self.api().get("/vat-categories")).await.map(drop)
+    }
+}
+
+/// Sends a request and returns its successful response.
+///
+/// # Errors
+///
+/// Returns [`CongressusError::Unreachable`] without an answer, and the error its status names.
+pub async fn send(request: PendingRequest) -> Result<Response, CongressusError> {
+    let response = request.await.map_err(CongressusError::Unreachable)?;
+    if response.successful() {
+        return Ok(response);
+    }
+
+    Err(refusal(&response))
+}
+
+fn refusal(response: &Response) -> CongressusError {
+    match response.status().as_u16() {
+        // NOTE: Congressus API v30, "Authentication" and the changelog of 2026-11-05: past its
+        // "Valid until" date a key gets `401` with "Your token has expired".
+        401 if response.text().contains("Your token has expired") => CongressusError::Expired,
+        // NOTE: Congressus API v30, "Rate limiting": a 429 carries `Retry-After` in seconds; one
+        // without it waits a minute, the length of the shorter window.
+        429 => CongressusError::RateLimited(
+            response
+                .header("retry-after")
+                .and_then(|seconds| seconds.trim().parse().ok())
+                .unwrap_or(60),
+        ),
+        status @ (401 | 403) => CongressusError::Refused(status),
+        status => CongressusError::Failed(status),
+    }
+}

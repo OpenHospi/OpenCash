@@ -24,7 +24,7 @@ use crate::models::{
 /// values they index (`users.email`, `users.issuer_subject`, `users.issuer_iban`, `bank_accounts.iban`, the
 /// line key and counterparty IBAN in `bank_lines.details`, the IBAN of a declaratie), and the files of each
 /// document and each kept bank statement file in storage move too.
-pub const ENCRYPTED: [(&str, &str); 39] = [
+pub const ENCRYPTED: [(&str, &str); 40] = [
     ("verenigingen", "btw_id"),
     ("verenigingen", "role_address"),
     ("users", "name"),
@@ -35,6 +35,7 @@ pub const ENCRYPTED: [(&str, &str); 39] = [
     ("issuers", "client_secret"),
     ("mollie_connections", "refresh_token"),
     ("mollie_connections", "organization"),
+    ("congressus_keys", "key"),
     ("issuer_grants", "refresh_token"),
     ("passkeys", "passkey"),
     ("passkeys", "name"),

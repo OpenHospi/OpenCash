@@ -21,6 +21,7 @@ mod btw_rubrieken;
 mod btw_tarieven;
 mod chart_of_accounts;
 mod concepts;
+mod congressus_keys;
 mod content_security_policy;
 mod corrections;
 mod database;
