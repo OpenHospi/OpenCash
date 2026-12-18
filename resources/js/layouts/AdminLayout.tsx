@@ -31,6 +31,7 @@ export function AdminLayout({
     admin,
     section,
     crumb,
+    action,
     children,
 }: {
     title: string;
@@ -40,6 +41,8 @@ export function AdminLayout({
     section: AdminSection;
     /** The list above the page in the breadcrumb. */
     crumb?: { label: string; href: string };
+    /** The page's action at the right of its title. */
+    action?: ReactNode;
     children: ReactNode;
 }) {
     const t = useMessages();
@@ -86,7 +89,7 @@ export function AdminLayout({
                         </Tooltip>
                     </header>
                     <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 *:min-w-0 md:p-6">
-                        <PageHeader title={title} />
+                        <PageHeader title={title} actions={action} />
                         {children}
                     </div>
                 </SidebarInset>

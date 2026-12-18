@@ -32,6 +32,7 @@ enum SitePage {
 pub enum LegalDocument {
     Privacyverklaring,
     Verwerkersovereenkomst,
+    Gebruiksvoorwaarden,
     Toegankelijkheid,
     KwetsbaarheidMelden,
     Export,
@@ -79,9 +80,10 @@ struct Text {
 }
 
 impl LegalDocument {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Privacyverklaring,
         Self::Verwerkersovereenkomst,
+        Self::Gebruiksvoorwaarden,
         Self::Export,
         Self::Toegankelijkheid,
         Self::KwetsbaarheidMelden,
@@ -91,6 +93,7 @@ impl LegalDocument {
         match self {
             Self::Privacyverklaring => "privacyverklaring",
             Self::Verwerkersovereenkomst => "verwerkersovereenkomst",
+            Self::Gebruiksvoorwaarden => "gebruiksvoorwaarden",
             Self::Toegankelijkheid => "toegankelijkheid",
             Self::KwetsbaarheidMelden => "kwetsbaarheid-melden",
             Self::Export => "export",
@@ -98,7 +101,7 @@ impl LegalDocument {
     }
 
     /// Returns the text in the reader's language where the repository has one; the
-    /// verwerkersovereenkomst is Dutch only, the accessibility and security policies English only.
+    /// verwerkersovereenkomst and the gebruiksvoorwaarden are Dutch only, the accessibility and security policies English only.
     fn text(self, locale: Locale) -> Text {
         let (markdown, lang, folder) = match (self, locale) {
             (Self::Privacyverklaring, Locale::Nl) => (
@@ -113,6 +116,11 @@ impl LegalDocument {
             ),
             (Self::Verwerkersovereenkomst, _) => (
                 include_str!("../../../docs/legal/verwerkersovereenkomst.md"),
+                Locale::Nl,
+                "docs/legal/",
+            ),
+            (Self::Gebruiksvoorwaarden, _) => (
+                include_str!("../../../docs/legal/gebruiksvoorwaarden.md"),
                 Locale::Nl,
                 "docs/legal/",
             ),
