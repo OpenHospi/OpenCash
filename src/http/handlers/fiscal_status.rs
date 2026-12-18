@@ -21,7 +21,7 @@ pub struct Switches {
 }
 
 /// Shows the btw status, newest first, the btw tijdvakken with their aangegeven mark, the btw-id of
-/// a vereniging that is or was btw-plichtig, and the switches.
+/// a vereniging that is or was an ondernemer for the btw, and the switches.
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
     let statuses = BtwStatus::query()
@@ -57,7 +57,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
                 "boekverkoop": vereniging.boekverkoop,
             }),
             btwId => vereniging.decrypt_btw_id().await?,
-            plichtig => BtwStatus::plichtig_since(user.vereniging_id).await?.is_some(),
+            ondernemer => BtwStatus::ever_ondernemer(user.vereniging_id).await?,
             canEdit => user.can(BoekjaarPolicy::manage, ()).await?,
         },
     ))
