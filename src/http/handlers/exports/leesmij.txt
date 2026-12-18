@@ -17,6 +17,7 @@ Inhoud:
 - boekingsregels.csv: elke regel van elke boeking; "beginbalans" is true voor de openingsboeking,
   die al in beginbalans.csv zit. Beginbalans plus de overige regels geeft de saldibalans.
 - totalen.csv: debet, credit en saldo per rekening en kostenplaats.
+{xaf}
 - btw-codes.csv: de btw-tarieven met hun geldigheid.
 - kostenplaatsen.csv, kostenplaatsgroepen.csv, subkostenplaatsen.csv, begrotingen.csv,
   begrotingsregels.csv: de kostenplaatsen en de begroting per kostenplaats.
@@ -51,6 +52,7 @@ the bank wrote them in bankbestanden/, and MANIFEST.sha256 with
 a SHA-256 checksum per file (check with "sha256sum -c"). The opening entry is marked "beginbalans"
 in boekingsregels.csv and is already in beginbalans.csv; beginbalans.csv plus the other lines give
 the trial balance.
+{xaf_en}
 
 Amounts are in euros with a point as the decimal mark. Text that starts with =, +, -, @ or a tab
 and is no number gets a ' in front, so a spreadsheet never runs it as a formula.
