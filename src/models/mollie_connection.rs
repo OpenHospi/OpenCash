@@ -151,13 +151,13 @@ impl MollieConnection {
         connection.end(Some(actor.id), source).await
     }
 
-    /// Revokes and removes the connection of `vereniging`, if it has one, for a vereniging that
-    /// leaves OpenCash. The deletion runs it before the vereniging's key goes.
+    /// Revokes and removes the connection of `vereniging`, if it has one, with no person acting:
+    /// for a vereniging that leaves OpenCash, before its key goes, or that falls dormant.
     ///
     /// # Errors
     ///
     /// Returns the errors of [`Self::end`].
-    pub async fn end_for_exit(vereniging: VerenigingId, source: &str) -> laravel::Result<()> {
+    pub async fn end_unattended(vereniging: VerenigingId, source: &str) -> laravel::Result<()> {
         match Self::of(vereniging).await? {
             Some(connection) => connection.end(None, source).await,
             None => Ok(()),

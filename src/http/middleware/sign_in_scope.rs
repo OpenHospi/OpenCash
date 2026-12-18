@@ -8,6 +8,7 @@ use laravel::time::{RoundMode, SignedDuration, SignedDurationRound, Timestamp, U
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
+use crate::models::dormancy::DormancyError;
 use crate::models::{LeaveError, SecondFactor, User, UserId, Vereniging, VerenigingId, today};
 
 /// How long a signed-in session may sit idle.
@@ -39,14 +40,21 @@ const OPEN_WHILE_DUE: [&str; 6] = [
 /// What a user still changes in a vereniging that reads only: the own sessions and language.
 const STILL_WRITABLE: [&str; 4] = ["/sign-in", "/sessions", "/sessions/others", "/language"];
 
-/// Says whether the vereniging is past its end date or its vereffening, so nothing changes any more.
+/// Returns why nothing changes any more in the vereniging: it is past its end date or its
+/// vereffening, or it is dormant.
 // NOTE: verwerkersovereenkomst art. 15 lid 4 and art. 17 lid 3: after the end date everything stays
-// readable and the export downloads, but nothing changes.
-async fn read_only(vereniging: VerenigingId) -> laravel::Result<bool> {
+// readable and the export downloads, but nothing changes; docs/ARCHITECTURE.md 4.11 ("Inactief").
+async fn read_only(vereniging: VerenigingId) -> laravel::Result<Option<laravel::Error>> {
     let vereniging = Vereniging::find_or_fail(vereniging).await?;
     let today = today()?;
 
-    Ok(vereniging.read_only_from().is_some_and(|from| from <= today))
+    Ok(if vereniging.read_only_from().is_some_and(|from| from <= today) {
+        Some(LeaveError::ReadOnly.into())
+    } else if vereniging.is_dormant()? {
+        Some(DormancyError::Dormant.into())
+    } else {
+        None
+    })
 }
 
 /// The session's record of a sign-in: the vereniging every request runs in, and when.
@@ -186,8 +194,11 @@ pub async fn scope_to_vereniging(
             }
 
             let safe = request.method().is_safe();
-            if !safe && !STILL_WRITABLE.contains(&request.uri().path()) && read_only(signed_in.vereniging).await? {
-                return Err(LeaveError::ReadOnly.into());
+            if !safe
+                && !STILL_WRITABLE.contains(&request.uri().path())
+                && let Some(refusal) = read_only(signed_in.vereniging).await?
+            {
+                return Err(refusal);
             }
             let response = next.run(request).await;
             // NOTE: owner, 2026-12-18 (#57): a role page a one-factor role holder opens sends them to the
