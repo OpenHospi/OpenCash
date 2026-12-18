@@ -32,6 +32,9 @@ pub enum AuditAction {
     /// The retention schedule deleted an entry a deleted boekjaar kept for a document still
     /// current; the subject is the entry.
     KeptEntryDeleted,
+    /// The retention schedule deleted the closed file read in before the first boekjaar; the
+    /// subject is the file.
+    XafFileDeleted,
     /// The penningmeester opened a closed boekjaar again; the subject is the boekjaar.
     BoekjaarReopened,
     /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.
@@ -269,6 +272,11 @@ pub enum AuditAction {
     /// The scheduled pull stored new movements of the vereniging's Mollie balance; the subject is
     /// the connection.
     MolliePulled,
+    /// The penningmeester saved the vereniging's Congressus API key, or replaced it; the subject is
+    /// the key's row.
+    CongressusKeySaved,
+    /// The penningmeester removed the Congressus API key; the subject is the key's row.
+    CongressusKeyRemoved,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.

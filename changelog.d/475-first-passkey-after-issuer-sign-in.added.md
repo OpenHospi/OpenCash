@@ -1,1 +1,0 @@
-- A member who signs in through their association and has no passkey yet can add one under Mijn account > Passkeys: OpenCash first sends them to sign in again at the association (`prompt=login`, `max_age=0`), and accepts only an ID token of the same member with a sign-in time after that request.

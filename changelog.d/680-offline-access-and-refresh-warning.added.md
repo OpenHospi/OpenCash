@@ -1,1 +1,0 @@
-- OpenCash asks a generic OpenID Connect issuer for a refresh token (`offline_access`) when the issuer lists it, so a member removed there loses their session within minutes. Instellingen > Inloggen names the Congressus step "Refresh token toestaan" and warns when the last sign-in gave no refresh token.

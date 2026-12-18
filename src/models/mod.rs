@@ -15,8 +15,10 @@ mod boekjaar;
 mod booking;
 mod btw_aangifte;
 mod concept;
+mod congressus_key;
 mod declaratie;
 mod document;
+pub mod dormancy;
 mod fiscal_status;
 mod invitation;
 mod issuer;
@@ -66,6 +68,7 @@ pub use boekjaar::{
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
+pub use congressus_key::CongressusKey;
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
     DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,

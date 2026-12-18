@@ -1,1 +1,0 @@
-- A camt.053 statement of ASN Bank, SNS or RegioBank imports with its reversals: the `YES` de Volksbank writes in the reversal indicator reads as a reversal on a de Volksbank account, and a file with several accounts is checked account by account.

@@ -1,0 +1,1 @@
+- Every page now says when the vereniging leaves, and after the end date until when it is read-only, with a button to the export.

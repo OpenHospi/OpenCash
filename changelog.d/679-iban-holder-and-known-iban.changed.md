@@ -1,1 +1,0 @@
-- With the IBAN prefill on, the declaratie form also fills in the member's name as the account holder, and the member's own IBAN from Congressus no longer raises the "nieuw IBAN" warning. The switch shows the Congressus setting it needs.

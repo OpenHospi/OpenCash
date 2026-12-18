@@ -110,7 +110,8 @@
         "export": "Download the export before that date if the association wants to keep the financial year longer.",
         "button": "Go to the export",
         "why": "You get this e-mail because you are on the board of :vereniging, or because :vereniging signed up with this address.",
-        "open": "These entries have a document and post to debtors or creditors, and that account is not at zero. Does one of them belong to a claim or debt that is still open? Then set Current until on the document, and it stays."
+        "open": "These entries have a document and post to debtors or creditors, and that account is not at zero. Does one of them belong to a claim or debt that is still open? Then set Current until on the document, and it stays.",
+        "xaf_body": "The XAF of boekjaar :from to :to from the previous package of :vereniging was kept for 7 years after its end and then for a year as an export. On :date OpenCash deletes that XAF."
     },
     "kept_retention": {
         "subject": "Documents of :vereniging leave OpenCash on :date",
@@ -126,5 +127,19 @@
         "body": "At :time (Dutch time), someone signed in to your account at :vereniging through your association, and the passkey asked next was refused.",
         "unexpected": "Wasn't you? Change your password at your association right away, remove any passkey you don't recognise under My account, and contact the board.",
         "why": "You get this e-mail because a sign-in to your account at :vereniging failed at the passkey."
+    },
+    "dormancy_notice": {
+        "subject": "Nobody with a role signs in at :vereniging",
+        "title": "Nobody with a role signs in",
+        "body": "Nobody with a role at :vereniging has signed in to OpenCash since :since. If nobody with a role signs in before :dormant_on, the books become read-only and the Mollie connection stops. One sign-in by someone with a role is enough.",
+        "retention": "The retention periods run on; OpenCash deletes nothing early.",
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "dormant": {
+        "subject": "The books of :vereniging are read-only",
+        "title": "Books read-only",
+        "body": "Nobody with a role at :vereniging has signed in to OpenCash since :since. So the books have been read-only since :dormant_on and the Mollie connection has stopped. One sign-in by someone with a role makes them active again; connect Mollie again after that.",
+        "retention": "The retention periods run on; OpenCash deletes nothing early.",
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
     }
 }

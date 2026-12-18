@@ -1,1 +1,0 @@
-- The web server keeps an access log again, deleted after 14 days, and the privacy statement says so.
