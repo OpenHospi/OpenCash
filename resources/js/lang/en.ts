@@ -1699,7 +1699,8 @@ const en: Messages = {
     inloggen: {
         prefillIban: 'Prefill the IBAN from Congressus',
         prefillIbanHint:
-            "Asks Congressus for the bank scope at sign-in, so a member's IBAN fills the declaratie form. Allow the bank scope in your Congressus app first.",
+            "Asks Congressus for the bank scope at sign-in, so a member's IBAN and name fill the declaratie form.",
+        prefillIbanStep: 'First add the bank scope under Maximum access scope in your Congressus app.',
         issuer: 'Congressus issuer',
         domains: 'Domains',
         verified: 'Verified',
