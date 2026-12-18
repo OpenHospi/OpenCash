@@ -64,7 +64,8 @@ export interface Shell {
 
 /** Names a status of the vereniging that limits the app: in review, read-only before deletion, dormant, or leaving on a date. */
 export type Banner =
-    | { kind: 'pending' }
+    /** `extract` says whether this user may upload the KvK extract that speeds the review up. */
+    | { kind: 'pending'; extract: boolean }
     | { kind: 'dormant' }
     | { kind: 'readonly'; date: string }
     | { kind: 'leaving'; date: string };

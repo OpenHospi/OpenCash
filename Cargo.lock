@@ -3954,7 +3954,9 @@ version = "0.1.3"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
+ "cms",
  "csv",
+ "der 0.7.10",
  "hayro",
  "hickory-resolver",
  "image",
@@ -3964,6 +3966,7 @@ dependencies = [
  "mimalloc",
  "opencash-bank",
  "opencash-money",
+ "opencash-pades",
  "opencash-xaf",
  "opentelemetry",
  "opentelemetry-otlp",
@@ -3984,6 +3987,8 @@ dependencies = [
  "url",
  "webauthn-rs",
  "webauthn-rs-proto",
+ "x509-cert 0.2.5",
+ "x509-tsp",
  "zip",
  "zune-heic",
 ]

@@ -32,6 +32,8 @@ use x509_tsp::{MessageImprint, TspVersion, TstInfo};
 pub const KVK_ORGANIZATION_IDENTIFIER: &str = "NTRNL-59581883";
 /// Where the synthetic CA for seals publishes its CRL.
 pub const CA_CRL_URL: &str = "http://crl.example.test/seals.crl";
+/// Where the synthetic time-stamping CA publishes its CRL.
+pub const STAMPS_CRL_URL: &str = "http://crl.example.test/stamps.crl";
 
 const CONTENTS_BYTES: usize = 24 * 1024;
 
@@ -64,6 +66,8 @@ pub struct Pki {
     revoked: Leaf,
     untrusted: Leaf,
     unit: Leaf,
+    /// A time-stamping unit whose certificate names no CRL.
+    bare_unit: Leaf,
 }
 
 /// Who seals a fixture.
@@ -90,6 +94,8 @@ pub struct Seal {
     pub dss: bool,
     /// Whether the signature carries a timestamp.
     pub stamped: bool,
+    /// Whether the time-stamping unit's certificate names no CRL.
+    pub bare_unit: bool,
 }
 
 impl Seal {
@@ -101,6 +107,7 @@ impl Seal {
             sealer: Sealer::Kvk,
             dss: true,
             stamped: true,
+            bare_unit: false,
         }
     }
 
@@ -116,7 +123,8 @@ impl Seal {
         let (mut pdf, hole) = unsigned_revision(&self.lines);
         let mut data = pdf[..hole.0].to_vec();
         data.extend_from_slice(&pdf[hole.1..]);
-        let cms = pki.sign(leaf, &data, self.stamped.then_some(self.at));
+        let unit = if self.bare_unit { &pki.bare_unit } else { &pki.unit };
+        let cms = pki.sign(leaf, &data, self.stamped.then_some((unit, self.at)));
         let hex: String = cms.iter().map(|byte| format!("{byte:02x}")).collect();
         assert!(
             hex.len() <= CONTENTS_BYTES * 2,
@@ -146,20 +154,8 @@ impl Pki {
         let other = seal_leaf(&seals, "NTRNL-00000000", "Voorbeeld Organisatie", 102);
         let revoked = seal_leaf(&seals, KVK_ORGANIZATION_IDENTIFIER, "Kamer van Koophandel", 103);
         let untrusted = seal_leaf(&stranger, KVK_ORGANIZATION_IDENTIFIER, "Kamer van Koophandel", 104);
-        let unit = {
-            let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
-            let mut params = leaf_params("Synthetic Time-Stamping Unit", 201);
-            params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
-            // id-kp-timeStamping as the one, critical extended key usage (RFC 3161 2.3).
-            let mut usage = CustomExtension::from_oid_content(
-                &[2, 5, 29, 37],
-                vec![0x30, 0x0a, 0x06, 0x08, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x08],
-            );
-            usage.set_criticality(true);
-            params.custom_extensions.push(usage);
-            let certificate = params.signed_by(&key, &stamps.issuer()).unwrap().der().to_vec();
-            Leaf { key, certificate }
-        };
+        let unit = unit_leaf(&stamps, 201, Some(STAMPS_CRL_URL));
+        let bare_unit = unit_leaf(&stamps, 202, None);
         Self {
             seals,
             stamps,
@@ -169,6 +165,7 @@ impl Pki {
             revoked,
             untrusted,
             unit,
+            bare_unit,
         }
     }
 
@@ -237,7 +234,7 @@ impl Pki {
     }
 
     /// Signs `data` as a detached CAdES signature of `leaf`, with a timestamp of `at`.
-    fn sign(&self, leaf: &Leaf, data: &[u8], at: Option<Timestamp>) -> Vec<u8> {
+    fn sign(&self, leaf: &Leaf, data: &[u8], stamp: Option<(&Leaf, Timestamp)>) -> Vec<u8> {
         let certificate = Certificate::from_der(&leaf.certificate).unwrap();
         let digest = digest::digest(&digest::SHA256, data);
         let signed_attrs = attributes(vec![
@@ -246,10 +243,10 @@ impl Pki {
             attribute("1.2.840.113549.1.9.16.2.47", &signing_certificate_v2(&leaf.certificate)),
         ]);
         let signature = leaf.key.sign(&signed_attrs.to_der().unwrap()).unwrap();
-        let unsigned_attrs = at.map(|at| {
+        let unsigned_attrs = stamp.map(|(unit, at)| {
             attributes(vec![Attribute {
                 oid: oid("1.2.840.113549.1.9.16.2.14"),
-                values: SetOfVec::try_from(vec![Any::from_der(&self.stamp(&signature, at)).unwrap()]).unwrap(),
+                values: SetOfVec::try_from(vec![Any::from_der(&self.stamp(unit, &signature, at)).unwrap()]).unwrap(),
             }])
         });
         let info = SignerInfo {
@@ -275,8 +272,8 @@ impl Pki {
     }
 
     /// Returns an RFC 3161 timestamp token over `signature` for `at`.
-    fn stamp(&self, signature: &[u8], at: Timestamp) -> Vec<u8> {
-        let unit = Certificate::from_der(&self.unit.certificate).unwrap();
+    fn stamp(&self, leaf: &Leaf, signature: &[u8], at: Timestamp) -> Vec<u8> {
+        let unit = Certificate::from_der(&leaf.certificate).unwrap();
         let info = TstInfo {
             version: TspVersion::V1,
             policy: oid("1.2.3.4"),
@@ -303,12 +300,9 @@ impl Pki {
                 "1.2.840.113549.1.9.4",
                 &OctetString::new(digest::digest(&digest::SHA256, &info).as_ref()).unwrap(),
             ),
-            attribute(
-                "1.2.840.113549.1.9.16.2.47",
-                &signing_certificate_v2(&self.unit.certificate),
-            ),
+            attribute("1.2.840.113549.1.9.16.2.47", &signing_certificate_v2(&leaf.certificate)),
         ]);
-        let signature = self.unit.key.sign(&signed_attrs.to_der().unwrap()).unwrap();
+        let signature = leaf.key.sign(&signed_attrs.to_der().unwrap()).unwrap();
         let signer = SignerInfo {
             version: CmsVersion::V1,
             sid: SignerIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
@@ -359,6 +353,28 @@ fn leaf_params(name: &str, serial: u64) -> CertificateParams {
     params.not_before = date_time_ymd(2020, 6, 1);
     params.not_after = date_time_ymd(2089, 1, 1);
     params
+}
+
+/// A time-stamping unit of the time-stamping CA, with id-kp-timeStamping as its one, critical
+/// extended key usage (RFC 3161 2.3) and the CRL address `crl`, if any.
+fn unit_leaf(stamps: &Ca, serial: u64, crl: Option<&str>) -> Leaf {
+    let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+    let mut params = leaf_params("Synthetic Time-Stamping Unit", serial);
+    params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
+    let mut usage = CustomExtension::from_oid_content(
+        &[2, 5, 29, 37],
+        vec![0x30, 0x0a, 0x06, 0x08, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x08],
+    );
+    usage.set_criticality(true);
+    params.custom_extensions.push(usage);
+    params.crl_distribution_points = crl
+        .map(|uri| CrlDistributionPoint {
+            uris: vec![uri.to_owned()],
+        })
+        .into_iter()
+        .collect();
+    let certificate = params.signed_by(&key, &stamps.issuer()).unwrap().der().to_vec();
+    Leaf { key, certificate }
 }
 
 /// A qualified seal: QcCompliance and QcType eseal (ETSI EN 319 412-5), an organizationIdentifier

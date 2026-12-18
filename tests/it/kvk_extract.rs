@@ -1,0 +1,464 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The upload of a signed KvK extract by a bestuurslid of a pending vereniging, against a
+//! synthetic PKI: a test CA for seals with a fake "Kamer van Koophandel" seal, a fake
+//! time-stamping authority and the trusted list that names both.
+
+use std::sync::OnceLock;
+
+use app::config::database::ADMIN_CONNECTION;
+use app::config::services::OpenBao;
+use app::kvk::extract::{Outcome, legal_form};
+use app::models::{AuditAction, AuditRecord, Document, KvkExtract, Vereniging, VerenigingId, VerenigingStatus};
+use jiff::{SignedDuration, Timestamp};
+use laravel::db;
+use laravel::http::client::{self, Attachment, Request};
+use laravel::model::update;
+use laravel::storage;
+use laravel::stream::TryStreamExt;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+
+use crate::database::with_own_database;
+use crate::roles::{Cast, as_user};
+use crate::seal::{CA_CRL_URL, STAMPS_CRL_URL, Seal, Sealer, pki};
+
+const HOME: &str = "/home";
+const UPLOAD: &str = "/kvk-uittreksel";
+
+/// The app with the synthetic trusted list as its trust anchor.
+fn app_with_a_test_anchor() -> Application {
+    app::testing::configure()
+        .with_envs([("KVK_TRUSTED_LIST", test_anchor())])
+        .create()
+}
+
+/// The text of a synthetic extract of `rechtsvorm` for `number`, with "Pen Voorbeeld" as bestuurder.
+fn lines(number: &str, rechtsvorm: &str) -> Vec<String> {
+    [
+        "Business Register extract",
+        "CCI number",
+        number,
+        "Legal entity",
+        "Legal form",
+        rechtsvorm,
+        "Studievereniging Voorbeeld",
+        "Corporate seat",
+        "Utrecht",
+        "Board member",
+        "Name",
+        "Voorbeeld, Pen",
+    ]
+    .iter()
+    .map(|line| (*line).to_owned())
+    .collect()
+}
+
+/// A passing extract of a vereniging with KvK number `number`.
+fn extract(number: &str) -> Seal {
+    Seal {
+        lines: lines(
+            number,
+            "Vereniging met volledige rechtsbevoegdheid (comparable with an association)",
+        ),
+        ..Seal::new(&[])
+    }
+}
+
+/// Makes the cast's vereniging a pending signup with the KvK number `number`.
+async fn pending(cast: &Cast, number: &str) -> laravel::Result<()> {
+    cast.id
+        .scope(async || {
+            let mut row = Vereniging::find_or_fail(cast.id).await?;
+            update!(row {
+                status: VerenigingStatus::Pending,
+                kvk_number: Some(number.to_owned()),
+            })
+            .await
+            .map(drop)
+        })
+        .await
+}
+
+/// Lets OpenBao through and fakes nothing else, so a CRL fetch never leaves the test.
+fn network() -> client::HttpFake {
+    let openbao = laravel::config()
+        .section::<OpenBao>()
+        .address
+        .trim_end_matches('/')
+        .to_owned();
+    client::fake().allow_stray_requests([format!("{openbao}/*")])
+}
+
+async fn upload(app: &Application, cast: &Cast, user: &app::models::User, pdf: Vec<u8>) -> TestResponse {
+    as_user(
+        app.post(UPLOAD)
+            .attach("file", Attachment::from_data(pdf, "uittreksel.pdf")),
+        cast.id,
+        user,
+    )
+    .await
+}
+
+async fn stored(vereniging: VerenigingId) -> laravel::Result<Option<KvkExtract>> {
+    vereniging.scope(async || KvkExtract::of(vereniging).await).await
+}
+
+async fn outcome_of(app: &Application, cast: &Cast, seal: &Seal) -> laravel::Result<Outcome> {
+    upload(app, cast, &cast.pen, seal.pdf()).await.assert_redirect_to(HOME);
+    Ok(stored(cast.id).await?.expect("a checked extract").outcome)
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3 (owner, 2026-12-18): a verified extract of a vereniging moves the
+// application up the queue; only the listed result fields are kept.
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn a_valid_extract_passes_and_moves_the_application_up(app: Application) -> laravel::Result<()> {
+    let _http = network();
+    let cast = Cast::new(&app, "A").await?;
+    pending(&cast, "90000013").await?;
+    let pdf = extract("90000013").pdf();
+
+    let back = upload(&app, &cast, &cast.pen, pdf.clone()).await;
+    back.assert_redirect_to(HOME);
+    let shown = as_user(app.get(HOME).with_cookies_from(&back), cast.id, &cast.pen).await;
+    assert_eq!(shown.assert_inertia().page().flash["kvkExtract"], "passed");
+
+    let kept = stored(cast.id).await?.expect("a checked extract");
+    assert_eq!(kept.outcome, Outcome::Passed);
+    assert_eq!(kept.kvk_number.as_deref(), Some("90000013"));
+    assert_eq!(kept.name.as_deref(), Some("Studievereniging Voorbeeld"));
+    assert_eq!(
+        kept.rechtsvorm.as_deref(),
+        Some("Vereniging met volledige rechtsbevoegdheid")
+    );
+    assert_eq!(kept.uploader_is_bestuurder, Some(true));
+    assert_eq!(kept.uploaded_by, cast.pen.id);
+    assert!(kept.signed_at.is_some() && kept.signer_serial.is_some() && kept.signer_issuer.is_some());
+    assert_eq!(kept.sha256.len(), 64);
+    let audits = cast
+        .id
+        .scope(async || {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::KvkExtractChecked))
+                .count()
+                .await
+        })
+        .await?;
+    assert_eq!(audits, 1);
+
+    // The card and the banner action are gone once the check passed.
+    let page = as_user(app.get(HOME), cast.id, &cast.pen).await;
+    let inertia = page.assert_ok().assert_inertia();
+    assert_eq!(inertia.prop("kvkUittreksel"), Some(&Value::Null));
+    assert_eq!(inertia.prop("shell.banner.extract"), Some(&Value::Bool(false)));
+    upload(&app, &cast, &cast.pen, pdf).await.assert_forbidden();
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3: the PDF is verified in memory and never stored.
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn no_file_of_the_extract_remains(app: Application) -> laravel::Result<()> {
+    let _http = network();
+    let disk = storage::fake("local")?;
+    let cast = Cast::new(&app, "A").await?;
+    pending(&cast, "90000015").await?;
+
+    upload(&app, &cast, &cast.pen, extract("90000015").pdf())
+        .await
+        .assert_redirect_to(HOME);
+
+    let files: Vec<String> = disk.all_files("").try_collect().await?;
+    assert!(files.is_empty(), "{files:?}");
+    let documents = cast.id.scope(async || Document::query().count().await).await?;
+    assert_eq!(documents, 0);
+
+    Ok(())
+}
+
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn every_refusal_keeps_the_application_pending_with_its_reason(app: Application) -> laravel::Result<()> {
+    let _http = network();
+    let cast = Cast::new(&app, "A").await?;
+    pending(&cast, "90000016").await?;
+    let mut altered = extract("90000016").pdf();
+    let at = altered
+        .windows(9)
+        .position(|window| window == b"Corporate")
+        .expect("the text");
+    altered[at] = b'c';
+    let cases = [
+        (
+            Seal {
+                sealer: Sealer::OtherOrganisation,
+                ..extract("90000016")
+            },
+            Outcome::WrongSigner,
+        ),
+        (
+            Seal {
+                sealer: Sealer::Untrusted,
+                ..extract("90000016")
+            },
+            Outcome::Untrusted,
+        ),
+        (
+            Seal {
+                sealer: Sealer::Revoked,
+                ..extract("90000016")
+            },
+            Outcome::Revoked,
+        ),
+        (
+            Seal {
+                at: Timestamp::now() - SignedDuration::from_hours(24 * 91),
+                ..extract("90000016")
+            },
+            Outcome::TooOld,
+        ),
+        (
+            Seal {
+                lines: lines("90000016", "Besloten Vennootschap"),
+                ..extract("90000016")
+            },
+            Outcome::OtherLegalForm,
+        ),
+        (
+            Seal {
+                lines: lines("90000016", "Vereniging van eigenaars"),
+                ..extract("90000016")
+            },
+            Outcome::OtherLegalForm,
+        ),
+        (
+            Seal {
+                lines: lines("90000016", "Iets anders"),
+                ..extract("90000016")
+            },
+            Outcome::UnknownLegalForm,
+        ),
+        (
+            Seal {
+                lines: lines("90000003", "Vereniging met volledige rechtsbevoegdheid"),
+                ..extract("90000016")
+            },
+            Outcome::OtherKvkNumber,
+        ),
+        (
+            Seal {
+                lines: vec!["Some text".to_owned()],
+                ..extract("90000016")
+            },
+            Outcome::Unreadable,
+        ),
+    ];
+    for (seal, outcome) in &cases {
+        assert_eq!(outcome_of(&app, &cast, seal).await?, *outcome, "{outcome:?}");
+    }
+    upload(&app, &cast, &cast.pen, altered).await.assert_redirect_to(HOME);
+    assert_eq!(stored(cast.id).await?.expect("a check").outcome, Outcome::Altered);
+
+    let vereniging = cast.id.scope(async || Vereniging::find_or_fail(cast.id).await).await?;
+    assert_eq!(vereniging.status, VerenigingStatus::Pending);
+    let page = as_user(app.get(HOME), cast.id, &cast.pen).await;
+    page.assert_ok()
+        .assert_inertia()
+        .equals("kvkUittreksel.outcome", "altered");
+
+    Ok(())
+}
+
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn a_file_that_is_no_pdf_is_refused_before_the_check(app: Application) -> laravel::Result<()> {
+    let _http = network();
+    let cast = Cast::new(&app, "A").await?;
+    pending(&cast, "90000017").await?;
+
+    as_user(
+        app.post(UPLOAD)
+            .attach("file", Attachment::from_data(b"no pdf".to_vec(), "uittreksel.pdf")),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_invalid_messages(&[("file", "kvkExtractKind")]);
+
+    assert!(stored(cast.id).await?.is_none());
+
+    Ok(())
+}
+
+// NOTE: RFC 5280 4.2.1.13: a CRL the document lacks is fetched from the address in the
+// certificate, with a timeout; an outage is its own outcome, never a pass.
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn a_missing_crl_is_fetched_and_an_outage_shows(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    pending(&cast, "90000019").await?;
+    let seal = Seal {
+        dss: false,
+        ..extract("90000019")
+    };
+    {
+        let _http = network()
+            .with(STAMPS_CRL_URL, client::response().body(pki().stamps_crl()))
+            .with(CA_CRL_URL, client::failed_connection());
+        assert_eq!(outcome_of(&app, &cast, &seal).await?, Outcome::RevocationUnavailable);
+    }
+    let http = network()
+        .with(STAMPS_CRL_URL, client::response().body(pki().stamps_crl()))
+        .with(CA_CRL_URL, client::response().body(pki().seals_crl()));
+
+    assert_eq!(outcome_of(&app, &cast, &seal).await?, Outcome::Passed);
+    http.assert_sent(|request: &Request| request.url() == CA_CRL_URL);
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3: any bestuurslid or the penningmeester uploads; no other role
+// and no other vereniging.
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn only_a_bestuurslid_of_the_pending_vereniging_uploads(app: Application) -> laravel::Result<()> {
+    let _http = network();
+    let cast = Cast::new(&app, "A").await?;
+    let other = Cast::new(&app, "B").await?;
+    pending(&cast, "90000021").await?;
+    pending(&other, "90000099").await?;
+
+    for user in [&cast.kascommissie, &cast.aspirant, &cast.lid] {
+        upload(&app, &cast, user, extract("90000021").pdf())
+            .await
+            .assert_forbidden();
+        let page = as_user(app.get(HOME), cast.id, user).await;
+        assert_eq!(page.assert_inertia().prop("kvkUittreksel"), Some(&Value::Null));
+    }
+    // A bestuurslid of B signed in to A reaches nothing of A.
+    upload(&app, &cast, &other.bestuurslid, extract("90000021").pdf())
+        .await
+        .assert_forbidden();
+    assert!(stored(cast.id).await?.is_none());
+
+    upload(&app, &cast, &cast.bestuurslid, extract("90000021").pdf())
+        .await
+        .assert_redirect_to(HOME);
+    let kept = stored(cast.id).await?.expect("a check");
+    assert_eq!(kept.uploaded_by, cast.bestuurslid.id);
+    assert_eq!(kept.uploader_is_bestuurder, Some(false));
+    assert!(stored(other.id).await?.is_none());
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3: skipping the upload leaves the signup as it was; an approved
+// vereniging and one without a KvK number never see the ask.
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn the_ask_shows_only_while_it_can_help(app: Application) -> laravel::Result<()> {
+    let _http = network();
+    let cast = Cast::new(&app, "A").await?;
+
+    let page = as_user(app.get(HOME), cast.id, &cast.pen).await;
+    assert_eq!(page.assert_inertia().prop("kvkUittreksel"), Some(&Value::Null));
+    upload(&app, &cast, &cast.pen, extract("90000023").pdf())
+        .await
+        .assert_forbidden();
+
+    pending(&cast, "90000023").await?;
+    let page = as_user(app.get(HOME), cast.id, &cast.pen).await;
+    let inertia = page.assert_ok().assert_inertia();
+    inertia.equals("kvkUittreksel.outcome", Value::Null);
+    inertia.equals("shell.banner.extract", true);
+
+    cast.id
+        .scope(async || {
+            let mut row = Vereniging::find_or_fail(cast.id).await?;
+            update!(row { kvk_number: None }).await.map(drop)
+        })
+        .await?;
+    let page = as_user(app.get(HOME), cast.id, &cast.pen).await;
+    assert_eq!(page.assert_inertia().prop("kvkUittreksel"), Some(&Value::Null));
+
+    Ok(())
+}
+
+/// The path of the synthetic trusted list, written once per run.
+fn test_anchor() -> &'static str {
+    static PATH: OnceLock<String> = OnceLock::new();
+    PATH.get_or_init(|| {
+        let path = std::env::temp_dir().join(format!("opencash-test-trusted-list-{}.xml", std::process::id()));
+        std::fs::write(&path, pki().trusted_list()).expect("the trusted list is written");
+        path.to_string_lossy().into_owned()
+    })
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.1 and 4.3: the admin user reads the outcome and the fast lane through
+// its view, metadata only.
+#[laravel::test]
+async fn the_review_queue_reads_the_outcome_and_puts_a_pass_first(app: Application) -> laravel::Result<()> {
+    with_own_database(
+        &app,
+        "kvk_extract",
+        4,
+        &[("KVK_TRUSTED_LIST", test_anchor())],
+        async |app| {
+            let _http = network();
+            let cast = Cast::new(app, "A").await?;
+            pending(&cast, "90000025").await?;
+            let review = async || {
+                db::using_connection(ADMIN_CONNECTION, async {
+                    db::query!(
+                        "SELECT coalesce(fast_lane::text, '-') || ' ' || coalesce(kvk_extract, '-')
+                     FROM admin_verenigingen WHERE id = {cast.id}"
+                    )
+                    .scalar::<String>()
+                    .await
+                })
+                .await
+            };
+            assert_eq!(review().await?.as_deref(), Some("- -"));
+
+            upload(
+                app,
+                &cast,
+                &cast.pen,
+                Seal {
+                    lines: lines("90000025", "Iets anders"),
+                    ..extract("90000025")
+                }
+                .pdf(),
+            )
+            .await
+            .assert_redirect_to(HOME);
+            assert_eq!(review().await?.as_deref(), Some("- unknown_legal_form"));
+
+            upload(app, &cast, &cast.pen, extract("90000025").pdf())
+                .await
+                .assert_redirect_to(HOME);
+            assert_eq!(review().await?.as_deref(), Some("true passed"));
+
+            Ok(())
+        },
+    )
+    .await
+}
+
+// NOTE: Handelsregisterbesluit 2008 art. 28 and 30: the verenigingen pass; the coöperatie, the
+// OWM and (until the owner decides, #726) the vereniging van eigenaars do not; the rest is unknown.
+#[test]
+fn sorts_the_rechtsvormen_of_the_handelsregister() {
+    for (rechtsvorm, outcome) in [
+        ("Vereniging met volledige rechtsbevoegdheid", Outcome::Passed),
+        ("vereniging met beperkte rechtsbevoegdheid", Outcome::Passed),
+        ("Vereniging zonder volledige rechtsbevoegdheid", Outcome::Passed),
+        ("Coöperatie", Outcome::OtherLegalForm),
+        ("Coöperatie U.A.", Outcome::OtherLegalForm),
+        ("Onderlinge Waarborgmaatschappij", Outcome::OtherLegalForm),
+        ("Vereniging van Eigenaars", Outcome::OtherLegalForm),
+        ("Besloten Vennootschap", Outcome::OtherLegalForm),
+        ("Stichting", Outcome::OtherLegalForm),
+        ("Vereniging", Outcome::UnknownLegalForm),
+        ("Kerkelijke gemeente", Outcome::UnknownLegalForm),
+    ] {
+        assert_eq!(legal_form(rechtsvorm), outcome, "{rechtsvorm}");
+    }
+}

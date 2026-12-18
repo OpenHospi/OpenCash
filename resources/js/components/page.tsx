@@ -88,6 +88,18 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                     <Alert>
                         <InfoIcon />
                         <AlertDescription>{bannerText}</AlertDescription>
+                        {banner.kind === 'pending' && banner.extract && (
+                            <AlertAction>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    nativeButton={false}
+                                    render={<Link href="/home#kvk-uittreksel" />}
+                                >
+                                    {t.banner.extract}
+                                </Button>
+                            </AlertAction>
+                        )}
                         {(banner.kind === 'readonly' || banner.kind === 'leaving') && (
                             <AlertAction>
                                 <Button

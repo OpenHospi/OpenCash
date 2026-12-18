@@ -12,8 +12,9 @@ use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
-    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
-    RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging, VerenigingStatus, today,
+    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
+    KvkExtractPolicy, LedgerPolicy, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging,
+    VerenigingStatus, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -68,12 +69,24 @@ pub async fn show(
         props! {
             shell => shell(&user).await?,
             aanDeSlag => start(&user).await?,
+            kvkUittreksel => kvk_extract(&user).await?,
             boekjaren,
             ledger,
             kascommissie,
             declaraties,
         },
     ))
+}
+
+/// The card that asks a bestuurslid of a pending vereniging for its signed KvK extract, with what
+/// the last check found when it did not pass.
+async fn kvk_extract(user: &User) -> laravel::Result<Option<Value>> {
+    if !user.can(KvkExtractPolicy::upload, ()).await? {
+        return Ok(None);
+    }
+    let last = KvkExtract::of(user.vereniging_id).await?.map(|extract| extract.outcome);
+
+    Ok(Some(json!({ "outcome": last })))
 }
 
 /// The "Aan de slag" list for the penningmeester and the aspirant-penningmeester, until every item
@@ -385,7 +398,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     // NOTE: docs/ARCHITECTURE.md 4.11: everything works until the end date, then 30 days read-only;
     // a vereniging without a role holder's sign-in for 24 months reads only too.
     let banner = if vereniging.status == VerenigingStatus::Pending {
-        Some(json!({ "kind": "pending" }))
+        Some(json!({ "kind": "pending", "extract": user.can(KvkExtractPolicy::upload, ()).await? }))
     } else if let Some(until) = vereniging.read_only_until(today()?)? {
         Some(json!({ "kind": "readonly", "date": until }))
     } else if vereniging.is_dormant()? {

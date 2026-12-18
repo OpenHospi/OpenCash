@@ -26,6 +26,7 @@ mod issuer_grant;
 mod journal_entry;
 mod known_device;
 mod kostenplaats;
+mod kvk_extract;
 mod leaving;
 mod mollie_connection;
 mod mollie_transaction;
@@ -90,6 +91,7 @@ pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
+pub use kvk_extract::{KvkExtract, KvkExtractPolicy};
 pub use leaving::{
     DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
 };

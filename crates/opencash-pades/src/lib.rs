@@ -95,15 +95,19 @@ pub fn verify(pdf: &[u8], trusted: &TrustedList, fetched: &[Vec<u8>], now: Times
     let mut crls = signed.crls.clone();
     crls.extend(located.crls.iter().cloned());
     crls.extend(fetched.iter().cloned());
-    let mut missing = Vec::new();
+    // A certificate without an answer and without an address to fetch one stays unknown too.
+    let (mut unknown, mut missing) = (false, Vec::new());
     for link in chain.iter().chain(signed.timestamp.link.iter()) {
         match path::revocation(link, &crls, signed_at) {
             path::Revocation::Good => {}
             path::Revocation::Revoked => return Err(Refusal::Revoked),
-            path::Revocation::Unknown(addresses) => missing.extend(addresses),
+            path::Revocation::Unknown(addresses) => {
+                unknown = true;
+                missing.extend(addresses);
+            }
         }
     }
-    if !missing.is_empty() {
+    if unknown {
         missing.sort();
         missing.dedup();
         return Err(Refusal::RevocationMissing(missing));

@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 use opencash_pades::{Refusal, TrustedList, verify};
 
-use crate::seal::{self, CA_CRL_URL, KVK_ORGANIZATION_IDENTIFIER, Seal, Sealer, pki};
+use crate::seal::{self, CA_CRL_URL, KVK_ORGANIZATION_IDENTIFIER, STAMPS_CRL_URL, Seal, Sealer, pki};
 
 const LINES: &[&str] = &[
     "Chamber of Commerce",
@@ -112,7 +112,7 @@ fn asks_for_the_crl_a_document_without_one_names() {
 
     assert!(matches!(
         check(&pdf).err(),
-        Some(Refusal::RevocationMissing(urls)) if urls.contains(&CA_CRL_URL.to_owned())
+        Some(Refusal::RevocationMissing(urls)) if urls == [CA_CRL_URL, STAMPS_CRL_URL]
     ));
 }
 
@@ -162,4 +162,19 @@ fn refuses_bytes_that_are_no_pdf() {
 #[test]
 fn refuses_a_trusted_list_that_is_no_xml() {
     assert!(TrustedList::parse("<a></b>").is_err());
+}
+
+#[test]
+fn refuses_a_timestamp_whose_unit_has_no_crl_and_no_address() {
+    let pdf = Seal {
+        dss: false,
+        bare_unit: true,
+        ..Seal::new(LINES)
+    }
+    .pdf();
+
+    assert!(matches!(
+        verify(&pdf, &trusted(), &[pki().seals_crl()], Timestamp::now()).err(),
+        Some(Refusal::RevocationMissing(urls)) if urls.is_empty()
+    ));
 }

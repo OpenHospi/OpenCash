@@ -280,6 +280,9 @@ pub enum AuditAction {
     CongressusKeySaved,
     /// The penningmeester removed the Congressus API key; the subject is the key's row.
     CongressusKeyRemoved,
+    /// A bestuurslid uploaded the KvK extract and OpenCash checked it; the subject is the
+    /// extract's row, which keeps what the check found.
+    KvkExtractChecked,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.
