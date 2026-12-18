@@ -7,18 +7,21 @@
 use std::collections::BTreeSet;
 
 use app::models::{
-    AuditAction, AuditRecord, FailedSecondFactorMail, FailedSecondFactorNotice, Grant, User, VerenigingId,
+    AuditAction, AuditRecord, Boekjaar, FailedSecondFactorMail, FailedSecondFactorNotice, Grant, User, VerenigingId,
 };
 use laravel::mail;
 use laravel::queue;
+use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use serde_json::{Value, json};
 
+use crate::database::check_now;
+use crate::declaraties::{account, last, post, submit};
 use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, sign_in};
 use crate::sign_in::{Authenticator, UP, UV};
-use crate::verenigingen::{give_role, vereniging};
+use crate::verenigingen::{give_role, member, vereniging};
 
 const STEP: &str = "/sign-in/second-factor";
 
@@ -144,10 +147,11 @@ async fn a_role_holder_gives_a_passkey_after_a_one_factor_sign_in(app: Applicati
 
     let session = one_factor(&app, &idp, &holder).await;
     session.assert_redirect_to(STEP);
+    // A role page sends the one-factor session back to the step instead of opening.
     app.get("/boekingen")
         .with_cookies_from(&session)
         .await
-        .assert_forbidden();
+        .assert_redirect_to(STEP);
 
     let passed = second_factor(&app, &session, &mut holder.passkey).await;
     passed.assert_redirect_to("/home");
@@ -191,7 +195,7 @@ async fn a_refused_second_factor_keeps_one_factor_and_tells_the_user(app: Applic
     app.get("/boekingen")
         .with_cookies_from(&refused)
         .await
-        .assert_forbidden();
+        .assert_redirect_to(STEP);
     assert!(audited(a.0, AuditAction::SecondFactorFailed).await?);
     assert!(!audited(a.0, AuditAction::SecondFactorPassed).await?);
     let pushed = queue.pushed::<FailedSecondFactorNotice>();
@@ -329,4 +333,133 @@ async fn no_route_enrols_an_authenticator_app(app: Application) {
     for word in ["totp", "two-factor", "authenticator-app", "otp"] {
         assert!(!output.contains(word), "{word}");
     }
+}
+
+/// Signs member `sub` of vereniging A in through the issuer for the first time and gives the member
+/// the role of `grant`, without a passkey.
+async fn without_passkey(
+    app: &Application,
+    idp: &Idp,
+    (a, pen): &(VerenigingId, User),
+    sub: &str,
+    grant: Option<Grant>,
+) -> laravel::Result<TestResponse> {
+    let email = format!("{sub}@example.test");
+    sign_in(app, idp, sub, &email).await;
+    if let Some(grant) = grant {
+        a.scope(async || {
+            let user = User::query().order_by(User::id.desc()).first_or_fail().await?;
+            give_role(pen, user.id, grant).await.map(drop)
+        })
+        .await?;
+    }
+
+    Ok(sign_in(app, idp, sub, &email).await)
+}
+
+/// Whether the passkeys page tells the session that the role needs a passkey.
+async fn told_to_add(app: &Application, session: &TestResponse) -> bool {
+    let page = app.get("/account/passkeys").with_cookies_from(session).await;
+    page.assert_inertia().prop("roleNeedsPasskey") == Some(&json!(true))
+}
+
+// NOTE: owner, 2026-12-18 (#57): a one-factor role holder keeps the member pages and is sent to add a
+// passkey, or to give the one held, at the first page of the role; a member is refused as before.
+#[laravel::test]
+async fn a_role_page_sends_a_one_factor_role_holder_to_the_passkey(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let _queue = queue::fake();
+    let a = connected(&app).await?;
+
+    let bestuur = without_passkey(&app, &idp, &a, "81", Some(Grant::Bestuur)).await?;
+    app.get("/boekingen")
+        .with_cookies_from(&bestuur)
+        .await
+        .assert_redirect_to("/account/passkeys");
+    assert!(told_to_add(&app, &bestuur).await);
+    app.get("/declaraties").with_cookies_from(&bestuur).await.assert_ok();
+
+    let lid = without_passkey(&app, &idp, &a, "82", None).await?;
+    app.get("/boekingen").with_cookies_from(&lid).await.assert_forbidden();
+    assert!(!told_to_add(&app, &lid).await);
+
+    let holder = holder(&app, &idp, &a, "83", Some(Grant::Bestuur)).await?;
+    let session = one_factor(&app, &idp, &holder).await;
+    app.get("/boekingen")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to(STEP);
+    assert!(!told_to_add(&app, &session).await);
+
+    Ok(())
+}
+
+// NOTE: ARCHITECTURE 4.4 ("Leden met één factor"): the pages that show one entry, document, account,
+// declaratie or boekjaar refuse a one-factor session as the overviews do.
+#[laravel::test]
+async fn a_one_factor_session_reaches_no_page_with_an_id_of_its_role(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let _queue = queue::fake();
+    let (va, pen) = connected(&app).await?;
+    let lid = va.scope(async || member("Ander Lid").await).await?;
+    submit(&app, va, &lid, 1250, 7).await.assert_redirect();
+    let declaratie = last(va).await?;
+    let cost = account(va, "4010").await?;
+    post(
+        &app,
+        va,
+        &pen,
+        &format!("/declaraties/{}/goedkeuring", declaratie.id),
+        json!({ "account": cost, "kind": "aankoop" }),
+    )
+    .await
+    .assert_redirect();
+    check_now().await?;
+    let approved = last(va).await?;
+    let entry = approved.journal_entry_id.expect("an entry");
+    let document = approved.document_id.expect("a receipt");
+    let boekjaar = va.scope(async || Boekjaar::query().first_or_fail().await).await?.id;
+    let pages = [
+        format!("/boekingen/{entry}"),
+        format!("/boekingen/{entry}/correctie"),
+        format!("/documenten/{document}/bestand"),
+        format!("/documenten/{document}/pagina/1"),
+        format!("/declaraties/{}", declaratie.id),
+        format!("/declaraties/{}/bon/1", declaratie.id),
+        format!("/rapporten/grootboek/{cost}"),
+        format!("/exports/{boekjaar}"),
+    ];
+    let a = (va, pen);
+
+    for (sub, grant) in [
+        ("91", Grant::Bestuur),
+        (
+            "92",
+            Grant::Kascommissie {
+                appointed_on: date(2026, 10, 1),
+            },
+        ),
+        ("93", Grant::AspirantPenningmeester),
+    ] {
+        let mut holder = holder(&app, &idp, &a, sub, Some(grant)).await?;
+        let session = one_factor(&app, &idp, &holder).await;
+        for (case, page) in pages.iter().enumerate() {
+            let response = app.get(page).with_cookies_from(&session).await;
+            assert!(
+                !response.status().is_success(),
+                "{grant:?} page {case}: {}",
+                response.status()
+            );
+        }
+
+        // The same pages open once the second factor passed, so the ids above are real.
+        let passed = second_factor(&app, &session, &mut holder.passkey).await;
+        passed.assert_redirect_to("/home");
+        app.get(&pages[0]).with_cookies_from(&passed).await.assert_ok();
+    }
+
+    Ok(())
 }

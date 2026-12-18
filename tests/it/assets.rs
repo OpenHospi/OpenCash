@@ -183,7 +183,7 @@ pub(crate) async fn algemeen() -> laravel::Result<String> {
         .to_string())
 }
 
-fn make(line: i64, kostenplaats: &str) -> Value {
+pub(crate) fn make(line: i64, kostenplaats: &str) -> Value {
     json!({ "line": line, "name": "Geluidsinstallatie", "kind": "roerende_zaak", "kostenplaats": kostenplaats,
             "life": 3, "residual": 0 })
 }
@@ -503,7 +503,7 @@ async fn another_vereniging_reaches_no_asset(app: Application) -> laravel::Resul
     Ok(())
 }
 
-async fn result_account(pen: &User) -> laravel::Result<AccountId> {
+pub(crate) async fn result_account(pen: &User) -> laravel::Result<AccountId> {
     let account = Account::add(
         pen,
         NewAccount {

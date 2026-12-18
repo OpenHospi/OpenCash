@@ -11,6 +11,7 @@ import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
 import { RowActions, type RowDialog } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -47,9 +48,12 @@ interface Archived {
     cents: number | null;
     counterparty: string | null;
     kostenplaats: string | null;
-    entry: { id: number; number: string } | null;
-    /** Until when it is kept; `until` is null while an asset of its entry is on the balance sheet. */
-    kept: { until: string | null } | null;
+    /** Its entry; `id` is null for an entry its deleted boekjaar kept for a current document. */
+    entry: { id: number | null; number: string } | null;
+    /** Until when it is kept and what sets it; `until` is null while an asset or the document runs. */
+    kept: { until: string | null; by: 'boekjaar' | 'activum' | 'actueel' } | null;
+    /** Until when the penningmeester marked it current ("Actueel tot"), or that it still runs. */
+    current: { until: string | null; open: boolean };
 }
 
 interface Filters {
@@ -335,10 +339,14 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                                 {document.kept && (
                                                     <div className="text-xs text-muted-foreground">
                                                         {document.kept.until === null
-                                                            ? d.keptCurrent
-                                                            : d.keptUntil(date(document.kept.until))}
+                                                            ? d.keptRunning[document.kept.by]
+                                                            : d.keptUntil(
+                                                                  date(document.kept.until),
+                                                                  d.keptBy[document.kept.by],
+                                                              )}
                                                     </div>
                                                 )}
+                                                {canBook && <CurrentDialog document={document} />}
                                             </TableCell>
                                             <TableCell className="hidden lg:table-cell">
                                                 {document.kostenplaats ?? ''}
@@ -347,7 +355,9 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                                 {document.cents === null ? '' : money(document.cents)}
                                             </TableCell>
                                             <TableCell>
-                                                {document.entry ? (
+                                                {document.entry?.id === null ? (
+                                                    <span className="tabular-nums">{document.entry.number}</span>
+                                                ) : document.entry ? (
                                                     <Link
                                                         href={`/boekingen/${document.entry.id}`}
                                                         className="underline-offset-4 tabular-nums hover:underline"
@@ -367,6 +377,63 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                 </TabsContent>
             </Tabs>
         </Page>
+    );
+}
+
+/** Sets until when a document is current, or that it still runs, which keeps it past its boekjaar. */
+function CurrentDialog({ document }: { document: Archived }) {
+    const t = useMessages();
+    const d = t.documenten;
+    const [open, setOpen] = useState(false);
+    const form = useForm<{ until: string; open: boolean }>({
+        until: document.current.until ?? '',
+        open: document.current.open,
+    });
+    const id = `current-${document.id}`;
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (!next) form.reset();
+            }}
+            trigger={
+                <Button variant="link" size="sm" className="h-auto p-0 text-xs">
+                    {d.current}
+                </Button>
+            }
+            title={d.currentTitle(document.name)}
+            submit={t.common.save}
+            onSubmit={() => {
+                form.transform((data) => ({ until: data.open ? null : data.until || null, open: data.open }));
+                form.put(`${DOCUMENTEN}/${document.id}/actueel`, {
+                    preserveScroll: true,
+                    onSuccess: () => setOpen(false),
+                });
+            }}
+        >
+            <Field orientation="horizontal">
+                <Checkbox
+                    id={`${id}-open`}
+                    checked={form.data.open}
+                    onCheckedChange={(checked) => form.setData('open', checked === true)}
+                />
+                <FieldLabel htmlFor={`${id}-open`}>{d.currentOpen}</FieldLabel>
+            </Field>
+            <Field data-invalid={form.errors.until ? true : undefined}>
+                <FieldLabel htmlFor={`${id}-until`}>{d.currentUntil}</FieldLabel>
+                <Input
+                    id={`${id}-until`}
+                    type="date"
+                    value={form.data.until}
+                    disabled={form.data.open}
+                    aria-invalid={form.errors.until ? true : undefined}
+                    onChange={(event) => form.setData('until', event.currentTarget.value)}
+                />
+                <FieldError>{form.errors.until && validationMessage(t, form.errors.until)}</FieldError>
+            </Field>
+        </FormDialog>
     );
 }
 

@@ -8,7 +8,7 @@
 
 use app::kvk::KvkCheck;
 use app::models::{
-    BoardRole, Role, RoleKind, Signup, SignupCodeMail, SignupSignIn, User, Vereniging, VerenigingKind,
+    BoardRole, BtwStatus, Role, RoleKind, Signup, SignupCodeMail, SignupSignIn, User, Vereniging, VerenigingKind,
     VerenigingStatus, fast_lane, names_another_legal_form,
 };
 use laravel::http::client;
@@ -260,6 +260,40 @@ async fn a_signup_founds_a_pending_vereniging_with_its_penningmeester(app: Appli
         .await
         .assert_inertia()
         .equals("shell.banner.kind", "pending");
+
+    Ok(())
+}
+
+// NOTE: #573 (owner, 2026-12-18): btw-plichtig at signup sets the default btw status from the first
+// boekjaar on; a no leaves the vereniging without a row, which reads as niet btw-plichtig.
+#[laravel::test]
+async fn a_btw_plichtig_signup_sets_the_btw_status(app: Application) -> laravel::Result<()> {
+    let _kvk = kvk_answers(found());
+    let mut applicant = Applicant::at(&app, [203, 0, 113, 31]);
+    applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
+    applicant
+        .describe(vereniging("Synthetica", json!({ "btw_plichtig": true })))
+        .await;
+    let code = applicant.account("pen@example.test").await;
+    applicant.confirm(&code).await;
+    applicant.enrol().await.assert_redirect_to("/recovery-codes");
+    signed_up_without_kvk(&app, "Dispuut Synthetica", "lid@example.org", [203, 0, 113, 32])
+        .await
+        .assert_redirect_to("/recovery-codes");
+
+    let start = laravel::time::civil::date(2026, 9, 1);
+    for (slug, plichtig) in [("synthetica", true), ("dispuut-synthetica", false)] {
+        let (vereniging, signup) = founded(slug).await?;
+        assert_eq!(signup.btw_plichtig, Some(plichtig));
+        let status = vereniging
+            .id
+            .scope(async || {
+                let before = BtwStatus::plichtig_on(vereniging.id, start.yesterday()?).await?;
+                Ok((before, BtwStatus::plichtig_on(vereniging.id, start).await?))
+            })
+            .await?;
+        assert_eq!(status, (false, plichtig), "{slug}");
+    }
 
     Ok(())
 }
