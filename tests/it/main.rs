@@ -64,6 +64,7 @@ mod overview;
 mod passkey_resets;
 mod passkeys;
 mod payment_files;
+mod pending_vereniging;
 mod recovery;
 mod recurring_bookings;
 mod rekey_user;
