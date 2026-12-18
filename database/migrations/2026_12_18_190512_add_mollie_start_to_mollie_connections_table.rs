@@ -19,6 +19,12 @@ BEGIN
 END $$;
 CREATE TRIGGER ledger BEFORE INSERT OR UPDATE OF account_id ON mollie_connections
     FOR EACH ROW EXECUTE FUNCTION mollie_connection_ledger();
+
+-- The schema builder sets every column of a composite key to NULL; the opening entry alone goes
+-- when the retention erases its boekjaar.
+ALTER TABLE mollie_connections ADD CONSTRAINT mollie_connections_opening_entry_foreign
+    FOREIGN KEY (vereniging_id, opening_entry_id) REFERENCES journal_entries (vereniging_id, id)
+    ON DELETE SET NULL (opening_entry_id);
 ";
 
 // The start the penningmeester chose (#705): the ledger account of the Mollie-saldo, why a start
@@ -41,9 +47,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table
                 .foreign(["vereniging_id", "account_id"])
                 .references("accounts", ["vereniging_id", "id"]);
-            table
-                .foreign(["vereniging_id", "opening_entry_id"])
-                .references("journal_entries", ["vereniging_id", "id"]);
         })
         .await?;
     tx.query(RULES).unprepared().await?;

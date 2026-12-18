@@ -65,6 +65,8 @@ export const screens: Screen[] = [
     { slug: 'rekening', path: '/_fixtures/rekening' },
     { slug: 'rekening-bank', path: '/_fixtures/rekening?nummer=1100' },
     { slug: 'te-verwerken', path: '/_fixtures/te-verwerken' },
+    { slug: 'te-verwerken-mollie', path: '/_fixtures/te-verwerken/mollie' },
+    { slug: 'te-verwerken-mollie-aspirant', path: '/_fixtures/te-verwerken/mollie?role=aspirant' },
     { slug: 'documenten', path: '/_fixtures/documenten' },
     { slug: 'kas', path: '/_fixtures/kas' },
     { slug: 'vaste-activa', path: '/_fixtures/vaste-activa' },
