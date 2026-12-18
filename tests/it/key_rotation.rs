@@ -7,7 +7,9 @@ use app::config::database::REKEY_CONNECTION;
 use app::encryption::rotation::{ENCRYPTED, ReplaceDataKey};
 use app::encryption::{self, KeyError};
 use app::http::handlers::language::Locale;
-use app::models::{AuditAction, AuditRecord, Begroting, Boekjaar, Document, JournalEntry, User, VerenigingId};
+use app::models::{
+    AuditAction, AuditRecord, Begroting, Boekjaar, Declaratie, Document, JournalEntry, User, VerenigingId,
+};
 use laravel::db::{self, col};
 use laravel::http::client::Attachment;
 use laravel::queue;
@@ -396,6 +398,7 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("bank_accounts", "iban_index"),
         ("bank_lines", "counterparty_index"),
         ("bank_lines", "line_key"),
+        ("declaraties", "iban_index"),
         ("known_devices", "hash"),
         ("passkeys", "credential"),
         ("recovery_codes", "hash"),
@@ -637,4 +640,49 @@ async fn a_replacement_fails_closed_on_a_value_no_key_opens(app: Application) ->
     );
 
     Ok(())
+}
+
+// NOTE: a declaratie's IBAN index finds the bank line that repays it, so a new key rebuilds it
+// under the same field as the bank line's counterparty index.
+#[laravel::test]
+async fn replacing_the_data_key_rebuilds_the_declaratie_iban_index(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "replacing_the_data_key_rebuilds_the_decl", 4, &[], async |app| {
+        let _disk = storage::fake("local")?;
+        let (a, pen) = vereniging(app, "A", "pen@example.test").await?;
+        let iban = super::bank_import::iban(7);
+        app.post("/declaraties")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .form([
+                ("date", "2026-10-05"),
+                ("cents", "3495"),
+                ("description", "Boodschappen borrel"),
+                ("iban", iban.as_str()),
+                ("holder", "Pen"),
+            ])
+            .attach("receipt", Attachment::from_data(photo(), "bon.png"))
+            .await
+            .assert_redirect();
+        let before = a.scope(async || Declaratie::query().first_or_fail().await).await?;
+
+        let _queue = queue::fake();
+        replace(app, a, false).await;
+        app.travel(16.minutes());
+        replace(app, a, true).await;
+
+        let after = app
+            .scope(async || a.scope(async || Declaratie::query().first_or_fail().await).await)
+            .await?;
+        assert_ne!(after.iban_index, before.iban_index, "the IBAN index is rebuilt");
+        let expected = app
+            .scope(async || encryption::blind_index(a, "bank_lines.counterparty", iban.as_bytes()).await)
+            .await?;
+        assert_eq!(after.iban_index, Some(expected), "under the bank line's field");
+        assert_ne!(after.iban, before.iban, "the IBAN is re-encrypted");
+        let payee = app.scope(async || after.payee().await).await?.expect("a payee");
+        assert_eq!(payee.iban, iban);
+
+        Ok(())
+    })
+    .await
 }

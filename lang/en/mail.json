@@ -54,6 +54,13 @@
         "ignore": "Did not ask for it? Someone knows your e-mail address and a recovery code. Contact the board right away.",
         "why": "You get this e-mail because someone with your e-mail address and one of your recovery codes wants to recover your account."
     },
+    "declaratie_submitted": {
+        "subject": "Your expense claim was submitted",
+        "title": "Expense claim submitted",
+        "body": "Your expense claim at :vereniging was submitted. The treasurer will review it.",
+        "unexpected": "Not submitted by you? Contact the treasurer straight away.",
+        "why": "You get this e-mail because an expense claim was submitted in your name at :vereniging."
+    },
     "hardware_key_on": {
         "subject": "A hardware security key is now required at :vereniging",
         "title": "Hardware security key required",

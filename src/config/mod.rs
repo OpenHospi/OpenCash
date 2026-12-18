@@ -6,6 +6,7 @@ pub mod admin;
 mod cache;
 mod cors;
 pub mod database;
+pub mod declaraties;
 pub mod invitations;
 mod logging;
 pub mod proxies;

@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
 use crate::models::{
-    BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept, Document,
-    JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy, RoleKind, RolePolicy, User, Vereniging, today,
+    BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
+    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
+    RoleKind, RolePolicy, User, Vereniging, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -27,7 +28,7 @@ pub struct HomeQuery {
 /// Shows the overview of the signed-in user for the chosen boekjaar. Whoever reads the books gets
 /// its figures, the commissies, the last entries and, when they book, their work waiting; the
 /// kascommissie gets the saldibalans beside the boekjaar before and the contributie; a member
-/// without a role gets none of the books.
+/// without a role gets none of the books, only the own open declaraties.
 #[laravel::auth::page(home)]
 pub async fn show(
     Authenticated(user): Authenticated<User>,
@@ -38,7 +39,7 @@ pub async fn show(
         .role()
         .await?
         .is_some_and(|role| role.kind == RoleKind::Kascommissie);
-    let (mut boekjaren, mut ledger, mut kascommissie) = (None, None, None);
+    let (mut boekjaren, mut ledger, mut kascommissie, mut declaraties) = (None, None, None, None);
     if auditor || user.can(LedgerPolicy::view, ()).await? {
         let years = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
         if auditor {
@@ -47,11 +48,24 @@ pub async fn show(
             ledger = Some(self::ledger(&user, years.shown()).await?);
         }
         boekjaren = Some(years.props());
+    } else {
+        // A member without a role sees the own declaraties that are not paid or rejected yet.
+        let open = Declaratie::own(&user)
+            .await?
+            .iter()
+            .filter(|declaratie| {
+                matches!(
+                    declaratie.status,
+                    DeclaratieStatus::Ingediend | DeclaratieStatus::Goedgekeurd
+                )
+            })
+            .count();
+        declaraties = Some(json!({ "open": open, "href": "/declaraties" }));
     }
 
     Ok(inertia::render(
         "Home",
-        props! { shell => shell(&user).await?, boekjaren, ledger, kascommissie },
+        props! { shell => shell(&user).await?, boekjaren, ledger, kascommissie, declaraties },
     ))
 }
 
@@ -119,6 +133,12 @@ async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
             let lines = BankLine::count_waiting(vereniging).await?;
             if lines > 0 {
                 todo.push(json!({ "href": "/te-verwerken", "kind": "bankLines", "count": lines }));
+            }
+        }
+        if user.can(LedgerPolicy::configure, ()).await? {
+            let declaraties = Declaratie::count_waiting(vereniging).await?;
+            if declaraties > 0 {
+                todo.push(json!({ "href": "/declaraties/beoordelen", "kind": "declaraties", "count": declaraties }));
             }
         }
         let documenten = Document::unlinked(vereniging).await?;
@@ -268,6 +288,15 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             documenten["count"] = json!(Document::unlinked(user.vereniging_id).await?);
         }
         items.push(documenten);
+    }
+    // Every member hands in declaraties; whoever reads them all sees the queue as well.
+    let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });
+    if user.can(DeclaratiePolicy::view_any, ()).await? {
+        let count = Declaratie::count_waiting(user.vereniging_id).await?;
+        declaraties["children"] = json!([{ "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count }]);
+    }
+    items.push(declaraties);
+    if user.can(LedgerPolicy::view, ()).await? {
         let mut rapporten = vec![
             json!({ "href": "/rapporten/grootboek", "page": "grootboek" }),
             json!({ "href": "/rapporten/saldibalans", "page": "saldibalans" }),

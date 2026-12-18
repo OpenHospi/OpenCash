@@ -164,6 +164,26 @@ impl Booking {
     /// does not balance, amounts too large to add up, a typed btw amount not below its line's
     /// amount, or one that differs from its tariff by more than a cent without a reason.
     pub async fn entry(self, vereniging: VerenigingId, categories: Categories) -> laravel::Result<NewEntry> {
+        self.build(vereniging, categories, None).await
+    }
+
+    /// Turns a Geld uit form into a balanced entry of `vereniging` whose total goes to `counter`, an
+    /// account of the ledger, in place of a kas or bank account.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Booking::entry`], and a validation error on `account` when
+    /// `counter` is no enabled account.
+    pub async fn entry_against(self, vereniging: VerenigingId, counter: AccountId) -> laravel::Result<NewEntry> {
+        self.build(vereniging, Categories::OfKind, Some(counter)).await
+    }
+
+    async fn build(
+        self,
+        vereniging: VerenigingId,
+        categories: Categories,
+        counter: Option<AccountId>,
+    ) -> laravel::Result<NewEntry> {
         let open = Boekjaar::query()
             .filter(
                 Boekjaar::vereniging_id.eq(vereniging)
@@ -178,7 +198,14 @@ impl Booking {
         }
         let choices = Choices::of(vereniging, self.date).await?;
         let (lines, differs) = match self.kind {
-            BookingKind::Uit | BookingKind::In => self.money_lines(&choices, categories)?,
+            BookingKind::Uit | BookingKind::In => {
+                let total = match counter {
+                    Some(account) if choices.accounts.contains_key(&account) => account,
+                    Some(_) => invalid!(account => "account"),
+                    None => choices.money(self.from, "from")?,
+                };
+                self.money_lines(&choices, categories, total)?
+            }
             BookingKind::Overboeking => (self.transfer_lines(&choices)?, false),
             BookingKind::Memoriaal => (self.memoriaal_lines(&choices)?, false),
         };
@@ -200,15 +227,19 @@ impl Booking {
         })
     }
 
-    /// Books each category on its side and the total against the kas or bank account. Also says
-    /// whether a typed btw amount differs from its tariff by more than a cent.
-    fn money_lines(&self, choices: &Choices, categories: Categories) -> laravel::Result<(Vec<NewLine>, bool)> {
+    /// Books each category on its side and the total against `money`, the kas or bank account. Also
+    /// says whether a typed btw amount differs from its tariff by more than a cent.
+    fn money_lines(
+        &self,
+        choices: &Choices,
+        categories: Categories,
+        money: AccountId,
+    ) -> laravel::Result<(Vec<NewLine>, bool)> {
         let (side, own) = if self.kind == BookingKind::Uit {
             (Side::Debit, AccountKind::Lasten)
         } else {
             (Side::Credit, AccountKind::Baten)
         };
-        let money = choices.money(self.from, "from")?;
         if self.lines.is_empty() {
             invalid!(lines => "required");
         }

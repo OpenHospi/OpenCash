@@ -14,8 +14,9 @@ use serde::{Deserialize, Serialize};
 use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, Document, DocumentId,
-    JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId, User, VerenigingId,
+    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, Declaratie, DeclaratieId,
+    Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId,
+    User, VerenigingId,
 };
 use crate::rules::BtwTariefKind;
 
@@ -84,6 +85,8 @@ pub struct Processing {
     pub reason: Option<String>,
     /// A document still to link, which the entry gets.
     pub document: Option<DocumentId>,
+    /// The approved declaratie the line repays, which it closes.
+    pub declaratie: Option<DeclaratieId>,
 }
 
 /// The booking OpenCash proposes for a bank line: the way the last line from the same
@@ -235,15 +238,17 @@ impl BankLine {
     }
 
     /// Books a waiting line of `actor`'s vereniging as one entry on its date: the bank's ledger
-    /// account against `form.account`, and links the line and `form.document` to it. With a btw
-    /// tariff the line books as Geld uit or Geld in, which splits off the btw; money in on a cost
-    /// (a credit note) or out on an income (a refund) lowers that btw.
+    /// account against `form.account`, links the line and `form.document` to it, and closes the
+    /// declaratie `form.declaratie` it repays. With a btw tariff the line books as Geld uit or Geld
+    /// in, which splits off the btw; money in on a cost (a credit note) or out on an income (a
+    /// refund) lowers that btw.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` for a line of another
     /// vereniging, [`BankError::Processed`] for a line that has its entry, the validation errors of
-    /// the booking form on `lines.0.*`, `reason` and `date`, and the errors of [`Document::link`].
+    /// the booking form on `lines.0.*`, `reason` and `date`, and the errors of [`Document::link`]
+    /// and of closing the declaratie.
     // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): an imported line is booked only when the
     // penningmeester processes it, through the checks of the booking forms.
     pub async fn process(
@@ -267,6 +272,7 @@ impl BankLine {
             .first_or_fail()
             .await?;
         let amount = Cents::new(line.cents).map_err(PostingError::from)?.magnitude().get();
+        let account = form.account;
         let booking = if form.btw.is_some() || form.btw_cents.is_some() {
             // NOTE: Wet OB 1968 art. 15 (voorbelasting) and art. 9 (the tariffs): Geld uit and Geld
             // in split the amount incl. btw by tariff, so a bank line takes the same split. Art. 34f
@@ -352,6 +358,9 @@ impl BankLine {
         .await?;
         if let Some(document) = form.document {
             Document::link(actor, document, posted.id).await?;
+        }
+        if let Some(declaratie) = form.declaratie {
+            Declaratie::pay(actor, declaratie, line.cents, account, posted.id).await?;
         }
         AuditRecord::write(Some(actor.id), AuditAction::BankLineProcessed, id.into(), Some(source)).await?;
 
