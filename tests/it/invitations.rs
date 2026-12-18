@@ -467,7 +467,7 @@ async fn the_page_offers_the_roles_each_user_may_invite_into(app: Application) -
 
 #[laravel::test]
 async fn the_first_penningmeester_becomes_one_with_the_first_passkey(app: Application) -> laravel::Result<()> {
-    let (id, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (id, link) = invited(&app, "Synthetica").await?;
     let pen = id.scope(async || User::query().first_or_fail().await).await?;
     assert!(id.scope(async || pen.role().await).await?.is_none());
 

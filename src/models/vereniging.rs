@@ -91,8 +91,6 @@ impl MailKind {
 pub struct Vereniging {
     pub id: VerenigingId,
     pub name: String,
-    /// The name in the vereniging's links, `/v/<slug>/…`.
-    pub slug: String,
     #[default]
     pub status: VerenigingStatus,
     /// Whether it owes vpb for an onderneming it runs.
@@ -160,7 +158,6 @@ impl Vereniging {
     pub async fn found(
         id: VerenigingId,
         name: String,
-        slug: String,
         penningmeester: &Person,
         boekjaar_start: Date,
         length: Length,
@@ -171,7 +168,6 @@ impl Vereniging {
         create!(Self {
             id,
             name,
-            slug,
             status: VerenigingStatus::Active
         })
         .await?;
@@ -201,43 +197,6 @@ impl Vereniging {
         Invitation::from_console(penningmeester, Offer::Penningmeester, source).await?;
 
         Ok(())
-    }
-
-    /// Tells whether a vereniging has the sign-in link `slug`, whichever vereniging is current.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error.
-    pub async fn slug_taken(slug: &str) -> laravel::Result<bool> {
-        // The policy `sign_in` shows the row whose slug the transaction names, and no other.
-        db::transaction(async |_| {
-            db::query!("SELECT set_config('opencash.slug', {slug}, true)")
-                .statement()
-                .await?;
-            let taken = Self::query().filter(Self::slug.eq(slug)).exists().await?;
-            db::query!("SELECT set_config('opencash.slug', '', true)")
-                .statement()
-                .await?;
-
-            Ok(taken)
-        })
-        .await
-    }
-
-    /// Finds the vereniging of a sign-in link, before anyone is signed in.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `404` when no vereniging has the slug, and the database's error.
-    pub async fn by_slug(slug: &str) -> laravel::Result<Self> {
-        // The policy `sign_in` shows the row whose slug the transaction names, and no other.
-        db::transaction(async |_| {
-            db::query!("SELECT set_config('opencash.slug', {slug}, true)")
-                .statement()
-                .await?;
-            Self::query().filter(Self::slug.eq(slug)).first_or_fail().await
-        })
-        .await
     }
 }
 

@@ -222,7 +222,7 @@ fn without_openbao() -> Application {
 async fn an_unreachable_key_service_fails_loud(_app: Application) -> laravel::Result<()> {
     let id: VerenigingId = serde_json::from_str("1").expect("an id");
     id.scope(async || {
-        db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'A', 'a')")
+        db::query!("INSERT INTO verenigingen (id, name) VALUES (current_vereniging(), 'A')")
             .insert()
             .await?;
         db::query!("INSERT INTO data_keys (wrapped) VALUES ('vault:v1:synthetic')")

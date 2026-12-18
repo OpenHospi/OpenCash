@@ -423,8 +423,8 @@ impl SendInvitation {
                     invitations::show,
                     INVITATION_LIFETIME.hours(),
                     [
-                        ("slug", vereniging.slug.clone()),
                         ("user", user.id.to_string()),
+                        ("vereniging", vereniging.id.to_string()),
                         ("invitation", invitation.id.to_string()),
                     ],
                 )?;
