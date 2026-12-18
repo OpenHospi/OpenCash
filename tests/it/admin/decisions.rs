@@ -1,0 +1,268 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! What support reads and what only the bestuur decides: suspending, lifting, rejecting.
+
+use super::*;
+
+#[laravel::test]
+async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_roles", 4, &SIGN_IN, async |app| {
+        let google = Google::new();
+        let support = signed_in(app, &google, &SUPPORTER).await;
+        app.get("/admin")
+            .with_cookies_from(&support)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("pending.0.name", "V");
+        let show = app.get("/admin/verenigingen/1").with_cookies_from(&support).await;
+        let page = show.assert_ok().assert_inertia();
+        // Metadata only: name, link, status and counters; no ledger figure, document or key.
+        let vereniging = page.prop("vereniging").cloned().expect("a vereniging");
+        let mut keys: Vec<&str> = vereniging
+            .as_object()
+            .expect("an object")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            ["documents", "id", "journal_entries", "name", "slug", "status", "users"]
+        );
+        assert_eq!(audited(AdminAction::VerenigingViewed).await?.len(), 1);
+
+        app.post("/admin/verenigingen/1/suspension")
+            .with_cookies_from(&support)
+            .await
+            .assert_forbidden();
+        app.post("/admin/verenigingen/1/deletion")
+            .with_cookies_from(&support)
+            .json(json!({ "no_preservation_order": true }))
+            .await
+            .assert_forbidden();
+        // The role is checked before the input, so support learns nothing from a validation error.
+        app.post("/admin/verenigingen/1/deletion")
+            .with_cookies_from(&support)
+            .await
+            .assert_forbidden();
+        assert!(audited(AdminAction::VerenigingSuspended).await?.is_empty());
+        assert!(audited(AdminAction::DeletionStarted).await?.is_empty());
+
+        let bestuur = signed_in(app, &google, &BOARD_MEMBER).await;
+        // A suspension needs a reason, as a lift does.
+        for reason in [json!({}), json!({ "reason": "" }), json!({ "reason": "x".repeat(501) })] {
+            app.post("/admin/verenigingen/1/suspension")
+                .with_cookies_from(&bestuur)
+                .json(reason)
+                .await
+                .assert_invalid(&["reason"]);
+        }
+        assert!(audited(AdminAction::VerenigingSuspended).await?.is_empty());
+        app.post("/admin/verenigingen/1/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "Onbetaalde rekening" }))
+            .await
+            .assert_redirect_to("/admin/verenigingen/1");
+        let status = one()
+            .scope(async || Vereniging::query().first_or_fail().await)
+            .await?
+            .status;
+        assert_eq!(status, VerenigingStatus::Suspended);
+        let other = VerenigingId::from(2)
+            .scope(async || Vereniging::query().first_or_fail().await)
+            .await?
+            .status;
+        assert_eq!(other, VerenigingStatus::Pending, "another vereniging is untouched");
+        // Suspending again records nothing new.
+        app.post("/admin/verenigingen/1/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "Nogmaals" }))
+            .await
+            .assert_redirect_to("/admin/verenigingen/1");
+        assert_eq!(audited(AdminAction::VerenigingSuspended).await?.len(), 1);
+
+        // NOTE: docs/ARCHITECTURE.md 4.14: no deletion without the check for a preservation order.
+        app.post("/admin/verenigingen/2/deletion")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "no_preservation_order": false }))
+            .await
+            .assert_invalid(&["no_preservation_order"]);
+        assert!(audited(AdminAction::DeletionStarted).await?.is_empty());
+        app.post("/admin/verenigingen/2/deletion")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "no_preservation_order": true }))
+            .await
+            .assert_redirect_to("/admin/verenigingen/2");
+        let started = audited(AdminAction::DeletionStarted).await?;
+        assert_eq!(started.len(), 1);
+        assert_eq!(started[0].vereniging_id, Some(VerenigingId::from(2)));
+        app.get("/admin/verenigingen/2")
+            .with_cookies_from(&bestuur)
+            .await
+            .assert_inertia()
+            .satisfies("deletionStartedAt", |at: String| !at.is_empty());
+
+        app.post("/admin/verenigingen/999/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "Onbekend" }))
+            .await
+            .assert_not_found();
+
+        Ok(())
+    })
+    .await
+}
+
+async fn status_of(vereniging: VerenigingId) -> laravel::Result<VerenigingStatus> {
+    Ok(vereniging
+        .scope(async || Vereniging::query().first_or_fail().await)
+        .await?
+        .status)
+}
+
+#[laravel::test]
+async fn the_bestuur_lifts_a_suspension_to_the_status_before_it(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_lift", 4, &SIGN_IN, async |app| {
+        let active = one();
+        active
+            .scope(async || {
+                let mut row = Vereniging::find_or_fail(active).await?;
+                update!(row {
+                    status: VerenigingStatus::Active
+                })
+                .await
+                .map(drop)
+            })
+            .await?;
+        let pending = VerenigingId::from(2);
+        let google = Google::new();
+        let bestuur = signed_in(app, &google, &BOARD_MEMBER).await;
+        for id in [1, 2] {
+            app.post(format!("/admin/verenigingen/{id}/suspension"))
+                .with_cookies_from(&bestuur)
+                .json(json!({ "reason": "Onbetaalde rekening" }))
+                .await
+                .assert_redirect_to(format!("/admin/verenigingen/{id}"));
+        }
+        assert_eq!(status_of(active).await?, VerenigingStatus::Suspended);
+        assert_eq!(status_of(pending).await?, VerenigingStatus::Suspended);
+
+        // NOTE: docs/ARCHITECTURE.md 4.1 and 4.4: only the bestuur lifts a suspension.
+        let support = signed_in(app, &google, &SUPPORTER).await;
+        app.delete("/admin/verenigingen/1/suspension")
+            .with_cookies_from(&support)
+            .json(json!({ "reason": "Betaald" }))
+            .await
+            .assert_forbidden();
+        assert_eq!(status_of(active).await?, VerenigingStatus::Suspended);
+
+        app.delete("/admin/verenigingen/1/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "" }))
+            .await
+            .assert_invalid(&["reason"]);
+        app.delete("/admin/verenigingen/1/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "x".repeat(501) }))
+            .await
+            .assert_invalid(&["reason"]);
+        assert!(audited(AdminAction::SuspensionLifted).await?.is_empty());
+        assert_eq!(status_of(active).await?, VerenigingStatus::Suspended);
+
+        for id in [1, 2] {
+            app.delete(format!("/admin/verenigingen/{id}/suspension"))
+                .with_cookies_from(&bestuur)
+                .json(json!({ "reason": "Het bestuur heeft de zaak opgehelderd." }))
+                .await
+                .assert_redirect_to(format!("/admin/verenigingen/{id}"));
+        }
+        assert_eq!(status_of(active).await?, VerenigingStatus::Active);
+        assert_eq!(status_of(pending).await?, VerenigingStatus::Pending);
+        let lifted = audited(AdminAction::SuspensionLifted).await?;
+        assert_eq!(lifted.len(), 2);
+        assert_eq!(lifted[0].actor, BOARD_MEMBER.sub);
+        assert_eq!(lifted[0].role, AdminRole::Bestuur);
+        assert_eq!(lifted[0].vereniging_id, Some(active));
+        assert_eq!(
+            reason_of(lifted[0].id).await?.as_deref(),
+            Some("Het bestuur heeft de zaak opgehelderd.")
+        );
+
+        // Lifting what is not suspended records nothing; an unknown vereniging is not found.
+        app.delete("/admin/verenigingen/1/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "Nogmaals" }))
+            .await
+            .assert_redirect_to("/admin/verenigingen/1");
+        assert_eq!(audited(AdminAction::SuspensionLifted).await?.len(), 2);
+        app.delete("/admin/verenigingen/999/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "Onbekend" }))
+            .await
+            .assert_not_found();
+
+        // A second suspension and lift start from the status the first lift restored.
+        app.post("/admin/verenigingen/1/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "Opnieuw onbetaald" }))
+            .await
+            .assert_redirect_to("/admin/verenigingen/1");
+        app.delete("/admin/verenigingen/1/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "Opnieuw opgehelderd" }))
+            .await
+            .assert_redirect_to("/admin/verenigingen/1");
+        assert_eq!(status_of(active).await?, VerenigingStatus::Active);
+
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_rejected_vereniging_is_not_suspended(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "admin_rejected", 2, &SIGN_IN, async |app| {
+        let rejected = VerenigingId::from(2);
+        rejected
+            .scope(async || {
+                let mut row = Vereniging::find_or_fail(rejected).await?;
+                update!(row {
+                    status: VerenigingStatus::Rejected
+                })
+                .await
+                .map(drop)
+            })
+            .await?;
+        let google = Google::new();
+        let bestuur = signed_in(app, &google, &BOARD_MEMBER).await;
+        app.post("/admin/verenigingen/2/suspension")
+            .with_cookies_from(&bestuur)
+            .json(json!({ "reason": "Onbetaalde rekening" }))
+            .await
+            .assert_status(409);
+        assert!(audited(AdminAction::VerenigingSuspended).await?.is_empty());
+
+        // The database refuses it too, whoever writes the record.
+        let refused = db::using_connection(ADMIN_CONNECTION, async {
+            db::transaction(async |tx| {
+                tx.query(
+                    "INSERT INTO admin_audit_records (actor, role, action, vereniging_id) VALUES ('x', 'bestuur', 'vereniging_suspended', 2);
+                     INSERT INTO admin_audit_reasons (record_id, reason) VALUES (currval('admin_audit_records_id_seq'), 'r')",
+                )
+                .unprepared()
+                .await
+                .map(drop)
+            })
+            .await
+        })
+        .await
+        .expect_err("refused");
+        assert!(refused.to_string().contains("rejected"), "{refused}");
+        assert_eq!(status_of(rejected).await?, VerenigingStatus::Rejected);
+
+        Ok(())
+    })
+    .await
+}

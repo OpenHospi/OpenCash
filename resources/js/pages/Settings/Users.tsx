@@ -4,6 +4,7 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 import {
     CircleAlertIcon,
+    InfoIcon,
     KeyRoundIcon,
     MailIcon,
     UserCheckIcon,
@@ -37,6 +38,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
@@ -66,7 +68,9 @@ type Props = {
     /** The roles the signed-in user may invite into; `declaratieIndiener` is no role. */
     invites: Role[];
     me: number;
-    can: { change: boolean; propose: boolean; book: boolean };
+    can: { change: boolean; propose: boolean; book: boolean; configure: boolean };
+    /** Every role needs a passkey that cannot be backed up. */
+    hardwareKey: boolean;
     errors: Partial<Record<'role' | 'kind' | 'appointed_on', string>>;
 };
 
@@ -86,7 +90,7 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users({ people, invites, me, can, errors }: Props) {
+export default function Users({ people, invites, me, can, hardwareKey, errors }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
     const format = useFormat();
@@ -173,6 +177,25 @@ export default function Users({ people, invites, me, can, errors }: Props) {
                     <AlertDescription>{validationMessage(t, errors.role)}</AlertDescription>
                 </Alert>
             )}
+            <div className="flex items-center gap-3">
+                <Switch
+                    checked={hardwareKey}
+                    onCheckedChange={(on) => router.put(`${users}/hardware-key`, { on }, options)}
+                    disabled={!can.configure}
+                    aria-labelledby="hardware-key"
+                />
+                <h3 id="hardware-key" className="font-medium">
+                    {t.leden.hardwareKey}
+                </h3>
+                <Tooltip>
+                    <TooltipTrigger
+                        render={<Button variant="ghost" size="icon-sm" aria-label={t.leden.hardwareKeyWhy} />}
+                    >
+                        <InfoIcon />
+                    </TooltipTrigger>
+                    <TooltipContent>{t.leden.hardwareKeyWhy}</TooltipContent>
+                </Tooltip>
+            </div>
             <div className="overflow-hidden rounded-lg border">
                 <Table>
                     <TableCaption className="sr-only">{t.leden.caption}</TableCaption>

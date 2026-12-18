@@ -5,11 +5,13 @@
 //! <https://www.w3.org/TR/webauthn-3/>), and the recovery codes issued with the first one.
 
 mod ceremonies;
+mod hardware_key;
 mod management;
 pub mod notice;
 mod recovery;
 mod reset;
 
+pub use hardware_key::{HardwareKeyMail, HardwareKeyNotice, device_bound};
 pub use recovery::{Check, Recovered, Recovery, RecoveryCodeMail};
 pub use reset::{PasskeyReset, ResetError};
 
@@ -47,6 +49,10 @@ pub enum PasskeyError {
     #[error("the last passkey stays")]
     #[status(422)]
     Last,
+    /// A role that reads the whole ledger needs a passkey that cannot be backed up, and this one can.
+    #[error("the passkey can be backed up")]
+    #[status(422)]
+    NotDeviceBound,
     /// The session guard asked for a password, which no OpenCash user has.
     #[error("OpenCash users have no password")]
     NoPassword,
@@ -117,8 +123,11 @@ impl Passkey {
     }
 
     /// Stores a verified credential of a user with its name, both encrypted, and records it in the
-    /// audit log.
+    /// audit log; refuses one that can be backed up while the user needs one that cannot.
     async fn store(user: &User, credential: &Credential, name: &str) -> laravel::Result<i64> {
+        if !device_bound(credential) && Self::needs_hardware_key(user).await? {
+            return Err(PasskeyError::NotDeviceBound.into());
+        }
         let id = db::query!("SELECT nextval('passkeys_id_seq')")
             .scalar::<i64>()
             .await?

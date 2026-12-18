@@ -28,6 +28,7 @@ pub mod entry_documents;
 pub mod exports;
 pub mod fiscal_status;
 pub mod fixtures;
+pub mod hardware_key;
 pub mod home;
 pub mod invitations;
 pub mod issuer_sign_in;

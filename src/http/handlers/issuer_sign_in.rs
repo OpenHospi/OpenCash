@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::http::handlers::{home, sign_in};
 use crate::http::middleware::SignedIn;
 use crate::models::{
-    AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, KnownDevice, Notice, User, VerenigingId,
+    AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, KnownDevice, Notice, Passkey, User, VerenigingId,
 };
 use crate::oidc::{self, Binding, Client, Expected, OidcError};
 
@@ -84,9 +84,9 @@ pub async fn show(
     };
 
     match result {
-        Ok((user, one_factor, notice)) => {
+        Ok((user, without_role, notice)) => {
             auth.login(&user).await?;
-            if one_factor {
+            if without_role {
                 SignedIn::start_one_factor(&session, user.vereniging_id, user.id);
             } else {
                 SignedIn::start(&session, user.vereniging_id);
@@ -118,7 +118,7 @@ pub async fn show(
 }
 
 /// Checks the answer, exchanges the code, verifies the ID token, reads the userinfo and finds or
-/// makes the account; returns the user, whether the sign-in proved one factor only, and whether an
+/// makes the account; returns the user, whether the sign-in reaches no role, and whether an
 /// unknown browser is told of (not for the sign-in that made the account).
 async fn complete(callback: &Callback, pending: &Pending, source: &str) -> laravel::Result<(User, bool, Notice)> {
     let binding = &pending.binding;
@@ -170,6 +170,9 @@ async fn complete(callback: &Callback, pending: &Pending, source: &str) -> larav
         AuditAction::SignedInWithMoreFactors
     };
     AuditRecord::write(Some(user.id), action, user.id.into(), Some(source)).await?;
+    // NOTE: decision on #444 (2026-12-17): where the vereniging requires a passkey that cannot be
+    // backed up for every role, an issuer sign-in proves none, so it reaches no role.
+    let without_role = one_factor || Passkey::needs_hardware_key(&user).await?;
 
-    Ok((user, one_factor, notice))
+    Ok((user, without_role, notice))
 }

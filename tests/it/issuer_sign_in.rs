@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use app::config::services::OpenBao;
 use app::models::{
     AuditAction, AuditRecord, DEVICE_COOKIE, Dns, Grant, Issuer, IssuerKind, Role, SignInDomain, UnknownDeviceNotice,
-    User, VerenigingId,
+    User, Vereniging, VerenigingId,
 };
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test issuer signs with RS256, the algorithm OIDC Core 1.0 section 15.1 requires and Congressus offers (ARCHITECTURE 4.4, #80).
@@ -661,6 +661,38 @@ async fn a_one_factor_sign_in_reaches_no_role_until_the_amr_proves_more(app: App
         })
         .await?;
     assert!(audited);
+
+    Ok(())
+}
+
+// NOTE: decision on #444 (2026-12-17): where every role needs a passkey that cannot be backed up, an
+// issuer sign-in proves none, so even one of more factors reaches no role.
+#[laravel::test]
+async fn an_issuer_sign_in_reaches_no_role_where_a_hardware_key_is_required(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let _queue = queue::fake();
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    sign_in(&app, &idp, "88", "kas@example.test")
+        .await
+        .assert_redirect_to("/home");
+    a.scope(async || {
+        let user = User::query().order_by(User::id.desc()).first_or_fail().await?;
+        give_role(&pen, user.id, Grant::Bestuur).await?;
+        Vereniging::require_hardware_key(&pen, true).await
+    })
+    .await?;
+
+    let start = app.get("/v/a").await;
+    let request = authorization(&start);
+    let mut strong = claims("88", &request["nonce"]);
+    strong["amr"] = json!(["pwd", "mfa"]);
+    idp.answer(idp.sign(&strong), info("88", "kas@example.test"));
+    let more = callback(&app, &start, &format!("code=c2&state={}", request["state"])).await;
+    more.assert_redirect_to("/home");
+    app.get("/boekingen").with_cookies_from(&more).await.assert_forbidden();
+    app.get("/home").with_cookies_from(&more).await.assert_ok();
 
     Ok(())
 }
