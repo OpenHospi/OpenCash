@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The admin dashboard's sign-in through OpenHospi's own Google Workspace: OpenID Connect with the
-//! authorization code flow, and the person's Workspace groups read once with their own token.
+//! authorization code flow, and the person's membership of the two admin groups asked with their
+//! own token.
 //!
 //! The framework's social login checks `state`, PKCE and the ID token's `aud`, and waives the
 //! signature (laravel-rust 0.4 `social-login.md`, "Reading profiles from the provider's API"); it
@@ -31,15 +32,13 @@ const JWKS: &str = "https://www.googleapis.com/oauth2/v3/certs";
 const ISSUER: &str = "https://accounts.google.com";
 const SCOPES: &str = "openid email profile https://www.googleapis.com/auth/cloud-identity.groups.readonly";
 
-// NOTE: Cloud Identity API v1, groups.memberships.searchDirectGroups: works on every Workspace
-// edition, where searchTransitiveGroups needs Enterprise or Cloud Identity Premium.
-const GROUPS: &str = "https://cloudidentity.googleapis.com/v1/groups/-/memberships:searchDirectGroups";
+// NOTE: Cloud Identity API v1, groups.lookup and groups.memberships.lookup: both work on every
+// Workspace edition, where checkTransitiveMembership needs Enterprise or Cloud Identity Premium.
+const GROUP_LOOKUP: &str = "https://cloudidentity.googleapis.com/v1/groups:lookup";
+const MEMBERSHIP_LOOKUP: &str = "https://cloudidentity.googleapis.com/v1/groups/{group}/memberships:lookup";
 
 /// How far the ID token's `iat` may lie ahead of this server's clock.
 const CLOCK_SKEW: i64 = 60;
-
-/// The most pages of groups read; an admin account is in a handful.
-const MAX_PAGES: usize = 5;
 
 const PENDING: &str = "admin.sign_in";
 
@@ -410,63 +409,60 @@ fn masked(message: &str) -> String {
     line
 }
 
+/// The answer to `groups:lookup`: the group's resource name, `groups/{id}`.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Groups {
-    #[serde(default)]
-    memberships: Vec<Membership>,
-    next_page_token: Option<String>,
+struct Group {
+    name: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Membership {
-    group_key: GroupKey,
-}
-
-#[derive(Deserialize)]
-struct GroupKey {
-    id: String,
-}
-
-/// Reads the security groups the person is a direct member of, with their own access token, and
-/// returns the role they give: bestuur before support.
+/// Asks Google, with the person's own token, whether they are a direct member of the bestuur
+/// group and then of the support group, and returns the role of the first group that has them.
+// NOTE: searchDirectGroups answers 400 INVALID_ARGUMENT to a non-admin caller in OpenHospi's
+// Workspace with every label; groups.lookup and memberships.lookup answer it. A group hides its
+// members from a non-admin unless its "Who can view members" includes Group Members.
 async fn role(access_token: &str, email: &str, workspace: &Workspace<'_>) -> Result<AdminRole, SignInError> {
-    // The address goes into a CEL string literal, so one that could end it is refused.
-    if email.contains(['\'', '\\']) {
-        return Err(SignInError::NotAdmin);
-    }
-    let query = format!("member_key_id == '{email}' && 'cloudidentity.googleapis.com/groups.security' in labels");
-    let (mut support, mut bestuur) = (false, false);
-    let mut page_token: Option<String> = None;
-    for _ in 0..MAX_PAGES {
-        let mut request = client::get(GROUPS)
-            .token(access_token)
-            .query([("query", query.as_str())])
-            .timeout(10.seconds());
-        if let Some(token) = &page_token {
-            request = request.query([("pageToken", token.as_str())]);
-        }
-        let groups: Groups = json(&request.await?).map_err(|failure| {
-            SignInError::GroupsUnread(match failure {
-                Failure::Refused(refusal) => Some(refusal),
-                Failure::Unreadable => None,
-            })
-        })?;
-        for membership in &groups.memberships {
-            let group = &membership.group_key.id;
-            support |= group.eq_ignore_ascii_case(workspace.support_group);
-            bestuur |= group.eq_ignore_ascii_case(workspace.bestuur_group);
-        }
-        page_token = groups.next_page_token.filter(|token| !token.is_empty());
-        if page_token.is_none() {
-            break;
+    for (group, role) in [
+        (workspace.bestuur_group, AdminRole::Bestuur),
+        (workspace.support_group, AdminRole::Support),
+    ] {
+        if is_member(access_token, email, group).await? {
+            return Ok(role);
         }
     }
 
-    match (bestuur, support) {
-        (true, _) => Ok(AdminRole::Bestuur),
-        (false, true) => Ok(AdminRole::Support),
-        (false, false) => Err(SignInError::NotAdmin),
+    Err(SignInError::NotAdmin)
+}
+
+/// Whether the person is a direct member of the group with this address: the membership lookup
+/// answers 200 for a member and 404 for anyone else; every other answer is an error.
+async fn is_member(access_token: &str, email: &str, group: &str) -> Result<bool, SignInError> {
+    let found = client::get(GROUP_LOOKUP)
+        .token(access_token)
+        .query([("groupKey.id", group)])
+        .timeout(10.seconds())
+        .await?;
+    let Group { name } = json(&found).map_err(groups_unread)?;
+    let id = name
+        .strip_prefix("groups/")
+        .filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+        .ok_or(SignInError::GroupsUnread(None))?;
+    let membership = client::get(MEMBERSHIP_LOOKUP)
+        .url_parameters([("group", id)])
+        .token(access_token)
+        .query([("memberKey.id", email)])
+        .timeout(10.seconds())
+        .await?;
+    if membership.status().as_u16() == 404 {
+        return Ok(false);
     }
+    json::<Value>(&membership).map_err(groups_unread)?;
+
+    Ok(true)
+}
+
+fn groups_unread(failure: Failure) -> SignInError {
+    SignInError::GroupsUnread(match failure {
+        Failure::Refused(refusal) => Some(refusal),
+        Failure::Unreadable => None,
+    })
 }

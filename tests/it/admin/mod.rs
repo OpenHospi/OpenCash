@@ -133,13 +133,28 @@ impl Google {
         claims
     }
 
-    /// Fakes Google's token endpoint, JWKS and Cloud Identity for one sign-in with `id_token`.
+    /// Fakes Google's token endpoint, JWKS and Cloud Identity for one sign-in with `id_token`, by a
+    /// person who is a direct member of `groups`: a group's id is the part of its address before
+    /// the `@`, and its membership lookup answers 200 for a member and 404 for anyone else.
     fn answer(&self, id_token: String, groups: &[&str]) -> client::HttpFake {
-        let memberships: Vec<Value> = groups
-            .iter()
-            .map(|group| json!({ "groupKey": { "id": group }, "group": "groups/x", "labels": {} }))
-            .collect();
-        self.answer_groups(id_token, json!({ "memberships": memberships }))
+        let groups: Vec<String> = groups.iter().map(|group| group_id(group).to_owned()).collect();
+        self.answer_groups(id_token, move |request: &client::Request| {
+            let url = request.url();
+            if let Some(address) = url.split("groups:lookup?groupKey.id=").nth(1) {
+                let address = address.replace("%40", "@");
+                return client::response().json(json!({ "name": format!("groups/{}", group_id(&address)) }));
+            }
+            if groups
+                .iter()
+                .any(|id| url.contains(&format!("/groups/{id}/memberships:lookup?")))
+            {
+                client::response().json(json!({ "name": "groups/x/memberships/1" }))
+            } else {
+                client::response().status(404).json(json!({
+                    "error": { "code": 404, "message": "Membership does not exist.", "status": "NOT_FOUND" }
+                }))
+            }
+        })
     }
 
     /// Fakes Google for one sign-in with `id_token`, with `groups` as Cloud Identity's answer.
@@ -153,6 +168,15 @@ impl Google {
             .with("cloudidentity.googleapis.com/*", groups)
             .prevent_stray_requests()
     }
+}
+
+/// A synthetic Cloud Identity group id for a group address.
+fn group_id(address: &str) -> &str {
+    address
+        .split('@')
+        .next()
+        .unwrap_or(address)
+        .trim_start_matches("opencash-admin-")
 }
 
 /// Reads `n` and `e` from a DER `RSAPublicKey` (RFC 8017 A.1.1), as a JWK carries them (RFC 7518

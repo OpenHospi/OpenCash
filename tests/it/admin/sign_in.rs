@@ -141,17 +141,23 @@ async fn a_member_of_an_admin_group_signs_in_and_nothing_of_google_is_kept(app: 
             .await;
         response.assert_redirect_to("/admin");
 
-        // The groups are read once, with the person's own token, for security groups only: the
-        // CEL query is one form-encoded parameter, so `&&` and the quotes cannot split it.
-        // NOTE: Cloud Identity API v1 searchDirectGroups `query`: "A CEL expression that MUST
-        // include member specification AND label(s)", `member_key_id == '…' && '…' in labels`.
+        // Google is asked, with the person's own token, for the bestuur group and then whether the
+        // person is its direct member; a bestuur member is never asked about support.
+        // NOTE: Cloud Identity API v1 groups.lookup (`groupKey.id`, the group's address) and
+        // groups.memberships.lookup (`memberKey.id`, the member's address).
         http.assert_sent(|request| {
             request.url()
-                == "https://cloudidentity.googleapis.com/v1/groups/-/memberships:searchDirectGroups\
-                    ?query=member_key_id+%3D%3D+%27bestuur%40openhospi.nl%27+%26%26+\
-                    %27cloudidentity.googleapis.com%2Fgroups.security%27+in+labels"
+                == "https://cloudidentity.googleapis.com/v1/groups:lookup\
+                    ?groupKey.id=opencash-admin-bestuur%40opencash.nl"
                 && request.has_header("authorization", "Bearer synthetic-access")
         });
+        http.assert_sent(|request| {
+            request.url()
+                == "https://cloudidentity.googleapis.com/v1/groups/bestuur/memberships:lookup\
+                    ?memberKey.id=bestuur%40openhospi.nl"
+                && request.has_header("authorization", "Bearer synthetic-access")
+        });
+        http.assert_not_sent(|request| request.url().contains("support"));
         http.assert_sent(|request| {
             request.url() == "https://oauth2.googleapis.com/token" && request.data()["code_verifier"].is_string()
         });
@@ -272,7 +278,11 @@ async fn groups_google_does_not_give_have_their_own_message_and_log_line(app: Ap
                 "status": "INVALID_ARGUMENT",
             }
         }));
-        let cases: [(client::FakeResponse, &str); 3] = [
+        let missing = client::response().status(404).json(json!({
+            "error": { "code": 404, "message": "Group does not exist.", "status": "NOT_FOUND" }
+        }));
+        let cases: [(client::FakeResponse, &str); 4] = [
+            (missing, "status 404, reason NOT_FOUND, message Group does not exist."),
             (
                 disabled,
                 "status 403, reason SERVICE_DISABLED, message Cloud Identity API has not been used in project 12345",
@@ -303,8 +313,8 @@ async fn groups_google_does_not_give_have_their_own_message_and_log_line(app: Ap
                 .assert_inertia()
                 .flash("signIn", "groups");
             assert!(lines.contains(logged), "{lines}");
-            for secret in ["synthetic-access", "synthetic-code", BOARD_MEMBER.email] {
-                assert!(!lines.contains(secret), "the log holds {secret}: {lines}");
+            for kept_out in ["synthetic-access", "synthetic-code", BOARD_MEMBER.email] {
+                assert!(!lines.contains(kept_out), "the log holds a value it must not: {lines}");
             }
         }
         assert!(audited(AdminAction::SignedIn).await?.is_empty());

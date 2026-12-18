@@ -1,1 +1,1 @@
-- The admin sign-in says when Google could not read the admin groups, and the log names Google's status, reason and message without the e-mail address.
+- Admin sign-in works for a member of an admin group again: OpenCash asks Google whether the account is a member of each admin group, says when Google could not answer, and logs Google's status, reason and message without the e-mail address.
