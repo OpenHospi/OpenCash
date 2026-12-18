@@ -230,7 +230,7 @@ test("a bestuurslid proposes to reset the penningmeester's passkeys and withdraw
     await noor.getByRole('menuitem', { name: 'Reset van passkeys voorstellen' }).click();
     await noor.getByRole('alertdialog').getByRole('button', { name: 'Reset van passkeys voorstellen' }).click();
     await expect(noor.getByRole('alertdialog')).toBeHidden();
-    await expect(row.getByText('Reset voorgesteld')).toBeVisible();
+    await expect(row.getByText('Reset voorgesteld').filter({ visible: true })).toBeVisible();
     await expectNoAxeViolations(noor);
     await screenshot(noor, testInfo, 'reset-voorgesteld');
 
