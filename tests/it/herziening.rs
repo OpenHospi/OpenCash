@@ -1,10 +1,16 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use std::fs;
+
+use app::models::asset::schedule::{Herzien, herzien};
 use app::models::{
     Account, Asset, AuditAction, AuditRecord, Boekjaar, BtwPlicht, BtwStatus, Grant, HerzieningRatio, JournalEntry,
     NewEntry, NewLine, ProRata, Ratios, User, VerenigingId,
 };
+use app::rules::Herziening;
+use app::rules::herziening::SOURCES;
+use aws_lc_rs::digest::{SHA256, digest};
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use opencash_money::Side;
@@ -268,4 +274,55 @@ async fn the_herziening_takes_the_ratio_of_the_assets_basis(app: Application) ->
         Ok(())
     })
     .await
+}
+
+fn rule() -> &'static Herziening {
+    Herziening::on(date(2027, 8, 31)).expect("the vendored rule")
+}
+
+// NOTE: Uitvoeringsbeschikking OB 1968 art. 13 lid 3 and 4: a roerende zaak is herzien for a fifth
+// a year over four boekjaren, and not while the deduction differs by ten percent or less.
+#[test]
+fn the_herziening_stays_out_within_ten_percent() {
+    assert_eq!((rule().roerend_years, rule().roerend_share), (4, 5));
+    assert_eq!((rule().onroerend_years, rule().onroerend_share), (9, 10));
+    assert_eq!(rule().investeringsdienst_cents, 3_000_000);
+    let year = |percent| herzien(rule(), 5, 1, 21_000, 21_000, percent).unwrap();
+    assert_eq!(
+        year(50),
+        Herzien {
+            share: 4_200,
+            deducted: 4_200,
+            allowed: 2_100,
+            herziening: -2_100
+        }
+    );
+    // 90 percent allows 3 780, exactly ten percent below 4 200: no herziening.
+    assert_eq!(year(90).herziening, 0);
+    assert_eq!(year(89).herziening, 3_738 - 4_200);
+    // Nothing deducted at purchase, all of it allowed now: a fifth comes back.
+    assert_eq!(herzien(rule(), 5, 1, 21_000, 0, 100).unwrap().herziening, 4_200);
+}
+
+// NOTE: Uitvoeringsbeschikking OB 1968 art. 13a: a taxed levering herziet the rest of the term at
+// once as if the asset served taxed use only.
+#[test]
+fn a_taxed_levering_herziet_the_rest_of_the_term_at_once() {
+    let levering = herzien(rule(), 5, 3, 21_000, 0, 100).unwrap();
+    assert_eq!((levering.share, levering.herziening), (12_600, 12_600));
+}
+
+// A changed vendored law fails here until `python3 -I scripts/rules/herziening.py` regenerates the
+// module.
+#[test]
+fn the_generated_herziening_matches_the_vendored_laws() {
+    for (path, sha256) in SOURCES {
+        let bytes = fs::read(path).unwrap();
+        let hex: String = digest(&SHA256, &bytes)
+            .as_ref()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(hex, *sha256, "{path}");
+    }
 }
