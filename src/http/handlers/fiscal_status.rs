@@ -40,7 +40,9 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
             json!({
                 "from": tijdvak.starts_on,
                 "to": tijdvak.ends_on,
-                "aangifte": tijdvak.aangifte.map(|id| json!({ "id": id, "on": tijdvak.aangegeven_on })),
+                "aangifte": tijdvak.aangifte.map(|id| {
+                    json!({ "id": id, "on": tijdvak.aangegeven_on, "elsewhere": tijdvak.elsewhere })
+                }),
             })
         })
         .collect::<Vec<_>>();

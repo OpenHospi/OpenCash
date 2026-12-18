@@ -59,6 +59,8 @@ export interface Xaf {
     codes?: Code[];
     /** The vereniging files btw and the files have no btw codes. */
     noVatCodes?: boolean;
+    /** The btw tijdvakken before the switch, which the vereniging filed from the package before. */
+    filed?: { startsOn: string; endsOn: string }[];
     accounts?: (Numbered & { balans: boolean })[];
     rgsCodes?: string[];
     kostenplaatsen?: Numbered[];
@@ -71,6 +73,11 @@ interface Choice {
     account: string;
     rgs_code: string;
     kostenplaats: string;
+}
+
+interface FiledChoice {
+    starts_on: string;
+    aangegeven_on: string;
 }
 
 interface CodeChoice {
@@ -164,7 +171,8 @@ export function XafMapping({ xaf }: { xaf: Xaf }) {
         number: rubriek,
         name: t.rapporten.rubrieken[rubriek],
     }));
-    const form = useForm<{ rows: Choice[]; codes: CodeChoice[] }>({
+    const filed = xaf.filed ?? [];
+    const form = useForm<{ rows: Choice[]; codes: CodeChoice[]; filed: FiledChoice[] }>({
         rows: rows.map((row) => ({
             id: row.id,
             account: row.account === null ? NEW : String(row.account),
@@ -177,6 +185,7 @@ export function XafMapping({ xaf }: { xaf: Xaf }) {
             subkostenplaats: '',
             btw_code: '',
         })),
+        filed: filed.map((tijdvak) => ({ starts_on: tijdvak.startsOn, aangegeven_on: '' })),
     });
     const setCode = (index: number, change: Partial<CodeChoice>) =>
         form.setData(
@@ -211,6 +220,10 @@ export function XafMapping({ xaf }: { xaf: Xaf }) {
                         kostenplaats: choice.kostenplaats || null,
                         subkostenplaats: choice.subkostenplaats || null,
                         btw_code: choice.btw_code || null,
+                    })),
+                    filed: data.filed.map((choice) => ({
+                        starts_on: choice.starts_on,
+                        aangegeven_on: choice.aangegeven_on || null,
                     })),
                 }));
                 form.post(`${XAF}/bevestiging`, { preserveScroll: true });
@@ -349,7 +362,7 @@ export function XafMapping({ xaf }: { xaf: Xaf }) {
                                         <NumberedSelect
                                             id={`${id}-${field}`}
                                             name={`codes[${index}][${field}]`}
-                                            label={`${x.targets[code.kind]} (${label})`}
+                                            label={x.mapFor(label)}
                                             labelClassName="sr-only"
                                             items={items}
                                             defaultValue={choice[field] || null}
@@ -366,6 +379,47 @@ export function XafMapping({ xaf }: { xaf: Xaf }) {
                         })}
                     </ul>
                     {error('codes') && <p className="text-sm text-destructive">{error('codes')}</p>}
+                </>
+            )}
+            {filed.length > 0 && (
+                <>
+                    <h3 className="font-semibold">{x.filed}</h3>
+                    <ul className="divide-y rounded-lg border">
+                        {filed.map((tijdvak, index) => {
+                            const id = `xaf-filed-${tijdvak.startsOn}`;
+                            const period = `${date(tijdvak.startsOn)} – ${date(tijdvak.endsOn)}`;
+                            const field = `filed.${index}.aangegeven_on`;
+                            return (
+                                <li
+                                    key={tijdvak.startsOn}
+                                    className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] md:items-start"
+                                >
+                                    <p className="font-medium tabular-nums">{period}</p>
+                                    <Field data-invalid={error(field) ? true : undefined}>
+                                        <FieldLabel htmlFor={id} className="sr-only">
+                                            {x.filedOn(period)}
+                                        </FieldLabel>
+                                        <Input
+                                            id={id}
+                                            type="date"
+                                            aria-invalid={error(field) ? true : undefined}
+                                            value={form.data.filed[index].aangegeven_on}
+                                            onChange={(event) => {
+                                                const on = event.currentTarget.value;
+                                                form.setData(
+                                                    'filed',
+                                                    form.data.filed.map((choice, at) =>
+                                                        at === index ? { ...choice, aangegeven_on: on } : choice,
+                                                    ),
+                                                );
+                                            }}
+                                        />
+                                        <FieldError>{error(field)}</FieldError>
+                                    </Field>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 </>
             )}
             <div className="flex flex-wrap gap-3">

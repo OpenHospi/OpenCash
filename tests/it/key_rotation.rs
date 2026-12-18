@@ -481,6 +481,7 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("passkeys", "credential"),
         ("recovery_codes", "hash"),
         ("users", "email_index"),
+        ("users", "issuer_iban_index"),
         ("users", "issuer_subject_index"),
         // Re-encrypted on its own, as the vereniging's row has no vereniging_id.
     ];

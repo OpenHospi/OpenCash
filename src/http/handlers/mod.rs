@@ -49,6 +49,7 @@ pub mod fiscal_status;
 pub mod fixtures;
 pub mod hardware_key;
 pub mod home;
+pub mod iban_prefill;
 pub mod integrations;
 pub mod invitations;
 pub mod issuer_reauthentications;
