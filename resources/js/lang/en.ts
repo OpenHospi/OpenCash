@@ -1895,7 +1895,7 @@ const en: Messages = {
         issuerLink: 'Sign in through your association',
         issuerLinkButton: 'Link',
         issuerLinked: 'Linked',
-        issuerLinkWhy: 'Sign in with a passkey first, then through your association. After that both ways sign you in.',
+        issuerLinkWhy: 'Then you can sign in this way too.',
         endOthersLine: 'Your passkeys changed. Sign out on your other devices too.',
     },
     amount: {

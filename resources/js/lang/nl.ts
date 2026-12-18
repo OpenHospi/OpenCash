@@ -1882,8 +1882,7 @@ const nl = {
         issuerLink: 'Inloggen via je vereniging',
         issuerLinkButton: 'Koppelen',
         issuerLinked: 'Gekoppeld',
-        issuerLinkWhy:
-            'Log eerst in met een passkey en daarna via je vereniging. Daarna kun je op beide manieren inloggen.',
+        issuerLinkWhy: 'Daarna kun je ook zo inloggen.',
         endOthersLine: 'Je passkeys zijn gewijzigd. Log ook uit op je andere apparaten.',
     },
     amount: {
