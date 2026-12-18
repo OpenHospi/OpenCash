@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The figures of the reports under Rapporten. The database sums the posted lines; nothing here
-//! adds amounts up itself.
+//! The figures of the reports under Rapporten. The database sums the posted lines and the history
+//! of a switch (`ledger_lines`); nothing here adds amounts up itself.
 //!
 //! A balance account carries its saldo from one boekjaar into the next; a result account starts
 //! every boekjaar at zero.
+
+use std::collections::HashMap;
 
 use laravel::db;
 use laravel::errors::Status;
@@ -14,8 +16,111 @@ use laravel::time::civil::Date;
 
 use crate::models::account::decrypt_names;
 use crate::models::{
-    AccountId, AccountKind, Boekjaar, JournalEntryId, KostenplaatsId, SubkostenplaatsId, VerenigingId,
+    AccountId, AccountKind, Boekjaar, JournalEntry, JournalEntryId, KostenplaatsId, SubkostenplaatsId, VerenigingId,
+    XafLine, XafLineId,
 };
+
+/// The entry a listed line belongs to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// A journal entry posted in OpenCash.
+    Entry { id: JournalEntryId, number: i64 },
+    /// A transaction of the XAF the vereniging switched to OpenCash with: history, kept as it came.
+    Xaf { line: XafLineId, transaction: String },
+}
+
+impl Source {
+    /// Returns the posted entry, none for history.
+    #[must_use]
+    pub fn entry(&self) -> Option<JournalEntryId> {
+        match self {
+            Self::Entry { id, .. } => Some(*id),
+            Self::Xaf { .. } => None,
+        }
+    }
+
+    /// Returns the number the reports show: the entry's number in `boekjaar`, or the transaction
+    /// of the XAF marked as such.
+    #[must_use]
+    pub fn label(&self, boekjaar: Option<&Boekjaar>) -> String {
+        match (self, boekjaar) {
+            (Self::Entry { number, .. }, Some(boekjaar)) => boekjaar.entry_number(*number),
+            (Self::Entry { number, .. }, None) => number.to_string(),
+            (Self::Xaf { transaction, .. }, _) => format!("XAF {transaction}"),
+        }
+    }
+}
+
+/// The decrypted descriptions of the entries and history lines a report lists.
+#[derive(Debug, Default)]
+pub struct Descriptions {
+    entries: HashMap<JournalEntryId, String>,
+    lines: HashMap<XafLineId, String>,
+}
+
+impl Descriptions {
+    /// Decrypts the description of each source: the entry's, or the history line's.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a [`KeyError`](crate::encryption::KeyError) when a
+    /// description does not decrypt.
+    pub async fn of<'a>(vereniging: VerenigingId, sources: impl Iterator<Item = &'a Source>) -> laravel::Result<Self> {
+        let (mut entries, mut lines) = (Vec::new(), Vec::new());
+        for source in sources {
+            match source {
+                Source::Entry { id, .. } => entries.push(*id),
+                Source::Xaf { line, .. } => lines.push(*line),
+            }
+        }
+        let mut found = Self::default();
+        for entry in JournalEntry::query()
+            .filter(JournalEntry::vereniging_id.eq(vereniging) & JournalEntry::id.is_in(&entries))
+            .get()
+            .await?
+        {
+            found.entries.insert(entry.id, entry.decrypt_description().await?);
+        }
+        for line in XafLine::query()
+            .filter(XafLine::vereniging_id.eq(vereniging) & XafLine::id.is_in(&lines))
+            .get()
+            .await?
+        {
+            found.lines.insert(line.id, line.decrypt_description().await?);
+        }
+
+        Ok(found)
+    }
+
+    /// Returns the description of `source`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `500` for a source [`Self::of`] did not read.
+    pub fn get(&self, source: &Source) -> laravel::Result<&str> {
+        match source {
+            Source::Entry { id, .. } => self.entries.get(id),
+            Source::Xaf { line, .. } => self.lines.get(line),
+        }
+        .map(String::as_str)
+        .or_abort(500)
+    }
+}
+
+/// Returns where a line of `ledger_lines` comes from, as the view gives it: an entry with its
+/// number, or a history line with its transaction.
+fn source(
+    entry: Option<JournalEntryId>,
+    number: Option<i64>,
+    line: Option<XafLineId>,
+    transaction: Option<String>,
+) -> laravel::Result<Source> {
+    match (entry, number, line, transaction) {
+        (Some(id), Some(number), None, None) => Ok(Source::Entry { id, number }),
+        (None, None, Some(line), Some(transaction)) => Ok(Source::Xaf { line, transaction }),
+        _ => None.or_abort(500),
+    }
+}
 
 /// The saldo of one account at the end of a boekjaar, in cents, debit positive.
 #[derive(Debug)]
@@ -120,16 +225,28 @@ impl Nature {
 }
 
 /// A line of an account in a boekjaar, with the saldo after it, debit positive.
-#[derive(Debug, db::FromRow)]
+#[derive(Debug)]
 pub struct AccountLine {
-    pub journal_entry_id: JournalEntryId,
-    pub number: i64,
+    pub source: Source,
     pub booked_on: Date,
     pub kostenplaats_id: Option<KostenplaatsId>,
     pub amount: i64,
     pub saldo: i64,
     /// The entry reverses another, or another reverses it.
     pub corrected: bool,
+}
+
+#[derive(db::FromRow)]
+struct AccountLineRow {
+    journal_entry_id: Option<JournalEntryId>,
+    number: Option<i64>,
+    xaf_line_id: Option<XafLineId>,
+    transaction: Option<String>,
+    booked_on: Date,
+    kostenplaats_id: Option<KostenplaatsId>,
+    amount: i64,
+    saldo: i64,
+    corrected: bool,
 }
 
 /// What the lines of one kostenplaats on result accounts add up to in a boekjaar.
@@ -144,8 +261,7 @@ pub struct KostenplaatsSaldo {
 /// A line of a kostenplaats on a result account, as its effect on the saldo: baten positive.
 #[derive(Debug)]
 pub struct KostenplaatsLine {
-    pub journal_entry_id: JournalEntryId,
-    pub number: i64,
+    pub source: Source,
     pub booked_on: Date,
     pub account_number: String,
     pub account_name: String,
@@ -156,8 +272,10 @@ pub struct KostenplaatsLine {
 
 #[derive(db::FromRow)]
 struct LineRow {
-    journal_entry_id: JournalEntryId,
-    number: i64,
+    journal_entry_id: Option<JournalEntryId>,
+    number: Option<i64>,
+    xaf_line_id: Option<XafLineId>,
+    transaction: Option<String>,
     booked_on: Date,
     account_id: AccountId,
     account_number: String,
@@ -197,11 +315,15 @@ pub async fn saldi(boekjaar: &Boekjaar, codes: &Boekjaar) -> laravel::Result<Vec
                 rubriek.debit_credit AS rubriek_debit_credit, r.omslagcode,
                 o.debit_credit AS omslag_debit_credit, orubriek.debit_credit AS omslag_rubriek_debit_credit,
                 sum(m.amount)::bigint AS cents
-           FROM (SELECT CASE WHEN m.boekjaar_id = {id} OR m.rgs_code LIKE 'B%' THEN m.account_id
+           FROM (SELECT CASE WHEN y.id = {id} OR coalesce(s.rgs_code, a.rgs_code) LIKE 'B%' THEN l.account_id
                              ELSE {target} END AS account_id,
-                        m.amount
-                   FROM ledger_amounts m
-                  WHERE m.vereniging_id = {vereniging} AND (m.boekjaar_id = {id} OR m.starts_on < {starts_on})) m
+                        l.amount
+                   FROM ledger_lines l
+                   JOIN boekjaren y ON y.vereniging_id = l.vereniging_id AND y.id = l.boekjaar_id
+                   JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+                   LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
+                                                AND s.account_id = l.account_id
+                  WHERE l.vereniging_id = {vereniging} AND (y.id = {id} OR y.starts_on < {starts_on})) m
            JOIN accounts a ON a.vereniging_id = {vereniging} AND a.id = m.account_id
            LEFT JOIN boekjaar_accounts s ON s.vereniging_id = a.vereniging_id AND s.boekjaar_id = {codes}
                                         AND s.account_id = a.id
@@ -235,10 +357,9 @@ pub async fn beginbalans(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSald
                 rubriek.debit_credit AS rubriek_debit_credit, r.omslagcode,
                 o.debit_credit AS omslag_debit_credit, orubriek.debit_credit AS omslag_rubriek_debit_credit,
                 sum(l.amount)::bigint AS cents
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
                                         AND s.account_id = l.account_id
            CROSS JOIN LATERAL (SELECT coalesce(s.rgs_version, a.rgs_version) AS rgs_version,
                               coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
@@ -246,7 +367,7 @@ pub async fn beginbalans(boekjaar: &Boekjaar) -> laravel::Result<Vec<AccountSald
            JOIN rgs_codes rubriek ON rubriek.version = k.rgs_version AND rubriek.code = left(k.rgs_code, 4)
            LEFT JOIN rgs_codes o ON o.version = r.version AND o.code = r.omslagcode
            LEFT JOIN rgs_codes orubriek ON orubriek.version = r.version AND orubriek.code = left(r.omslagcode, 4)
-          WHERE l.vereniging_id = {vereniging} AND e.boekjaar_id = {id} AND opens(e)
+          WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id} AND l.opens
           GROUP BY a.id, k.rgs_code, r.debit_credit, rubriek.debit_credit, r.omslagcode, o.debit_credit, orubriek.debit_credit
           ORDER BY a.number"
     )
@@ -330,9 +451,14 @@ async fn carrier(boekjaar: &Boekjaar, codes: &Boekjaar) -> laravel::Result<Optio
 pub async fn earlier_result(boekjaar: &Boekjaar) -> laravel::Result<i64> {
     let (vereniging, starts_on) = (boekjaar.vereniging_id, boekjaar.starts_on);
     db::query!(
-        "SELECT coalesce(sum(amount), 0)::bigint
-           FROM ledger_amounts
-          WHERE vereniging_id = {vereniging} AND rgs_code LIKE 'W%' AND starts_on < {starts_on}"
+        "SELECT coalesce(sum(l.amount), 0)::bigint
+           FROM ledger_lines l
+           JOIN boekjaren y ON y.vereniging_id = l.vereniging_id AND y.id = l.boekjaar_id
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
+                                        AND s.account_id = l.account_id
+          WHERE l.vereniging_id = {vereniging} AND coalesce(s.rgs_code, a.rgs_code) LIKE 'W%'
+            AND y.starts_on < {starts_on}"
     )
     .scalar::<i64>()
     .await
@@ -379,16 +505,20 @@ pub async fn opening(boekjaar: &Boekjaar, account: AccountId, selection: &Select
         ..
     } = *selection;
     db::query!(
-        "SELECT coalesce(sum(m.amount), 0)::bigint
-           FROM ledger_amounts m
-           LEFT JOIN journal_entries e ON e.vereniging_id = m.vereniging_id AND e.id = m.journal_entry_id
-          WHERE m.vereniging_id = {vereniging}
-            AND ((m.starts_on < {starts_on}
-                  AND ((m.account_id = {account} AND m.rgs_code LIKE 'B%') OR ({carries} AND m.rgs_code LIKE 'W%')))
-                 OR (m.boekjaar_id = {id} AND m.account_id = {account} AND (m.booked_on < {from} OR opens(e))))
-            AND ({kostenplaats}::bigint IS NULL OR m.kostenplaats_id = {kostenplaats})
-            AND NOT ({hide_corrected} AND e.id IS NOT NULL AND (e.reverses IS NOT NULL OR EXISTS (
-                SELECT FROM journal_entries c WHERE c.vereniging_id = e.vereniging_id AND c.reverses = e.id)))"
+        "SELECT coalesce(sum(l.amount), 0)::bigint
+           FROM ledger_lines l
+           JOIN boekjaren y ON y.vereniging_id = l.vereniging_id AND y.id = l.boekjaar_id
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
+                                        AND s.account_id = l.account_id
+           CROSS JOIN LATERAL (SELECT coalesce(s.rgs_version, a.rgs_version) AS rgs_version,
+                              coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
+          WHERE l.vereniging_id = {vereniging}
+            AND ((y.starts_on < {starts_on}
+                  AND ((l.account_id = {account} AND k.rgs_code LIKE 'B%') OR ({carries} AND k.rgs_code LIKE 'W%')))
+                 OR (y.id = {id} AND l.account_id = {account} AND (l.booked_on < {from} OR l.opens)))
+            AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})
+            AND NOT ({hide_corrected} AND l.corrected)"
     )
     .scalar::<i64>()
     .await
@@ -414,24 +544,32 @@ pub async fn account_lines(
         kostenplaats,
         hide_corrected,
     } = *selection;
-    db::query!(
-        "SELECT journal_entry_id, number, booked_on, kostenplaats_id, amount,
-                ({begin} + sum(amount) OVER (ORDER BY booked_on, number, id))::bigint AS saldo, corrected
-           FROM (SELECT l.id, e.id AS journal_entry_id, e.number, e.booked_on, l.kostenplaats_id, l.amount,
-                        e.reverses IS NOT NULL OR EXISTS (
-                            SELECT FROM journal_entries c WHERE c.vereniging_id = e.vereniging_id AND c.reverses = e.id
-                        ) AS corrected
-                   FROM journal_lines l
-                   JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
-                  WHERE l.vereniging_id = {vereniging} AND l.account_id = {account} AND e.boekjaar_id = {id}
-                    AND NOT opens(e)
-                    AND e.booked_on BETWEEN {from} AND {to}
-                    AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})) lines
-          WHERE NOT ({hide_corrected} AND corrected)
-          ORDER BY booked_on, number, id"
+    let rows = db::query!(
+        "SELECT journal_entry_id, number, xaf_line_id, transaction, booked_on, kostenplaats_id, amount,
+                ({begin} + sum(amount) OVER (ORDER BY booked_on, number NULLS FIRST, id))::bigint AS saldo,
+                corrected
+           FROM ledger_lines l
+          WHERE l.vereniging_id = {vereniging} AND l.account_id = {account} AND l.boekjaar_id = {id}
+            AND NOT l.opens AND l.booked_on BETWEEN {from} AND {to}
+            AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})
+            AND NOT ({hide_corrected} AND l.corrected)
+          ORDER BY booked_on, number NULLS FIRST, id"
     )
-    .select_as::<AccountLine>()
-    .await
+    .select_as::<AccountLineRow>()
+    .await?;
+
+    rows.into_iter()
+        .map(|row| {
+            Ok(AccountLine {
+                source: source(row.journal_entry_id, row.number, row.xaf_line_id, row.transaction)?,
+                booked_on: row.booked_on,
+                kostenplaats_id: row.kostenplaats_id,
+                amount: row.amount,
+                saldo: row.saldo,
+                corrected: row.corrected,
+            })
+        })
+        .collect()
 }
 
 /// Sums baten, lasten and saldo per kostenplaats in `boekjaar`, over the result accounts, as
@@ -448,15 +586,14 @@ pub async fn kostenplaats_saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<Kost
                 coalesce(-sum(l.amount) FILTER (WHERE r.debit_credit = 'C'), 0)::bigint AS baten,
                 coalesce(sum(l.amount) FILTER (WHERE r.debit_credit IS DISTINCT FROM 'C'), 0)::bigint AS lasten,
                 (-sum(l.amount))::bigint AS saldo
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
                                         AND s.account_id = l.account_id
            CROSS JOIN LATERAL (SELECT coalesce(s.rgs_version, a.rgs_version) AS rgs_version,
                               coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
            JOIN rgs_codes r ON r.version = k.rgs_version AND r.code = k.rgs_code
-          WHERE l.vereniging_id = {vereniging} AND e.boekjaar_id = {id}
+          WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id}
             AND k.rgs_code LIKE 'W%' AND l.kostenplaats_id IS NOT NULL
           GROUP BY l.kostenplaats_id"
     )
@@ -481,18 +618,17 @@ pub async fn kostenplaats_lines(
         Lines::Of(sub) => (false, Some(sub)),
     };
     let rows = db::query!(
-        "SELECT e.id AS journal_entry_id, e.number, e.booked_on, a.id AS account_id, a.number AS account_number,
-                a.name AS account_name, a.name_en AS account_name_en, l.subkostenplaats_id,
-                (-l.amount)::bigint AS cents
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+        "SELECT l.journal_entry_id, l.number, l.xaf_line_id, l.transaction, l.booked_on, a.id AS account_id,
+                a.number AS account_number, a.name AS account_name, a.name_en AS account_name_en,
+                l.subkostenplaats_id, (-l.amount)::bigint AS cents
+           FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
                                         AND s.account_id = l.account_id
-          WHERE l.vereniging_id = {vereniging} AND e.boekjaar_id = {id}
+          WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id}
             AND l.kostenplaats_id = {kostenplaats} AND coalesce(s.rgs_code, a.rgs_code) LIKE 'W%'
             AND ({all} OR l.subkostenplaats_id IS NOT DISTINCT FROM {sub})
-          ORDER BY e.booked_on DESC, e.number DESC, l.id"
+          ORDER BY l.booked_on DESC, l.number DESC NULLS LAST, l.id DESC"
     )
     .select_as::<LineRow>()
     .await?;
@@ -502,8 +638,7 @@ pub async fn kostenplaats_lines(
         let (account_name, account_name_en) =
             decrypt_names(vereniging, row.account_id, &row.account_name, &row.account_name_en).await?;
         shown.push(KostenplaatsLine {
-            journal_entry_id: row.journal_entry_id,
-            number: row.number,
+            source: source(row.journal_entry_id, row.number, row.xaf_line_id, row.transaction)?,
             booked_on: row.booked_on,
             account_number: row.account_number,
             account_name,
@@ -535,10 +670,14 @@ pub async fn saldibalans_totals(boekjaar: &Boekjaar) -> laravel::Result<Sides> {
     db::query!(
         "SELECT coalesce(sum(cents) FILTER (WHERE cents > 0), 0)::bigint AS debit,
                 coalesce(-sum(cents) FILTER (WHERE cents < 0), 0)::bigint AS credit
-           FROM (SELECT sum(amount) AS cents
-                   FROM ledger_amounts
-                  WHERE vereniging_id = {vereniging} AND (boekjaar_id = {id} OR starts_on < {starts_on})
-                  GROUP BY CASE WHEN boekjaar_id = {id} OR rgs_code LIKE 'B%' THEN account_id
+           FROM (SELECT sum(l.amount) AS cents
+                   FROM ledger_lines l
+                   JOIN boekjaren y ON y.vereniging_id = l.vereniging_id AND y.id = l.boekjaar_id
+                   JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+                   LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
+                                                AND s.account_id = l.account_id
+                  WHERE l.vereniging_id = {vereniging} AND (y.id = {id} OR y.starts_on < {starts_on})
+                  GROUP BY CASE WHEN y.id = {id} OR coalesce(s.rgs_code, a.rgs_code) LIKE 'B%' THEN a.id
                                 ELSE {target} END) saldi"
     )
     .select_as::<Sides>()
@@ -568,15 +707,14 @@ pub async fn result(boekjaar: &Boekjaar) -> laravel::Result<Resultaat> {
         "SELECT coalesce(-sum(l.amount) FILTER (WHERE r.debit_credit = 'C'), 0)::bigint AS baten,
                 coalesce(sum(l.amount) FILTER (WHERE r.debit_credit IS DISTINCT FROM 'C'), 0)::bigint AS lasten,
                 coalesce(-sum(l.amount), 0)::bigint AS saldo
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
                                         AND s.account_id = l.account_id
            CROSS JOIN LATERAL (SELECT coalesce(s.rgs_version, a.rgs_version) AS rgs_version,
                               coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
            JOIN rgs_codes r ON r.version = k.rgs_version AND r.code = k.rgs_code
-          WHERE l.vereniging_id = {vereniging} AND e.boekjaar_id = {id} AND k.rgs_code LIKE 'W%'"
+          WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id} AND k.rgs_code LIKE 'W%'"
     )
     .select_as::<Resultaat>()
     .await?
@@ -593,10 +731,14 @@ pub async fn result(boekjaar: &Boekjaar) -> laravel::Result<Resultaat> {
 pub async fn money(boekjaar: &Boekjaar) -> laravel::Result<i64> {
     let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
     db::query!(
-        "SELECT coalesce(sum(amount), 0)::bigint
-           FROM ledger_amounts
-          WHERE vereniging_id = {vereniging} AND (boekjaar_id = {id} OR starts_on < {starts_on})
-            AND left(rgs_code, 7) IN ('BLimKas', 'BLimBan')"
+        "SELECT coalesce(sum(l.amount), 0)::bigint
+           FROM ledger_lines l
+           JOIN boekjaren y ON y.vereniging_id = l.vereniging_id AND y.id = l.boekjaar_id
+           JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
+                                        AND s.account_id = l.account_id
+          WHERE l.vereniging_id = {vereniging} AND (y.id = {id} OR y.starts_on < {starts_on})
+            AND left(coalesce(s.rgs_code, a.rgs_code), 7) IN ('BLimKas', 'BLimBan')"
     )
     .scalar::<i64>()
     .await
@@ -650,11 +792,16 @@ pub async fn receivable(boekjaar: &Boekjaar, on: Date) -> laravel::Result<i64> {
     let (vereniging, starts_on) = (boekjaar.vereniging_id, boekjaar.starts_on);
     db::query!(
         "SELECT coalesce(sum(greatest(cents, 0)), 0)::bigint
-           FROM (SELECT sum(amount) AS cents
-                   FROM ledger_amounts
-                  WHERE vereniging_id = {vereniging} AND starts_on <= {starts_on} AND booked_on <= {on}
-                    AND (rgs_code LIKE 'BVorDeb%' OR rgs_code LIKE 'BVorOvrLek%')
-                  GROUP BY account_id) saldi"
+           FROM (SELECT sum(l.amount) AS cents
+                   FROM ledger_lines l
+                   JOIN boekjaren y ON y.vereniging_id = l.vereniging_id AND y.id = l.boekjaar_id
+                   JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+                   LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
+                                                AND s.account_id = l.account_id
+                  WHERE l.vereniging_id = {vereniging} AND y.starts_on <= {starts_on} AND l.booked_on <= {on}
+                    AND (coalesce(s.rgs_code, a.rgs_code) LIKE 'BVorDeb%'
+                         OR coalesce(s.rgs_code, a.rgs_code) LIKE 'BVorOvrLek%')
+                  GROUP BY a.id) saldi"
     )
     .scalar::<i64>()
     .await
@@ -679,12 +826,11 @@ pub async fn contributie(boekjaar: &Boekjaar) -> laravel::Result<Option<Contribu
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
     db::query!(
         "SELECT (array_agg(a.id ORDER BY a.number))[1] AS account_id,
-                coalesce(-sum(l.amount) FILTER (WHERE e.boekjaar_id = {id}), 0)::bigint AS cents
+                coalesce(-sum(l.amount) FILTER (WHERE l.boekjaar_id = {id}), 0)::bigint AS cents
            FROM accounts a
            LEFT JOIN boekjaar_accounts s ON s.vereniging_id = a.vereniging_id AND s.boekjaar_id = {id}
                                         AND s.account_id = a.id
-           LEFT JOIN journal_lines l ON l.vereniging_id = a.vereniging_id AND l.account_id = a.id
-           LEFT JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           LEFT JOIN ledger_lines l ON l.vereniging_id = a.vereniging_id AND l.account_id = a.id
           WHERE a.vereniging_id = {vereniging} AND coalesce(s.rgs_code, a.rgs_code) = 'WOvbSgbBvlBvl'
          HAVING count(a.id) > 0"
     )
@@ -823,19 +969,18 @@ pub async fn resultaatbestemming(boekjaar: &Boekjaar) -> laravel::Result<Vec<Bes
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
     let rows = db::query!(
         "SELECT a.id AS account_id, a.number, a.name, a.name_en, (-sum(l.amount))::bigint AS cents
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
                                         AND s.account_id = l.account_id
            CROSS JOIN LATERAL (SELECT coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
-          WHERE l.vereniging_id = {vereniging} AND e.boekjaar_id = {id} AND NOT opens(e)
+          WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id} AND NOT l.opens
             AND k.rgs_code LIKE 'BEiv%' AND k.rgs_code <> 'BEivOreRvh'
-            AND EXISTS (SELECT FROM journal_lines r
+            AND EXISTS (SELECT FROM ledger_lines r
                           JOIN accounts ra ON ra.vereniging_id = r.vereniging_id AND ra.id = r.account_id
                           LEFT JOIN boekjaar_accounts rs ON rs.vereniging_id = r.vereniging_id AND rs.boekjaar_id = {id}
                                                         AND rs.account_id = r.account_id
-                         WHERE r.vereniging_id = e.vereniging_id AND r.journal_entry_id = e.id
+                         WHERE r.vereniging_id = l.vereniging_id AND r.entry_key = l.entry_key
                            AND coalesce(rs.rgs_code, ra.rgs_code) = 'BEivOreRvh')
           GROUP BY a.id
          HAVING sum(l.amount) <> 0
@@ -885,14 +1030,13 @@ pub async fn btw_figures(vereniging: VerenigingId, from: Date, to: Date) -> lara
                          FILTER (WHERE k.rgs_code NOT IN ('BSchBepBtw', 'BSchBepBoo')), 0)::bigint AS omzet,
                 coalesce(sum(CASE WHEN c.rubriek = '5b' THEN l.amount ELSE -l.amount END)
                          FILTER (WHERE k.rgs_code IN ('BSchBepBtw', 'BSchBepBoo')), 0)::bigint AS btw
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
                                         AND s.account_id = l.account_id
            CROSS JOIN LATERAL (SELECT coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
            JOIN btw_codes c ON c.code = l.btw_code
-          WHERE l.vereniging_id = {vereniging} AND e.booked_on BETWEEN {from} AND {to}
+          WHERE l.vereniging_id = {vereniging} AND l.booked_on BETWEEN {from} AND {to}
           GROUP BY c.rubriek"
     )
     .select_as::<BtwFigure>()
@@ -903,8 +1047,7 @@ pub async fn btw_figures(vereniging: VerenigingId, from: Date, to: Date) -> lara
 /// counts it.
 #[derive(Debug)]
 pub struct BtwLine {
-    pub journal_entry_id: JournalEntryId,
-    pub number: i64,
+    pub source: Source,
     pub booked_on: Date,
     pub account_number: String,
     pub account_name: String,
@@ -915,8 +1058,10 @@ pub struct BtwLine {
 
 #[derive(db::FromRow)]
 struct BtwLineRow {
-    journal_entry_id: JournalEntryId,
-    number: i64,
+    journal_entry_id: Option<JournalEntryId>,
+    number: Option<i64>,
+    xaf_line_id: Option<XafLineId>,
+    transaction: Option<String>,
     booked_on: Date,
     account_id: AccountId,
     account_number: String,
@@ -934,22 +1079,21 @@ struct BtwLineRow {
 /// not decrypt.
 pub async fn btw_lines(vereniging: VerenigingId, rubriek: &str, from: Date, to: Date) -> laravel::Result<Vec<BtwLine>> {
     let rows = db::query!(
-        "SELECT e.id AS journal_entry_id, e.number, e.booked_on, a.id AS account_id, a.number AS account_number,
-                a.name AS account_name, a.name_en AS account_name_en,
+        "SELECT l.journal_entry_id, l.number, l.xaf_line_id, l.transaction, l.booked_on, a.id AS account_id,
+                a.number AS account_number, a.name AS account_name, a.name_en AS account_name_en,
                 CASE WHEN k.rgs_code IN ('BSchBepBtw', 'BSchBepBoo') THEN 0
                      WHEN left(c.rubriek, 1) IN ('2', '4') THEN l.amount ELSE -l.amount END::bigint AS omzet,
                 CASE WHEN k.rgs_code NOT IN ('BSchBepBtw', 'BSchBepBoo') THEN 0
                      WHEN c.rubriek = '5b' THEN l.amount ELSE -l.amount END::bigint AS btw
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+           LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
                                         AND s.account_id = l.account_id
            CROSS JOIN LATERAL (SELECT coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
            JOIN btw_codes c ON c.code = l.btw_code
           WHERE l.vereniging_id = {vereniging} AND c.rubriek = {rubriek}
-            AND e.booked_on BETWEEN {from} AND {to}
-          ORDER BY e.booked_on, e.number, l.id"
+            AND l.booked_on BETWEEN {from} AND {to}
+          ORDER BY l.booked_on, l.number NULLS FIRST, l.id"
     )
     .select_as::<BtwLineRow>()
     .await?;
@@ -959,8 +1103,7 @@ pub async fn btw_lines(vereniging: VerenigingId, rubriek: &str, from: Date, to: 
         let (account_name, account_name_en) =
             decrypt_names(vereniging, row.account_id, &row.account_name, &row.account_name_en).await?;
         shown.push(BtwLine {
-            journal_entry_id: row.journal_entry_id,
-            number: row.number,
+            source: source(row.journal_entry_id, row.number, row.xaf_line_id, row.transaction)?,
             booked_on: row.booked_on,
             account_number: row.account_number,
             account_name,
@@ -1014,12 +1157,15 @@ pub async fn opening_saldi(boekjaar: &Boekjaar) -> laravel::Result<Vec<OpeningSa
     let target = carrier(boekjaar, boekjaar).await?;
     db::query!(
         "SELECT a.number, sum(m.amount)::bigint AS cents
-           FROM (SELECT CASE WHEN m.boekjaar_id = {id} OR m.rgs_code LIKE 'B%' THEN m.account_id
+           FROM (SELECT CASE WHEN y.id = {id} OR coalesce(s.rgs_code, a.rgs_code) LIKE 'B%' THEN l.account_id
                              ELSE {target} END AS account_id,
-                        m.amount
-                   FROM ledger_amounts m
-                   LEFT JOIN journal_entries e ON e.vereniging_id = m.vereniging_id AND e.id = m.journal_entry_id
-                  WHERE m.vereniging_id = {vereniging} AND (m.starts_on < {starts_on} OR (m.boekjaar_id = {id} AND e.opening))) m
+                        l.amount
+                   FROM ledger_lines l
+                   JOIN boekjaren y ON y.vereniging_id = l.vereniging_id AND y.id = l.boekjaar_id
+                   JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+                   LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
+                                                AND s.account_id = l.account_id
+                  WHERE l.vereniging_id = {vereniging} AND (y.starts_on < {starts_on} OR (y.id = {id} AND l.opening))) m
            JOIN accounts a ON a.vereniging_id = {vereniging} AND a.id = m.account_id
           GROUP BY a.number
           ORDER BY a.number"

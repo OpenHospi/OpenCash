@@ -116,11 +116,13 @@ async fn figures(app: &Application, a: VerenigingId, pen: &User, pages: &[String
     figures
 }
 
+/// Tells whether `id` still holds its books: not deleted by the retention schedule.
 async fn boekjaar_exists(a: VerenigingId, id: BoekjaarId) -> laravel::Result<bool> {
     a.scope(async || {
         Boekjaar::query()
             .filter(Boekjaar::vereniging_id.eq(a))
             .filter(Boekjaar::id.eq(id))
+            .filter(Boekjaar::erased_on.is_null())
             .exists()
             .await
     })
@@ -213,6 +215,13 @@ async fn a_boekjaar_goes_after_its_notices_and_the_next_years_figures_stay(app: 
         "the receipt left the storage"
     );
     assert!(boekjaar_exists(a, books.third).await?);
+    let late = a
+        .scope(async || post(&pen, date(2026, 11, 1), "4010", "1100", 1_000).await)
+        .await;
+    assert!(
+        late.as_ref().is_err_and(db::is_check_violation),
+        "a deleted boekjaar takes no entry: {late:?}"
+    );
     a.scope(async || {
         let deleted = AuditRecord::query()
             .filter(AuditRecord::action.eq(AuditAction::BoekjaarDeleted))

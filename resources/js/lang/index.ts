@@ -31,7 +31,8 @@ export function useMessages(): Messages {
  * language. A key may carry one argument after a `|`, such as `bankUnknownAccount|…0001`.
  */
 export function validationMessage(t: Messages, key: string): string {
-    const [name = key, argument = ''] = key.split('|');
+    const at = key.indexOf('|');
+    const [name, argument] = at < 0 ? [key, ''] : [key.slice(0, at), key.slice(at + 1)];
     const byKey: Partial<Record<string, string | ((argument: string) => string)>> = t.validation;
     const message = byKey[name];
     return typeof message === 'function' ? message(argument) : (message ?? key);

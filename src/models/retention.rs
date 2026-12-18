@@ -105,6 +105,7 @@ pub async fn run() -> laravel::Result<()> {
 async fn keep_schedule(vereniging: VerenigingId, today: Date) -> laravel::Result<()> {
     let boekjaren = Boekjaar::query()
         .filter(Boekjaar::vereniging_id.eq(vereniging))
+        .filter(Boekjaar::erased_on.is_null())
         .order_by(Boekjaar::starts_on)
         .get()
         .await?;

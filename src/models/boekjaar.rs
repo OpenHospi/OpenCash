@@ -81,6 +81,9 @@ pub struct Boekjaar {
     /// `boekjaar_accounts`.
     #[default]
     pub rgs_version: String,
+    /// The day the retention schedule deleted it; its row stays with its carried saldi.
+    #[default]
+    pub erased_on: Option<Date>,
 }
 
 /// How long a new boekjaar lasts.
@@ -310,6 +313,7 @@ impl Boekjaren {
     async fn all(vereniging: VerenigingId) -> laravel::Result<Vec<Boekjaar>> {
         Boekjaar::query()
             .filter(Boekjaar::vereniging_id.eq(vereniging))
+            .filter(Boekjaar::erased_on.is_null())
             .order_by(Boekjaar::starts_on.desc())
             .get()
             .await

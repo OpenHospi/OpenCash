@@ -348,13 +348,16 @@ impl Vereniging {
 /// statement per table deletes the vereniging whole. The test
 /// `the_deletion_knows_every_table_of_a_vereniging` fails for a table with a `vereniging_id` that
 /// is not here.
-pub const TENANT_TABLES: [&str; 47] = [
+pub const TENANT_TABLES: [&str; 50] = [
     "retention_deletions",
     "retention_notices",
     "mollie_connections",
     "signups",
-    "xaf_import_accounts",
-    "xaf_imports",
+    "xaf_lines",
+    "xaf_codes",
+    "xaf_accounts",
+    "xaf_files",
+    "xaf_switches",
     "betalingen_aan_personen",
     "ontvanger_jaren",
     "ontvangers",
@@ -380,6 +383,7 @@ pub const TENANT_TABLES: [&str; 47] = [
     "known_devices",
     "passkey_resets",
     "passkeys",
+    "carried_saldi",
     "journal_lines",
     "journal_entries",
     "boekjaar_reopenings",
@@ -387,7 +391,6 @@ pub const TENANT_TABLES: [&str; 47] = [
     "rgs_moves",
     "boekjaren",
     "audit_records",
-    "carried_saldi",
     "accounts",
     "kostenplaatsgroepen",
     "subkostenplaatsen",

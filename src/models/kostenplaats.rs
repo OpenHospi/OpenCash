@@ -238,7 +238,7 @@ impl Kostenplaats {
     pub async fn used(&self) -> laravel::Result<bool> {
         let (vereniging, id) = (self.vereniging_id, self.id);
         db::query!(
-            "SELECT EXISTS (SELECT FROM journal_lines
+            "SELECT EXISTS (SELECT FROM ledger_lines
                  WHERE vereniging_id = {vereniging} AND kostenplaats_id = {id})"
         )
         .scalar::<bool>()

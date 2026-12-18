@@ -221,16 +221,18 @@ export default function Show({ boekjaar, entry, canEnter, canAddDocument, docume
                     }}
                 </Form>
             )}
-            {entry && xaf && (
-                <a
-                    href="/beginbalans/xaf"
-                    download
-                    className="inline-flex items-center gap-2 self-start text-sm underline underline-offset-4"
-                >
-                    <FileDownIcon aria-hidden className="size-4" />
-                    {b.xaf.history(xaf.fiscalYear)}
-                </a>
-            )}
+            {entry &&
+                xaf?.files.map((file) => (
+                    <a
+                        key={file.kind}
+                        href={`/beginbalans/xaf?kind=${file.kind}`}
+                        download
+                        className="inline-flex items-center gap-2 self-start text-sm underline underline-offset-4"
+                    >
+                        <FileDownIcon aria-hidden className="size-4" />
+                        {b.xaf.history(file.fiscalYear)}
+                    </a>
+                ))}
             {entry && (
                 <Card className="max-w-4xl">
                     <CardHeader className="flex flex-row items-center justify-between gap-2">

@@ -36,9 +36,10 @@ REVOKE ALL ON admin_verenigingen FROM opencash;
 GRANT SELECT ON admin_verenigingen TO opencash_admin;
 ";
 
-// Every report sums the lines of the boekjaren before the one it shows. Once a boekjaar is
-// deleted its saldi per account stay as carried saldi, so one view gives every report the same
-// figures before and after; the RGS code is the one the line's boekjaar held.
+// Every report sums the lines of the boekjaren before the one it shows. A deleted boekjaar keeps
+// its row (its dates and the RGS codes it closed with) and its saldi per account, kostenplaats,
+// subkostenplaats, btw code and mutatie, which `ledger_lines` gives beside the lines, so every
+// report of a later boekjaar keeps its figures.
 // NOTE: BW 2:10 lid 1: the balans of a boekjaar stays what it was when its predecessor is gone.
 const LEDGER: &str = "
 ALTER TABLE carried_saldi ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
@@ -51,18 +52,26 @@ END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE OR TRUNCATE ON carried_saldi
     FOR EACH STATEMENT EXECUTE FUNCTION carried_saldi_kept();
 
-CREATE VIEW ledger_amounts WITH (security_invoker = true) AS
-    SELECT l.vereniging_id, l.account_id, l.amount, l.kostenplaats_id, e.id AS journal_entry_id,
-           e.boekjaar_id, y.starts_on, e.booked_on, coalesce(s.rgs_code, a.rgs_code) AS rgs_code
-      FROM journal_lines l
-      JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
-      JOIN boekjaren y ON y.vereniging_id = e.vereniging_id AND y.id = e.boekjaar_id
-      JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-      LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
-                                   AND s.account_id = l.account_id
-    UNION ALL
-    SELECT c.vereniging_id, c.account_id, c.amount, NULL, NULL, NULL, c.from_starts_on, c.from_ends_on, c.rgs_code
-      FROM carried_saldi c;
+CREATE OR REPLACE VIEW ledger_lines WITH (security_invoker = true) AS
+SELECT l.vereniging_id, l.id, l.journal_entry_id, NULL::bigint AS xaf_line_id, 'j' || e.id AS entry_key,
+       e.boekjaar_id, e.booked_on, e.number, NULL::text AS transaction, e.opening, opens(e) AS opens,
+       e.reverses IS NOT NULL OR EXISTS (SELECT FROM journal_entries c
+                                          WHERE c.vereniging_id = e.vereniging_id AND c.reverses = e.id) AS corrected,
+       l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.amount, l.btw_code, l.rgs_mutatie
+  FROM journal_lines l
+  JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+UNION ALL
+SELECT x.vereniging_id, x.id, NULL, x.id, 'x' || f.id || '/' || x.journal || '/' || x.transaction,
+       s.boekjaar_id, x.booked_on, NULL, x.transaction, false, false, false, x.account_id, x.kostenplaats_id, x.subkostenplaats_id, x.amount, x.btw_code, NULL
+  FROM xaf_lines x
+  JOIN xaf_files f ON f.vereniging_id = x.vereniging_id AND f.id = x.xaf_file_id AND f.kind = 'lopend'
+  JOIN xaf_switches s ON s.vereniging_id = f.vereniging_id AND s.id = f.xaf_switch_id
+ WHERE s.journal_entry_id IS NOT NULL AND NOT x.opening
+UNION ALL
+SELECT c.vereniging_id, c.id, NULL, NULL, 'c' || c.id, c.boekjaar_id, y.ends_on, NULL, NULL, false, false, false,
+       c.account_id, c.kostenplaats_id, c.subkostenplaats_id, c.amount, c.btw_code, c.rgs_mutatie
+  FROM carried_saldi c
+  JOIN boekjaren y ON y.vereniging_id = c.vereniging_id AND y.id = c.boekjaar_id;
 
 CREATE OR REPLACE FUNCTION account_holds_balance(account accounts) RETURNS boolean
     LANGUAGE sql STABLE PARALLEL SAFE
@@ -70,24 +79,26 @@ BEGIN ATOMIC
     SELECT EXISTS (
         SELECT FROM boekjaren b
          WHERE b.vereniging_id = account.vereniging_id AND b.state = 'open'
-           AND (SELECT coalesce(sum(m.amount), 0)
-                  FROM ledger_amounts m
-                 WHERE m.vereniging_id = account.vereniging_id AND m.account_id = account.id
-                   AND m.booked_on <= b.ends_on
-                   AND (account.rgs_code LIKE 'B%' OR m.booked_on >= b.starts_on)) <> 0);
+           AND (SELECT coalesce(sum(l.amount), 0)
+                  FROM ledger_lines l
+                 WHERE l.vereniging_id = account.vereniging_id AND l.account_id = account.id
+                   AND l.xaf_line_id IS NULL AND l.booked_on <= b.ends_on
+                   AND (account.rgs_code LIKE 'B%' OR l.booked_on >= b.starts_on)) <> 0);
 END;
 
--- After a deletion the beginbalans of the oldest boekjaar is its carried saldi, never an opening entry.
-CREATE FUNCTION journal_entry_opening_carried() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+-- A deleted boekjaar takes no new entry. The trigger `number` sets the boekjaar, and triggers run
+-- in the order of their names, so this one is named to run after it.
+CREATE FUNCTION journal_entry_not_erased() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
-    IF EXISTS (SELECT FROM carried_saldi WHERE vereniging_id = NEW.vereniging_id) THEN
-        RAISE EXCEPTION 'the beginbalans of vereniging % comes from a deleted boekjaar', NEW.vereniging_id
-            USING ERRCODE = 'check_violation', CONSTRAINT = 'opening_entry';
+    IF EXISTS (SELECT FROM boekjaren WHERE vereniging_id = NEW.vereniging_id AND id = NEW.boekjaar_id
+                                       AND erased_on IS NOT NULL) THEN
+        RAISE EXCEPTION 'boekjaar % was deleted when its retention ended', NEW.boekjaar_id
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'journal_entries_erased';
     END IF;
     RETURN NEW;
 END $$;
-CREATE TRIGGER opening_carried BEFORE INSERT ON journal_entries
-    FOR EACH ROW WHEN (NEW.opening) EXECUTE FUNCTION journal_entry_opening_carried();
+CREATE TRIGGER retained BEFORE INSERT ON journal_entries
+    FOR EACH ROW EXECUTE FUNCTION journal_entry_not_erased();
 
 ALTER TABLE retention_notices ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON retention_notices USING (vereniging_id = current_vereniging());
@@ -137,22 +148,28 @@ CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON bank_lines
 DROP TRIGGER kept ON bank_files;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON bank_files
     FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION bank_files_kept();
-DROP TRIGGER kept ON xaf_imports;
-CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_imports
-    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_import_kept();
-DROP TRIGGER kept ON xaf_import_accounts;
-CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_import_accounts
-    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_import_account_kept();
-
-ALTER TABLE boekjaren DROP CONSTRAINT boekjaren_vereniging_id_follows_unique,
-    ADD CONSTRAINT boekjaren_vereniging_id_follows_unique
-        UNIQUE NULLS NOT DISTINCT (vereniging_id, follows) DEFERRABLE INITIALLY IMMEDIATE;
+DROP TRIGGER kept ON xaf_switches;
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_switches
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_switch_kept();
+DROP TRIGGER kept ON xaf_files;
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_files
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_part_kept();
+DROP TRIGGER kept ON xaf_accounts;
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_accounts
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_part_kept();
+DROP TRIGGER kept ON xaf_codes;
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_codes
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_part_kept();
+DROP TRIGGER kept ON xaf_lines;
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_lines
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_part_kept();
 ";
 
 // Deletes the oldest boekjaar of the current vereniging once its retention ended: kept 7 years
-// after its end, then 1 year for the export only. A boekjaar that something kept still refers to
-// (a later correction, an unpaid declaratie) waits; so does every boekjaar under a hold. Open items
-// stay: an unlinked document, a declaratie not yet decided or paid, a bank line still to process.
+// after its end, then 1 year for the export only. Its row stays with its dates, the RGS codes it
+// closed with and its carried saldi. A boekjaar that something kept still refers to (a later
+// correction, an unpaid declaratie) waits; so does every boekjaar under a hold. Open items stay:
+// an unlinked document, a declaratie not yet decided or paid, a bank line still to process.
 // `today` is the app's date in the Netherlands, as its clock is injected for the tests.
 // NOTE: BW 2:10 lid 3, AWR art. 52 lid 4 and docs/ARCHITECTURE.md 4.11 (owner, 2026-12-15).
 const ERASE: &str = "
@@ -172,10 +189,14 @@ BEGIN
     IF NOT FOUND THEN
         RAISE EXCEPTION 'vereniging % has no boekjaar %', v, boekjaar USING ERRCODE = 'no_data_found';
     END IF;
-    IF today <= (y.ends_on + interval '8 years')::date THEN
+    IF y.erased_on IS NOT NULL THEN
+        RETURN QUERY SELECT 'erased_before', NULL::bigint[], NULL::bigint[];
+        RETURN;
+    ELSIF today <= (y.ends_on + interval '8 years')::date THEN
         RETURN QUERY SELECT 'not_due', NULL::bigint[], NULL::bigint[];
         RETURN;
-    ELSIF y.follows IS NOT NULL THEN
+    ELSIF EXISTS (SELECT FROM boekjaren b WHERE b.vereniging_id = v AND b.ends_on < y.starts_on
+                                            AND b.erased_on IS NULL) THEN
         RETURN QUERY SELECT 'not_oldest', NULL::bigint[], NULL::bigint[];
         RETURN;
     ELSIF vereniging_held(v) THEN
@@ -185,12 +206,14 @@ BEGIN
 
     PERFORM set_config('opencash.retention_erase', 'on', true);
     BEGIN
-        INSERT INTO carried_saldi (vereniging_id, account_id, rgs_code, amount, from_starts_on, from_ends_on)
-            SELECT v, m.account_id, m.rgs_code, sum(m.amount), y.starts_on, y.ends_on
-              FROM ledger_amounts m
-             WHERE m.vereniging_id = v AND m.boekjaar_id = y.id
-             GROUP BY m.account_id, m.rgs_code
-            HAVING sum(m.amount) <> 0;
+        INSERT INTO carried_saldi (vereniging_id, boekjaar_id, account_id, kostenplaats_id, subkostenplaats_id,
+                                   btw_code, rgs_mutatie, amount)
+            SELECT v, y.id, l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.btw_code, l.rgs_mutatie,
+                   sum(l.amount)
+              FROM ledger_lines l
+             WHERE l.vereniging_id = v AND l.boekjaar_id = y.id
+             GROUP BY l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.btw_code, l.rgs_mutatie
+            HAVING sum(l.amount) <> 0;
         entries := ARRAY(SELECT e.id FROM journal_entries e WHERE e.vereniging_id = v AND e.boekjaar_id = y.id);
         WITH gone AS (
             DELETE FROM declaraties d
@@ -216,13 +239,26 @@ BEGIN
                                 WHERE l.vereniging_id = v AND l.booked_on BETWEEN f.starts_on AND f.ends_on)
             RETURNING f.id)
         SELECT array_agg(id) INTO bank_file_ids FROM gone;
-        DELETE FROM xaf_imports x WHERE x.vereniging_id = v AND x.boekjaar_id = y.id;
+        DELETE FROM xaf_lines x
+         WHERE x.vereniging_id = v
+           AND x.xaf_file_id IN (SELECT f.id FROM xaf_files f JOIN xaf_switches s ON s.vereniging_id = f.vereniging_id
+                                                                                AND s.id = f.xaf_switch_id
+                                  WHERE f.vereniging_id = v AND s.boekjaar_id = y.id);
+        DELETE FROM xaf_codes c
+         WHERE c.vereniging_id = v
+           AND c.xaf_switch_id IN (SELECT s.id FROM xaf_switches s WHERE s.vereniging_id = v AND s.boekjaar_id = y.id);
+        DELETE FROM xaf_accounts a
+         WHERE a.vereniging_id = v
+           AND a.xaf_switch_id IN (SELECT s.id FROM xaf_switches s WHERE s.vereniging_id = v AND s.boekjaar_id = y.id);
+        DELETE FROM xaf_files f
+         WHERE f.vereniging_id = v
+           AND f.xaf_switch_id IN (SELECT s.id FROM xaf_switches s WHERE s.vereniging_id = v AND s.boekjaar_id = y.id);
+        DELETE FROM xaf_switches s WHERE s.vereniging_id = v AND s.boekjaar_id = y.id;
         DELETE FROM begroting_regels r
          WHERE r.vereniging_id = v
            AND r.begroting_id IN (SELECT g.id FROM begrotingen g WHERE g.vereniging_id = v AND g.boekjaar_id = y.id);
         DELETE FROM begrotingen g WHERE g.vereniging_id = v AND g.boekjaar_id = y.id;
         DELETE FROM boekjaar_reopenings r WHERE r.vereniging_id = v AND r.boekjaar_id = y.id;
-        DELETE FROM boekjaar_accounts s WHERE s.vereniging_id = v AND s.boekjaar_id = y.id;
         DELETE FROM journal_lines l WHERE l.vereniging_id = v AND l.journal_entry_id = ANY (entries);
         DELETE FROM journal_entries e WHERE e.vereniging_id = v AND e.id = ANY (entries);
         DELETE FROM betalingen_aan_personen p WHERE p.vereniging_id = v AND p.paid_on <= y.ends_on;
@@ -233,10 +269,7 @@ BEGIN
            AND NOT EXISTS (SELECT FROM betalingen_aan_personen p WHERE p.vereniging_id = v AND p.ontvanger_id = o.id)
            AND NOT EXISTS (SELECT FROM ontvanger_jaren j WHERE j.vereniging_id = v AND j.ontvanger_id = o.id);
         DELETE FROM btw_aangiften a WHERE a.vereniging_id = v AND a.ends_on <= y.ends_on;
-        SET CONSTRAINTS boekjaren_vereniging_id_follows_unique DEFERRED;
-        UPDATE boekjaren b SET follows = NULL WHERE b.vereniging_id = v AND b.follows = y.ends_on;
-        DELETE FROM boekjaren b WHERE b.vereniging_id = v AND b.id = y.id;
-        SET CONSTRAINTS boekjaren_vereniging_id_follows_unique IMMEDIATE;
+        UPDATE boekjaren b SET erased_on = today WHERE b.vereniging_id = v AND b.id = y.id;
     EXCEPTION WHEN foreign_key_violation THEN
         PERFORM set_config('opencash.retention_erase', '', true);
         RETURN QUERY SELECT 'referenced', NULL::bigint[], NULL::bigint[];
@@ -261,7 +294,7 @@ BEGIN
     END IF;
     PERFORM set_config('opencash.retention_due', 'on', true);
     RETURN QUERY SELECT DISTINCT b.vereniging_id FROM boekjaren b
-        WHERE (b.ends_on + interval '8 years' - interval '3 months')::date <= today;
+        WHERE b.erased_on IS NULL AND (b.ends_on + interval '8 years' - interval '3 months')::date <= today;
     PERFORM set_config('opencash.retention_due', '', true);
 END $$;
 REVOKE EXECUTE ON FUNCTION verenigingen_with_retention_due(date) FROM PUBLIC;
@@ -291,6 +324,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     tx.query(HOLDS).unprepared().await?;
+    // The day the retention schedule deleted the boekjaar; its row stays for the boekjaren after it.
+    tx.schema()
+        .alter("boekjaren", |table| {
+            table.date("erased_on").nullable();
+        })
+        .await?;
     tx.schema()
         .create("carried_saldi", |table| {
             table.id();
@@ -298,16 +337,29 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .foreign_id("vereniging_id")
                 .default(db::raw!("current_vereniging()"))
                 .references("verenigingen");
-            table.foreign_id("account_id");
-            table.text("rgs_code");
-            table.big_integer("amount");
             // The deleted boekjaar the saldo comes from.
-            table.date("from_starts_on");
-            table.date("from_ends_on");
+            table.foreign_id("boekjaar_id");
+            table.foreign_id("account_id");
+            table.foreign_id("kostenplaats_id").nullable();
+            table.foreign_id("subkostenplaats_id").nullable();
+            table.text("btw_code").nullable();
+            table.text("rgs_mutatie").nullable();
+            table.big_integer("amount");
             table.timestamp_tz("carried_at").use_current();
+            table
+                .foreign(["vereniging_id", "boekjaar_id"])
+                .references("boekjaren", ["vereniging_id", "id"]);
             table
                 .foreign(["vereniging_id", "account_id"])
                 .references("accounts", ["vereniging_id", "id"]);
+            table
+                .foreign(["vereniging_id", "kostenplaats_id"])
+                .references("kostenplaatsen", ["vereniging_id", "id"]);
+            table
+                .foreign(["vereniging_id", "kostenplaats_id", "subkostenplaats_id"])
+                .references("subkostenplaatsen", ["vereniging_id", "kostenplaats_id", "id"]);
+            table.foreign(["btw_code"]).references("btw_codes", ["code"]);
+            table.index(["vereniging_id", "boekjaar_id"]);
             table.check("carried_saldi_amount_check", db::raw!("amount <> 0"));
         })
         .await?;
