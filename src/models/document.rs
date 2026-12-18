@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use laravel::auth::Authorizable;
-use laravel::db;
+use laravel::db::{self, TransactionOutcome};
 use laravel::errors::Status;
 use laravel::http::UploadedFile;
 use laravel::model::{create, model, update};
@@ -211,6 +211,16 @@ impl Document {
             counterparty: None,
         })
         .await?;
+        // The storage takes no part in the transaction, so a rollback removes what it kept.
+        if let Some(outcome) = db::observe_transaction() {
+            let directory = document.directory();
+            task::background(async move {
+                if outcome.wait().await == TransactionOutcome::RolledBack {
+                    storage::delete_directory(&directory).await?;
+                }
+                Ok(())
+            })?;
+        }
         if let Some(original) = kept.original {
             document.put("original", &original).await?;
         }
@@ -452,7 +462,11 @@ impl Document {
     ///
     /// Returns the storage's error.
     pub(crate) async fn delete_files(&self) -> laravel::Result<()> {
-        storage::delete_directory(&format!("documents/{}/{}", self.vereniging_id, self.id)).await
+        storage::delete_directory(&self.directory()).await
+    }
+
+    fn directory(&self) -> String {
+        format!("documents/{}/{}", self.vereniging_id, self.id)
     }
 
     async fn put(&self, file: &str, plaintext: &[u8]) -> laravel::Result<()> {
@@ -469,7 +483,7 @@ impl Document {
     }
 
     fn path(&self, file: &str) -> String {
-        format!("documents/{}/{}/{file}", self.vereniging_id, self.id)
+        format!("{}/{file}", self.directory())
     }
 }
 

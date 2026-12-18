@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, Link } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, FileTextIcon, ScaleIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, FileDownIcon, FileTextIcon, ScaleIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { type AccountKind, AccountLink, KindBadge } from '@/components/account-link';
@@ -10,6 +10,7 @@ import { AddDocument } from '@/components/add-document';
 import { AmountInput } from '@/components/AmountInput';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
 import { Page } from '@/components/page';
+import { type Xaf, XafMapping, XafUpload } from '@/components/xaf-import';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -48,6 +49,8 @@ interface Props {
     /** The documents of the opening entry. */
     documents: DocumentFile[];
     saldi: Saldo[];
+    /** The XAF of the boekjaar before: its mapping while it waits, or the year it came from once posted. */
+    xaf: Xaf | null;
 }
 
 /** Sums the saldi on the debit and the credit side. */
@@ -66,7 +69,7 @@ function totals(saldi: Saldo[], cents: (saldo: Saldo) => number) {
 }
 
 /** Takes one start saldo per balans account of the first boekjaar, posted as one opening entry. */
-export default function Show({ boekjaar, entry, canEnter, canAddDocument, documents, saldi }: Props) {
+export default function Show({ boekjaar, entry, canEnter, canAddDocument, documents, saldi, xaf }: Props) {
     const t = useMessages();
     const b = t.beginbalans;
     const { money, date } = useFormat();
@@ -89,8 +92,11 @@ export default function Show({ boekjaar, entry, canEnter, canAddDocument, docume
                     `${b.line} ${date(boekjaar.date)}`
                 ) : undefined
             }
+            action={canEnter && !xaf && <XafUpload />}
         >
-            {!entry && !canEnter ? (
+            {canEnter && xaf?.rows ? (
+                <XafMapping xaf={xaf} />
+            ) : !entry && !canEnter ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>
                         <EmptyMedia variant="icon">
@@ -214,6 +220,16 @@ export default function Show({ boekjaar, entry, canEnter, canAddDocument, docume
                         );
                     }}
                 </Form>
+            )}
+            {entry && xaf && (
+                <a
+                    href="/beginbalans/xaf"
+                    download
+                    className="inline-flex items-center gap-2 self-start text-sm underline underline-offset-4"
+                >
+                    <FileDownIcon aria-hidden className="size-4" />
+                    {b.xaf.history(xaf.fiscalYear)}
+                </a>
             )}
             {entry && (
                 <Card className="max-w-4xl">

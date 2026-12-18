@@ -10,12 +10,13 @@ use laravel::prelude::*;
 use opencash_money::Side;
 use serde_json::{Value, json};
 
-use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
+use crate::http::handlers::{home, journal_entries};
 use crate::models::beginbalans::{self, Beginbalans};
-use crate::models::{BoekjaarState, Document, JournalEntry, LedgerPolicy, User};
+use crate::models::{Account, BoekjaarState, Document, JournalEntry, LedgerPolicy, User, XafImport};
 
-/// Shows the beginbalans: the form while the first boekjaar has none, its saldi once posted.
+/// Shows the beginbalans: the form while the first boekjaar has none, the mapping of a read-in XAF
+/// while it waits, its saldi once posted.
 pub async fn show(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let boekjaar = beginbalans::first_boekjaar(user.vereniging_id).await?;
@@ -31,6 +32,35 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
     let can_add_document = entry.is_some() && user.can(LedgerPolicy::configure, ()).await?;
     let can_enter =
         entry.is_none() && boekjaar.state == BoekjaarState::Open && user.can(LedgerPolicy::configure, ()).await?;
+    let xaf = match XafImport::of(user.vereniging_id).await? {
+        Some(import) if import.journal_entry_id.is_some() => json!({ "fiscalYear": import.fiscal_year }),
+        Some(import) if can_enter => {
+            let mappings = import.mappings().await?;
+            let result: i64 = mappings.iter().filter(|row| !row.balans).map(|row| row.closing).sum();
+            let accounts: Vec<Value> = Account::chart(user.vereniging_id, boekjaar.starts_on)
+                .await?
+                .into_iter()
+                .map(|account| {
+                    json!({
+                        "value": account.id.to_string(),
+                        "number": account.number,
+                        "name": if english { account.name_en } else { account.name },
+                        "balans": account.rgs_code.starts_with('B'),
+                    })
+                })
+                .collect();
+            json!({
+                "fiscalYear": import.fiscal_year,
+                "endsOn": import.ends_on,
+                "result": -result,
+                "rows": mappings,
+                "accounts": accounts,
+                "rgsCodes": Account::rgs_codes().await?,
+                "kostenplaatsen": journal_entries::kostenplaatsen(user.vereniging_id).await?,
+            })
+        }
+        _ => Value::Null,
+    };
     let saldi: Vec<Value> = if entry.is_none() && !can_enter {
         Vec::new()
     } else {
@@ -57,6 +87,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
             boekjaar => json!({ "id": boekjaar.id, "label": boekjaar.label(), "date": boekjaar.starts_on }),
             entry => entry.map(|entry: JournalEntry| json!({ "id": entry.id, "number": boekjaar.entry_number(entry.number) })),
             canEnter => can_enter,
+            xaf,
             canAddDocument => can_add_document,
             documents,
             saldi,
