@@ -21,7 +21,7 @@ use laravel::testing::prelude::*;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
-use super::admin::broken_links;
+use super::admin::database_user::broken_links;
 use super::database::with_own_database;
 use super::documents::session;
 use super::verenigingen::{accepted, give_role, member, vereniging};

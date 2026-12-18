@@ -52,7 +52,8 @@ pub use leaving::{
 };
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
-    Check, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery, RecoveryCodeMail, ResetError, backed_up,
+    Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
+    RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};

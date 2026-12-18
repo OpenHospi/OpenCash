@@ -290,6 +290,8 @@ const en: Messages = {
         iban: 'Enter a valid IBAN.',
         ibanTaken: 'This IBAN has been added already.',
         lastPasskey: 'You cannot remove your only passkey. Add another one first.',
+        hardwareKey:
+            'Your association requires a hardware security key or another passkey without a backup. Use one of those.',
         lastPenningmeester: 'The association always keeps at least one treasurer.',
         ownReset: 'You do not reset your own passkeys; use a recovery code.',
         noPasskey: 'They have no passkey yet; send the invitation again.',
@@ -1177,6 +1179,9 @@ const en: Messages = {
         notices: 'Address for notices',
     },
     leden: {
+        hardwareKey: 'Hardware security key for every role',
+        hardwareKeyWhy:
+            'Every role then signs in with a hardware security key or another passkey without a backup. The board gets an e-mail.',
         invite: 'Invite',
         inviteTitle: 'Invite someone',
         caption: 'Users and roles',
@@ -1306,8 +1311,10 @@ const en: Messages = {
         cancelled: 'Cancelled. Nothing changed.',
         backedUp: 'Backed up',
         notBackedUp: 'Only on this device',
+        canBackUp: 'Can be backed up',
         backupWhy:
-            'A backed-up passkey is also in your password manager; a key without backup lives only on the device itself.',
+            'A backed-up passkey is also in your password manager; one that can be backed up may end up there. A key that cannot lives only on the device itself.',
+        hardwareKeyDue: 'Your association requires a hardware security key. Add one before you continue.',
         codesLeft: (left: number, total: number) => `${left} of ${total} codes left`,
         newCodes: 'Create new codes',
         newCodesTitle: 'Create new recovery codes?',
