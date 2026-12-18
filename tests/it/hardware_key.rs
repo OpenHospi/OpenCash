@@ -167,7 +167,7 @@ async fn the_requirement_covers_every_role_and_no_member(app: Application) -> la
 // passkey with BE = 0; the refusal is audited.
 #[laravel::test]
 async fn a_passkey_that_can_be_backed_up_is_refused_while_it_is_required(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (session, mut first) = enrolled(&app, &link).await;
     require(vereniging).await?;
 
@@ -202,7 +202,7 @@ async fn a_passkey_that_can_be_backed_up_is_refused_while_it_is_required(app: Ap
 
 #[laravel::test]
 async fn an_invited_role_enrols_no_passkey_that_can_be_backed_up(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     require(vereniging).await?;
     let enrol = async |flags: u8| {
         let page = app.get(&link).await;
@@ -233,7 +233,7 @@ async fn an_invited_role_enrols_no_passkey_that_can_be_backed_up(app: Applicatio
 // comes first; once one is held, the synced passkey no longer counts.
 #[laravel::test]
 async fn a_role_with_only_a_synced_passkey_adds_a_hardware_key_first(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let page_of_link = app.get(&link).await;
     let options = page_of_link
         .assert_inertia()

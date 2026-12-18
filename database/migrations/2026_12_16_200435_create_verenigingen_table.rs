@@ -5,8 +5,6 @@ use laravel::db::{self, Transaction};
 
 // NOTE: PostgreSQL 18 documentation, 5.9: FORCE applies a policy to the table's owner, the role
 // the application connects as. Foreign keys skip policies, so they carry the vereniging.
-// The sign-in link /v/<slug> names a vereniging before anyone is signed in, so the policy `sign_in`
-// shows the one row whose slug the transaction set in `opencash.slug`, and no other.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "CREATE FUNCTION current_vereniging() RETURNS bigint LANGUAGE sql STABLE
@@ -18,7 +16,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .create("verenigingen", |table| {
             table.id();
             table.text("name");
-            table.text("slug").unique();
             // NOTE: docs/ARCHITECTURE.md 4.3: a new vereniging starts pending; what reaches third
             // parties waits for the OpenCash team.
             table.text("status").default("pending");
@@ -36,10 +33,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // Accounts refer to the pair, so their numbers keep the vereniging's length.
             table.unique(["id", "account_number_length"]);
             table.check(
-                "verenigingen_slug_check",
-                db::raw!("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) <= 63"),
-            );
-            table.check(
                 "verenigingen_status_check",
                 db::raw!("status IN ('pending', 'active', 'rejected', 'suspended')"),
             );
@@ -56,8 +49,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     // The schema builder has no row-level security.
     tx.query(
         "ALTER TABLE verenigingen ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
-         CREATE POLICY vereniging ON verenigingen USING (id = current_vereniging());
-         CREATE POLICY sign_in ON verenigingen FOR SELECT USING (slug = current_setting('opencash.slug', true));",
+         CREATE POLICY vereniging ON verenigingen USING (id = current_vereniging());",
     )
     .unprepared()
     .await?;

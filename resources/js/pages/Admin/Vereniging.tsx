@@ -34,7 +34,6 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, dele
     const changed = page.flash.changed === true;
     const href = `${base}/verenigingen/${vereniging.id}`;
     const facts: [string, string | number][] = [
-        [a.slug, `/v/${vereniging.slug}`],
         [a.status, a.statuses[vereniging.status]],
         [a.users, vereniging.users],
         [a.entries, vereniging.journal_entries],

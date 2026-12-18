@@ -5,7 +5,7 @@ use laravel::db::{self, Transaction};
 
 // NOTE: docs/ARCHITECTURE.md 4.4 (#45): a sign-in domain routes only once its vereniging proved it by
 // DNS TXT, and then for that vereniging alone (ASVS 5.0 6.8.1). The policy `sign_in` shows a guest's
-// sign-in the one verified row whose domain the transaction names, as `verenigingen` does for a slug.
+// sign-in the one verified row whose domain the transaction names.
 const RULES: &str = "
 CREATE UNIQUE INDEX sign_in_domains_verified_unique ON sign_in_domains (domain) WHERE verified_at IS NOT NULL;
 CREATE UNIQUE INDEX users_issuer_subject_index_unique ON users (vereniging_id, issuer_subject_index)

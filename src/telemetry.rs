@@ -15,7 +15,7 @@ use opentelemetry_sdk::error::OTelSdkResult;
 use opentelemetry_sdk::resource::TelemetryResourceDetector;
 use opentelemetry_sdk::trace::{Sampler, SdkTracerProvider, SpanData, SpanExporter};
 
-/// Attributes that hold a filled-in path or a cache key, which can quote a slug, an e-mail address
+/// Attributes that hold a filled-in path or a cache key, which can quote an id, an e-mail address
 /// or a client's IP address, and the source file path, which names the build machine's home
 /// folder; `code.module.name` and `code.line.number` still place the code.
 const LEFT_OUT: [&str; 4] = ["url.path", "path", "cache.key", "code.file.path"];
@@ -86,7 +86,7 @@ pub fn tracer_provider(config: &Config) -> Result<Option<SdkTracerProvider>, Exp
 /// A span exporter that leaves out the filled-in path of a request and every cache key, and
 /// writes the route template where an event's name quotes the path.
 // NOTE: ASVS 5.0 16.2.5 and AVG art. 5 lid 1 onder c: laravel-rust 0.4 exports a request's path
-// as written (tracing.md, "What's traced"), and a path such as /v/{slug} names a vereniging.
+// as written (tracing.md, "What's traced"), and a path such as /invitations/{user} names a user.
 #[derive(Debug)]
 pub struct RouteOnly<E>(pub E);
 

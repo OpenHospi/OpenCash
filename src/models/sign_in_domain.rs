@@ -243,21 +243,4 @@ impl SignInDomain {
         })
         .await
     }
-
-    /// Tells whether an address is at one of the vereniging's verified domains.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error.
-    pub async fn admits(vereniging: VerenigingId, email: &str) -> laravel::Result<bool> {
-        let Some((_, domain)) = email.rsplit_once('@') else {
-            return Ok(false);
-        };
-        Self::query()
-            .filter(Self::vereniging_id.eq(vereniging))
-            .filter(Self::domain.eq(domain.to_lowercase()))
-            .filter(Self::verified_at.is_not_null())
-            .exists()
-            .await
-    }
 }
