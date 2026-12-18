@@ -10,13 +10,13 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey, bank_accounts,
     bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights, btw_aangiften, btw_statuses,
-    budget_warning, buffer_floor, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
-    declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files,
-    document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
-    journal_entries, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving, other_sessions,
-    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
-    roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
-    vereniging_sign_in,
+    budget_warning, buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals,
+    declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details,
+    document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home,
+    invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving,
+    other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
+    recovery_codes, reports, rgs_moves, roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer,
+    te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -168,6 +168,8 @@ pub fn routes(route: &mut Router) {
         route.post("/begrotingen", begrotingen::store);
         route.put("/begrotingen/{begroting}", begrotingen::update);
         route.put("/begrotingen/{begroting}/vaststelling", begrotingen::adopt);
+        route.get("/settings/rekeningschema", chart_of_accounts::index);
+        route.post("/settings/rekeningschema/overstap", rgs_moves::store);
         route.get("/settings/bankrekeningen", bank_accounts::index);
         route.post("/settings/bankrekeningen", bank_accounts::store);
         route.get("/settings/btw", fiscal_status::show);

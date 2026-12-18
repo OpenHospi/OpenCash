@@ -49,6 +49,9 @@ pub enum AuditAction {
     AccountChanged,
     /// Every account number got longer; the subject is the vereniging.
     AccountNumbersLengthened,
+    /// The penningmeester confirmed the move to a later RGS release, which applies when the next
+    /// boekjaar opens; the subject is the vereniging.
+    RgsMoveConfirmed,
     /// A kostenplaats was added; the subject is the kostenplaats.
     KostenplaatsAdded,
     /// A kostenplaats was renamed, renumbered, switched on or off, or marked as a commissie or not;
