@@ -10,7 +10,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use opencash_bank::{
     AccountNumber, BalanceKind, BankBalance, BankFile as ReadFile, BankStatement as Statement, BankTransaction,
-    read_camt053, unpack_zip,
+    LINE_KEY_VERSION, LineKey, read_camt053, unpack_zip,
 };
 
 use super::file::BankFile;
@@ -180,13 +180,22 @@ async fn store_line(
     let account = statement.bank_account_id;
     let key = transaction.key.to_stored();
     let index = BankLine::index_of_key(vereniging, &key).await?;
-    let retiring = encryption::retiring_blind_index(vereniging, super::line::KEY_INDEX, key.as_bytes()).await?;
-    for candidate in std::iter::once(&index).chain(&retiring) {
+    let mut candidates = vec![index.clone()];
+    // NOTE: #564: a line stored under key version 1 is matched on that key too, so it is not added again.
+    let first_version_key = transaction.first_version_key.as_ref().map(LineKey::to_stored);
+    if let Some(first) = &first_version_key {
+        candidates.push(BankLine::index_of_key(vereniging, first).await?);
+    }
+    for stored_key in std::iter::once(&key).chain(&first_version_key) {
+        let retiring = encryption::retiring_blind_index(vereniging, super::line::KEY_INDEX, stored_key.as_bytes());
+        candidates.extend(retiring.await?);
+    }
+    for candidate in candidates {
         let stored = BankLine::query()
             .filter(
                 BankLine::vereniging_id.eq(vereniging)
                     & BankLine::bank_account_id.eq(account)
-                    & BankLine::line_key.eq(candidate.clone()),
+                    & BankLine::line_key.eq(candidate),
             )
             .exists()
             .await?;
@@ -210,9 +219,10 @@ async fn store_line(
     // The unique key on (vereniging, account, line key) keeps a line once, also against an upload
     // that runs at the same time.
     let inserted = db::query!(
-        "INSERT INTO bank_lines (id, bank_account_id, bank_statement_id, line_key, booked_on, cents, details,
-                                 counterparty_index)
-         VALUES ({id}, {account}, {statement.id}, {index}, {booked_on}, {cents}, {sealed}, {counterparty_index})
+        "INSERT INTO bank_lines (id, bank_account_id, bank_statement_id, line_key, line_key_version, booked_on, cents,
+                                 details, counterparty_index)
+         VALUES ({id}, {account}, {statement.id}, {index}, {LINE_KEY_VERSION}, {booked_on}, {cents}, {sealed},
+                 {counterparty_index})
          ON CONFLICT DO NOTHING"
     )
     .insert()
