@@ -32,7 +32,8 @@ interface Switches {
 interface Tijdvak {
     from: string;
     to: string;
-    aangifte: { id: number; on: string } | null;
+    /** The mark; `on` is null for a tijdvak filed elsewhere on an unknown date. */
+    aangifte: { id: number; on: string | null; elsewhere: boolean } | null;
 }
 
 type Props = {
@@ -279,7 +280,15 @@ function Aangiften({
                     <TableBody>
                         {tijdvakken.map((tijdvak) => {
                             const label = `${date(tijdvak.from)} – ${date(tijdvak.to)}`;
-                            const on = tijdvak.aangifte ? date(tijdvak.aangifte.on) : t.btw.notAangegeven;
+                            const aangifte = tijdvak.aangifte;
+                            const on =
+                                aangifte === null
+                                    ? t.btw.notAangegeven
+                                    : aangifte.on === null
+                                      ? t.btw.elsewhereUnknown
+                                      : aangifte.elsewhere
+                                        ? t.btw.elsewhere(date(aangifte.on))
+                                        : date(aangifte.on);
                             return (
                                 <TableRow key={tijdvak.from}>
                                     <TableHead scope="row" className="font-normal whitespace-normal tabular-nums">

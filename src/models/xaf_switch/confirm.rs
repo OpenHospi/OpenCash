@@ -7,8 +7,9 @@
 use std::collections::{BTreeSet, HashMap};
 
 use laravel::db;
-use laravel::model::update;
+use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use laravel::validation::{Sometimes, invalid};
 use opencash_money::{Amount, Side, Signed};
 use serde::Serialize;
@@ -18,8 +19,9 @@ use crate::models::boekjaar::today;
 
 use crate::models::report;
 use crate::models::{
-    Account, AccountChange, AccountId, AuditAction, AuditRecord, Boekjaar, BtwPlicht, JournalEntry, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, NewAccount, NewEntry, NewLine, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
+    Account, AccountChange, AccountId, AuditAction, AuditRecord, Boekjaar, BtwAangifte, BtwPlicht, JournalEntry,
+    Kostenplaats, KostenplaatsId, LedgerPolicy, NewAccount, NewEntry, NewLine, Subkostenplaats, SubkostenplaatsId,
+    User, Vereniging,
 };
 
 /// An account of a pending switch with what OpenCash proposes for it.
@@ -64,6 +66,27 @@ pub struct Confirmation {
     #[validate(max_items(5000).message("tooManySaldi"))]
     #[serde(default)]
     pub codes: Vec<CodeChoice>,
+    #[validate(max_items(60).message("tooManySaldi"))]
+    #[serde(default)]
+    pub filed: Vec<FiledChoice>,
+}
+
+/// The date a btw tijdvak before the switch was filed from the package before, when the
+/// penningmeester knows it.
+#[laravel::input]
+pub struct FiledChoice {
+    #[validate(required.message("required"))]
+    pub starts_on: Date,
+    pub aangegeven_on: Option<Date>,
+}
+
+/// A btw tijdvak that ends before the switch date while the vereniging was btw-plichtig, which
+/// the vereniging filed from the package before.
+#[derive(Clone, Copy, Debug, db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FiledTijdvak {
+    pub starts_on: Date,
+    pub ends_on: Date,
 }
 
 /// The mapping of one account of the files: an OpenCash account, or a new account under an RGS
@@ -214,6 +237,7 @@ impl XafSwitch {
         let chart = Account::chart(vereniging, boekjaar.starts_on).await?;
         let bookable: BTreeSet<String> = Account::rgs_codes().await?.into_iter().collect();
         let opening = switch.opening_saldi().await?;
+        let filed = filing_dates(&switch.filed_tijdvakken().await?, &choices.filed)?;
 
         for code in codes {
             let index = code_index.get(&code.id).copied().or_abort(500)?;
@@ -328,7 +352,7 @@ impl XafSwitch {
         }
         let entry = NewEntry::new(boekjaar.starts_on, description, lines)?.opening();
         let posted = JournalEntry::post(actor, "POST /beginbalans/xaf/bevestiging", entry).await?;
-        switch.mark_filed().await?;
+        switch.mark_filed(&filed).await?;
         let journal_entry_id = Some(posted.id);
         update!(switch { journal_entry_id }).await?;
         AuditRecord::write(Some(actor.id), AuditAction::XafImportConfirmed, switch.id.into(), None).await?;
@@ -434,30 +458,80 @@ impl XafSwitch {
         Ok(())
     }
 
-    /// Records every btw tijdvak of the boekjaar that ends before the switch date, while the
-    /// vereniging was btw-plichtig, as aangegeven: it filed that one from the package before.
+    /// Lists every btw tijdvak of the boekjaar that ends by the switch date while the vereniging
+    /// was btw-plichtig and is not marked yet: it filed those from the package before.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
     // NOTE: Wet OB 1968 art. 14 lid 1 and AWR art. 19 lid 1: an aangifte per tijdvak; the one
     // filed elsewhere takes no new btw line in OpenCash, as a marked tijdvak does (AWR art. 10a).
-    async fn mark_filed(&self) -> laravel::Result<()> {
+    pub async fn filed_tijdvakken(&self) -> laravel::Result<Vec<FiledTijdvak>> {
         let boekjaar = self.boekjaar().await?;
-        let (starts_on, switched_on, on) = (boekjaar.starts_on, self.switched_on, today()?);
+        let (starts_on, switched_on) = (boekjaar.starts_on, self.switched_on);
         let plichtig = BtwPlicht::BtwPlichtig;
         db::query!(
-            "INSERT INTO btw_aangiften (starts_on, ends_on, aangegeven_on)
-             SELECT lower(t), upper(t) - 1, {on}
+            "SELECT lower(t)::date AS starts_on, (upper(t) - 1)::date AS ends_on
                FROM btw_tijdvakken({starts_on}, {switched_on}) t
               WHERE upper(t) <= {switched_on}
                 AND (SELECT b.status FROM btw_status b
                       WHERE b.vereniging_id = current_vereniging() AND b.ingangsdatum < upper(t)
                       ORDER BY b.ingangsdatum DESC LIMIT 1) = {plichtig}
                 AND NOT EXISTS (SELECT FROM btw_aangiften a
-                                 WHERE a.vereniging_id = current_vereniging() AND a.starts_on = lower(t))"
+                                 WHERE a.vereniging_id = current_vereniging() AND a.starts_on = lower(t))
+              ORDER BY 1"
         )
-        .insert()
-        .await?;
+        .select_as::<FiledTijdvak>()
+        .await
+    }
+
+    /// Records the tijdvakken of [`Self::filed_tijdvakken`] as filed elsewhere, each on the date
+    /// the penningmeester gave or on an unknown date.
+    async fn mark_filed(&self, filed: &[(FiledTijdvak, Option<Date>)]) -> laravel::Result<()> {
+        for (tijdvak, aangegeven_on) in filed {
+            create!(BtwAangifte {
+                starts_on: tijdvak.starts_on,
+                ends_on: tijdvak.ends_on,
+                aangegeven_on: *aangegeven_on,
+                elsewhere: true,
+            })
+            .await?;
+        }
 
         Ok(())
     }
+}
+
+/// Pairs each tijdvak filed elsewhere with the date the penningmeester gave for it, if any.
+///
+/// # Errors
+///
+/// Returns a validation error on `filed.<n>.starts_on` for a choice of no such tijdvak and on
+/// `filed.<n>.aangegeven_on` for a date after today.
+fn filing_dates(
+    tijdvakken: &[FiledTijdvak],
+    choices: &[FiledChoice],
+) -> laravel::Result<Vec<(FiledTijdvak, Option<Date>)>> {
+    let today = today()?;
+    let mut dates: HashMap<Date, Date> = HashMap::new();
+    for (index, choice) in choices.iter().enumerate() {
+        if !tijdvakken.iter().any(|tijdvak| tijdvak.starts_on == choice.starts_on) {
+            let field = format!("filed.{index}.starts_on");
+            invalid!(field.as_str() => "btwTijdvak");
+        }
+        if let Some(on) = choice.aangegeven_on {
+            if on > today {
+                let field = format!("filed.{index}.aangegeven_on");
+                invalid!(field.as_str() => "xafFiledFuture");
+            }
+            dates.insert(choice.starts_on, on);
+        }
+    }
+
+    Ok(tijdvakken
+        .iter()
+        .map(|tijdvak| (*tijdvak, dates.get(&tijdvak.starts_on).copied()))
+        .collect())
 }
 
 /// Indexes the choices by id and checks that they name each of `ids` once.

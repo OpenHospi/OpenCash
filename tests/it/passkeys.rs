@@ -248,11 +248,7 @@ async fn the_notice_goes_to_the_user_with_ids_on_the_queue(app: Application) -> 
     app.job(PasskeyNotice { ..*job }).await.assert_succeeded();
     mail.assert_sent_where::<PasskeyChangedMail>(|sent| {
         let text = sent.text().unwrap_or_default();
-        // NOTE: #608: the notice names neither the account nor the vereniging; it links to the account.
-        sent.has_to("pen@example.test")
-            && !text.contains("Pen ")
-            && !text.contains("Synthetica")
-            && text.contains("/account/passkeys")
+        sent.has_to("pen@example.test") && text.contains("Pen") && text.contains("Synthetica")
     });
 
     Ok(())

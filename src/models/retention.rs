@@ -226,8 +226,7 @@ async fn delete_files(vereniging: VerenigingId) -> laravel::Result<()> {
     Ok(())
 }
 
-/// The e-mail that tells the bestuur a boekjaar is about to be deleted, without the vereniging's
-/// name (#608).
+/// The e-mail that tells the bestuur a boekjaar of their vereniging is about to be deleted.
 #[derive(Debug, Mailable)]
 #[mail(subject = "{subject}", view = "mail.boekjaar-retention")]
 pub struct RetentionMail {
@@ -238,29 +237,37 @@ pub struct RetentionMail {
     starts_on: String,
     ends_on: String,
     deleted_on: String,
-    export: String,
+    vereniging: String,
+    link: String,
 }
 
 impl RetentionMail {
-    /// Writes the notice that the boekjaar from `starts_on` to `ends_on` is deleted after
-    /// `kept_until`, in `locale`.
+    /// Writes the notice to the bestuur of `vereniging` that the boekjaar from `starts_on` to
+    /// `ends_on` is deleted after `kept_until`, in `locale`.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read or the date leaves the calendar.
-    pub fn new(locale: Locale, starts_on: Date, ends_on: Date, kept_until: Date) -> laravel::Result<Self> {
+    pub fn new(
+        locale: Locale,
+        vereniging: &str,
+        starts_on: Date,
+        ends_on: Date,
+        kept_until: Date,
+    ) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "boekjaar_retention")?;
-        let why = crate::mail::why(&t, "boekjaar_retention")?;
+        let why = crate::mail::why(&t, "boekjaar_retention")?.replace(":vereniging", vereniging);
         let deleted_on = kept_until.checked_add(1.day())?.to_string();
         Ok(Self {
-            subject,
+            subject: subject.replace(":vereniging", vereniging).replace(":date", &deleted_on),
             t,
             why,
             locale,
             starts_on: starts_on.to_string(),
             ends_on: ends_on.to_string(),
             deleted_on,
-            export: route!(exports::index)?,
+            vereniging: vereniging.to_owned(),
+            link: route!(exports::index)?,
         })
     }
 }
@@ -290,6 +297,7 @@ impl RetentionMailing {
                     return Ok(Vec::new());
                 };
                 let kept_until = boekjaar.kept_until()?;
+                let found = Vereniging::find_or_fail(vereniging).await?;
                 let bestuur = Role::current()
                     .filter(Role::vereniging_id.eq(vereniging))
                     .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
@@ -301,17 +309,24 @@ impl RetentionMailing {
                     .await?;
                 let mut mails = Vec::with_capacity(users.len() + 1);
                 for user in &users {
-                    let mail =
-                        RetentionMail::new(user.language().await?, boekjaar.starts_on, boekjaar.ends_on, kept_until)?;
+                    let mail = RetentionMail::new(
+                        user.language().await?,
+                        &found.name,
+                        boekjaar.starts_on,
+                        boekjaar.ends_on,
+                        kept_until,
+                    )?;
                     mails.push((user.person().await?, mail));
                 }
                 // NOTE: docs/ARCHITECTURE.md 4.3: the role address of the signup hears about retention.
-                if let Some(email) = Vereniging::find_or_fail(vereniging)
-                    .await?
-                    .decrypt_role_address()
-                    .await?
-                {
-                    let mail = RetentionMail::new(Locale::default(), boekjaar.starts_on, boekjaar.ends_on, kept_until)?;
+                if let Some(email) = found.decrypt_role_address().await? {
+                    let mail = RetentionMail::new(
+                        Locale::default(),
+                        &found.name,
+                        boekjaar.starts_on,
+                        boekjaar.ends_on,
+                        kept_until,
+                    )?;
                     mails.push((
                         Person {
                             name: email.clone(),

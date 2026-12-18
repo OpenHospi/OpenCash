@@ -184,6 +184,11 @@ pub enum AuditAction {
     IssuerConnected,
     /// The penningmeester removed the vereniging's issuer; the subject is the issuer.
     IssuerDisconnected,
+    /// The penningmeester switched on the IBAN prefill from the issuer; the subject is the issuer.
+    IbanPrefillOn,
+    /// The penningmeester switched off the IBAN prefill, which removed the kept IBANs; the subject is
+    /// the issuer.
+    IbanPrefillOff,
     /// The vereniging's issuer refused a signed-in user's grant, which ended every session of the
     /// user; the subject is the user.
     IssuerRevoked,

@@ -162,14 +162,12 @@ async fn a_member_without_a_role_submits_and_nothing_is_booked(app: Application)
     let mail = mail::fake();
     app.job(DeclaratieNotice { ..*job }).await.assert_succeeded();
     mail.assert_sent_times::<DeclaratieMail>(1);
-    // NOTE: docs/ARCHITECTURE.md 4.4 and #608: the e-mail links to the declaratie and holds nothing
-    // of it.
-    let link = format!("/declaraties/{}", declaratie.id);
+    // NOTE: the owner's decision on #661: the e-mail names the declaratie and its amount.
     mail.assert_sent_where::<DeclaratieMail>(|notice| {
         notice.has_to("lid@example.test")
-            && notice.text().is_some_and(|text| {
-                text.contains(&link) && !text.contains("Boodschappen borrel") && !text.contains("34,95")
-            })
+            && notice
+                .text()
+                .is_some_and(|text| text.contains("Boodschappen borrel") && text.contains("€ 34,95"))
     });
 
     // The same IBAN again is not new; another one is.
