@@ -1,26 +1,30 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The upload of a camt.053 statement file into Te verwerken.
+//! The upload of a camt.053 statement file, or a ZIP file of them, into Te verwerken.
 
 use laravel::auth::Authenticated;
 use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::validation::invalid;
-use opencash_bank::ErrorKind;
+use opencash_bank::{ArchiveError, ErrorKind};
 
 use crate::http::handlers::te_verwerken;
-use crate::models::{BankError, BankStatement, User};
+use crate::models::{BankError, BankStatement, MAX_UPLOAD_BYTES, User};
+
+// The validation attribute takes a literal only.
+const _: () = assert!(MAX_UPLOAD_BYTES == 10240 * 1024);
 
 // NOTE: laravel-rust 0.4 validation.md, "Files": XML has nothing in its contents that `mimes`
-// recognises, so the name is checked here and the reader refuses any file that is no camt.053.
-/// One statement file of at most 10 MB.
+// recognises, so the name is checked here, the reader refuses any file that is no camt.053, and
+// the handler holds a ZIP file's name to its detected contents (OWASP ASVS 5.0 5.2.2).
+/// One statement file, or a ZIP file of them, of at most [`MAX_UPLOAD_BYTES`].
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Upload {
     #[validate(
         required.message("required"),
-        extensions("xml").message("bankKind"),
+        extensions("xml", "zip").message("bankKind"),
         max_kilobytes(10240).message("bankSize")
     )]
     pub file: UploadedFile,
@@ -31,12 +35,33 @@ pub async fn store(
     Authenticated(user): Authenticated<User>,
     Valid(upload): Valid<Upload>,
 ) -> laravel::Result<Redirect> {
-    let bytes = upload.file.bytes().await?.to_vec();
-    match BankStatement::import(&user, bytes).await {
+    let zip = upload
+        .file
+        .client_extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("zip"));
+    if zip != (upload.file.extension() == Some("zip")) {
+        invalid!(file => "bankKind");
+    }
+    let bytes = upload.file.bytes().await?;
+    match BankStatement::import(&user, bytes, zip).await {
         Ok(_) => Ok(redirect!(te_verwerken::index)),
         Err(error) => match error.downcast_ref::<BankError>() {
             Some(BankError::Unreadable(read)) if read.kind == ErrorKind::NotEuro => invalid!(file => "bankNotEuro"),
             Some(BankError::Unreadable(_)) => invalid!(file => "bankUnreadable"),
+            Some(BankError::UnreadableEntry(_, read)) if read.kind == ErrorKind::NotEuro => {
+                invalid!(file => "bankNotEuro")
+            }
+            Some(BankError::UnreadableEntry(name, _)) => invalid!(file => format!("bankEntryUnreadable|{name}")),
+            Some(BankError::Archive(archive)) => invalid!(file => match archive {
+                ArchiveError::Damaged => "bankZipDamaged".to_owned(),
+                ArchiveError::TooManyEntries => "bankZipEntries".to_owned(),
+                ArchiveError::TooLarge => "bankZipSize".to_owned(),
+                ArchiveError::Empty => "bankZipEmpty".to_owned(),
+                ArchiveError::Encrypted(name) => format!("bankZipEncrypted|{name}"),
+                ArchiveError::Path(name) | ArchiveError::Link(name) => format!("bankZipPath|{name}"),
+                ArchiveError::Nested(name) => format!("bankZipNested|{name}"),
+                ArchiveError::NotStatement(name) => format!("bankZipNotStatement|{name}"),
+            }),
             Some(BankError::NoIban) => invalid!(file => "bankNoIban"),
             // The message names the account by its last four characters only.
             Some(BankError::UnknownAccount(masked)) => {

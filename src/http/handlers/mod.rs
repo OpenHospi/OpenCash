@@ -46,6 +46,7 @@ pub mod fixtures;
 pub mod hardware_key;
 pub mod home;
 pub mod invitations;
+pub mod issuer_reauthentications;
 pub mod issuer_sign_in;
 pub mod journal_entries;
 pub mod kostenplaats_accounts;

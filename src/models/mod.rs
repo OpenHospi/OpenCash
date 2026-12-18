@@ -37,7 +37,7 @@ pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRol
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Imported,
-    LineDetails, Processing, Proposal, Registration,
+    LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
 pub use betaling_aan_persoon::{

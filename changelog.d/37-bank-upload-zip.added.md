@@ -1,0 +1,1 @@
+- The penningmeester uploads a ZIP file of camt.053 statements, such as the web download of ASN Bank. Each statement in it is read, and an entry OpenCash refuses (one with a password, an archive inside the archive, a file that is no camt.053 statement) is named in the message.
