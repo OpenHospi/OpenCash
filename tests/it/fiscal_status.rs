@@ -12,6 +12,7 @@ use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 use serde_json::json;
 
+use crate::tax_numbers::{known, vies};
 use crate::verenigingen::{assert_forbidden, give_role, member, vereniging};
 
 const BTW: &str = "/settings/btw";
@@ -565,6 +566,7 @@ async fn the_penningmeester_enters_and_removes_the_btw_id_which_is_stored_encryp
     app: Application,
 ) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
+    let _vies = vies(known(true));
 
     as_user(app.get(BTW), a, &pen)
         .await
@@ -664,6 +666,7 @@ async fn a_btw_id_of_another_form_is_refused(app: Application) -> laravel::Resul
 async fn only_the_penningmeester_sets_the_btw_id_of_their_own_vereniging(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     let (b, pen_b) = vereniging(&app, "B").await?;
+    let _vies = vies(known(true));
     let holders = a
         .scope(async || {
             let mut holders = Vec::new();
