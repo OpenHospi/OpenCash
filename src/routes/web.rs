@@ -18,10 +18,10 @@ use crate::http::handlers::{
     home, iban_prefill, integrations, invitations, issuer_reauthentications, issuer_sign_in, journal_entries,
     kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving,
     mollie_authorizations, mollie_connections, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions,
-    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
-    rgs_moves, roles, second_factor, sessions, sign_in, sign_in_domains, sign_in_settings, signup, site,
-    skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
-    vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
+    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
+    recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_domains,
+    sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
+    user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -127,6 +127,10 @@ pub fn routes(route: &mut Router) {
         route.post("/boekingen/concepten", concepts::store);
         route.put("/boekingen/concepten/{concept}", concepts::update);
         route.delete("/boekingen/concepten/{concept}", concepts::destroy);
+        route.get("/boekingen/terugkerend", recurring_bookings::index);
+        route.post("/boekingen/terugkerend", recurring_bookings::store);
+        route.delete("/boekingen/terugkerend/{recurring}", recurring_bookings::destroy);
+        route.post("/boekingen/terugkerend/{recurring}/overslaan", recurring_skips::store);
         route.get("/boekingen/{entry}", journal_entries::show);
         route.get("/boekingen/{entry}/correctie", corrections::create);
         route.post("/boekingen/{entry}/documenten", entry_documents::store);

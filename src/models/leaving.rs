@@ -350,6 +350,7 @@ impl Vereniging {
 /// is not here.
 pub const TENANT_TABLES: &[&str] = &[
     "dormancy_notices",
+    "recurring_bookings",
     "retention_deletions",
     "retention_notices",
     "mollie_connections",
