@@ -338,6 +338,76 @@ fn triodos_keys_every_line_on_a_derived_key_alike_in_every_download() {
     assert_eq!(first, keys(&again));
 }
 
+/// The first booking day of the Triodos file with its sponsoring entry twice,
+/// once with each statement text, in the order given.
+fn triodos_day_with(texts: [&str; 2]) -> String {
+    let start = TRIODOS.find("      <Ntry>").expect("an entry");
+    let end = TRIODOS.find("    </Stmt>").expect("the end of the first day");
+    let entry = &TRIODOS[start..end];
+    let second_day = TRIODOS
+        .find("    <Stmt>\n      <Id>0000000000001/2")
+        .expect("the second day");
+    let file_end = TRIODOS.find("  </BkToCstmrStmt>").expect("the file end");
+    let entries = texts.map(|text| entry.replace("SPONSORING SYNTH-2026/0001", text));
+    format!(
+        "{}{}{}{}{}",
+        &TRIODOS[..start],
+        entries[0],
+        entries[1],
+        &TRIODOS[end..second_day],
+        &TRIODOS[file_end..]
+    )
+    .replace("1956.37", "3551.37")
+}
+
+#[test]
+fn triodos_keys_two_lines_apart_by_their_statement_text_in_either_order() {
+    // NOTE: #564: AddtlTxInf counts in the derived key, so two lines that differ
+    // only there keep their keys when a download lists them in another order.
+    let keys = |texts: [&str; 2]| {
+        read(&triodos_day_with(texts)).statements[0]
+            .transactions
+            .iter()
+            .map(|t| {
+                let text = t.payments[0].additional_info.clone().expect("a statement text");
+                (text, t.key.clone(), t.first_version_key.clone())
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut forward = keys(["SPONSORING SYNTH-A", "SPONSORING SYNTH-B"]);
+    let mut reversed = keys(["SPONSORING SYNTH-B", "SPONSORING SYNTH-A"]);
+    assert!(
+        forward
+            .iter()
+            .all(|(_, key, _)| matches!(key, LineKey::Derived { ordinal: 1, .. }))
+    );
+    assert_ne!(forward[0].1, forward[1].1);
+    // Version 1 numbered the two lines by their order, so its keys swap.
+    assert_eq!(forward[0].2, reversed[0].2);
+    reversed.sort_by(|a, b| a.0.cmp(&b.0));
+    forward.sort_by(|a, b| a.0.cmp(&b.0));
+    let current = |lines: &[(String, LineKey, Option<LineKey>)]| {
+        lines
+            .iter()
+            .map(|(text, key, _)| (text.clone(), key.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(current(&forward), current(&reversed));
+}
+
+#[test]
+fn only_a_derived_key_has_a_first_version_key() {
+    let lines = &read(RABOBANK).statements[0].transactions;
+    assert!(lines.iter().all(|t| t.first_version_key.is_none()));
+    let triodos = read(TRIODOS);
+    let derived = triodos.statements.iter().flat_map(|statement| &statement.transactions);
+    for line in derived {
+        let first = line.first_version_key.as_ref().expect("a derived line");
+        assert!(matches!(first, LineKey::Derived { ordinal: 1, .. }));
+        assert_ne!(first, &line.key);
+    }
+}
+
 #[test]
 fn triodos_takes_its_period_in_utc_without_moving_a_day() {
     // NOTE: Triodos camt.053 description: FrToDt runs from 00:00:00.000Z to

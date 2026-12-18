@@ -20,7 +20,7 @@ pub use archive::{ArchiveError, ArchivedFile, MAX_UNCOMPRESSED_BYTES, MAX_ZIP_EN
 pub use camt053::read_camt053;
 pub use error::{ErrorKind, Location, ReadError};
 pub use iban::{Iban, IbanError, MaskedIban};
-pub use line_key::{LineKey, MalformedLineKey};
+pub use line_key::{LINE_KEY_VERSION, LineKey, MalformedLineKey};
 pub use statement::{
     AccountNumber, BalanceKind, BankAccountKind, BankAmount, BankBalance, BankFile, BankStatement, BankTransaction,
     BankTransactionCode, Batch, Camt053Version, CreditDebit, CreditorReference, DomainCode, Page, Party, Payment,
