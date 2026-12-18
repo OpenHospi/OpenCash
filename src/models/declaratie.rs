@@ -21,9 +21,9 @@ use serde::{Deserialize, Serialize};
 use crate::config::declaraties::DeclaratieLimits;
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, Booking, BookingKind, BookingLine, Document,
-    DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy, RoleKind, SubkostenplaatsId,
-    User, UserId, VerenigingId, today, typed_iban,
+    Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, Booking, BookingKind, BookingLine, Categories,
+    Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy, RoleKind,
+    SubkostenplaatsId, User, UserId, VerenigingId, today, typed_iban,
 };
 use crate::rules::BtwTariefKind;
 
@@ -422,7 +422,9 @@ impl Declaratie {
             document: None,
             files: None,
         };
-        let entry = booking.entry_against(vereniging, payable.id).await?;
+        let entry = booking
+            .entry_against(vereniging, Categories::OfKind, payable.id)
+            .await?;
         let posted = JournalEntry::post(actor, source, entry).await?;
         update!(declaratie {
             status: DeclaratieStatus::Goedgekeurd,

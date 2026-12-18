@@ -49,6 +49,7 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "boekingen/2026-0021",
         "rekening",
         "te-verwerken",
+        "te-verwerken/mollie",
         "declaraties",
         "declaraties/beoordelen",
         "declaraties/19",
