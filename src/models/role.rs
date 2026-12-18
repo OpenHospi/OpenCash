@@ -286,7 +286,10 @@ impl LedgerPolicy {
         Ok(role.is_some_and(|role| role.kind != RoleKind::Kascommissie))
     }
 
-    /// Allows the penningmeester alone to change how the books are set up.
+    /// Allows the penningmeester alone to change how the books are set up and to write the register
+    /// of payments to people.
+    // NOTE: owner decision on #101 (2026-12-18): the register holds personal data, so only the
+    // penningmeester writes it.
     pub async fn configure(user: &User) -> laravel::Result<bool> {
         Ok(user
             .role()

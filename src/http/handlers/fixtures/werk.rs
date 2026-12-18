@@ -134,7 +134,7 @@ pub async fn personen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
         "BetalingenAanPersonen/Index",
         props! {
             shell => shell(&variant),
-            "canBook" => writes(&variant.role),
+            "canEdit" => writes(&variant.role),
             year => 2026,
             years => json!([2026, 2025]),
             limits => json!({

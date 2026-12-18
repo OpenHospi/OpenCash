@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Form, Link } from '@inertiajs/react';
-import { CircleAlertIcon, CircleCheckIcon, FileTextIcon, PackagePlusIcon, ScaleIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, FileDownIcon, FileTextIcon, PackagePlusIcon, ScaleIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { type AccountKind, AccountLink, KindBadge } from '@/components/account-link';
@@ -12,6 +12,7 @@ import { type DocumentFile, DocumentPreview } from '@/components/document-previe
 import { MakeAssetDialog } from '@/components/make-asset-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
+import { type Xaf, XafMapping, XafUpload } from '@/components/xaf-import';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -54,6 +55,8 @@ interface Props {
     assetLines: { line: number; account: string; date: string; cost: number; assets: number }[];
     kostenplaatsen: Numbered[];
     assetLife: number | null;
+    /** The XAF of the boekjaar before: its mapping while it waits, or the year it came from once posted. */
+    xaf: Xaf | null;
 }
 
 /** Sums the saldi on the debit and the credit side. */
@@ -82,6 +85,7 @@ export default function Show({
     assetLines,
     kostenplaatsen,
     assetLife,
+    xaf,
 }: Props) {
     const t = useMessages();
     const b = t.beginbalans;
@@ -105,8 +109,11 @@ export default function Show({
                     `${b.line} ${date(boekjaar.date)}`
                 ) : undefined
             }
+            action={canEnter && !xaf && <XafUpload />}
         >
-            {!entry && !canEnter ? (
+            {canEnter && xaf?.rows ? (
+                <XafMapping xaf={xaf} />
+            ) : !entry && !canEnter ? (
                 <Empty className="border border-dashed">
                     <EmptyHeader>
                         <EmptyMedia variant="icon">
@@ -276,6 +283,16 @@ export default function Show({
                         </ul>
                     </CardContent>
                 </Card>
+            )}
+            {entry && xaf && (
+                <a
+                    href="/beginbalans/xaf"
+                    download
+                    className="inline-flex items-center gap-2 self-start text-sm underline underline-offset-4"
+                >
+                    <FileDownIcon aria-hidden className="size-4" />
+                    {b.xaf.history(xaf.fiscalYear)}
+                </a>
             )}
             {entry && (
                 <Card className="max-w-4xl">
