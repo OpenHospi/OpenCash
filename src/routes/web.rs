@@ -13,15 +13,15 @@ use crate::http::handlers::{
     bank_line_duplicates, bank_statements, beginbalans, begrotingen, betalingen_aan_personen, boekjaar_adoptions,
     boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids, btw_statuses,
     budget_warning, buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals,
-    declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details,
-    document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home,
-    iban_prefill, integrations, invitations, issuer_reauthentications, issuer_sign_in, journal_entries,
+    declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_currents,
+    document_details, document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key,
+    home, iban_prefill, integrations, invitations, issuer_reauthentications, issuer_sign_in, journal_entries,
     kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving,
     mollie_authorizations, mollie_connections, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions,
-    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
-    rgs_moves, roles, second_factor, sessions, sign_in, sign_in_domains, sign_in_settings, signup, site,
-    skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
-    vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
+    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
+    recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_domains,
+    sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
+    user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -127,6 +127,10 @@ pub fn routes(route: &mut Router) {
         route.post("/boekingen/concepten", concepts::store);
         route.put("/boekingen/concepten/{concept}", concepts::update);
         route.delete("/boekingen/concepten/{concept}", concepts::destroy);
+        route.get("/boekingen/terugkerend", recurring_bookings::index);
+        route.post("/boekingen/terugkerend", recurring_bookings::store);
+        route.delete("/boekingen/terugkerend/{recurring}", recurring_bookings::destroy);
+        route.post("/boekingen/terugkerend/{recurring}/overslaan", recurring_skips::store);
         route.get("/boekingen/{entry}", journal_entries::show);
         route.get("/boekingen/{entry}/correctie", corrections::create);
         route.post("/boekingen/{entry}/documenten", entry_documents::store);
@@ -136,6 +140,7 @@ pub fn routes(route: &mut Router) {
             .middleware(LimitUploads::megabytes(51));
         route.get("/documenten", documents::index);
         route.put("/documenten/{document}/gegevens", document_details::update);
+        route.put("/documenten/{document}/actueel", document_currents::update);
         route.get("/documenten/{document}/bestand", document_files::show);
         route.get("/documenten/{document}/pagina/{page}", document_pages::show);
         route.post("/boekingen/{entry}/correctie", corrections::store);

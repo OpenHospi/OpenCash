@@ -14,7 +14,7 @@ use crate::models::report::{BALANS_CATEGORIES, CATEGORIES};
 /// The RGS codes OpenCash's own code and migrations name, besides the categories of the reports
 /// and the codes of the default chart of accounts. tests/it/rgs_named.rs checks that the source
 /// names no code missing here.
-pub const NAMED: [&str; 17] = [
+pub const NAMED: [&str; 18] = [
     "BIva",
     "BMva",
     "WAfsAiv",
@@ -27,6 +27,7 @@ pub const NAMED: [&str; 17] = [
     "BLimKas",
     "BSchBepBoo",
     "BSchBepBtw",
+    "BSchCre",
     "BSchOvsLed",
     "BVorDeb",
     "BVorOvrLek",
