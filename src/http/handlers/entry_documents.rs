@@ -16,7 +16,7 @@ use crate::models::{Document, DocumentId, JournalEntryId, User};
 #[validate(authenticated)]
 pub struct Addition {
     #[validate(
-        mimes("pdf", "jpg", "png", "webp").message("documentKind"),
+        mimes("pdf", "jpg", "png", "webp", "heif").message("documentKind"),
         max_kilobytes(10240).message("documentSize")
     )]
     pub files: Option<UploadedFile>,

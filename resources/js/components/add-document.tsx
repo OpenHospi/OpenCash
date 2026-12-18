@@ -49,7 +49,7 @@ export function AddDocument({
                 <Input
                     id="add-file"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
                     disabled={form.data.document !== null}
                     aria-invalid={error ? true : undefined}
                     onChange={(event) => form.setData('files', event.currentTarget.files?.item(0) ?? null)}

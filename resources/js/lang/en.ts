@@ -296,7 +296,7 @@ const en: Messages = {
         ownAccount: 'Choose a cash or bank account of the association.',
         ownAccountTaken: 'This account belongs to another cost centre. Unlink it there first.',
         standardKostenplaats: 'Algemeen is the default cost centre and stays active.',
-        documentKind: 'Choose a PDF or a photo (JPEG, PNG or WebP).',
+        documentKind: 'Choose a PDF or a photo (JPEG, PNG, WebP or HEIC).',
         documentSize: 'A document is at most 10 MB.',
         documentCount: 'Upload at most 5 files at once.',
         documentUnreadable: 'This file cannot be read, or the PDF has a password.',

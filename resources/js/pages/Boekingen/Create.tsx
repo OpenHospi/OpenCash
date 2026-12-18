@@ -250,7 +250,7 @@ function DocumentField({ error }: { error?: string }) {
                     id={id}
                     name="files"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
                     className="sr-only"
                     aria-invalid={error ? true : undefined}
                     onChange={(event) => setName(event.target.files?.[0]?.name)}

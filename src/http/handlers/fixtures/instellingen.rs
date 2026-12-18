@@ -56,11 +56,7 @@ pub async fn vereniging(
             { "year": "2024-2025", "from": "2024-09-01", "to": "2025-08-31", "status": "vastgesteld", "alv": "2025-10-14" },
         ] }),
         "btw" => json!({ "liable": true, "period": "kwartaal" }),
-        "rekeningen" => json!({ "accounts": [
-            { "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "ledger": "1100", "kostenplaats": null, "statement": "2026-09-30" },
-            { "name": "Bank Almanakcommissie", "iban": "NL61 TEST 0001 2345 67", "ledger": "1101", "kostenplaats": "Almanakcommissie", "statement": "2026-09-30" },
-            { "name": "Kas", "iban": null, "ledger": "1000", "kostenplaats": null, "statement": null },
-        ] }),
+        "rekeningen" => return Ok(bankrekeningen(&variant)),
         "inloggen" => json!({
             "issuer": "https://login.example.org", "domains": [{ "name": "sv-voorbeeld.example.org", "verified": true }, { "name": "example.org", "verified": false }],
             "securityKey": true,
@@ -172,6 +168,31 @@ fn kostenplaatsen(variant: &Variant) -> Page {
             canBook => writes(&variant.role),
             canConfigure => writes(&variant.role),
             moneyAccounts => money,
+        },
+    )
+}
+
+/// The real Bankrekeningen, with Almanakcommissie owning a bank account and one bank account of the
+/// ledger not registered yet.
+fn bankrekeningen(variant: &Variant) -> Page {
+    let kostenplaatsen: Vec<Value> = super::kostenplaatsen::places()
+        .into_iter()
+        .filter(|place| place["active"] == true)
+        .map(|place| json!({ "value": place["id"].to_string(), "number": place["number"], "name": place["name"] }))
+        .collect();
+    let almanak = kostenplaatsen.iter().find(|place| place["name"] == "Almanakcommissie");
+
+    inertia::render(
+        "Settings/Bankrekeningen",
+        props! {
+            shell => shell(variant),
+            accounts => json!([
+                { "id": 1, "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "ledger": "1100", "kostenplaats": null, "statement": "2026-09-30" },
+                { "id": 2, "name": "Bank Almanakcommissie", "iban": "NL61 TEST 0001 2345 67", "ledger": "1101", "kostenplaats": almanak, "statement": "2026-09-30" },
+            ]),
+            ledgerAccounts => json!([{ "value": "4", "number": "1110", "name": "Spaarrekening" }]),
+            kostenplaatsen,
+            canEdit => writes(&variant.role),
         },
     )
 }

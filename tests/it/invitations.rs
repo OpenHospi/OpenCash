@@ -6,8 +6,8 @@
 use std::cell::RefCell;
 
 use app::models::{
-    AuditAction, AuditRecord, Invitation, InvitationMail, RoleKind, SendInvitation, User, Vereniging, VerenigingId,
-    VerenigingStatus,
+    AuditAction, AuditRecord, Invitation, InvitationMail, Passkey, RoleKind, SendInvitation, User, Vereniging,
+    VerenigingId, VerenigingStatus,
 };
 use laravel::mail;
 use laravel::model::update;
@@ -648,6 +648,39 @@ async fn another_account_an_expired_or_a_voided_link_accepts_nothing(app: Applic
     accepted_with(&app, &second, &mut noors)
         .await
         .assert_authenticated_as(&noor);
+
+    Ok(())
+}
+
+// NOTE: WebAuthn Level 3, 5.1.10.2: as at sign-in, a credential id the server does not hold is
+// told to the browser, which signals it with signalUnknownCredential.
+#[laravel::test]
+async fn an_unknown_passkey_on_an_invitation_is_refused_as_unknown(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let (noor, mut passkey) = signed_up_member(&app, &cast, "noor@example.test").await?;
+    let queue = queue::fake();
+    as_user(
+        app.post(USERS).form(invitation("noor@example.test", Some("bestuur"))),
+        cast.id,
+        &cast.pen,
+    )
+    .await
+    .assert_redirect_to(USERS);
+    let link = link(&app, &queue, "noor@example.test").await;
+
+    let page = app.get(&link).await;
+    let options = page.assert_inertia().component("Auth/Passkey").page().props["options"].clone();
+    cast.id
+        .scope(async || Passkey::query().filter(Passkey::user_id.eq(noor.id)).delete().await)
+        .await?;
+    passkey.counter += 1;
+    app.post(&link)
+        .with_cookies_from(&page)
+        .json(passkey.get(&options, UP | UV))
+        .await
+        .assert_invalid_messages(&[("credential", "passkeyUnknown")])
+        .assert_guest();
+    assert!(cast.id.scope(async || noor.role().await).await?.is_none());
 
     Ok(())
 }
