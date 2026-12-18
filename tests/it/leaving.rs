@@ -8,9 +8,10 @@ use std::collections::BTreeSet;
 
 use app::config::database::ADMIN_CONNECTION;
 use app::encryption;
+use app::http::handlers::language::Locale;
 use app::models::{
-    AuditAction, AuditRecord, DeletionConfirmedMail, Grant, Kostenplaats, LeaveError, LeaveProposal, TENANT_TABLES,
-    User, UserId, Vereniging, VerenigingId, today,
+    AuditAction, AuditRecord, DeletionConfirmedMail, Grant, Kostenplaats, LeaveError, LeaveProposal, Person,
+    TENANT_TABLES, User, UserId, Vereniging, VerenigingId, today,
 };
 use laravel::db::{self, col};
 use laravel::http::client;
@@ -22,7 +23,7 @@ use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
 use super::admin::database_user::broken_links;
-use super::database::with_own_database;
+use super::database::{unique_id, with_own_database};
 use super::documents::session;
 use super::verenigingen::{accepted, give_role, member, vereniging};
 
@@ -362,7 +363,29 @@ async fn tables_with_a_vereniging() -> laravel::Result<BTreeSet<String>> {
 #[laravel::test]
 async fn the_deletion_knows_every_table_of_a_vereniging(_app: Application) -> laravel::Result<()> {
     let known: BTreeSet<String> = TENANT_TABLES.iter().map(|&table| table.to_owned()).collect();
+    assert_eq!(known.len(), TENANT_TABLES.len(), "each table once");
     assert_eq!(tables_with_a_vereniging().await?, known);
+
+    // A table that refers to a vereniging's rows without a `vereniging_id` of its own would escape
+    // the deletion, so none exists.
+    #[derive(db::FromRow)]
+    struct Reference {
+        child: String,
+        parent: String,
+    }
+    let references = db::query!(
+        "SELECT conrelid::regclass::text AS child, confrelid::regclass::text AS parent
+           FROM pg_constraint WHERE contype = 'f' AND connamespace = 'public'::regnamespace"
+    )
+    .select_as::<Reference>()
+    .await?;
+    let escaping: BTreeSet<&str> = references
+        .iter()
+        .filter(|reference| reference.parent == "verenigingen" || known.contains(&reference.parent))
+        .map(|reference| reference.child.as_str())
+        .filter(|child| *child != "verenigingen" && !known.contains(*child))
+        .collect();
+    assert!(escaping.is_empty(), "{escaping:?} refer to a vereniging's rows");
 
     Ok(())
 }
@@ -374,12 +397,6 @@ async fn deleting_a_key_that_is_gone_already_is_no_error(_app: Application) -> l
     let gone: VerenigingId = 987_654_321_012.into();
 
     encryption::delete_key(gone, &token).await
-}
-
-/// A vereniging id no other test uses, so deleting its Transit key touches no other test.
-fn unique_id() -> i64 {
-    let nanos = laravel::now().timestamp().as_nanosecond();
-    i64::try_from(nanos % 1_000_000_000_000).expect("fits") + 1_000_000_000_000
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.11 and 4.14, verwerkersovereenkomst art. 16: a person starts the
@@ -518,6 +535,42 @@ async fn the_team_deletes_a_vereniging_that_left_key_first_and_keeps_nothing(app
         own.command_args(["audit:verify", &kept.to_string()])
             .await
             .assert_successful();
+
+        Ok(())
+    })
+    .await
+}
+
+// NOTE: decision on #494 (2026-12-18), docs/ARCHITECTURE.md 4.11: the confirmation keeps its
+// addresses encrypted with the application key until it is sent, and no longer.
+#[laravel::test]
+async fn the_confirmation_keeps_its_addresses_only_until_it_is_sent(app: Application) -> laravel::Result<()> {
+    let envs = [("QUEUE_CONNECTION", "database"), ("MAIL_MAILER", "log")];
+    with_own_database(&app, "the_confirmation_keeps_its_addresses", 2, &envs, async |own| {
+        let person = Person {
+            name: "Synthetische Pen".to_owned(),
+            email: "weg@example.test".to_owned(),
+        };
+        mail::to(&person)
+            .queue(DeletionConfirmedMail::new(Locale::Nl, "Weg")?)
+            .delay(35.days())
+            .await?;
+        let payloads = db::query!("SELECT payload FROM jobs").select_as::<String>().await?;
+        assert_eq!(payloads.len(), 1, "the mail waits in the queue");
+        assert!(
+            !payloads[0].contains("weg@example.test") && !payloads[0].contains("Synthetische"),
+            "the queue holds the address encrypted"
+        );
+
+        db::query!("UPDATE jobs SET available_at = now() - interval '1 minute'")
+            .statement()
+            .await?;
+        own.command("queue:work --stop-when-empty").await.assert_successful();
+
+        for table in ["jobs", "failed_jobs"] {
+            let left = db::table(table).count().await?;
+            assert_eq!(left, 0, "{table} keeps no address once the mail is sent");
+        }
 
         Ok(())
     })

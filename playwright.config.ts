@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { randomBytes } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 
 import { defineConfig, devices } from '@playwright/test';
 
@@ -22,6 +23,10 @@ process.env.OPENCASH_LEGAL_NAME = 'Stichting Voorbeeld';
 process.env.OPENCASH_KVK = '12345678';
 process.env.OPENCASH_ADDRESS = 'Voorbeeldstad';
 process.env.OPENCASH_EMAIL = 'info@example.test';
+// Every worker's browser signs in from 127.0.0.1, so the server's limit per address (60 a minute)
+// would count a parallel run as one client and answer 429; each worker gets that limit, and the
+// limit per session stays as it is.
+process.env.SIGN_IN_LIMIT_PER_ADDRESS = String(60 * availableParallelism());
 
 export default defineConfig({
     testDir: 'tests/e2e',
