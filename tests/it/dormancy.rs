@@ -48,16 +48,20 @@ async fn sign_in(app: &Application, user: &User) -> laravel::Result<()> {
     .await
 }
 
-/// Changes the payout setting as `user`, a change any role holder's tenant refuses while dormant.
+/// Switches the hardware key requirement as `user`, a change only the penningmeester may make.
 async fn change(app: &Application, vereniging: VerenigingId, user: &User) -> TestResponse {
     as_user(
-        app.put("/settings/bankrekeningen/uitbetalen")
-            .from("/settings/bankrekeningen")
-            .json(json!({ "payout": "sepa" })),
+        app.put("/settings/users/hardware-key").json(json!({ "on": true })),
         vereniging,
         user,
     )
     .await
+}
+
+/// Asserts that `response` is the dormancy's refusal, not a role's.
+fn assert_dormant(response: &TestResponse) {
+    response.assert_forbidden();
+    assert!(response.text().contains("24 months"), "{}", response.text());
 }
 
 // NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief", owner 2026-12-15): notices after 12 and 18 months
@@ -107,9 +111,9 @@ async fn the_notices_go_at_12_and_18_months_and_it_sleeps_at_24_with_a_notice_ea
     tick().await?;
     assert_eq!(notices(), 3, "24 months: dormant");
     for user in [&a.pen, &a.bestuurslid] {
-        change(&app, a.id, user).await.assert_forbidden();
+        assert_dormant(&change(&app, a.id, user).await);
     }
-    submit(&app, a.id, &a.lid, 1_250, 7).await.assert_forbidden();
+    assert_dormant(&submit(&app, a.id, &a.lid, 1_250, 7).await);
     let home = as_user(app.get("/home"), a.id, &a.pen).await;
     home.assert_ok();
     assert_eq!(
@@ -157,7 +161,7 @@ async fn a_member_without_a_role_keeps_nothing_awake(app: Application) -> larave
     at(&app, date(2029, 3, 1), 10, 0, 0)?;
     sign_in(&app, &a.lid).await?;
     assert_eq!(signed_in_on(a.id).await?, date(2027, 1, 15));
-    submit(&app, a.id, &a.lid, 1_250, 7).await.assert_forbidden();
+    assert_dormant(&submit(&app, a.id, &a.lid, 1_250, 7).await);
 
     Ok(())
 }
