@@ -93,6 +93,201 @@ pub struct Organization {
     pub name: String,
 }
 
+/// An amount as Mollie sends it: a currency and an exact decimal string.
+#[derive(Debug, Deserialize)]
+pub struct Amount {
+    currency: String,
+    value: String,
+}
+
+impl Amount {
+    /// Returns the amount in euro cents.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MollieError::Unreadable`] for another currency than EUR, a value that is no
+    /// decimal, or one with a non-zero digit after the cents, which no euro amount has.
+    // NOTE: Mollie OpenAPI, schema `amount`: "a string containing an exact monetary amount"; it
+    // is read exactly, never through a float.
+    pub fn cents(&self) -> Result<i64, MollieError> {
+        let unreadable = MollieError::Unreadable("amount");
+        if self.currency != "EUR" {
+            return Err(unreadable);
+        }
+        let (negative, digits) = match self.value.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, self.value.as_str()),
+        };
+        let (euros, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+        let (cents, rest) = fraction.split_at(fraction.len().min(2));
+        let decimal = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+        if !decimal(euros) || !(cents.is_empty() || decimal(cents)) || rest.bytes().any(|byte| byte != b'0') {
+            return Err(unreadable);
+        }
+        let euros: i64 = euros.parse().map_err(|_| MollieError::Unreadable("amount"))?;
+        let cents: i64 = format!("{cents:0<2}")
+            .parse()
+            .map_err(|_| MollieError::Unreadable("amount"))?;
+        let total = euros
+            .checked_mul(100)
+            .and_then(|whole| whole.checked_add(cents))
+            .ok_or(MollieError::Unreadable("amount"))?;
+
+        Ok(if negative { -total } else { total })
+    }
+}
+
+/// One page of a Mollie list, newest first.
+#[derive(Debug, Deserialize)]
+pub struct Page<T> {
+    #[serde(rename = "_embedded")]
+    embedded: Embedded<T>,
+    #[serde(rename = "_links")]
+    links: Links,
+}
+
+#[derive(Debug, Deserialize)]
+struct Embedded<T> {
+    #[serde(alias = "balance_transactions", alias = "payment_links", alias = "payments")]
+    items: Vec<T>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Links {
+    next: Option<Link>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Link {
+    href: String,
+}
+
+impl<T> Page<T> {
+    /// Returns the items of the page.
+    pub fn into_items(self) -> Vec<T> {
+        self.embedded.items
+    }
+
+    /// Returns the id the next page starts from, if there is one.
+    #[must_use]
+    pub fn next_from(&self) -> Option<String> {
+        let next = Url::parse(&self.links.next.as_ref()?.href).ok()?;
+        next.query_pairs()
+            .find(|(name, _)| name == "from")
+            .map(|(_, from)| from.into_owned())
+    }
+}
+
+/// A movement on a Mollie balance (Mollie OpenAPI, schema `entity-balance-transaction`).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BalanceTransaction {
+    pub id: String,
+    /// Such as `payment`, `refund`, `chargeback` or `outgoing-transfer`; Mollie adds types.
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub initial_amount: Amount,
+    pub deductions: Option<Amount>,
+    pub created_at: String,
+    #[serde(default)]
+    pub context: Context,
+}
+
+/// What a balance transaction is about; which fields are set depends on its type.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Context {
+    pub payment_id: Option<String>,
+    pub payment_description: Option<String>,
+    pub refund_description: Option<String>,
+    pub chargeback_description: Option<String>,
+    pub settlement_id: Option<String>,
+}
+
+/// The fields of a payment the coding needs (Mollie OpenAPI, schema `entity-payment-response`).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Payment {
+    pub id: String,
+    pub profile_id: String,
+    pub paid_at: Option<String>,
+    pub created_at: String,
+}
+
+/// A payment link (Mollie OpenAPI, schema `payment-link-response`).
+#[derive(Debug, Deserialize)]
+pub struct PaymentLink {
+    pub id: String,
+}
+
+/// The largest page Mollie gives (parameter `list-limit`).
+const PAGE: &str = "250";
+
+/// Reads a page of the transactions on the primary balance, newest first, from the id `from`.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+// NOTE: Mollie OpenAPI, operation `list-balance-transactions` (scope balances.read): the alias
+// `primary` names the organisation's primary balance.
+pub async fn balance_transactions(
+    access: &Access,
+    from: Option<&str>,
+) -> Result<Page<BalanceTransaction>, MollieError> {
+    json(
+        page(access.api(), from).get("/balances/primary/transactions"),
+        "balance transactions",
+    )
+    .await
+}
+
+/// Reads a payment.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+pub async fn payment(access: &Access, id: &str) -> Result<Payment, MollieError> {
+    json(
+        access.api().get("/payments/{id}").url_parameters([("id", id)]),
+        "payment",
+    )
+    .await
+}
+
+/// Reads a page of the organisation's payment links.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+// NOTE: Mollie OpenAPI, operations `list-payment-links` and `get-payment-link-payments` (scope
+// payment-links.read): a payment names no link, so a link's payments are read from the link.
+pub async fn payment_links(access: &Access, from: Option<&str>) -> Result<Page<PaymentLink>, MollieError> {
+    json(page(access.api(), from).get("/payment-links"), "payment links").await
+}
+
+/// Reads a page of the payments made through the payment link `link`, newest first.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+pub async fn link_payments(access: &Access, link: &str, from: Option<&str>) -> Result<Page<Payment>, MollieError> {
+    json(
+        page(access.api(), from)
+            .get("/payment-links/{link}/payments")
+            .url_parameters([("link", link)]),
+        "payment link payments",
+    )
+    .await
+}
+
+fn page(api: PendingRequest, from: Option<&str>) -> PendingRequest {
+    let api = api.query([("limit", PAGE)]);
+    match from {
+        Some(from) => api.query([("from", from)]),
+        None => api,
+    }
+}
+
 /// Returns the URL that sends the penningmeester to Mollie to grant OpenCash access.
 ///
 /// # Errors
