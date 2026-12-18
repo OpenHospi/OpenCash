@@ -17,7 +17,7 @@ use serde::Serialize;
 use crate::http::handlers::home;
 use crate::models::{
     Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person, Role, RoleKind,
-    RolePolicy, StartPolicy, User, UserId, Vereniging,
+    RolePolicy, SpecialCategoriesPolicy, StartPolicy, User, UserId, Vereniging,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -165,8 +165,34 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             }),
             hardwareKey => Vereniging::hardware_key_required(user.vereniging_id).await?,
             startSkipped => skipped_start_items(&user).await?,
+            specialCategories => special_categories(&user).await?,
         },
     ))
+}
+
+/// The answer about special categories and the recorded ground, with the name of who recorded it.
+async fn special_categories(user: &User) -> laravel::Result<serde_json::Value> {
+    let answer = Vereniging::art9(user.vereniging_id).await?;
+    let recorded_by = match answer.recorded_by {
+        Some(id) => match User::query()
+            .filter(User::vereniging_id.eq(user.vereniging_id) & User::id.eq(id))
+            .first()
+            .await?
+        {
+            Some(recorder) => Some(recorder.person().await?.name),
+            None => None,
+        },
+        None => None,
+    };
+
+    Ok(serde_json::json!({
+        "on": answer.on,
+        "ground": answer.ground,
+        "recordedBy": recorded_by,
+        "recordedAt": answer.recorded_at,
+        "invitationsWait": answer.invitations_wait(),
+        "canRecord": user.can(SpecialCategoriesPolicy::record, ()).await?,
+    }))
 }
 
 /// Tells the penningmeester of an approved vereniging whether an item of "Aan de slag" is skipped,
@@ -220,6 +246,7 @@ pub async fn store(
         Err(error) => match error.downcast_ref::<InvitationError>() {
             Some(InvitationError::Bestuurslid) => invalid!(email => "bestuurslid"),
             Some(InvitationError::Taken) => invalid!(email => "emailTaken"),
+            Some(InvitationError::Art9Ground) => invalid!(email => "art9Ground"),
             _ if error.downcast_ref::<TooManyAttempts>().is_some() => invalid!(email => "tooManyInvitations"),
             _ => Err(error),
         },
