@@ -8,7 +8,8 @@
 {% block content %}
 {%- set m = t.declaratie_submitted -%}
 <h1>{{ m.title }}</h1>
-<p>{{ m.body }}</p>
+<p>{{ m.body|replace(":amount", amount)|replace(":vereniging", vereniging) }}</p>
+<p><strong>{{ description }}</strong></p>
 {{ mail.button(t.open, link) }}
 <p>{{ m.unexpected }}</p>
 {% endblock %}
