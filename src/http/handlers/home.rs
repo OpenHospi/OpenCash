@@ -64,10 +64,10 @@ async fn audit(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Value> {
         .first()
         .await?;
     let earlier = match &before {
-        Some(before) => report::saldi(before).await?,
+        Some(before) => report::saldi(before, boekjaar).await?,
         None => Vec::new(),
     };
-    let current = report::saldi(boekjaar).await?;
+    let current = report::saldi(boekjaar, boekjaar).await?;
     // Every account with a saldo in either boekjaar, by number: its saldo now and the one before.
     let mut saldi: BTreeMap<&str, (&report::AccountSaldo, i64, i64)> = BTreeMap::new();
     for saldo in &earlier {

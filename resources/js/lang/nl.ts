@@ -46,7 +46,10 @@ const nl = {
             items: {
                 boekhouding: ['Dubbel boekhouden', 'Journaalposten in één grootboek, met de bon erbij.'],
                 kostenplaatsen: ['Kostenplaatsen', 'Een kostenplaats per commissie, met een begroting per boekjaar.'],
-                rapporten: ['Rapporten', 'Grootboek, saldibalans, staat van baten en lasten en per kostenplaats.'],
+                rapporten: [
+                    'Rapporten',
+                    'Grootboek, saldibalans, balans, staat van baten en lasten, per kostenplaats en het btw-overzicht.',
+                ],
                 btw: [
                     'Btw-overzicht',
                     'De cijfers voor je btw-aangifte. De aangifte zelf doe je bij de Belastingdienst.',
