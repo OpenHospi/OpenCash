@@ -1547,8 +1547,6 @@ const nl = {
     vereniging: {
         name: 'Naam',
         kvk: 'KvK-nummer',
-        link: 'Inloglink',
-        linkFixed: 'De inloglink staat vast en verandert niet.',
         notices: 'Adres voor meldingen',
     },
     leden: {

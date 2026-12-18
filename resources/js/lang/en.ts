@@ -1562,8 +1562,6 @@ const en: Messages = {
     vereniging: {
         name: 'Name',
         kvk: 'KvK number',
-        link: 'Sign-in link',
-        linkFixed: 'The sign-in link is fixed and does not change.',
         notices: 'Address for notices',
     },
     leden: {

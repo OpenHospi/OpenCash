@@ -38,7 +38,7 @@ pub enum VerenigingStatus {
 pub struct Vereniging {
     pub id: VerenigingId,
     pub name: String,
-    /// The name in the vereniging's own sign-in link, `/v/<slug>`.
+    /// The name in the vereniging's links, `/v/<slug>/…`.
     pub slug: String,
     #[default]
     pub status: VerenigingStatus,
