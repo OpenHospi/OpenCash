@@ -10,7 +10,7 @@ Dit zijn de afspraken over het gebruik van OpenCash. Alles over de gegevens van 
 ## 1. Wie en wanneer
 
 1. OpenCash is een dienst van Stichting OpenHospi ("wij"). Deze voorwaarden gelden voor de vereniging die OpenCash gebruikt ("jullie").
-2. Dezelfde twee bestuursleden die de verwerkersovereenkomst accepteren, accepteren in dezelfde stap ook deze voorwaarden (verwerkersovereenkomst artikel 2). Jullie zien beide teksten helemaal voordat jullie accepteren, en krijgen ze daarna per mail.
+2. Het bestuurslid dat bij de aanmelding de verwerkersovereenkomst accepteert, accepteert in dezelfde stap ook deze voorwaarden (verwerkersovereenkomst artikel 2). Jullie zien beide teksten helemaal voordat jullie accepteren, en krijgen ze daarna per mail.
 3. Zeggen deze voorwaarden en de verwerkersovereenkomst iets anders, dan geldt de verwerkersovereenkomst.
 
 ## 2. Gratis
@@ -27,7 +27,7 @@ OpenCash is gratis. Er is geen abonnement, geen betaalde versie en geen proefper
 
 1. Vrijwilligers maken en beheren OpenCash. Wij doen ons best om het altijd te laten werken, maar beloven niet dat het er altijd is of nooit fouten maakt.
 2. Gepland onderhoud melden wij vooraf als dat kan.
-3. Jullie kunnen op elk moment een volledige export maken. Doe dat elk jaar, en na elke jaarafsluiting (verwerkersovereenkomst bijlage V).
+3. Jullie kunnen op elk moment een volledige export maken. Wij raden aan dat elke maand en na elke jaarafsluiting te doen (verwerkersovereenkomst artikel 6 lid 4 en bijlage V).
 
 ## 5. Gebruik
 
