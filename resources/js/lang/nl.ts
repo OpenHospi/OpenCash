@@ -931,6 +931,7 @@ const nl = {
         withoutKvk: 'Verder zonder KvK-nummer',
         otherNumber: 'Ander nummer',
         inUseLine: 'Vraag de penningmeester of een ander bestuurslid om je uit te nodigen.',
+        inUseNewBestuur: 'Nieuw bestuur en heeft niemand van jullie nog toegang? Mail ons met jullie KvK-nummer:',
         kind: 'Soort vereniging',
         kinds: {
             studievereniging: 'Studievereniging',

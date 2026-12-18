@@ -17,7 +17,9 @@ use serde_json::Value;
 use webauthn_rs::prelude::Passkey as Credential;
 
 use super::passkey::six_digits;
-use super::{Invitation, Length, Passkey, Person, User, UserId, Vereniging, VerenigingId, VerenigingStatus};
+use super::{
+    BtwPlicht, BtwStatus, Invitation, Length, Passkey, Person, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
+};
 use crate::encryption;
 use crate::http::handlers::language::Locale;
 use crate::kvk::{KvkCheck, KvkNumber};
@@ -199,6 +201,12 @@ impl Signup {
             .first_or_fail()
             .await?;
         invitation.accept().await?;
+        // NOTE: #573 (owner, 2026-12-18): the signup's answer sets the default btw status from the
+        // first boekjaar on, which the penningmeester changes under Instellingen; without a row a
+        // vereniging is niet btw-plichtig.
+        if registration.btw_plichtig {
+            BtwStatus::set(&user, registration.boekjaar_start, BtwPlicht::BtwPlichtig).await?;
+        }
 
         Ok((user, codes))
     }

@@ -142,6 +142,10 @@ test('the in-use page points to the penningmeester and sign-in', async ({ page }
     await page.goto('/aanmelden/in-gebruik');
     await expect(page.getByRole('heading', { level: 1, name: 'Jullie vereniging gebruikt OpenCash al' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Inloggen' })).toHaveAttribute('href', '/sign-in');
+    await expect(page.getByRole('link', { name: 'support@opencash.nl' })).toHaveAttribute(
+        'href',
+        'mailto:support@opencash.nl',
+    );
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'aanmelden-in-gebruik');
 });
