@@ -26,9 +26,10 @@ use super::super::reports::{balans, btw, grootboek, kostenplaatsen, saldibalans,
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 use crate::models::report;
+use crate::models::xaf_switch::{self, FileKind};
 use crate::models::{
     BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, Vereniging, VerenigingId,
-    XafImport, today,
+    XafFile, XafSwitch, today,
 };
 use crate::rules::BtwForm;
 use crate::rules::btw_tarieven::TARIEVEN;
@@ -162,19 +163,27 @@ impl Archive {
 pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> laravel::Result<()> {
     let vereniging = boekjaar.vereniging_id;
     let mut archive = Archive::new(sender);
-    // The XAF read in from the package before is the vereniging's own record and the source of the
-    // beginbalans of its first boekjaar, so it goes along as it came.
-    let imported = XafImport::of(vereniging)
+    // The XAF files the vereniging switched with are its own record and the source of the
+    // beginbalans and history of its first boekjaar, so they go along as they came.
+    let switch = XafSwitch::of(vereniging)
         .await?
-        .filter(|import| import.boekjaar_id == boekjaar.id && import.journal_entry_id.is_some());
+        .filter(|switch| switch.boekjaar_id == boekjaar.id && switch.journal_entry_id.is_some());
+    let imported = match &switch {
+        Some(switch) => switch.files().await?,
+        None => Vec::new(),
+    };
     archive
-        .add("LEESMIJ.txt", readme(boekjaar, imported.as_ref()).as_bytes(), true)
+        .add(
+            "LEESMIJ.txt",
+            readme(boekjaar, switch.as_ref(), &imported).as_bytes(),
+            true,
+        )
         .await?;
-    if let Some(import) = &imported {
+    for file in &imported {
         archive
             .add(
-                &format!("vorig-pakket/auditfile-{}.xaf", import.fiscal_year),
-                &import.file().await?,
+                &format!("vorig-pakket/auditfile-{}.xaf", file.fiscal_year),
+                &file.file().await?,
                 true,
             )
             .await?;
@@ -278,7 +287,7 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
 }
 
 /// The text that opens the export, in Dutch and in English.
-fn readme(boekjaar: &Boekjaar, imported: Option<&XafImport>) -> String {
+fn readme(boekjaar: &Boekjaar, switch: Option<&XafSwitch>, imported: &[XafFile]) -> String {
     let label = boekjaar.label();
     let (xaf, xaf_en) = match FiscalYear::new(boekjaar.starts_on, boekjaar.ends_on) {
         Ok(_) => (
@@ -294,20 +303,35 @@ fn readme(boekjaar: &Boekjaar, imported: Option<&XafImport>) -> String {
              names a boekjaar of one or two calendar years.",
         ),
     };
-    let (vorig, vorig_en) = imported.map_or_else(Default::default, |import| {
-        (
-            format!(
-                "- vorig-pakket/auditfile-{0}.xaf: de XAF van boekjaar {0} uit het vorige pakket, zoals die\n  \
-                 is ingelezen; de eindsaldi ervan vormen de beginbalans.\n",
-                import.fiscal_year
-            ),
-            format!(
-                "vorig-pakket/auditfile-{0}.xaf is the XAF of boekjaar {0} from the package before, as it\n\
-                 was read in; its closing saldi open this boekjaar.\n",
-                import.fiscal_year
-            ),
-        )
-    });
+    let (mut vorig, mut vorig_en) = (String::new(), String::new());
+    for file in imported {
+        let year = &file.fiscal_year;
+        match file.kind {
+            FileKind::Afgesloten => {
+                vorig.push_str(&format!(
+                    "- vorig-pakket/auditfile-{year}.xaf: de XAF van boekjaar {year} uit het vorige pakket, zoals die\n  \
+                     is ingelezen; de eindsaldi ervan vormen de beginbalans of de cijfers van het vorige jaar.\n"
+                ));
+                vorig_en.push_str(&format!(
+                    "vorig-pakket/auditfile-{year}.xaf is the XAF of boekjaar {year} from the package before, as it\n\
+                     was read in; its closing saldi open this boekjaar or give the prior-year figures.\n"
+                ));
+            }
+            FileKind::Lopend => {
+                let on = switch.map(|switch| switch.switched_on.to_string()).unwrap_or_default();
+                vorig.push_str(&format!(
+                    "- vorig-pakket/auditfile-{year}.xaf: de XAF van dit boekjaar uit het vorige pakket, tot de\n  \
+                     overstap op {on}; de beginbalans komt eruit, en de boekingen ervoor staan in\n  \
+                     boekingsregels.csv en auditfile.xaf met XAF voor hun nummer.\n"
+                ));
+                vorig_en.push_str(&format!(
+                    "vorig-pakket/auditfile-{year}.xaf is the XAF of this boekjaar from the package before, up to\n\
+                     the switch on {on}; the beginbalans comes from it, and its entries before that date are in\n\
+                     boekingsregels.csv and auditfile.xaf with XAF before their number.\n"
+                ));
+            }
+        }
+    }
     format!(
         include_str!("leesmij.txt"),
         boekjaar = label,
@@ -449,8 +473,9 @@ struct LineRow {
     rgs_mutatie: Option<String>,
 }
 
-/// Writes every line of every entry of the boekjaar, the opening entry marked, with the docRefs of
-/// the entry's documents. Returns the entries but the opening entry for the audit file.
+/// Writes every history line and every line of every entry of the boekjaar, the opening entry
+/// marked, with the docRefs of the entry's documents. Returns the transactions but the opening
+/// entry for the audit file.
 async fn lines(
     archive: &mut Archive,
     boekjaar: &Boekjaar,
@@ -474,9 +499,55 @@ async fn lines(
     )
     .select_as::<LineRow>()
     .await?;
+    let history = xaf_switch::history(boekjaar).await?;
     let mut texts: Option<(i64, String, String)> = None;
-    let mut table = Vec::with_capacity(rows.len());
+    let mut table = Vec::with_capacity(history.len() + rows.len());
     let mut transactions: Vec<Transaction> = Vec::new();
+    // NOTE: docs/ARCHITECTURE.md 4.12 (#599): the lines of the switch before OpenCash count in the
+    // boekjaar, so they come first, each transaction marked as the XAF's.
+    for line in history {
+        let number = format!("XAF {}", line.transaction);
+        let kostenplaats = line.kostenplaats.map(|number| format!("{number:03}"));
+        let subkostenplaats = line
+            .kostenplaats
+            .zip(line.subkostenplaats)
+            .map(|(kostenplaats, number)| format!("{kostenplaats:03}.{number:02}"));
+        if transactions.last().is_none_or(|last| last.nr != number) {
+            transactions.push(Transaction {
+                doc_ref: number.clone(),
+                nr: number.clone(),
+                description: line.description.clone(),
+                booked_on: line.booked_on,
+                user: line.uploaded_by.to_string(),
+                lines: Vec::new(),
+            });
+        }
+        transactions.last_mut().or_abort(500)?.lines.push(TransactionLine {
+            account: line.account.clone(),
+            cents: Cents::new(line.amount)?,
+            cost: kostenplaats.clone(),
+            project: subkostenplaats.clone(),
+        });
+        table.push(vec![
+            number,
+            line.booked_on.to_string(),
+            line.description,
+            line.account,
+            kostenplaats.unwrap_or_default(),
+            subkostenplaats.unwrap_or_default(),
+            decimal(line.amount.max(0)),
+            decimal((-line.amount).max(0)),
+            line.btw_code.unwrap_or_default(),
+            String::new(),
+            false.to_string(),
+            String::new(),
+            String::new(),
+            String::new(),
+            line.uploaded_by.to_string(),
+            String::new(),
+            String::new(),
+        ]);
+    }
     for row in rows {
         // The rows come entry by entry, so each entry's texts open once.
         if texts.as_ref().is_none_or(|(entry, _, _)| *entry != row.entry_id) {
@@ -634,11 +705,10 @@ async fn totals(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel::Result<(
         "SELECT a.number AS account, k.number AS kostenplaats,
                 coalesce(sum(l.amount) FILTER (WHERE l.amount > 0), 0)::bigint AS debit,
                 coalesce(-sum(l.amount) FILTER (WHERE l.amount < 0), 0)::bigint AS credit
-           FROM journal_lines l
-           JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+           FROM ledger_lines l
            JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
            LEFT JOIN kostenplaatsen k ON k.vereniging_id = l.vereniging_id AND k.id = l.kostenplaats_id
-          WHERE l.vereniging_id = {vereniging} AND e.boekjaar_id = {id}
+          WHERE l.vereniging_id = {vereniging} AND l.boekjaar_id = {id}
           GROUP BY a.number, k.number
           ORDER BY a.number, k.number NULLS FIRST"
     )
