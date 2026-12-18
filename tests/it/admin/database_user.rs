@@ -29,6 +29,7 @@ async fn the_admin_user_reads_metadata_and_appends_to_its_log_only(app: Applicat
             "SELECT * FROM audit_records",
             "SELECT * FROM bank_lines",
             "SELECT * FROM sessions",
+            "SELECT * FROM signups",
             "UPDATE verenigingen SET status = 'active'",
             "SET ROLE opencash",
             "UPDATE admin_audit_records SET actor = 'x'",
