@@ -10,7 +10,7 @@ use std::io::{Cursor, Read};
 use app::models::report;
 use app::models::{
     Account, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BtwPlicht, BtwStatus, Document, Grant, JournalEntry,
-    Length, NewEntry, NewLine, User, VerenigingId,
+    Kostenplaats, Length, NewEntry, NewLine, Subkostenplaats, User, VerenigingId,
 };
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::http::client::Attachment;
@@ -225,6 +225,7 @@ async fn the_export_holds_the_tables_documents_reports_and_a_manifest(app: Appli
         "rollen.csv",
         "auditlog.csv",
         "index.csv",
+        "auditfile.xaf",
         "MANIFEST.sha256",
     ] {
         assert!(files.contains_key(name), "the export holds {name}");
@@ -291,6 +292,116 @@ async fn the_export_holds_the_tables_documents_reports_and_a_manifest(app: Appli
             .collect::<Vec<_>>(),
         vec![(Some(pen.id), i64::from(first))]
     );
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.11 and the ODB package XML Auditfile Financieel 4.0.3 (#107): the
+// export holds the boekjaar as XAF 4.0, valid against the vendored XSD, with an RGScode per
+// ledgerAccount, the RGSVersion, the kostenplaats in trLine/cost and the subkostenplaats in
+// trLine/project, and the beginbalans only in openingBalance.
+#[laravel::test]
+async fn the_export_holds_the_boekjaar_as_an_xaf_file_valid_against_the_xsd(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (first, second, _) = books(&pen, a).await?;
+    a.scope(async || {
+        let feest = Kostenplaats::add(&pen, 200, "Feest").await?.id;
+        let gala = Subkostenplaats::add(&pen, feest, "Gala").await?.id;
+        let lines = vec![
+            NewLine {
+                kostenplaats: Some(feest),
+                subkostenplaats: Some(gala),
+                ..line("4010", Side::Debit, 2_550).await?
+            },
+            line("1100", Side::Credit, 2_550).await?,
+        ];
+        JournalEntry::post(
+            &pen,
+            "exports-test",
+            NewEntry::new(date(2026, 11, 2), "Gala".to_owned(), lines)?,
+        )
+        .await
+    })
+    .await?;
+    let rgs_version = a
+        .scope(async || {
+            Ok(Boekjaar::query()
+                .filter(Boekjaar::id.eq(first))
+                .first_or_fail()
+                .await?
+                .rgs_version)
+        })
+        .await?;
+
+    let first_files = files(&export(&app, a, &pen, first).await);
+    let xaf = String::from_utf8(first_files["auditfile.xaf"].clone()).expect("the audit file is UTF-8");
+    let imported = opencash_xaf::read(xaf.as_bytes()).expect("the audit file validates against the XSD");
+
+    assert_eq!(imported.fiscal_year, "2026-2027");
+    assert_eq!(imported.rgs_version, Some(rgs_version));
+    let koppeling = table(&first_files, "rgs-koppeling.csv");
+    assert_eq!(imported.accounts.len(), koppeling.len());
+    for (account, row) in imported.accounts.iter().zip(&koppeling) {
+        assert_eq!(
+            (account.id.as_str(), account.rgs_code.as_deref()),
+            (row["rekening"].as_str(), Some(row["rgs_code"].as_str()))
+        );
+    }
+    assert!(xaf.contains("<amnt>25.50</amnt><amntTp>D</amntTp><cost>200</cost><project>200.01</project></trLine>"));
+    let lines = table(&first_files, "boekingsregels.csv").len();
+    assert!(xaf.contains(&format!("<transactions><linesCount>{lines}</linesCount>")));
+    assert!(imported.opening.is_empty(), "the first boekjaar has no opening entry");
+
+    // The second boekjaar opens with the saldi carried from the first.
+    let files = files(&export(&app, a, &pen, second).await);
+    let imported = opencash_xaf::read(&files["auditfile.xaf"]).expect("the audit file validates against the XSD");
+    let opening: BTreeMap<String, i64> = imported
+        .opening
+        .into_iter()
+        .map(|line| (line.account, line.cents.get()))
+        .collect();
+    let csv: BTreeMap<String, i64> = table(&files, "beginbalans.csv")
+        .into_iter()
+        .map(|row| (row["rekening"].clone(), cents(&row["debet"]) - cents(&row["credit"])))
+        .filter(|(_, cents)| *cents != 0)
+        .collect();
+    assert_eq!(opening, csv);
+    let readme = String::from_utf8(files["LEESMIJ.txt"].clone()).expect("LEESMIJ is text");
+    assert!(readme.contains("- auditfile.xaf: het boekjaar als XML Auditfile Financieel 4.0"));
+
+    Ok(())
+}
+
+// NOTE: XMLAuditfileFinancieel_4.0_FunHie, header/fiscalYear: EEJJ or EEJJ-EEJJ only, so a
+// transition boekjaar across three calendar years has no audit file, and LEESMIJ says so.
+#[laravel::test]
+async fn a_boekjaar_across_three_calendar_years_has_no_xaf_file_and_the_export_says_so(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let long = a
+        .scope(async || {
+            Boekjaar::open_next(
+                &pen,
+                Length::Until {
+                    ends_on: date(2029, 1, 31),
+                    statuten_on: date(2027, 6, 1),
+                },
+            )
+            .await
+        })
+        .await?;
+
+    let response = export(&app, a, &pen, long.id).await;
+    response.assert_ok();
+    let files = files(&response);
+
+    assert!(!files.contains_key("auditfile.xaf"));
+    let readme = String::from_utf8(files["LEESMIJ.txt"].clone()).expect("LEESMIJ is text");
+    assert!(readme.contains("Geen auditfile.xaf: dit boekjaar loopt over drie kalenderjaren"));
+    assert!(readme.contains("There is no auditfile.xaf: this boekjaar reaches into three calendar years"));
 
     Ok(())
 }

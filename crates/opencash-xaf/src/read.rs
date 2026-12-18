@@ -1,0 +1,202 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! Reads the chart of accounts and the beginbalans of an audit file, for a vereniging that
+//! switches to OpenCash.
+
+use std::collections::HashSet;
+
+use jiff::civil::Date;
+use opencash_money::Cents;
+
+use crate::error::{ErrorKind, XafError};
+use crate::model::{AccountKind, LedgerAccount, OpeningLine};
+use crate::schema::{Number, Schema};
+use crate::tree::{El, Tree};
+
+/// What an audit file brings to OpenCash: its boekjaar, its chart of accounts and its beginbalans.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Imported {
+    /// The `fiscalYear` of the header.
+    pub fiscal_year: String,
+    /// The first day of the boekjaar.
+    pub starts_on: Date,
+    /// The last day of the boekjaar.
+    pub ends_on: Date,
+    /// The `RGSVersion`, when the file names one.
+    pub rgs_version: Option<String>,
+    /// The `companyName`.
+    pub company_name: String,
+    /// The chart of accounts, in the order of the file.
+    pub accounts: Vec<LedgerAccount>,
+    /// The lines of the opening balance, in the order of the file.
+    pub opening: Vec<OpeningLine>,
+}
+
+/// Reads `input` after validating it against the XSD of XAF 4.0.
+///
+/// # Errors
+///
+/// Returns an [`XafError`] at the element that fails: the XML, the XSD, a rule of the
+/// functional specification on the accounts or the opening balance, or an administration in
+/// another currency than the euro.
+pub fn read(input: &[u8]) -> Result<Imported, XafError> {
+    let tree = Tree::parse(input)?;
+    Schema::xaf()
+        .map_err(|error| XafError {
+            location: crate::Location::default(),
+            kind: ErrorKind::Malformed(error.to_string()),
+        })?
+        .validate(&tree)?;
+    // The XSD made every required element present, so a missing one below is unreachable.
+    let root = tree.root().ok_or_else(missing_root)?;
+    let header = required(root, "header")?;
+    let company = required(root, "company")?;
+    let currency = required(header, "curCode")?;
+    if currency.text() != "EUR" {
+        return Err(currency.error(ErrorKind::Currency));
+    }
+
+    let accounts = accounts(company)?;
+    let opening = match company.child("openingBalance") {
+        Some(opening) => opening_balance(opening, &accounts)?,
+        None => Vec::new(),
+    };
+
+    Ok(Imported {
+        fiscal_year: required(header, "fiscalYear")?.text().to_owned(),
+        starts_on: date(required(header, "startDate")?)?,
+        ends_on: date(required(header, "endDate")?)?,
+        rgs_version: header.child("RGSVersion").map(|version| version.text().to_owned()),
+        company_name: required(company, "companyName")?.text().to_owned(),
+        accounts,
+        opening,
+    })
+}
+
+fn missing_root() -> XafError {
+    XafError {
+        location: crate::Location::default(),
+        kind: ErrorKind::NotXaf,
+    }
+}
+
+fn required<'t>(el: El<'t>, name: &str) -> Result<El<'t>, XafError> {
+    el.child(name)
+        .ok_or_else(|| el.error(ErrorKind::MissingElement(name.to_owned())))
+}
+
+/// Reads the general ledger.
+// NOTE: XMLAuditfileFinancieel_4.0_FunHie, ledgerAccount: rule [0002] makes accID unique. Rule
+// [0003] asks the same of RGScode, but RGS maps many accounts to one code, as OpenCash's own
+// default chart (docs/research/default-chart-of-accounts.csv) does, so a repeated code is read.
+fn accounts(company: El<'_>) -> Result<Vec<LedgerAccount>, XafError> {
+    let Some(ledger) = company.child("generalLedger") else {
+        return Ok(Vec::new());
+    };
+    let mut seen = HashSet::new();
+    ledger
+        .all("ledgerAccount")
+        .map(|account| {
+            let id = required(account, "accID")?;
+            if !seen.insert(id.text()) {
+                return Err(id.error(ErrorKind::Duplicate));
+            }
+            let kind = match required(account, "accTp")?.text() {
+                "B" => AccountKind::Balance,
+                _ => AccountKind::ProfitAndLoss,
+            };
+            Ok(LedgerAccount {
+                id: id.text().to_owned(),
+                description: required(account, "accDesc")?.text().to_owned(),
+                kind,
+                rgs_code: account.child("RGScode").map(|code| code.text().to_owned()),
+            })
+        })
+        .collect()
+}
+
+/// Reads the opening balance, refused whole when it does not balance.
+// NOTE: XMLAuditfileFinancieel_4.0_FunHie, openingBalance: linesCount is the number of obLines,
+// rules [0004] and [0005] make totalDebit and totalCredit the sums of the amounts of the lines of
+// each amntTp, and [0006] makes them equal; each line names an account of the general ledger by its accID.
+fn opening_balance(opening: El<'_>, accounts: &[LedgerAccount]) -> Result<Vec<OpeningLine>, XafError> {
+    let known: HashSet<&str> = accounts.iter().map(|account| account.id.as_str()).collect();
+    let mut numbers = HashSet::new();
+    let (mut debit, mut credit) = (Cents::ZERO, Cents::ZERO);
+    let mut lines = Vec::new();
+    for line in opening.all("obLine") {
+        let nr = required(line, "nr")?;
+        if !numbers.insert(nr.text()) {
+            return Err(nr.error(ErrorKind::Duplicate));
+        }
+        let account = required(line, "accID")?;
+        if !known.contains(account.text()) {
+            return Err(account.error(ErrorKind::UnknownAccount));
+        }
+        let amount = cents(required(line, "amnt")?)?;
+        let credit_side = required(line, "amntTp")?.text() == "C";
+        let total = if credit_side { &mut credit } else { &mut debit };
+        *total = total
+            .checked_add(amount)
+            .map_err(|_| line.error(ErrorKind::AmountRange))?;
+        lines.push(OpeningLine {
+            account: account.text().to_owned(),
+            cents: if credit_side { amount.negated() } else { amount },
+        });
+    }
+
+    let count = required(opening, "linesCount")?;
+    if number(count.text()) != Some(i128::try_from(lines.len()).unwrap_or(i128::MAX)) {
+        return Err(count.error(ErrorKind::TotalMismatch));
+    }
+    for (name, total) in [("totalDebit", debit), ("totalCredit", credit)] {
+        let stated = required(opening, name)?;
+        if cents(stated)? != total {
+            return Err(stated.error(ErrorKind::TotalMismatch));
+        }
+    }
+    if debit != credit {
+        return Err(opening.error(ErrorKind::Unbalanced));
+    }
+
+    Ok(lines)
+}
+
+/// Reads a `TypeAmount2decimals` as exact cents.
+fn cents(el: El<'_>) -> Result<Cents, XafError> {
+    let out_of_range = || el.error(ErrorKind::AmountRange);
+    let number = Number::parse(el.text().trim_matches([' ', '\t', '\r', '\n'])).ok_or_else(out_of_range)?;
+    let whole: i64 = if number.integer.is_empty() {
+        0
+    } else {
+        number.integer.parse().map_err(|_| out_of_range())?
+    };
+    let fraction: i64 = format!("{:0<2}", number.fraction).parse().map_err(|_| out_of_range())?;
+    let magnitude = whole
+        .checked_mul(100)
+        .and_then(|cents| cents.checked_add(fraction))
+        .ok_or_else(out_of_range)?;
+    let cents = Cents::new(magnitude).map_err(|_| out_of_range())?;
+
+    Ok(if number.negative { cents.negated() } else { cents })
+}
+
+/// Reads a `TypeNonnegativeinteger10`.
+fn number(text: &str) -> Option<i128> {
+    let number = Number::parse(text.trim_matches([' ', '\t', '\r', '\n']))?;
+    if number.integer.is_empty() {
+        return Some(0);
+    }
+    number.integer.parse().ok()
+}
+
+/// Reads an `xsd:date` that OpenCash can keep, a year from 1 to 9999; a time zone does not
+/// change the day.
+fn date(el: El<'_>) -> Result<Date, XafError> {
+    el.text()
+        .trim_matches([' ', '\t', '\r', '\n'])
+        .get(..10)
+        .and_then(|day| day.parse::<Date>().ok())
+        .ok_or_else(|| el.error(ErrorKind::DateRange))
+}

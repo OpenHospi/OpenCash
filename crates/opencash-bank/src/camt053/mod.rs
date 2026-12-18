@@ -190,6 +190,14 @@ fn statement(
     if let Some(created) = fields.opt("CreDtTm") {
         date(created)?;
     }
+    // NOTE: Triodos camt.053 description: FrToDt gives the booking day in UTC, from
+    // 00:00:00.000Z to 23:59:59.999Z. The period only passes the schema's check; the
+    // balances and booking dates carry the statement's days, so no time zone moves a line.
+    if let Some(period) = fields.opt("FrToDt") {
+        let period = period.fields(&[one("FrDtTm"), one("ToDtTm")])?;
+        date(period.one("FrDtTm")?)?;
+        date(period.one("ToDtTm")?)?;
+    }
     let account = statement_account(fields.one("Acct")?, v08)?;
     let seen = seen.entry(account.number.clone()).or_default();
     let balances = fields

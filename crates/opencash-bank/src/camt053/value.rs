@@ -157,7 +157,7 @@ fn decimal_cents(value: &str, fraction: usize, negative: bool) -> Result<i64, Er
 pub fn date(el: El<'_>) -> Result<Date, ReadError> {
     let value = collapse(el.text()?);
     let parsed = match el.name() {
-        "DtTm" | "CreDtTm" => date_time(value),
+        "DtTm" | "CreDtTm" | "FrDtTm" | "ToDtTm" => date_time(value),
         _ => date_only(value),
     };
     parsed.ok_or_else(|| el.error(ErrorKind::InvalidValue))
