@@ -672,3 +672,27 @@ async fn the_penningmeester_sets_the_threshold_and_the_warnings_follow_it(app: A
 
     Ok(())
 }
+
+// NOTE: docs/ARCHITECTURE.md 4.5 and the owner's answer on #391: approving a declaratie warns, as
+// the booking form does, against the budget of the boekjaar the cost lands in.
+#[laravel::test]
+async fn the_approval_of_a_declaratie_gets_the_budget_room_of_its_boekjaar(app: Application) -> laravel::Result<()> {
+    let _disk = laravel::storage::fake("local")?;
+    let _queue = laravel::queue::fake();
+    let (a, pen) = vereniging(&app, "A").await?;
+    let books = books(&pen, a).await?;
+    let lid = a.scope(async || member("lid").await).await?;
+    super::declaraties::submit(&app, a, &lid, 3495, 7)
+        .await
+        .assert_redirect();
+    let page = format!("/declaraties/{}", super::declaraties::last(a).await?.id);
+
+    let shown = get(&app, &page, a, &pen).await;
+    assert_eq!(
+        prop(&shown, &format!("review.budgets.{}", books.algemeen)),
+        json!({ "near": 8_000, "over": 10_000 })
+    );
+    assert_eq!(prop(&shown, &format!("review.budgets.{}", books.borrel)), Value::Null);
+    assert_eq!(prop(&shown, "review.tarieven"), json!({ "hoog": 21, "laag": 9 }));
+    Ok(())
+}
