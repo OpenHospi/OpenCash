@@ -150,5 +150,49 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await pen.getByRole('option', { name: 'Afgewezen' }).click();
     await expect(pen.getByText('Geen declaraties in dit boekjaar.')).toBeVisible();
     await expectNoAxeViolations(pen);
+
+    // Paying it with a SEPA payment file, from a bank account of the vereniging.
+    await pen.goto('/settings/bankrekeningen');
+    await pen.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    const register = pen.getByRole('dialog');
+    await register.getByRole('combobox', { name: 'Grootboekrekening' }).fill('1100');
+    await pen.getByRole('option', { name: /1100/ }).click();
+    await register.getByLabel('IBAN').fill(iban(1));
+    await register.getByRole('checkbox', { name: /op naam van de vereniging/ }).click();
+    await register.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    await expect(register).toHaveCount(0);
+    const payout = pen.getByRole('switch', { name: 'Declaraties uitbetalen met een SEPA-betaalbestand' });
+    await payout.click();
+    await expect(payout).toBeChecked();
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'bankrekeningen-uitbetalen');
+
+    await pen.getByRole('link', { name: 'Uitbetalen' }).click();
+    await expect(pen.getByRole('heading', { level: 1, name: 'Uitbetalen' })).toBeVisible();
+    await pen.getByRole('checkbox', { name: 'Boodschappen borrel kiezen' }).click();
+    await expect(pen.getByText(/^1 gekozen, €\s34,95$/)).toBeVisible();
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'declaraties-uitbetalen');
+    const downloading = pen.waitForEvent('download');
+    await pen.getByRole('button', { name: 'SEPA-bestand downloaden' }).click();
+    const file = await downloading;
+    expect(file.suggestedFilename()).toMatch(/^OPENCASH-\d+-\d+\.xml$/);
+    await expect(
+        pen.getByRole('button', { name: 'Boodschappen borrel vrijgeven uit het betaalbestand' }),
+    ).toBeVisible();
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'declaraties-betaalbestand');
+    await pen.getByRole('button', { name: 'Boodschappen borrel vrijgeven uit het betaalbestand' }).click();
+    await expect(pen.getByRole('checkbox', { name: 'Boodschappen borrel kiezen' })).toBeVisible();
+
+    await pen.getByRole('button', { name: /Sam Proef/ }).click();
+    await pen.getByRole('menuitem', { name: 'Taal' }).click();
+    await pen.getByRole('menuitemradio', { name: 'English' }).click();
+    await expect(pen.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(pen.getByRole('heading', { level: 1, name: 'Pay out' })).toBeVisible();
+    await pen.getByRole('checkbox', { name: 'Choose Boodschappen borrel' }).click();
+    await expect(pen.getByRole('button', { name: 'Download SEPA file' })).toBeEnabled();
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'declaraties-uitbetalen-en');
     await pen.context().close();
 });

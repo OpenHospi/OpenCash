@@ -37,6 +37,7 @@ under `docs/specs/` (`.claude/rules/vendored-inputs.md`).
 | `owasp-asvs` | OWASP Application Security Verification Standard 5.0.0 |
 | `owasp-cheatsheets` | OWASP Cheat Sheet Series (the sheets OpenCash reads) |
 | `owasp-top10` | OWASP Top 10:2025 and API Security Top 10 2023 |
+| `payment-formats` | SEPA payment file (pain.001) sources |
 | `web-standards` | W3C Web Authentication Level 3, XML 1.0 Fifth Edition, the IANA COSE registries |
 | `privacy-guidance` | AP DPIA list, WP248 rev.01, EDPB Guidelines 07/2020 (cache only) |
 | `processor-terms` | the processing terms of Hetzner, Sentry and Google (cache only) |

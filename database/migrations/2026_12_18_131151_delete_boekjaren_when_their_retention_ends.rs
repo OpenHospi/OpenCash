@@ -148,6 +148,12 @@ CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON bank_lines
 DROP TRIGGER kept ON bank_files;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON bank_files
     FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION bank_files_kept();
+DROP TRIGGER kept ON payment_files;
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON payment_files
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION payment_files_kept();
+DROP TRIGGER kept ON payment_file_declaraties;
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON payment_file_declaraties
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION payment_files_kept();
 DROP TRIGGER kept ON xaf_switches;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_switches
     FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_switch_kept();
@@ -215,6 +221,17 @@ BEGIN
              GROUP BY l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.btw_code, l.rgs_mutatie
             HAVING sum(l.amount) <> 0;
         entries := ARRAY(SELECT e.id FROM journal_entries e WHERE e.vereniging_id = v AND e.boekjaar_id = y.id);
+        -- A payment file goes with the last of its declaraties.
+        DELETE FROM payment_file_declaraties p
+         WHERE p.vereniging_id = v
+           AND p.declaratie_id IN (
+               SELECT d.id FROM declaraties d
+                WHERE d.vereniging_id = v
+                  AND ((d.status = 'uitbetaald' AND d.journal_entry_id = ANY (entries) AND d.paid_entry_id = ANY (entries))
+                       OR (d.status = 'afgewezen' AND (d.decided_at AT TIME ZONE 'Europe/Amsterdam')::date <= y.ends_on)));
+        DELETE FROM payment_files f
+         WHERE f.vereniging_id = v
+           AND NOT EXISTS (SELECT FROM payment_file_declaraties p WHERE p.vereniging_id = v AND p.payment_file_id = f.id);
         WITH gone AS (
             DELETE FROM declaraties d
              WHERE d.vereniging_id = v
