@@ -402,7 +402,7 @@ const nl = {
         declaratieDecided: 'Over deze declaratie is al beslist.',
         declaratiePaid: 'Deze declaratie is niet goedgekeurd, of al betaald.',
         declaratieAmount: 'Deze bankregel heeft een ander bedrag dan de declaratie.',
-        paymentFileByHand: 'Zet het SEPA-betaalbestand aan bij Bankrekeningen.',
+        paymentFileNoProfile: 'Voor de bank van deze rekening maakt OpenCash geen betaalbestand.',
         paymentFileBank: 'Kies een bankrekening van de vereniging.',
         paymentFileMany: 'Kies hoogstens 500 declaraties.',
         paymentFileDeclaratie: 'Een gekozen declaratie is niet goedgekeurd, al betaald of al in een betaalbestand.',
@@ -1366,7 +1366,10 @@ const nl = {
         releaseOf: (description: string) => `${description} vrijgeven uit het betaalbestand`,
         nothingToPay: 'Geen goedgekeurde declaraties die op betaling wachten.',
         noBank: 'Voeg eerst een bankrekening van de vereniging toe.',
-        byHand: 'De vereniging betaalt declaraties zelf. Zet het SEPA-betaalbestand aan bij Bankrekeningen.',
+        method: 'Betalen met',
+        methodFile: 'SEPA-bestand',
+        methodHand: 'Zelf betalen',
+        noFile: 'Voor deze bank maakt OpenCash geen betaalbestand. Betaal de declaraties zelf bij de bank.',
         fileHint: 'Upload het bestand bij de bank. Het bankafschrift sluit daarna elke declaratie af in Te verwerken.',
     },
     rapporten: {
@@ -1588,7 +1591,6 @@ const nl = {
         none: 'Nog geen bankrekeningen.',
         changeKostenplaats: 'Kostenplaats wijzigen',
         kostenplaatsOf: (name: string) => `Kostenplaats van ${name}`,
-        payout: 'Declaraties uitbetalen met een SEPA-betaalbestand',
     },
     inloggen: {
         issuer: 'Congressus-issuer',

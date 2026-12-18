@@ -22,7 +22,7 @@ use crate::http::handlers::{
     subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
     vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
-use crate::http::handlers::{declaratie_payouts, payment_file_releases, payment_files};
+use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
 pub fn routes(route: &mut Router) {
@@ -241,7 +241,6 @@ pub fn routes(route: &mut Router) {
         route.patch("/accounts/{account}", accounts::update);
         route.get("/settings/bankrekeningen", bank_accounts::index);
         route.post("/settings/bankrekeningen", bank_accounts::store);
-        route.put("/settings/bankrekeningen/uitbetalen", declaratie_payouts::update);
         route.put("/settings/bankrekeningen/{bank}", bank_accounts::update);
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);

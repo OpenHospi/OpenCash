@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The pain.001.001.09 writer. Each written file equals a fixture, and
+//! The pain.001 writer. Each written file equals a fixture, and
 //! scripts/checks/iso20022-fixtures.sh validates every fixture against the
-//! vendored XSD, so each file the writer makes here validates as well.
+//! vendored XSD of its version, so each file the writer makes here validates
+//! as well.
 
 use jiff::civil::{date, datetime};
-use opencash_bank::{CreditTransfer, CreditTransfers, Iban, Pain001Error, write_pain001};
+use opencash_bank::{CreditTransfer, CreditTransfers, Iban, Pain001Error, Pain001Version, write_pain001};
 use opencash_money::Amount;
 
 const TWO_DECLARATIES: &str = include_str!("../fixtures/pain001/two-declaraties.xml");
 const AT_THE_LIMITS: &str = include_str!("../fixtures/pain001/at-the-limits.xml");
+const TWO_DECLARATIES_V03: &str = include_str!("../fixtures/pain001/two-declaraties-v03.xml");
 
 // Synthetic IBANs: the bank code TEST exists at no bank.
 fn iban(text: &str) -> Iban {
@@ -23,6 +25,7 @@ fn amount(cents: i64) -> Amount {
 
 fn file<'a>(message_id: &'a str, debtor: &'a Iban, transfers: &'a [CreditTransfer<'a>]) -> CreditTransfers<'a> {
     CreditTransfers {
+        version: Pain001Version::V09,
         message_id,
         created_at: datetime(2026, 10, 12, 9, 30, 5, 0),
         execution_date: date(2026, 10, 12),
@@ -62,6 +65,63 @@ fn two_declaraties_make_one_file_with_their_control_sum() {
     assert!(written.contains("<NbOfTxs>2</NbOfTxs><CtrlSum>47.00</CtrlSum>"));
     assert!(written.contains("<Nm>Zoe Bronte-Jansen</Nm>"));
     assert!(written.contains("<BtchBookg>false</BtchBookg>"));
+}
+
+// NOTE: Rabobank Generic Payment File 1.9.3: pain.001.001.03, where RequestedExecutionDate is an
+// ISODate without the Date choice of pain.001.001.09.
+#[test]
+fn a_bank_that_takes_version_03_gets_the_same_payments_in_its_schema() {
+    let (debtor, first, second) = (
+        iban("NL69TEST0000000001"),
+        iban("NL42TEST0000000002"),
+        iban("NL15TEST0000000003"),
+    );
+    let transfers = [
+        CreditTransfer {
+            end_to_end_id: "OPENCASH-D17",
+            amount: amount(3_495),
+            creditor_name: "Synthetisch Lid",
+            creditor_iban: &first,
+            remittance: "Declaratie 17: Boodschappen borrel",
+        },
+        CreditTransfer {
+            end_to_end_id: "OPENCASH-D23",
+            amount: amount(1_205),
+            creditor_name: "Synthetisch Ander Lid",
+            creditor_iban: &second,
+            remittance: "Declaratie 23: Treinkaartje",
+        },
+    ];
+    let written = write_pain001(&CreditTransfers {
+        version: Pain001Version::V03,
+        ..file("OPENCASH-1-11", &debtor, &transfers)
+    })
+    .unwrap();
+    assert_eq!(written, TWO_DECLARATIES_V03);
+    assert!(written.contains("xmlns=\"urn:iso:std:iso:20022:tech:xsd:pain.001.001.03\""));
+    assert!(written.contains("<ReqdExctnDt>2026-10-12</ReqdExctnDt>"));
+}
+
+// NOTE: docs/specs/payment-formats/PROVENANCE.md: ABN AMRO, ING and de Volksbank describe
+// pain.001.001.09, Rabobank pain.001.001.03 for its internet banking; the other banks publish no
+// description. The IBANs are synthetic, with each bank's code.
+#[test]
+fn each_bank_gets_the_version_it_describes_and_others_none() {
+    for (account, version) in [
+        ("NL02ABNA0123456789", Some(Pain001Version::V09)),
+        ("NL20INGB0001234567", Some(Pain001Version::V09)),
+        ("NL57ASNB0123456789", Some(Pain001Version::V09)),
+        ("NL12SNSB0123456789", Some(Pain001Version::V09)),
+        ("NL32RBRB0123456789", Some(Pain001Version::V09)),
+        ("NL18RABO0123459876", Some(Pain001Version::V03)),
+        ("NL70TRIO0123456789", None),
+        ("NL23BUNQ0123456789", None),
+        ("NL68KNAB0123456789", None),
+        ("NL69TEST0000000001", None),
+        ("DE89370400440532013000", None),
+    ] {
+        assert_eq!(Pain001Version::of_bank(&iban(account)), version, "{account}");
+    }
 }
 
 #[test]

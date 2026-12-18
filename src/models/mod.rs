@@ -82,9 +82,7 @@ pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
-pub use payment_file::{
-    DeclaratiePayout, PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder,
-};
+pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
