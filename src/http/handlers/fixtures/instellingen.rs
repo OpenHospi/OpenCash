@@ -134,6 +134,7 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
             { "id": 1, "name": "iCloud-sleutelhanger", "created": "2026-09-02", "used": "2026-10-03", "backedUp": true, "deviceBound": false },
             { "id": 2, "name": "Laptop", "created": "2026-10-01", "used": null, "backedUp": false, "deviceBound": false },
             { "id": 3, "name": "YubiKey 5C", "created": "2026-09-02", "used": "2026-09-15", "backedUp": false, "deviceBound": true },
+            { "id": 4, "name": "Wachtwoordmanager op de laptop van het bestuur", "created": "2026-11-20", "used": "2026-12-01", "backedUp": false, "deviceBound": false },
         ] }),
         "herstelcodes" => json!({ "left": 8, "total": 10 }),
         "weergave" | "sessies" => json!({}),

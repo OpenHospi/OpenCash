@@ -21,7 +21,5 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(async |bao: Section<OpenBao>| renew_token(&bao).await)
         .daily();
-    schedule
-        .call(PasskeyReset::expire_lapsed)
-        .hourly();
+    schedule.call(PasskeyReset::expire_lapsed).hourly();
 }

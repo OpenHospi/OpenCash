@@ -1,0 +1,1 @@
+- A long passkey name wraps on the Passkeys page, so the row's actions button stays beside it on a phone. A proposal to reset the penningmeester's passkeys that nobody confirmed within 7 days is now recorded as expired in the audit log within the hour, for every vereniging.
