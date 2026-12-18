@@ -49,11 +49,13 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
     const { banner, readOnly } = usePage<{ shell: Shell }>().props.shell;
     const bannerText =
         banner &&
-        (banner.kind === 'readonly'
-            ? t.banner.readonly(date(banner.date))
-            : banner.kind === 'leaving'
-              ? t.banner.leaving(date(banner.date))
-              : t.banner[banner.kind]);
+        (banner.kind === 'suspended'
+            ? t.banner.suspended
+            : banner.kind === 'readonly'
+              ? t.banner.readonly(date(banner.date))
+              : banner.kind === 'leaving'
+                ? t.banner.leaving(date(banner.date))
+                : t.banner[banner.kind]);
 
     return (
         <>
@@ -87,8 +89,15 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                 {banner && (
                     <Alert>
                         <InfoIcon />
-                        <AlertDescription>{bannerText}</AlertDescription>
-                        {(banner.kind === 'readonly' || banner.kind === 'leaving') && (
+                        <AlertDescription>
+                            {bannerText}
+                            {banner.kind === 'suspended' && banner.reason && (
+                                <span className="mt-1 block">
+                                    {t.banner.reason} {banner.reason}
+                                </span>
+                            )}
+                        </AlertDescription>
+                        {(banner.kind === 'readonly' || banner.kind === 'leaving' || banner.kind === 'suspended') && (
                             <AlertAction>
                                 <Button
                                     size="sm"

@@ -368,6 +368,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "herziening_ratios",
     "congressus_keys",
     "dormancy_notices",
+    "suspension_notices",
     "recurring_bookings",
     "mollie_transactions",
     "mollie_codings",

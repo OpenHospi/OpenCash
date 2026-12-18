@@ -42,6 +42,7 @@ mod second_factor;
 mod sign_in_domain;
 mod signup;
 mod subkostenplaats;
+pub mod suspension;
 mod user;
 mod vereniging;
 pub mod xaf_switch;
