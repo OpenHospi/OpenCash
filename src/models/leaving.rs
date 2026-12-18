@@ -264,24 +264,22 @@ pub struct DeletionConfirmedMail {
     t: Value,
     why: String,
     locale: Locale,
-    vereniging: String,
 }
 
 impl DeletionConfirmedMail {
-    /// Writes the confirmation that `vereniging` is deleted, in `locale`.
+    /// Writes the confirmation that the vereniging is deleted, in `locale`.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, vereniging: &str) -> laravel::Result<Self> {
+    pub fn new(locale: Locale) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "deletion_confirmed")?;
-        let why = crate::mail::why(&t, "deletion_confirmed")?.replace(":vereniging", vereniging);
+        let why = crate::mail::why(&t, "deletion_confirmed")?;
         Ok(Self {
-            subject: subject.replace(":vereniging", vereniging),
+            subject,
             t,
             why,
             locale,
-            vereniging: vereniging.to_owned(),
         })
     }
 }
@@ -320,7 +318,7 @@ impl Vereniging {
         let mut recipients = Vec::with_capacity(ids.len() + 1);
         match self.decrypt_role_address().await? {
             Some(email) => {
-                let mail = DeletionConfirmedMail::new(first.language().await?, &self.name)?;
+                let mail = DeletionConfirmedMail::new(first.language().await?)?;
                 recipients.push((
                     Person {
                         name: self.name.clone(),
@@ -336,7 +334,7 @@ impl Vereniging {
             .get()
             .await?
         {
-            let mail = DeletionConfirmedMail::new(user.language().await?, &self.name)?;
+            let mail = DeletionConfirmedMail::new(user.language().await?)?;
             recipients.push((user.person().await?, mail));
         }
 

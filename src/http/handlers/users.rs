@@ -17,7 +17,7 @@ use serde::Serialize;
 use crate::http::handlers::home;
 use crate::models::{
     Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person, Role, RoleKind,
-    RolePolicy, User, UserId, Vereniging,
+    RolePolicy, StartPolicy, User, UserId, Vereniging,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -164,8 +164,22 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "configure": user.can(LedgerPolicy::configure, ()).await?,
             }),
             hardwareKey => Vereniging::hardware_key_required(user.vereniging_id).await?,
+            startSkipped => skipped_start_items(&user).await?,
         },
     ))
+}
+
+/// Tells the penningmeester of an approved vereniging whether an item of "Aan de slag" is skipped,
+/// so the page offers to show the list again.
+async fn skipped_start_items(user: &User) -> laravel::Result<bool> {
+    if !user.can(LedgerPolicy::configure, ()).await? || !user.can(StartPolicy::view, ()).await? {
+        return Ok(false);
+    }
+
+    Ok(!Vereniging::find_or_fail(user.vereniging_id)
+        .await?
+        .skipped_start_items
+        .is_empty())
 }
 
 #[laravel::input]
