@@ -10,12 +10,12 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey, bank_accounts,
     bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights, btw_aangiften, btw_statuses,
-    budget_warning, buffer_floor, concepts, corrections, current_session, declaratie_approvals, declaratie_queue,
-    declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files, document_pages,
-    documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations, journal_entries,
-    kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving, other_sessions, passkey_resets,
-    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions,
-    sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
+    budget_warning, buffer_floor, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
+    declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files,
+    document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
+    journal_entries, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving, other_sessions,
+    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
+    roles, sessions, sign_in, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
     vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -104,6 +104,7 @@ pub fn routes(route: &mut Router) {
             .post("/declaraties", declaraties::store)
             .middleware(LimitUploads::megabytes(11));
         route.get("/declaraties/beoordelen", declaratie_queue::index);
+        route.get("/declaraties/alle", declaratie_overview::index);
         route.get("/declaraties/{declaratie}", declaraties::show);
         route.get("/declaraties/{declaratie}/bon/{page}", declaratie_receipts::show);
         route.post("/declaraties/{declaratie}/goedkeuring", declaratie_approvals::store);

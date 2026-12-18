@@ -22,6 +22,7 @@ pub mod corrections;
 pub mod csp_reports;
 pub mod current_session;
 pub mod declaratie_approvals;
+pub mod declaratie_overview;
 pub mod declaratie_queue;
 pub mod declaratie_receipts;
 pub mod declaratie_rejections;

@@ -22,9 +22,9 @@ use serde::{Deserialize, Serialize};
 use crate::config::declaraties::DeclaratieLimits;
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, BankLine, Booking, BookingKind, BookingLine, Document, DocumentId,
-    JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy, RoleKind, SubkostenplaatsId, User, UserId,
-    VerenigingId, today,
+    Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, Booking, BookingKind, BookingLine, Document,
+    DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy, RoleKind, SubkostenplaatsId,
+    User, UserId, VerenigingId, today,
 };
 use crate::rules::BtwTariefKind;
 
@@ -329,6 +329,33 @@ impl Declaratie {
         Self::query()
             .filter(Self::vereniging_id.eq(user.vereniging_id) & Self::status.eq(DeclaratieStatus::Ingediend))
             .order_by(Self::id)
+            .get()
+            .await
+    }
+
+    /// Lists every declaratie whose expense falls in `boekjaar`, only those with `status` when
+    /// given, the newest expense first.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `user` may not read every declaratie.
+    pub async fn of_boekjaar(
+        user: &User,
+        boekjaar: &Boekjaar,
+        status: Option<DeclaratieStatus>,
+    ) -> laravel::Result<Vec<Self>> {
+        user.authorize(DeclaratiePolicy::view_any, ()).await?;
+        let mut query = Self::query().filter(
+            Self::vereniging_id.eq(user.vereniging_id)
+                & Self::spent_on.ge(boekjaar.starts_on)
+                & Self::spent_on.le(boekjaar.ends_on),
+        );
+        if let Some(status) = status {
+            query = query.filter(Self::status.eq(status));
+        }
+        query
+            .order_by(Self::spent_on.desc())
+            .order_by(Self::id.desc())
             .get()
             .await
     }

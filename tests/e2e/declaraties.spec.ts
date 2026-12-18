@@ -140,5 +140,15 @@ test('a member hands in a declaratie and the penningmeester approves and books i
     await expect(pen.getByRole('cell', { name: /4010/ })).toBeVisible();
     await expectNoAxeViolations(pen);
     await screenshot(pen, testInfo, 'declaratie-goedgekeurd');
+
+    await pen.getByRole('link', { name: 'Alle declaraties' }).click();
+    await expect(pen.getByRole('heading', { level: 1, name: 'Alle declaraties' })).toBeVisible();
+    await expect(pen.getByRole('link', { name: 'Declaratie Boodschappen borrel openen' })).toBeVisible();
+    await expectNoAxeViolations(pen);
+    await screenshot(pen, testInfo, 'declaraties-alle');
+    await pen.getByRole('combobox', { name: 'Status' }).click();
+    await pen.getByRole('option', { name: 'Afgewezen' }).click();
+    await expect(pen.getByText('Geen declaraties in dit boekjaar.')).toBeVisible();
+    await expectNoAxeViolations(pen);
     await pen.context().close();
 });

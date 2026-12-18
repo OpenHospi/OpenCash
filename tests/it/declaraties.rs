@@ -677,3 +677,87 @@ async fn the_overview_and_menu_show_declaraties_to_each_role(app: Application) -
     assert!(menu.contains("/declaraties") && !menu.contains("beoordelen"), "{menu}");
     Ok(())
 }
+
+// NOTE: BW 2:48 lid 2: the kascommissie checks every declaratie of the boekjaar, decided ones too.
+#[laravel::test]
+async fn whoever_reads_every_declaratie_lists_the_boekjaar_by_status(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+    submit(&app, a, &cast.bestuurslid, 4500, 8).await.assert_redirect();
+    let rejected = last(a).await?.id;
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{DECLARATIES}/{rejected}/afwijzing"),
+        json!({ "reason": "Geen bon" }),
+    )
+    .await
+    .assert_redirect();
+    // An expense before the first boekjaar belongs to none of its lists.
+    app.post(DECLARATIES)
+        .acting_as(&cast.lid)
+        .with_session(session(a))
+        .form([
+            ("date", "2026-08-15"),
+            ("cents", "999"),
+            ("description", "Voor het boekjaar"),
+            ("iban", iban(7).as_str()),
+            ("holder", "Synthetisch Lid"),
+        ])
+        .attach("receipt", Attachment::from_data(photo(), "bon.png"))
+        .await
+        .assert_redirect();
+
+    for reader in [&cast.pen, &cast.aspirant, &cast.kascommissie] {
+        let all = get(&app, a, reader, "/declaraties/alle").await;
+        all.assert_ok();
+        let rows = prop(&all, "declaraties");
+        let statuses: Vec<_> = rows
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|row| row["status"].clone())
+            .collect();
+        assert_eq!(statuses, [json!("afgewezen"), json!("ingediend")]);
+        assert_eq!(rows[0]["href"], format!("{DECLARATIES}/{rejected}"));
+        assert_eq!(rows[1]["cents"], 3495);
+        assert!(rows[1]["iban"].to_string().contains(&iban(7)[..4]), "{rows}");
+
+        let only = get(&app, a, reader, "/declaraties/alle?status=afgewezen").await;
+        let rows = prop(&only, "declaraties");
+        assert_eq!(rows.as_array().map(Vec::len), Some(1));
+        assert_eq!(rows[0]["cents"], 4500);
+    }
+    let menu = prop(&get(&app, a, &cast.kascommissie, "/home").await, "shell")["navigation"].to_string();
+    assert!(menu.contains("/declaraties/alle"), "{menu}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_of_every_declaratie_is_refused_without_the_right(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+    for outsider in [&cast.lid, &cast.bestuurslid] {
+        get(&app, a, outsider, "/declaraties/alle").await.assert_forbidden();
+        let menu = prop(&get(&app, a, outsider, "/home").await, "shell")["navigation"].to_string();
+        assert!(!menu.contains("/declaraties/alle"), "{menu}");
+    }
+
+    // The penningmeester of another vereniging sees none of them, and not its boekjaar.
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let other = get(&app, b, &pen_b, "/declaraties/alle").await;
+    other.assert_ok();
+    assert_eq!(prop(&other, "declaraties"), json!([]));
+    let boekjaar_a = prop(&get(&app, a, &cast.pen, "/declaraties/alle").await, "boekjaren")["shown"].clone();
+    get(&app, b, &pen_b, &format!("/declaraties/alle?boekjaar={boekjaar_a}"))
+        .await
+        .assert_not_found();
+    Ok(())
+}
