@@ -21,6 +21,7 @@ const ING_V08: &str = include_str!("../fixtures/profiles/ing/v08-daily.xml");
 const ASN: &str = include_str!("../fixtures/profiles/volksbank/asn-daily.xml");
 const SNS: &str = include_str!("../fixtures/profiles/volksbank/sns-multi-account.xml");
 const REGIOBANK: &str = include_str!("../fixtures/profiles/volksbank/regiobank-daily.xml");
+const TRIODOS: &str = include_str!("../fixtures/profiles/triodos/daily.xml");
 
 fn proprietary_codes(xml: &str) -> Vec<String> {
     read(xml).statements[0]
@@ -281,4 +282,91 @@ fn de_volksbank_marks_a_reversal_with_yes() {
     }
     let rabobank = edit(RABOBANK, "<RvslInd>true</RvslInd>", "<RvslInd>YES</RvslInd>");
     refused_at(&rabobank, ErrorKind::InvalidValue, "/RvslInd");
+}
+
+#[test]
+fn triodos_reads_its_format() {
+    // NOTE: Triodos camt.053 description: several booking days in one file, each
+    // its own statement with LglSeqNb; the statement text in AddtlTxInf; an empty
+    // Btch for a pain.001 batch; the proprietary codes ET and EI.
+    let file = read(TRIODOS);
+    let days = file
+        .statements
+        .iter()
+        .map(|statement| (statement.legal_sequence, statement.transactions.len()))
+        .collect::<Vec<_>>();
+    assert_eq!(days, [(Some(7), 1), (Some(8), 2)]);
+    let sponsor = &file.statements[0].transactions[0];
+    assert_eq!(
+        sponsor.payments[0].additional_info.as_deref(),
+        Some("SPONSORING SYNTH-2026/0001")
+    );
+    assert!(sponsor.payments[0].remittance.unstructured.is_empty());
+    let batch = &file.statements[1].transactions[0];
+    assert_eq!((batch.batches[0].count, batch.payments.len()), (None, 1));
+    let codes = file
+        .statements
+        .iter()
+        .flat_map(|statement| &statement.transactions)
+        .map(|t| t.code.proprietary.as_ref().map(|p| p.code.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(codes, [Some("ET"), Some("ET"), Some("EI")]);
+}
+
+#[test]
+fn triodos_keys_every_line_on_a_derived_key_alike_in_every_download() {
+    // NOTE: the Triodos description gives neither NtryRef nor AcctSvcrRef, and
+    // its message and statement ids are of the download.
+    let again = edit(TRIODOS, "TRIODOS/NL/0000000000001", "TRIODOS/NL/0000000000002")
+        .replace("<Id>0000000000001/", "<Id>0000000000002/")
+        .replace("18:03:03.690Z", "19:12:44.120Z");
+    let keys = |xml: &str| {
+        read(xml)
+            .statements
+            .iter()
+            .flat_map(|statement| &statement.transactions)
+            .map(|t| t.key.clone())
+            .collect::<Vec<_>>()
+    };
+    let first = keys(TRIODOS);
+    assert!(
+        first
+            .iter()
+            .all(|key| matches!(key, LineKey::Derived { ordinal: 1, .. })),
+        "{first:?}"
+    );
+    assert_eq!(first, keys(&again));
+}
+
+#[test]
+fn triodos_takes_its_period_in_utc_without_moving_a_day() {
+    // NOTE: Triodos camt.053 description: FrToDt runs from 00:00:00.000Z to
+    // 23:59:59.999Z of the booking day, which is 02:00 to 01:59 the next day in
+    // Amsterdam summer time; the balances and booking dates keep the day.
+    let file = read(TRIODOS);
+    let first = &file.statements[0];
+    let day = jiff::civil::date(2026, 10, 1);
+    assert!(first.balances.iter().all(|balance| balance.date == day));
+    assert_eq!(first.transactions[0].booking_date, day);
+    let offset = TRIODOS.replace("T23:59:59.999Z", "T23:59:59.999+02:00");
+    read(&offset);
+    for (from, to) in [
+        (
+            "<FrDtTm>2026-10-01T00:00:00.000Z</FrDtTm>",
+            "<FrDtTm>2026-10-01</FrDtTm>",
+        ),
+        (
+            "<ToDtTm>2026-10-01T23:59:59.999Z</ToDtTm>",
+            "<ToDtTm>2026-10-01T23:59Z</ToDtTm>",
+        ),
+        (
+            "<ToDtTm>2026-10-01T23:59:59.999Z</ToDtTm>",
+            "<ToDtTm>2026-10-01T23:59:59.999UTC</ToDtTm>",
+        ),
+    ] {
+        let element = if from.starts_with("<Fr") { "/FrDtTm" } else { "/ToDtTm" };
+        refused_at(&edit(TRIODOS, from, to), ErrorKind::InvalidValue, element);
+    }
+    let missing = edit(TRIODOS, "<ToDtTm>2026-10-01T23:59:59.999Z</ToDtTm>", "");
+    refused_at(&missing, ErrorKind::Missing("ToDtTm"), "/FrToDt");
 }
