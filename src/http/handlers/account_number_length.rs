@@ -21,7 +21,10 @@ pub struct Length {
 }
 
 /// Lengthens every account number by adding zeros on the right.
-pub async fn update(Authenticated(user): Authenticated<User>, Valid(input): Valid<Length>) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    Valid(input): Valid<Length>,
+) -> laravel::Result<Redirect> {
     Vereniging::lengthen_account_numbers(&user, input.length).await?;
 
     Ok(Redirect::back())

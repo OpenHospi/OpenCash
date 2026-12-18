@@ -114,7 +114,11 @@ async fn the_default_list_follows_the_rubrieken(app: Application) -> laravel::Re
 
     id.scope(async || {
         for account in Account::query().get().await? {
-            assert!(Account::fits_side(&account.number, &account.rgs_code), "{}", account.number);
+            assert!(
+                Account::fits_side(&account.number, &account.rgs_code),
+                "{}",
+                account.number
+            );
             if account.number.starts_with('7') {
                 assert!(account.rgs_code.starts_with("WKpr"), "{}", account.number);
             }

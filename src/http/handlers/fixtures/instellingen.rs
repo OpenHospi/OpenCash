@@ -151,8 +151,13 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
 pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let accounts: Vec<Value> = chart()?
         .into_iter()
-        .filter(|row| row.on == "ja")
-        .map(|row| json!({ "number": row.number, "name": row.name, "rgs": row.rgs, "kind": row.kind() }))
+        .enumerate()
+        .map(|(id, row)| {
+            json!({
+                "id": id + 1, "number": row.number, "name": row.name, "nameNl": row.name, "nameEn": row.name,
+                "rgs": row.rgs, "kind": row.kind(), "enabled": row.on == "ja", "fitsSide": true,
+            })
+        })
         .collect();
     let rubriek: Vec<&str> = include_str!("../../../../database/rgs/rgs-3.9.csv")
         .lines()
@@ -173,6 +178,13 @@ pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<P
 
     Ok(inertia::render(
         "Settings/Rekeningschema",
-        props! { shell => shell(&variant), accounts, rgsMove => rgs_move, canEdit => writes(&variant.role) },
+        props! {
+            shell => shell(&variant),
+            accounts,
+            numberLength => 4,
+            rgsCodes => inertia::optional(async move || rubriek.clone()),
+            rgsMove => rgs_move,
+            canEdit => writes(&variant.role),
+        },
     ))
 }

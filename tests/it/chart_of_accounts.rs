@@ -28,7 +28,7 @@ async fn add(app: &Application, vereniging: VerenigingId, user: &User, body: Val
 }
 
 async fn change(app: &Application, vereniging: VerenigingId, user: &User, id: AccountId, body: Value) -> TestResponse {
-    app.patch(&format!("/accounts/{id}"))
+    app.patch(format!("/accounts/{id}"))
         .acting_as(user)
         .with_session(session(vereniging))
         .json(body)

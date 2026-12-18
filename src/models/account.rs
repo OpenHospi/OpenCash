@@ -282,7 +282,6 @@ impl Account {
             .await
     }
 
-
     /// Decrypts the Dutch and the English name.
     ///
     /// # Errors

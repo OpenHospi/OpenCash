@@ -21,6 +21,53 @@ test('the penningmeester reads the chart of accounts on its RGS codes', async ({
     await screenshot(page, testInfo, 'rekeningschema');
 });
 
+test('the penningmeester adds, edits and switches accounts and makes the numbers longer', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(120_000);
+    await signInAsPenningmeester(page, testInfo);
+    await page.goto('/settings/rekeningschema');
+
+    // 1120 Depositorekening is off by default; the switch turns it on.
+    const deposito = page.getByRole('switch', { name: /^1120 .* aan$/ });
+    await expect(deposito).not.toBeChecked();
+    await deposito.click();
+    await expect(deposito).toBeChecked();
+
+    await page.getByRole('button', { name: 'Rekening toevoegen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Rekening toevoegen' });
+    const code = dialog.getByRole('combobox', { name: 'RGS-code' });
+    await code.fill('WBedAlkOal');
+    await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
+    await dialog.getByLabel('Nummer').fill('1990');
+    await dialog.getByLabel('Naam', { exact: true }).fill('Kosten kascommissie');
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    // A first digit off the side of the code warns, and the penningmeester may keep it.
+    await expect(dialog.getByText('Het eerste cijfer past niet bij de RGS-code')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('checkbox', { name: 'Toch dit nummer gebruiken' }).click();
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('row', { name: /1990 Kosten kascommissie/ })).toContainText('WBedAlkOal');
+
+    await page.getByRole('button', { name: 'Acties voor 1990 Kosten kascommissie' }).click();
+    await page.getByRole('menuitem', { name: 'Wijzigen' }).click();
+    const edit = page.getByRole('dialog', { name: '1990 Kosten kascommissie wijzigen' });
+    await edit.getByLabel('Nummer').fill('4990');
+    await edit.getByLabel('Naam in het Engels').fill('Audit committee costs');
+    await edit.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(edit).toBeHidden();
+    await expect(page.getByRole('row', { name: /4990 Kosten kascommissie/ })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Langer maken' }).click();
+    const length = page.getByRole('dialog', { name: 'Rekeningnummers langer maken' });
+    await length.getByRole('button', { name: 'Langer maken' }).click();
+    await expect(length).toBeHidden();
+    await expect(page.getByText('5 cijfers')).toBeVisible();
+    await expect(page.getByRole('row', { name: /49900 Kosten kascommissie/ })).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
 test('the penningmeester chooses a code for each account a later RGS release leaves open', async ({ page }) => {
     await page.goto('/_fixtures/rekeningschema');
     await expect(page.getByText('RGS 3.10 staat klaar')).toBeVisible();

@@ -1,24 +1,38 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
-import { InfoIcon } from 'lucide-react';
+import { router, useForm } from '@inertiajs/react';
+import { InfoIcon, PencilIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { type AccountKind, KindBadge } from '@/components/account-link';
+import { FormDialog } from '@/components/form-dialog';
 import { NumberedSelect } from '@/components/numbered-select';
+import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FieldError } from '@/components/ui/field';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useMessages, validationMessage } from '@/lang';
 
 interface ChartAccount {
+    id: number;
     number: string;
     name: string;
+    nameNl: string;
+    nameEn: string;
     rgs: string;
     kind: AccountKind;
+    enabled: boolean;
+    fitsSide: boolean;
 }
 
 interface RgsChoice {
@@ -38,22 +52,33 @@ interface RgsMove {
 
 interface Props {
     accounts: ChartAccount[];
+    numberLength: number;
+    /** The bookable codes of the release, loaded when a dialog asks for them. */
+    rgsCodes?: string[];
     rgsMove: RgsMove | null;
     canEdit: boolean;
 }
 
 const SETTINGS = '/settings/rekeningschema';
 
-// The settings section Rekeningschema: the accounts by rubriek on their RGS codes, and the move to a
-// later RGS release from the next boekjaar on (docs/ARCHITECTURE.md 4.8).
-export default function Rekeningschema({ accounts, rgsMove, canEdit }: Props) {
+// The settings section Rekeningschema: the accounts by rubriek on their RGS codes, which the
+// penningmeester adds, edits and switches on or off, and the move to a later RGS release from the
+// next boekjaar on (docs/ARCHITECTURE.md 4.8).
+export default function Rekeningschema({ accounts, numberLength, rgsCodes, rgsMove, canEdit }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
 
     return (
-        <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS} wide>
+        <SettingsLayout
+            title={t.settings.vereniging.title}
+            sections={sections}
+            current={SETTINGS}
+            action={canEdit && <AddAccount numberLength={numberLength} rgsCodes={rgsCodes} />}
+            wide
+        >
             {rgsMove && <RgsNotice move={rgsMove} canEdit={canEdit} />}
-            <Chart accounts={accounts} />
+            <NumberLength length={numberLength} canEdit={canEdit} />
+            <Chart accounts={accounts} numberLength={numberLength} rgsCodes={rgsCodes} canEdit={canEdit} />
         </SettingsLayout>
     );
 }
@@ -90,6 +115,7 @@ function RgsNotice({ move, canEdit }: { move: RgsMove; canEdit: boolean }) {
                                     label={r.choiceFor(`${choice.number} ${choice.name}`, choice.rgs)}
                                     items={choice.options.map((code) => ({ value: code, number: '', name: code }))}
                                     defaultValue={choice.chosen}
+                                    placeholder={t.rekeningschema.searchCode}
                                     onValue={(value) =>
                                         form.setData('codes', { ...form.data.codes, [choice.id]: value })
                                     }
@@ -108,10 +134,75 @@ function RgsNotice({ move, canEdit }: { move: RgsMove; canEdit: boolean }) {
     );
 }
 
-function Chart({ accounts }: { accounts: ChartAccount[] }) {
+/** The number of digits of every account number, which the penningmeester can make longer. */
+function NumberLength({ length, canEdit }: { length: number; canEdit: boolean }) {
+    const t = useMessages();
+    const r = t.rekeningschema;
+    const [open, setOpen] = useState(false);
+    const longer = [5, 6].filter((digits) => digits > length);
+    const form = useForm({ length: longer[0] ?? length });
+
+    return (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-sm">
+                {r.numberLength}: <span className="font-medium">{r.digits(length)}</span>
+            </span>
+            {canEdit && longer.length > 0 && (
+                <FormDialog
+                    open={open}
+                    onOpenChange={setOpen}
+                    trigger={
+                        <Button variant="outline" size="sm">
+                            {r.lengthen}
+                        </Button>
+                    }
+                    title={r.lengthenTitle}
+                    line={r.lengthenLine}
+                    submit={r.lengthen}
+                    disabled={form.processing}
+                    onSubmit={() =>
+                        form.put(`${SETTINGS}/nummerlengte`, {
+                            preserveScroll: true,
+                            onSuccess: () => setOpen(false),
+                        })
+                    }
+                >
+                    <Field data-invalid={form.errors.length ? true : undefined}>
+                        <FieldLabel htmlFor="number-length">{r.numberLength}</FieldLabel>
+                        <NativeSelect
+                            id="number-length"
+                            value={String(form.data.length)}
+                            onChange={(event) => form.setData('length', Number(event.target.value))}
+                        >
+                            {longer.map((digits) => (
+                                <NativeSelectOption key={digits} value={digits}>
+                                    {r.digits(digits)}
+                                </NativeSelectOption>
+                            ))}
+                        </NativeSelect>
+                        <FieldError>{form.errors.length && validationMessage(t, form.errors.length)}</FieldError>
+                    </Field>
+                </FormDialog>
+            )}
+        </div>
+    );
+}
+
+function Chart({
+    accounts,
+    numberLength,
+    rgsCodes,
+    canEdit,
+}: {
+    accounts: ChartAccount[];
+    numberLength: number;
+    rgsCodes?: string[];
+    canEdit: boolean;
+}) {
     const t = useMessages();
     const rubrieken: Partial<Record<string, string>> = t.account.rubrieken;
     const groups = [...Map.groupBy(accounts, (account) => account.number.charAt(0))];
+    const columns = canEdit ? 6 : 5;
 
     return (
         <div className="overflow-x-auto rounded-lg border">
@@ -129,28 +220,253 @@ function Chart({ accounts }: { accounts: ChartAccount[] }) {
                         <TableHead scope="col" className="hidden sm:table-cell">
                             {t.rekeningschema.rgs}
                         </TableHead>
+                        <TableHead scope="col" className="w-16">
+                            {t.rekeningschema.on}
+                        </TableHead>
+                        {canEdit && (
+                            <TableHead scope="col" className={rowActionsCell}>
+                                <span className="sr-only">{t.common.actions}</span>
+                            </TableHead>
+                        )}
                     </TableRow>
                 </TableHeader>
                 {groups.map(([rubriek, items]) => (
                     <TableBody key={rubriek}>
                         <TableRow className="bg-muted/50">
-                            <TableHead scope="colgroup" colSpan={4} className="font-semibold">
+                            <TableHead scope="colgroup" colSpan={columns} className="font-semibold">
                                 {rubriek} · {rubrieken[rubriek]}
                             </TableHead>
                         </TableRow>
                         {items.map((account) => (
-                            <TableRow key={account.number}>
-                                <TableCell className="tabular-nums">{account.number}</TableCell>
-                                <TableCell className="whitespace-normal">{account.name}</TableCell>
-                                <TableCell className="hidden md:table-cell">
-                                    <KindBadge kind={account.kind} />
-                                </TableCell>
-                                <TableCell className="hidden font-mono text-xs sm:table-cell">{account.rgs}</TableCell>
-                            </TableRow>
+                            <AccountRow
+                                key={account.id}
+                                account={account}
+                                numberLength={numberLength}
+                                rgsCodes={rgsCodes}
+                                canEdit={canEdit}
+                            />
                         ))}
                     </TableBody>
                 ))}
             </Table>
         </div>
+    );
+}
+
+function AccountRow({
+    account,
+    numberLength,
+    rgsCodes,
+    canEdit,
+}: {
+    account: ChartAccount;
+    numberLength: number;
+    rgsCodes?: string[];
+    canEdit: boolean;
+}) {
+    const t = useMessages();
+    const r = t.rekeningschema;
+    const [error, setError] = useState<string | null>(null);
+    const label = `${account.number} ${account.name}`;
+
+    return (
+        <TableRow>
+            <TableCell className="tabular-nums">{account.number}</TableCell>
+            <TableCell className="whitespace-normal">
+                <span className="flex flex-wrap items-center gap-2">
+                    {account.name}
+                    {!account.enabled && <Badge variant="outline">{r.off}</Badge>}
+                    {!account.fitsSide && (
+                        <Tooltip>
+                            <TooltipTrigger
+                                render={<span tabIndex={0} aria-label={r.offSide} className="text-muted-foreground" />}
+                            >
+                                <TriangleAlertIcon className="size-4" />
+                            </TooltipTrigger>
+                            <TooltipContent>{r.offSide}</TooltipContent>
+                        </Tooltip>
+                    )}
+                </span>
+                {error && <FieldError>{error}</FieldError>}
+            </TableCell>
+            <TableCell className="hidden md:table-cell">
+                <KindBadge kind={account.kind} />
+            </TableCell>
+            <TableCell className="hidden font-mono text-xs sm:table-cell">{account.rgs}</TableCell>
+            <TableCell>
+                <Switch
+                    checked={account.enabled}
+                    disabled={!canEdit}
+                    aria-label={r.onFor(label)}
+                    onCheckedChange={(enabled) =>
+                        router.patch(
+                            `/accounts/${account.id}`,
+                            { enabled },
+                            {
+                                preserveScroll: true,
+                                onSuccess: () => setError(null),
+                                onError: (errors) => setError(validationMessage(t, errors.enabled ?? '')),
+                            },
+                        )
+                    }
+                />
+            </TableCell>
+            {canEdit && (
+                <TableCell className={rowActionsCell}>
+                    <RowActions
+                        name={label}
+                        actions={[
+                            {
+                                label: r.edit,
+                                icon: PencilIcon,
+                                dialog: (dialog) => (
+                                    <AccountDialog
+                                        {...dialog}
+                                        account={account}
+                                        numberLength={numberLength}
+                                        rgsCodes={rgsCodes}
+                                    />
+                                ),
+                            },
+                        ]}
+                    />
+                </TableCell>
+            )}
+        </TableRow>
+    );
+}
+
+/** Adds an account under an RGS code. */
+function AddAccount({ numberLength, rgsCodes }: { numberLength: number; rgsCodes?: string[] }) {
+    const t = useMessages();
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <Button onClick={() => setOpen(true)}>
+                <PlusIcon data-icon="inline-start" />
+                {t.rekeningschema.add}
+            </Button>
+            <AccountDialog open={open} onOpenChange={setOpen} numberLength={numberLength} rgsCodes={rgsCodes} />
+        </>
+    );
+}
+
+/** The fields of a new or a changed account; the server's refusals show on their field. */
+function AccountDialog({
+    account,
+    numberLength,
+    rgsCodes,
+    ...dialog
+}: Partial<RowDialog> & {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    account?: ChartAccount;
+    numberLength: number;
+    rgsCodes?: string[];
+}) {
+    const t = useMessages();
+    const r = t.rekeningschema;
+    const form = useForm({
+        number: account?.number ?? '',
+        name: account?.nameNl ?? '',
+        name_en: account?.nameEn ?? '',
+        rgs_code: account?.rgs ?? '',
+        confirm_side: false,
+    });
+    const id = account ? `account-${account.id}` : 'account-new';
+    const error = (field: keyof typeof form.errors) => form.errors[field] && validationMessage(t, form.errors[field]);
+
+    useEffect(() => {
+        if (dialog.open && !rgsCodes) router.reload({ only: ['rgsCodes'] });
+    }, [dialog.open, rgsCodes]);
+
+    const done = () => {
+        dialog.onOpenChange(false);
+        if (!account) form.reset();
+    };
+
+    return (
+        <FormDialog
+            {...dialog}
+            title={account ? r.editTitle(`${account.number} ${account.name}`) : r.addTitle}
+            submit={t.common.save}
+            disabled={form.processing}
+            onSubmit={() => {
+                const options = { preserveScroll: true, onSuccess: done };
+                if (account) form.patch(`/accounts/${account.id}`, options);
+                else form.post('/accounts', options);
+            }}
+        >
+            {rgsCodes ? (
+                <div className="flex flex-col gap-1">
+                    <NumberedSelect
+                        id={`${id}-rgs`}
+                        name="rgs_code"
+                        label={r.rgs}
+                        items={rgsCodes.map((code) => ({ value: code, number: '', name: code }))}
+                        defaultValue={form.data.rgs_code || null}
+                        limit={50}
+                        placeholder={r.searchCode}
+                        onValue={(value) => form.setData('rgs_code', value)}
+                    />
+                    {error('rgs_code') && <FieldError>{error('rgs_code')}</FieldError>}
+                </div>
+            ) : (
+                <p className="text-sm text-muted-foreground">{r.loading}</p>
+            )}
+            <Field data-invalid={form.errors.number ? true : undefined}>
+                <FieldLabel htmlFor={`${id}-number`}>{r.number}</FieldLabel>
+                <Input
+                    id={`${id}-number`}
+                    value={form.data.number}
+                    onChange={(event) => form.setData('number', event.target.value)}
+                    inputMode="numeric"
+                    maxLength={numberLength}
+                    pattern={`[0-9]{${numberLength}}`}
+                    required
+                    aria-invalid={form.errors.number ? true : undefined}
+                    className="max-w-32 tabular-nums"
+                />
+                <FieldError>{error('number')}</FieldError>
+                {form.errors.number === 'accountSide' && (
+                    <Field orientation="horizontal">
+                        <Checkbox
+                            id={`${id}-confirm`}
+                            checked={form.data.confirm_side}
+                            onCheckedChange={(checked) => form.setData('confirm_side', checked === true)}
+                        />
+                        <FieldLabel htmlFor={`${id}-confirm`} className="font-normal">
+                            {r.confirmSide}
+                        </FieldLabel>
+                    </Field>
+                )}
+            </Field>
+            <Field data-invalid={form.errors.name ? true : undefined}>
+                <FieldLabel htmlFor={`${id}-name`}>{t.common.name}</FieldLabel>
+                <Input
+                    id={`${id}-name`}
+                    value={form.data.name}
+                    onChange={(event) => form.setData('name', event.target.value)}
+                    maxLength={100}
+                    required
+                    aria-invalid={form.errors.name ? true : undefined}
+                />
+                <FieldError>{error('name')}</FieldError>
+            </Field>
+            <Field data-invalid={form.errors.name_en ? true : undefined}>
+                <FieldLabel htmlFor={`${id}-name-en`}>{r.nameEn}</FieldLabel>
+                <Input
+                    id={`${id}-name-en`}
+                    value={form.data.name_en}
+                    onChange={(event) => form.setData('name_en', event.target.value)}
+                    maxLength={100}
+                    required={Boolean(account)}
+                    aria-invalid={form.errors.name_en ? true : undefined}
+                />
+                {!account && <FieldDescription>{r.nameEnHint}</FieldDescription>}
+                <FieldError>{error('name_en')}</FieldError>
+            </Field>
+        </FormDialog>
     );
 }
