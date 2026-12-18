@@ -17,7 +17,7 @@ const IDLE: SignedDuration = SignedDuration::from_mins(30);
 
 /// How long a signed-in session lasts at most.
 // NOTE: ASVS 5.0 7.3.2; the cheat sheet gives 4 to 8 hours for a working day. Decided on #66.
-const ABSOLUTE: SignedDuration = SignedDuration::from_hours(8);
+pub const ABSOLUTE: SignedDuration = SignedDuration::from_hours(8);
 
 const SIGNED_IN: &str = "signed_in";
 

@@ -9,11 +9,12 @@ mod keys;
 mod verify_audit_chain;
 
 use laravel::config::Section;
+use laravel::prelude::*;
 use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
-use crate::models::PasskeyReset;
+use crate::models::{IssuerGrant, PasskeyReset};
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
 // days, and a refused one fails `schedule:run`, whose unit mails the team.
@@ -23,6 +24,12 @@ fn schedule(schedule: &mut Schedule) {
         .call(async |bao: Section<OpenBao>| renew_token(&bao).await)
         .daily();
     schedule.call(PasskeyReset::expire_lapsed).hourly();
+    // NOTE: ARCHITECTURE 4.4 ("Uitloggen en intrekken"): a revoked member loses access within 5 minutes.
+    schedule
+        .call(IssuerGrant::check_due)
+        .name("issuer-grants-check")
+        .every_minute()
+        .without_overlapping_for(10.minutes());
     // A failed mail keeps its addresses under the application key; the team retries it within a
     // week or it goes. No specification governs the week: our own design (#519).
     // NOTE: OWASP ASVS 5.0 14.2.7 and AVG art. 5 lid 1 onder e (storage limitation).
