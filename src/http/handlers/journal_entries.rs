@@ -385,7 +385,7 @@ pub async fn store(
         documents::linked_meanwhile(Document::link(&user, document, posted.id).await)?;
     }
     if let Some(read) = read {
-        Document::keep(&user, read, Some(posted.id)).await?;
+        Document::keep(&user, &read, Some(posted.id)).await?;
     }
     if let Some(concept) = concept {
         concept.remove().await?;

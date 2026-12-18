@@ -238,6 +238,7 @@ const en: Messages = {
         assetNoAccount: (code: string) => `First add an account with RGS code ${code} to the chart of accounts.`,
         assetNoOpenBoekjaar: 'No open financial year holds this date.',
         assetNothingToDepreciate: 'Nothing (more) is left to depreciate in this financial year.',
+        startItem: 'Choose a step of Get started.',
         months: 'Choose a first month that is not after the last.',
         member: 'Choose a member from the list.',
         minutes: 'Enter a number of hours above 0.',
@@ -1794,6 +1795,29 @@ const en: Messages = {
     session: {
         signOut: 'Sign out',
         endAll: 'Sign out everywhere',
+    },
+    aanDeSlag: {
+        title: 'Get started',
+        skip: 'Skip',
+        skipItem: (item: string) => `Skip ${item}`,
+        done: 'Done',
+        skipped: 'Skipped',
+        showAgain: 'Show again',
+        items: {
+            beginbalans: 'Check the financial year and opening balance',
+            congressus: 'Connect Congressus',
+            mollie: 'Connect Mollie',
+            bank: 'Upload the first bank statement',
+            bestuur: 'Invite board members',
+        },
+        hints: {
+            beginbalans:
+                'Is the start of the financial year right? Enter the opening balance or read in the XAF of your previous package.',
+            congressus: 'Members then sign in through your Congressus site.',
+            mollie: "Receive members' payments in your own Mollie account.",
+            bank: 'Upload a camt.053 or MT940 file from your bank.',
+            bestuur: 'Give at least one other board member access.',
+        },
     },
     home: {
         openFigure: (label: string) => `Open ${label}`,

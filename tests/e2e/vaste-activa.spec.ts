@@ -11,7 +11,7 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('button', { name: 'Beginbalans' }).click();
+    await page.getByRole('button', { name: 'Beginbalans', exact: true }).click();
     await page.getByRole('textbox', { name: /Beginsaldo 0100 / }).fill('1.500');
     await page.getByRole('textbox', { name: /Beginsaldo 0500 / }).fill('1.500');
     await page.getByRole('button', { name: 'Boeken' }).click();

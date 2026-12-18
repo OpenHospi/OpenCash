@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laravel::auth::Authorizable;
@@ -40,8 +42,8 @@ pub const MAX_READ_TIME: Duration = Duration::from_secs(10);
 /// of the server: each decode holds at most [`preview`]'s limit in pixels.
 static DECODING: Semaphore = Semaphore::const_new(2);
 
-/// Why an upload is refused.
-#[derive(Debug, thiserror::Error, Status)]
+/// Why an upload is refused, or why reading it failed.
+#[derive(Clone, Debug, thiserror::Error, Status)]
 pub enum DocumentError {
     #[error("only a PDF or a JPEG, PNG, WebP or HEIC photo is kept")]
     #[status(422)]
@@ -52,20 +54,25 @@ pub enum DocumentError {
     #[error("the document is linked to an entry already")]
     #[status(422)]
     Linked,
+    #[error("reading the upload failed")]
+    #[status(500)]
+    Failed(#[source] Arc<dyn std::error::Error + Send + Sync>),
 }
 
 impl DocumentError {
-    /// The key of the message a form shows for this refusal.
+    /// The key of the message a form shows for this refusal, or `None` for a failure that is
+    /// OpenCash's own.
     #[must_use]
-    pub const fn message(&self) -> &'static str {
-        match self {
+    pub const fn message(&self) -> Option<&'static str> {
+        Some(match self {
             Self::Kind => "documentKind",
             Self::Unreadable(preview::Unreadable::TooLarge) => "documentPixels",
             Self::Unreadable(preview::Unreadable::Locked) => "documentLocked",
             Self::Unreadable(preview::Unreadable::Slow) => "documentSlow",
             Self::Unreadable(_) => "documentUnreadable",
             Self::Linked => "documentLinked",
-        }
+            Self::Failed(_) => return None,
+        })
     }
 }
 
@@ -113,29 +120,51 @@ pub struct ReadUpload {
     kept: preview::Kept,
 }
 
+/// What [`Document::read`] remembers an upload by within its request.
+#[derive(Hash)]
+struct Upload {
+    path: PathBuf,
+    kind: Option<String>,
+    name: String,
+}
+
 impl Document {
     /// Reads an upload into the file and preview pages OpenCash keeps of it. A photo is encoded
     /// again; a PDF is kept as it came, with a drawn preview of its pages. Any other file, an
     /// e-invoice among them, is refused, so only a photo is ever encoded again.
     ///
-    /// A form reads its uploads before it writes anything, so the time a read takes holds no row
-    /// lock of the request.
+    /// A request reads each upload once: `read_uploads` reads them before the request takes a
+    /// database connection, and a later call gets that result.
     ///
     /// # Errors
     ///
     /// Returns [`DocumentError::Kind`] or [`DocumentError::Unreadable`] for a file OpenCash does
-    /// not keep or cannot read within [`MAX_READ_TIME`].
+    /// not keep or cannot read within [`MAX_READ_TIME`], and [`DocumentError::Failed`] when the
+    /// upload's temporary file cannot be read.
+    pub async fn read(file: &UploadedFile) -> Result<Arc<ReadUpload>, DocumentError> {
+        let upload = Upload {
+            path: file.path().to_owned(),
+            kind: file.content_type().map(str::to_owned),
+            name: file.client_name().to_owned(),
+        };
+        laravel::once_for(upload, async |upload| Self::decode(upload).await.map(Arc::new)).await
+    }
+
     // NOTE: OWASP File Upload Cheat Sheet, "File Content Validation": the type comes from the
     // contents, and the kept file is written again by OpenCash, so nothing of the upload runs.
-    pub async fn read(file: &UploadedFile) -> laravel::Result<ReadUpload> {
-        let read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable> = match file.content_type() {
+    async fn decode(upload: Upload) -> Result<ReadUpload, DocumentError> {
+        let read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable> = match upload.kind.as_deref() {
             Some("application/pdf") => preview::pdf,
             Some("image/jpeg" | "image/png" | "image/webp") => |bytes, _| preview::photo(&bytes),
             Some("image/heif") => |bytes, _| preview::heic(&bytes),
-            _ => return Err(DocumentError::Kind.into()),
+            _ => return Err(DocumentError::Kind),
         };
-        let bytes = file.bytes().await?.to_vec();
-        let decoding = DECODING.acquire().await?;
+        let failed = |error| DocumentError::Failed(Arc::new(error));
+        let bytes = tokio::fs::read(&upload.path).await.map_err(failed)?;
+        let decoding = DECODING
+            .acquire()
+            .await
+            .map_err(|error| DocumentError::Failed(Arc::new(error)))?;
         let deadline = Instant::now() + MAX_READ_TIME;
         // The permit goes with the work, so a read that outlives the time limit still counts
         // against the two at once until it ends.
@@ -146,11 +175,11 @@ impl Document {
         });
         let kept = task::timeout(MAX_READ_TIME, reading)
             .await
-            .map_err(|_| DocumentError::from(preview::Unreadable::Slow))??
-            .map_err(DocumentError::from)?;
+            .map_err(|_| preview::Unreadable::Slow)?
+            .map_err(|error| DocumentError::Failed(Arc::new(error)))??;
 
         Ok(ReadUpload {
-            name: file.client_name().to_owned(),
+            name: upload.name,
             kept,
         })
     }
@@ -177,7 +206,7 @@ impl Document {
             reads.push(Self::read(file).await?);
         }
         let mut documents = Vec::with_capacity(reads.len());
-        for read in reads {
+        for read in &reads {
             documents.push(Self::keep(actor, read, entry).await?);
         }
 
@@ -190,7 +219,7 @@ impl Document {
     /// # Errors
     ///
     /// Returns a [`KeyError`] and the error of the file storage.
-    pub(crate) async fn keep(actor: &User, read: ReadUpload, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
+    pub(crate) async fn keep(actor: &User, read: &ReadUpload, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
         let vereniging = actor.vereniging_id;
         let ReadUpload { name, kept } = read;
         // The id comes first, because it is bound into every ciphertext.
@@ -221,8 +250,8 @@ impl Document {
                 Ok(())
             })?;
         }
-        if let Some(original) = kept.original {
-            document.put("original", &original).await?;
+        if let Some(original) = &kept.original {
+            document.put("original", original).await?;
         }
         for (index, page) in kept.pages.iter().enumerate() {
             document.put(&(index + 1).to_string(), page).await?;

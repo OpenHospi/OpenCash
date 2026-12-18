@@ -251,13 +251,14 @@ pub async fn store(
 /// # Errors
 ///
 /// Returns the validation error, or the other error unchanged.
-pub fn kept<T>(result: laravel::Result<T>) -> laravel::Result<T> {
-    match result {
-        Err(error) => match error.downcast_ref::<DocumentError>() {
-            Some(refusal) => invalid!(files => refusal.message()),
-            None => Err(error),
-        },
-        result => result,
+pub fn kept<T>(result: Result<T, impl Into<laravel::Error>>) -> laravel::Result<T> {
+    let error = match result {
+        Ok(value) => return Ok(value),
+        Err(error) => error.into(),
+    };
+    match error.downcast_ref::<DocumentError>().and_then(DocumentError::message) {
+        Some(message) => invalid!(files => message),
+        None => Err(error),
     }
 }
 
