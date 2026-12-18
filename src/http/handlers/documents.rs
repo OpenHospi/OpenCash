@@ -229,8 +229,7 @@ pub async fn store(
             .counterparty
             .as_deref()
             .is_some_and(|name| !name.trim().is_empty());
-    for file in &upload.files {
-        let document = kept(Document::upload(&user, file, None).await)?;
+    for document in kept(Document::upload(&user, &upload.files, None).await)? {
         if typed {
             let details = Typed {
                 cents: upload.cents,
@@ -249,7 +248,7 @@ pub async fn store(
 /// # Errors
 ///
 /// Returns the validation error, or the other error unchanged.
-pub fn kept(result: laravel::Result<Document>) -> laravel::Result<Document> {
+pub fn kept<T>(result: laravel::Result<T>) -> laravel::Result<T> {
     match result {
         Err(error) => match error.downcast_ref::<DocumentError>() {
             Some(refusal) => invalid!(files => refusal.message()),
