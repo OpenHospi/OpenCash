@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::auth::policy;
-use laravel::db;
+use laravel::db::{self, Json};
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use super::{Account, Boekjaar, Invitation, Length, Offer, Person, RoleKind, User};
+use super::{Account, Boekjaar, Invitation, Length, Offer, Person, RoleKind, StartItem, User};
 use crate::encryption::{self, KeyError};
 use crate::models::DeclaratiePayout;
 
@@ -74,6 +74,9 @@ pub struct Vereniging {
     /// The btw-id, encrypted under the vereniging's key as record `verenigingen/<id>/btw_id`.
     #[default]
     pub btw_id: Option<Vec<u8>>,
+    /// The items of the "Aan de slag" list the penningmeester skipped.
+    #[default]
+    pub skipped_start_items: Json<Vec<StartItem>>,
 }
 
 impl Vereniging {
