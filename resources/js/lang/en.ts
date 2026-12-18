@@ -1796,9 +1796,9 @@ const en: Messages = {
         continue: 'Continue',
         issuer: {
             refused: 'Signing in through your association did not work. Please try again.',
-            email_taken: 'This e-mail address already has an account. Sign in with your passkey.',
-            no_email: 'Your association passed no e-mail address. Ask your board for the email scope.',
-            not_admitted: 'This account is not at a verified domain of your association.',
+            not_invited: 'You have no invitation yet. Ask your treasurer.',
+            other_account: 'This account is linked to another account in OpenCash already.',
+            invitation_used: 'This invitation was used already, or a newer one replaced it.',
         },
     },
     passkey: {
@@ -1828,6 +1828,11 @@ const en: Messages = {
         description: (name: string) => `For ${name}.`,
         button: 'Create passkey',
         cancelled: 'Creating the passkey was cancelled.',
+    },
+    invitationIssuer: {
+        congressus: 'Sign in with Congressus',
+        generic: 'Sign in through your association',
+        or: 'or',
     },
     recoveryCodes: {
         title: 'Keep your recovery codes',

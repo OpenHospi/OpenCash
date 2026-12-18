@@ -16,7 +16,7 @@ use laravel::testing::prelude::*;
 use laravel::time::civil::date;
 use serde_json::{Value, json};
 
-use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, sign_in};
+use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, join, sign_in};
 use crate::sign_in::{Authenticator, UP, UV};
 use crate::verenigingen::{give_role, vereniging};
 
@@ -47,7 +47,7 @@ async fn holder(
     grant: Option<Grant>,
 ) -> laravel::Result<Holder> {
     let email = format!("{sub}@example.test");
-    let session = sign_in(app, idp, sub, &email).await;
+    let session = join(app, idp, *a, sub, &email).await;
 
     let start = app.post("/account/passkeys/issuer").with_cookies_from(&session).await;
     let request = authorization(&start);

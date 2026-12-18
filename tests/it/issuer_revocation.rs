@@ -10,7 +10,10 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::issuer_sign_in::{CLIENT_ID, ISSUER, Idp, SECRET, authorization, claims, connect, discovery, info, sign_in};
+use crate::issuer_sign_in::{
+    CLIENT_ID, ISSUER, Idp, SECRET, accept_through_issuer, authorization, claims, connect, discovery, info, invite,
+    join, sign_in,
+};
 use crate::roles::as_user;
 use crate::verenigingen::vereniging;
 
@@ -45,7 +48,7 @@ async fn audited(vereniging: VerenigingId) -> laravel::Result<bool> {
 async fn signed_in_member(app: &Application, idp: &Idp) -> laravel::Result<(VerenigingId, User, TestResponse)> {
     let (a, pen) = vereniging(app, "A").await?;
     connect(app, a, &pen).await;
-    let session = sign_in(app, idp, "1234", "lid@example.test").await;
+    let session = join(app, idp, a, "1234", "lid@example.test").await;
     session.assert_redirect_to("/home");
 
     Ok((a, pen, session))
@@ -259,7 +262,8 @@ async fn the_settings_show_whether_the_last_sign_in_gave_a_refresh_token(app: Ap
     connect(&app, a, &pen).await;
     assert_eq!(refresh_tokens(&app, a, &pen).await, json!(null));
 
-    let start = app.get("/v/a").await;
+    let (_, link) = invite(&app, a, "lid@example.test").await?;
+    let start = accept_through_issuer(&app, &link).await;
     let request = authorization(&start);
     idp.answer(
         idp.sign(&claims("1234", &request["nonce"])),

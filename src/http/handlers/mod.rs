@@ -53,6 +53,7 @@ pub mod hardware_key;
 pub mod home;
 pub mod iban_prefill;
 pub mod integrations;
+pub mod invitation_issuer;
 pub mod invitations;
 pub mod issuer_reauthentications;
 pub mod issuer_sign_in;

@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::bank_import::iban;
 use crate::declaraties::{last, submit};
 use crate::issuer_sign_in::{
-    CLIENT_ID, ISSUER, Idp, SECRET, authorization, callback, claims, connect, discovery, info,
+    CLIENT_ID, ISSUER, Idp, SECRET, authorization, callback, claims, connect, discovery, info, join,
 };
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
@@ -27,7 +27,8 @@ async fn switch(app: &Application, vereniging: VerenigingId, actor: &User, on: b
     as_user(app.put(SWITCH).json(json!({ "on": on })), vereniging, actor).await
 }
 
-/// Signs member `1234` in through the vereniging's link, with `iban` as the userinfo's `IBAN`.
+/// Signs the joined member `1234` in through the vereniging's link, with `iban` as the userinfo's
+/// `IBAN`.
 async fn sign_in(app: &Application, idp: &Idp, iban: Value) -> TestResponse {
     let start = app.get("/v/a").await;
     let request = authorization(&start);
@@ -99,6 +100,9 @@ async fn the_iban_from_congressus_fills_the_declaratie_form_and_is_kept_encrypte
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
+    join(&app, &idp, a, "1234", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
     switch(&app, a, &pen, true).await.assert_redirect();
 
     let session = sign_in(&app, &idp, json!("nl91 abna 0417 1643 00")).await;
@@ -123,6 +127,9 @@ async fn an_iban_that_is_missing_or_does_not_parse_fills_nothing(app: Applicatio
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
+    join(&app, &idp, a, "1234", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
     switch(&app, a, &pen, true).await.assert_redirect();
     sign_in(&app, &idp, json!(IBAN)).await;
 
@@ -153,6 +160,9 @@ async fn without_the_prefill_no_iban_is_kept_and_switching_off_removes_them(app:
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
+    join(&app, &idp, a, "1234", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
 
     // Off: an issuer that sends an IBAN anyway fills nothing.
     let session = sign_in(&app, &idp, json!(IBAN)).await;
@@ -234,6 +244,9 @@ async fn the_members_iban_from_congressus_is_not_a_new_iban(app: Application) ->
     let _http = idp.fake(discovery());
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;
+    join(&app, &idp, a, "1234", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
     switch(&app, a, &pen, true).await.assert_redirect();
     sign_in(&app, &idp, json!(iban(7))).await;
     let lid = member(a).await?;

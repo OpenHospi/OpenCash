@@ -238,3 +238,40 @@ test('the issuer settings name the refresh token step and warn when the issuer g
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'inloggen-geen-refresh-token');
 });
+
+test('an invitation offers the issuer next to the passkey, and an uninvited sign-in is told to ask', async ({
+    page,
+}, testInfo) => {
+    const { slug, link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    // The journeys have no issuer to sign in at, so the page carries the button a connected issuer gives.
+    await withProps(page, `/v/${slug}/invitations/**`, {
+        issuer: { kind: 'congressus', action: `/v/${slug}/invitations/0/issuer` },
+    });
+    await page.goto(link);
+    await expect(page.getByRole('button', { name: 'Passkey aanmaken' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Inloggen met Congressus' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'uitnodiging-congressus');
+
+    await page.unrouteAll();
+    await page.route('**/sign-in', async (route) => {
+        if (route.request().resourceType() !== 'document') {
+            return route.continue();
+        }
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+            /(<script data-page="app" type="application\/json">)(.*?)(<\/script>)/s,
+            (_, open: string, json: string, close: string) => {
+                const data = JSON.parse(json) as { flash: Record<string, unknown> };
+                data.flash = { ...data.flash, issuer: 'not_invited' };
+                return `${open}${JSON.stringify(data).replaceAll('</', '<\\/')}${close}`;
+            },
+        );
+        await route.fulfill({ response, body });
+    });
+    await page.goto('/sign-in');
+    await expect(page.getByText('Je hebt nog geen uitnodiging, vraag je penningmeester.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'inloggen-geen-uitnodiging');
+});
