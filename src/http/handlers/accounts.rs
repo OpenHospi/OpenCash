@@ -40,6 +40,7 @@ pub struct Change {
     #[validate(required.message("required"))]
     rgs_code: Sometimes<String>,
     enabled: Sometimes<bool>,
+    vrijgesteld: Sometimes<bool>,
     confirm_side: Option<bool>,
 }
 
@@ -91,6 +92,7 @@ pub async fn update(
         rgs_code: input.rgs_code,
         enabled: input.enabled,
         kostenplaats_id: Sometimes::Missing,
+        vrijgesteld: input.vrijgesteld,
     };
     if let Err(error) = db::transaction(async |_| Account::change(&user, &mut account, change).await).await {
         return refused(&user, error).await;

@@ -37,6 +37,7 @@ mod exports;
 mod fiscal_status;
 mod fixtures;
 mod hardware_key;
+mod herziening;
 mod invitations;
 mod issuer_iban;
 mod issuer_revocation;

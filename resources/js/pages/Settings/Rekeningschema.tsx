@@ -32,6 +32,8 @@ interface ChartAccount {
     rgs: string;
     kind: AccountKind;
     enabled: boolean;
+    /** Its omzet is exempt from btw, which the pro rata of the herziening counts. */
+    vrijgesteld: boolean;
     fitsSide: boolean;
 }
 
@@ -276,6 +278,7 @@ function AccountRow({
                 <span className="flex flex-wrap items-center gap-2">
                     {account.name}
                     {!account.enabled && <Badge variant="outline">{r.off}</Badge>}
+                    {account.vrijgesteld && <Badge variant="secondary">{r.vrijgesteld}</Badge>}
                     {!account.fitsSide && (
                         <Tooltip>
                             <TooltipTrigger
@@ -372,6 +375,7 @@ function AccountDialog({
         name: account?.nameNl ?? '',
         name_en: account?.nameEn ?? '',
         rgs_code: account?.rgs ?? '',
+        vrijgesteld: account?.vrijgesteld ?? false,
         confirm_side: false,
     });
     const id = account ? `account-${account.id}` : 'account-new';
@@ -467,6 +471,18 @@ function AccountDialog({
                 {!account && <FieldDescription>{r.nameEnHint}</FieldDescription>}
                 <FieldError>{error('name_en')}</FieldError>
             </Field>
+            {account?.kind === 'baten' && (
+                <Field orientation="horizontal">
+                    <Checkbox
+                        id={`${id}-vrijgesteld`}
+                        checked={form.data.vrijgesteld}
+                        onCheckedChange={(checked) => form.setData('vrijgesteld', checked === true)}
+                    />
+                    <FieldLabel htmlFor={`${id}-vrijgesteld`} className="font-normal">
+                        {r.vrijgesteldOmzet}
+                    </FieldLabel>
+                </Field>
+            )}
         </FormDialog>
     );
 }
