@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useMessages, validationMessage } from '@/lang';
 
 /** Asks for the code the recovery e-mailed, which works only in this browser for 10 minutes. */
-export default function RecoveryCode({ slug }: { vereniging: string; slug: string }) {
+export default function RecoveryCode() {
     const t = useMessages();
     const codeId = useId();
 
@@ -26,7 +26,7 @@ export default function RecoveryCode({ slug }: { vereniging: string; slug: strin
                     <CardDescription>{t.recover.codeDescription}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Form action={`/v/${slug}/recovery/code`} method="post" resetOnError>
+                    <Form action="/recovery/code" method="post" resetOnError>
                         {({ errors, processing }) => (
                             <FieldGroup>
                                 <Field data-invalid={errors.code ? true : undefined}>
@@ -50,7 +50,7 @@ export default function RecoveryCode({ slug }: { vereniging: string; slug: strin
                     </Form>
                 </CardContent>
             </Card>
-            <Link href={`/v/${slug}/recovery`} className="self-center text-sm underline underline-offset-4">
+            <Link href="/recovery" className="self-center text-sm underline underline-offset-4">
                 {t.recover.again}
             </Link>
         </AuthFrame>

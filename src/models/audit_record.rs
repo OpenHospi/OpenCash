@@ -29,6 +29,9 @@ pub enum AuditAction {
     BoekjaarClosed,
     /// The retention schedule deleted a boekjaar whose retention ended; the subject is the boekjaar.
     BoekjaarDeleted,
+    /// The retention schedule deleted an entry a deleted boekjaar kept for a document still
+    /// current; the subject is the entry.
+    KeptEntryDeleted,
     /// The penningmeester opened a closed boekjaar again; the subject is the boekjaar.
     BoekjaarReopened,
     /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.
@@ -105,6 +108,8 @@ pub enum AuditAction {
     /// The uploader typed the amount, date or counterparty of a document still to link; the
     /// subject is the document.
     DocumentDescribed,
+    /// The penningmeester set until when a document is current; the subject is the document.
+    DocumentCurrentSet,
     /// The penningmeester registered a bank account; the subject is the bank account.
     BankAccountRegistered,
     /// A bank statement was imported; the subject is the statement.
@@ -264,6 +269,12 @@ pub enum AuditAction {
     /// The Mollie connection ended and its token was revoked: by the penningmeester, or because the
     /// vereniging left; the subject is the connection.
     MollieDisconnected,
+    /// The penningmeester made a recurring booking; the subject is the recurring booking.
+    RecurringBookingCreated,
+    /// The penningmeester skipped the due booking of a recurring booking without posting it.
+    RecurringBookingSkipped,
+    /// The penningmeester stopped a recurring booking.
+    RecurringBookingStopped,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

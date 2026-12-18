@@ -4,6 +4,7 @@
 
 mod create_vereniging;
 mod delete_vereniging;
+mod index_sign_in;
 mod keys;
 mod verify_audit_chain;
 

@@ -22,6 +22,18 @@ path "transit/rewrap/vereniging-*" {
     "ciphertext" = []
   }
 }
+path "transit/keys/sign-in-lookup" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "type" = ["aes256-gcm96"]
+  }
+}
+path "transit/hmac/sign-in-lookup" {
+  capabilities = ["update"]
+  allowed_parameters = {
+    "input" = []
+  }
+}
 path "auth/token/renew-self" {
   capabilities = ["update"]
 }

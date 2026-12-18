@@ -13,7 +13,7 @@ use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
-    RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging, VerenigingStatus, today,
+    RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging, VerenigingStatus, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -310,13 +310,20 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         // Te verwerken is the penningmeester's list, which the aspirant-penningmeester reads too.
         let kind = user.role().await?.map(|role| role.kind);
         if matches!(kind, Some(RoleKind::Penningmeester | RoleKind::AspirantPenningmeester)) {
-            let count = BankLine::count_waiting(user.vereniging_id).await?;
+            let mut count = BankLine::count_waiting(user.vereniging_id).await?;
+            if user.can(LedgerPolicy::configure, ()).await? {
+                let due = RecurringBooking::due(user.vereniging_id, today()?).await?.len();
+                count = count.checked_add(u64::try_from(due)?).or_abort(500)?;
+            }
             children.push(json!({ "href": "/te-verwerken", "page": "teVerwerken", "count": count }));
         }
         // Concepten are the own drafts of whoever books.
         if user.can(LedgerPolicy::book, ()).await? {
             let count = Concept::count_of(user).await?;
             children.push(json!({ "href": "/boekingen/concepten", "page": "concepten", "count": count }));
+        }
+        if user.can(LedgerPolicy::configure, ()).await? {
+            children.push(json!({ "href": "/boekingen/terugkerend", "page": "terugkerend" }));
         }
         let mut boekingen = json!({ "href": "/boekingen", "page": "boekingen" });
         if !children.is_empty() {

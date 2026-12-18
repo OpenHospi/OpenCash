@@ -16,27 +16,30 @@ use crate::models::{DEVICE_COOKIE, KnownDevice, Notice, Passkey, PasskeyError, U
 
 const CEREMONY: &str = "passkey_sign_in";
 
-/// A sign-in that waits for the authenticator: the challenge, and the vereniging of the link.
+/// The vereniging the sign-in screen found the address at, whose passkeys the prompt asks for.
+pub(crate) const VERENIGING: &str = "passkey_sign_in_vereniging";
+
+/// A sign-in that waits for the authenticator: the challenge, and the vereniging of the address.
 #[derive(Serialize, Deserialize)]
 struct Ceremony {
     vereniging: Option<VerenigingId>,
     state: DiscoverableAuthentication,
 }
 
-/// Shows the passkey prompt with a new challenge, for any vereniging.
+/// Shows the passkey prompt with a new challenge, for the vereniging the sign-in screen found the
+/// address at, or for any.
 pub async fn show(webauthn: Inject<Webauthn>, session: Session) -> laravel::Result<Page> {
-    prompt(&webauthn, &session, None)
-}
-
-/// Shows the passkey prompt with a new challenge, for the vereniging of a sign-in link or for any.
-pub(crate) fn prompt(webauthn: &Webauthn, session: &Session, vereniging: Option<&Vereniging>) -> laravel::Result<Page> {
-    let options = challenge(webauthn, session, vereniging.map(|vereniging| vereniging.id))?;
+    let vereniging = match session.get::<VerenigingId>(VERENIGING) {
+        Some(id) => Some(id.scope(async || Vereniging::find_or_fail(id).await).await?),
+        None => None,
+    };
+    let options = challenge(&webauthn, &session, vereniging.as_ref().map(|vereniging| vereniging.id))?;
 
     Ok(inertia::render(
         "Auth/Passkey",
         props! {
-            vereniging => vereniging.map(|vereniging| &vereniging.name),
-            recovery => vereniging.map(|vereniging| format!("/v/{}/recovery", vereniging.slug)),
+            vereniging => vereniging.map(|vereniging| vereniging.name),
+            recovery => "/recovery",
             options => options,
         },
     ))

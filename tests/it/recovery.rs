@@ -12,9 +12,9 @@ use serde_json::Value;
 
 use crate::sign_in::{Authenticator, UP, UV, enrolled, follow, invited, signed_in};
 
-const START: &str = "/v/synthetica/recovery";
-const CODE: &str = "/v/synthetica/recovery/code";
-const PASSKEY: &str = "/v/synthetica/recovery/passkey";
+const START: &str = "/recovery";
+const CODE: &str = "/recovery/code";
+const PASSKEY: &str = "/recovery/passkey";
 
 /// Enrols the penningmeester of a new vereniging and returns the recovery codes and the passkey.
 async fn enrolled_with_codes(app: &Application) -> laravel::Result<(VerenigingId, Vec<String>, Authenticator)> {
@@ -39,9 +39,7 @@ async fn enrolled_with_codes(app: &Application) -> laravel::Result<(VerenigingId
 /// Starts a recovery as a guest in a browser of its own and returns the response.
 async fn start(app: &Application, email: &str, code: &str) -> TestResponse {
     let page = app.get(START).await;
-    page.assert_inertia()
-        .component("Auth/Recover")
-        .equals("vereniging", "Synthetica");
+    page.assert_inertia().component("Auth/Recover");
 
     app.post(START)
         .with_cookies_from(&page)
@@ -132,7 +130,7 @@ async fn a_recovery_code_and_the_e_mailed_code_give_a_new_passkey(app: Applicati
 
     // The new passkey signs in; the used code starts no second recovery.
     passkey.counter = 2;
-    signed_in(&app, "/v/synthetica", &passkey, UP | UV)
+    signed_in(&app, "/sign-in/passkey", &passkey, UP | UV)
         .await
         .assert_authenticated();
     start(&app, "pen@example.test", &codes[0])
@@ -143,39 +141,45 @@ async fn a_recovery_code_and_the_e_mailed_code_give_a_new_passkey(app: Applicati
     Ok(())
 }
 
-// NOTE: ASVS 5.0 6.3.8: every start gets the same answer; only a matching pair mails a code, and a
-// recovery without one refuses every code.
+// NOTE: owner, 2026-12-18 (#707): an unknown address is told so; a wrong recovery code gets the same
+// answer as a right one, and only a matching pair mails a code.
 #[laravel::test]
-async fn a_wrong_address_or_recovery_code_gets_the_same_answer_and_no_mail(app: Application) -> laravel::Result<()> {
+async fn a_wrong_address_or_recovery_code_mails_nothing(app: Application) -> laravel::Result<()> {
     let (_, codes, _) = enrolled_with_codes(&app).await?;
-    let (_, other) = invited(&app, "Andere", "andere").await?;
-    let (_, _) = enrolled(&app, &other).await;
     let mail = mail::fake();
 
-    for (email, code) in [
-        ("nobody@example.test", codes[0].as_str()),
-        ("pen@example.test", "000000000000000000000000000000"),
-        ("pen@example.test", ""),
-    ] {
-        let started = start(&app, email, code).await;
-        if code.is_empty() {
-            started.assert_invalid(&["code"]);
-            continue;
-        }
-        started.assert_redirect_to(CODE);
-        enter(&app, &started, "123456")
-            .await
-            .assert_redirect_to(CODE)
-            .assert_invalid(&["code"]);
-    }
-    // The code of Synthetica's penningmeester recovers nothing at another vereniging's link.
-    let page = app.get("/v/andere/recovery").await;
-    app.post("/v/andere/recovery")
-        .with_cookies_from(&page)
-        .form([("email", "pen@example.test"), ("code", codes[0].as_str())])
+    start(&app, "nobody@example.test", codes[0].as_str())
         .await
-        .assert_redirect_to("/v/andere/recovery/code");
+        .assert_invalid_messages(&[("email", "noAccount")]);
+    start(&app, "pen@example.test", "").await.assert_invalid(&["code"]);
+    let started = start(&app, "pen@example.test", "000000000000000000000000000000").await;
+    started.assert_redirect_to(CODE);
+    enter(&app, &started, "123456")
+        .await
+        .assert_redirect_to(CODE)
+        .assert_invalid(&["code"]);
     assert!(emailed(&mail).is_empty());
+
+    Ok(())
+}
+
+// NOTE: owner, 2026-12-18 (#707): the address has accounts at two verenigingen; the recovery code
+// finds the one it belongs to, and mails that account alone.
+#[laravel::test]
+async fn the_recovery_code_finds_its_vereniging(app: Application) -> laravel::Result<()> {
+    let (_, codes, _) = enrolled_with_codes(&app).await?;
+    let (_, other) = invited(&app, "Andere", "andere").await?;
+    enrolled(&app, &other).await;
+    let mail = mail::fake();
+
+    let started = start(&app, "pen@example.test", codes[0].as_str()).await;
+    started.assert_redirect_to(CODE);
+    assert_eq!(emailed(&mail).len(), 1);
+    follow(&app, &started)
+        .await
+        .assert_inertia()
+        .component("Auth/RecoveryCode")
+        .equals("vereniging", "Synthetica");
 
     Ok(())
 }
@@ -228,7 +232,7 @@ async fn the_recovery_pages_are_for_guests_only(app: Application) -> laravel::Re
     let (_, _, passkey) = enrolled_with_codes(&app).await?;
     let mut passkey = passkey;
     passkey.counter = 2;
-    let session = signed_in(&app, "/v/synthetica", &passkey, UP | UV).await;
+    let session = signed_in(&app, "/sign-in/passkey", &passkey, UP | UV).await;
 
     for path in [START, CODE, PASSKEY] {
         app.get(path)
@@ -236,7 +240,6 @@ async fn the_recovery_pages_are_for_guests_only(app: Application) -> laravel::Re
             .await
             .assert_redirect_to("/home");
     }
-    app.get("/v/nowhere/recovery").await.assert_not_found();
 
     Ok(())
 }

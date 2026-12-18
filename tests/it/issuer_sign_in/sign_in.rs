@@ -559,3 +559,22 @@ async fn an_invitation_of_a_vereniging_without_an_issuer_offers_only_the_passkey
 
     Ok(())
 }
+
+// NOTE: owner, 2026-12-18 (#707): the e-mail page looks the address up and sends an account that signs
+// in through the issuer there, whatever its domain.
+#[laravel::test]
+async fn the_e_mail_page_sends_an_issuer_account_to_its_issuer(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    sign_in(&app, &idp, "61", "lid@gmail.com")
+        .await
+        .assert_redirect_to("/home");
+
+    let posted = app.post("/sign-in").form([("email", "Lid@Gmail.com")]).await;
+    let request = authorization(&posted);
+    assert_eq!(request["client_id"], CLIENT_ID);
+
+    Ok(())
+}

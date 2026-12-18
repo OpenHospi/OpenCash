@@ -88,7 +88,7 @@ async fn a_user_adds_a_second_passkey_after_a_fresh_sign_in(app: Application) ->
     let excluded = add["publicKey"]["excludeCredentials"].as_array().map_or(0, Vec::len);
     assert_eq!(excluded, 2, "an authenticator holds one passkey per account");
     second.counter = 2;
-    signed_in(&app, "/v/synthetica", &second, UP | UV)
+    signed_in(&app, "/sign-in/passkey", &second, UP | UV)
         .await
         .assert_authenticated();
 
@@ -173,7 +173,9 @@ async fn a_user_removes_a_passkey_after_a_fresh_sign_in(app: Application) -> lar
     assert_eq!(pushed.len(), 1);
     assert_eq!(pushed[0].job().change, PasskeyChange::Removed);
     first.counter = 3;
-    signed_in(&app, "/v/synthetica", &first, UP | UV).await.assert_guest();
+    signed_in(&app, "/sign-in/passkey", &first, UP | UV)
+        .await
+        .assert_guest();
 
     // Without a fresh sign-in nothing is removed.
     let (listed, _, _) = page(&app, &session).await;
@@ -359,7 +361,7 @@ async fn after_a_change_the_user_ends_the_other_sessions_and_stays(app: Applicat
     let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
     let (phone, mut first) = enrolled(&app, &link).await;
     first.counter = 2;
-    let laptop = signed_in(&app, "/v/synthetica", &first, UP | UV).await;
+    let laptop = signed_in(&app, "/sign-in/passkey", &first, UP | UV).await;
     let (_, confirm, add) = page(&app, &laptop).await;
     first.counter = 3;
     let body = json!({ "confirmation": first.get(&confirm, UP | UV), "credential": Authenticator::new().create(&add, UP | UV), "name": "Laptop" });
