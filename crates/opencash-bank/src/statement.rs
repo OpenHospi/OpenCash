@@ -260,6 +260,9 @@ pub struct Batch {
 pub struct BankTransaction {
     /// The key a line is stored and refused twice under.
     pub key: LineKey,
+    /// The derived key as key version 1 built it, for a line with a derived
+    /// key, so a line stored under that key is refused too.
+    pub first_version_key: Option<LineKey>,
     /// The amount booked.
     pub amount: BankAmount,
     /// Whether the entry reverses an earlier one (a return, a refund, a

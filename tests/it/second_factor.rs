@@ -54,10 +54,18 @@ async fn holder(
     idp.answer(idp.sign(&claims(sub, &request["nonce"])), info(sub, &email));
     let back = callback(app, &start, &format!("code=c8&state={}", request["state"])).await;
     let page = app.get("/account/passkeys").with_cookies_from(&back).await;
-    let add = page.assert_inertia().prop("add").cloned().expect("the creation challenge");
+    let add = page
+        .assert_inertia()
+        .prop("add")
+        .cloned()
+        .expect("the creation challenge");
     let mut passkey = Authenticator::new();
     let body = json!({ "credential": passkey.create(&add, UP | UV), "name": "Telefoon" });
-    app.post("/account/passkeys").with_cookies_from(&page).json(body).await.assert_redirect();
+    app.post("/account/passkeys")
+        .with_cookies_from(&page)
+        .json(body)
+        .await
+        .assert_redirect();
 
     if let Some(grant) = grant {
         a.scope(async || {
