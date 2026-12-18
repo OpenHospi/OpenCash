@@ -85,6 +85,7 @@ pub mod penningmeesters;
 pub mod recovery_codes;
 pub mod recurring_bookings;
 pub mod recurring_skips;
+pub mod redactions;
 pub mod reports;
 pub mod rgs_moves;
 pub mod roles;

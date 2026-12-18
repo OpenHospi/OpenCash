@@ -65,6 +65,7 @@ mod passkeys;
 mod payment_files;
 mod recovery;
 mod recurring_bookings;
+mod redactions;
 mod reports;
 mod retention;
 mod rgs_mutatie;

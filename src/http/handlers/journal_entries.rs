@@ -17,8 +17,8 @@ use crate::models::report;
 use crate::models::{
     Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings,
     Categories, Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, RecurringBooking, RecurringBookingId, Subkostenplaats, SubkostenplaatsId, User,
-    Vereniging, VerenigingId, today,
+    KostenplaatsId, LedgerPolicy, RecurringBooking, RecurringBookingId, Redaction, Subkostenplaats, SubkostenplaatsId,
+    User, Vereniging, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -246,7 +246,12 @@ pub async fn show(
     let answered = entry.reverses.is_some() || reversed_by.is_some() || corrected_by.is_some();
     let mut documents = Vec::new();
     for document in Document::of_entry(&entry).await? {
-        documents.push(json!({ "id": document.id, "name": document.decrypt_name().await?, "pages": document.pages }));
+        documents.push(json!({
+            "id": document.id,
+            "name": document.decrypt_name().await?,
+            "pages": document.pages,
+            "counterparty": document.counterparty.is_some(),
+        }));
     }
     let mut unlinked = Vec::new();
     if can_book {
@@ -269,6 +274,16 @@ pub async fn show(
             kostenplaatsen => if can_book { kostenplaatsen(vereniging).await? } else { Vec::new() },
             assetLife => Asset::settings(vereniging).await?.afschrijvingstermijn,
             canAddDocument => can_book && (!entry.opening || user.can(LedgerPolicy::configure, ()).await?),
+            canRedact => user.can(LedgerPolicy::configure, ()).await?,
+            redacted => Redaction::of_entry(&entry)
+                .await?
+                .into_iter()
+                .map(|redaction| json!({
+                    "part": redaction.part,
+                    "document": redaction.document_id,
+                    "page": redaction.page,
+                }))
+                .collect::<Vec<_>>(),
             documents,
             unlinked,
             entry => json!({
