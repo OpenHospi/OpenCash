@@ -62,7 +62,6 @@ type Props = { canEdit: boolean } & (
     | { section: 'gebruikers'; data: LedenData }
     | { section: 'begroting'; data: BegrotingData }
     | { section: 'boekjaren'; data: BoekjarenData }
-    | { section: 'rekeningen'; data: BankData }
     | { section: 'btw'; data: BtwData }
     | { section: 'inloggen'; data: InloggenData }
     | { section: 'koppelingen'; data: KoppelingenData }
@@ -125,8 +124,6 @@ function sectionBody(props: Props): { body: ReactNode; action?: ReactNode; wide?
             return { body: <Boekjaren {...props.data} /> };
         case 'btw':
             return { body: <Btw {...props.data} /> };
-        case 'rekeningen':
-            return { body: <Bankrekeningen {...props.data} /> };
         case 'inloggen':
             return { body: <Inloggen {...props.data} /> };
         case 'koppelingen':
@@ -526,65 +523,6 @@ function Btw({ liable, period }: BtwData) {
                 <SaveButton />
             </FieldGroup>
         </form>
-    );
-}
-
-interface BankData {
-    accounts: {
-        name: string;
-        iban: string | null;
-        ledger: string;
-        kostenplaats: string | null;
-        statement: string | null;
-    }[];
-}
-
-function Bankrekeningen({ accounts }: BankData) {
-    const t = useMessages();
-    const format = useFormat();
-
-    return (
-        <div className="flex flex-col gap-4">
-            <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                    <TableCaption className="sr-only">{t.bankrekeningen.caption}</TableCaption>
-                    <TableHeader className="bg-muted">
-                        <TableRow>
-                            <TableHead scope="col">{t.common.name}</TableHead>
-                            <TableHead scope="col">{t.bankrekeningen.ledger}</TableHead>
-                            <TableHead scope="col" className="hidden sm:table-cell">
-                                {t.bankrekeningen.lastStatement}
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {accounts.map((account) => (
-                            <TableRow key={account.ledger}>
-                                <TableCell>
-                                    <div className="font-medium">{account.name}</div>
-                                    {account.iban && (
-                                        <div className="text-muted-foreground tabular-nums">{account.iban}</div>
-                                    )}
-                                </TableCell>
-                                <TableCell>
-                                    <div className="tabular-nums">{account.ledger}</div>
-                                    {account.kostenplaats && (
-                                        <div className="text-muted-foreground">{account.kostenplaats}</div>
-                                    )}
-                                </TableCell>
-                                <TableCell className="hidden tabular-nums sm:table-cell">
-                                    {account.statement ? format.date(account.statement) : ''}
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
-            <Button variant="outline" className="self-start">
-                <PlusIcon data-icon="inline-start" />
-                {t.bankrekeningen.add}
-            </Button>
-        </div>
     );
 }
 
