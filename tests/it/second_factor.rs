@@ -13,7 +13,7 @@ use laravel::mail;
 use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::time::date;
+use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 use crate::issuer_sign_in::{Idp, authorization, callback, claims, connect, discovery, info, sign_in};
@@ -120,7 +120,7 @@ async fn reached(app: &Application, session: &TestResponse) -> BTreeSet<String> 
     let mut reached = BTreeSet::new();
     for route in routes.as_array().expect("a list of routes") {
         let uri = route["uri"].as_str().unwrap_or_default();
-        let get = route["method"].as_str().is_some_and(|method| method.contains("GET"));
+        let get = route.to_string().contains("\"GET");
         if !get || uri.contains('{') || uri.starts_with("/admin") || uri == "/sign-in/issuer/callback" {
             continue;
         }
@@ -167,9 +167,11 @@ async fn a_role_holder_gives_a_passkey_after_a_one_factor_sign_in(app: Applicati
 async fn a_refused_second_factor_keeps_one_factor_and_tells_the_user(app: Application) -> laravel::Result<()> {
     let idp = Idp::new();
     let _http = idp.fake(discovery());
+    let a = connected(&app).await?;
     let holder = holder(
         &app,
         &idp,
+        &a,
         "7",
         Some(Grant::Kascommissie {
             appointed_on: date(2026, 10, 1),
@@ -209,7 +211,7 @@ async fn a_refused_second_factor_keeps_one_factor_and_tells_the_user(app: Applic
         .with_cookies_from(&page)
         .json(json!({ "id": "x" }))
         .await
-        .assert_status(302);
+        .assert_status(422);
     queue.assert_pushed_times::<FailedSecondFactorNotice>(1);
 
     Ok(())
@@ -230,7 +232,7 @@ async fn only_a_one_factor_role_holder_with_a_passkey_is_asked(app: Application)
         .with_cookies_from(&session)
         .await
         .assert_redirect_to("/home");
-    let mut passkey = member.passkey;
+    let passkey = member.passkey;
     app.post(STEP)
         .with_cookies_from(&session)
         .json(passkey.get(
@@ -238,7 +240,7 @@ async fn only_a_one_factor_role_holder_with_a_passkey_is_asked(app: Application)
             UP | UV,
         ))
         .await
-        .assert_status(302);
+        .assert_status(422);
     assert!(!audited(a.0, AuditAction::SecondFactorPassed).await?);
 
     // RFC 8176: an `amr` of `mfa` needs no passkey.
@@ -263,7 +265,17 @@ async fn a_one_factor_session_reaches_no_page_of_its_role(app: Application) -> l
     let _queue = queue::fake();
     let a = connected(&app).await?;
     let open: BTreeSet<String> = [
+        // The public site, the same for everyone.
         "/",
+        "/.well-known/security.txt",
+        "/api/version",
+        "/contact",
+        "/functies",
+        "/over",
+        "/robots.txt",
+        "/sitemap.xml",
+        "/veiligheid",
+        // The member's own pages.
         "/account/passkeys",
         "/declaraties",
         "/home",
@@ -289,6 +301,11 @@ async fn a_one_factor_session_reaches_no_page_of_its_role(app: Application) -> l
         let session = one_factor(&app, &idp, &holder).await;
         session.assert_redirect_to(STEP);
         let reached = reached(&app, &session).await;
+        // The sweep reads the routes: a one-factor session reaches its own pages.
+        assert!(
+            reached.contains("/home") && reached.contains("/declaraties"),
+            "{reached:?}"
+        );
         assert!(
             reached.is_subset(&open),
             "{grant:?}: {:?}",

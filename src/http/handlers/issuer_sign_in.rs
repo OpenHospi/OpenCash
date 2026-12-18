@@ -180,7 +180,12 @@ pub async fn show(
                 SignedIn::start(&session, user.vereniging_id);
             }
             let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), notice).await?;
-            if without_role && SecondFactor::asked_of(&user).await? {
+            if without_role
+                && user
+                    .vereniging_id
+                    .scope(async || SecondFactor::asked_of(&user).await)
+                    .await?
+            {
                 return Ok(redirect!(second_factor::show).with_cookie(device));
             }
 
