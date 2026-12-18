@@ -12,7 +12,7 @@
 - Licence: a Dutch judgment is free of copyright (Auteurswet art. 11,
   "rechterlijke uitspraken"); the Court's judgment states no terms in the
   file. Both are kept in this cache with the other cited documents.
-- Fetched: 2026-12-17 by `scripts/vendor/cached-pages.sh` into the
+- Fetched: 2026-12-18 by `scripts/vendor/cached-pages.sh` into the
   git-ignored `.vendor-cache/case-law/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache
