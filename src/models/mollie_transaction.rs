@@ -10,8 +10,12 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
 use crate::encryption::{self, KeyError};
-use crate::models::{AuditAction, AuditRecord, JournalEntryId, MollieConnection, VerenigingId};
+use crate::models::{
+    AccountId, AuditAction, AuditRecord, JournalEntryId, KostenplaatsId, MollieConnection, SubkostenplaatsId,
+    VerenigingId,
+};
 use crate::mollie::{self, Access, BalanceTransaction, MollieError, Payment};
+use crate::rules::BtwTariefKind;
 
 super::id! {
     /// Identifies a movement on a vereniging's Mollie balance.
@@ -46,6 +50,15 @@ pub struct MollieTransaction {
     pub journal_entry_id: Option<JournalEntryId>,
     #[default]
     pub created_at: Timestamp,
+    /// The coding the movement was booked with in its day's proposal.
+    #[default]
+    pub account_id: Option<AccountId>,
+    #[default]
+    pub kostenplaats_id: Option<KostenplaatsId>,
+    #[default]
+    pub subkostenplaats_id: Option<SubkostenplaatsId>,
+    #[default]
+    pub btw: Option<BtwTariefKind>,
 }
 
 /// The blind-index field of the recognition key.

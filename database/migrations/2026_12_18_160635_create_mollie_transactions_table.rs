@@ -63,9 +63,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "mollie_transactions_description_check",
                 db::raw!("description IS NULL OR (length(description) > 29 AND get_byte(description, 0) = 1)"),
             );
+            // A booked movement goes when the retention erases its entry.
             table
                 .foreign(["vereniging_id", "journal_entry_id"])
-                .references("journal_entries", ["vereniging_id", "id"]);
+                .references("journal_entries", ["vereniging_id", "id"])
+                .cascade_on_delete();
         })
         .await?;
     tx.schema()
