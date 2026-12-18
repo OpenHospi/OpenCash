@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import {
     CircleCheckIcon,
     CopyCheckIcon,
     CopyXIcon,
     NotebookPenIcon,
+    RepeatIcon,
+    SkipForwardIcon,
     TriangleAlertIcon,
     UploadIcon,
 } from 'lucide-react';
@@ -18,6 +20,7 @@ import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { PossibleDuplicate } from '@/components/possible-duplicate';
 import { type RowAction, RowActions, rowActionsCell } from '@/components/row-actions';
+import type { Recurring } from '@/pages/Boekingen/Terugkerend';
 import type { Subkostenplaatsen } from '@/components/subkostenplaats-select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +42,8 @@ interface BankAccount {
 
 interface Props {
     canBook: boolean;
+    /** The recurring bookings whose date has come, for the penningmeester to book or skip. */
+    due: Recurring[];
     accounts: BankAccount[];
     lines: BankLine[];
     parked: number;
@@ -51,7 +56,7 @@ const TE_VERWERKEN = '/te-verwerken';
 
 // The imported bank lines that wait for a booking, under each bank account's bank and ledger
 // balance (docs/ARCHITECTURE.md 6). Only the penningmeester uploads and books.
-export default function TeVerwerken({ canBook, accounts, lines, parked, ...choices }: Props) {
+export default function TeVerwerken({ canBook, due, accounts, lines, parked, ...choices }: Props) {
     const t = useMessages();
     const v = t.teVerwerken;
     const format = useFormat();
@@ -69,6 +74,7 @@ export default function TeVerwerken({ canBook, accounts, lines, parked, ...choic
                     <AlertDescription>{v.parked(format.money(parked))}</AlertDescription>
                 </Alert>
             )}
+            {due.length > 0 && <Due due={due} />}
             {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{v.noAccounts}</p>
             ) : (
@@ -192,7 +198,12 @@ export default function TeVerwerken({ canBook, accounts, lines, parked, ...choic
                                             {format.money(line.cents)}
                                         </TableCell>
                                         <TableCell className="hidden md:table-cell">
-                                            {proposed ? (
+                                            {line.recurring ? (
+                                                <div className="flex items-center gap-1">
+                                                    <RepeatIcon className="size-4" aria-hidden />
+                                                    {line.recurring.description}
+                                                </div>
+                                            ) : proposed ? (
                                                 <>
                                                     <div>
                                                         {proposed.number} {proposed.name}
@@ -212,6 +223,17 @@ export default function TeVerwerken({ canBook, accounts, lines, parked, ...choic
                                                 <RowActions
                                                     name={who}
                                                     actions={[
+                                                        ...(line.recurring
+                                                            ? [
+                                                                  {
+                                                                      label: t.recurring.bookAs(
+                                                                          line.recurring.description ?? '',
+                                                                      ),
+                                                                      icon: RepeatIcon,
+                                                                      onSelect: () => confirm(line),
+                                                                  },
+                                                              ]
+                                                            : []),
                                                         {
                                                             label: v.book,
                                                             icon: NotebookPenIcon,
@@ -251,6 +273,77 @@ function useDecisions(): (line: number) => RowAction[] {
         { label: v.keepBoth, icon: CopyCheckIcon, onSelect: () => decide(line, 'kept') },
         { label: v.confirmDuplicate, icon: CopyXIcon, destructive: true, onSelect: () => decide(line, 'confirmed') },
     ];
+}
+
+/** Books a bank line as the due recurring booking it pays, with that booking's lines. */
+function confirm(line: BankLine) {
+    if (!line.recurring) return;
+    router.post(
+        `${TE_VERWERKEN}/${line.id}/boeking`,
+        { recurring: line.recurring.id, description: line.recurring.description ?? '' },
+        { preserveScroll: true },
+    );
+}
+
+/** The recurring bookings whose date has come: each is booked through the booking form or skipped. */
+function Due({ due }: { due: Recurring[] }) {
+    const t = useMessages();
+    const r = t.recurring;
+    const format = useFormat();
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>
+                    <h2>{r.due}</h2>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <ul className="divide-y">
+                    {due.map((item) => {
+                        const name = item.description ?? t.newBooking.kinds[item.kind];
+                        return (
+                            <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                                <div className="min-w-0 flex-1">
+                                    <div className="font-medium">{name}</div>
+                                    <div className="text-sm text-muted-foreground tabular-nums">
+                                        {format.date(item.next)}
+                                        {item.cents !== null && ` · ${format.money(item.cents)}`}
+                                    </div>
+                                </div>
+                                <div className="flex gap-2">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        aria-label={`${r.skip}: ${name}`}
+                                        onClick={() =>
+                                            router.post(
+                                                `/boekingen/terugkerend/${item.id}/overslaan`,
+                                                {},
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        <SkipForwardIcon data-icon="inline-start" />
+                                        {r.skip}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        aria-label={`${t.teVerwerken.book}: ${name}`}
+                                        nativeButton={false}
+                                        render={<Link href={`/boekingen/nieuw?recurring=${item.id}`} />}
+                                    >
+                                        <NotebookPenIcon data-icon="inline-start" />
+                                        {t.teVerwerken.book}
+                                    </Button>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </CardContent>
+        </Card>
+    );
 }
 
 /** Uploads one camt.053 statement file; its new lines join the list. */

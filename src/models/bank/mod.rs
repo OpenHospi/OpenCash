@@ -101,6 +101,14 @@ pub struct Registration {
     pub own: bool,
 }
 
+/// Reads an IBAN as a person types it, with spaces and in any case.
+#[must_use]
+pub fn typed_iban(typed: &str) -> Option<Iban> {
+    let compact: String = typed.chars().filter(|c| !c.is_whitespace()).collect();
+
+    Iban::parse(&compact.to_ascii_uppercase()).ok()
+}
+
 impl BankAccount {
     /// Registers a bank account of `actor`'s vereniging on an enabled bank account of the ledger,
     /// which takes `kostenplaats` as its own.
@@ -119,8 +127,7 @@ impl BankAccount {
         if !form.own {
             invalid!(own => "bankOwn");
         }
-        let typed: String = form.iban.chars().filter(|c| !c.is_whitespace()).collect();
-        let Ok(iban) = Iban::parse(&typed.to_ascii_uppercase()) else {
+        let Some(iban) = typed_iban(&form.iban) else {
             invalid!(iban => "iban");
         };
         let ledger = Account::bookable(vereniging, today()?)

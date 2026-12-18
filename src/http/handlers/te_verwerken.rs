@@ -14,10 +14,10 @@ use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
-use crate::http::handlers::{home, journal_entries};
+use crate::http::handlers::{home, journal_entries, recurring_bookings};
 use crate::models::{
-    Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, BtwStatus, Declaratie, LedgerPolicy, User,
-    VerenigingId, today,
+    Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, BtwStatus, Declaratie, LedgerPolicy,
+    RecurringBooking, User, VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -72,11 +72,19 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         }));
         names.insert(bank.id, label);
     }
+    let can_book = user.can(LedgerPolicy::configure, ()).await?;
+    let mut due = Vec::new();
+    if can_book {
+        for template in RecurringBooking::due(vereniging, today()?).await? {
+            due.push(recurring_bookings::summary(&template).await?);
+        }
+    }
     Ok(inertia::render(
         "TeVerwerken/Index",
         props! {
             shell => home::shell(&user).await?,
-            canBook => user.can(LedgerPolicy::configure, ()).await?,
+            canBook => can_book,
+            due,
             accounts,
             lines => lines(vereniging, &waiting, &names).await?,
             parked => parked(vereniging).await?,
@@ -100,6 +108,7 @@ pub async fn lines(
     names: &HashMap<BankAccountId, String>,
 ) -> laravel::Result<Vec<Value>> {
     let proposals = BankLine::proposals(vereniging).await?;
+    let recurring = RecurringBooking::matching(vereniging, waiting).await?;
     let repayments = Declaratie::repayments(vereniging).await?;
     let mut plichtig: HashMap<Date, bool> = HashMap::new();
     let mut lines = Vec::with_capacity(waiting.len());
@@ -147,6 +156,14 @@ pub async fn lines(
             "code": details.code,
             "cents": line.cents,
             "proposal": proposal,
+            "recurring": match recurring.get(&line.id) {
+                Some(template) => json!({
+                    "id": template.id,
+                    "description": template.draft().await?.description,
+                    "due": template.next_on,
+                }),
+                None => Value::Null,
+            },
             "tarieven": tarieven,
             "possibleDuplicate": line.possible_duplicate_of.is_some() && line.duplicate.is_none(),
         }));

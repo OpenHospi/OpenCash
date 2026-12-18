@@ -8,6 +8,7 @@ use laravel::db;
 use laravel::model::{model, update};
 use laravel::prelude::Enum;
 use laravel::time::civil::Date;
+use laravel::validation::invalid;
 use opencash_bank::{AccountNumber, BankTransaction};
 use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
@@ -16,8 +17,8 @@ use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption::{self, KeyError};
 use crate::models::{
     AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, Declaratie, DeclaratieId,
-    Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, SubkostenplaatsId,
-    User, VerenigingId,
+    Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, RecurringBooking,
+    RecurringBookingId, SubkostenplaatsId, User, VerenigingId,
 };
 use crate::rules::BtwTariefKind;
 
@@ -87,8 +88,8 @@ pub struct LineDetails {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Processing {
-    #[validate(required.message("required"))]
-    pub account: AccountId,
+    /// The account the line books on; a recurring booking brings its own lines instead.
+    pub account: Option<AccountId>,
     pub kostenplaats: Option<KostenplaatsId>,
     pub subkostenplaats: Option<SubkostenplaatsId>,
     #[validate(required.message("required"), max_length(500).message("descriptionLength"))]
@@ -105,6 +106,8 @@ pub struct Processing {
     pub document: Option<DocumentId>,
     /// The approved declaratie the line repays, which it closes.
     pub declaratie: Option<DeclaratieId>,
+    /// The recurring booking whose due booking the line pays: its lines replace the account.
+    pub recurring: Option<RecurringBookingId>,
 }
 
 /// The booking OpenCash proposes for a bank line: the way the last line from the same
@@ -278,8 +281,9 @@ impl BankLine {
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` for a line of another
     /// vereniging, [`BankError::Processed`] for a line that has its entry, the validation errors of
-    /// the booking form on `lines.0.*`, `reason` and `date`, and the errors of [`Document::link`]
-    /// and of closing the declaratie.
+    /// the booking form on `lines.0.*`, `reason` and `date`, a validation error on `account` when
+    /// the form names none and on `recurring` for a recurring booking the line does not pay, and the
+    /// errors of [`Document::link`] and of closing the declaratie.
     // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): an imported line is booked only when the
     // penningmeester processes it, through the checks of the booking forms.
     pub async fn process(
@@ -303,83 +307,106 @@ impl BankLine {
             .first_or_fail()
             .await?;
         let amount = Cents::new(line.cents).map_err(PostingError::from)?.magnitude().get();
-        let account = form.account;
-        let booking = if form.btw.is_some() || form.btw_cents.is_some() {
-            // NOTE: Wet OB 1968 art. 15 (voorbelasting) and art. 9 (the tariffs): Geld uit and Geld
-            // in split the amount incl. btw by tariff, so a bank line takes the same split. Art. 34f
-            // and 29 make a credit note or a refund lower the btw, so either result account goes.
-            Booking {
-                kind: if line.cents > 0 {
-                    BookingKind::In
-                } else {
-                    BookingKind::Uit
-                },
-                date: line.booked_on,
-                description: form.description,
-                from: Some(bank.account_id),
-                to: None,
-                cents: None,
-                lines: vec![BookingLine {
-                    account: form.account,
-                    kostenplaats: form.kostenplaats,
-                    subkostenplaats: form.subkostenplaats,
-                    cents: Some(amount),
-                    debit: None,
-                    credit: None,
-                    btw: form.btw,
-                    btw_cents: form.btw_cents,
-                    rubriek: None,
-                    rgs_mutatie: None,
-                }],
-                concept: None,
-                reason: form.reason,
-                document: None,
-                files: None,
+        let mut recurring = match form.recurring {
+            Some(id) => Some(RecurringBooking::of(actor, id).await?),
+            None => None,
+        };
+        let booking = match (&recurring, form.account) {
+            (Some(template), _) => {
+                let pays = template.running()
+                    && template.account_id == Some(bank.account_id)
+                    && template.cents == Some(line.cents)
+                    && template.pays(&line)
+                    && form.declaratie.is_none();
+                if !pays {
+                    invalid!(recurring => "recurringMismatch");
+                }
+                let mut booking = template.draft().await?.booking(line.booked_on)?;
+                booking.from = Some(bank.account_id);
+                booking.description = form.description;
+                booking
             }
-        } else {
-            // Money in is a debit on the bank's ledger account.
-            let (debit, credit) = if line.cents > 0 {
-                (Some(amount), None)
-            } else {
-                (None, Some(amount))
-            };
-            Booking {
-                kind: BookingKind::Memoriaal,
-                date: line.booked_on,
-                description: form.description,
-                from: None,
-                to: None,
-                cents: None,
-                lines: vec![
-                    BookingLine {
-                        account: form.account,
+            (None, None) => invalid!(account => "required"),
+            (None, Some(account)) if form.btw.is_some() || form.btw_cents.is_some() => {
+                // NOTE: Wet OB 1968 art. 15 (voorbelasting) and art. 9 (the tariffs): Geld uit and Geld
+                // in split the amount incl. btw by tariff, so a bank line takes the same split. Art. 34f
+                // and 29 make a credit note or a refund lower the btw, so either result account goes.
+                Booking {
+                    kind: if line.cents > 0 {
+                        BookingKind::In
+                    } else {
+                        BookingKind::Uit
+                    },
+                    date: line.booked_on,
+                    description: form.description,
+                    from: Some(bank.account_id),
+                    to: None,
+                    cents: None,
+                    lines: vec![BookingLine {
+                        account,
                         kostenplaats: form.kostenplaats,
                         subkostenplaats: form.subkostenplaats,
-                        cents: None,
-                        debit: credit,
-                        credit: debit,
-                        btw: None,
-                        btw_cents: None,
+                        cents: Some(amount),
+                        debit: None,
+                        credit: None,
+                        btw: form.btw,
+                        btw_cents: form.btw_cents,
                         rubriek: None,
                         rgs_mutatie: None,
-                    },
-                    BookingLine {
-                        account: bank.account_id,
-                        kostenplaats: None,
-                        subkostenplaats: None,
-                        cents: None,
-                        debit,
-                        credit,
-                        btw: None,
-                        btw_cents: None,
-                        rubriek: None,
-                        rgs_mutatie: None,
-                    },
-                ],
-                concept: None,
-                reason: None,
-                document: None,
-                files: None,
+                    }],
+                    concept: None,
+                    recurring: None,
+                    reason: form.reason,
+                    document: None,
+                    files: None,
+                }
+            }
+            (None, Some(account)) => {
+                // Money in is a debit on the bank's ledger account.
+                let (debit, credit) = if line.cents > 0 {
+                    (Some(amount), None)
+                } else {
+                    (None, Some(amount))
+                };
+                Booking {
+                    kind: BookingKind::Memoriaal,
+                    date: line.booked_on,
+                    description: form.description,
+                    from: None,
+                    to: None,
+                    cents: None,
+                    lines: vec![
+                        BookingLine {
+                            account,
+                            kostenplaats: form.kostenplaats,
+                            subkostenplaats: form.subkostenplaats,
+                            cents: None,
+                            debit: credit,
+                            credit: debit,
+                            btw: None,
+                            btw_cents: None,
+                            rubriek: None,
+                            rgs_mutatie: None,
+                        },
+                        BookingLine {
+                            account: bank.account_id,
+                            kostenplaats: None,
+                            subkostenplaats: None,
+                            cents: None,
+                            debit,
+                            credit,
+                            btw: None,
+                            btw_cents: None,
+                            rubriek: None,
+                            rgs_mutatie: None,
+                        },
+                    ],
+                    concept: None,
+                    recurring: None,
+                    reason: None,
+                    document: None,
+                    files: None,
+                }
             }
         };
         let posted = JournalEntry::post(actor, source, booking.entry(vereniging, Categories::Either).await?).await?;
@@ -390,8 +417,11 @@ impl BankLine {
         if let Some(document) = form.document {
             Document::link(actor, document, posted.id).await?;
         }
-        if let Some(declaratie) = form.declaratie {
+        if let (Some(declaratie), Some(account)) = (form.declaratie, form.account) {
             Declaratie::pay(actor, declaratie, line.cents, account, posted.id).await?;
+        }
+        if let Some(template) = &mut recurring {
+            template.advance().await?;
         }
         AuditRecord::write(Some(actor.id), AuditAction::BankLineProcessed, id.into(), Some(source)).await?;
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
-import { FileTextIcon, InfoIcon, Undo2Icon } from 'lucide-react';
+import { CopyIcon, FileTextIcon, InfoIcon, Undo2Icon } from 'lucide-react';
 
 import { AddDocument } from '@/components/add-document';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
@@ -59,6 +59,8 @@ const BOEKINGEN = '/boekingen';
 
 interface Props {
     canCorrect: boolean;
+    /** Whether the person may book, so Kopiëren opens the form filled in with this entry. */
+    canCopy: boolean;
     canAddDocument: boolean;
     entry: Entry;
     /** The receipts and invoices of the entry. */
@@ -71,7 +73,7 @@ interface Props {
  * Shows one posted entry: who posted it and when, its lines, its correction links (docs/ARCHITECTURE.md
  * 4.12) and its documents beside them (4.10).
  */
-export default function Show({ canCorrect, canAddDocument, entry, documents, unlinked }: Props) {
+export default function Show({ canCorrect, canCopy, canAddDocument, entry, documents, unlinked }: Props) {
     const t = useMessages();
     const { date, dateTime, money } = useFormat();
     const b = t.boeking;
@@ -88,11 +90,25 @@ export default function Show({ canCorrect, canAddDocument, entry, documents, unl
             crumbs={[{ label: t.navigation.boekingen, href: BOEKINGEN }]}
             line={`${date(entry.date)} · ${entry.description}`}
             action={
-                canCorrect && (
-                    <Button nativeButton={false} render={<Link href={`${BOEKINGEN}/${entry.id}/correctie`} />}>
-                        <Undo2Icon data-icon="inline-start" />
-                        {t.boekingen.correct}
-                    </Button>
+                (canCopy || canCorrect) && (
+                    <div className="flex flex-wrap gap-2">
+                        {canCopy && (
+                            <Button
+                                variant="outline"
+                                nativeButton={false}
+                                render={<Link href={`${BOEKINGEN}/nieuw?copy=${entry.id}`} />}
+                            >
+                                <CopyIcon data-icon="inline-start" />
+                                {t.boekingen.copy}
+                            </Button>
+                        )}
+                        {canCorrect && (
+                            <Button nativeButton={false} render={<Link href={`${BOEKINGEN}/${entry.id}/correctie`} />}>
+                                <Undo2Icon data-icon="inline-start" />
+                                {t.boekingen.correct}
+                            </Button>
+                        )}
+                    </div>
                 )
             }
         >

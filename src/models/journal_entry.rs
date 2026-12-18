@@ -13,8 +13,8 @@ use opencash_money::{Balance, Cents, Overflow, Side, Signed};
 use crate::encryption;
 use crate::models::btw_aangifte::is_aangegeven;
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, BoekjaarId, KostenplaatsId, LedgerPolicy, SubkostenplaatsId, User, UserId,
-    VerenigingId,
+    AccountId, AuditAction, AuditRecord, BoekjaarId, BookingKind, Draft, DraftLine, KostenplaatsId, LedgerPolicy,
+    SubkostenplaatsId, User, UserId, VerenigingId,
 };
 
 super::id! {
@@ -321,6 +321,48 @@ impl JournalEntry {
         let plaintext = encryption::decrypt(self.vereniging_id, &record, &self.description).await?;
 
         String::from_utf8(plaintext).map_err(|_| encryption::KeyError::Undecryptable.into())
+    }
+
+    /// Reads the entry back into a memoriaal form dated `date`, its lines as posted, for a
+    /// correction or a copy.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a key error when the description does not decrypt.
+    pub async fn draft(&self, date: Date) -> laravel::Result<Draft> {
+        let lines = JournalLine::query()
+            .filter(JournalLine::vereniging_id.eq(self.vereniging_id) & JournalLine::journal_entry_id.eq(self.id))
+            .order_by(JournalLine::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|line| {
+                let cents = Cents::new(line.amount).map_err(PostingError::from)?;
+                Ok(DraftLine {
+                    account: Some(line.account_id),
+                    kostenplaats: line.kostenplaats_id,
+                    subkostenplaats: line.subkostenplaats_id,
+                    cents: None,
+                    debit: (cents.get() > 0).then_some(cents.get()),
+                    credit: (cents.get() < 0).then(|| cents.magnitude().get()),
+                    btw: None,
+                    btw_cents: None,
+                    rubriek: line.btw_code,
+                    rgs_mutatie: line.rgs_mutatie,
+                })
+            })
+            .collect::<laravel::Result<Vec<_>>>()?;
+
+        Ok(Draft {
+            kind: BookingKind::Memoriaal,
+            date: Some(date),
+            description: Some(self.decrypt_description().await?),
+            from: None,
+            to: None,
+            cents: None,
+            lines,
+            reason: None,
+        })
     }
 
     async fn book(actor: &User, source: &str, entry: NewEntry, link: Link<'_>) -> laravel::Result<Self> {

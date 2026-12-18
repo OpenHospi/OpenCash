@@ -17,7 +17,8 @@ use crate::models::report;
 use crate::models::{
     Account, AccountId, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings, Categories,
     Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats, KostenplaatsId,
-    LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, VerenigingId, today,
+    LedgerPolicy, RecurringBooking, RecurringBookingId, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
+    VerenigingId, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -36,6 +37,25 @@ pub struct ListQuery {
 pub struct CreateQuery {
     concept: Option<ConceptId>,
     document: Option<DocumentId>,
+    /// A recurring booking whose due booking the form books.
+    recurring: Option<RecurringBookingId>,
+    /// An entry the form starts as a copy of, dated today.
+    copy: Option<JournalEntryId>,
+}
+
+/// What the booking form starts from; each is `null` when it does not.
+#[derive(Default)]
+pub struct Start {
+    /// An own concept to go on with.
+    pub concept: Value,
+    /// An entry to correct.
+    pub correction: Value,
+    /// A document still to link.
+    pub document: Value,
+    /// A recurring booking whose due booking to book.
+    pub recurring: Value,
+    /// The form of an entry to copy.
+    pub copy: Value,
 }
 
 /// Lists the entries of a boekjaar, the newest first, a page at a time.
@@ -228,6 +248,7 @@ pub async fn show(
         props! {
             shell => home::shell(&user).await?,
             canCorrect => can_book && !answered,
+            canCopy => can_book && !entry.opening,
             canAddDocument => can_book && (!entry.opening || user.can(LedgerPolicy::configure, ()).await?),
             documents,
             unlinked,
@@ -272,23 +293,46 @@ pub async fn create(
         }
         None => Value::Null,
     };
+    let recurring = match query.recurring {
+        Some(id) => {
+            let template = RecurringBooking::of(&user, id).await?;
+            template.running().then_some(()).or_abort(404)?;
+            json!({ "id": template.id, "form": template.draft().await? })
+        }
+        None => Value::Null,
+    };
+    let copy = match query.copy {
+        Some(id) => {
+            let entry = JournalEntry::query()
+                .filter(JournalEntry::vereniging_id.eq(user.vereniging_id) & JournalEntry::id.eq(id))
+                .first_or_fail()
+                .await?;
+            json!(entry.draft(today()?).await?)
+        }
+        None => Value::Null,
+    };
 
-    form(&user, &request, concept, Value::Null, document).await
+    form(
+        &user,
+        &request,
+        Start {
+            concept,
+            document,
+            recurring,
+            copy,
+            ..Start::default()
+        },
+    )
+    .await
 }
 
-/// Renders the booking form, going on with a concept, booking a document still to link, or
-/// correcting an entry.
+/// Renders the booking form, going on with a concept, booking a document still to link or a due
+/// recurring booking, copying an entry, or correcting one.
 ///
 /// # Errors
 ///
 /// Returns the database's error, or a key error when a name does not decrypt.
-pub async fn form(
-    user: &User,
-    request: &Request,
-    concept: Value,
-    correction: Value,
-    document: Value,
-) -> laravel::Result<Page> {
+pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Result<Page> {
     let vereniging = user.vereniging_id;
     let english = matches!(Locale::of(request), Locale::En);
     let names = Kostenplaats::labels(vereniging).await?;
@@ -322,9 +366,11 @@ pub async fn form(
             tarieven => json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }),
             budgets => budgets(Boekjaren::of(vereniging, None).await?.shown()).await?,
             today,
-            concept,
-            correction,
-            document,
+            concept => start.concept,
+            correction => start.correction,
+            document => start.document,
+            recurring => start.recurring,
+            copy => start.copy,
         },
     ))
 }
@@ -360,6 +406,14 @@ pub async fn store(
         Some(id) => Some(Concept::of(&user, id).await?),
         None => None,
     };
+    let mut recurring = match booking.recurring {
+        Some(id) => {
+            let template = RecurringBooking::of(&user, id).await?;
+            template.running().then_some(()).or_abort(404)?;
+            Some(template)
+        }
+        None => None,
+    };
     let (document, file) = (booking.document.take(), booking.files.take());
     let entry = booking.entry(user.vereniging_id, Categories::OfKind).await?;
     let read = match &file {
@@ -375,6 +429,9 @@ pub async fn store(
     }
     if let Some(concept) = concept {
         concept.remove().await?;
+    }
+    if let Some(template) = &mut recurring {
+        template.advance().await?;
     }
 
     Ok(redirect!(index))

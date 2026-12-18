@@ -16,7 +16,6 @@ use laravel::rate_limit::{self, Limit};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
-use opencash_bank::Iban;
 use serde::{Deserialize, Serialize};
 
 use crate::config::declaraties::DeclaratieLimits;
@@ -24,7 +23,7 @@ use crate::encryption::{self, KeyError};
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, Booking, BookingKind, BookingLine, Document,
     DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy, RoleKind, SubkostenplaatsId,
-    User, UserId, VerenigingId, today,
+    User, UserId, VerenigingId, today, typed_iban,
 };
 use crate::rules::BtwTariefKind;
 
@@ -214,17 +213,11 @@ impl Declaratie {
                 None => invalid!(iban => "required"),
             }
         } else {
-            let typed: String = form
-                .iban
-                .as_deref()
-                .unwrap_or_default()
-                .chars()
-                .filter(|c| !c.is_whitespace())
-                .collect();
-            if typed.is_empty() {
+            let typed = form.iban.as_deref().unwrap_or_default();
+            if typed.trim().is_empty() {
                 invalid!(iban => "required");
             }
-            let Ok(iban) = Iban::parse(&typed.to_ascii_uppercase()) else {
+            let Some(iban) = typed_iban(typed) else {
                 invalid!(iban => "iban");
             };
             let holder = form.holder.as_deref().map(str::trim).unwrap_or_default();
@@ -420,6 +413,7 @@ impl Declaratie {
                 rgs_mutatie: None,
             }],
             concept: None,
+            recurring: None,
             reason: form.reason,
             document: None,
             files: None,

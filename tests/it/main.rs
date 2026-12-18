@@ -51,6 +51,7 @@ mod overview;
 mod passkey_resets;
 mod passkeys;
 mod recovery;
+mod recurring_bookings;
 mod reports;
 mod rgs_mutatie;
 mod rgs_named;
