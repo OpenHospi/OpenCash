@@ -191,7 +191,7 @@ test('the penningmeester switches to OpenCash in the middle of the boekjaar', as
 
     await expect(page.getByRole('heading', { name: 'XAF 2025-2026 + 2026-2027 koppelen' })).toBeVisible();
     await expect(page.getByText(/OpenCash boekt vanaf 1 dec 2026/)).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Kostenplaats (Kostenplaats 210)' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Koppeling voor Kostenplaats 210' })).toBeVisible();
     const code = page.getByRole('combobox', { name: 'RGS-code (4999 Diverse kosten)' });
     await code.fill('WBedAlkOal');
     await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
@@ -211,4 +211,39 @@ test('the penningmeester switches to OpenCash in the middle of the boekjaar', as
     await expect(page.getByRole('link', { name: /XAF 1/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'rapporten-rekening-xaf');
+});
+
+test('a tijdvak filed before the switch shows as filed elsewhere', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Btw en vpb' }).click();
+    await page.getByRole('button', { name: 'Ingangsdatum' }).click();
+    await page.locator('[data-today]').getByRole('button').click();
+    await page.getByRole('radio', { name: 'Btw-plichtig', exact: true }).click();
+    await page.getByRole('button', { name: 'Status vastleggen' }).click();
+    await expect(page.getByRole('heading', { level: 3, name: 'Aangiften' })).toBeVisible();
+
+    await page.goto('/beginbalans');
+    await page.getByRole('button', { name: 'XAF inlezen' }).click();
+    await page
+        .getByLabel('XAF van dit boekjaar tot de overstap')
+        .setInputFiles({ name: 'lopend.xaf', mimeType: 'application/xml', buffer: Buffer.from(xafCurrent()) });
+    await page.getByLabel('Eerste dag in OpenCash').fill('2027-01-01');
+    await page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }).click();
+
+    await expect(page.getByRole('heading', { level: 3, name: 'Btw-aangiften in het vorige pakket' })).toBeVisible();
+    await expect(page.getByLabel(/^Ingediend op \(/)).toHaveValue('');
+    const code = page.getByRole('combobox', { name: 'RGS-code (4999 Diverse kosten)' });
+    await code.fill('WBedAlkOal');
+    await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'beginbalans-xaf-aangiften');
+    await page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }).click();
+    await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
+
+    await page.goto('/settings/btw');
+    await expect(page.getByText('Elders ingediend, datum onbekend').first()).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'btw-elders-ingediend');
 });
