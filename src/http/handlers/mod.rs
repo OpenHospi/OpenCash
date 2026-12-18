@@ -42,6 +42,7 @@ pub mod declaratie_queue;
 pub mod declaratie_receipts;
 pub mod declaratie_rejections;
 pub mod declaraties;
+pub mod document_currents;
 pub mod document_details;
 pub mod document_files;
 pub mod document_pages;

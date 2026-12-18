@@ -273,6 +273,31 @@ made since that backup are lost, so first export or note them:
    (`admin.opencash.nl`), `ADMIN_GOOGLE_HD` (`openhospi.nl`, the Workspace's
    primary domain), `ADMIN_GROUP_SUPPORT` and `ADMIN_GROUP_BESTUUR`, and `DB_MIGRATIONS_URL` in
    `/etc/opencash/migrate.env`; leave them.
+
+   Admin sign-in asks, with the person's own token, whether they are a
+   direct member of the bestuur group and then of the support group (Cloud
+   Identity API `groups.lookup`, then `groups.memberships.lookup`). Set up:
+
+   - the Cloud Identity API enabled in `opencash-admin`, the project of the
+     OAuth client (Google Cloud console, APIs & Services, Library);
+   - the scope `https://www.googleapis.com/auth/cloud-identity.groups.readonly`
+     on the client's consent screen;
+   - on both groups, Access settings, "Who can view members" on for Group
+     Members: without it Google answers the membership lookup of a
+     non-admin with 404, as if the account were no member;
+   - each admin a direct member of their group; a member through a nested
+     group is not found.
+
+   A refused sign-in logs `admin sign-in: no groups` with Google's status,
+   reason and message, every e-mail address in it masked (#689): `403` with
+   `SERVICE_DISABLED` is the disabled API, `403` with
+   `ACCESS_TOKEN_SCOPE_INSUFFICIENT` the missing scope, `404` with
+   `NOT_FOUND` on the group lookup a wrong group address in
+   `ADMIN_GROUP_BESTUUR` or `ADMIN_GROUP_SUPPORT`. The page then says
+   "Google kon je beheergroepen niet lezen". "Dit account heeft geen
+   toegang tot het beheer" means the account is a direct member of neither
+   group, or the groups hide their members.
+
 10. The backups and the alerts:
     1. In the Hetzner Console, Security, S3 credentials, generate credentials
        named `opencash-backup`.

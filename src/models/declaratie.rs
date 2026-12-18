@@ -553,21 +553,32 @@ impl Declaratie {
         Ok(found)
     }
 
-    /// Removes the receipt, IBAN and holder of every declaratie of `vereniging` rejected 12 months
-    /// ago or longer, one declaratie per transaction with its audit record; the decision and its
-    /// reason stay. Returns how many it cleared.
+    /// Removes, in every vereniging without a hold, the receipt, IBAN and holder of each declaratie
+    /// rejected 12 months ago or longer, one declaratie per transaction with its audit record; the
+    /// decision and its reason stay. The daily schedule runs it.
     ///
     /// # Errors
     ///
-    /// Returns the error of the database or the file storage.
+    /// Returns the error of the database or the file storage; the next run clears what is left.
     // NOTE: AVG art. 5 lid 1 onder e; owner, 2026-12-15: the receipt and IBAN of a rejected
     // declaratie go 12 months after the rejection, counted in Dutch calendar days.
-    pub async fn clear_rejected(vereniging: VerenigingId, source: &str) -> laravel::Result<u64> {
+    pub async fn clear_rejected() -> laravel::Result<()> {
         let first_kept = today()?
             .checked_sub(12.months())?
             .checked_add(1.day())?
             .in_tz("Europe/Amsterdam")?
             .timestamp();
+        let due = db::query!("SELECT verenigingen_with_declaraties_due({first_kept})")
+            .select_as::<VerenigingId>()
+            .await?;
+        for vereniging in due {
+            Self::clear_rejected_in(vereniging, first_kept).await?;
+        }
+
+        Ok(())
+    }
+
+    async fn clear_rejected_in(vereniging: VerenigingId, first_kept: Timestamp) -> laravel::Result<()> {
         let due = vereniging
             .scope(async || {
                 Self::query()
@@ -582,10 +593,15 @@ impl Declaratie {
                     .await
             })
             .await?;
-        let cleared = due.len() as u64;
         for mut declaratie in due {
-            vereniging
+            let cleared = vereniging
                 .scope(async || {
+                    // NOTE: docs/ARCHITECTURE.md 4.14: nothing goes while a preservation order runs,
+                    // checked again for a hold that started during the run.
+                    let held = db::query!("SELECT current_vereniging_held()").scalar::<bool>().await?;
+                    if held != Some(false) {
+                        return Ok(false);
+                    }
                     // The files go first, so a failure later leaves a row that the next run clears.
                     let receipt = declaratie.receipt().await?;
                     if let Some(receipt) = &receipt {
@@ -604,12 +620,22 @@ impl Declaratie {
                             .delete()
                             .await?;
                     }
-                    AuditRecord::write(None, AuditAction::DeclaratieCleared, declaratie.id.into(), Some(source)).await
+                    AuditRecord::write(
+                        None,
+                        AuditAction::DeclaratieCleared,
+                        declaratie.id.into(),
+                        Some("declaraties-retention"),
+                    )
+                    .await?;
+                    Ok(true)
                 })
                 .await?;
+            if !cleared {
+                break;
+            }
         }
 
-        Ok(cleared)
+        Ok(())
     }
 
     /// Returns the IBAN and holder of the member's last declaratie that still has them.

@@ -20,7 +20,9 @@ export default function SignIn({ base, enabled }: { base: string; enabled: boole
           ? a.signInRefused
           : outcome === 'unavailable'
             ? a.signInUnavailable
-            : null;
+            : outcome === 'groups'
+              ? a.signInGroups
+              : null;
 
     return (
         <AuthFrame title={a.signInTitle}>
