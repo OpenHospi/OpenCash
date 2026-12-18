@@ -140,10 +140,12 @@ async fn an_issuer_that_does_not_answer_ends_no_session(app: Application) -> lar
     ] {
         idp.answer_refresh(status, body);
         age(a, 241).await?;
+        let aged = grants(a).await?[0].checked_at;
         IssuerGrant::check_due().await?;
         let kept = grants(a).await?;
         assert_eq!(kept.len(), 1, "{status}");
-        assert!(laravel::now().timestamp().duration_since(kept[0].checked_at).as_secs() >= 240);
+        // The check leaves the time of the last answer as it was, however long the run took.
+        assert_eq!(kept[0].checked_at, aged, "{status}");
     }
     app.get("/home").with_cookies_from(&session).await.assert_ok();
     assert!(!audited(a).await?);
