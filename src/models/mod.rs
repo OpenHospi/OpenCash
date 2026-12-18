@@ -10,6 +10,7 @@ pub mod beginbalans;
 mod begroting;
 mod boekjaar;
 mod booking;
+mod btw_aangifte;
 mod concept;
 mod declaratie;
 mod document;
@@ -39,6 +40,7 @@ pub use boekjaar::{
     Length, ReopenedMail, ReopenedNotice, Reopening, ReopeningId, today,
 };
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
+pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,

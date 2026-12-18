@@ -1,0 +1,1 @@
+- The penningmeester marks a btw tijdvak as aangegeven under Instellingen, Btw en vpb, with the date of the aangifte, and can remove the mark. An aangegeven tijdvak takes no new entry with a btw-code and no btw status that starts inside it; entries without btw still go in.
