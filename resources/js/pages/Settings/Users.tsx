@@ -72,6 +72,8 @@ type Props = {
     can: { change: boolean; propose: boolean; book: boolean; configure: boolean };
     /** Every role needs a passkey that cannot be backed up. */
     hardwareKey: boolean;
+    /** Whether the penningmeester skipped an item of Aan de slag, which this page shows again. */
+    startSkipped: boolean;
     errors: Partial<Record<'role' | 'kind' | 'appointed_on', string>>;
 };
 
@@ -91,7 +93,7 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users({ people, invites, me, can, hardwareKey, errors }: Props) {
+export default function Users({ people, invites, me, can, hardwareKey, startSkipped, errors }: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
     const format = useFormat();
@@ -203,6 +205,18 @@ export default function Users({ people, invites, me, can, hardwareKey, errors }:
                     <TooltipContent>{t.leden.hardwareKeyWhy}</TooltipContent>
                 </Tooltip>
             </div>
+            {startSkipped && (
+                <div className="flex items-center gap-3">
+                    <h3 className="font-medium">{t.aanDeSlag.title}</h3>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => router.delete('/aan-de-slag/overgeslagen', options)}
+                    >
+                        {t.aanDeSlag.showAgain}
+                    </Button>
+                </div>
+            )}
             <div className="overflow-hidden rounded-lg border">
                 <Table>
                     <TableCaption className="sr-only">{t.leden.caption}</TableCaption>

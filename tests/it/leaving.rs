@@ -636,6 +636,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         .map(|route| route["uri"].as_str().unwrap_or_default().to_owned())
         .collect();
     let allowed: BTreeSet<String> = [
+        // The skipped items of "Aan de slag", which hold no bookkeeping.
+        "/aan-de-slag/overgeslagen",
         "/account/passkeys/{passkey}",
         "/admin/sign-in",
         "/admin/verenigingen/{admin_vereniging}/suspension",
