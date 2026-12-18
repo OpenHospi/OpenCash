@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, Document, Grant, JournalEntry, MAX_READ_TIME, NewEntry, NewLine, User,
-    VerenigingId,
+    Account, AuditAction, AuditRecord, Decoding, Document, Grant, JournalEntry, MAX_READ_TIME, MAX_SLOT_WAIT, NewEntry,
+    NewLine, User, VerenigingId,
 };
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use laravel::db;
@@ -676,6 +676,7 @@ async fn a_pdf_that_draws_too_slowly_is_stopped_at_the_limit(app: Application) -
     let disk = storage::fake("local")?;
     let (a, pen) = vereniging(&app, "A").await?;
 
+    // The test's application has decode slots of its own, so no other test delays this decode.
     let started = Instant::now();
     app.post("/documenten")
         .acting_as(&pen)
@@ -1200,6 +1201,69 @@ async fn a_slow_receipt_holds_no_lock_another_booking_waits_on(app: Application)
             Ok(())
         })
         .await
+    })
+    .await
+}
+
+// NOTE: OWASP ASVS 5.0 15.2.2: the wait for a decode slot is bounded on its own, and a form refused
+// for it keeps its input and says when to try again.
+#[laravel::test]
+async fn an_upload_that_finds_no_decode_slot_is_refused_as_busy(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (bank, food) = a
+        .scope(async || {
+            let id = async |number: &str| -> laravel::Result<String> {
+                Ok(Account::query()
+                    .filter(Account::number.eq(number))
+                    .first_or_fail()
+                    .await?
+                    .id
+                    .to_string())
+            };
+            Ok((id("1100").await?, id("4010").await?))
+        })
+        .await?;
+    let decoding = app.scope(async || laravel::resolve::<Decoding>().await).await?;
+    let taken = (decoding.slot().await?, decoding.slot().await?);
+    let book = || {
+        app.post("/boekingen")
+            .acting_as(&pen)
+            .with_session(session(a))
+            .from("/boekingen/nieuw")
+            .form([
+                ("kind", "uit"),
+                ("date", "2026-10-05"),
+                ("description", "Taart"),
+                ("from", bank.as_str()),
+                ("lines[0][account]", food.as_str()),
+                ("lines[0][cents]", "3495"),
+            ])
+            .attach("files", Attachment::from_data(pdf(), "bon.pdf"))
+    };
+
+    let started = Instant::now();
+    book()
+        .await
+        .assert_invalid_messages(&[("files", "documentBusy")])
+        .assert_session_has_input("description", "Taart")
+        .assert_header("retry-after", "10");
+    assert!(
+        started.elapsed() >= MAX_SLOT_WAIT,
+        "the form waited {:?}",
+        started.elapsed()
+    );
+    book()
+        .header("accept", "application/json")
+        .await
+        .assert_status(503)
+        .assert_header("retry-after", "10");
+    drop(taken);
+    assert!(stored(&disk).await?.is_empty());
+    a.scope(async || {
+        assert_eq!(JournalEntry::query().count().await?, 0);
+        assert_eq!(Document::query().count().await?, 0);
+        Ok(())
     })
     .await
 }

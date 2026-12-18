@@ -309,6 +309,7 @@ const en: Messages = {
         documentPixels: 'This photo is too large to read. Take a photo with fewer pixels.',
         documentLocked: 'This PDF has a password. Upload it without the password.',
         documentSlow: 'This PDF takes too long to show. Save it again as a PDF.',
+        documentBusy: 'Uploads are busy right now, try again in a moment.',
         documentLinked: 'This document is linked already.',
         counterpartyLength: 'Use at most 200 characters.',
         bankKind: 'Choose a camt.053 file (.xml) or a ZIP file of camt.053 files.',
