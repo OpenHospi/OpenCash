@@ -169,7 +169,14 @@ export default function Create(props: Props) {
                             <>
                                 <input type="hidden" name="kind" value={option} />
                                 {concept && <input type="hidden" name="concept" value={concept.id} />}
-                                {props.document && <input type="hidden" name="document" value={props.document.id} />}
+                                {props.document ? (
+                                    <>
+                                        <input type="hidden" name="document" value={props.document.id} />
+                                        <FieldError>{messageOf(t, errors.document)}</FieldError>
+                                    </>
+                                ) : (
+                                    <DocumentField error={messageOf(t, errors.files)} />
+                                )}
                                 {option === 'memoriaal' ? (
                                     <Memoriaal
                                         {...withNew}
@@ -387,7 +394,6 @@ const numberOf = (accounts: Account[], id: number | null) =>
 
 function Money({
     kind,
-    document,
     accounts,
     moneyAccounts,
     kostenplaatsen,
@@ -483,7 +489,6 @@ function Money({
 
     return (
         <FieldGroup>
-            {document ? <FieldError>{error('document')}</FieldError> : <DocumentField error={error('files')} />}
             <div className="grid gap-6 sm:grid-cols-2">
                 <DatePicker
                     name="date"
@@ -675,7 +680,6 @@ function Overboeking({ moneyAccounts, today, start, errors }: Props & { start: D
 
     return (
         <FieldGroup>
-            {!document && <DocumentField error={error('files')} />}
             <div className="grid gap-6 sm:grid-cols-2">
                 <SimpleSelect
                     id="from"
