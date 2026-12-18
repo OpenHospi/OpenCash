@@ -313,6 +313,7 @@ const nl = {
         documentPixels: 'Deze foto is te groot om te lezen. Maak een foto met minder pixels.',
         documentLocked: 'Deze PDF heeft een wachtwoord. Upload hem zonder wachtwoord.',
         documentSlow: 'Deze PDF kost te veel tijd om te tonen. Sla hem opnieuw op als PDF.',
+        documentBusy: 'Het is nu druk met uploaden, probeer het zo opnieuw.',
         documentLinked: 'Dit document is al gekoppeld.',
         counterpartyLength: 'Gebruik hoogstens 200 tekens.',
         bankKind: 'Kies een camt.053-bestand (.xml) of een ZIP-bestand met camt.053-bestanden.',
@@ -354,6 +355,7 @@ const nl = {
         xafAccountKind: (account: string) =>
             `Rekening ${account} is in het ene bestand een balansrekening en in het andere niet.`,
         xafProjectKostenplaats: 'Een regel heeft een andere kostenplaats dan die van zijn project.',
+        xafFiledFuture: 'Deze datum ligt in de toekomst.',
         btwCode: 'Kies een btw-rubriek.',
         subkostenplaatsUnknown: 'Deze subkostenplaats hoort niet bij de vereniging.',
         bankEntryUnreadable: (name: string) =>
@@ -419,6 +421,9 @@ const nl = {
         boardRole: 'Kies je rol in het bestuur.',
         kindChoice: 'Kies de soort vereniging.',
         btwChoice: 'Kies of de vereniging btw-plichtig is.',
+        art9Choice: 'Kies of lidmaatschap een geloof, politieke voorkeur of vakbondslidmaatschap verraadt.',
+        art9GroundChoice: 'Kies de grondslag.',
+        art9Ground: 'Leg eerst de grondslag van AVG artikel 9 vast.',
         yearStart: 'Kies de eerste dag van het boekjaar.',
         signupCode: 'Vul de code van 6 cijfers in.',
         signupCodeWrong: (left: string) => `Deze code klopt niet. Nog ${left} ${left === '1' ? 'poging' : 'pogingen'}.`,
@@ -605,6 +610,9 @@ const nl = {
             codes: 'Codes in het bestand',
             kinds: { cost: 'Kostenplaats', project: 'Project', vat: 'Btw-code' },
             targets: { cost: 'Kostenplaats', project: 'Subkostenplaats', vat: 'Btw-rubriek' },
+            mapFor: (code: string) => `Koppeling voor ${code}`,
+            filed: 'Btw-aangiften in het vorige pakket',
+            filedOn: (tijdvak: string) => `Ingediend op (${tijdvak})`,
             noVatCodes:
                 'De vereniging is btw-plichtig, maar het bestand heeft geen btw-codes. De historie telt dan in geen btw-aangifte mee.',
             account: 'OpenCash-rekening',
@@ -936,6 +944,8 @@ const nl = {
         },
         btw: 'Btw-plichtig',
         btwHint: 'Doet jullie vereniging aangifte omzetbelasting? Kijk het na bij de Belastingdienst.',
+        art9: 'Werkt jullie vereniging op politiek, levensbeschouwelijk, godsdienstig of vakbondsgebied, of verraadt lidmaatschap anders een geloof, politieke voorkeur of vakbondslidmaatschap?',
+        art9Hint: 'Dan legt het bestuur de grondslag van AVG artikel 9 vast voordat jullie iemand uitnodigen.',
         yes: 'Ja',
         no: 'Nee',
         addressHint: 'Dit adres van het bestuur krijgt de meldingen over bewaren en verwijderen.',
@@ -1450,6 +1460,20 @@ const nl = {
         linkFixed: 'De inloglink staat vast en verandert niet.',
         notices: 'Adres voor meldingen',
     },
+    art9: {
+        title: 'Bijzondere persoonsgegevens',
+        question: 'Verraadt lidmaatschap een geloof, politieke voorkeur of vakbondslidmaatschap?',
+        hint: 'Dan verwerken jullie bijzondere persoonsgegevens, en legt een bestuurslid eerst de grondslag van AVG artikel 9 vast.',
+        ground: 'Grondslag',
+        grounds: {
+            vereniging:
+                'Vereniging op politiek, levensbeschouwelijk, godsdienstig of vakbondsgebied (AVG art. 9 lid 2 onder d)',
+            consent: 'Uitdrukkelijke toestemming van elk lid (AVG art. 9 lid 2 onder a)',
+        },
+        record: 'Vastleggen',
+        recorded: (ground: string, name: string, date: string) => `${ground}, vastgelegd door ${name} op ${date}.`,
+        wait: 'Uitnodigen kan zodra de grondslag is vastgelegd.',
+    },
     leden: {
         hardwareKey: 'Hardwaresleutel voor elke rol',
         hardwareKeyWhy:
@@ -1571,6 +1595,8 @@ const nl = {
         tijdvak: 'Tijdvak',
         aangegevenOn: 'Aangegeven op',
         notAangegeven: 'Niet aangegeven',
+        elsewhere: (on: string) => `Elders ingediend op ${on}`,
+        elsewhereUnknown: 'Elders ingediend, datum onbekend',
         mark: 'Aangegeven',
         markShort: 'Markeren',
         markFor: (tijdvak: string) => `${tijdvak} markeren als aangegeven`,
@@ -1593,6 +1619,9 @@ const nl = {
         kostenplaatsOf: (name: string) => `Kostenplaats van ${name}`,
     },
     inloggen: {
+        prefillIban: 'IBAN uit Congressus invullen',
+        prefillIbanHint:
+            'Vraagt Congressus bij het inloggen om de scope bank, zodat het IBAN van een lid in het declaratieformulier staat. Sta de scope bank eerst toe in je Congressus-app.',
         issuer: 'Congressus-issuer',
         domains: 'Domeinen',
         verified: 'Geverifieerd',

@@ -309,6 +309,7 @@ const en: Messages = {
         documentPixels: 'This photo is too large to read. Take a photo with fewer pixels.',
         documentLocked: 'This PDF has a password. Upload it without the password.',
         documentSlow: 'This PDF takes too long to show. Save it again as a PDF.',
+        documentBusy: 'Uploads are busy right now, try again in a moment.',
         documentLinked: 'This document is linked already.',
         counterpartyLength: 'Use at most 200 characters.',
         bankKind: 'Choose a camt.053 file (.xml) or a ZIP file of camt.053 files.',
@@ -350,6 +351,7 @@ const en: Messages = {
         xafAccountKind: (account: string) =>
             `Account ${account} is a balance account in one file and not in the other.`,
         xafProjectKostenplaats: 'A line has a cost centre that differs from the cost centre of its project.',
+        xafFiledFuture: 'This date lies in the future.',
         btwCode: 'Choose a btw box.',
         subkostenplaatsUnknown: 'This sub cost centre does not belong to the association.',
         bankEntryUnreadable: (name: string) => `${name} in the ZIP file is no camt.053 statement OpenCash can read.`,
@@ -414,6 +416,9 @@ const en: Messages = {
         boardRole: 'Choose your role on the board.',
         kindChoice: 'Choose the kind of association.',
         btwChoice: 'Choose whether the association is liable for VAT.',
+        art9Choice: 'Choose whether membership reveals a faith, political opinion or trade-union membership.',
+        art9GroundChoice: 'Choose the ground.',
+        art9Ground: 'Record the ground of GDPR article 9 first.',
         yearStart: 'Choose the first day of the financial year.',
         signupCode: 'Enter the 6-digit code.',
         signupCodeWrong: (left: string) =>
@@ -600,6 +605,9 @@ const en: Messages = {
             codes: 'Codes in the file',
             kinds: { cost: 'Cost centre', project: 'Project', vat: 'Btw code' },
             targets: { cost: 'Cost centre', project: 'Sub cost centre', vat: 'Btw box' },
+            mapFor: (code: string) => `Mapping for ${code}`,
+            filed: 'Btw returns in the previous package',
+            filedOn: (tijdvak: string) => `Filed on (${tijdvak})`,
             noVatCodes:
                 'The association files btw, but the file has no btw codes. The history then counts in no btw return.',
             account: 'OpenCash account',
@@ -932,6 +940,8 @@ const en: Messages = {
         },
         btw: 'Liable for VAT (btw)',
         btwHint: 'Does your association file btw returns? Check with the Belastingdienst.',
+        art9: 'Does your association work in a political, philosophical, religious or trade-union field, or does membership otherwise reveal a faith, political opinion or trade-union membership?',
+        art9Hint: 'Then the board records the ground of GDPR article 9 before you invite anyone.',
         yes: 'Yes',
         no: 'No',
         addressHint: 'This board address gets the notices about retention and deletion.',
@@ -1466,6 +1476,19 @@ const en: Messages = {
         linkFixed: 'The sign-in link is fixed and does not change.',
         notices: 'Address for notices',
     },
+    art9: {
+        title: 'Special categories of personal data',
+        question: 'Does membership reveal a faith, political opinion or trade-union membership?',
+        hint: 'Then you process special categories of personal data, and a board member first records the ground of GDPR article 9.',
+        ground: 'Ground',
+        grounds: {
+            vereniging: 'Association in a political, philosophical, religious or trade-union field (GDPR art. 9(2)(d))',
+            consent: "Each member's explicit consent (GDPR art. 9(2)(a))",
+        },
+        record: 'Record',
+        recorded: (ground: string, name: string, date: string) => `${ground}, recorded by ${name} on ${date}.`,
+        wait: 'You can invite once the ground is recorded.',
+    },
     leden: {
         hardwareKey: 'Hardware security key for every role',
         hardwareKeyWhy:
@@ -1587,6 +1610,8 @@ const en: Messages = {
         tijdvak: 'Return period',
         aangegevenOn: 'Filed on',
         notAangegeven: 'Not filed',
+        elsewhere: (on: string) => `Filed elsewhere on ${on}`,
+        elsewhereUnknown: 'Filed elsewhere, date unknown',
         mark: 'Filed',
         markShort: 'Mark',
         markFor: (tijdvak: string) => `Mark ${tijdvak} as filed`,
@@ -1609,6 +1634,9 @@ const en: Messages = {
         kostenplaatsOf: (name: string) => `Cost centre of ${name}`,
     },
     inloggen: {
+        prefillIban: 'Prefill the IBAN from Congressus',
+        prefillIbanHint:
+            "Asks Congressus for the bank scope at sign-in, so a member's IBAN fills the declaratie form. Allow the bank scope in your Congressus app first.",
         issuer: 'Congressus issuer',
         domains: 'Domains',
         verified: 'Verified',

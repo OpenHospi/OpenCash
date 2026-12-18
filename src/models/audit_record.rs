@@ -188,6 +188,11 @@ pub enum AuditAction {
     IssuerConnected,
     /// The penningmeester removed the vereniging's issuer; the subject is the issuer.
     IssuerDisconnected,
+    /// The penningmeester switched on the IBAN prefill from the issuer; the subject is the issuer.
+    IbanPrefillOn,
+    /// The penningmeester switched off the IBAN prefill, which removed the kept IBANs; the subject is
+    /// the issuer.
+    IbanPrefillOff,
     /// The vereniging's issuer refused a signed-in user's grant, which ended every session of the
     /// user; the subject is the user.
     IssuerRevoked,
@@ -227,6 +232,12 @@ pub enum AuditAction {
     /// The penningmeester switched the requirement of a passkey that cannot be backed up on or off;
     /// the subject is the vereniging.
     HardwareKeyRequirementSwitched,
+    /// A bestuurslid answered whether membership reveals a special category of personal data; the
+    /// subject is the vereniging.
+    SpecialCategoriesAnswered,
+    /// A bestuurslid recorded the vereniging's ground of AVG art. 9 lid 2; the subject is the
+    /// vereniging.
+    Art9GroundRecorded,
     /// A passkey that can be backed up was refused, or did not count, for a role that needs one that
     /// cannot; the subject is the user.
     SyncedPasskeyRefused,

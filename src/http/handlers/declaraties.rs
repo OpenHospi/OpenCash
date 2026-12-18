@@ -34,6 +34,8 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             "reason": declaratie.decrypt_reason().await?,
         }));
     }
+    // NOTE: ARCHITECTURE 4.5: the IBAN from Congressus fills the field, and the member confirms it.
+    let prefill = user.decrypt_issuer_iban().await?;
     // The member reuses the last IBAN only by choosing to; the page shows its last digits.
     let previous = Declaratie::last_payee(&user)
         .await?
@@ -45,6 +47,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             shell => home::shell(&user).await?,
             declaraties => rows,
             previous,
+            prefill,
         },
     ))
 }
