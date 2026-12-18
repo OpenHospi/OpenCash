@@ -74,5 +74,12 @@
         "body": "Op :time (Nederlandse tijd) is op je account bij :vereniging aangemeld vanaf een apparaat of browser waarmee je de afgelopen 90 dagen niet aanmeldde.",
         "unexpected": "Was jij dit niet? Verwijder dan meteen de passkeys die je niet kent onder Mijn account, en neem contact op met het bestuur.",
         "why": "Je krijgt deze e-mail omdat iemand op jouw account bij :vereniging aanmeldde."
+    },
+    "deletion_confirmed": {
+        "subject": "De administratie van :vereniging is verwijderd",
+        "title": "Verwijderd uit OpenCash",
+        "body": "OpenCash heeft de administratie van :vereniging verwijderd, ook uit de back-ups. De sleutel ging eerst, dus niets ervan is nog te lezen.",
+        "bewaarplicht": "De vereniging bewaart haar administratie zelf, met de export die het bestuur downloadde.",
+        "why": "Je krijgt deze e-mail omdat je bestuurslid was van :vereniging toen de einddatum werd vastgelegd, of omdat de vereniging zich met dit adres aanmeldde."
     }
 }

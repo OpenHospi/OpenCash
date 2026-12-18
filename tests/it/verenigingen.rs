@@ -566,7 +566,9 @@ pub(crate) async fn two_verenigingen() -> laravel::Result<()> {
             db::query!("INSERT INTO verenigingen (id, name, slug) VALUES (current_vereniging(), 'V', 'v-' || current_vereniging())")
                 .insert()
                 .await?;
-            encryption::create_data_key(serde_json::from_str(&id).expect("an id")).await?;
+            let vereniging = serde_json::from_str(&id).expect("an id");
+            encryption::create_key(vereniging).await?;
+            encryption::store_data_key(vereniging).await?;
             let pen = member("pen").await?;
             create!(Role {
                 user_id: pen.id,

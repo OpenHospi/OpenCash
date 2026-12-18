@@ -16,7 +16,8 @@ use tokio::sync::oneshot;
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    AuditAction, AuditRecord, BoekjaarId, Boekjaren, LeavePolicy, LedgerPolicy, RolePolicy, User, Vereniging, today,
+    AuditAction, AuditRecord, BoekjaarId, Boekjaren, LeavePolicy, LeaveProposal, LedgerPolicy, RolePolicy, User,
+    Vereniging, today,
 };
 
 /// Picks the boekjaar to export.
@@ -26,7 +27,7 @@ pub struct ExportQuery {
 }
 
 /// Shows the boekjaren to export, without one asked the one that holds today, and the end date of a
-/// vereniging that leaves.
+/// vereniging that leaves with the proposal that waits for a second bestuurslid.
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<ExportQuery>,
@@ -42,13 +43,25 @@ pub async fn index(
         .map(|from| from.yesterday())
         .transpose()?;
 
+    let proposal = match LeaveProposal::open(user.vereniging_id).await? {
+        Some(open) => {
+            let by = User::find_or_fail(open.proposed_by).await?.person().await?.name;
+            Some(serde_json::json!({ "leavesOn": open.leaves_on, "by": by, "byMe": open.proposed_by == user.id }))
+        }
+        None => None,
+    };
+
     Ok(inertia::render(
         "Settings/Export",
         props! {
             shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
             canExport => user.can(LedgerPolicy::export, ()).await?,
-            leaving => serde_json::json!({ "leavesOn": vereniging.leaves_on, "readOnlyUntil": read_only_until }),
+            leaving => serde_json::json!({
+                "leavesOn": vereniging.leaves_on,
+                "readOnlyUntil": read_only_until,
+                "proposal": proposal,
+            }),
             canLeave => user.can(LeavePolicy::leave, ()).await?,
         },
     ))

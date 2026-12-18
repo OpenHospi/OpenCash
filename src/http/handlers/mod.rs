@@ -34,6 +34,7 @@ pub mod journal_entries;
 pub mod kostenplaatsen;
 pub mod kostenplaatsgroepen;
 pub mod language;
+pub mod leave_confirmations;
 pub mod leaving;
 pub mod other_sessions;
 pub mod passkey_resets;

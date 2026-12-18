@@ -5,6 +5,7 @@ use laravel::console::{Console, command};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
+use crate::encryption;
 use crate::models::{Length, Person, Vereniging};
 
 /// Create a vereniging with the account of its first penningmeester, its first boekjaar and its
@@ -37,24 +38,39 @@ async fn create_vereniging(
         statuten_on: boekjaar_start,
     });
 
-    id.scope(async || {
-        let penningmeester = Person {
-            name: penningmeester,
-            email,
-        };
-        Vereniging::found(
-            id,
-            name,
-            slug,
-            &penningmeester,
-            boekjaar_start,
-            length,
-            "vereniging:create",
-        )
-        .await
-        .map(drop)
-    })
-    .await?;
+    encryption::create_key(id).await?;
+    let founded = id
+        .scope(async || {
+            let penningmeester = Person {
+                name: penningmeester,
+                email,
+            };
+            Vereniging::found(
+                id,
+                name,
+                slug,
+                &penningmeester,
+                boekjaar_start,
+                length,
+                "vereniging:create",
+            )
+            .await
+            .map(drop)
+        })
+        .await;
+    if let Err(error) = founded {
+        // NOTE: deploy/hetzner/opencash-key-delete.hcl: the app's token never deletes a key, so the
+        // person who ran this gives the one-off token that deletes the key of the id that failed.
+        console.error(format!(
+            "Vereniging `{id}` was not created; its key `vereniging-{id}` goes too."
+        ));
+        let token = console
+            .password("The one-off OpenBao token that may delete this vereniging's key")
+            .required(true)
+            .await?;
+        encryption::delete_key(id, &token).await?;
+        return Err(error);
+    }
     console.success(format!("Vereniging `{id}` created."));
 
     Ok(())

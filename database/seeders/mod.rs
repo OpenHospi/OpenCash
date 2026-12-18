@@ -4,6 +4,7 @@
 use laravel::db::seeder;
 use laravel::time::civil::date;
 
+use crate::encryption;
 use crate::models::{Grant, Invitation, Length, Offer, Person, User, Vereniging};
 
 /// Seeds a new vereniging with an invitation into every role and one without, each by e-mail at
@@ -12,6 +13,7 @@ use crate::models::{Grant, Invitation, Length, Offer, Person, User, Vereniging};
 #[seeder(default)]
 pub async fn database() -> laravel::Result<()> {
     let id = Vereniging::next_id().await?;
+    encryption::create_key(id).await?;
     id.scope(async || {
         let person = |name: &str, role: &str| Person {
             name: name.to_owned(),

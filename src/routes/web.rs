@@ -12,9 +12,9 @@ use crate::http::handlers::{
     bank_line_bookings, bank_statements, beginbalans, begrotingen, booking_rights, btw_statuses, budget_warning,
     buffer_floor, concepts, corrections, current_session, document_details, document_files, document_pages, documents,
     entry_documents, exports, fiscal_status, home, invitations, journal_entries, kostenplaatsen, kostenplaatsgroepen,
-    language, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals,
-    penningmeesters, recovery_codes, reports, roles, sessions, sign_in, site, subkostenplaatsen,
-    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    language, leave_confirmations, leaving, other_sessions, passkey_resets, passkey_sign_in, passkeys,
+    penningmeester_proposals, penningmeesters, recovery_codes, reports, roles, sessions, sign_in, site,
+    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -161,6 +161,8 @@ pub fn routes(route: &mut Router) {
         route.get("/settings/export", exports::index);
         route.get("/exports/{boekjaar}", exports::show);
         route.put("/settings/vertrek", leaving::update);
+        route.delete("/settings/vertrek", leaving::destroy);
+        route.post("/settings/vertrek/bevestiging", leave_confirmations::store);
     });
 
     route.fallback(async || laravel::abort(404));
