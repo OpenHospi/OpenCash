@@ -293,7 +293,10 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });
     if user.can(DeclaratiePolicy::view_any, ()).await? {
         let count = Declaratie::count_waiting(user.vereniging_id).await?;
-        declaraties["children"] = json!([{ "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count }]);
+        declaraties["children"] = json!([
+            { "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count },
+            { "href": "/declaraties/alle", "page": "alleDeclaraties" },
+        ]);
     }
     items.push(declaraties);
     if user.can(LedgerPolicy::view, ()).await? {

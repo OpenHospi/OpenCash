@@ -1,0 +1,1 @@
+- The penningmeester, the aspirant-penningmeester and the kascommissie get Alle declaraties: every declaratie of a boekjaar with its submitter, amount, IBAN and status, filterable by status.
