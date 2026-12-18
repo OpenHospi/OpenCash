@@ -74,3 +74,5 @@ pub mod te_verwerken;
 pub mod user_invitations;
 pub mod users;
 pub mod vereniging_sign_in;
+pub mod xaf_import_confirmations;
+pub mod xaf_imports;

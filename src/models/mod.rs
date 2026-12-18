@@ -29,6 +29,7 @@ mod sign_in_domain;
 mod subkostenplaats;
 mod user;
 mod vereniging;
+pub mod xaf_import;
 
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
@@ -72,6 +73,7 @@ pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
 pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
+pub use xaf_import::{XafImport, XafImportAccount, XafImportAccountId, XafImportId};
 
 /// Defines the id of a model, so one id never passes for another.
 macro_rules! id {
