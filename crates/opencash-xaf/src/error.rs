@@ -99,9 +99,12 @@ pub enum ErrorKind {
     /// A count or total that does not match its lines.
     #[error("a count or total that does not match the lines")]
     TotalMismatch,
-    /// The opening balance has more debit than credit or the other way round.
-    #[error("the opening balance does not balance")]
+    /// The opening balance or the transactions have more debit than credit or the other way round.
+    #[error("the debit and credit totals differ")]
     Unbalanced,
+    /// A transaction has more debit than credit or the other way round.
+    #[error("the transaction does not balance")]
+    TransactionUnbalanced,
     /// The administration is kept in another currency than the euro.
     #[error("an administration in another currency than EUR")]
     Currency,

@@ -106,6 +106,7 @@ fn counts_the_length_of_a_string_in_characters() {
     let long = "é".repeat(35);
     let xml = edit(ODB_TEST, "<accID>1000</accID>", &format!("<accID>{long}</accID>"));
     let xml = edit(&xml, "<accID>1000</accID>", &format!("<accID>{long}</accID>"));
+    let xml = edit(&xml, "<accID>1000</accID>", &format!("<accID>{long}</accID>"));
 
     assert!(read(xml.as_bytes()).is_ok());
 }
