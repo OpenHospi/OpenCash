@@ -1,0 +1,1 @@
+- The penningmeester can require a hardware security key, or another passkey without a backup, for every role; the passkeys page shows whether each passkey can be backed up as well as whether it is.

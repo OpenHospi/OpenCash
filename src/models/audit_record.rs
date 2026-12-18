@@ -150,6 +150,12 @@ pub enum AuditAction {
     /// Every field was under the new data key and the old one was dropped; the subject is the
     /// vereniging.
     DataKeyReplaced,
+    /// The penningmeester switched the requirement of a passkey that cannot be backed up on or off;
+    /// the subject is the vereniging.
+    HardwareKeyRequirementSwitched,
+    /// A passkey that can be backed up was refused, or did not count, for a role that needs one that
+    /// cannot; the subject is the user.
+    SyncedPasskeyRefused,
 }
 
 /// One link in a vereniging's audit chain. The database numbers and hashes it on insert and

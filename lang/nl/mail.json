@@ -61,6 +61,18 @@
         "unexpected": "Niet door jou ingediend? Neem dan meteen contact op met de penningmeester.",
         "why": "Je krijgt deze e-mail omdat er een declaratie op jouw naam is ingediend bij :vereniging."
     },
+    "hardware_key_on": {
+        "subject": "Een hardwaresleutel is nu verplicht bij :vereniging",
+        "title": "Hardwaresleutel verplicht",
+        "body": "De penningmeester van :vereniging maakt een hardwaresleutel, of een andere passkey zonder back-up, verplicht voor elke rol. Wie een rol heeft, voegt er een toe bij de volgende keer inloggen. Daarna telt een passkey met back-up niet meer.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+    },
+    "hardware_key_off": {
+        "subject": "Een hardwaresleutel is niet meer verplicht bij :vereniging",
+        "title": "Hardwaresleutel niet meer verplicht",
+        "body": "De penningmeester van :vereniging maakt een hardwaresleutel niet meer verplicht. Elke passkey telt weer.",
+        "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit."
+    },
     "passkey_reset_proposed": {
         "subject": "Voorstel om de passkeys van :name te resetten",
         "title": "Reset voorgesteld",

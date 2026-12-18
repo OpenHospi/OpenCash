@@ -34,6 +34,8 @@ interface Passkey {
     created: string;
     used: string | null;
     backedUp: boolean;
+    /** The authenticator can never back it up (WebAuthn Level 3, 6.1, BE = 0). */
+    deviceBound: boolean;
 }
 
 interface Props {
@@ -42,13 +44,15 @@ interface Props {
     add: CreationOptions;
     /** The name proposed from the platform the browser reports. */
     proposedName: string;
+    /** The vereniging requires a passkey that cannot be backed up, and the user has none yet. */
+    hardwareKeyDue: boolean;
 }
 
 /**
  * The user's own passkeys. Adding or removing one asks for a fresh sign-in with a passkey the user
  * holds first (ASVS 5.0 7.5.1); the server checks both answers in one request.
  */
-export default function Passkeys({ passkeys, confirm, add, proposedName }: Props) {
+export default function Passkeys({ passkeys, confirm, add, proposedName, hardwareKeyDue }: Props) {
     const t = useMessages();
     const m = t.myAccount;
     const { date } = useFormat();
@@ -63,9 +67,11 @@ export default function Passkeys({ passkeys, confirm, add, proposedName }: Props
         ? t.passkey.unsupported
         : cancelled
           ? m.cancelled
-          : errors.credential || errors.name
-            ? validationMessage(t, errors.credential ?? errors.name)
-            : null;
+          : page.flash.hardwareKey === true
+            ? validationMessage(t, 'hardwareKey')
+            : errors.credential || errors.name
+              ? validationMessage(t, errors.credential ?? errors.name)
+              : null;
 
     /** Runs the ceremonies, then sends their answers; a cancelled prompt changes nothing. */
     async function change(ceremonies: () => Promise<PasskeyAnswer>, send: (payload: PasskeyAnswer) => void) {
@@ -108,6 +114,12 @@ export default function Passkeys({ passkeys, confirm, add, proposedName }: Props
             action={<AddDialog proposedName={proposedName} disabled={busy || !supported} onAdd={addPasskey} />}
         >
             <div aria-live="polite">
+                {hardwareKeyDue && (
+                    <Alert>
+                        <KeyRoundIcon />
+                        <AlertDescription>{m.hardwareKeyDue}</AlertDescription>
+                    </Alert>
+                )}
                 {message && (
                     <Alert variant="destructive">
                         <AlertDescription>{message}</AlertDescription>
@@ -131,7 +143,7 @@ export default function Passkeys({ passkeys, confirm, add, proposedName }: Props
             <ItemGroup className="gap-2" aria-label={m.passkeysCaption}>
                 {passkeys.map((passkey) => (
                     <Item key={passkey.id} variant="outline">
-                        <ItemMedia variant="icon">{passkey.backedUp ? <CloudIcon /> : <KeyRoundIcon />}</ItemMedia>
+                        <ItemMedia variant="icon">{passkey.deviceBound ? <KeyRoundIcon /> : <CloudIcon />}</ItemMedia>
                         <ItemContent>
                             <ItemTitle>
                                 {passkey.name}
@@ -140,7 +152,11 @@ export default function Passkeys({ passkeys, confirm, add, proposedName }: Props
                                         render={<Badge variant="outline" className="font-normal" tabIndex={0} />}
                                     >
                                         <InfoIcon />
-                                        {passkey.backedUp ? m.backedUp : m.notBackedUp}
+                                        {passkey.deviceBound
+                                            ? m.notBackedUp
+                                            : passkey.backedUp
+                                              ? m.backedUp
+                                              : m.canBackUp}
                                     </TooltipTrigger>
                                     <TooltipContent>{m.backupWhy}</TooltipContent>
                                 </Tooltip>

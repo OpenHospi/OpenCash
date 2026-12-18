@@ -11,7 +11,7 @@ use webauthn_rs::prelude::{
     PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential, RequestChallengeResponse, Webauthn,
 };
 
-use super::{Passkey, PasskeyError, credential_hash, lock, owner, record, registration};
+use super::{Passkey, PasskeyError, credential_hash, device_bound, lock, owner, record, registration};
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, User, VerenigingId};
 
@@ -134,18 +134,21 @@ impl Passkey {
     /// Signs a user in with a passkey, in the vereniging the passkey names.
     ///
     /// `link` is the vereniging of the sign-in link the user came through, if any; a passkey of
-    /// another vereniging is refused there.
+    /// another vereniging is refused there. Returns the user, and whether the user must add a
+    /// passkey that cannot be backed up before anything else.
     ///
     /// # Errors
     ///
     /// Returns [`PasskeyError::Refused`] when the answer does not verify (origin, challenge, user
-    /// verification, signature, signature counter) or names no passkey of the vereniging.
+    /// verification, signature, signature counter) or names no passkey of the vereniging, and
+    /// [`PasskeyError::NotDeviceBound`] for a passkey that can be backed up of a user who needs and
+    /// holds one that cannot.
     pub async fn sign_in(
         webauthn: &Webauthn,
         answer: &PublicKeyCredential,
         state: DiscoverableAuthentication,
         link: Option<VerenigingId>,
-    ) -> laravel::Result<User> {
+    ) -> laravel::Result<(User, bool)> {
         let (handle, credential_id) = webauthn
             .identify_discoverable_authentication(answer)
             .map_err(|_| PasskeyError::Refused)?;
@@ -169,10 +172,18 @@ impl Passkey {
                     .map_err(|_| PasskeyError::Refused)?;
                 Self::used(vereniging, user, &result).await?;
                 let user = User::find(user).await?.ok_or(PasskeyError::Refused)?;
+                let due = !device_bound(&credential) && Self::needs_hardware_key(&user).await?;
+                // NOTE: decision on #444 (2026-12-17): once the user holds a passkey that cannot be
+                // backed up, one that can no longer counts; the refusal is recorded, so it commits.
+                if due && Self::holds_device_bound(&user).await? {
+                    AuditRecord::write(Some(user.id), AuditAction::SyncedPasskeyRefused, user.id.into(), None).await?;
+                    return Ok(None);
+                }
                 AuditRecord::write(Some(user.id), AuditAction::SignedIn, user.id.into(), None).await?;
 
-                Ok(user)
+                Ok(Some((user, due)))
             })
-            .await
+            .await?
+            .ok_or_else(|| PasskeyError::NotDeviceBound.into())
     }
 }

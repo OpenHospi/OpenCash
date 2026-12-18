@@ -14,7 +14,8 @@ use crate::http::handlers::home;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::middleware::SignedIn;
 use crate::models::{
-    DEVICE_COOKIE, Invitation, InvitationId, KnownDevice, Notice, Passkey, User, UserId, Vereniging, VerenigingId,
+    DEVICE_COOKIE, Invitation, InvitationId, KnownDevice, Notice, Passkey, PasskeyError, User, UserId, Vereniging,
+    VerenigingId,
 };
 
 pub(crate) const ENROLMENT: &str = "enrolment";
@@ -126,9 +127,12 @@ pub async fn update(
     };
     let vereniging = acceptance.vereniging;
     let signed_in = Passkey::sign_in(&webauthn, &answer, acceptance.state, Some(vereniging)).await;
-    let user = match signed_in {
-        Ok(user) if user.id == acceptance.user => user,
+    let (user, due) = match signed_in {
+        Ok((user, due)) if user.id == acceptance.user => (user, due),
         Ok(_) => return refused(request_id, vereniging),
+        Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
+            invalid!(credential => "hardwareKey")
+        }
         Err(error) if error.status() == 422 => return refused(request_id, vereniging),
         Err(error) => return Err(error),
     };
@@ -137,6 +141,7 @@ pub async fn update(
         .await?;
     auth.login(&user).await?;
     SignedIn::start(&session, user.vereniging_id);
+    SignedIn::hardware_key_due(&session, due);
     let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Send).await?;
 
     Ok(redirect!(home::show).with_cookie(device))

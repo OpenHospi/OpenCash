@@ -21,6 +21,18 @@ const ABSOLUTE: SignedDuration = SignedDuration::from_hours(8);
 
 const SIGNED_IN: &str = "signed_in";
 
+const HARDWARE_KEY_DUE: &str = "hardware_key_due";
+
+/// The pages a user who must add a passkey that cannot be backed up can still reach.
+const OPEN_WHILE_DUE: [&str; 6] = [
+    "account/passkeys",
+    "account/passkeys/*",
+    "recovery-codes",
+    "sessions",
+    "sessions/*",
+    "language",
+];
+
 /// What a user still changes in a vereniging that reads only: the own sessions and language.
 const STILL_WRITABLE: [&str; 4] = ["/sign-in", "/sessions", "/sessions/others", "/language"];
 
@@ -54,6 +66,18 @@ impl SignedIn {
                 seen: now,
             },
         );
+    }
+
+    /// Records whether the user must add a passkey that cannot be backed up before anything else.
+    // NOTE: decision on #444 (2026-12-17): a role holder who signs in with a passkey that can be
+    // backed up, while the vereniging requires one that cannot, adds one first.
+    pub fn hardware_key_due(session: &Session, due: bool) {
+        session.put(HARDWARE_KEY_DUE, due);
+    }
+
+    /// Tells whether the user must add a passkey that cannot be backed up before anything else.
+    pub fn is_hardware_key_due(session: &Session) -> bool {
+        session.get::<bool>(HARDWARE_KEY_DUE) == Some(true)
     }
 
     /// Returns how long until this sign-in ends if its session stays idle from `now`.
@@ -129,6 +153,9 @@ pub async fn scope_to_vereniging(
     let Some(signed_in) = session.get::<SignedIn>(SIGNED_IN) else {
         return Ok(next.run(request).await);
     };
+    if SignedIn::is_hardware_key_due(&session) && !OPEN_WHILE_DUE.iter().any(|path| request.resembles(path)) {
+        return Ok(Redirect::to("/account/passkeys").into_response());
+    }
     let now = laravel::now().timestamp();
     let mut failed = None;
 
