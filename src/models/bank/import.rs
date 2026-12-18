@@ -9,7 +9,8 @@ use laravel::task;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use opencash_bank::{
-    AccountNumber, BalanceKind, BankBalance, BankStatement as Statement, BankTransaction, read_camt053,
+    AccountNumber, BalanceKind, BankBalance, BankFile as ReadFile, BankStatement as Statement, BankTransaction,
+    read_camt053, unpack_zip,
 };
 
 use super::file::BankFile;
@@ -48,29 +49,33 @@ pub struct Imported {
 }
 
 impl BankStatement {
-    /// Reads a camt.053 file, keeps it as it came, and stores each new statement and each line not
-    /// stored before, which then waits in Te verwerken. Nothing is booked.
+    /// Reads a camt.053 file, or each camt.053 file of a ZIP file when `zip` is set, keeps the upload
+    /// as it came, and stores each new statement and each line not stored before, which then waits
+    /// in Te verwerken. Nothing is booked.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, [`BankError::Unreadable`] for a file
-    /// the reader refuses (a non-euro amount included), [`BankError::NoIban`] and
+    /// the reader refuses (a non-euro amount included), [`BankError::Archive`] for a ZIP file the
+    /// unpacker refuses, [`BankError::UnreadableEntry`] for an entry of it the reader refuses,
+    /// [`BankError::NoIban`] and
     /// [`BankError::UnknownAccount`] for a statement of an account the vereniging did not
     /// register, in which case nothing of the file is stored or kept, a
     /// [`KeyError`](crate::encryption::KeyError) and the error of the file storage.
     // NOTE: docs/ARCHITECTURE.md 5 (#21): the account is checked per statement, and every line is
     // stored once per account under the blind index of its line key.
-    pub async fn import(actor: &User, bytes: Vec<u8>) -> laravel::Result<Imported> {
+    pub async fn import(actor: &User, bytes: Vec<u8>, zip: bool) -> laravel::Result<Imported> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
         let (bytes, read) = task::spawn_blocking(move || {
-            let read = read_camt053(&bytes);
+            let read = read_upload(&bytes, zip);
             (bytes, read)
         })
         .await?;
-        let file = read.map_err(BankError::from)?;
-        let mut accounts = Vec::with_capacity(file.statements.len());
-        for statement in &file.statements {
+        let files = read?;
+        let statements = files.iter().flat_map(|file| &file.statements).collect::<Vec<_>>();
+        let mut accounts = Vec::with_capacity(statements.len());
+        for statement in &statements {
             let AccountNumber::Iban(iban) = &statement.account.number else {
                 return Err(BankError::NoIban.into());
             };
@@ -80,7 +85,7 @@ impl BankStatement {
             accounts.push(account.id);
         }
         let mut period = None;
-        for statement in &file.statements {
+        for statement in &statements {
             let (opening, closing) = booked(statement)?;
             let (starts, ends) = (civil(opening.date)?, civil(closing.date)?);
             period = Some(match period {
@@ -88,11 +93,11 @@ impl BankStatement {
                 None => (starts, ends),
             });
         }
-        // The reader refuses a file without a statement.
+        // The reader refuses a file without a statement, the unpacker a ZIP file without a file.
         let (starts_on, ends_on) = period.or_abort(500)?;
         BankFile::keep(actor, starts_on, ends_on, &bytes).await?;
         let mut imported = Imported::default();
-        for (statement, account) in file.statements.iter().zip(accounts) {
+        for (statement, account) in statements.into_iter().zip(accounts) {
             let Some(stored) = Self::store(actor, account, statement).await? else {
                 continue;
             };
@@ -153,6 +158,17 @@ impl BankStatement {
 
         Ok(Some(stored))
     }
+}
+
+/// Reads the camt.053 file, or each camt.053 file of the ZIP file.
+fn read_upload(bytes: &[u8], zip: bool) -> Result<Vec<ReadFile>, BankError> {
+    if !zip {
+        return Ok(vec![read_camt053(bytes)?]);
+    }
+    unpack_zip(bytes)?
+        .into_iter()
+        .map(|entry| read_camt053(&entry.bytes).map_err(|error| BankError::UnreadableEntry(entry.name, error)))
+        .collect()
 }
 
 /// Stores a line of `statement` unless its account holds it already, and says whether it did.

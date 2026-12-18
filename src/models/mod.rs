@@ -37,7 +37,7 @@ pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRol
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
     BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Imported,
-    LineDetails, Processing, Proposal, Registration,
+    LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
 pub use betaling_aan_persoon::{
@@ -56,7 +56,7 @@ pub use declaratie::{
     DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,
     TE_BETALEN_DECLARATIES,
 };
-pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, Typed};
+pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, Typed};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,

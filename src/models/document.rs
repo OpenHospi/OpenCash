@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 use std::collections::HashSet;
+use std::time::{Duration, Instant};
 
 use laravel::auth::Authorizable;
 use laravel::db;
@@ -29,6 +30,12 @@ super::id! {
 /// The largest file a document may be, in kilobytes: a phone photo or an invoice fits well within.
 pub const MAX_KILOBYTES: u64 = 10 * 1024;
 
+/// The longest an upload may take to read and draw: an invoice or a scan of 20 pages takes a few
+/// seconds on the server, a PDF built to draw slowly is stopped.
+// NOTE: OWASP ASVS 5.0 15.2.2 and API Security Top 10 2023 API4 ("Execution timeouts"): reading
+// an upload is bounded in time as well as in size and pixels.
+pub const MAX_READ_TIME: Duration = Duration::from_secs(10);
+
 /// How many uploads decode at once, so a burst of photos cannot take every core or all the memory
 /// of the server: each decode holds at most [`preview`]'s limit in pixels.
 static DECODING: Semaphore = Semaphore::const_new(2);
@@ -45,6 +52,21 @@ pub enum DocumentError {
     #[error("the document is linked to an entry already")]
     #[status(422)]
     Linked,
+}
+
+impl DocumentError {
+    /// The key of the message a form shows for this refusal.
+    #[must_use]
+    pub const fn message(&self) -> &'static str {
+        match self {
+            Self::Kind => "documentKind",
+            Self::Unreadable(preview::Unreadable::TooLarge) => "documentPixels",
+            Self::Unreadable(preview::Unreadable::Locked) => "documentLocked",
+            Self::Unreadable(preview::Unreadable::Slow) => "documentSlow",
+            Self::Unreadable(_) => "documentUnreadable",
+            Self::Linked => "documentLinked",
+        }
+    }
 }
 
 /// A receipt, invoice or other source document of the vereniging (docs/ARCHITECTURE.md 4.10). Its
@@ -94,8 +116,9 @@ impl Document {
     ///
     /// Returns a `403` when `actor` may not book, or is not the penningmeester for the opening
     /// entry, a `404` for an entry of another vereniging,
-    /// [`DocumentError::Kind`] or [`DocumentError::Unreadable`] for a file OpenCash does not keep,
-    /// a [`KeyError`], and the error of the file storage.
+    /// [`DocumentError::Kind`] or [`DocumentError::Unreadable`] for a file OpenCash does not keep
+    /// or cannot read within [`MAX_READ_TIME`], a [`KeyError`], and the error of the file
+    /// storage.
     // NOTE: OWASP File Upload Cheat Sheet, "File Content Validation": the type comes from the
     // contents, and the kept file is written again by OpenCash, so nothing of the upload runs.
     pub async fn upload(actor: &User, file: &UploadedFile, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
@@ -120,18 +143,26 @@ impl Document {
         entry: Option<JournalEntryId>,
     ) -> laravel::Result<Self> {
         let vereniging = actor.vereniging_id;
-        let read: fn(Vec<u8>) -> Result<preview::Kept, preview::Unreadable> = match file.content_type() {
+        let read: fn(Vec<u8>, Instant) -> Result<preview::Kept, preview::Unreadable> = match file.content_type() {
             Some("application/pdf") => preview::pdf,
-            Some("image/jpeg" | "image/png" | "image/webp") => |bytes| preview::photo(&bytes),
-            Some("image/heif") => |bytes| preview::heic(&bytes),
+            Some("image/jpeg" | "image/png" | "image/webp") => |bytes, _| preview::photo(&bytes),
+            Some("image/heif") => |bytes, _| preview::heic(&bytes),
             _ => return Err(DocumentError::Kind.into()),
         };
         let bytes = file.bytes().await?.to_vec();
         let decoding = DECODING.acquire().await?;
-        let kept = task::spawn_blocking(move || read(bytes))
-            .await?
+        let deadline = Instant::now() + MAX_READ_TIME;
+        // The permit goes with the work, so a read that outlives the time limit still counts
+        // against the two at once until it ends.
+        let reading = task::spawn_blocking(move || {
+            let kept = read(bytes, deadline);
+            drop(decoding);
+            kept
+        });
+        let kept = task::timeout(MAX_READ_TIME, reading)
+            .await
+            .map_err(|_| DocumentError::from(preview::Unreadable::Slow))??
             .map_err(DocumentError::from)?;
-        drop(decoding);
         // The id comes first, because it is bound into every ciphertext.
         let id = db::query!("SELECT nextval('documents_id_seq')")
             .scalar::<DocumentId>()

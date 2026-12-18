@@ -115,6 +115,7 @@ fn expected() -> Expected<'static> {
         nonce: "n-0S6_WzA2Mj",
         algorithms: &[SigningAlg::RS256],
         now: NOW,
+        reauthenticated_after: None,
     }
 }
 
@@ -165,6 +166,27 @@ fn refuses_each_wrong_claim() {
         "nonce"
     );
     assert_eq!(refusal(|c| c["sub"] = json!("")), "sub");
+}
+
+// NOTE: OIDC Core 1.0 section 3.1.2.1: after `max_age=0` the token proves a sign-in since the request.
+#[test]
+fn a_reauthentication_needs_an_auth_time_since_the_request() {
+    let asked = Expected {
+        reauthenticated_after: Some(NOW - 30),
+        ..expected()
+    };
+    let with = |auth_time: Option<i64>| {
+        let mut claims = claims();
+        if let Some(auth_time) = auth_time {
+            claims["auth_time"] = json!(auth_time);
+        }
+        claims_of(&claims, &asked)
+    };
+    assert!(with(Some(NOW - 10)).is_ok());
+    assert!(matches!(with(None), Err(OidcError::Invalid("auth_time"))));
+    assert!(matches!(with(Some(NOW - 91)), Err(OidcError::Invalid("auth_time"))));
+    assert!(matches!(with(Some(NOW + 61)), Err(OidcError::Invalid("auth_time"))));
+    assert!(claims_of(&claims(), &expected()).is_ok());
 }
 
 #[test]

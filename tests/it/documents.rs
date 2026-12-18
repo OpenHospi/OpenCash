@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 use std::io::Cursor;
+use std::time::{Duration, Instant};
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, AuditAction, AuditRecord, Document, Grant, JournalEntry, NewEntry, NewLine, User, VerenigingId,
+    Account, AuditAction, AuditRecord, Document, Grant, JournalEntry, MAX_READ_TIME, NewEntry, NewLine, User,
+    VerenigingId,
 };
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use laravel::db;
@@ -43,28 +45,96 @@ pub(crate) fn photo() -> Vec<u8> {
 
 /// A synthetic one-page PDF with one line of text.
 pub(crate) fn pdf() -> Vec<u8> {
-    let stream = b"BT /F1 24 Tf 40 100 Td (Bon synthetisch 12,34) Tj ET";
-    let objects: [Vec<u8>; 5] = [
+    let objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_vec(),
-        [format!("<< /Length {} >>\nstream\n", stream.len()).as_bytes(), stream, b"\nendstream"].concat(),
+        stream("", b"BT /F1 24 Tf 40 100 Td (Bon synthetisch 12,34) Tj ET"),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
     ];
+    assemble(&objects, "")
+}
+
+/// A synthetic PDF whose one page is locked with a password, as the standard security handler of
+/// revision 2 does (ISO 32000-2, 7.6.4): the empty password does not open it.
+fn locked_pdf() -> Vec<u8> {
+    let objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>".to_vec(),
+    ];
+    let (owner, user, id) = ("11".repeat(32), "22".repeat(32), "33".repeat(16));
+    assemble(
+        &objects,
+        &format!("/Encrypt << /Filter /Standard /V 1 /R 2 /O <{owner}> /U <{user}> /P -4 >> /ID [<{id}> <{id}>]"),
+    )
+}
+
+/// A synthetic PDF of 20 pages built to draw slowly: each page draws a form that draws the next
+/// form twice, seven deep, so every page fills itself 128 times.
+fn slow_pdf() -> Vec<u8> {
+    const PAGES: usize = 20;
+    const DEPTH: usize = 7;
+    let content = 3 + PAGES;
+    let first = content + 1;
+    let kids: Vec<String> = (0..PAGES).map(|page| format!("{} 0 R", 3 + page)).collect();
+    let mut objects = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        format!("<< /Type /Pages /Kids [{}] /Count {PAGES} >>", kids.join(" ")).into_bytes(),
+    ];
+    for _ in 0..PAGES {
+        objects.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents {content} 0 R \
+                 /Resources << /XObject << /X {first} 0 R >> >> >>"
+            )
+            .into_bytes(),
+        );
+    }
+    objects.push(stream("", b"/X Do"));
+    for level in 1..=DEPTH {
+        let next = first + level;
+        objects.push(stream(
+            &format!("/Type /XObject /Subtype /Form /BBox [0 0 600 800] /Resources << /XObject << /X {next} 0 R >> >>"),
+            b"/X Do /X Do",
+        ));
+    }
+    objects.push(stream(
+        "/Type /XObject /Subtype /Form /BBox [0 0 600 800]",
+        b"0.5 g 0 0 600 800 re f",
+    ));
+    assemble(&objects, "")
+}
+
+/// A stream object with the entries `dict` besides its length.
+fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
+    [
+        format!("<< {dict} /Length {} >>\nstream\n", data.len()).as_bytes(),
+        data,
+        b"\nendstream",
+    ]
+    .concat()
+}
+
+/// Numbers `objects` from 1 and writes them as a PDF with a cross-reference table, with `trailer`
+/// added to the trailer dictionary.
+fn assemble(objects: &[Vec<u8>], trailer: &str) -> Vec<u8> {
     let mut out = b"%PDF-1.4\n".to_vec();
-    let mut offsets = Vec::new();
+    let mut offsets = Vec::with_capacity(objects.len());
     for (index, object) in objects.iter().enumerate() {
         offsets.push(out.len());
         out.extend_from_slice(format!("{} 0 obj\n", index + 1).as_bytes());
         out.extend_from_slice(object);
         out.extend_from_slice(b"\nendobj\n");
     }
-    let xref = out.len();
-    out.extend_from_slice(b"xref\n0 6\n0000000000 65535 f \n");
+    let (xref, size) = (out.len(), objects.len() + 1);
+    out.extend_from_slice(format!("xref\n0 {size}\n0000000000 65535 f \n").as_bytes());
     for offset in offsets {
         out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
     }
-    out.extend_from_slice(format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+    out.extend_from_slice(
+        format!("trailer\n<< /Size {size} /Root 1 0 R {trailer} >>\nstartxref\n{xref}\n%%EOF\n").as_bytes(),
+    );
     out
 }
 
@@ -248,19 +318,29 @@ async fn a_file_that_is_no_pdf_or_photo_is_refused_whatever_its_name(app: Applic
     let disk = storage::fake("local")?;
     let (a, pen) = vereniging(&app, "A").await?;
 
-    for (bytes, name) in [
-        (b"<html><script>alert(1)</script></html>".to_vec(), "bon.pdf"),
+    for (bytes, name, message) in [
+        (
+            b"<html><script>alert(1)</script></html>".to_vec(),
+            "bon.pdf",
+            "documentKind",
+        ),
         (
             b"<svg xmlns=\"http://www.w3.org/2000/svg\"><script/></svg>".to_vec(),
             "bon.png",
+            "documentKind",
         ),
-        (b"%PDF-1.4\nthis is no pdf at all".to_vec(), "kapot.pdf"),
-        (b"\x89PNG\r\n\x1a\nbroken".to_vec(), "kapot.png"),
+        (
+            b"%PDF-1.4\nthis is no pdf at all".to_vec(),
+            "kapot.pdf",
+            "documentUnreadable",
+        ),
+        (b"\x89PNG\r\n\x1a\nbroken".to_vec(), "kapot.png", "documentUnreadable"),
         // An e-invoice is never encoded again: it is refused until OpenCash reads one.
         (
             b"<?xml version=\"1.0\"?><Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"/>"
                 .to_vec(),
             "factuur.xml",
+            "documentKind",
         ),
     ] {
         app.post("/documenten")
@@ -268,7 +348,7 @@ async fn a_file_that_is_no_pdf_or_photo_is_refused_whatever_its_name(app: Applic
             .with_session(session(a))
             .attach("files[]", Attachment::from_data(bytes, name))
             .await
-            .assert_invalid(&["files"]);
+            .assert_invalid_messages(&[("files", message)]);
     }
     assert!(stored(&disk).await?.is_empty());
     a.scope(async || {
@@ -496,7 +576,7 @@ async fn a_heic_photo_is_encoded_again_as_a_jpeg(app: Application) -> laravel::R
 
 /// A PNG of `width` by `height` pixels whose header claims the canvas while its data is a few
 /// bytes, as a decompression bomb does.
-fn claimed_png(width: u32, height: u32) -> Vec<u8> {
+pub(crate) fn claimed_png(width: u32, height: u32) -> Vec<u8> {
     fn crc(bytes: &[u8]) -> u32 {
         !bytes.iter().fold(!0_u32, |crc, &byte| {
             (0..8).fold(crc ^ u32::from(byte), |crc, _| {
@@ -550,10 +630,13 @@ async fn a_photo_too_large_to_decode_is_refused(app: Application) -> laravel::Re
 
     let mut heic = include_bytes!("fixtures/receipt.heic").to_vec();
     claim_heic(&mut heic, 11_000, 11_000);
+    let mut wide_heic = include_bytes!("fixtures/receipt.heic").to_vec();
+    claim_heic(&mut wide_heic, 13_000, 100);
     for (bytes, name) in [
         (claimed_png(20_000, 100), "bon.png"),
         (claimed_png(11_000, 11_000), "bon.png"),
         (heic, "IMG_0002.HEIC"),
+        (wide_heic, "IMG_0003.HEIC"),
     ] {
         let response = app
             .post("/documenten")
@@ -561,8 +644,54 @@ async fn a_photo_too_large_to_decode_is_refused(app: Application) -> laravel::Re
             .with_session(session(a))
             .attach("files[]", Attachment::from_data(bytes, name))
             .await;
-        response.assert_invalid_messages(&[("files", "documentUnreadable")]);
+        response.assert_invalid_messages(&[("files", "documentPixels")]);
     }
+    assert!(stored(&disk).await?.is_empty());
+    a.scope(async || {
+        assert_eq!(Document::query().count().await?, 0);
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_pdf_locked_with_a_password_is_refused_as_locked(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(locked_pdf(), "factuur.pdf"))
+        .await
+        .assert_invalid_messages(&[("files", "documentLocked")]);
+    assert!(stored(&disk).await?.is_empty());
+    Ok(())
+}
+
+// NOTE: OWASP ASVS 5.0 15.2.2 and API Security Top 10 2023 API4 ("Execution timeouts"): drawing a
+// PDF is time-consuming, so a PDF built to draw slowly is stopped at the time limit and refused.
+#[laravel::test]
+async fn a_pdf_that_draws_too_slowly_is_stopped_at_the_limit(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    let started = Instant::now();
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .attach("files[]", Attachment::from_data(slow_pdf(), "zwaar.pdf"))
+        .await
+        .assert_invalid_messages(&[("files", "documentSlow")]);
+    let took = started.elapsed();
+    assert!(
+        took >= MAX_READ_TIME,
+        "the PDF took {took:?}, so it does not draw slowly enough to test the limit"
+    );
+    assert!(
+        took < MAX_READ_TIME + Duration::from_secs(3),
+        "the upload took {took:?}"
+    );
     assert!(stored(&disk).await?.is_empty());
     a.scope(async || {
         assert_eq!(Document::query().count().await?, 0);
