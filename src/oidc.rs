@@ -469,6 +469,8 @@ pub struct UserInfo {
     pub name: Option<String>,
     pub email: Option<String>,
     pub email_verified: bool,
+    /// Congressus's `IBAN` claim of the `bank` scope (kennisbank 2637210).
+    pub iban: Option<String>,
 }
 
 /// Reads the userinfo of the signed-in subject.
@@ -489,6 +491,7 @@ pub async fn userinfo(userinfo_endpoint: &str, access_token: &str, subject: &str
         name: claims["name"].as_str().map(str::to_owned),
         email: claims["email"].as_str().map(str::to_lowercase),
         email_verified: claims["email_verified"] == true,
+        iban: claims["IBAN"].as_str().map(str::to_owned),
     })
 }
 
