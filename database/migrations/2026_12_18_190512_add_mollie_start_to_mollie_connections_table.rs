@@ -28,7 +28,8 @@ ALTER TABLE mollie_connections ADD CONSTRAINT mollie_connections_opening_entry_f
 ";
 
 // The start the penningmeester chose (#705): the ledger account of the Mollie-saldo, why a start
-// after the proposed day was kept, and the entry that brought the account to Mollie's balance.
+// after the proposed day was kept, and the entry that brought the account to Mollie's balance, or
+// when that balance agreed with the books (#736).
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("mollie_connections", |table| {
@@ -36,13 +37,19 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // Encrypted as record `mollie_connections/<id>/start_reason`.
             table.binary("start_reason").nullable();
             table.foreign_id("opening_entry_id").nullable();
+            // When Mollie's balance at the start agreed with the books, so no opening entry is due.
+            table.timestamp_tz("opening_agreed_at").nullable();
+            table.check(
+                "mollie_connections_opening_check",
+                db::raw!("opening_entry_id IS NULL OR opening_agreed_at IS NULL"),
+            );
             table.check(
                 "mollie_connections_start_reason_check",
                 db::raw!("start_reason IS NULL OR (length(start_reason) > 29 AND get_byte(start_reason, 0) = 1)"),
             );
             table.check(
                 "mollie_connections_start_check",
-                db::raw!("pull_from IS NOT NULL OR (account_id IS NULL AND opening_entry_id IS NULL)"),
+                db::raw!("pull_from IS NOT NULL OR (account_id IS NULL AND opening_entry_id IS NULL AND opening_agreed_at IS NULL)"),
             );
             table
                 .foreign(["vereniging_id", "account_id"])
