@@ -100,7 +100,7 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
             filters={
                 sepa &&
                 banks.length > 0 && (
-                    <Field orientation="horizontal" className="w-auto">
+                    <Field orientation="horizontal" className="w-full min-w-0 sm:w-auto">
                         <FieldLabel htmlFor="bank" className="flex-none">
                             {d.payFrom}
                         </FieldLabel>
@@ -109,8 +109,8 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
                             value={bank}
                             onValueChange={(value: string | null) => value && setBank(value)}
                         >
-                            <SelectTrigger id="bank" className="w-auto max-w-full">
-                                <SelectValue />
+                            <SelectTrigger id="bank" className="min-w-0 flex-1 sm:flex-none">
+                                <SelectValue className="truncate" />
                             </SelectTrigger>
                             <SelectContent>
                                 {banks.map((item) => (
@@ -239,7 +239,7 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
                                     {sepa && (
                                         <TableCell>
                                             {declaratie.file && (
-                                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                                <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:justify-end sm:gap-2">
                                                     <Button
                                                         size="sm"
                                                         variant="outline"
@@ -247,7 +247,9 @@ export default function Uitbetalen({ payout, banks, declaraties }: Props) {
                                                         render={<a href={declaratie.file.href} />}
                                                     >
                                                         <DownloadIcon data-icon="inline-start" />
-                                                        {d.downloadAgain}
+                                                        <span className="sr-only sm:not-sr-only">
+                                                            {d.downloadAgain}
+                                                        </span>
                                                     </Button>
                                                     <Button
                                                         size="sm"

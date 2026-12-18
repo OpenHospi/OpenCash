@@ -68,7 +68,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("declaratie_id");
             table.foreign_id("released_by").nullable();
             table.timestamp_tz("released_at").nullable();
-            table.unique(["vereniging_id", "payment_file_id", "declaratie_id"]);
+            table
+                .unique(["vereniging_id", "payment_file_id", "declaratie_id"])
+                .name("payment_file_declaraties_line_unique");
             table.index(["vereniging_id", "declaratie_id"]);
             table
                 .foreign(["vereniging_id", "payment_file_id"])
