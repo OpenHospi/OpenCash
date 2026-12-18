@@ -1685,7 +1685,8 @@ const nl = {
     inloggen: {
         prefillIban: 'IBAN uit Congressus invullen',
         prefillIbanHint:
-            'Vraagt Congressus bij het inloggen om de scope bank, zodat het IBAN van een lid in het declaratieformulier staat. Sta de scope bank eerst toe in je Congressus-app.',
+            'Vraagt Congressus bij het inloggen om de scope bank, zodat IBAN en naam van een lid in het declaratieformulier staan.',
+        prefillIbanStep: 'Zet eerst in je Congressus-app de scope bank aan bij Maximum access scope.',
         issuer: 'Congressus-issuer',
         domains: 'Domeinen',
         verified: 'Geverifieerd',
