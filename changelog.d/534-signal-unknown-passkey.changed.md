@@ -1,1 +1,0 @@
-- A passkey OpenCash no longer knows, such as one removed or reset, is refused with its own message, and the browser is told to stop offering it where it supports the WebAuthn signal methods.

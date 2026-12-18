@@ -1,1 +1,0 @@
-- The Overboeking and Memoriaal tabs of Nieuwe boeking take a receipt, optional as on Geld uit and Geld in.
