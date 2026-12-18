@@ -6,6 +6,7 @@
 
 pub mod deletions;
 pub mod google;
+pub mod holds;
 pub mod sign_in;
 pub mod suspensions;
 pub mod verenigingen;

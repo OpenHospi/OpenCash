@@ -1,0 +1,46 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { expect, test } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+import { screenshot, signInAsPenningmeester } from './session';
+
+test('the penningmeester makes an asset of the beginbalans and sees its depreciation', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('button', { name: 'Beginbalans', exact: true }).click();
+    await page.getByRole('textbox', { name: /Beginsaldo 0100 / }).fill('1.500');
+    await page.getByRole('textbox', { name: /Beginsaldo 0500 / }).fill('1.500');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+    await expect(page.getByText('0 activa')).toBeVisible();
+
+    await page.getByRole('button', { name: /^Activum maken van / }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('textbox', { name: 'Naam' }).fill('Tapinstallatie');
+    // Taken into use two years before the beginbalans: back two years in the calendar.
+    await dialog.getByRole('button', { name: 'Aanschaf', exact: true }).click();
+    for (let month = 0; month < 24; month++) {
+        await page.locator('.rdp-button_previous').click();
+    }
+    await page.locator('[data-day$="-15"] button').click();
+    await dialog.getByRole('textbox', { name: 'Aanschafprijs' }).fill('1.500');
+    await dialog.getByRole('spinbutton', { name: 'Levensduur in jaren' }).fill('5');
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Activum maken' }).click();
+    await expect(page.getByText('1 activum')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Vaste activa' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Vaste activa' })).toBeVisible();
+    await expect(page.getByRole('rowheader', { name: 'Tapinstallatie Roerende zaak' })).toBeVisible();
+    await expect(page.getByText('Sluit aan op de balans')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Afschrijving boeken' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'vaste-activa');
+
+    await page.getByRole('button', { name: 'Afschrijving boeken' }).click();
+    await expect(page.getByText(/^Geboekt als \d{4}-0002\.$/)).toBeVisible();
+    await expectNoAxeViolations(page);
+});
