@@ -19,6 +19,7 @@ use crate::http::handlers::{
     passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
     rgs_moves, roles, sessions, sign_in, sign_in_domains, sign_in_settings, signup, site, subkostenplaatsen,
     subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren,
+    xaf_import_confirmations, xaf_imports,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -103,6 +104,13 @@ pub fn routes(route: &mut Router) {
         route.get("/home", home::show);
         route.get("/beginbalans", beginbalans::show);
         route.post("/beginbalans", beginbalans::store);
+        // One audit file of at most 32 MB, with room for the form around it.
+        route
+            .post("/beginbalans/xaf", xaf_imports::store)
+            .middleware(LimitUploads::megabytes(33));
+        route.get("/beginbalans/xaf", xaf_imports::show);
+        route.delete("/beginbalans/xaf", xaf_imports::destroy);
+        route.post("/beginbalans/xaf/bevestiging", xaf_import_confirmations::store);
         route.get("/boekingen", journal_entries::index);
         route.get("/boekingen/nieuw", journal_entries::create);
         route.post("/boekingen", journal_entries::store);
