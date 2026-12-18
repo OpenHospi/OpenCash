@@ -14,6 +14,7 @@ use app::models::{
     AuditAction, AuditRecord, Document, KvkExtract, Signup, TeamKvkExtractMail, Vereniging, VerenigingId,
     VerenigingStatus,
 };
+use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
 use laravel::db;
 use laravel::http::client::{self, Attachment, Request};
@@ -218,7 +219,7 @@ async fn every_refusal_keeps_the_application_pending_with_its_reason(app: Applic
         ),
         (
             Seal {
-                at: Timestamp::now() - SignedDuration::from_hours(24 * 91),
+                at: Timestamp::now() - SignedDuration::from_hours(24 * 100),
                 ..extract("90000016")
             },
             Outcome::TooOld,
@@ -554,6 +555,35 @@ async fn a_passed_extract_mails_the_team_its_metadata_only(app: Application) -> 
         ] {
             assert!(!part.contains(personal), "holds {personal}: {part}");
         }
+    }
+
+    Ok(())
+}
+
+// NOTE: #726 (owner, 2026-12-18): an extract is at most 90 days old, counted in Amsterdam calendar
+// days, so a seal of late on 19 September summer time is 90 days old on 18 December winter time.
+#[laravel::test(app = app_with_a_test_anchor)]
+async fn an_extract_of_90_days_passes_and_one_of_91_does_not(app: Application) -> laravel::Result<()> {
+    let _http = network();
+    let cast = Cast::new(&app, "A").await?;
+    pending(&cast, "90000027").await?;
+    app.travel_to(date(2026, 12, 18).at(23, 30, 0, 0).in_tz("Europe/Amsterdam")?);
+    let sealed_at = |day: i8, hour: i8, minute: i8| -> laravel::Result<Timestamp> {
+        Ok(date(2026, 9, day)
+            .at(hour, minute, 0, 0)
+            .in_tz("Europe/Amsterdam")?
+            .timestamp())
+    };
+
+    for (at, outcome) in [
+        (sealed_at(18, 23, 50)?, Outcome::TooOld),
+        (sealed_at(19, 0, 10)?, Outcome::Passed),
+    ] {
+        let seal = Seal {
+            at,
+            ..extract("90000027")
+        };
+        assert_eq!(outcome_of(&app, &cast, &seal).await?, outcome, "{at}");
     }
 
     Ok(())
