@@ -8,8 +8,8 @@
 
 use app::kvk::KvkCheck;
 use app::models::{
-    BoardRole, BtwStatus, Role, RoleKind, Signup, SignupCodeMail, SignupSignIn, User, Vereniging, VerenigingKind,
-    VerenigingStatus, fast_lane, names_another_legal_form,
+    BoardRole, BtwStatus, Role, RoleKind, Signup, SignupCodeMail, SignupSignIn, TeamSignupMail, User, Vereniging,
+    VerenigingKind, VerenigingStatus, fast_lane, names_another_legal_form,
 };
 use laravel::http::client;
 use laravel::mail;
@@ -766,6 +766,114 @@ async fn a_number_taken_during_the_signup_makes_nothing(app: Application) -> lar
     assert!(Vereniging::by_slug("synthetica-nieuw").await.is_err());
 
     Ok(())
+}
+
+/// The app with the team's address that hears of every signup.
+fn notifying() -> Application {
+    app::testing::configure()
+        .with_envs([("ADMIN_NOTIFY_ADDRESS", "team@example.test")])
+        .create()
+}
+
+// NOTE: #722 (owner, 2026-12-18): one mail per signup to the team's address with the metadata of
+// the admin dashboard only: no applicant, no address, no board role.
+#[laravel::test(app = notifying)]
+async fn a_signup_mails_the_team_its_metadata_only(app: Application) -> laravel::Result<()> {
+    let _kvk = kvk_answers(found());
+    let mut applicant = Applicant::new(&app);
+    applicant.look_up(KVK).await.assert_redirect_to("/aanmelden/vereniging");
+    applicant.describe(vereniging("Synthetica <b>", json!({}))).await;
+    let code = applicant.account("Pen@Example.test").await;
+    applicant.confirm(&code).await;
+    let mail = mail::fake();
+    applicant.enrol().await.assert_redirect_to("/recovery-codes");
+
+    let (vereniging, _) = founded("synthetica-b").await?;
+    mail.assert_sent_times::<TeamSignupMail>(1);
+    let sent = mail.sent::<TeamSignupMail>();
+    let email = &sent[0];
+    assert!(email.has_to("team@example.test"));
+    assert_eq!(email.subject(), "Nieuwe aanmelding: Synthetica <b>");
+    let link = format!("http://localhost/admin/verenigingen/{}", vereniging.id);
+    let html = email.html().unwrap_or_default();
+    let text = email.text().unwrap_or_default();
+    assert!(
+        html.contains("Synthetica &lt;b&gt;") && !html.contains("Synthetica <b>"),
+        "{html}"
+    );
+    for part in [html, text] {
+        for needle in ["Utrecht", "Studievereniging", "Rechtspersoon, actief", link.as_str()] {
+            assert!(part.contains(needle), "lacks {needle}: {part}");
+        }
+        for personal in [
+            "Pen ",
+            "pen@",
+            "example.test",
+            "bestuur@",
+            "Secretaris",
+            "secretaris",
+            KVK,
+        ] {
+            assert!(!part.contains(personal), "holds {personal}: {part}");
+        }
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn without_the_team_address_a_signup_mails_no_team(app: Application) -> laravel::Result<()> {
+    let _kvk = kvk_answers(503_u16);
+    let mut applicant = Applicant::new(&app);
+    applicant
+        .post("/aanmelden/zonder-kvk", json!({}))
+        .await
+        .assert_redirect_to("/aanmelden/vereniging");
+    applicant.describe(without_kvk("Dispuut Synthetica")).await;
+    let code = applicant.account("pen@example.test").await;
+    applicant.confirm(&code).await;
+    let mail = mail::fake();
+    applicant.enrol().await.assert_redirect_to("/recovery-codes");
+
+    mail.assert_not_sent::<TeamSignupMail>();
+
+    Ok(())
+}
+
+/// Starts production with every other required setting and `notify` as the team's address.
+fn production_with(notify: Option<&str>) {
+    let url = "postgres://opencash@db.example.test/opencash?sslmode=verify-full";
+    let mut envs = vec![
+        ("APP_ENV", "production"),
+        ("DATABASE_URL", url),
+        ("DB_REKEY_URL", url),
+        ("DB_ADMIN_URL", url),
+        ("ADMIN_HOST", "admin.example.test"),
+        ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
+        ("OPENBAO_TOKEN", "t"),
+    ];
+    envs.extend(notify.map(|address| ("ADMIN_NOTIFY_ADDRESS", address)));
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs(envs)
+        .create();
+}
+
+#[test]
+#[should_panic(expected = "ADMIN_NOTIFY_ADDRESS must name the team's address under APP_ENV=production")]
+fn production_refuses_to_start_without_the_team_address() {
+    production_with(None);
+}
+
+#[test]
+#[should_panic(expected = "ADMIN_NOTIFY_ADDRESS must name the team's address under APP_ENV=production")]
+fn production_refuses_a_team_address_that_is_no_address() {
+    production_with(Some("ops at opencash"));
+}
+
+#[test]
+fn production_starts_with_the_team_address() {
+    production_with(Some("ops@example.test"));
 }
 
 fn tight_limits() -> Application {

@@ -26,6 +26,10 @@ pub struct AdminDashboard {
     /// The address of the group whose direct members get the bestuur role.
     #[env("ADMIN_GROUP_BESTUUR")]
     pub bestuur_group: Option<String>,
+    /// The team's address that hears of every new signup, such as `ops@opencash.nl`. Unset, no
+    /// such mail goes out; production refuses to start without it.
+    #[env("ADMIN_NOTIFY_ADDRESS")]
+    pub notify_address: Option<String>,
 }
 
 /// The admin sign-in through Google Workspace, when every one of its settings is set.
@@ -56,6 +60,12 @@ impl AdminDashboard {
     #[must_use]
     pub fn host(&self) -> Option<&str> {
         self.host.as_deref().filter(|host| !host.is_empty())
+    }
+
+    /// The team's address for new signups, when it is set.
+    #[must_use]
+    pub fn notify_address(&self) -> Option<&str> {
+        set(&self.notify_address)
     }
 
     /// Where the dashboard's pages start: the root of its own host, or `/admin` on a local server.

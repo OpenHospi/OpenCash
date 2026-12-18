@@ -141,5 +141,31 @@
         "body": "Sinds :since heeft niemand met een rol bij :vereniging ingelogd in OpenCash. Daarom is de administratie sinds :dormant_on alleen-lezen en is de koppeling met Mollie gestopt. Eén inlog van iemand met een rol maakt haar weer actief; Mollie koppel je daarna opnieuw.",
         "retention": "De bewaartermijnen lopen gewoon door; OpenCash verwijdert niets eerder.",
         "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "team_signup": {
+        "subject": "Nieuwe aanmelding: :vereniging",
+        "title": "Nieuwe aanmelding",
+        "body": ":vereniging heeft zich aangemeld en wacht op de controle.",
+        "city": "Plaats",
+        "kind": "Soort",
+        "kvk_check": "KvK-controle",
+        "kinds": {
+            "studievereniging": "Studievereniging",
+            "studentenvereniging": "Studentenvereniging",
+            "sportvereniging": "Sportvereniging",
+            "overig": "Overige vereniging"
+        },
+        "kvk_checks": {
+            "passed": "Rechtspersoon, actief",
+            "not_found": "Niet gevonden",
+            "inactive": "Niet meer actief",
+            "other_type": "Geen rechtspersoon",
+            "unexpected": "Onverwacht antwoord",
+            "unavailable": "Bron niet bereikbaar",
+            "in_use": "Al in gebruik (claim)",
+            "none": "Geen KvK-nummer"
+        },
+        "button": "Aanmelding bekijken",
+        "why": "Je krijgt deze e-mail omdat dit adres de aanmeldingen voor het OpenCash-team ontvangt."
     }
 }
