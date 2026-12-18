@@ -272,6 +272,9 @@ pub enum AuditAction {
     /// The Mollie connection ended and its token was revoked: by the penningmeester, or because the
     /// vereniging left; the subject is the connection.
     MollieDisconnected,
+    /// The scheduled pull stored new movements of the vereniging's Mollie balance; the subject is
+    /// the connection.
+    MolliePulled,
     /// The penningmeester saved the vereniging's Congressus API key, or replaced it; the subject is
     /// the key's row.
     CongressusKeySaved,

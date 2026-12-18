@@ -29,6 +29,7 @@ mod known_device;
 mod kostenplaats;
 mod leaving;
 mod mollie_connection;
+mod mollie_transaction;
 mod passkey;
 mod payment_file;
 mod recurring_booking;
@@ -95,6 +96,7 @@ pub use leaving::{
     DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
 };
 pub use mollie_connection::{MollieConnection, MollieConnectionError};
+pub use mollie_transaction::{MollieTransaction, MollieTransactionId, recognition_key};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
