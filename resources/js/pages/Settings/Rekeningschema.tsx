@@ -90,7 +90,9 @@ function RgsNotice({ move, canEdit }: { move: RgsMove; canEdit: boolean }) {
                                     label={r.choiceFor(`${choice.number} ${choice.name}`, choice.rgs)}
                                     items={choice.options.map((code) => ({ value: code, number: '', name: code }))}
                                     defaultValue={choice.chosen}
-                                    onValue={(value) => form.setData('codes', { ...form.data.codes, [choice.id]: value })}
+                                    onValue={(value) =>
+                                        form.setData('codes', { ...form.data.codes, [choice.id]: value })
+                                    }
                                 />
                                 {error(`codes.${choice.id}`) && <FieldError>{error(`codes.${choice.id}`)}</FieldError>}
                             </div>

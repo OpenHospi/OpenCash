@@ -145,3 +145,34 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
         props! { shell => shell(&variant), section, data },
     ))
 }
+
+/// The real Rekeningschema with a move to a later RGS release waiting: a split code and a code
+/// without a mapping, both open, or chosen with `?state=bevestigd`.
+pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let accounts: Vec<Value> = chart()?
+        .into_iter()
+        .filter(|row| row.on == "ja")
+        .map(|row| json!({ "number": row.number, "name": row.name, "rgs": row.rgs, "kind": row.kind() }))
+        .collect();
+    let rubriek: Vec<&str> = include_str!("../../../../database/rgs/rgs-3.9.csv")
+        .lines()
+        .filter(|line| line.starts_with("WBed") && line.ends_with(",t"))
+        .filter_map(|line| line.split(',').next())
+        .collect();
+    let confirmed = variant.state == "bevestigd";
+    let rgs_move = json!({
+        "version": "3.10",
+        "confirmed": confirmed,
+        "choices": [
+            { "id": 46, "number": "4200", "name": "Huur verenigingsruimte", "rgs": "WBedHuiBeh",
+              "options": ["WBedHuiBeh", "WBedHuiLee"], "chosen": confirmed.then_some("WBedHuiBeh") },
+            { "id": 47, "number": "4290", "name": "Overige huisvestingskosten", "rgs": "WBedHuiOhvOhv",
+              "options": rubriek, "chosen": confirmed.then_some("WBedHuiOnt") },
+        ],
+    });
+
+    Ok(inertia::render(
+        "Settings/Rekeningschema",
+        props! { shell => shell(&variant), accounts, rgsMove => rgs_move, canEdit => writes(&variant.role) },
+    ))
+}
