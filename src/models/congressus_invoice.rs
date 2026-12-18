@@ -1,0 +1,295 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The Congressus sale invoices OpenCash keeps for the booking proposal of #58, and the job that
+//! reads them (docs/ARCHITECTURE.md 4.4, "Congressus-API").
+
+use laravel::db;
+use laravel::model::{create, model, update};
+use laravel::prelude::*;
+use laravel::queue::{Attempt, Queueable, job};
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::congressus::invoices::{InvoiceStatus, Refused, SaleInvoice};
+use crate::congressus::{Congressus, CongressusError};
+use crate::encryption;
+use crate::models::{Boekjaar, BoekjaarState, CongressusKey, Vereniging, VerenigingId};
+
+/// A Congressus sale invoice, kept once per vereniging on its Congressus id.
+#[model(table = "congressus_invoices")]
+pub struct CongressusInvoice {
+    pub id: i64,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub congressus_id: i64,
+    pub invoice_date: Option<Date>,
+    pub status: InvoiceStatus,
+    /// The amounts in ten-thousandths of a euro, as Congressus states them.
+    pub price_inclusive_vat: i64,
+    pub price_exclusive_vat: i64,
+    pub vat: i64,
+    pub price_paid: i64,
+    pub price_unpaid: i64,
+    /// Number, type, member, addressee, lines and payments, encrypted as record
+    /// `congressus_invoices/<id>/details`.
+    pub details: Vec<u8>,
+    #[default]
+    pub synced_at: Timestamp,
+}
+
+/// How the last sync of a vereniging ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum SyncOutcome {
+    /// Every page was read; invoices Congressus sent in another form are listed as refused.
+    Synced,
+    /// The key is past its "Valid until" date.
+    Expired,
+    /// Congressus refused the key.
+    Refused,
+    /// The key works, but the administration has no financial module.
+    NoFinancialModule,
+    /// Congressus did not answer, or not in a form OpenCash reads.
+    Unreachable,
+}
+
+/// An invoice the last sync refused, by its Congressus id and the field; nothing personal.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RefusedInvoice {
+    pub id: Option<i64>,
+    pub field: String,
+}
+
+impl From<Refused> for RefusedInvoice {
+    fn from(refused: Refused) -> Self {
+        Self {
+            id: refused.id,
+            field: refused.field,
+        }
+    }
+}
+
+impl CongressusInvoice {
+    /// Keeps `invoice` for the vereniging in scope: a new row, or the row of its Congressus id
+    /// brought up to date.
+    async fn keep(vereniging: VerenigingId, invoice: SaleInvoice) -> laravel::Result<()> {
+        let details = serde_json::to_vec(&invoice.details)?;
+        let existing = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::congressus_id.eq(invoice.id))
+            .lock_for_update()
+            .first()
+            .await?;
+        match existing {
+            Some(mut row) => {
+                let id = row.id;
+                update!(row {
+                    invoice_date: invoice.invoice_date,
+                    status: invoice.status,
+                    price_inclusive_vat: invoice.price_inclusive_vat.ten_thousandths(),
+                    price_exclusive_vat: invoice.price_exclusive_vat.ten_thousandths(),
+                    vat: invoice.vat.ten_thousandths(),
+                    price_paid: invoice.price_paid.ten_thousandths(),
+                    price_unpaid: invoice.price_unpaid.ten_thousandths(),
+                    details: encryption::encrypt(vereniging, &record(id), &details).await?,
+                    synced_at: laravel::now().timestamp(),
+                })
+                .await
+                .map(drop)
+            }
+            None => {
+                // The id comes first, because it is bound into the ciphertext.
+                let id = db::query!("SELECT nextval('congressus_invoices_id_seq')")
+                    .scalar::<i64>()
+                    .await?
+                    .or_abort(500)?;
+                create!(CongressusInvoice {
+                    id,
+                    vereniging_id: vereniging,
+                    congressus_id: invoice.id,
+                    invoice_date: invoice.invoice_date,
+                    status: invoice.status,
+                    price_inclusive_vat: invoice.price_inclusive_vat.ten_thousandths(),
+                    price_exclusive_vat: invoice.price_exclusive_vat.ten_thousandths(),
+                    vat: invoice.vat.ten_thousandths(),
+                    price_paid: invoice.price_paid.ten_thousandths(),
+                    price_unpaid: invoice.price_unpaid.ten_thousandths(),
+                    details: encryption::encrypt(vereniging, &record(id), &details).await?,
+                })
+                .await
+                .map(drop)
+            }
+        }
+    }
+}
+
+fn record(id: i64) -> String {
+    format!("congressus_invoices/{id}/details")
+}
+
+/// The job that reads a vereniging's sale invoices from Congressus. It waits on the queue with
+/// the vereniging's id only.
+#[derive(Debug, Queueable)]
+pub struct CongressusSync {
+    pub vereniging: VerenigingId,
+}
+
+impl CongressusSync {
+    /// Queues a sync for every approved vereniging with a Congressus key.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's or the queue's error.
+    pub async fn dispatch_all() -> laravel::Result<()> {
+        let due = db::query!("SELECT verenigingen_with_congressus_key()")
+            .select_as::<VerenigingId>()
+            .await?;
+        for vereniging in due {
+            Self { vereniging }.dispatch().await?;
+        }
+
+        Ok(())
+    }
+}
+
+// NOTE: Congressus API v30, "Rate limiting": a 429 releases the job until `Retry-After`; an
+// outage retries within the hour, and each page is its own transaction, so a retry books once.
+#[job(
+    name = "congressus.sync",
+    unique_for = 1.hours(),
+    retry_for = 1.hours(),
+    max_errors = 3,
+    backoff = [1.minutes(), 5.minutes()],
+    timeout = 10.minutes(),
+)]
+impl CongressusSync {
+    fn unique_id(&self) -> VerenigingId {
+        self.vereniging
+    }
+
+    async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
+        if let Ran::RetryAfter(seconds) = Self::run(self.vereniging).await? {
+            attempt.release(i64::try_from(seconds)?.seconds());
+        }
+
+        Ok(())
+    }
+}
+
+/// What a sync run asks of its job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ran {
+    /// The run ended and recorded how.
+    Done,
+    /// Congressus is rate-limiting the administration; run again after this many seconds.
+    RetryAfter(u64),
+}
+
+impl CongressusSync {
+    /// Reads the sale invoices of `vereniging` from Congressus and records how the run ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CongressusError::Unreachable`], `Failed` or `Unreadable` after recording the
+    /// outage, so the job retries; and the database's or the key service's error.
+    pub async fn run(vereniging: VerenigingId) -> laravel::Result<Ran> {
+        let Some((api, period)) = vereniging
+            .scope(async || {
+                let Some(key) = CongressusKey::of(vereniging).await? else {
+                    return Ok(None);
+                };
+                // NOTE: docs/ARCHITECTURE.md 4.11 ("Inactief"): a dormant vereniging has its
+                // koppelingen off, so OpenCash reads nothing from Congressus for it.
+                if Vereniging::find_or_fail(vereniging).await?.is_dormant()? {
+                    return Ok(None);
+                }
+                Ok(Some((key.api().await?, open_period(vereniging).await?)))
+            })
+            .await?
+        else {
+            return Ok(Ran::Done);
+        };
+
+        let outcome = match period {
+            Some((from, to)) => read(&api, vereniging, from, to).await?,
+            None => Ok(Vec::new()),
+        };
+        let (result, refused) = match outcome {
+            Ok(refused) => (SyncOutcome::Synced, refused),
+            Err(CongressusError::RateLimited(seconds)) => return Ok(Ran::RetryAfter(seconds)),
+            Err(CongressusError::Expired) => (SyncOutcome::Expired, Vec::new()),
+            // NOTE: decided on #58 (2026-12-18): a 403 on `/sale-invoices` with a key that passed
+            // its check means the administration has no financial module.
+            Err(CongressusError::Refused(403)) => (SyncOutcome::NoFinancialModule, Vec::new()),
+            Err(CongressusError::Refused(_)) => (SyncOutcome::Refused, Vec::new()),
+            Err(
+                error @ (CongressusError::Unreachable(_) | CongressusError::Failed(_) | CongressusError::Unreadable),
+            ) => {
+                vereniging
+                    .scope(async || CongressusKey::record_sync(vereniging, SyncOutcome::Unreachable, None).await)
+                    .await?;
+                return Err(error.into());
+            }
+        };
+        vereniging
+            .scope(async || CongressusKey::record_sync(vereniging, result, Some(refused)).await)
+            .await?;
+
+        Ok(Ran::Done)
+    }
+}
+
+/// Returns the first and last day of the vereniging's open boekjaren, if it has any.
+async fn open_period(vereniging: VerenigingId) -> laravel::Result<Option<(Date, Date)>> {
+    let open = Boekjaar::query()
+        .filter(Boekjaar::vereniging_id.eq(vereniging) & Boekjaar::state.eq(BoekjaarState::Open))
+        .get()
+        .await?;
+    let from = open.iter().map(|boekjaar| boekjaar.starts_on).min();
+    let to = open.iter().map(|boekjaar| boekjaar.ends_on).max();
+
+    Ok(from.zip(to))
+}
+
+/// Reads every page from `from` to `to`, keeping each page in its own transaction, and returns the
+/// invoices it refused, or why Congressus gave no page.
+///
+/// # Errors
+///
+/// Returns the database's error or the key service's error.
+async fn read(
+    api: &Congressus,
+    vereniging: VerenigingId,
+    from: Date,
+    to: Date,
+) -> laravel::Result<Result<Vec<RefusedInvoice>, CongressusError>> {
+    let mut refused = Vec::new();
+    let mut page = 1;
+    loop {
+        let answer = match api.sale_invoices(from, to, page).await {
+            Ok(answer) => answer,
+            Err(error) => return Ok(Err(error)),
+        };
+        let mut invoices = Vec::with_capacity(answer.data.len());
+        for raw in &answer.data {
+            match SaleInvoice::read(raw) {
+                Ok(Some(invoice)) => invoices.push(invoice),
+                Ok(None) => {}
+                Err(problem) => refused.push(RefusedInvoice::from(problem)),
+            }
+        }
+        vereniging
+            .scope(async || {
+                for invoice in invoices {
+                    CongressusInvoice::keep(vereniging, invoice).await?;
+                }
+                Ok(())
+            })
+            .await?;
+        match (answer.has_next, answer.next_num) {
+            (true, Some(next)) if next > page => page = next,
+            _ => return Ok(Ok(refused)),
+        }
+    }
+}

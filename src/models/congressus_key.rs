@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::auth::Authorizable;
-use laravel::db;
+use laravel::db::{self, Json};
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 
 use crate::congressus::Congressus;
-use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, IntegrationPolicy, User, UserId, VerenigingId};
+use crate::encryption::{self, KeyError};
+use crate::models::{
+    AuditAction, AuditRecord, IntegrationPolicy, RefusedInvoice, SyncOutcome, User, UserId, VerenigingId,
+};
 
 /// The Congressus API key a vereniging gave OpenCash (`docs/ARCHITECTURE.md` 4.4). A vereniging has
 /// at most one.
@@ -23,6 +25,18 @@ pub struct CongressusKey {
     pub saved_by: UserId,
     #[default]
     pub saved_at: Timestamp,
+    /// How the last sale invoice sync ended; none before the first.
+    #[default]
+    pub sync_outcome: Option<SyncOutcome>,
+    /// When the last sync read every page.
+    #[default]
+    pub synced_at: Option<Timestamp>,
+    /// When a sync last ended, however it ended.
+    #[default]
+    pub sync_attempted_at: Option<Timestamp>,
+    /// The invoices the last sync refused, by Congressus id and field.
+    #[default]
+    pub refused: Json<Vec<RefusedInvoice>>,
 }
 
 impl CongressusKey {
@@ -61,6 +75,9 @@ impl CongressusKey {
                     key: seal(vereniging, id, congressus.key()).await?,
                     saved_by: actor.id,
                     saved_at: laravel::now().timestamp(),
+                    sync_outcome: None,
+                    sync_attempted_at: None,
+                    refused: Json(Vec::new()),
                 })
                 .await?;
                 existing
@@ -103,6 +120,55 @@ impl CongressusKey {
         key.delete().await?;
 
         AuditRecord::write(Some(actor.id), AuditAction::CongressusKeyRemoved, id, Some(source)).await
+    }
+}
+
+impl CongressusKey {
+    /// Returns the API with the decrypted key.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the key does not decrypt for this row.
+    pub async fn api(&self) -> laravel::Result<Congressus> {
+        let plain = encryption::decrypt(self.vereniging_id, &record(self.id), &self.key).await?;
+        let key = String::from_utf8(plain).map_err(|_| KeyError::Undecryptable)?;
+
+        Ok(Congressus::new(key))
+    }
+
+    /// Records how a sync of `vereniging` ended; `refused` is none when the sync read no page.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn record_sync(
+        vereniging: VerenigingId,
+        outcome: SyncOutcome,
+        refused: Option<Vec<RefusedInvoice>>,
+    ) -> laravel::Result<()> {
+        let Some(mut key) = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .lock_for_update()
+            .first()
+            .await?
+        else {
+            return Ok(());
+        };
+        let now = laravel::now().timestamp();
+        let synced_at = if outcome == SyncOutcome::Synced {
+            Some(now)
+        } else {
+            key.synced_at
+        };
+        let refused = refused.map_or_else(|| std::mem::take(&mut key.refused), Json);
+        update!(key {
+            sync_outcome: Some(outcome),
+            synced_at,
+            sync_attempted_at: Some(now),
+            refused,
+        })
+        .await
+        .map(drop)
     }
 }
 

@@ -1,0 +1,1 @@
+- With a Congressus API key, OpenCash reads the sale invoices of the open boekjaren every day, or when the penningmeester clicks Nu ophalen under Koppelingen. The koppeling shows how many invoices were read and when, says when the key has expired or the administration has no financial module, and names an invoice Congressus sent in a form OpenCash refuses.
