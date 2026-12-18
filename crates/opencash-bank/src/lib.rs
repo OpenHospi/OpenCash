@@ -9,7 +9,7 @@
 //! [`BankFile`]. The crate has no clock, no floats and no user-facing text:
 //! a refusal is a [`ReadError`] the application turns into its own message.
 //!
-//! [`write_pain001`] writes the SEPA credit transfer file (pain.001.001.09)
+//! [`write_pain001`] writes the SEPA credit transfer file (pain.001)
 //! a vereniging uploads at its bank.
 
 mod archive;
@@ -26,7 +26,7 @@ pub use camt053::read_camt053;
 pub use error::{ErrorKind, Location, ReadError};
 pub use iban::{Iban, IbanError, MaskedIban};
 pub use line_key::{LINE_KEY_VERSION, LineKey, MalformedLineKey};
-pub use pain001::{CreditTransfer, CreditTransfers, Pain001Error, write_pain001};
+pub use pain001::{CreditTransfer, CreditTransfers, Pain001Error, Pain001Version, write_pain001};
 pub use statement::{
     AccountNumber, BalanceKind, BankAccountKind, BankAmount, BankBalance, BankFile, BankStatement, BankTransaction,
     BankTransactionCode, Batch, Camt053Version, CreditDebit, CreditorReference, DomainCode, Page, Party, Payment,
