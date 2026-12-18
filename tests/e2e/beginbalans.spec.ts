@@ -190,8 +190,8 @@ test('the penningmeester switches to OpenCash in the middle of the boekjaar', as
     await page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }).click();
 
     await expect(page.getByRole('heading', { name: 'XAF 2025-2026 + 2026-2027 koppelen' })).toBeVisible();
-    await expect(page.getByText(/OpenCash boekt vanaf 1 december 2026/)).toBeVisible();
-    await expect(page.getByText('Kostenplaats 210')).toBeVisible();
+    await expect(page.getByText(/OpenCash boekt vanaf 1 dec 2026/)).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Kostenplaats (Kostenplaats 210)' })).toBeVisible();
     const code = page.getByRole('combobox', { name: 'RGS-code (4999 Diverse kosten)' });
     await code.fill('WBedAlkOal');
     await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
@@ -206,10 +206,7 @@ test('the penningmeester switches to OpenCash in the middle of the boekjaar', as
 
     // The history shows in the grootboek beside the bookings in OpenCash, without a link.
     await page.getByRole('link', { name: 'Grootboek', exact: true }).click();
-    await page
-        .getByRole('link', { name: /^1100 / })
-        .first()
-        .click();
+    await page.getByRole('link', { name: 'Rekening 1100 Bank openen' }).click();
     await expect(page.getByText('XAF 1', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /XAF 1/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
