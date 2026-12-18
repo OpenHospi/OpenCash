@@ -1892,6 +1892,10 @@ const en: Messages = {
         themes: { system: 'System', light: 'Light', dark: 'Dark' },
         endAllLine: 'Sign out on every device, this one included.',
         endOthers: 'End other sessions',
+        issuerLink: 'Sign in through your association',
+        issuerLinkButton: 'Link',
+        issuerLinked: 'Linked',
+        issuerLinkWhy: 'Sign in with a passkey first, then through your association. After that both ways sign you in.',
         endOthersLine: 'Your passkeys changed. Sign out on your other devices too.',
     },
     amount: {

@@ -25,6 +25,8 @@ pub enum PasskeyChange {
     ResetProposed,
     /// Every passkey of the account was revoked, and a new invitation is on its way.
     Reset,
+    /// The account signs in through the vereniging's issuer as well.
+    IssuerLinked,
 }
 
 impl PasskeyChange {
@@ -35,6 +37,7 @@ impl PasskeyChange {
             Self::Recovered => "passkey_recovered",
             Self::ResetProposed => "passkey_reset_proposed",
             Self::Reset => "passkey_reset",
+            Self::IssuerLinked => "issuer_linked",
         }
     }
 
@@ -43,7 +46,7 @@ impl PasskeyChange {
     pub(super) fn tells_the_bestuur(self) -> bool {
         match self {
             Self::ResetProposed | Self::Reset => true,
-            Self::Added | Self::Removed | Self::Recovered => false,
+            Self::Added | Self::Removed | Self::Recovered | Self::IssuerLinked => false,
         }
     }
 }
