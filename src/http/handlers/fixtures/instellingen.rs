@@ -255,7 +255,10 @@ fn mollie(variant: &Variant) -> Page {
         "Settings/Koppelingen",
         props! {
             shell => shell(variant),
-            congressus => json!({ "savedAt": "2026-09-02T10:00:00Z" }),
+            congressus => json!({
+                "savedAt": "2026-09-02T10:00:00Z", "syncOutcome": "synced", "syncedAt": "2026-12-01T04:00:00Z",
+                "syncAttemptedAt": "2026-12-01T04:00:00Z", "refused": [], "invoices": 42,
+            }),
             mollie => json!({ "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start }),
             setup,
             mollieAvailable => true,

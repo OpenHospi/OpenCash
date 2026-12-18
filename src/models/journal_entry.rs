@@ -114,6 +114,43 @@ impl NewEntry {
         })
     }
 
+    /// Joins entries into one with the date and description of the first, and adds their lines
+    /// on `net` up into one line.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PostingError`] for no entries, an overflow, or the errors of [`NewEntry::new`].
+    pub fn joined(entries: Vec<Self>, net: AccountId) -> Result<Self, PostingError> {
+        let mut entries = entries.into_iter();
+        let Some(first) = entries.next() else {
+            return Err(PostingError::NoAmount);
+        };
+        let mut lines = Vec::new();
+        let mut balance = Balance::ZERO;
+        for line in std::iter::once(first.lines)
+            .chain(entries.map(|entry| entry.lines))
+            .flatten()
+        {
+            if line.account == net && line.kostenplaats.is_none() && line.btw_code.is_none() {
+                balance = balance.checked_post(line.booking)?;
+            } else {
+                lines.push(line);
+            }
+        }
+        if let Some(side) = balance.side() {
+            lines.push(NewLine {
+                account: net,
+                booking: Signed::new(side, balance.amount()),
+                kostenplaats: None,
+                subkostenplaats: None,
+                btw_code: None,
+                rgs_mutatie: None,
+            });
+        }
+
+        Self::new(first.booked_on, first.description, lines)
+    }
+
     /// Makes the entry the beginbalans of the first boekjaar: only the penningmeester posts it,
     /// on the first day of that boekjaar, on balans accounts only.
     #[must_use]

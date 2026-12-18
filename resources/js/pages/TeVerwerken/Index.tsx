@@ -16,6 +16,7 @@ import { useState } from 'react';
 
 import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
 import { FormDialog } from '@/components/form-dialog';
+import { type MollieDay, MollieDays } from '@/components/mollie-days';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { PossibleDuplicate } from '@/components/possible-duplicate';
@@ -44,6 +45,8 @@ interface Props {
     canBook: boolean;
     /** The recurring bookings whose date has come, for the penningmeester to book or skip. */
     due: Recurring[];
+    /** The days of Mollie payments that wait for their proposal. */
+    mollie: MollieDay[];
     accounts: BankAccount[];
     lines: BankLine[];
     parked: number;
@@ -56,7 +59,7 @@ const TE_VERWERKEN = '/te-verwerken';
 
 // The imported bank lines that wait for a booking, under each bank account's bank and ledger
 // balance (docs/ARCHITECTURE.md 6). Only the penningmeester uploads and books.
-export default function TeVerwerken({ canBook, due, accounts, lines, parked, ...choices }: Props) {
+export default function TeVerwerken({ canBook, due, mollie, accounts, lines, parked, ...choices }: Props) {
     const t = useMessages();
     const v = t.teVerwerken;
     const format = useFormat();
@@ -75,6 +78,7 @@ export default function TeVerwerken({ canBook, due, accounts, lines, parked, ...
                 </Alert>
             )}
             {due.length > 0 && <Due due={due} />}
+            {mollie.length > 0 && <MollieDays days={mollie} canBook={canBook} {...choices} />}
             {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{v.noAccounts}</p>
             ) : (
