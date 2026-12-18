@@ -45,6 +45,7 @@ path = [
   "lang/*/*.json",
   "deploy/hetzner/backup-lifecycle.json",
   "deploy/hetzner/bucket-policy.json",
+  "tests/it/fixtures/receipt.heic",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "OpenHospi"

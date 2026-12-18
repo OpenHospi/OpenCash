@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { spawnSync } from 'node:child_process';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -119,6 +120,46 @@ export async function authenticator(
             await client.send('WebAuthn.clearCredentials', { authenticatorId });
             await client.send('WebAuthn.addCredential', { authenticatorId, credential });
         },
+    };
+}
+
+type Credential = Awaited<ReturnType<Awaited<ReturnType<typeof authenticator>>['credentials']>>[number];
+
+/**
+ * A passkey of the same account as `credential` with a new id and key that the server never
+ * stored, as after a reset, and its id in base64url.
+ */
+export function unknownTwin(credential: Credential) {
+    const id = randomBytes(16).toString('base64url');
+    const privateKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+        .privateKey.export({ type: 'pkcs8', format: 'der' })
+        .toString('base64');
+    return {
+        id,
+        credential: {
+            ...credential,
+            credentialId: Buffer.from(id, 'base64url').toString('base64'),
+            privateKey,
+            signCount: 0,
+        },
+    };
+}
+
+/**
+ * Records the credential id of each signalUnknownCredential the page sends, then passes it on to the
+ * authenticator; returns a reader of the last one.
+ */
+export async function recordUnknownSignals(page: Page) {
+    await page.addInitScript(() => {
+        const signal = PublicKeyCredential.signalUnknownCredential.bind(PublicKeyCredential);
+        PublicKeyCredential.signalUnknownCredential = async (options) => {
+            sessionStorage.setItem('unknown', options.credentialId);
+            return signal(options);
+        };
+    });
+    return {
+        last: () => page.evaluate(() => sessionStorage.getItem('unknown')),
+        clear: () => page.evaluate(() => sessionStorage.removeItem('unknown')),
     };
 }
 

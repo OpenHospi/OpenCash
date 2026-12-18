@@ -111,7 +111,8 @@ pub async fn show(
 /// role it offers, and signs the user in.
 ///
 /// The body is the authenticator's answer as `PublicKeyCredential.toJSON()` gives it. A passkey of
-/// another account gets the refusal of a wrong passkey.
+/// another account gets the refusal of a wrong passkey, one the server does not hold the refusal of
+/// an unknown passkey.
 // NOTE: ASVS 5.0 6.4.1 and the decision on #354: the link is used once and never signs anyone in
 // by itself; only the invited account's passkey accepts it.
 pub async fn update(
@@ -129,11 +130,14 @@ pub async fn update(
     let signed_in = Passkey::sign_in(&webauthn, &answer, acceptance.state, Some(vereniging)).await;
     let (user, due) = match signed_in {
         Ok((user, due)) if user.id == acceptance.user => (user, due),
-        Ok(_) => return refused(request_id, vereniging),
+        Ok(_) => return refused(request_id, vereniging, false),
         Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
             invalid!(credential => "hardwareKey")
         }
-        Err(error) if error.status() == 422 => return refused(request_id, vereniging),
+        Err(error) if error.status() == 422 => {
+            let unknown = matches!(error.downcast_ref(), Some(PasskeyError::Unknown));
+            return refused(request_id, vereniging, unknown);
+        }
         Err(error) => return Err(error),
     };
     vereniging
@@ -147,8 +151,13 @@ pub async fn update(
     Ok(redirect!(home::show).with_cookie(device))
 }
 
-fn refused(request_id: RequestId, vereniging: VerenigingId) -> laravel::Result<Redirect> {
+fn refused(request_id: RequestId, vereniging: VerenigingId, unknown: bool) -> laravel::Result<Redirect> {
     // NOTE: ASVS 5.0 16.3.1: a failed sign-in is logged, with ids only.
     tracing::info!(request = %request_id, vereniging = %vereniging, "an invitation sign-in was refused");
+    // NOTE: WebAuthn Level 3, 5.1.10.2: the browser hears of an unknown credential id, so it can
+    // call signalUnknownCredential and the authenticator stops offering it.
+    if unknown {
+        invalid!(credential => "passkeyUnknown");
+    }
     invalid!(credential => "passkey");
 }
