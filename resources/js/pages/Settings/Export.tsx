@@ -18,8 +18,15 @@ import { useVerenigingSections } from '@/lib/settings-sections';
 type Props = {
     boekjaren: Boekjaren;
     canExport: boolean;
-    /** The last day everything works, and the last day the vereniging reads only once it passed. */
-    leaving: { leavesOn: string | null; readOnlyUntil: string | null };
+    /**
+     * The last day everything works, the last day the vereniging reads only once it passed, and the
+     * end date a bestuurslid proposed that waits for a second.
+     */
+    leaving: {
+        leavesOn: string | null;
+        readOnlyUntil: string | null;
+        proposal: { leavesOn: string; by: string; byMe: boolean } | null;
+    };
     canLeave: boolean;
     errors: Partial<Record<'leaves_on' | 'bewaarplicht', string>>;
 };
@@ -27,7 +34,7 @@ type Props = {
 const exportSection = '/settings/export';
 
 // The settings section Export en opzeggen: the full export of one boekjaar as a ZIP, and the end
-// date the bestuur picks to leave OpenCash.
+// date to leave OpenCash, which one bestuurslid proposes and a second confirms.
 export default function Export({ boekjaren, canExport, leaving, canLeave, errors }: Props) {
     const t = useMessages();
     const x = t.exportExtra;
@@ -35,6 +42,24 @@ export default function Export({ boekjaren, canExport, leaving, canLeave, errors
     const sections = useVerenigingSections();
     const form = useRef<HTMLFormElement>(null);
     const [bewaarplicht, setBewaarplicht] = useState(false);
+    const { proposal } = leaving;
+    const open = canLeave && !leaving.readOnlyUntil;
+    const bewaarplichtField = (
+        <>
+            <Field orientation="horizontal" data-invalid={errors.bewaarplicht ? true : undefined}>
+                <Checkbox
+                    id="bewaarplicht"
+                    checked={bewaarplicht}
+                    onCheckedChange={(checked) => setBewaarplicht(checked === true)}
+                    aria-invalid={errors.bewaarplicht ? true : undefined}
+                />
+                <FieldLabel htmlFor="bewaarplicht" className="font-normal">
+                    {x.confirmBewaarplicht}
+                </FieldLabel>
+            </Field>
+            <FieldError>{errors.bewaarplicht && validationMessage(t, errors.bewaarplicht)}</FieldError>
+        </>
+    );
 
     return (
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={exportSection}>
@@ -67,7 +92,42 @@ export default function Export({ boekjaren, canExport, leaving, canLeave, errors
                                   : t.exportAndLeave.leaveLine}
                         </CardDescription>
                     </CardHeader>
-                    {canLeave && !leaving.readOnlyUntil && (
+                    {proposal && (
+                        <CardContent>
+                            <p className="text-sm">
+                                {proposal.byMe
+                                    ? x.proposalMine(date(proposal.leavesOn))
+                                    : x.proposalBy(proposal.by, date(proposal.leavesOn))}
+                            </p>
+                        </CardContent>
+                    )}
+                    {open && proposal && !proposal.byMe && (
+                        <form
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                router.post(
+                                    '/settings/vertrek/bevestiging',
+                                    { bewaarplicht },
+                                    { preserveScroll: true },
+                                );
+                            }}
+                        >
+                            <CardContent className="mt-4">
+                                <FieldGroup>
+                                    {bewaarplichtField}
+                                    <FieldError>
+                                        {errors.leaves_on && validationMessage(t, errors.leaves_on)}
+                                    </FieldError>
+                                </FieldGroup>
+                            </CardContent>
+                            <CardFooter className="mt-6">
+                                <Button type="submit" variant="destructive">
+                                    {x.confirmButton}
+                                </Button>
+                            </CardFooter>
+                        </form>
+                    )}
+                    {open && !proposal && (
                         <form
                             ref={form}
                             onSubmit={(event) => {
@@ -77,7 +137,7 @@ export default function Export({ boekjaren, canExport, leaving, canLeave, errors
                                 router.put(
                                     '/settings/vertrek',
                                     { leaves_on: leavesOn ?? '', bewaarplicht },
-                                    { preserveScroll: true },
+                                    { preserveScroll: true, onSuccess: () => setBewaarplicht(false) },
                                 );
                             }}
                         >
@@ -89,23 +149,7 @@ export default function Export({ boekjaren, canExport, leaving, canLeave, errors
                                         defaultValue={leaving.leavesOn ?? undefined}
                                         error={errors.leaves_on && validationMessage(t, errors.leaves_on)}
                                     />
-                                    <Field
-                                        orientation="horizontal"
-                                        data-invalid={errors.bewaarplicht ? true : undefined}
-                                    >
-                                        <Checkbox
-                                            id="bewaarplicht"
-                                            checked={bewaarplicht}
-                                            onCheckedChange={(checked) => setBewaarplicht(checked === true)}
-                                            aria-invalid={errors.bewaarplicht ? true : undefined}
-                                        />
-                                        <FieldLabel htmlFor="bewaarplicht" className="font-normal">
-                                            {x.confirmBewaarplicht}
-                                        </FieldLabel>
-                                    </Field>
-                                    <FieldError>
-                                        {errors.bewaarplicht && validationMessage(t, errors.bewaarplicht)}
-                                    </FieldError>
+                                    {bewaarplichtField}
                                 </FieldGroup>
                             </CardContent>
                             <CardFooter className="mt-6">
@@ -114,6 +158,16 @@ export default function Export({ boekjaren, canExport, leaving, canLeave, errors
                                 </Button>
                             </CardFooter>
                         </form>
+                    )}
+                    {open && (leaving.leavesOn || proposal) && (
+                        <CardFooter className={proposal?.byMe ? 'mt-6' : undefined}>
+                            <Button
+                                variant="outline"
+                                onClick={() => router.delete('/settings/vertrek', { preserveScroll: true })}
+                            >
+                                {x.withdrawButton}
+                            </Button>
+                        </CardFooter>
                     )}
                 </Card>
             </div>

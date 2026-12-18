@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The end date of a vereniging that leaves OpenCash (docs/ARCHITECTURE.md 4.11).
+//! The end date of a vereniging that leaves OpenCash (docs/ARCHITECTURE.md 4.11): one bestuurslid
+//! proposes it, a second confirms it, and the bestuur withdraws it until that day.
 
 use laravel::auth::Authenticated;
 use laravel::prelude::*;
@@ -22,15 +23,22 @@ pub struct Leaving {
     bewaarplicht: bool,
 }
 
-/// Sets or moves the last day everything works.
+/// Proposes the last day everything works, for a second bestuurslid to confirm.
 pub async fn update(
     Authenticated(actor): Authenticated<User>,
     Valid(input): Valid<Leaving>,
 ) -> laravel::Result<Redirect> {
-    match Vereniging::leave(&actor, input.leaves_on).await {
-        Ok(()) => Ok(Redirect::back()),
+    match Vereniging::propose_leaving(&actor, input.leaves_on).await {
+        Ok(_) => Ok(Redirect::back()),
         Err(error) if matches!(error.downcast_ref(), Some(LeaveError::Past)) => invalid!(leaves_on => "leavePast"),
         Err(error) if matches!(error.downcast_ref(), Some(LeaveError::Passed)) => invalid!(leaves_on => "leavePassed"),
         Err(error) => Err(error),
     }
+}
+
+/// Withdraws the end date and a proposal still open.
+pub async fn destroy(Authenticated(actor): Authenticated<User>) -> laravel::Result<Redirect> {
+    Vereniging::withdraw_leaving(&actor).await?;
+
+    Ok(Redirect::back())
 }

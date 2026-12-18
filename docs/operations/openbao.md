@@ -289,17 +289,28 @@ separate token for this one key and throws it away after:
    ```
 
    A third request is refused; so is any other key, `exportable` and
-   `rotate` (each checked against OpenBao 2.7.3). The command prints the
-   day the last backup that holds the vereniging expires: send the
-   confirmation of verwerkersovereenkomst art. 16 lid 4 after it. A
-   backup restored before that day brings the vereniging back; run the
-   command again for it.
+   `rotate` (each checked against OpenBao 2.7.3). Before the key goes, the
+   command reads the addresses of the bestuur of the day the end date was
+   confirmed and of the first penningmeester, and queues the confirmation
+   of verwerkersovereenkomst art. 16 lid 4 to them for the day the last
+   backup that holds the vereniging expires (35 days); it prints that day.
+   A backup restored before that day brings the vereniging back; run the
+   command again for it. That run finds the key gone, queues no
+   confirmation and says so.
 4. **Expect the alert and record it.** The root token, `generate-root` and
    the deletion token each raise the audit alert. Write the date, the
    vereniging's id and the alert on the tracker issue of the exit. The
    policy stays; it names a key that no longer exists.
 
 The key stays in the snapshots until the last one expires, within 35 days.
+
+### A key left by a failed `vereniging:create`
+
+`vereniging:create` makes the Transit key before it stores anything of the
+vereniging. When the founding fails after that, the command asks for a
+one-off token for `vereniging-<id>` and deletes the key with it, as in step
+3 above; make the token as in steps 1 and 2. Run without a terminal, it
+cannot ask: it says the key stays, and you delete it with steps 1 to 3.
 
 ## Restore runbook
 
