@@ -16,7 +16,7 @@ use laravel::time::civil::Date;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{Erased, Notice, RetentionNotice, mail_recipients, queue_files};
+use super::{Erased, Notice, RetentionNotice, mail_recipients, queue_files, warned};
 use crate::http::handlers::exports;
 use crate::http::handlers::language::Locale;
 use crate::models::{
@@ -195,27 +195,20 @@ pub(super) async fn keep_schedule(vereniging: VerenigingId, today: Date) -> lara
             .filter(RetentionNotice::journal_entry_id.eq(Some(entry.id)))
             .get()
             .await?;
-        let mut new = false;
-        for notice in Notice::ALL {
-            if notice.due_on(kept_until)? <= today && !sent.iter().any(|sent| sent.notice == notice) {
-                create!(RetentionNotice {
-                    boekjaar_id: boekjaar.id,
-                    journal_entry_id: Some(entry.id),
-                    notice,
-                    sent_on: today,
-                })
-                .await?;
-                new = true;
-            }
-        }
-        if new {
+        let unsent = Notice::unsent(kept_until, today, &sent)?;
+        if !unsent.is_empty() {
             mailings.entry(kept_until).or_default().push(entry.id);
         }
-        // NOTE: docs/ARCHITECTURE.md 4.11: the bestuur always has a week after the last notice.
-        let warned = sent.iter().any(|sent| {
-            sent.notice == Notice::OneWeek && sent.sent_on.checked_add(7.days()).is_ok_and(|on| on <= today)
-        });
-        if today > kept_until && warned {
+        for notice in unsent {
+            create!(RetentionNotice {
+                boekjaar_id: boekjaar.id,
+                journal_entry_id: Some(entry.id),
+                notice,
+                sent_on: today,
+            })
+            .await?;
+        }
+        if today > kept_until && warned(&sent, today) {
             due.push(entry.id);
         }
     }

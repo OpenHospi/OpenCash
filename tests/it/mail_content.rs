@@ -140,6 +140,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         vereniging: a,
         boekjaar,
         first: true,
+        xaf_file: None,
     })
     .await
     .assert_succeeded();

@@ -1,1 +1,0 @@
-- A camt.053 statement of Triodos Bank imports, with its statement period in UTC, and the same file uploaded twice adds each line once.

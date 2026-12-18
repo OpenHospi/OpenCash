@@ -1,1 +1,0 @@
-- A refused upload says why: a photo with too many pixels, a PDF locked with a password and a PDF that takes longer than 10 seconds to draw each get their own message, next to the ones for a file that is no PDF or photo and a file over 10 MB.

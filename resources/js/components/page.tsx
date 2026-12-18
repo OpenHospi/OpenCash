@@ -94,7 +94,7 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                                     size="sm"
                                     variant="outline"
                                     nativeButton={false}
-                                    render={<Link href="/_fixtures/instellingen/export" />}
+                                    render={<Link href="/settings/export" />}
                                 >
                                     {t.banner.export}
                                 </Button>

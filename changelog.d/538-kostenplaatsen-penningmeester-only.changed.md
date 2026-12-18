@@ -1,1 +1,0 @@
-- Only the penningmeester adds, renames, renumbers, switches off and removes kostenplaatsen; a bestuurslid who may book still books on them and adds subkostenplaatsen.

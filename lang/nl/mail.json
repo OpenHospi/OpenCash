@@ -110,7 +110,8 @@
         "export": "Download de export voor die datum als de vereniging het boekjaar langer wil bewaren.",
         "button": "Naar de export",
         "why": "Je krijgt deze e-mail omdat je in het bestuur van :vereniging zit, of omdat :vereniging zich met dit adres aanmeldde.",
-        "open": "Deze boekingen hebben een document en staan op debiteuren of crediteuren, en die rekening staat niet op nul. Hoort een ervan bij een vordering of schuld die nog open is? Zet dan bij het document Actueel tot, dan blijft het bewaard."
+        "open": "Deze boekingen hebben een document en staan op debiteuren of crediteuren, en die rekening staat niet op nul. Hoort een ervan bij een vordering of schuld die nog open is? Zet dan bij het document Actueel tot, dan blijft het bewaard.",
+        "xaf_body": "De XAF van boekjaar :from tot en met :to uit het vorige pakket van :vereniging is 7 jaar na het einde bewaard en daarna een jaar als export. Op :date verwijdert OpenCash die XAF."
     },
     "kept_retention": {
         "subject": "Documenten van :vereniging worden op :date uit OpenCash verwijderd",

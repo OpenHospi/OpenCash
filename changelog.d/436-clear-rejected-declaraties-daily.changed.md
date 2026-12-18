@@ -1,1 +1,0 @@
-- A rejected declaratie loses its receipt and IBAN by itself 12 months after the rejection, in every vereniging, every day; the decision and its reason stay. Nothing goes while the bestuur of the stichting has recorded a preservation order for the vereniging.

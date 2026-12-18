@@ -78,7 +78,7 @@ fn opening_line(account: &str, cents: i64) -> OpeningLine {
 /// The synthetic audit file of boekjaar 2025-2026 of a vereniging whose first boekjaar in OpenCash
 /// starts on 2026-09-01: a kas, a bank, a reserve and a crediteur, contributie, the costs of a
 /// commissie and an account without an RGS code. It ends with a profit of € 350.
-fn file() -> Auditfile {
+pub(crate) fn file() -> Auditfile {
     let on = date(2026, 3, 1);
     Auditfile {
         fiscal_year: FiscalYear::new(date(2025, 9, 1), date(2026, 8, 31)).expect("a boekjaar"),
@@ -176,7 +176,7 @@ fn current() -> Auditfile {
     }
 }
 
-fn bytes(file: &Auditfile) -> Vec<u8> {
+pub(crate) fn bytes(file: &Auditfile) -> Vec<u8> {
     file.to_xml().expect("a valid audit file").into_bytes()
 }
 
@@ -473,7 +473,12 @@ async fn the_penningmeester_reads_in_the_last_closed_year_and_its_closing_saldi_
 }
 
 /// Switches vereniging `a` on 2027-01-01 with [`current`] and maps V21 to 1a and V5B to 5b.
-async fn switched(app: &Application, a: VerenigingId, pen: &User, closed: Option<Vec<u8>>) -> laravel::Result<()> {
+pub(crate) async fn switched(
+    app: &Application,
+    a: VerenigingId,
+    pen: &User,
+    closed: Option<Vec<u8>>,
+) -> laravel::Result<()> {
     a.scope(async || {
         BtwStatus::set(pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await?;
         Kostenplaats::add(pen, 210, "Acie").await.map(drop)

@@ -36,12 +36,7 @@ pub async fn index(
     let boekjaren = Boekjaren::exportable(user.vereniging_id, query.boekjaar).await?;
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
     let today = today()?;
-    let read_only_until = vereniging
-        .read_only_from()
-        .filter(|from| *from <= today)
-        .and(vereniging.deletable_from())
-        .map(|from| from.yesterday())
-        .transpose()?;
+    let read_only_until = vereniging.read_only_until(today)?;
 
     let proposal = match LeaveProposal::open(user.vereniging_id).await? {
         Some(open) => {

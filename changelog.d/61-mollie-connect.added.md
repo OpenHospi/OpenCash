@@ -1,1 +1,0 @@
-- Settings, Koppelingen: the penningmeester of an approved vereniging connects its own Mollie account through Mollie Connect, and disconnects it again. OpenCash keeps Mollie's refresh token encrypted under the vereniging's key, revokes it at Mollie on disconnect and when the vereniging is deleted after leaving, and calls Mollie in test mode on every server but production.
