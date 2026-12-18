@@ -422,8 +422,8 @@ async fn reindex_bank_accounts(vereniging: VerenigingId, keys: &Keys, attempt: &
     }
 }
 
-/// Rebuilds the recognition key of every Mollie payment under the current index key, a batch per
-/// transaction, and returns how many changed.
+/// Rebuilds the recognition key of every Mollie payment, and of the codings kept for it, under the
+/// current index key, a batch per transaction, and returns how many payments changed.
 async fn reindex_mollie_transactions(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
     let mut after = 0_i64;
     let mut changed = 0;
@@ -459,6 +459,13 @@ async fn reindex_mollie_transactions(vereniging: VerenigingId, keys: &Keys, atte
                         db::query!(
                             "UPDATE mollie_transactions SET recognition = {index}
                              WHERE vereniging_id = {vereniging} AND id = {payment.id}"
+                        )
+                        .update()
+                        .await?;
+                        // A coding kept with Onthouden holds only the index, so it follows its payments.
+                        db::query!(
+                            "UPDATE mollie_codings SET recognition = {index}
+                             WHERE vereniging_id = {vereniging} AND recognition = {payment.recognition}"
                         )
                         .update()
                         .await?;
