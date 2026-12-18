@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 import { router, usePage } from '@inertiajs/react';
-import { InfoIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { DatePicker } from '@/components/DatePicker';
@@ -17,7 +16,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Hint } from '@/components/hint';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
@@ -289,18 +288,6 @@ function NumberField({
                 {save}
             </Button>
         </form>
-    );
-}
-
-/** An info icon whose explanation shows in a tooltip. */
-function Hint({ text }: { text: string }) {
-    return (
-        <Tooltip>
-            <TooltipTrigger render={<Button type="button" variant="ghost" size="icon-xs" aria-label={text} />}>
-                <InfoIcon />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{text}</TooltipContent>
-        </Tooltip>
     );
 }
 

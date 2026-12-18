@@ -49,7 +49,8 @@ pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewA
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
-    HerzieningRow, NewAsset, Opening, Pending, ProposedLine, Reconciled, Registered,
+    HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata, ProposedLine, RatioBasis,
+    RatioError, Ratios, Reconciled, Registered,
 };
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{

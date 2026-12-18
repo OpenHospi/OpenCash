@@ -206,7 +206,7 @@ pub async fn rekeningschema(Query(variant): Query<Variant>) -> laravel::Result<P
         .map(|(id, row)| {
             json!({
                 "id": id + 1, "number": row.number, "name": row.name, "nameNl": row.name, "nameEn": row.name,
-                "rgs": row.rgs, "kind": row.kind(), "enabled": row.on == "ja", "fitsSide": true,
+                "rgs": row.rgs, "kind": row.kind(), "enabled": row.on == "ja", "vrijgesteld": false, "fitsSide": true,
             })
         })
         .collect();

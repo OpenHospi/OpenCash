@@ -53,6 +53,7 @@ pub mod exports;
 pub mod fiscal_status;
 pub mod fixtures;
 pub mod hardware_key;
+pub mod herziening_ratios;
 pub mod home;
 pub mod iban_prefill;
 pub mod integrations;
