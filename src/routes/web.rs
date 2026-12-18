@@ -18,9 +18,9 @@ use crate::http::handlers::{
     journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations,
     leaving, mollie_authorizations, mollie_connections, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets,
     passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, rgs_moves, roles,
-    second_factor, sessions, sign_in, sign_in_domains, sign_in_settings, signup, site, subkostenplaatsen,
-    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren,
-    xaf_import_confirmations, xaf_imports,
+    second_factor, sessions, sign_in, sign_in_domains, sign_in_settings, signup, site, skipped_start_items,
+    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -247,6 +247,8 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/sign-in/domains", sign_in_domains::store);
         route.put("/settings/sign-in/domains/{domain}", sign_in_domains::update);
         route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
+        route.post("/aan-de-slag/overgeslagen", skipped_start_items::store);
+        route.delete("/aan-de-slag/overgeslagen", skipped_start_items::destroy);
         route.get("/settings/boekjaren", boekjaren::index);
         route.post("/settings/boekjaren", boekjaren::store);
         route.post("/settings/boekjaren/{boekjaar}/afsluiting", boekjaar_closings::store);
