@@ -14,6 +14,7 @@ export function useVerenigingSections(canViewUsers = true) {
         { href: '/settings/kostenplaatsen', label: sections.kostenplaatsen, staff: false },
         { href: '/settings/begroting', label: sections.begroting, staff: false },
         { href: '/settings/rekeningschema', label: sections.rekeningschema, staff: true },
+        { href: '/settings/boekjaren', label: sections.boekjaren, staff: true },
         { href: '/settings/bankrekeningen', label: sections.rekeningen, staff: true },
         { href: '/settings/btw', label: sections.btw, staff: true },
         { href: '/settings/export', label: sections.export, staff: true },
