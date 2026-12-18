@@ -16,7 +16,7 @@ use super::export::{Cell, Format, Table};
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, BtwFigure};
-use crate::models::{Boekjaren, BtwStatus, LedgerPolicy, User, today};
+use crate::models::{Boekjaren, BtwStatus, LedgerPolicy, User, VerenigingId, today};
 use crate::rules::BtwForm;
 
 /// Picks the tijdvak by its first day, the rubriek whose lines show, and the file to export to.
@@ -29,8 +29,7 @@ pub struct BtwQuery {
 
 /// Shows the btw overview of a tijdvak, by default the one that holds today, else the latest; a
 /// figure with lines behind it opens them. Only a vereniging that is or was btw-plichtig has one.
-// NOTE: GSP OB aangifte & Suppletie 2025_3: 509406 (5a) sums the btw of rubrieken 1a to 4b, and
-// 509408 is 509406 minus 509407 (5b); the layout comes from the generated BtwForm of the tijdvak.
+// NOTE: the layout comes from the generated BtwForm of the tijdvak.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<BtwQuery>,
@@ -55,38 +54,16 @@ pub async fn show(
         .or_else(|| tijdvakken.first())
         .copied()
         .or_abort(404)?;
-    let form = BtwForm::on(from).or_abort(404)?;
-    let figures = report::btw_figures(user.vereniging_id, from, to).await?;
-    let figure = |code: &str| figures.iter().find(|figure| figure.rubriek == code);
-    let owed: i64 = figures
-        .iter()
-        .filter(|figure| !figure.rubriek.starts_with('5'))
-        .map(|figure| figure.btw)
-        .sum();
-    let voorbelasting = figure("5b").map_or(0, |figure| figure.btw);
-    let amounts = |code: &str| match code {
-        "5a" => (0, owed),
-        code => figure(code).map_or((0, 0), |figure: &BtwFigure| (figure.omzet, figure.btw)),
-    };
     let locale = Locale::of(&request);
     if let Some(format) = query.formaat {
-        let mut table =
-            Table::new(locale, "btw", format!("{from} – {to}"))?.columns(&["rubriek", "omzet", "btwAmount"])?;
-        for rubriek in form.rubrieken() {
-            let (omzet, btw) = amounts(rubriek.code);
-            table.rows.push(vec![
-                Cell::Text(format!("{} {}", rubriek.code, rubriek.label)),
-                rubriek.omzet.map_or(Cell::Empty, |_| Cell::Cents(omzet)),
-                rubriek.btw.map_or(Cell::Empty, |_| Cell::Cents(btw)),
-            ]);
-        }
-        table.rows.push(vec![
-            Cell::Text(table.text("totalBtw")?),
-            Cell::Empty,
-            Cell::Cents(owed - voorbelasting),
-        ]);
-        return Ok(table.download(format)?.into_response());
+        return Ok(table(user.vereniging_id, (from, to), locale)
+            .await?
+            .download(format)?
+            .into_response());
     }
+    let form = BtwForm::on(from).or_abort(404)?;
+    let overview = Overview::of(user.vereniging_id, from, to).await?;
+    let figure = |code: &str| overview.figure(code);
     let href = |code: &str| format!("/rapporten/btw?tijdvak={from}&rubriek={code}");
     let sections: Vec<Value> = form
         .sections
@@ -96,7 +73,7 @@ pub async fn show(
                 .rubrieken
                 .iter()
                 .map(|rubriek| {
-                    let (omzet, btw) = amounts(rubriek.code);
+                    let (omzet, btw) = overview.amounts(rubriek.code);
                     json!({
                         "rubriek": rubriek.code,
                         "base": rubriek.omzet.map(|_| omzet),
@@ -152,9 +129,87 @@ pub async fn show(
             tijdvak => json!({ "from": from, "to": to }),
             tijdvakken,
             sections,
-            total => owed - voorbelasting,
+            total => overview.total(),
             drill,
         },
     )
     .into_response())
+}
+
+/// The figures of one tijdvak per rubriek, with the btw owed (5a) and the voorbelasting (5b).
+// NOTE: GSP OB aangifte & Suppletie 2025_3: 509406 (5a) sums the btw of rubrieken 1a to 4b, and
+// 509408 is 509406 minus 509407 (5b).
+struct Overview {
+    figures: Vec<BtwFigure>,
+    owed: i64,
+    voorbelasting: i64,
+}
+
+impl Overview {
+    async fn of(vereniging: VerenigingId, from: Date, to: Date) -> laravel::Result<Self> {
+        let figures = report::btw_figures(vereniging, from, to).await?;
+        let owed = figures
+            .iter()
+            .filter(|figure| !figure.rubriek.starts_with('5'))
+            .map(|figure| figure.btw)
+            .sum();
+        let voorbelasting = figures
+            .iter()
+            .find(|figure| figure.rubriek == "5b")
+            .map_or(0, |figure| figure.btw);
+
+        Ok(Self {
+            figures,
+            owed,
+            voorbelasting,
+        })
+    }
+
+    fn figure(&self, code: &str) -> Option<&BtwFigure> {
+        self.figures.iter().find(|figure| figure.rubriek == code)
+    }
+
+    /// The omzet and the btw of a rubriek; 5a sums the btw of the rubrieken above it.
+    fn amounts(&self, code: &str) -> (i64, i64) {
+        match code {
+            "5a" => (0, self.owed),
+            code => self.figure(code).map_or((0, 0), |figure| (figure.omzet, figure.btw)),
+        }
+    }
+
+    /// The btw to pay, negative to get back.
+    fn total(&self) -> i64 {
+        self.owed - self.voorbelasting
+    }
+}
+
+/// Writes the btw overview of the tijdvak from `from` to `to` as a table to export.
+///
+/// # Errors
+///
+/// Returns a `404` when no form of the aangifte covers the tijdvak, the database's error and a
+/// `500` when the strings lack a key.
+pub(crate) async fn table(
+    vereniging: VerenigingId,
+    (from, to): (Date, Date),
+    locale: Locale,
+) -> laravel::Result<Table> {
+    let form = BtwForm::on(from).or_abort(404)?;
+    let overview = Overview::of(vereniging, from, to).await?;
+    let mut table = Table::new(locale, "btw", format!("{from} – {to}"))?.columns(&["rubriek", "omzet", "btwAmount"])?;
+    for rubriek in form.rubrieken() {
+        let (omzet, btw) = overview.amounts(rubriek.code);
+        table.rows.push(vec![
+            Cell::Text(format!("{} {}", rubriek.code, rubriek.label)),
+            rubriek.omzet.map_or(Cell::Empty, |_| Cell::Cents(omzet)),
+            rubriek.btw.map_or(Cell::Empty, |_| Cell::Cents(btw)),
+        ]);
+    }
+    table.rows.push(vec![
+        Cell::Text(table.text("totalBtw")?),
+        Cell::Empty,
+        Cell::Cents(overview.total()),
+    ]);
+
+    Ok(table)
 }
