@@ -12,6 +12,7 @@ mod fetch;
 mod jwt;
 
 use laravel::errors::Status;
+use laravel::http::client::PendingRequest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::Url;
@@ -284,11 +285,22 @@ pub fn authorization_url(
     Ok(url.into())
 }
 
-/// The token endpoint's answer (OIDC Core 1.0 section 3.1.3.3).
+/// The token endpoint's answer (OIDC Core 1.0 section 3.1.3.3); a refresh token comes only when the
+/// issuer grants one (RFC 6749 section 5.1).
 #[derive(Deserialize)]
 pub struct Tokens {
     pub access_token: String,
     pub id_token: String,
+    pub refresh_token: Option<String>,
+}
+
+/// What the issuer answered to a refresh token.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Standing {
+    /// The issuer still admits the user.
+    Admitted,
+    /// The issuer refused the grant: it was revoked, or the user is no longer admitted.
+    Revoked,
 }
 
 /// Exchanges the code for the tokens, authenticating with client_secret_basic.
@@ -297,7 +309,6 @@ pub struct Tokens {
 ///
 /// Returns [`OidcError::Refused`] when the issuer refuses the code, and [`OidcError::Unreachable`]
 /// when it does not answer.
-// NOTE: RFC 6749 section 2.3.1: the id and secret are form-encoded before they go into Basic.
 pub async fn exchange(
     token_endpoint: &str,
     client: &Client<'_>,
@@ -305,21 +316,56 @@ pub async fn exchange(
     code: &str,
     verifier: &str,
 ) -> Result<Tokens, OidcError> {
-    endpoint(token_endpoint)?;
-    let encode = |value: &str| url::form_urlencoded::byte_serialize(value.as_bytes()).collect::<String>();
-    let request = fetch::post(token_endpoint)
-        .basic_auth(encode(client.id), encode(secret))
-        .form([
-            ("grant_type", "authorization_code"),
-            ("code", code),
-            ("redirect_uri", client.redirect_uri),
-            ("code_verifier", verifier),
-        ]);
+    let request = token_request(token_endpoint, client.id, secret)?.form([
+        ("grant_type", "authorization_code"),
+        ("code", code),
+        ("redirect_uri", client.redirect_uri),
+        ("code_verifier", verifier),
+    ]);
 
     fetch::json(request).await.map_err(|error| match error {
         OidcError::Unreachable => OidcError::Refused,
         other => other,
     })
+}
+
+/// Asks the issuer for a new access token with a refresh token, to learn whether it still admits
+/// the user; the new token itself is not used.
+///
+/// # Errors
+///
+/// Returns [`OidcError::Unreachable`] when the issuer does not answer, or answers anything but a
+/// token or `invalid_grant`.
+// NOTE: RFC 6749 sections 6 and 5.2: `invalid_grant` means the refresh token is invalid, expired or
+// revoked; Congressus answers it once the member is no longer active (kennisbank 2743284).
+pub async fn refresh(
+    token_endpoint: &str,
+    client_id: &str,
+    secret: &str,
+    refresh_token: &str,
+) -> Result<Standing, OidcError> {
+    let request = token_request(token_endpoint, client_id, secret)?
+        .form([("grant_type", "refresh_token"), ("refresh_token", refresh_token)]);
+    let (status, body) = fetch::answer(request).await?;
+    if (200..300).contains(&status) {
+        return Ok(Standing::Admitted);
+    }
+    let error = serde_json::from_slice::<Value>(&body).unwrap_or_default();
+    if matches!(status, 400 | 401) && error["error"] == "invalid_grant" {
+        return Ok(Standing::Revoked);
+    }
+    tracing::info!(status, "an issuer answered a refresh with an error");
+
+    Err(OidcError::Unreachable)
+}
+
+/// A request to the token endpoint, authenticated with client_secret_basic.
+// NOTE: RFC 6749 section 2.3.1: the id and secret are form-encoded before they go into Basic.
+fn token_request(token_endpoint: &str, client_id: &str, secret: &str) -> Result<PendingRequest, OidcError> {
+    endpoint(token_endpoint)?;
+    let encode = |value: &str| url::form_urlencoded::byte_serialize(value.as_bytes()).collect::<String>();
+
+    Ok(fetch::post(token_endpoint).basic_auth(encode(client_id), encode(secret)))
 }
 
 /// The claims of an ID token OpenCash reads, after its signature and claims were checked.

@@ -31,6 +31,7 @@ mod fixtures;
 mod hardware_key;
 mod invitations;
 mod issuer_iban;
+mod issuer_revocation;
 mod issuer_sign_in;
 mod journal;
 mod key_rotation;

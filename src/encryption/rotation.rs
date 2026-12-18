@@ -32,6 +32,7 @@ pub const ENCRYPTED: [(&str, &str); 31] = [
     ("users", "issuer_subject"),
     ("users", "issuer_iban"),
     ("issuers", "client_secret"),
+    ("issuer_grants", "refresh_token"),
     ("passkeys", "passkey"),
     ("passkeys", "name"),
     ("kostenplaatsen", "name"),
