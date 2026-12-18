@@ -89,10 +89,25 @@ pub enum InvitationError {
     #[error("the invitation was accepted")]
     #[status(410)]
     Accepted,
+    /// Membership reveals a special category and the bestuur recorded no ground for it yet.
+    #[error("the vereniging records its ground of AVG art. 9 lid 2 first")]
+    #[status(409)]
+    Art9Ground,
     /// A later invitation to the same user voided this one.
     #[error("a later invitation replaced this one")]
     #[status(410)]
     Superseded,
+}
+
+/// Refuses an invitation while membership reveals a special category and no ground is recorded.
+// NOTE: AVG art. 9 lid 1 and lid 2; #607: an account of such a vereniging reveals the category, so
+// nobody is invited before the bestuur records its ground.
+async fn refuse_without_art9_ground(vereniging: VerenigingId) -> laravel::Result<()> {
+    if Vereniging::art9(vereniging).await?.invitations_wait() {
+        return Err(InvitationError::Art9Ground.into());
+    }
+
+    Ok(())
 }
 
 impl Invitation {
@@ -105,7 +120,8 @@ impl Invitation {
     /// Returns a `429` past the limits, a `403` when `actor` may not invite into the role,
     /// [`InvitationError::Bestuurslid`] when a kascommissie invitation names a bestuurslid,
     /// [`InvitationError::Taken`] when the address is a role holder's or a signed-up member's
-    /// without a role to offer, and a key error when the data key cannot be unwrapped.
+    /// without a role to offer, [`InvitationError::Art9Ground`] while the ground of AVG art. 9 is not
+    /// recorded, and a key error when the data key cannot be unwrapped.
     pub async fn send(actor: &User, person: &Person, grant: Option<Grant>) -> laravel::Result<()> {
         lock_vereniging(actor.vereniging_id).await?;
         throttle(actor).await?;
@@ -120,6 +136,7 @@ impl Invitation {
             user: existing.as_ref().map(|user| user.id),
         };
         actor.authorize(InvitationPolicy::create, &invitee).await?;
+        refuse_without_art9_ground(actor.vereniging_id).await?;
         let user = match existing {
             Some(existing) => {
                 let role = existing.role().await?.map(|role| role.kind);
@@ -151,8 +168,9 @@ impl Invitation {
     /// # Errors
     ///
     /// Returns a `429` past the limits, a `403` when `actor` may not invite into the role, a `404`
-    /// when the user is not in the vereniging or was never invited, and
-    /// [`InvitationError::Accepted`] when a passkey accepted the latest invitation.
+    /// when the user is not in the vereniging or was never invited, [`InvitationError::Accepted`]
+    /// when a passkey accepted the latest invitation, and [`InvitationError::Art9Ground`] while the
+    /// ground of AVG art. 9 is not recorded.
     pub async fn resend(actor: &User, user: UserId) -> laravel::Result<Self> {
         lock_vereniging(actor.vereniging_id).await?;
         throttle(actor).await?;
@@ -166,6 +184,7 @@ impl Invitation {
             user: Some(user),
         };
         actor.authorize(InvitationPolicy::create, &invitee).await?;
+        refuse_without_art9_ground(actor.vereniging_id).await?;
         if latest.accepted_at.is_some() {
             return Err(InvitationError::Accepted.into());
         }
