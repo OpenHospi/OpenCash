@@ -348,6 +348,7 @@ const en: Messages = {
         bankUnknownAccount: (last: string) =>
             `Account ${last} is no bank account of the association. Add it in Settings.`,
         bankLineProcessed: 'This bank line is booked already.',
+        bankLineDecided: 'This bank line is decided already.',
         bankOwn: 'Declare that the account belongs to the association.',
         bankLedger: 'Choose an enabled bank account from the chart of accounts.',
         bankLedgerTaken: 'This ledger account has a bank account already.',
@@ -1220,6 +1221,11 @@ const en: Messages = {
         counterparty: 'Counterparty',
         proposal: 'Proposal',
         noProposal: 'No proposal',
+        possibleDuplicate: 'Possible duplicate',
+        possibleDuplicateWhy:
+            'A line with the same date, amount and counterparty was read before. Choose whether this line is the same one or a line of its own.',
+        confirmDuplicate: 'Is a duplicate',
+        keepBoth: 'Keep both',
         book: 'Book',
         bookTitle: (who: string) => `Book: ${who}`,
         account: 'Contra account',

@@ -106,6 +106,13 @@ pub enum AuditAction {
     BankFileKept,
     /// A bank line was booked from Te verwerken; the subject is the line.
     BankLineProcessed,
+    /// A stored bank line read again moved from its line key of version 1 to version 2; the subject
+    /// is the line.
+    BankLineKeyUpgraded,
+    /// The penningmeester confirmed a possible duplicate as a duplicate; the subject is the line.
+    BankLineDuplicateConfirmed,
+    /// The penningmeester kept a possible duplicate as a line of its own; the subject is the line.
+    BankLineDuplicateKept,
     /// A member submitted a declaratie; the subject is the declaratie.
     DeclaratieSubmitted,
     /// The penningmeester approved and booked a declaratie; the subject is the declaratie.
