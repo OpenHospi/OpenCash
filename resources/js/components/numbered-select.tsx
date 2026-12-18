@@ -35,6 +35,9 @@ interface Props {
     onValue?: (value: string) => void;
     /** An item at the end of the list that runs `onSelect` instead of being chosen, such as "Nieuwe subkostenplaats…". */
     action?: { label: string; onSelect: () => void };
+    /** Shows at most this many matches, for a list of thousands such as the RGS codes. */
+    limit?: number;
+    placeholder?: string;
 }
 
 const ACTION = '';
@@ -55,6 +58,8 @@ export function NumberedSelect({
     labelledBy,
     onValue,
     action,
+    limit,
+    placeholder,
 }: Props) {
     const t = useMessages();
     const { locale } = usePage().props;
@@ -74,6 +79,7 @@ export function NumberedSelect({
                 locale={locale}
                 required={!optional}
                 modal
+                limit={limit}
                 value={value}
                 onValueChange={(item: Numbered | null) => {
                     if (action && item?.value === ACTION) {
@@ -96,7 +102,7 @@ export function NumberedSelect({
                     id={id}
                     aria-label={labelledBy ? undefined : label}
                     aria-labelledby={labelledBy}
-                    placeholder={t.numbered.placeholder}
+                    placeholder={placeholder ?? t.numbered.placeholder}
                     className="w-full"
                     showClear={optional}
                 />

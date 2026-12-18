@@ -11,22 +11,27 @@ use serde_json::{Value, json};
 
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
-use crate::models::{Account, LedgerPolicy, RgsMove, RolePolicy, User, today};
+use crate::models::{Account, LedgerPolicy, RgsMove, RolePolicy, User, Vereniging, today};
 
-/// Lists the accounts the chart shows, and the proposed or confirmed move to a later RGS release.
+/// Lists the accounts the chart shows, enabled or not, with the number length, and the proposed or confirmed move to a later RGS release.
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
     let english = matches!(Locale::of(&request), Locale::En);
-    let accounts: Vec<_> = Account::bookable(vereniging, today()?)
+    let accounts: Vec<_> = Account::chart(vereniging, today()?)
         .await?
         .into_iter()
         .map(|account| {
             json!({
+                "id": account.id,
                 "number": account.number,
-                "name": if english { account.name_en } else { account.name },
+                "name": if english { &account.name_en } else { &account.name },
+                "nameNl": account.name,
+                "nameEn": account.name_en,
                 "rgs": account.rgs_code,
                 "kind": account.kind,
+                "enabled": account.enabled,
+                "fitsSide": Account::fits_side(&account.number, &account.rgs_code),
             })
         })
         .collect();
@@ -41,6 +46,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             shell => home::shell(&user).await?,
             accounts,
             rgsMove => rgs_move,
+            numberLength => Vereniging::find_or_fail(vereniging).await?.account_number_length,
+            // The bookable codes of the release, asked for only by the dialogs that pick one.
+            rgsCodes => inertia::optional(async || Account::rgs_codes().await),
             canEdit => user.can(LedgerPolicy::configure, ()).await?,
         },
     ))

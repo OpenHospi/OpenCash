@@ -8,10 +8,10 @@ use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey, bank_accounts,
-    bank_line_bookings, bank_statements, beginbalans, begrotingen, boekjaar_adoptions, boekjaar_closings,
-    boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_statuses, budget_warning, buffer_floor,
-    chart_of_accounts, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
+    account_number_length, account_passkeys, account_recovery, account_recovery_code, account_recovery_passkey,
+    accounts, bank_accounts, bank_line_bookings, bank_statements, beginbalans, begrotingen, boekjaar_adoptions,
+    boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_statuses, budget_warning,
+    buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals, declaratie_overview,
     declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details, document_files,
     document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home, invitations,
     journal_entries, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving, other_sessions,
@@ -171,6 +171,9 @@ pub fn routes(route: &mut Router) {
         route.put("/begrotingen/{begroting}/vaststelling", begrotingen::adopt);
         route.get("/settings/rekeningschema", chart_of_accounts::index);
         route.post("/settings/rekeningschema/overstap", rgs_moves::store);
+        route.put("/settings/rekeningschema/nummerlengte", account_number_length::update);
+        route.post("/accounts", accounts::store);
+        route.patch("/accounts/{account}", accounts::update);
         route.get("/settings/bankrekeningen", bank_accounts::index);
         route.post("/settings/bankrekeningen", bank_accounts::store);
         route.get("/settings/btw", fiscal_status::show);
