@@ -21,7 +21,7 @@ use super::database::check_now;
 use super::journal::{SOURCE, account, line};
 use super::verenigingen::{give_role, member, vereniging};
 
-fn session(vereniging: VerenigingId) -> Value {
+pub(crate) fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
     json!({ "signed_in": SignedIn { vereniging, at: now, seen: now } })
 }
@@ -157,7 +157,7 @@ fn the_generated_herziening_matches_the_vendored_laws() {
 }
 
 /// Buys an asset of `cents` on `on`: 0100 Inventaris against the bank.
-async fn purchase(pen: &User, on: Date, cents: i64) -> laravel::Result<JournalEntry> {
+pub(crate) async fn purchase(pen: &User, on: Date, cents: i64) -> laravel::Result<JournalEntry> {
     let lines = vec![
         line(account("0100").await?, Side::Debit, cents),
         line(account("1100").await?, Side::Credit, cents),
@@ -165,7 +165,7 @@ async fn purchase(pen: &User, on: Date, cents: i64) -> laravel::Result<JournalEn
     JournalEntry::post(pen, SOURCE, NewEntry::new(on, "Geluidsinstallatie".to_owned(), lines)?).await
 }
 
-async fn line_of(entry: &JournalEntry, number: &str) -> laravel::Result<i64> {
+pub(crate) async fn line_of(entry: &JournalEntry, number: &str) -> laravel::Result<i64> {
     let account = account(number).await?;
     Ok(JournalLine::query()
         .filter(JournalLine::journal_entry_id.eq(entry.id) & JournalLine::account_id.eq(account))
@@ -174,7 +174,7 @@ async fn line_of(entry: &JournalEntry, number: &str) -> laravel::Result<i64> {
         .id)
 }
 
-async fn algemeen() -> laravel::Result<String> {
+pub(crate) async fn algemeen() -> laravel::Result<String> {
     Ok(Kostenplaats::query()
         .order_by(Kostenplaats::number)
         .first_or_fail()

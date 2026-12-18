@@ -8,7 +8,7 @@ use laravel::time::ToSpan;
 use laravel::time::civil::Date;
 
 use super::schedule::{self, Herzien};
-use super::{Asset, AssetId, AssetKind};
+use super::{Asset, AssetId, AssetKind, Ratios};
 use crate::models::{Boekjaar, VerenigingId};
 use crate::rules::Herziening;
 
@@ -42,8 +42,9 @@ fn years_after(in_use_on: Date, ends_on: Date) -> laravel::Result<i32> {
 
 impl Asset {
     /// Lists the herziening of `boekjaar` for every asset with voorbelasting in its term, under
-    /// the rule of the boekjaar's last day; `percent` is the boekjaar's definitive deduction ratio,
-    /// which the penningmeester reads from the last aangifte of the boekjaar.
+    /// the rule of the boekjaar's last day, with the deduction ratios the penningmeester set for
+    /// the boekjaar: the omzet ratio for movable assets and services, the onroerend one for
+    /// onroerende zaken (UB OB 1968 art. 11 lid 4).
     ///
     /// # Errors
     ///
@@ -53,7 +54,7 @@ impl Asset {
     pub async fn herziening(
         vereniging: VerenigingId,
         boekjaar: &Boekjaar,
-        percent: Option<i64>,
+        ratios: Ratios,
     ) -> laravel::Result<(Option<&'static Herziening>, Vec<HerzieningRow>)> {
         let Some(rule) = Herziening::on(boekjaar.ends_on) else {
             return Ok((None, Vec::new()));
@@ -66,9 +67,11 @@ impl Asset {
             .await?;
         let mut rows = Vec::new();
         for asset in assets {
-            let (term, share_of) = match asset.kind {
-                AssetKind::OnroerendeZaak => (rule.onroerend_years, rule.onroerend_share),
-                AssetKind::RoerendeZaak | AssetKind::Investeringsdienst => (rule.roerend_years, rule.roerend_share),
+            let (term, share_of, percent) = match asset.kind {
+                AssetKind::OnroerendeZaak => (rule.onroerend_years, rule.onroerend_share, ratios.onroerend),
+                AssetKind::RoerendeZaak | AssetKind::Investeringsdienst => {
+                    (rule.roerend_years, rule.roerend_share, ratios.omzet)
+                }
             };
             let vergoeding = asset
                 .cost
