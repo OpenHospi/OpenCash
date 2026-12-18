@@ -404,6 +404,11 @@ const en: Messages = {
         tooManyInvitations: 'You sent many invitations. Try again later.',
         ingangsdatum: 'Choose a start date.',
         btwId: 'Enter the btw-id as NL, 9 digits, B and 2 digits, such as NL123456789B01.',
+        omzetbelastingnummer: 'Enter the omzetbelastingnummer as 9 digits, B and 2 digits, such as 123456782B01.',
+        omzetbelastingnummerZeros: 'An omzetbelastingnummer does not start with 000.',
+        omzetbelastingnummerSubnummer: 'The subnummer after the B is not 00.',
+        omzetbelastingnummerElfproef:
+            'This omzetbelastingnummer is wrong: the 9 digits before the B fail the elfproef.',
         btwStatus: 'Choose liable for btw, KOR or not liable for btw.',
         tooManySaldi: 'An opening balance has at most 1,000 lines.',
         beginbalansPosted: 'This financial year has its opening balance already. Correct the entry.',
@@ -987,6 +992,7 @@ const en: Messages = {
         withoutKvk: 'Continue without a KvK number',
         otherNumber: 'Other number',
         inUseLine: 'Ask the treasurer or another board member to invite you.',
+        inUseNewBestuur: 'A new board and none of you has access? E-mail us your KvK number:',
         kind: 'Kind of association',
         kinds: {
             studievereniging: 'Study association',
@@ -1094,6 +1100,7 @@ const en: Messages = {
         signInOff: 'Admin sign-in is off on this server.',
         signInRefused: 'This account has no access to the admin dashboard.',
         signInUnavailable: 'Google cannot be reached. Try again later.',
+        signInGroups: 'Google could not read your admin groups.',
         signOut: 'Sign out',
         roles: { support: 'Support', bestuur: 'Board' },
         verenigingen: 'Associations',
@@ -1666,6 +1673,12 @@ const en: Messages = {
         unmarkFor: (tijdvak: string) => `Remove the mark from ${tijdvak}`,
         btwId: 'Btw-id',
         btwIdSave: 'Save btw-id',
+        omzetbelastingnummer: 'Omzetbelastingnummer',
+        omzetbelastingnummerSave: 'Save omzetbelastingnummer',
+        vies: {
+            invalid: 'VIES does not know this btw-id. It is saved all the same; check the number.',
+            unreachable: 'VIES cannot be reached. The btw-id is saved.',
+        },
         btwIdShown: (btwId: string) => `Btw-id ${btwId}`,
     },
     bankrekeningen: {

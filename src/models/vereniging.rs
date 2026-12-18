@@ -70,6 +70,10 @@ pub struct Vereniging {
     /// The btw-id, encrypted under the vereniging's key as record `verenigingen/<id>/btw_id`.
     #[default]
     pub btw_id: Option<Vec<u8>>,
+    /// The omzetbelastingnummer, encrypted under the vereniging's key as record
+    /// `verenigingen/<id>/omzetbelastingnummer`.
+    #[default]
+    pub omzetbelastingnummer: Option<Vec<u8>>,
     /// The items of the "Aan de slag" list the penningmeester skipped.
     #[default]
     pub skipped_start_items: Json<Vec<StartItem>>,

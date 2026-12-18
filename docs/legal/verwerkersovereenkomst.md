@@ -12,7 +12,7 @@ In OpenCash staan gegevens van mensen: leden, leveranciers, vrijwilligers. De pr
 
 1. **Jullie** zijn de vereniging die deze overeenkomst accepteert. Jullie beslissen welke gegevens in de boekhouding staan en waarom. De AVG noemt jullie de verwerkingsverantwoordelijke.
 2. **OpenCash** ("wij") is een dienst van Stichting OpenHospi. Wij bewaren en verwerken de gegevens voor jullie. De AVG noemt ons de verwerker. De gegevens van beide partijen staan in bijlage I.
-3. Voor aanmeldingen, accounts en beveiligingslogs is de stichting zelf verantwoordelijk. Daarover gaat de privacyverklaring van OpenCash, niet deze overeenkomst.
+3. Voor de controle van aanmeldingen en voor beveiligingslogs is de stichting zelf verantwoordelijk. Daarover gaat de privacyverklaring van OpenCash, niet deze overeenkomst. De accounts van jullie gebruikers, de uitnodigingen en de e-mail aan hen verwerken wij voor jullie, onder deze overeenkomst.
 4. OpenCash is alleen voor verenigingen die in Nederland gevestigd zijn.
 
 ## 2. Accepteren
@@ -26,7 +26,7 @@ In OpenCash staan gegevens van mensen: leden, leveranciers, vrijwilligers. De pr
 
 ## 3. Waar het over gaat
 
-Wij verwerken de gegevens alleen om jullie boekhouding te laten werken, zolang jullie OpenCash gebruiken en tot alles verwijderd is. Bijlage II noemt de gegevens, de mensen om wie het gaat en hoelang alles blijft.
+Wij verwerken de gegevens alleen om jullie boekhouding en de accounts van jullie gebruikers te laten werken, zolang jullie OpenCash gebruiken en tot alles verwijderd is. Bijlage II noemt de gegevens, de mensen om wie het gaat en hoelang alles blijft.
 
 ## 4. Wat jullie doen
 
@@ -63,9 +63,9 @@ Wij verwerken de gegevens alleen om jullie boekhouding te laten werken, zolang j
 
 ## 9. Gevoelige gegevens
 
-1. OpenCash vraagt niet om gegevens over gezondheid, geloof, politieke voorkeur of lidmaatschap van een vakbond. Ze kunnen er wel in staan, bijvoorbeeld op een bon.
-2. Heeft jullie vereniging een religieus, politiek of vakbondsdoel, dan verraadt een contributiebetaling al iets over een lid. Meld dat voordat jullie accepteren. Jullie leggen dan zelf vast waarom jullie deze gegevens mogen verwerken (AVG art. 9 lid 2).
-3. Voor deze gegevens gelden alle maatregelen van bijlage III. Wij geven ze aan niemand anders dan de bedrijven in bijlage IV.
+1. OpenCash vraagt niet om gegevens over gezondheid, geloof, politieke voorkeur of lidmaatschap van een vakbond. Ze kunnen er wel in staan, bijvoorbeeld op een bon. Heeft jullie vereniging een religieus, politiek of vakbondsdoel, dan verraadt al een account, een uitnodiging of een contributiebetaling iets over een lid.
+2. Jullie beslissen of jullie zulke gegevens verwerken, en jullie zorgen zelf voor de grond waarop dat mag (AVG art. 9 lid 2). Wij vragen daar niet naar en leggen het niet vast.
+3. Wij verwerken deze gegevens zoals alle andere gegevens onder deze overeenkomst: met alle maatregelen van bijlage III, en alleen met de bedrijven in bijlage IV.
 
 ## 10. Bedrijven die ons helpen
 
@@ -156,9 +156,9 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 
 ## Bijlage II: de gegevens en hoelang ze blijven
 
-**Waarvoor:** de boekhouding van de vereniging bijhouden. Daar horen declaraties, betalingen, het budget per kostenplaats, de controle door de kascommissie, de cijfers voor btw, vennootschapsbelasting en jaarrekening, en de export bij.
+**Waarvoor:** de boekhouding van de vereniging bijhouden. Daar horen declaraties, betalingen, het budget per kostenplaats, de controle door de kascommissie, de cijfers voor btw, vennootschapsbelasting en jaarrekening, en de export bij. Ook de accounts waarmee jullie gebruikers inloggen, en de uitnodigingen en berichten aan hen.
 
-**Wat wij ermee doen:** opslaan, ordenen, bankregels bij boekingen zoeken, tonen aan wie jullie toegang geven, overzichten en exports maken, berichten mailen en verwijderen.
+**Wat wij ermee doen:** opslaan, ordenen, bankregels bij boekingen zoeken, tonen aan wie jullie toegang geven, mensen uitnodigen, overzichten en exports maken, berichten mailen en verwijderen.
 
 **Van wie:** leden en oud-leden, bestuursleden en commissieleden, vrijwilligers, donateurs, en mensen die iets aan de vereniging leveren, betalen of van haar krijgen.
 
@@ -170,7 +170,9 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 - bankafschriften, bonnen, facturen en andere documenten, met alles wat daarop staat;
 - vergoedingen aan vrijwilligers en andere betalingen aan personen;
 - de rol van gebruikers en wie wanneer wat deed in de boekhouding;
-- een geboortedatum, alleen als de Belastingdienst die van jullie vraagt voor een betaling aan iemand.
+- van gebruikers: taal, passkeys (de publieke sleutel en de naam die iemand eraan geeft), herstelcodes als hash, sessies met IP-adres en browser, en bij inloggen via jullie eigen inlogsysteem een kenmerk van het account daar;
+- een geboortedatum, alleen als de Belastingdienst die van jullie vraagt voor een betaling aan iemand;
+- bijzondere gegevens (AVG art. 9), als jullie die verwerken (artikel 9).
 
 **Hoelang:**
 
@@ -179,6 +181,7 @@ Stoppen wij met OpenCash, dan mailen wij jullie dat zo vroeg mogelijk, en minste
 | Een boekjaar met de documenten | 7 jaar na het einde van het boekjaar, daarna nog 1 jaar alleen als export. Dan verwijderen wij het. Het bestuur krijgt 3 maanden, 1 maand en 1 week vooraf bericht. |
 | Een document dat nog nodig is, zoals een lopend contract of een openstaande factuur | 7 jaar na het einde van het boekjaar waarin het afliep, daarna nog 1 jaar als export |
 | Documenten over een gebouw of grond, als jullie btw-ondernemer zijn | tot 9 jaar na het jaar waarin jullie het gingen gebruiken, als dat later is dan hierboven; daarna nog 1 jaar als export |
+| Een account | zolang het bestaat; een gesloten account 30 dagen na het sluiten |
 | Een afgewezen declaratie | de bon en het rekeningnummer 12 maanden, de beslissing 7 jaar |
 | Jullie gebruiken OpenCash lang niet | wij verwijderen daarom niets eerder |
 | Jullie vertrekken | 30 dagen na de einddatum, dan verwijderen (artikel 15 en 16) |

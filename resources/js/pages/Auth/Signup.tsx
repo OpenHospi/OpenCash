@@ -269,6 +269,12 @@ function InUseStep() {
         <>
             <CardContent>
                 <p>{s.inUseLine}</p>
+                <p className="mt-4 text-muted-foreground">
+                    {s.inUseNewBestuur}{' '}
+                    <a href="mailto:support@opencash.nl" className="text-primary underline underline-offset-4">
+                        support@opencash.nl
+                    </a>
+                </p>
             </CardContent>
             <CardFooter className="justify-between gap-2">
                 <Button variant="ghost" nativeButton={false} render={<Link href="/aanmelden" />}>
