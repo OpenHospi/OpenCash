@@ -69,6 +69,9 @@ pub struct Vereniging {
     /// The btw-id, encrypted under the vereniging's key as record `verenigingen/<id>/btw_id`.
     #[default]
     pub btw_id: Option<Vec<u8>>,
+    /// Whether membership reveals a special category of personal data (AVG art. 9 lid 1).
+    #[default]
+    pub special_categories: bool,
 }
 
 impl Vereniging {
