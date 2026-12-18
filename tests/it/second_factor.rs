@@ -446,11 +446,11 @@ async fn a_one_factor_session_reaches_no_page_with_an_id_of_its_role(app: Applic
     ] {
         let mut holder = holder(&app, &idp, &a, sub, Some(grant)).await?;
         let session = one_factor(&app, &idp, &holder).await;
-        for page in &pages {
+        for (case, page) in pages.iter().enumerate() {
             let response = app.get(page).with_cookies_from(&session).await;
             assert!(
                 !response.status().is_success(),
-                "{grant:?} {page}: {}",
+                "{grant:?} page {case}: {}",
                 response.status()
             );
         }
