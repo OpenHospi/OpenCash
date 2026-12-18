@@ -18,10 +18,11 @@ use crate::http::handlers::{
     journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations,
     leaving, mollie_authorizations, mollie_connections, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets,
     passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, rgs_moves, roles,
-    second_factor, sessions, sign_in, sign_in_domains, sign_in_settings, signup, site, subkostenplaatsen,
-    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren,
-    xaf_import_confirmations, xaf_imports,
+    second_factor, sessions, sign_in, sign_in_domains, sign_in_settings, signup, site, skipped_start_items,
+    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in,
+    vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
+use crate::http::handlers::{declaratie_payouts, payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
 pub fn routes(route: &mut Router) {
@@ -144,10 +145,14 @@ pub fn routes(route: &mut Router) {
             .middleware(LimitUploads::megabytes(11));
         route.get("/declaraties/beoordelen", declaratie_queue::index);
         route.get("/declaraties/alle", declaratie_overview::index);
+        route.get("/declaraties/uitbetalen", payment_files::index);
+        route.post("/declaraties/betaalbestanden", payment_files::store);
+        route.get("/declaraties/betaalbestanden/{file}", payment_files::show);
         route.get("/declaraties/{declaratie}", declaraties::show);
         route.get("/declaraties/{declaratie}/bon/{page}", declaratie_receipts::show);
         route.post("/declaraties/{declaratie}/goedkeuring", declaratie_approvals::store);
         route.post("/declaraties/{declaratie}/afwijzing", declaratie_rejections::store);
+        route.post("/declaraties/{declaratie}/vrijgave", payment_file_releases::store);
         route.get("/betalingen-aan-personen", betalingen_aan_personen::index);
         route.post("/betalingen-aan-personen", betalingen_aan_personen::store);
         route.put("/betalingen-aan-personen/jaar", vrijwilligersregeling_jaren::update);
@@ -236,6 +241,7 @@ pub fn routes(route: &mut Router) {
         route.patch("/accounts/{account}", accounts::update);
         route.get("/settings/bankrekeningen", bank_accounts::index);
         route.post("/settings/bankrekeningen", bank_accounts::store);
+        route.put("/settings/bankrekeningen/uitbetalen", declaratie_payouts::update);
         route.put("/settings/bankrekeningen/{bank}", bank_accounts::update);
         route.get("/settings/btw", fiscal_status::show);
         route.put("/settings/btw", fiscal_status::update);
@@ -247,6 +253,8 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/sign-in/domains", sign_in_domains::store);
         route.put("/settings/sign-in/domains/{domain}", sign_in_domains::update);
         route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
+        route.post("/aan-de-slag/overgeslagen", skipped_start_items::store);
+        route.delete("/aan-de-slag/overgeslagen", skipped_start_items::destroy);
         route.get("/settings/boekjaren", boekjaren::index);
         route.post("/settings/boekjaren", boekjaren::store);
         route.post("/settings/boekjaren/{boekjaar}/afsluiting", boekjaar_closings::store);

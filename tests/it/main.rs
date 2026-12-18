@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+mod aan_de_slag;
 mod account_postings;
 mod accounts;
 mod admin;
@@ -44,12 +45,14 @@ mod language;
 mod leaving;
 mod log;
 mod mail;
+mod mail_privacy;
 mod mailables;
 mod mollie;
 mod mollie_live;
 mod overview;
 mod passkey_resets;
 mod passkeys;
+mod payment_files;
 mod recovery;
 mod reports;
 mod rgs_mutatie;

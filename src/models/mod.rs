@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+mod aan_de_slag;
 mod account;
 mod admin;
 mod audit_record;
@@ -25,6 +26,7 @@ mod kostenplaats;
 mod leaving;
 mod mollie_connection;
 mod passkey;
+mod payment_file;
 pub mod report;
 pub mod rgs;
 mod role;
@@ -36,6 +38,7 @@ mod user;
 mod vereniging;
 pub mod xaf_switch;
 
+pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
 pub use audit_record::{AuditAction, AuditRecord};
@@ -78,6 +81,9 @@ pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
     RecoveryCodeMail, ResetError, backed_up, device_bound,
+};
+pub use payment_file::{
+    DeclaratiePayout, PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder,
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};

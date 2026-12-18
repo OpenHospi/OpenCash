@@ -5,13 +5,15 @@
 
 use laravel::mail::{self, Mailable};
 use laravel::queue::{Queueable, job};
+use laravel::url;
 use serde_json::Value;
 
 use super::{Declaratie, DeclaratieId};
+use crate::http::handlers::declaraties;
 use crate::http::handlers::language::Locale;
-use crate::models::{User, Vereniging, VerenigingId};
+use crate::models::{User, VerenigingId};
 
-/// The e-mail to the submitter of a declaratie, without its amount.
+/// The e-mail to the submitter of a declaratie, with a link to it and nothing of its content.
 // NOTE: docs/ARCHITECTURE.md 4.4 (owner, 2026-12-15): a member gets an e-mail for every submitted
 // declaratie, so one submitted from a taken-over session does not go unseen.
 #[derive(Debug, Mailable)]
@@ -21,26 +23,24 @@ pub struct DeclaratieMail {
     t: Value,
     why: String,
     locale: Locale,
-    description: String,
-    vereniging: String,
+    link: String,
 }
 
 impl DeclaratieMail {
-    /// Writes the e-mail about the declaratie `description` in `vereniging`, in `locale`.
+    /// Writes the e-mail about the declaratie at `link`, in `locale`.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, description: &str, vereniging: &str) -> laravel::Result<Self> {
+    pub fn new(locale: Locale, link: String) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "declaratie_submitted")?;
-        let why = crate::mail::why(&t, "declaratie_submitted")?.replace(":vereniging", vereniging);
+        let why = crate::mail::why(&t, "declaratie_submitted")?;
         Ok(Self {
             subject,
             t,
             why,
             locale,
-            description: description.to_owned(),
-            vereniging: vereniging.to_owned(),
+            link,
         })
     }
 }
@@ -71,8 +71,7 @@ impl DeclaratieNotice {
                     .await?;
                 let notice = DeclaratieMail::new(
                     submitter.language().await?,
-                    &declaratie.decrypt_description().await?,
-                    &Vereniging::find_or_fail(vereniging).await?.name,
+                    url::route(declaraties::show, declaratie.id)?,
                 )?;
 
                 Ok((submitter.person().await?, notice))

@@ -41,27 +41,19 @@ The tests use 4 connections per pool and at most 16 test threads
 (`src/testing.rs`, `scripts/dev/with-scratch-services.sh`). Most tests use
 the memory cache, so their cache pool never opens.
 
-## An upload holds a connection, never a lock
+## An upload holds no connection and no lock
 
 Every signed-in request runs in one transaction (`scope_to_vereniging` in
 `src/http/middleware/sign_in_scope.rs`), so it holds one connection of the
 default pool from its first query to its response, and a refused upload
-rolls back everything the request wrote. A form with an upload reads every
-file before it writes anything: the entry, the document and the audit record
-come after the read, so a slow file holds no lock on a boekjaar or on the
-audit chain that another request waits on
+rolls back everything the request wrote. A form's uploads are read before
+that: `read_uploads` (`src/http/middleware/upload_reading.rs`) runs in the
+web group before `scope_to_vereniging`, reads every file of a signed-in
+form, and the handler gets the remembered result. A read takes at most 10
+seconds per file, two files at once (`src/models/document.rs`), and holds
+neither a connection nor a lock on a boekjaar or the audit chain
 (`a_slow_receipt_holds_no_lock_another_booking_waits_on` in
-`tests/it/documents.rs`).
-
-The read still holds its request's connection. It takes at most 10 seconds
-per file, and the server reads two files at once (`src/models/document.rs`);
-an upload that waits for its turn holds its connection as well. With the
-default pool of 10, ten uploads at once take the whole pool, and a request
-behind them waits up to the 30-second acquire timeout before it fails. A
-PDF built to draw slowly takes the full 10 seconds; a receipt or an invoice
-reads in well under a second. For the pilot's two or three verenigingen this
-is accepted; when uploads at once come near the pool, raise
-`DB_MAX_CONNECTIONS` and recompute the budget above.
+`tests/it/documents.rs` runs on a pool of one connection).
 
 ## Who owns the schema
 

@@ -27,9 +27,9 @@ const ACCESS: &str = "access_SyntheticAccessToken01";
 const SETTINGS: &str = "/settings/koppelingen";
 const MOLLIE: &str = "/integrations/mollie";
 /// Every scope OpenCash asks, as Mollie lists the granted ones.
-const GRANTED: &str = "payments.read refunds.read settlements.read balances.read invoices.read organizations.read webhooks.read webhooks.write";
+pub(crate) const GRANTED: &str = "payments.read refunds.read settlements.read balances.read invoices.read organizations.read webhooks.read webhooks.write";
 
-fn with_mollie() -> Application {
+pub(crate) fn with_mollie() -> Application {
     app::testing::configure()
         .with_env("MOLLIE_CLIENT_ID", CLIENT_ID)
         .with_env("MOLLIE_CLIENT_SECRET", CLIENT_SECRET)
@@ -44,7 +44,7 @@ fn without_mollie() -> Application {
 }
 
 /// Fakes Mollie with `tokens` at its token endpoint; the key service runs for real.
-fn mollie(tokens: impl Into<client::FakeHandler>) -> client::HttpFake {
+pub(crate) fn mollie(tokens: impl Into<client::FakeHandler>) -> client::HttpFake {
     let openbao = laravel::config()
         .section::<OpenBao>()
         .address
@@ -59,7 +59,7 @@ fn mollie(tokens: impl Into<client::FakeHandler>) -> client::HttpFake {
         )
 }
 
-fn tokens(scope: &str) -> Value {
+pub(crate) fn tokens(scope: &str) -> Value {
     json!({
         "access_token": ACCESS,
         "refresh_token": REFRESH,
@@ -99,7 +99,7 @@ async fn callback(
 }
 
 /// Connects Mollie for `pen` and returns the callback's response.
-async fn connect(app: &Application, vereniging: VerenigingId, pen: &app::models::User) -> TestResponse {
+pub(crate) async fn connect(app: &Application, vereniging: VerenigingId, pen: &app::models::User) -> TestResponse {
     let start = as_user(app.post(MOLLIE), vereniging, pen).await;
     let state = authorization(&start)["state"].clone();
     callback(

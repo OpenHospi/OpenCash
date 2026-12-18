@@ -1,0 +1,1 @@
+- No e-mail from OpenCash names the vereniging, a person, a declaratie or an amount any more: each one says what happened in general words and links to the item in OpenCash.

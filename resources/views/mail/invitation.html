@@ -8,8 +8,8 @@
 {% block content %}
 {%- set m = t.invitation -%}
 <h1>{{ m.title }}</h1>
-<p>{{ m.greeting|replace(":name", name) }}</p>
-<p>{{ m.body|replace(":hours", hours|string)|replace(":vereniging", vereniging) }}</p>
+<p>{{ m.greeting }}</p>
+<p>{{ m.body|replace(":hours", hours|string) }}</p>
 {{ mail.button(m.button, enrol) }}
 <p>{{ m.sign_in }} <a href="{{ sign_in }}">{{ sign_in }}</a></p>
 {% endblock %}
