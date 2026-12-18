@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+mod aan_de_slag;
 mod account_postings;
 mod accounts;
 mod admin;

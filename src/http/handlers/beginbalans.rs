@@ -13,10 +13,14 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries};
 use crate::models::beginbalans::{self, Beginbalans};
-use crate::models::{Account, BoekjaarState, Document, JournalEntry, LedgerPolicy, User, XafImport};
 
-/// Shows the beginbalans: the form while the first boekjaar has none, the mapping of a read-in XAF
-/// while it waits, its saldi once posted.
+use crate::models::xaf_switch::CodeKind;
+use crate::models::{
+    Account, BoekjaarState, BtwPlicht, BtwStatus, Document, JournalEntry, LedgerPolicy, User, XafSwitch,
+};
+
+/// Shows the beginbalans: the form while the first boekjaar has none, the mapping of a switch while
+/// it waits, its saldi once posted.
 pub async fn show(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let boekjaar = beginbalans::first_boekjaar(user.vereniging_id).await?;
@@ -32,12 +36,21 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
     let can_add_document = entry.is_some() && user.can(LedgerPolicy::configure, ()).await?;
     let can_enter =
         entry.is_none() && boekjaar.state == BoekjaarState::Open && user.can(LedgerPolicy::configure, ()).await?;
-    let xaf = match XafImport::of(user.vereniging_id).await? {
-        Some(import) if import.journal_entry_id.is_some() => json!({ "fiscalYear": import.fiscal_year }),
-        Some(import) if can_enter => {
-            let mappings = import.mappings().await?;
-            let result: i64 = mappings.iter().filter(|row| !row.balans).map(|row| row.closing).sum();
-            let accounts: Vec<Value> = Account::chart(user.vereniging_id, boekjaar.starts_on)
+    let xaf = match XafSwitch::of(user.vereniging_id).await? {
+        Some(switch) if switch.journal_entry_id.is_some() => json!({
+            "switchedOn": switch.switched_on,
+            "files": files(&switch).await?,
+        }),
+        Some(switch) if can_enter => {
+            let mappings = switch.mappings().await?;
+            let result: i64 = mappings.iter().filter(|row| !row.balans).map(|row| row.opening).sum();
+            let codes = switch.proposals().await?;
+            let vereniging = user.vereniging_id;
+            let btw_plichtig = BtwStatus::query()
+                .filter(BtwStatus::vereniging_id.eq(vereniging) & BtwStatus::status.eq(BtwPlicht::BtwPlichtig))
+                .exists()
+                .await?;
+            let accounts: Vec<Value> = Account::chart(vereniging, boekjaar.starts_on)
                 .await?
                 .into_iter()
                 .map(|account| {
@@ -50,13 +63,16 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
                 })
                 .collect();
             json!({
-                "fiscalYear": import.fiscal_year,
-                "endsOn": import.ends_on,
+                "switchedOn": switch.switched_on,
+                "files": files(&switch).await?,
                 "result": -result,
                 "rows": mappings,
+                "noVatCodes": btw_plichtig && !codes.iter().any(|code| code.kind == CodeKind::Vat),
+                "codes": codes,
                 "accounts": accounts,
                 "rgsCodes": Account::rgs_codes().await?,
-                "kostenplaatsen": journal_entries::kostenplaatsen(user.vereniging_id).await?,
+                "kostenplaatsen": journal_entries::kostenplaatsen(vereniging).await?,
+                "subkostenplaatsen": journal_entries::subkostenplaatsen(vereniging).await?,
             })
         }
         _ => Value::Null,
@@ -111,4 +127,14 @@ pub async fn store(
     JournalEntry::post(&user, "POST /beginbalans", entry).await?;
 
     Ok(redirect!(show))
+}
+
+/// Lists the files of a switch for the page: which boekjaar each holds.
+async fn files(switch: &XafSwitch) -> laravel::Result<Vec<Value>> {
+    Ok(switch
+        .files()
+        .await?
+        .into_iter()
+        .map(|file| json!({ "kind": file.kind, "fiscalYear": file.fiscal_year, "endsOn": file.ends_on }))
+        .collect())
 }

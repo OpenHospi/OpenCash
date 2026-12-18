@@ -225,6 +225,7 @@ const en: Messages = {
         other: 'This page cannot be shown.',
     },
     validation: {
+        startItem: 'Choose a step of Get started.',
         months: 'Choose a first month that is not after the last.',
         member: 'Choose a member from the list.',
         minutes: 'Enter a number of hours above 0.',
@@ -333,6 +334,24 @@ const en: Messages = {
         xafNumberFree: 'No account number after this one is free.',
         xafResultAccount: 'Enable an account with RGS code BEivOreRvh (result of the year) for the result.',
         xafEmpty: 'The file has no balance to book.',
+        xafNoFile: 'Choose at least one XAF file.',
+        xafCurrentYear: (years: string) => {
+            const [from, to] = years.split('|');
+            return `This file must hold the first financial year in OpenCash, ${from} to ${to}.`;
+        },
+        xafSwitchDate: (years: string) => {
+            const [from, to] = years.split('|');
+            return `Choose a date from ${from} to ${to}.`;
+        },
+        xafAfterSwitch: (nr: string) => `Transaction ${nr} falls on or after the switch date.`,
+        xafCarriedOver: (account: string) =>
+            `The opening balance of account ${account} differs from its closing balance in the last closed year.`,
+        xafCarriedOverResult: 'The equity does not open with the result of the last closed year.',
+        xafAccountKind: (account: string) =>
+            `Account ${account} is a balance account in one file and not in the other.`,
+        xafProjectKostenplaats: 'A line has a cost centre that differs from the cost centre of its project.',
+        btwCode: 'Choose a btw box.',
+        subkostenplaatsUnknown: 'This sub cost centre does not belong to the association.',
         bankEntryUnreadable: (name: string) => `${name} in the ZIP file is no camt.053 statement OpenCash can read.`,
         bankZipDamaged: 'This ZIP file is damaged or OpenCash cannot unpack it.',
         bankZipEntries: 'This ZIP file holds too many files. Upload the statements in smaller parts.',
@@ -568,10 +587,19 @@ const en: Messages = {
             title: (year: string) => `Map XAF ${year}`,
             line: (date: string, result: string) =>
                 `Closing balances at ${date}. The result of ${result} goes to the result of the year.`,
-            file: 'XAF file',
+            closedFile: 'XAF of the last closed financial year',
+            currentFile: 'XAF of this financial year up to the switch',
+            switchedOn: 'First day in OpenCash',
+            switchLine: (date: string) =>
+                `The opening balance comes from the file. OpenCash books from ${date}; the entries before stay as history.`,
             read: 'Read',
             fileAccount: 'Account in the file',
-            closing: 'Closing balance',
+            opening: 'Opening balance',
+            codes: 'Codes in the file',
+            kinds: { cost: 'Cost centre', project: 'Project', vat: 'Btw code' },
+            targets: { cost: 'Cost centre', project: 'Sub cost centre', vat: 'Btw box' },
+            noVatCodes:
+                'The association files btw, but the file has no btw codes. The history then counts in no btw return.',
             account: 'OpenCash account',
             newAccount: (number: string) => `New account ${number}`,
             rgs: 'RGS code',
@@ -1726,6 +1754,29 @@ const en: Messages = {
     session: {
         signOut: 'Sign out',
         endAll: 'Sign out everywhere',
+    },
+    aanDeSlag: {
+        title: 'Get started',
+        skip: 'Skip',
+        skipItem: (item: string) => `Skip ${item}`,
+        done: 'Done',
+        skipped: 'Skipped',
+        showAgain: 'Show again',
+        items: {
+            beginbalans: 'Check the financial year and opening balance',
+            congressus: 'Connect Congressus',
+            mollie: 'Connect Mollie',
+            bank: 'Upload the first bank statement',
+            bestuur: 'Invite board members',
+        },
+        hints: {
+            beginbalans:
+                'Is the start of the financial year right? Enter the opening balance or read in the XAF of your previous package.',
+            congressus: 'Members then sign in through your Congressus site.',
+            mollie: "Receive members' payments in your own Mollie account.",
+            bank: 'Upload a camt.053 or MT940 file from your bank.',
+            bestuur: 'Give at least one other board member access.',
+        },
     },
     home: {
         openFigure: (label: string) => `Open ${label}`,

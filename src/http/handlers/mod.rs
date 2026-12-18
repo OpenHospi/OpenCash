@@ -80,6 +80,7 @@ pub mod sign_in_domains;
 pub mod sign_in_settings;
 pub mod signup;
 pub mod site;
+pub mod skipped_start_items;
 pub mod special_categories;
 pub mod subkostenplaatsen;
 pub mod subkostenplaatsen_layer;

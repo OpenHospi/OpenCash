@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+mod aan_de_slag;
 mod account;
 mod admin;
 mod audit_record;
@@ -35,8 +36,9 @@ mod special_categories;
 mod subkostenplaats;
 mod user;
 mod vereniging;
-pub mod xaf_import;
+pub mod xaf_switch;
 
+pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
 pub use audit_record::{AuditAction, AuditRecord};
@@ -91,7 +93,9 @@ pub use special_categories::{Art9Ground, SpecialCategories, SpecialCategoriesPol
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
 pub use vereniging::{IntegrationPolicy, Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
-pub use xaf_import::{XafImport, XafImportAccount, XafImportAccountId, XafImportId};
+pub use xaf_switch::{
+    XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId,
+};
 
 /// Defines the id of a model, so one id never passes for another.
 macro_rules! id {

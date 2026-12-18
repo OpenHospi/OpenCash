@@ -12,7 +12,7 @@ test('the penningmeester enters the beginbalans once and reads it back', async (
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('button', { name: 'Beginbalans' }).click();
+    await page.getByRole('button', { name: 'Beginbalans', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: /^Beginbalans / })).toBeVisible();
     await expectNoAxeViolations(page);
 
@@ -44,22 +44,45 @@ test('the penningmeester enters the beginbalans once and reads it back', async (
     await screenshot(page, testInfo, 'beginbalans-geboekt');
 });
 
-/** A synthetic XAF 4.0 file of boekjaar 2025-2026, the year before the vereniging's first boekjaar in OpenCash. */
-function auditfile() {
+type Side = 'D' | 'C';
+
+/** Writes euro cents as an XAF decimal, 1850.00 for 185000. */
+const euros = (cents: number) => `${Math.trunc(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+
+/** A transaction of a synthetic XAF: one debit and one credit line, with an optional kostenplaats code. */
+interface Booking {
+    nr: number;
+    on: string;
+    debit: string;
+    credit: string;
+    /** Euro cents. */
+    amount: number;
+    cost?: string;
+}
+
+/** Builds a synthetic XAF 4.0 file of one boekjaar: a fixed chart, the opening balance and the transactions. */
+function auditfile(
+    year: { label: string; start: string; end: string; created: string },
+    opening: [string, number, Side][],
+    bookings: Booking[],
+) {
     const account = (id: string, name: string, type: 'B' | 'P', rgs?: string) =>
         `<ledgerAccount><accID>${id}</accID><accDesc>${name}</accDesc><accTp>${type}</accTp>` +
         `${rgs ? `<RGScode>${rgs}</RGScode>` : ''}</ledgerAccount>`;
-    const line = (nr: number, id: string, amount: string, side: 'D' | 'C') =>
-        `<trLine><nr>${nr}</nr><accID>${id}</accID><docRef>1</docRef><effDate>2026-03-01</effDate>` +
-        `<amnt>${amount}</amnt><amntTp>${side}</amntTp></trLine>`;
-    const transaction = (nr: number, debit: string, credit: string, amount: string) =>
-        `<transaction><nr>${nr}</nr><desc>Boeking</desc><periodNumber>1</periodNumber><trDt>2026-03-01</trDt>` +
-        `${line(1, debit, amount, 'D')}${line(2, credit, amount, 'C')}</transaction>`;
+    const line = (nr: number, id: string, booking: Booking, side: Side) =>
+        `<trLine><nr>${nr}</nr><accID>${id}</accID><docRef>1</docRef><effDate>${booking.on}</effDate>` +
+        `<amnt>${euros(booking.amount)}</amnt><amntTp>${side}</amntTp>` +
+        `${booking.cost && side === 'C' ? `<cost>${booking.cost}</cost>` : ''}</trLine>`;
+    const transaction = (booking: Booking) =>
+        `<transaction><nr>${booking.nr}</nr><desc>Boeking ${booking.nr}</desc><periodNumber>1</periodNumber>` +
+        `<trDt>${booking.on}</trDt>${line(1, booking.debit, booking, 'D')}${line(2, booking.credit, booking, 'C')}</transaction>`;
+    const debit = euros(opening.reduce((sum, [, cents, side]) => (side === 'D' ? sum + cents : sum), 0));
+    const moved = euros(bookings.reduce((sum, booking) => sum + booking.amount, 0));
     return (
         '<?xml version="1.0" encoding="UTF-8"?>' +
         '<auditfile xmlns="http://www.odb.belastingdienst.nl/Belastingdienst/BCPP/1.1/structures/XmlauditfileXAF_4.0">' +
-        '<header><fiscalYear>2025-2026</fiscalYear><startDate>2025-09-01</startDate><endDate>2026-08-31</endDate>' +
-        '<curCode>EUR</curCode><dateCreated>2026-09-10</dateCreated><softwareDesc>Ander pakket</softwareDesc>' +
+        `<header><fiscalYear>${year.label}</fiscalYear><startDate>${year.start}</startDate><endDate>${year.end}</endDate>` +
+        `<curCode>EUR</curCode><dateCreated>${year.created}</dateCreated><softwareDesc>Ander pakket</softwareDesc>` +
         '<softwareVersion>1</softwareVersion><RGSVersion>3.9</RGSVersion></header>' +
         '<company><companyName>Studievereniging Proef</companyName><taxRegistrationCountry>NL</taxRegistrationCountry>' +
         '<taxRegIdent></taxRegIdent><generalLedger>' +
@@ -69,17 +92,55 @@ function auditfile() {
         account('8000', 'Contributie', 'P', 'WOvbSgbBvlBvl') +
         account('4210', 'Kosten Acie', 'P', 'WBedAlkOal') +
         account('4999', 'Diverse kosten', 'P') +
-        '</generalLedger><periods><period><periodNumber>1</periodNumber><startDatePeriod>2025-09-01</startDatePeriod>' +
-        '<endDatePeriod>2026-08-31</endDatePeriod></period></periods>' +
-        '<openingBalance><linesCount>2</linesCount><totalDebit>1500.00</totalDebit><totalCredit>1500.00</totalCredit>' +
-        '<obLine><nr>1</nr><accID>1100</accID><amnt>1500.00</amnt><amntTp>D</amntTp></obLine>' +
-        '<obLine><nr>2</nr><accID>0500</accID><amnt>1500.00</amnt><amntTp>C</amntTp></obLine></openingBalance>' +
-        '<transactions><linesCount>6</linesCount><totalDebit>650.00</totalDebit><totalCredit>650.00</totalCredit>' +
+        `</generalLedger><periods><period><periodNumber>1</periodNumber><startDatePeriod>${year.start}</startDatePeriod>` +
+        `<endDatePeriod>${year.end}</endDatePeriod></period></periods>` +
+        `<openingBalance><linesCount>${opening.length}</linesCount><totalDebit>${debit}</totalDebit><totalCredit>${debit}</totalCredit>` +
+        opening
+            .map(
+                ([id, amount, side], at) =>
+                    `<obLine><nr>${at + 1}</nr><accID>${id}</accID><amnt>${euros(amount)}</amnt><amntTp>${side}</amntTp></obLine>`,
+            )
+            .join('') +
+        '</openingBalance>' +
+        `<transactions><linesCount>${bookings.length * 2}</linesCount><totalDebit>${moved}</totalDebit><totalCredit>${moved}</totalCredit>` +
         '<journal><jrnID>M</jrnID><desc>Memoriaal</desc>' +
-        transaction(1, '1100', '8000', '500.00') +
-        transaction(2, '4210', '1100', '120.00') +
-        transaction(3, '4999', '1100', '30.00') +
+        bookings.map(transaction).join('') +
         '</journal></transactions></company></auditfile>'
+    );
+}
+
+/** A synthetic XAF 4.0 file of boekjaar 2025-2026, the year before the vereniging's first boekjaar in OpenCash. */
+function xafClosed() {
+    const on = '2026-03-01';
+    return auditfile(
+        { label: '2025-2026', start: '2025-09-01', end: '2026-08-31', created: '2026-09-10' },
+        [
+            ['1100', 150_000, 'D'],
+            ['0500', 150_000, 'C'],
+        ],
+        [
+            { nr: 1, on, debit: '1100', credit: '8000', amount: 50_000 },
+            { nr: 2, on, debit: '4210', credit: '1100', amount: 12_000 },
+            { nr: 3, on, debit: '4999', credit: '1100', amount: 3_000 },
+        ],
+    );
+}
+
+/**
+ * A synthetic XAF 4.0 file of boekjaar 2026-2027 up to the switch on 2026-12-01: it opens with the
+ * closing balance of {@link xafClosed}, its result in the reserve.
+ */
+function xafCurrent() {
+    return auditfile(
+        { label: '2026-2027', start: '2026-09-01', end: '2027-08-31', created: '2026-12-01' },
+        [
+            ['1100', 185_000, 'D'],
+            ['0500', 185_000, 'C'],
+        ],
+        [
+            { nr: 1, on: '2026-10-03', debit: '1100', credit: '8000', amount: 24_000, cost: '210' },
+            { nr: 2, on: '2026-11-12', debit: '4210', credit: '1100', amount: 6_000 },
+        ],
     );
 }
 
@@ -90,8 +151,8 @@ test('the penningmeester reads in the last year closed elsewhere and maps its ac
 
     await page.getByRole('button', { name: 'XAF inlezen' }).click();
     await page
-        .getByLabel('XAF-bestand')
-        .setInputFiles({ name: 'auditfile.xaf', mimeType: 'application/xml', buffer: Buffer.from(auditfile()) });
+        .getByLabel('XAF van het laatst afgesloten boekjaar')
+        .setInputFiles({ name: 'auditfile.xaf', mimeType: 'application/xml', buffer: Buffer.from(xafClosed()) });
     await expectNoAxeViolations(page);
     await page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }).click();
 
@@ -109,4 +170,45 @@ test('the penningmeester reads in the last year closed elsewhere and maps its ac
     await expect(page.getByRole('cell', { name: '€ 1.850,00', exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'beginbalans-xaf-geboekt');
+});
+
+test('the penningmeester switches to OpenCash in the middle of the boekjaar', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+    await page.goto('/beginbalans');
+
+    await page.getByRole('button', { name: 'XAF inlezen' }).click();
+    await page
+        .getByLabel('XAF van dit boekjaar tot de overstap')
+        .setInputFiles({ name: 'lopend.xaf', mimeType: 'application/xml', buffer: Buffer.from(xafCurrent()) });
+    await page.getByLabel('Eerste dag in OpenCash').fill('2026-12-01');
+    await page
+        .getByLabel('XAF van het laatst afgesloten boekjaar')
+        .setInputFiles({ name: 'afgesloten.xaf', mimeType: 'application/xml', buffer: Buffer.from(xafClosed()) });
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'beginbalans-xaf-overstap-inlezen');
+    await page.getByRole('dialog').getByRole('button', { name: 'Inlezen' }).click();
+
+    await expect(page.getByRole('heading', { name: 'XAF 2025-2026 + 2026-2027 koppelen' })).toBeVisible();
+    await expect(page.getByText(/OpenCash boekt vanaf 1 dec 2026/)).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Kostenplaats (Kostenplaats 210)' })).toBeVisible();
+    const code = page.getByRole('combobox', { name: 'RGS-code (4999 Diverse kosten)' });
+    await code.fill('WBedAlkOal');
+    await page.getByRole('option', { name: 'WBedAlkOal', exact: true }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'beginbalans-xaf-overstap');
+    await page.getByRole('button', { name: 'Koppeling bevestigen en boeken' }).click();
+
+    await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Auditfile 2025-2026' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Auditfile 2026-2027' })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // The history shows in the grootboek beside the bookings in OpenCash, without a link.
+    await page.getByRole('link', { name: 'Grootboek', exact: true }).click();
+    await page.getByRole('link', { name: 'Rekening 1100 Bank openen' }).click();
+    await expect(page.getByText('XAF 1', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /XAF 1/ })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'rapporten-rekening-xaf');
 });
