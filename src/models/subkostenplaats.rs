@@ -238,9 +238,13 @@ impl Subkostenplaats {
                FROM journal_lines l
                JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
                JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
-               JOIN rgs_codes r ON r.version = a.rgs_version AND r.code = a.rgs_code
+               LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = e.boekjaar_id
+                                            AND s.account_id = l.account_id
+               CROSS JOIN LATERAL (SELECT coalesce(s.rgs_version, a.rgs_version) AS rgs_version,
+                                          coalesce(s.rgs_code, a.rgs_code) AS rgs_code) k
+               JOIN rgs_codes r ON r.version = k.rgs_version AND r.code = k.rgs_code
               WHERE l.vereniging_id = {vereniging} AND l.kostenplaats_id = {kostenplaats}
-                AND e.boekjaar_id = {boekjaar} AND a.rgs_code LIKE 'W%'
+                AND e.boekjaar_id = {boekjaar} AND k.rgs_code LIKE 'W%'
               GROUP BY l.subkostenplaats_id"
         )
         .select_as::<Figures>()

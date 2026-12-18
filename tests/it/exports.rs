@@ -147,7 +147,7 @@ async fn the_csv_tables_read_back_give_the_saldibalans_of_each_boekjaar(app: App
                     .filter(Boekjaar::id.eq(boekjaar))
                     .first_or_fail()
                     .await?;
-                report::saldi(&boekjaar).await
+                report::saldi(&boekjaar, &boekjaar).await
             })
             .await?
             .into_iter()

@@ -36,14 +36,14 @@ pub async fn show(
             .download(format)?
             .into_response());
     }
-    let saldi = report::saldi(boekjaren.shown()).await?;
+    let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?;
     let bestemming = report::resultaatbestemming(boekjaren.shown()).await?;
     // A first boekjaar has no prior year in OpenCash, so its column stays empty.
     let prior = prior_boekjaar(&boekjaren);
     let (previous, previous_result) = match prior {
         Some(boekjaar) => (
-            Some(report::saldi(boekjaar).await?),
+            Some(report::saldi(boekjaar, boekjaren.shown()).await?),
             Some(report::result(boekjaar).await?),
         ),
         None => (None, None),
@@ -95,14 +95,14 @@ pub async fn show(
 /// Returns the database's error, a key error when a name does not decrypt, and a `500` when the
 /// strings lack a key.
 pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Result<Table> {
-    let saldi = report::saldi(boekjaren.shown()).await?;
+    let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let result = report::result(boekjaren.shown()).await?;
     let bestemming = report::resultaatbestemming(boekjaren.shown()).await?;
     // A first boekjaar has no prior year in OpenCash, so its column stays empty.
     let prior = prior_boekjaar(boekjaren);
     let (previous, previous_result) = match prior {
         Some(boekjaar) => (
-            Some(report::saldi(boekjaar).await?),
+            Some(report::saldi(boekjaar, boekjaren.shown()).await?),
             Some(report::result(boekjaar).await?),
         ),
         None => (None, None),

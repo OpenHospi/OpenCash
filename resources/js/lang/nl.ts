@@ -46,7 +46,10 @@ const nl = {
             items: {
                 boekhouding: ['Dubbel boekhouden', 'Journaalposten in één grootboek, met de bon erbij.'],
                 kostenplaatsen: ['Kostenplaatsen', 'Een kostenplaats per commissie, met een begroting per boekjaar.'],
-                rapporten: ['Rapporten', 'Grootboek, saldibalans, staat van baten en lasten en per kostenplaats.'],
+                rapporten: [
+                    'Rapporten',
+                    'Grootboek, saldibalans, balans, staat van baten en lasten, per kostenplaats en het btw-overzicht.',
+                ],
                 btw: [
                     'Btw-overzicht',
                     'De cijfers voor je btw-aangifte. De aangifte zelf doe je bij de Belastingdienst.',
@@ -294,6 +297,8 @@ const nl = {
         iban: 'Vul een geldig IBAN in.',
         ibanTaken: 'Dit IBAN is al toegevoegd.',
         lastPasskey: 'Je enige passkey kun je niet verwijderen. Voeg eerst een andere toe.',
+        hardwareKey:
+            'Je vereniging vraagt een hardwaresleutel of een andere passkey zonder back-up. Gebruik daar een van.',
         lastPenningmeester: 'De vereniging houdt altijd minstens één penningmeester.',
         ownReset: 'Je eigen passkeys reset je niet; gebruik een herstelcode.',
         noPasskey: 'Diegene heeft nog geen passkey; stuur de uitnodiging opnieuw.',
@@ -1157,6 +1162,9 @@ const nl = {
         notices: 'Adres voor meldingen',
     },
     leden: {
+        hardwareKey: 'Hardwaresleutel voor elke rol',
+        hardwareKeyWhy:
+            'Elke rol logt dan in met een hardwaresleutel of een andere passkey zonder back-up. Het bestuur krijgt een e-mail.',
         invite: 'Uitnodigen',
         inviteTitle: 'Iemand uitnodigen',
         caption: 'Gebruikers en rollen',
@@ -1287,8 +1295,10 @@ const nl = {
         cancelled: 'Afgebroken. Er is niets veranderd.',
         backedUp: 'Met back-up',
         notBackedUp: 'Alleen op dit apparaat',
+        canBackUp: 'Back-up mogelijk',
         backupWhy:
-            'Een passkey met back-up staat ook in je wachtwoordbeheer; een sleutel zonder back-up alleen op het apparaat zelf.',
+            'Een passkey met back-up staat ook in je wachtwoordbeheer, een met back-up mogelijk kan daar komen. Een sleutel zonder staat alleen op het apparaat zelf.',
+        hardwareKeyDue: 'Je vereniging vraagt een hardwaresleutel. Voeg er een toe voordat je verdergaat.',
         codesLeft: (left: number, total: number) => `${left} van ${total} codes over`,
         newCodes: 'Nieuwe codes maken',
         newCodesTitle: 'Nieuwe herstelcodes maken?',
