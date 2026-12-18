@@ -74,8 +74,23 @@ type Props = {
     hardwareKey: boolean;
     /** Whether the penningmeester skipped an item of Aan de slag, which this page shows again. */
     startSkipped: boolean;
-    errors: Partial<Record<'role' | 'kind' | 'appointed_on', string>>;
+    specialCategories: SpecialCategories;
+    errors: Partial<Record<'role' | 'kind' | 'appointed_on' | 'ground', string>>;
 };
+
+type Art9Ground = 'vereniging' | 'consent';
+
+/** Whether membership reveals a special category, and the ground of AVG art. 9 a bestuurslid recorded. */
+interface SpecialCategories {
+    on: boolean;
+    ground: Art9Ground | null;
+    recordedBy: string | null;
+    recordedAt: string | null;
+    /** Invitations wait until the ground is recorded. */
+    invitationsWait: boolean;
+    /** Only the bestuur answers and records. */
+    canRecord: boolean;
+}
 
 /** The role each key of the UI sends; a declaratie-indiener has none. */
 const kinds = {
@@ -93,7 +108,16 @@ const users = '/settings/users';
 
 // The settings section Gebruikers en rollen: every user with the role in force, and per row the
 // actions the signed-in user may take.
-export default function Users({ people, invites, me, can, hardwareKey, startSkipped, errors }: Props) {
+export default function Users({
+    people,
+    invites,
+    me,
+    can,
+    hardwareKey,
+    startSkipped,
+    specialCategories,
+    errors,
+}: Props) {
     const t = useMessages();
     const sections = useVerenigingSections();
     const format = useFormat();
@@ -178,7 +202,7 @@ export default function Users({ people, invites, me, can, hardwareKey, startSkip
             title={t.settings.vereniging.title}
             sections={sections}
             current={users}
-            action={invites.length > 0 && <Invite invites={invites} />}
+            action={invites.length > 0 && !specialCategories.invitationsWait && <Invite invites={invites} />}
         >
             {errors.role && (
                 <Alert variant="destructive">
@@ -205,6 +229,7 @@ export default function Users({ people, invites, me, can, hardwareKey, startSkip
                     <TooltipContent>{t.leden.hardwareKeyWhy}</TooltipContent>
                 </Tooltip>
             </div>
+            <Art9 answer={specialCategories} error={errors.ground} />
             {startSkipped && (
                 <div className="flex items-center gap-3">
                     <h3 className="font-medium">{t.aanDeSlag.title}</h3>
@@ -519,5 +544,81 @@ function Reset({
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
+    );
+}
+
+/** The question whether membership reveals a special category, and the recorded ground. */
+function Art9({ answer, error }: { answer: SpecialCategories; error: string | undefined }) {
+    const t = useMessages();
+    const a = t.art9;
+    const format = useFormat();
+    const [ground, setGround] = useState<Art9Ground | null>(answer.ground);
+    const options = { preserveScroll: true };
+
+    return (
+        <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+                <Switch
+                    checked={answer.on}
+                    onCheckedChange={(on) => router.put('/settings/bijzondere-gegevens', { on }, options)}
+                    disabled={!answer.canRecord}
+                    aria-labelledby="art9"
+                />
+                <h3 id="art9" className="font-medium">
+                    {a.question}
+                </h3>
+                <Tooltip>
+                    <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={a.hint} />}>
+                        <InfoIcon />
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-72">{a.hint}</TooltipContent>
+                </Tooltip>
+            </div>
+            {answer.on && answer.ground && answer.recordedAt && (
+                <p className="text-sm text-muted-foreground">
+                    {a.recorded(a.grounds[answer.ground], answer.recordedBy ?? '', format.dateTime(answer.recordedAt))}
+                </p>
+            )}
+            {answer.invitationsWait && (
+                <Alert>
+                    <CircleAlertIcon />
+                    <AlertDescription>{a.wait}</AlertDescription>
+                </Alert>
+            )}
+            {answer.on && answer.canRecord && (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <Field data-invalid={error ? true : undefined} className="sm:w-96">
+                        <FieldLabel htmlFor="art9-ground">{a.ground}</FieldLabel>
+                        <Select
+                            items={Object.entries(a.grounds).map(([value, label]) => ({ value, label }))}
+                            value={ground}
+                            onValueChange={(value) => setGround(value as Art9Ground | null)}
+                        >
+                            <SelectTrigger id="art9-ground" aria-invalid={error ? true : undefined}>
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {(['vereniging', 'consent'] as const).map((value) => (
+                                    <SelectItem key={value} value={value}>
+                                        {a.grounds[value]}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </Field>
+                    <Button
+                        variant="outline"
+                        onClick={() => router.post('/settings/bijzondere-gegevens/grondslag', { ground }, options)}
+                    >
+                        {a.record}
+                    </Button>
+                </div>
+            )}
+            {answer.on && answer.canRecord && error && (
+                <p role="alert" className="-mt-2 text-sm text-destructive">
+                    {validationMessage(t, error)}
+                </p>
+            )}
+        </div>
     );
 }

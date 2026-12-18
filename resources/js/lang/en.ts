@@ -415,6 +415,9 @@ const en: Messages = {
         boardRole: 'Choose your role on the board.',
         kindChoice: 'Choose the kind of association.',
         btwChoice: 'Choose whether the association is liable for VAT.',
+        art9Choice: 'Choose whether membership reveals a faith, political opinion or trade-union membership.',
+        art9GroundChoice: 'Choose the ground.',
+        art9Ground: 'Record the ground of GDPR article 9 first.',
         yearStart: 'Choose the first day of the financial year.',
         signupCode: 'Enter the 6-digit code.',
         signupCodeWrong: (left: string) =>
@@ -933,6 +936,8 @@ const en: Messages = {
         },
         btw: 'Liable for VAT (btw)',
         btwHint: 'Does your association file btw returns? Check with the Belastingdienst.',
+        art9: 'Does your association work in a political, philosophical, religious or trade-union field, or does membership otherwise reveal a faith, political opinion or trade-union membership?',
+        art9Hint: 'Then the board records the ground of GDPR article 9 before you invite anyone.',
         yes: 'Yes',
         no: 'No',
         addressHint: 'This board address gets the notices about retention and deletion.',
@@ -1463,6 +1468,19 @@ const en: Messages = {
         link: 'Sign-in link',
         linkFixed: 'The sign-in link is fixed and does not change.',
         notices: 'Address for notices',
+    },
+    art9: {
+        title: 'Special categories of personal data',
+        question: 'Does membership reveal a faith, political opinion or trade-union membership?',
+        hint: 'Then you process special categories of personal data, and a board member first records the ground of GDPR article 9.',
+        ground: 'Ground',
+        grounds: {
+            vereniging: 'Association in a political, philosophical, religious or trade-union field (GDPR art. 9(2)(d))',
+            consent: "Each member's explicit consent (GDPR art. 9(2)(a))",
+        },
+        record: 'Record',
+        recorded: (ground: string, name: string, date: string) => `${ground}, recorded by ${name} on ${date}.`,
+        wait: 'You can invite once the ground is recorded.',
     },
     leden: {
         hardwareKey: 'Hardware security key for every role',
