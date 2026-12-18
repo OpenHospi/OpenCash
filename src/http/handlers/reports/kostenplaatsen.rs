@@ -18,8 +18,8 @@ use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::models::report::{self, Descriptions, Lines};
 use crate::models::{
-    Begroting, BegrotingId, Boekjaar, BoekjaarId, BudgetWarning, BudgetWarnings,
-    Kostenplaats, KostenplaatsId, LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
+    Begroting, BegrotingId, Boekjaar, BoekjaarId, BudgetWarning, BudgetWarnings, Kostenplaats, KostenplaatsId,
+    LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
 };
 use crate::models::{Boekjaren, Kostenplaatsgroep};
 

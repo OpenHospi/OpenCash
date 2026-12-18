@@ -18,8 +18,8 @@ use crate::models::boekjaar::today;
 
 use crate::models::report;
 use crate::models::{
-    Account, AccountChange, AccountId, AuditAction, AuditRecord, Boekjaar, BtwPlicht, JournalEntry, Kostenplaats, KostenplaatsId,
-    LedgerPolicy, NewAccount, NewEntry, NewLine, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
+    Account, AccountChange, AccountId, AuditAction, AuditRecord, Boekjaar, BtwPlicht, JournalEntry, Kostenplaats,
+    KostenplaatsId, LedgerPolicy, NewAccount, NewEntry, NewLine, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
 };
 
 /// An account of a pending switch with what OpenCash proposes for it.
@@ -399,9 +399,8 @@ impl XafSwitch {
                JOIN xaf_files f ON f.vereniging_id = x.vereniging_id AND f.id = x.xaf_file_id
                JOIN xaf_codes c ON c.vereniging_id = x.vereniging_id AND c.id = x.cost_id
                JOIN xaf_codes p ON p.vereniging_id = x.vereniging_id AND p.id = x.project_id
-               JOIN subkostenplaatsen s ON s.vereniging_id = p.vereniging_id AND s.id = p.subkostenplaats_id
               WHERE x.vereniging_id = {vereniging} AND f.xaf_switch_id = {id}
-                AND c.kostenplaats_id IS NOT NULL AND c.kostenplaats_id <> s.kostenplaats_id
+                AND c.kostenplaats_id <> p.kostenplaats_id
               LIMIT 1"
         )
         .scalar::<XafCodeId>()
@@ -415,8 +414,7 @@ impl XafSwitch {
                     kostenplaats_id = CASE WHEN a.balans THEN NULL ELSE coalesce(
                         (SELECT c.kostenplaats_id FROM xaf_codes c
                           WHERE c.vereniging_id = x.vereniging_id AND c.id = x.cost_id),
-                        (SELECT s.kostenplaats_id FROM xaf_codes p
-                           JOIN subkostenplaatsen s ON s.vereniging_id = p.vereniging_id AND s.id = p.subkostenplaats_id
+                        (SELECT p.kostenplaats_id FROM xaf_codes p
                           WHERE p.vereniging_id = x.vereniging_id AND p.id = x.project_id),
                         a.kostenplaats_id, o.kostenplaats_id,
                         (SELECT k.id FROM kostenplaatsen k WHERE k.vereniging_id = x.vereniging_id AND k.standard)) END,
@@ -501,17 +499,18 @@ async fn map_code(
         }
         CodeKind::Project => {
             if let Some(id) = choice.subkostenplaats {
-                let active = Subkostenplaats::query()
+                let Some(sub) = Subkostenplaats::query()
                     .filter(
                         Subkostenplaats::vereniging_id.eq(vereniging)
                             & Subkostenplaats::id.eq(id)
                             & Subkostenplaats::active.eq(true),
                     )
-                    .exists()
-                    .await?;
-                if !active {
+                    .first()
+                    .await?
+                else {
                     invalid!(field("subkostenplaats") => "subkostenplaatsUnknown");
-                }
+                };
+                kostenplaats_id = Some(sub.kostenplaats_id);
                 subkostenplaats_id = Some(id);
             }
         }

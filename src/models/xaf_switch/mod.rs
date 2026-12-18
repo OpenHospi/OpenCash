@@ -345,7 +345,12 @@ impl XafAccount {
     ///
     /// Returns a [`KeyError`] when the name does not decrypt.
     pub async fn decrypt_name(&self) -> laravel::Result<String> {
-        text(self.vereniging_id, &format!("xaf_accounts/{}/name", self.id), &self.name).await
+        text(
+            self.vereniging_id,
+            &format!("xaf_accounts/{}/name", self.id),
+            &self.name,
+        )
+        .await
     }
 }
 
@@ -367,7 +372,12 @@ impl XafCode {
     pub async fn decrypt_description(&self) -> laravel::Result<Option<String>> {
         match &self.description {
             Some(sealed) => Ok(Some(
-                text(self.vereniging_id, &format!("xaf_codes/{}/description", self.id), sealed).await?,
+                text(
+                    self.vereniging_id,
+                    &format!("xaf_codes/{}/description", self.id),
+                    sealed,
+                )
+                .await?,
             )),
             None => Ok(None),
         }
@@ -513,8 +523,12 @@ async fn store_accounts(
     let mut rows = Vec::with_capacity(ids.len());
     let mut by_acc = HashMap::with_capacity(ids.len());
     for (id, account) in ids.into_iter().map(XafAccountId::from).zip(sorted) {
-        let name = encryption::encrypt(vereniging, &format!("xaf_accounts/{id}/name"), account.description.as_bytes())
-            .await?;
+        let name = encryption::encrypt(
+            vereniging,
+            &format!("xaf_accounts/{id}/name"),
+            account.description.as_bytes(),
+        )
+        .await?;
         by_acc.insert(account.id.clone(), id);
         rows.push(row!(XafAccount {
             id,
@@ -570,9 +584,9 @@ async fn store_codes(
     for (id, (kind, code, description)) in ids.into_iter().map(XafCodeId::from).zip(found) {
         let sealed = encryption::encrypt(vereniging, &format!("xaf_codes/{id}/code"), code.as_bytes()).await?;
         let description = match description {
-            Some(text) => Some(
-                encryption::encrypt(vereniging, &format!("xaf_codes/{id}/description"), text.as_bytes()).await?,
-            ),
+            Some(text) => {
+                Some(encryption::encrypt(vereniging, &format!("xaf_codes/{id}/description"), text.as_bytes()).await?)
+            }
             None => None,
         };
         codes.insert((kind, code.to_owned()), id);

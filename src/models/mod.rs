@@ -85,7 +85,9 @@ pub use signup::{
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
 pub use vereniging::{Kostenplaats, KostenplaatsId, Vereniging, VerenigingId, VerenigingStatus};
-pub use xaf_switch::{XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId};
+pub use xaf_switch::{
+    XafAccount, XafAccountId, XafCode, XafCodeId, XafFile, XafFileId, XafLine, XafLineId, XafSwitch, XafSwitchId,
+};
 
 /// Defines the id of a model, so one id never passes for another.
 macro_rules! id {

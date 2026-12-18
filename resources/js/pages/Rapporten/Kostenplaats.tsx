@@ -33,7 +33,8 @@ interface Props {
     /** The subkostenplaats whose lines show, named, or with a null name for the lines without one. */
     filter: { name: string | null } | null;
     lines: {
-        id: number;
+        /** Null for a line of the XAF the vereniging switched with. */
+        id: number | null;
         number: string;
         date: string;
         description: string;
@@ -165,13 +166,17 @@ export default function Kostenplaats({
                                         <TableCell className="whitespace-normal">
                                             {line.description}
                                             <div className="text-muted-foreground tabular-nums">
-                                                <Link
-                                                    href={`/boekingen/${line.id}`}
-                                                    className="underline-offset-4 hover:underline"
-                                                    aria-label={t.rekening.openEntry(line.number)}
-                                                >
-                                                    {line.number}
-                                                </Link>
+                                                {line.id === null ? (
+                                                    line.number
+                                                ) : (
+                                                    <Link
+                                                        href={`/boekingen/${line.id}`}
+                                                        className="underline-offset-4 hover:underline"
+                                                        aria-label={t.rekening.openEntry(line.number)}
+                                                    >
+                                                        {line.number}
+                                                    </Link>
+                                                )}
                                             </div>
                                         </TableCell>
                                         <TableCell className="hidden md:table-cell">{line.account}</TableCell>

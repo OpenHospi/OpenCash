@@ -16,7 +16,7 @@ use crate::models::beginbalans::{self, Beginbalans};
 
 use crate::models::xaf_switch::CodeKind;
 use crate::models::{
-    Account, BtwPlicht, BtwStatus, BoekjaarState, Document, JournalEntry, LedgerPolicy, User, XafSwitch,
+    Account, BoekjaarState, BtwPlicht, BtwStatus, Document, JournalEntry, LedgerPolicy, User, XafSwitch,
 };
 
 /// Shows the beginbalans: the form while the first boekjaar has none, the mapping of a switch while

@@ -25,8 +25,8 @@ import {
 import { useFormat, useMessages } from '@/lang';
 
 interface Line {
-    /** The entry's id, which its page opens on. */
-    id: number;
+    /** The entry's id, which its page opens on; null for a line of the XAF the vereniging switched with. */
+    id: number | null;
     number: string;
     date: string;
     description: string;
@@ -108,15 +108,18 @@ export default function Rekening({ account, boekjaren, begin, end, lines, period
     );
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
     const title = `${account.number} ${account.name}`;
-    const entry = (line: Line) => (
-        <Link
-            href={`/boekingen/${line.id}`}
-            className="font-medium text-foreground underline-offset-4 hover:underline"
-            aria-label={r.openEntry(line.number)}
-        >
-            {line.number}
-        </Link>
-    );
+    const entry = (line: Line) =>
+        line.id === null ? (
+            <span className="font-medium text-foreground">{line.number}</span>
+        ) : (
+            <Link
+                href={`/boekingen/${line.id}`}
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+                aria-label={r.openEntry(line.number)}
+            >
+                {line.number}
+            </Link>
+        );
 
     return (
         <Page

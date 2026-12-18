@@ -8,7 +8,7 @@ use app::http::middleware::SignedIn;
 use app::models::xaf_switch::{XafAccount, XafLine, prior_year};
 use app::models::{
     Account, AuditAction, AuditRecord, BtwPlicht, BtwStatus, Grant, JournalEntry, JournalLine, Kostenplaats, NewEntry,
-    NewLine, User, Vereniging, VerenigingId, XafSwitch,
+    NewLine, PostingError, User, Vereniging, VerenigingId, XafSwitch,
 };
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -348,11 +348,11 @@ async fn the_penningmeester_reads_in_the_last_closed_year_and_its_closing_saldi_
         .has_count("xaf.rows", 7)
         .has_count("xaf.codes", 0)
         .equals("xaf.noVatCodes", false)
-        .equals("xaf.rows.1.opening", 128_000)
-        .equals("xaf.rows.6.rgsCode", "WBedAlkOal")
-        .equals("xaf.rows.4.account", Value::Null)
-        .equals("xaf.rows.4.rgsCode", Value::Null)
-        .equals("xaf.rows.4.number", "4999");
+        .equals("xaf.rows.2.opening", 128_000)
+        .equals("xaf.rows.4.rgsCode", "WBedAlkOal")
+        .equals("xaf.rows.5.account", Value::Null)
+        .equals("xaf.rows.5.rgsCode", Value::Null)
+        .equals("xaf.rows.5.number", "4999");
 
     let body = a
         .scope(async || {
@@ -375,9 +375,9 @@ async fn the_penningmeester_reads_in_the_last_closed_year_and_its_closing_saldi_
                     ("1000".to_owned(), Some("1000".to_owned())),
                     ("1100".to_owned(), Some("1100".to_owned())),
                     ("1400".to_owned(), Some("1400".to_owned())),
+                    ("4210".to_owned(), Some("4090".to_owned())),
                     ("4999".to_owned(), None),
                     ("8000".to_owned(), Some("8000".to_owned())),
-                    ("4210".to_owned(), Some("4090".to_owned())),
                 ]
             );
             proposed(Some(commissie)).await
@@ -647,18 +647,21 @@ async fn nothing_is_booked_before_the_switch_date_and_the_history_is_kept(app: A
 
     a.scope(async || {
         let (d, c) = (Side::Debit, Side::Credit);
-        let refused = post(
-            &pen,
-            date(2026, 12, 31),
-            "Te vroeg",
-            vec![
-                booking("1000", d, 100, None, None).await?,
-                booking("1100", c, 100, None, None).await?,
-            ],
-        )
-        .await
-        .expect_err("before the switch date");
-        assert!(refused.to_string().contains("before the switch"), "{refused}");
+        let early = vec![
+            booking("1000", d, 100, None, None).await?,
+            booking("1100", c, 100, None, None).await?,
+        ];
+        let refused = db::transaction(async |_| post(&pen, date(2026, 12, 31), "Te vroeg", early).await)
+            .await
+            .expect_err("before the switch date");
+        assert_eq!(refused.status(), 422, "{refused}");
+        assert!(
+            matches!(
+                refused.downcast_ref::<PostingError>(),
+                Some(PostingError::BeforeSwitch(on)) if *on == date(2026, 12, 31)
+            ),
+            "{refused}"
+        );
         post(
             &pen,
             date(2027, 1, 1),
@@ -738,12 +741,9 @@ async fn a_switch_that_does_not_fit_the_boekjaar_is_refused_with_the_reason(app:
 
     let mut unbalanced = current();
     unbalanced.opening[0].cents = Cents::new(10_001).expect("cents");
-    let response = switch(&app, a, &pen, None, with_vat(&unbalanced), "2027-01-01").await;
-    let message = response.assert_unprocessable().json()["errors"]["current"][0].clone();
-    assert!(
-        message.as_str().is_some_and(|text| text.starts_with("xafUnbalanced|")),
-        "{message}"
-    );
+    switch(&app, a, &pen, None, with_vat(&unbalanced), "2027-01-01")
+        .await
+        .assert_invalid_messages(&[("current", "xafUnbalanced|31:auditfile/company/openingBalance")]);
 
     // The beginbalans of the current file follows from the closed one, its result in the reserve.
     let mut not_carried = current();
@@ -836,7 +836,7 @@ async fn every_role_downloads_the_confirmed_files_as_they_came(app: Application)
     let sent = bytes(&file());
     upload(&app, a, &pen, sent.clone()).await.assert_redirect();
     let download = |user: &User, vereniging, kind: &str| {
-        app.get(&format!("/beginbalans/xaf?kind={kind}"))
+        app.get(format!("/beginbalans/xaf?kind={kind}"))
             .acting_as(user)
             .with_session(session(vereniging))
     };
@@ -875,7 +875,7 @@ async fn the_export_of_the_first_boekjaar_carries_the_files_and_the_history(app:
     assert_eq!(files["vorig-pakket/auditfile-2026-2027.xaf"], with_vat(&current()));
     let regels = String::from_utf8(files["boekingsregels.csv"].clone()).expect("utf-8");
     assert!(
-        regels.contains("XAF 11,2026-10-03,Advertentie almanak,8100,210,,,100.00,1a"),
+        regels.contains("XAF 11,2026-10-03,Advertentie almanak,8100,210,,0.00,100.00,1a"),
         "{regels}"
     );
     let auditfile = String::from_utf8(files["auditfile.xaf"].clone()).expect("utf-8");
@@ -1071,7 +1071,7 @@ async fn a_taken_number_gets_the_next_free_one(app: Application) -> laravel::Res
         .with_session(session(a))
         .await
         .assert_inertia()
-        .equals("xaf.rows.4.number", "4901");
+        .equals("xaf.rows.5.number", "4901");
     confirm(&app, a, &pen, body).await.assert_redirect();
 
     a.scope(async || {

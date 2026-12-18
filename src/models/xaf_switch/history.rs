@@ -8,8 +8,8 @@ use laravel::time::civil::Date;
 
 use super::{FileKind, XafLineId};
 use crate::encryption::{self, KeyError};
-use crate::models::{Boekjaar, UserId};
 use crate::models::report::{self, AccountSaldo, Resultaat, SaldoRow};
+use crate::models::{Boekjaar, UserId};
 
 /// The result accounts of the closed boekjaar before a first boekjaar, each mapped account with
 /// what that boekjaar moved on it, and its result: the prior year of the first boekjaar.
@@ -137,8 +137,12 @@ pub async fn history(boekjaar: &Boekjaar) -> laravel::Result<Vec<HistoryRow>> {
     .await?;
     let mut shown = Vec::with_capacity(rows.len());
     for row in rows {
-        let plaintext =
-            encryption::decrypt(vereniging, &format!("xaf_lines/{}/description", row.id), &row.description).await?;
+        let plaintext = encryption::decrypt(
+            vereniging,
+            &format!("xaf_lines/{}/description", row.id),
+            &row.description,
+        )
+        .await?;
         shown.push(HistoryRow {
             transaction: row.transaction,
             booked_on: row.booked_on,

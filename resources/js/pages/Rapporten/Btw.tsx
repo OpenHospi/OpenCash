@@ -45,7 +45,7 @@ interface Props {
     drill: {
         rubriek: Rubriek;
         back: string;
-        lines: { id: number; date: string; number: string; account: string; base: number; btw: number }[];
+        lines: { id: number | null; date: string; number: string; account: string; base: number; btw: number }[];
     } | null;
 }
 
@@ -210,12 +210,16 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, drill }: Pro
                                         <TableRow key={`${line.id}-${index}`}>
                                             <TableCell className="tabular-nums">{date(line.date)}</TableCell>
                                             <TableHead scope="row" className="font-normal tabular-nums">
-                                                <Link
-                                                    href={`/boekingen/${line.id}`}
-                                                    className="underline-offset-4 hover:underline"
-                                                >
-                                                    {line.number}
-                                                </Link>
+                                                {line.id === null ? (
+                                                    line.number
+                                                ) : (
+                                                    <Link
+                                                        href={`/boekingen/${line.id}`}
+                                                        className="underline-offset-4 hover:underline"
+                                                    >
+                                                        {line.number}
+                                                    </Link>
+                                                )}
                                             </TableHead>
                                             <TableCell className="whitespace-normal">{line.account}</TableCell>
                                             <TableCell className="text-right tabular-nums">

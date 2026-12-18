@@ -37,10 +37,8 @@ ALTER TABLE xaf_lines ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON xaf_lines USING (vereniging_id = current_vereniging());
 
 CREATE FUNCTION xaf_switch_confirmed(vereniging bigint, switch bigint) RETURNS boolean LANGUAGE sql STABLE
-    SET search_path = public, pg_temp AS $$
-    SELECT EXISTS (SELECT FROM xaf_switches
-                    WHERE vereniging_id = vereniging AND id = switch AND journal_entry_id IS NOT NULL)
-$$;
+    RETURN EXISTS (SELECT FROM xaf_switches
+                    WHERE vereniging_id = vereniging AND id = switch AND journal_entry_id IS NOT NULL);
 
 CREATE FUNCTION xaf_switch_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
@@ -263,15 +261,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table
                 .foreign(["vereniging_id", "kostenplaats_id"])
                 .references("kostenplaatsen", ["vereniging_id", "id"]);
+            // A project carries the kostenplaats of its subkostenplaats.
             table
-                .foreign(["vereniging_id", "subkostenplaats_id"])
-                .references("subkostenplaatsen", ["vereniging_id", "id"]);
+                .foreign(["vereniging_id", "kostenplaats_id", "subkostenplaats_id"])
+                .references("subkostenplaatsen", ["vereniging_id", "kostenplaats_id", "id"]);
             table.foreign(["btw_code"]).references("btw_codes", ["code"]);
             table.check("xaf_codes_kind_check", db::raw!("kind IN ('cost', 'project', 'vat')"));
             table.check(
                 "xaf_codes_target_check",
                 db::raw!(
-                    "(kind = 'cost' OR kostenplaats_id IS NULL) AND (kind = 'project' OR subkostenplaats_id IS NULL)
+                    "(kind <> 'vat' OR kostenplaats_id IS NULL) AND (kind = 'project' OR subkostenplaats_id IS NULL)
+                     AND (kind <> 'project' OR (kostenplaats_id IS NULL) = (subkostenplaats_id IS NULL))
                      AND (kind = 'vat' OR btw_code IS NULL) AND (kind = 'vat') = (description IS NOT NULL)"
                 ),
             );

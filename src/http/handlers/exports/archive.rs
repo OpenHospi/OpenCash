@@ -25,8 +25,8 @@ use super::super::reports::export::{decimal, neutralised};
 use super::super::reports::{balans, btw, grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
-use crate::models::xaf_switch::{self, FileKind};
 use crate::models::report;
+use crate::models::xaf_switch::{self, FileKind};
 use crate::models::{
     BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, Vereniging, VerenigingId,
     XafFile, XafSwitch, today,
@@ -173,7 +173,11 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
         None => Vec::new(),
     };
     archive
-        .add("LEESMIJ.txt", readme(boekjaar, switch.as_ref(), &imported).as_bytes(), true)
+        .add(
+            "LEESMIJ.txt",
+            readme(boekjaar, switch.as_ref(), &imported).as_bytes(),
+            true,
+        )
         .await?;
     for file in &imported {
         archive
