@@ -861,12 +861,16 @@ async fn the_export_of_the_first_boekjaar_carries_the_files_and_the_history(app:
     let (a, pen) = vereniging(&app, "A").await?;
     switched(&app, a, &pen, Some(bytes(&file()))).await?;
 
+    let first = a
+        .scope(async || Ok(app::models::Boekjaar::query().first_or_fail().await?.id))
+        .await?;
     let export = app
-        .get("/exports/boekjaar")
+        .get(format!("/exports/{first}"))
         .acting_as(&pen)
         .with_session(session(a))
         .await;
     let files = files(export.assert_ok());
+    assert!(String::from_utf8_lossy(&files["LEESMIJ.txt"]).contains("tot de\n  overstap op 2027-01-01"));
     assert_eq!(files["vorig-pakket/auditfile-2025-2026.xaf"], bytes(&file()));
     assert_eq!(files["vorig-pakket/auditfile-2026-2027.xaf"], with_vat(&current()));
     let regels = String::from_utf8(files["boekingsregels.csv"].clone()).expect("utf-8");
@@ -1175,6 +1179,48 @@ async fn a_first_boekjaar_with_an_entry_takes_no_file(app: Application) -> larav
     upload(&app, a, &pen, bytes(&file()))
         .await
         .assert_invalid_messages(&[("files", "xafStarted")]);
+
+    Ok(())
+}
+
+// NOTE: owner, 2026-12-18 (#598): the read-in XAF is the vereniging's own record and the source of
+// its beginbalans, so the export of the first boekjaar carries it as it came.
+#[laravel::test]
+async fn the_export_of_the_first_boekjaar_carries_the_read_in_file_as_it_came(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let first = a
+        .scope(async || Ok(app::models::Boekjaar::query().first_or_fail().await?.id))
+        .await?;
+    let export = || {
+        app.get(format!("/exports/{first}"))
+            .acting_as(&pen)
+            .with_session(session(a))
+    };
+    let sent = bytes(&file());
+    upload(&app, a, &pen, sent.clone()).await.assert_redirect();
+
+    // A pending file is no record of the vereniging yet.
+    let pending = files(export().await.assert_ok());
+    assert!(
+        !pending.keys().any(|path| path.starts_with("vorig-pakket/")),
+        "{:?}",
+        pending.keys()
+    );
+    assert!(!String::from_utf8_lossy(&pending["LEESMIJ.txt"]).contains("vorig-pakket"));
+
+    let body = a.scope(async || proposed(None).await).await?;
+    app.post("/beginbalans/xaf/bevestiging")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(body)
+        .await
+        .assert_redirect();
+    let confirmed = files(export().await.assert_ok());
+    assert_eq!(confirmed["vorig-pakket/auditfile-2025-2026.xaf"], sent);
+    assert!(String::from_utf8_lossy(&confirmed["LEESMIJ.txt"]).contains("vorig-pakket/auditfile-2025-2026.xaf"));
+    assert!(
+        String::from_utf8_lossy(&confirmed["MANIFEST.sha256"]).contains("  vorig-pakket/auditfile-2025-2026.xaf\n")
+    );
 
     Ok(())
 }

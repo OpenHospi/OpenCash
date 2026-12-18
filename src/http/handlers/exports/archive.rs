@@ -25,9 +25,11 @@ use super::super::reports::export::{decimal, neutralised};
 use super::super::reports::{balans, btw, grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
-use crate::models::{report, xaf_switch};
+use crate::models::xaf_switch::{self, FileKind};
+use crate::models::report;
 use crate::models::{
-    BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, Vereniging, VerenigingId, today,
+    BankFile, Boekjaar, Boekjaren, BtwStatus, Document, DocumentId, LineDetails, User, Vereniging, VerenigingId,
+    XafFile, XafSwitch, today,
 };
 use crate::rules::BtwForm;
 use crate::rules::btw_tarieven::TARIEVEN;
@@ -161,7 +163,27 @@ impl Archive {
 pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> laravel::Result<()> {
     let vereniging = boekjaar.vereniging_id;
     let mut archive = Archive::new(sender);
-    archive.add("LEESMIJ.txt", readme(boekjaar).as_bytes(), true).await?;
+    // The XAF files the vereniging switched with are its own record and the source of the
+    // beginbalans and history of its first boekjaar, so they go along as they came.
+    let switch = XafSwitch::of(vereniging)
+        .await?
+        .filter(|switch| switch.boekjaar_id == boekjaar.id && switch.journal_entry_id.is_some());
+    let imported = match &switch {
+        Some(switch) => switch.files().await?,
+        None => Vec::new(),
+    };
+    archive
+        .add("LEESMIJ.txt", readme(boekjaar, switch.as_ref(), &imported).as_bytes(), true)
+        .await?;
+    for file in &imported {
+        archive
+            .add(
+                &format!("vorig-pakket/auditfile-{}.xaf", file.fiscal_year),
+                &file.file().await?,
+                true,
+            )
+            .await?;
+    }
     archive
         .csv(
             "boekjaar.csv",
@@ -261,7 +283,7 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
 }
 
 /// The text that opens the export, in Dutch and in English.
-fn readme(boekjaar: &Boekjaar) -> String {
+fn readme(boekjaar: &Boekjaar, switch: Option<&XafSwitch>, imported: &[XafFile]) -> String {
     let label = boekjaar.label();
     let (xaf, xaf_en) = match FiscalYear::new(boekjaar.starts_on, boekjaar.ends_on) {
         Ok(_) => (
@@ -277,9 +299,40 @@ fn readme(boekjaar: &Boekjaar) -> String {
              names a boekjaar of one or two calendar years.",
         ),
     };
+    let (mut vorig, mut vorig_en) = (String::new(), String::new());
+    for file in imported {
+        let year = &file.fiscal_year;
+        match file.kind {
+            FileKind::Afgesloten => {
+                vorig.push_str(&format!(
+                    "- vorig-pakket/auditfile-{year}.xaf: de XAF van boekjaar {year} uit het vorige pakket, zoals die\n  \
+                     is ingelezen; de eindsaldi ervan vormen de beginbalans of de cijfers van het vorige jaar.\n"
+                ));
+                vorig_en.push_str(&format!(
+                    "vorig-pakket/auditfile-{year}.xaf is the XAF of boekjaar {year} from the package before, as it\n\
+                     was read in; its closing saldi open this boekjaar or give the prior-year figures.\n"
+                ));
+            }
+            FileKind::Lopend => {
+                let on = switch.map(|switch| switch.switched_on.to_string()).unwrap_or_default();
+                vorig.push_str(&format!(
+                    "- vorig-pakket/auditfile-{year}.xaf: de XAF van dit boekjaar uit het vorige pakket, tot de\n  \
+                     overstap op {on}; de beginbalans komt eruit, en de boekingen ervoor staan in\n  \
+                     boekingsregels.csv en auditfile.xaf met XAF voor hun nummer.\n"
+                ));
+                vorig_en.push_str(&format!(
+                    "vorig-pakket/auditfile-{year}.xaf is the XAF of this boekjaar from the package before, up to\n\
+                     the switch on {on}; the beginbalans comes from it, and its entries before that date are in\n\
+                     boekingsregels.csv and auditfile.xaf with XAF before their number.\n"
+                ));
+            }
+        }
+    }
     format!(
         include_str!("leesmij.txt"),
         boekjaar = label,
+        vorig = vorig,
+        vorig_en = vorig_en,
         begin = boekjaar.starts_on,
         einde = boekjaar.ends_on,
         xaf = xaf,

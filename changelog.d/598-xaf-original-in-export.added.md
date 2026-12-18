@@ -1,0 +1,1 @@
+- The full export of the first boekjaar carries the XAF file read in from the previous package, as it came, in `vorig-pakket/`; LEESMIJ names it and MANIFEST.sha256 holds its checksum.

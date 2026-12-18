@@ -18,8 +18,10 @@ pilot: public signup, Mollie, the Congressus API, more banks, extra modules.
 three-server key cluster, support access, six signup limits) while no issue
 covered the ledger itself.
 
-**How to apply:** before adding a part, ask whether the pilot needs it and
-whether a few volunteers can run it; leave it out when the answer is no.
+**How to apply:** the milestones set the build order only, never the
+quality: what is built is built as for production
+([[production-from-the-start]]). Ask whether a few volunteers can run a part,
+and leave out infrastructure nobody needs.
 Never add infrastructure or a safeguard the owner did not ask for without
 naming its cost. What the pilot teaches goes before what
 `docs/ARCHITECTURE.md` says. Related: [[people-decide-opencash-reminds]],

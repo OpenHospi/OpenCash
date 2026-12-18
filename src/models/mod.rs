@@ -18,6 +18,7 @@ mod document;
 mod fiscal_status;
 mod invitation;
 mod issuer;
+mod issuer_grant;
 mod journal_entry;
 mod known_device;
 mod kostenplaats;
@@ -57,12 +58,13 @@ pub use declaratie::{
     DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,
     TE_BETALEN_DECLARATIES,
 };
-pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, Typed};
+pub use document::{Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, ReadUpload, Typed};
 pub use fiscal_status::{BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches};
 pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,
 };
 pub use issuer::{Connection, Issuer, IssuerError, IssuerKind, IssuerPolicy};
+pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
@@ -78,7 +80,7 @@ pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
-    SignupVereniging, fast_lane, names_another_legal_form,
+    SignupVereniging, VerenigingKind, fast_lane, names_another_legal_form,
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
