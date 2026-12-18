@@ -190,13 +190,15 @@ pub async fn scope_to_vereniging(
                 return Err(LeaveError::ReadOnly.into());
             }
             let response = next.run(request).await;
-            if safe && response.status() == StatusCode::FORBIDDEN {
-                let one_factor = laravel::context::get_hidden::<UserId>(ONE_FACTOR);
-                if let (Some(_), Some(user)) = (one_factor, auth.user().await?) {
-                    if let Some(step) = SecondFactor::step(&user).await? {
-                        return Ok(Redirect::to(step).into_response());
-                    }
-                }
+            // NOTE: owner, 2026-12-18 (#57): a role page a one-factor role holder opens sends them to the
+            // passkey instead of refusing.
+            if safe
+                && response.status() == StatusCode::FORBIDDEN
+                && laravel::context::get_hidden::<UserId>(ONE_FACTOR).is_some()
+                && let Some(user) = auth.user().await?
+                && let Some(step) = SecondFactor::step(&user).await?
+            {
+                return Ok(Redirect::to(step).into_response());
             }
             // NOTE: laravel-rust 0.4 validation.md, "Displaying errors and old input": invalid input on a
             // web route is a 302 back, so its status alone would commit a write made before `invalid!`.
