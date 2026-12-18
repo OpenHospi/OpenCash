@@ -362,12 +362,16 @@ pub async fn store(
     };
     let (document, file) = (booking.document.take(), booking.files.take());
     let entry = booking.entry(user.vereniging_id, Categories::OfKind).await?;
+    let read = match &file {
+        Some(file) => Some(documents::kept(Document::read(file).await)?),
+        None => None,
+    };
     let posted = JournalEntry::post(&user, "POST /boekingen", entry).await?;
     if let Some(document) = document {
         documents::linked_meanwhile(Document::link(&user, document, posted.id).await)?;
     }
-    if let Some(file) = file {
-        documents::kept(Document::upload(&user, &file, Some(posted.id)).await)?;
+    if let Some(read) = read {
+        Document::keep(&user, read, Some(posted.id)).await?;
     }
     if let Some(concept) = concept {
         concept.remove().await?;

@@ -11,7 +11,7 @@ use app::models::report;
 use app::models::{
     Account, AccountChange, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarId, BtwPlicht, BtwStatus, Grant,
     JournalEntry, Kostenplaats, KostenplaatsId, Kostenplaatsgroep, Length, NewEntry, NewLine, Subkostenplaats,
-    SubkostenplaatsId, User, VerenigingId,
+    SubkostenplaatsId, User, Vereniging, VerenigingId,
 };
 use laravel::db;
 use laravel::testing::TestResponse;
@@ -1196,11 +1196,13 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
                 },
             )
             .await?;
+            Vereniging::set_btw_id(&pen, Some("NL123456789B01")).await?;
             Ok(kas)
         })
         .await?;
 
     let page = get(&app, "/rapporten/btw?tijdvak=2026-09-01", a, &kas).await;
+    assert_eq!(prop(&page, "btwId"), json!("NL123456789B01"));
     page.assert_inertia().component("Rapporten/Btw");
     assert_eq!(
         prop(&page, "tijdvak"),
@@ -1239,6 +1241,7 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
     let csv = get(&app, "/rapporten/btw?tijdvak=2026-09-01&formaat=csv", a, &pen).await;
     csv.assert_ok()
         .assert_download("Btw-overzicht 2026-09-01 – 2026-11-30.csv");
+    assert!(csv.text().contains("\nBtw-id NL123456789B01,,\n"), "{}", csv.text());
     assert!(
         csv.text().ends_with("Te betalen of terug te vragen,,18.90\n"),
         "{}",

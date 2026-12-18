@@ -16,7 +16,7 @@
   list is a besluit published in the Staatscourant, free of copyright under
   Auteurswet art. 11; it is kept in this cache with the guidance it is read
   with.
-- Fetched: 2026-12-17 by `scripts/vendor/cached-pages.sh` into the
+- Fetched: 2026-12-18 by `scripts/vendor/cached-pages.sh` into the
   git-ignored `.vendor-cache/privacy-guidance/`. **No copy may be committed**:
   `scripts/checks/versions.sh` fails when one reaches this directory.
 - Mode: cache

@@ -30,7 +30,9 @@ pub async fn store(
     Valid(addition): Valid<Addition>,
 ) -> laravel::Result<Redirect> {
     match (addition.files, addition.document) {
-        (Some(file), None) => kept(Document::upload(&user, &file, Some(entry)).await).map(drop)?,
+        (Some(file), None) => {
+            kept(Document::upload(&user, std::slice::from_ref(&file), Some(entry)).await).map(drop)?
+        }
         (None, Some(document)) => linked_meanwhile(Document::link(&user, document, entry).await)?,
         _ => invalid!(files => "required"),
     }

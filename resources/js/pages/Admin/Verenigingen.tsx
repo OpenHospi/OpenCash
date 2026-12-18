@@ -29,6 +29,8 @@ export interface AdminVereniging {
     about: string | null;
     link: string | null;
     fast_lane: boolean | null;
+    kind: keyof Messages['signup']['kinds'] | null;
+    btw_plichtig: boolean | null;
 }
 
 interface Props {

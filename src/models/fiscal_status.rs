@@ -8,6 +8,7 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 
+use crate::encryption::{self, KeyError};
 use crate::models::btw_aangifte::is_aangegeven;
 use crate::models::{Account, AuditAction, AuditRecord, BoekjaarPolicy, ShowWhen, User, Vereniging, VerenigingId};
 
@@ -106,6 +107,50 @@ pub struct FiscalSwitches {
 }
 
 impl Vereniging {
+    /// Sets or removes the btw-id of the actor's vereniging, which the input checked as `NL`, 9
+    /// digits, `B` and 2 digits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a [`KeyError`] when the data key
+    /// cannot be unwrapped, and the database's error.
+    ///
+    /// [`KeyError`]: crate::encryption::KeyError
+    pub async fn set_btw_id(actor: &User, btw_id: Option<&str>) -> laravel::Result<()> {
+        actor.authorize(BoekjaarPolicy::manage, ()).await?;
+        let id = actor.vereniging_id;
+        let btw_id = match btw_id {
+            Some(value) => Some(encryption::encrypt(id, &Self::btw_id_record(id), value.as_bytes()).await?),
+            None => None,
+        };
+        let vereniging = Self::query().filter(Self::id.eq(id));
+        update!(vereniging { btw_id }).await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::BtwIdChanged, id.into(), None).await
+    }
+
+    /// Decrypts the btw-id, if the penningmeester entered one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when the btw-id does not decrypt for this vereniging.
+    ///
+    /// [`KeyError`]: crate::encryption::KeyError
+    pub async fn decrypt_btw_id(&self) -> laravel::Result<Option<String>> {
+        let Some(ciphertext) = &self.btw_id else {
+            return Ok(None);
+        };
+        let plaintext = encryption::decrypt(self.id, &Self::btw_id_record(self.id), ciphertext).await?;
+
+        String::from_utf8(plaintext)
+            .map(Some)
+            .map_err(|_| KeyError::Undecryptable.into())
+    }
+
+    pub(crate) fn btw_id_record(id: VerenigingId) -> String {
+        format!("verenigingen/{id}/btw_id")
+    }
+
     /// Sets the switches of the actor's vereniging. Turning boekverkoop on enables its accounts.
     ///
     /// # Errors
