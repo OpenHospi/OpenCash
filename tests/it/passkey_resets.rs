@@ -462,3 +462,64 @@ async fn only_the_proposer_withdraws_a_proposal(app: Application) -> laravel::Re
 
     Ok(())
 }
+
+// NOTE: decision on #443 (2026-12-18) and #505: the hourly task marks each lapsed proposal of every
+// vereniging expired at the moment it lapsed, writes its audit record once and leaves the rest open.
+#[laravel::test]
+async fn the_schedule_expires_lapsed_proposals_of_every_vereniging(app: Application) -> laravel::Result<()> {
+    let a = Cast::new(&app, "A").await?;
+    let b = Cast::new(&app, "B").await?;
+    with_passkeys(a.id, &[&a.pen]).await?;
+    with_passkeys(b.id, &[&b.pen]).await?;
+    let _queue = queue::fake();
+    app.freeze_second();
+    as_user(app.post(reset_of(&a.pen)), a.id, &a.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+    app.travel(2.days());
+    as_user(app.post(reset_of(&b.pen)), b.id, &b.bestuurslid)
+        .await
+        .assert_redirect_to(USERS);
+
+    app.travel((5 * 24 * 60 + 1).minutes());
+    PasskeyReset::expire_lapsed().await?;
+    let lapsed = proposals(a.id).await?;
+    assert_eq!(lapsed[0].expired_at, Some(lapsed[0].proposed_at.plus(7.days())));
+    assert_eq!(
+        audited(a.id, AuditAction::PasskeyResetExpired).await?,
+        [(None, lapsed[0].id)]
+    );
+    assert_eq!(proposals(b.id).await?[0].expired_at, None);
+    assert!(audited(b.id, AuditAction::PasskeyResetExpired).await?.is_empty());
+
+    app.travel(2.days());
+    PasskeyReset::expire_lapsed().await?;
+    PasskeyReset::expire_lapsed().await?;
+    let later = proposals(b.id).await?;
+    assert_eq!(later[0].expired_at, Some(later[0].proposed_at.plus(7.days())));
+    assert_eq!(
+        audited(b.id, AuditAction::PasskeyResetExpired).await?,
+        [(None, later[0].id)]
+    );
+    assert_eq!(audited(a.id, AuditAction::PasskeyResetExpired).await?.len(), 1);
+    assert_eq!(
+        state(a.id, &a.pen).await?,
+        (1, 10, false, Some(RoleKind::Penningmeester))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_app_finds_the_verenigingen_with_open_proposals(_app: Application) -> laravel::Result<()> {
+    let callers = db::query!(
+        "SELECT r.rolname FROM pg_roles r
+         WHERE r.rolname IN ('opencash', 'opencash_admin', 'opencash_rekey')
+           AND has_function_privilege(r.oid, 'verenigingen_with_open_passkey_resets(timestamptz)', 'EXECUTE')"
+    )
+    .select_as::<String>()
+    .await?;
+    assert_eq!(callers, ["opencash"]);
+
+    Ok(())
+}

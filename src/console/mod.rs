@@ -13,6 +13,7 @@ use laravel::schedule::{self, Schedule};
 
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
+use crate::models::PasskeyReset;
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
 // days, and a refused one fails `schedule:run`, whose unit mails the team.
@@ -21,4 +22,5 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(async |bao: Section<OpenBao>| renew_token(&bao).await)
         .daily();
+    schedule.call(PasskeyReset::expire_lapsed).hourly();
 }

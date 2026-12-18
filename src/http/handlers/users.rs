@@ -88,7 +88,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             .await?
             .into_iter()
             .collect();
-    let resets: HashMap<UserId, UserId> = PasskeyReset::open(&user)
+    let resets: HashMap<UserId, UserId> = PasskeyReset::open(user.vereniging_id)
         .get()
         .await?
         .into_iter()
