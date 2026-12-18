@@ -761,3 +761,117 @@ async fn the_list_of_every_declaratie_is_refused_without_the_right(app: Applicat
         .assert_not_found();
     Ok(())
 }
+
+/// Runs `statement` on the declaratie `id` of `a` as the app's user, in a transaction of its own,
+/// and returns the database's refusal.
+async fn rewrite(a: VerenigingId, id: impl std::fmt::Display, statement: &str) -> Option<String> {
+    let sql = format!("UPDATE declaraties SET {statement} WHERE id = {id}");
+    a.scope(async || {
+        db::transaction(async |tx| tx.query(db::AssertSqlSafe(sql.as_str())).unprepared().await.map(drop)).await
+    })
+    .await
+    .err()
+    .map(|error| error.to_string())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5 and reliability.md: what a member handed in and the reason of a
+// rejection never change in the database; only a rejected declaratie loses its receipt, IBAN and
+// holder, all at once.
+#[laravel::test]
+async fn what_was_handed_in_and_the_reason_are_kept(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 1500, 7).await.assert_redirect();
+    let waiting = last(a).await?.id;
+    submit(&app, a, &cast.lid, 2500, 7).await.assert_redirect();
+    let approved = last(a).await?.id;
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{DECLARATIES}/{approved}/goedkeuring"),
+        approval(account(a, "4010").await?),
+    )
+    .await
+    .assert_redirect();
+    submit(&app, a, &cast.lid, 3500, 7).await.assert_redirect();
+    let rejected = last(a).await?.id;
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{DECLARATIES}/{rejected}/afwijzing"),
+        json!({ "reason": "Geen bon" }),
+    )
+    .await
+    .assert_redirect();
+
+    let kept = "what was handed in is kept";
+    let handed_in = [
+        "description = description || '\\x00'::bytea",
+        "iban = iban || '\\x00'::bytea",
+        "holder = holder || '\\x00'::bytea",
+        "iban_index = iban_index || '\\x00'::bytea",
+        "iban = holder, holder = iban",
+    ];
+    for id in [waiting, approved, rejected] {
+        for statement in handed_in {
+            let refused = rewrite(a, id, statement).await;
+            assert!(
+                refused.as_deref().is_some_and(|refused| refused.contains(kept)),
+                "{statement} on declaratie {id}: {refused:?}"
+            );
+        }
+    }
+    for statement in [
+        "reason = reason || '\\x00'::bytea",
+        "reason = description",
+        "iban = NULL",
+        "holder = NULL",
+        "iban_index = NULL",
+        "document_id = NULL",
+        "iban = NULL, holder = NULL, iban_index = NULL",
+        "document_id = NULL, iban = NULL, holder = NULL",
+    ] {
+        let refused = rewrite(a, rejected, statement).await;
+        assert!(
+            refused.as_deref().is_some_and(|refused| refused.contains(kept)),
+            "{statement}: {refused:?}"
+        );
+    }
+    for id in [waiting, approved] {
+        let refused = rewrite(
+            a,
+            id,
+            "document_id = NULL, iban = NULL, holder = NULL, iban_index = NULL",
+        )
+        .await;
+        assert!(refused.is_some(), "only a rejected declaratie loses its receipt");
+    }
+
+    // The removal clears all four at once and keeps the decision; nothing comes back after it.
+    let cleared = rewrite(
+        a,
+        rejected,
+        "document_id = NULL, iban = NULL, holder = NULL, iban_index = NULL",
+    )
+    .await;
+    assert_eq!(cleared, None);
+    let removed = last(a).await?;
+    assert_eq!(removed.decrypt_reason().await?.as_deref(), Some("Geen bon"));
+    for statement in [
+        "iban = description",
+        "holder = description",
+        "iban_index = description",
+        "reason = description",
+    ] {
+        let refused = rewrite(a, rejected, statement).await;
+        assert!(
+            refused.as_deref().is_some_and(|refused| refused.contains(kept)),
+            "{statement} after the removal: {refused:?}"
+        );
+    }
+    Ok(())
+}

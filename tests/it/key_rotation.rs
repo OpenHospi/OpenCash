@@ -578,6 +578,18 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
             "bank_lines.line_key:SELECT",
             "bank_lines.line_key:UPDATE",
             "bank_lines.vereniging_id:SELECT",
+            "declaraties.description:SELECT",
+            "declaraties.description:UPDATE",
+            "declaraties.holder:SELECT",
+            "declaraties.holder:UPDATE",
+            "declaraties.iban:SELECT",
+            "declaraties.iban:UPDATE",
+            "declaraties.iban_index:SELECT",
+            "declaraties.iban_index:UPDATE",
+            "declaraties.id:SELECT",
+            "declaraties.reason:SELECT",
+            "declaraties.reason:UPDATE",
+            "declaraties.vereniging_id:SELECT",
             "documents.counterparty:SELECT",
             "documents.counterparty:UPDATE",
             "documents.id:SELECT",
@@ -664,6 +676,45 @@ async fn replacing_the_data_key_rebuilds_the_declaratie_iban_index(app: Applicat
             .await
             .assert_redirect();
         let before = a.scope(async || Declaratie::query().first_or_fail().await).await?;
+        // A member's rejected declaratie carries a reason, which the rekey user rewrites too.
+        let lid = a
+            .scope(async || User::register(a, "Lid", "lid@example.test").await)
+            .await?;
+        app.post("/declaraties")
+            .acting_as(&lid)
+            .with_session(session(a))
+            .form([
+                ("date", "2026-10-05"),
+                ("cents", "1250"),
+                ("description", "Taart"),
+                ("iban", iban.as_str()),
+                ("holder", "Lid"),
+            ])
+            .attach("receipt", Attachment::from_data(photo(), "bon.png"))
+            .await
+            .assert_redirect();
+        let rejected = a
+            .scope(async || {
+                Declaratie::query()
+                    .order_by(Declaratie::id.desc())
+                    .first_or_fail()
+                    .await
+            })
+            .await?;
+        app.post(format!("/declaraties/{}/afwijzing", rejected.id))
+            .acting_as(&pen)
+            .with_session(session(a))
+            .json(json!({ "reason": "Geen bon" }))
+            .await
+            .assert_redirect();
+        let rejected = a
+            .scope(async || {
+                Declaratie::query()
+                    .filter(Declaratie::id.eq(rejected.id))
+                    .first_or_fail()
+                    .await
+            })
+            .await?;
 
         let _queue = queue::fake();
         replace(app, a, false).await;
@@ -681,6 +732,20 @@ async fn replacing_the_data_key_rebuilds_the_declaratie_iban_index(app: Applicat
         assert_ne!(after.iban, before.iban, "the IBAN is re-encrypted");
         let payee = app.scope(async || after.payee().await).await?.expect("a payee");
         assert_eq!(payee.iban, iban);
+        let reasoned = app
+            .scope(async || {
+                a.scope(async || {
+                    Declaratie::query()
+                        .filter(Declaratie::id.eq(rejected.id))
+                        .first_or_fail()
+                        .await
+                })
+                .await
+            })
+            .await?;
+        assert_ne!(reasoned.reason, rejected.reason, "the reason is re-encrypted");
+        let reason = app.scope(async || reasoned.decrypt_reason().await).await?;
+        assert_eq!(reason.as_deref(), Some("Geen bon"));
 
         Ok(())
     })
