@@ -89,7 +89,7 @@ pub use invitation::{
     FromCongressus, Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer,
     SendInvitation,
 };
-pub use issuer::{Connection, Issuer, IssuerError, IssuerKind};
+pub use issuer::{Connection, Invited, Issuer, IssuerError, IssuerKind};
 pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};

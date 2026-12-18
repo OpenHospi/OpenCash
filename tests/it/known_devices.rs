@@ -51,7 +51,7 @@ async fn devices(vereniging: VerenigingId) -> laravel::Result<Vec<KnownDevice>> 
 // from in 90 days mails the user; the first passkey and a known browser send nothing.
 #[laravel::test]
 async fn the_first_passkey_makes_its_browser_known_without_a_notice(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let queue = queue::fake();
     let (enrolment, _) = enrolled(&app, &link).await;
 
@@ -77,7 +77,7 @@ const URL_SAFE_LEN: usize = 43;
 
 #[laravel::test]
 async fn a_known_browser_signs_in_without_a_notice(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (_, link) = invited(&app, "Synthetica").await?;
     let (enrolment, mut passkey) = enrolled(&app, &link).await;
     let cookie = device(&enrolment);
     let queue = queue::fake();
@@ -92,7 +92,7 @@ async fn a_known_browser_signs_in_without_a_notice(app: Application) -> laravel:
 
 #[laravel::test]
 async fn a_sign_in_from_another_browser_mails_the_user_the_time_only(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (enrolment, mut passkey) = enrolled(&app, &link).await;
     let first = device(&enrolment);
     let queue = queue::fake();
@@ -129,7 +129,7 @@ async fn a_sign_in_from_another_browser_mails_the_user_the_time_only(app: Applic
 
 #[laravel::test]
 async fn a_browser_unused_for_90_days_is_unknown_again(app: Application) -> laravel::Result<()> {
-    let (vereniging, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (vereniging, link) = invited(&app, "Synthetica").await?;
     let (enrolment, mut passkey) = enrolled(&app, &link).await;
     let cookie = device(&enrolment);
 
@@ -150,10 +150,10 @@ async fn a_browser_unused_for_90_days_is_unknown_again(app: Application) -> lara
 
 #[laravel::test]
 async fn a_browser_known_to_one_account_is_unknown_to_another(app: Application) -> laravel::Result<()> {
-    let (synthetica, link) = invited(&app, "Synthetica", "synthetica").await?;
+    let (synthetica, link) = invited(&app, "Synthetica").await?;
     let (enrolment, _) = enrolled(&app, &link).await;
     let cookie = device(&enrolment);
-    let (analogica, other) = invited(&app, "Analogica", "analogica").await?;
+    let (analogica, other) = invited(&app, "Analogica").await?;
     let (_, mut passkey) = enrolled(&app, &other).await;
     let queue = queue::fake();
 

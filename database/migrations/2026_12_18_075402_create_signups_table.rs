@@ -47,7 +47,7 @@ CREATE POLICY vereniging ON signups USING (vereniging_id = current_vereniging())
 CREATE POLICY admin_metadata ON signups FOR SELECT TO opencash_owner USING (session_user = 'opencash_admin');
 
 CREATE OR REPLACE VIEW admin_verenigingen WITH (security_barrier) AS
-    SELECT v.id, v.name, v.slug, v.status,
+    SELECT v.id, v.name, v.status,
         (SELECT count(*) FROM users u WHERE u.vereniging_id = v.id) AS users,
         (SELECT count(*) FROM journal_entries e WHERE e.vereniging_id = v.id) AS journal_entries,
         (SELECT count(*) FROM documents d WHERE d.vereniging_id = v.id) AS documents,

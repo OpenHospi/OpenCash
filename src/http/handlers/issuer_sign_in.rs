@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use crate::http::handlers::{account_passkeys, home, second_factor, sign_in};
 use crate::http::middleware::SignedIn;
 use crate::models::{
-    AuditAction, AuditRecord, DEVICE_COOKIE, Issuer, IssuerError, IssuerGrant, KnownDevice, Notice, Passkey,
-    SecondFactor, User, UserId, VerenigingId,
+    AuditAction, AuditRecord, DEVICE_COOKIE, InvitationError, Invited, Issuer, IssuerError, IssuerGrant, KnownDevice,
+    Notice, Passkey, SecondFactor, User, UserId, VerenigingId,
 };
 use crate::oidc::{self, Binding, Client, Expected, IdToken, OidcError, Tokens};
 
@@ -21,12 +21,13 @@ const PENDING: &str = "issuer_sign_in";
 
 const REAUTHENTICATED: &str = "issuer_reauthenticated";
 
-/// A sign-in that waits for the issuer's answer: the vereniging, what the request bound and, for a
-/// re-authentication, who asked it.
+/// A sign-in that waits for the issuer's answer: the vereniging, what the request bound, the
+/// invitation it accepts and, for a re-authentication, who asked it.
 #[derive(Serialize, Deserialize)]
 struct Pending {
     vereniging: VerenigingId,
     binding: Binding,
+    invitation: Option<Invited>,
     reauthentication: Option<Asked>,
 }
 
@@ -58,7 +59,26 @@ pub(crate) async fn leave(
         return Ok(None);
     };
 
-    send(&issuer, None, session, inertia).map(Some)
+    send(&issuer, None, None, session, inertia).map(Some)
+}
+
+/// Sends the browser of an open invitation to the vereniging's issuer, whose account the answer
+/// links to the invited user, or returns `None` when the vereniging has no issuer.
+///
+/// # Errors
+///
+/// Returns the database's error, and an [`OidcError`] when the stored endpoint no longer parses.
+pub(crate) async fn accept(
+    vereniging: VerenigingId,
+    invited: Invited,
+    session: &Session,
+    inertia: &Inertia,
+) -> laravel::Result<Option<HttpResponse>> {
+    let Some(issuer) = Issuer::of(vereniging).await? else {
+        return Ok(None);
+    };
+
+    send(&issuer, Some(invited), None, session, inertia).map(Some)
 }
 
 /// Sends the signed-in user to their issuer to sign in again (ASVS 5.0 7.5.1), or returns `None`
@@ -83,7 +103,7 @@ pub(crate) async fn reauthenticate(
         at: laravel::now().timestamp().as_second(),
     };
 
-    send(&issuer, Some(asked), session, inertia).map(Some)
+    send(&issuer, None, Some(asked), session, inertia).map(Some)
 }
 
 /// Tells whether the session holds a re-authentication of `user` through the issuer from the last
@@ -103,7 +123,13 @@ impl Reauthenticated {
     }
 }
 
-fn send(issuer: &Issuer, asked: Option<Asked>, session: &Session, inertia: &Inertia) -> laravel::Result<HttpResponse> {
+fn send(
+    issuer: &Issuer,
+    invitation: Option<Invited>,
+    asked: Option<Asked>,
+    session: &Session,
+    inertia: &Inertia,
+) -> laravel::Result<HttpResponse> {
     let binding = Binding::new();
     let redirect_uri = url::route(show, ())?;
     let client = Client {
@@ -122,6 +148,7 @@ fn send(issuer: &Issuer, asked: Option<Asked>, session: &Session, inertia: &Iner
         Pending {
             vereniging: issuer.vereniging_id,
             binding,
+            invitation,
             reauthentication: asked,
         },
     );
@@ -154,8 +181,10 @@ pub async fn show(
     if let Some(pending) = pending.as_ref().filter(|pending| pending.reauthentication.is_some()) {
         return confirm(&callback, pending, &auth, &session, &inertia, &request_id).await;
     }
-    // A signed-in browser goes home, as from every page only a guest needs.
-    if auth.check().await? {
+    // A signed-in browser goes home, as from every page only a guest needs, unless it accepts an
+    // invitation.
+    let invited = pending.as_ref().is_some_and(|pending| pending.invitation.is_some());
+    if !invited && auth.check().await? {
         return Ok(redirect!(home::show));
     }
     let vereniging = pending.as_ref().map(|pending| pending.vereniging);
@@ -192,9 +221,9 @@ pub async fn show(
         }
         Err(error) => {
             let reason = match error.downcast_ref::<IssuerError>() {
-                Some(IssuerError::NoEmail) => "no_email",
-                Some(IssuerError::EmailTaken) => "email_taken",
-                Some(IssuerError::NotAdmitted) => "not_admitted",
+                Some(IssuerError::NotInvited) => "not_invited",
+                Some(IssuerError::OtherAccount) => "other_account",
+                _ if error.is::<InvitationError>() => "invitation_used",
                 _ if error.is::<OidcError>() => "refused",
                 _ => return Err(error),
             };
@@ -317,13 +346,13 @@ async fn answer(callback: &Callback, pending: &Pending) -> laravel::Result<(Issu
     Ok((issuer, tokens, token))
 }
 
-/// Checks the answer, exchanges the code, verifies the ID token, reads the userinfo and finds or
-/// makes the account; returns the user, whether the sign-in reaches no role, and whether an
-/// unknown browser is told of (not for the sign-in that made the account).
+/// Checks the answer, exchanges the code, verifies the ID token, finds the account or links it
+/// through the invitation, and reads the userinfo; returns the user, whether the sign-in reaches no
+/// role, and whether an unknown browser is told of (not for the sign-in that linked the account).
 async fn complete(callback: &Callback, pending: &Pending, source: &str) -> laravel::Result<(User, bool, Notice)> {
     let (mut issuer, tokens, token) = answer(callback, pending).await?;
     let info = oidc::userinfo(&issuer.userinfo_endpoint, &tokens.access_token, &token.subject).await?;
-    let (mut user, notice) = issuer.account(&token, &info).await?;
+    let (mut user, notice) = issuer.account(&token, pending.invitation).await?;
     issuer.keep_iban(&mut user, &info).await?;
     if let Some(refresh_token) = &tokens.refresh_token {
         IssuerGrant::keep(&user, refresh_token).await?;
