@@ -19,6 +19,7 @@ mod document;
 mod fiscal_status;
 mod invitation;
 mod issuer;
+mod issuer_grant;
 mod journal_entry;
 mod known_device;
 mod kostenplaats;
@@ -68,6 +69,7 @@ pub use invitation::{
     Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer, SendInvitation,
 };
 pub use issuer::{Connection, Issuer, IssuerError, IssuerKind, IssuerPolicy};
+pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
 pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
