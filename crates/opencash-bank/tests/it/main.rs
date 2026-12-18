@@ -17,6 +17,7 @@ mod camt053_v02;
 mod camt053_v08;
 mod iban;
 mod line_key;
+mod pain001;
 mod profiles;
 
 use opencash_bank::{BankFile, ErrorKind, ReadError, read_camt053};
