@@ -5,7 +5,7 @@ use laravel::auth::Authorizable;
 use laravel::model::{model, row, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
-use laravel::validation::invalid;
+use laravel::validation::{Field, RuleError, ValidationRule, invalid};
 use serde::{Deserialize, Serialize};
 
 use crate::encryption::{self, KeyError};
@@ -166,6 +166,58 @@ impl Vereniging {
         format!("verenigingen/{id}/btw_id")
     }
 
+    /// Sets or removes the omzetbelastingnummer of the actor's vereniging, which the input checked
+    /// with [`Omzetbelastingnummer`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a [`KeyError`] when the data key
+    /// cannot be unwrapped, and the database's error.
+    ///
+    /// [`KeyError`]: crate::encryption::KeyError
+    pub async fn set_omzetbelastingnummer(actor: &User, number: Option<&str>) -> laravel::Result<()> {
+        actor.authorize(BoekjaarPolicy::manage, ()).await?;
+        let id = actor.vereniging_id;
+        let omzetbelastingnummer = match number {
+            Some(value) => {
+                Some(encryption::encrypt(id, &Self::omzetbelastingnummer_record(id), value.as_bytes()).await?)
+            }
+            None => None,
+        };
+        let vereniging = Self::query().filter(Self::id.eq(id));
+        update!(vereniging { omzetbelastingnummer }).await?;
+
+        AuditRecord::write(
+            Some(actor.id),
+            AuditAction::OmzetbelastingnummerChanged,
+            id.into(),
+            None,
+        )
+        .await
+    }
+
+    /// Decrypts the omzetbelastingnummer, if the penningmeester entered one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when it does not decrypt for this vereniging.
+    ///
+    /// [`KeyError`]: crate::encryption::KeyError
+    pub async fn decrypt_omzetbelastingnummer(&self) -> laravel::Result<Option<String>> {
+        let Some(ciphertext) = &self.omzetbelastingnummer else {
+            return Ok(None);
+        };
+        let plaintext = encryption::decrypt(self.id, &Self::omzetbelastingnummer_record(self.id), ciphertext).await?;
+
+        String::from_utf8(plaintext)
+            .map(Some)
+            .map_err(|_| KeyError::Undecryptable.into())
+    }
+
+    fn omzetbelastingnummer_record(id: VerenigingId) -> String {
+        format!("verenigingen/{id}/omzetbelastingnummer")
+    }
+
     /// Sets the switches of the actor's vereniging. Turning boekverkoop on enables its accounts.
     ///
     /// # Errors
@@ -208,5 +260,89 @@ impl Vereniging {
         }
 
         Ok(())
+    }
+}
+
+/// The rule an omzetbelastingnummer meets: a fiscal number of 9 digits that passes the elfproef and
+/// does not start with `000`, the letter `B`, and a subnummer of 2 digits other than `00`. The
+/// rejection names the rule that failed.
+// NOTE: Belastingdienst ODB, Omzetbelasting Aangifte 2027 NT21, element 621088 "omzetbelastingnummer
+// ondernemer", rules 2082151 to 2082155 and 1029324 (elfproef: weights 9 down to 2, #81).
+pub struct Omzetbelastingnummer;
+
+/// Why a text is no omzetbelastingnummer.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NotAnOmzetbelastingnummer {
+    /// Not 9 digits, a capital `B` and 2 digits (rules 2082151, 2082152 and 2082154).
+    #[error("an omzetbelastingnummer is 9 digits, B and 2 digits")]
+    Format,
+    /// The fiscal number starts with `000` (rule 2082153).
+    #[error("the fiscal number starts with 000")]
+    Zeros,
+    /// The subnummer is `00` (rule 2082155).
+    #[error("the subnummer is 00")]
+    Subnummer,
+    /// The fiscal number fails the elfproef (rule 1029324).
+    #[error("the fiscal number fails the elfproef")]
+    Elfproef,
+}
+
+impl NotAnOmzetbelastingnummer {
+    /// The key of the message the page shows.
+    fn key(&self) -> &'static str {
+        match self {
+            Self::Format => "omzetbelastingnummer",
+            Self::Zeros => "omzetbelastingnummerZeros",
+            Self::Subnummer => "omzetbelastingnummerSubnummer",
+            Self::Elfproef => "omzetbelastingnummerElfproef",
+        }
+    }
+}
+
+impl Omzetbelastingnummer {
+    /// Checks `text` against the rules of the omzetbelastingnummer.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first rule `text` fails.
+    pub fn check(text: &str) -> Result<(), NotAnOmzetbelastingnummer> {
+        let bytes = text.as_bytes();
+        let [fiscal @ .., b'B', s1, s2] = bytes else {
+            return Err(NotAnOmzetbelastingnummer::Format);
+        };
+        let digits: Vec<u32> = fiscal
+            .iter()
+            .filter_map(|byte| char::from(*byte).to_digit(10))
+            .collect();
+        if fiscal.len() != 9 || digits.len() != 9 || !s1.is_ascii_digit() || !s2.is_ascii_digit() {
+            return Err(NotAnOmzetbelastingnummer::Format);
+        }
+        if fiscal.starts_with(b"000") {
+            return Err(NotAnOmzetbelastingnummer::Zeros);
+        }
+        if [*s1, *s2] == *b"00" {
+            return Err(NotAnOmzetbelastingnummer::Subnummer);
+        }
+        let sum: u32 = digits
+            .iter()
+            .take(8)
+            .zip((2..=9).rev())
+            .map(|(digit, weight)| digit * weight)
+            .sum();
+        if digits.get(8) != Some(&(sum % 11)) {
+            return Err(NotAnOmzetbelastingnummer::Elfproef);
+        }
+
+        Ok(())
+    }
+}
+
+impl ValidationRule for Omzetbelastingnummer {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let checked = field
+            .value
+            .and_then(|value| value.as_str())
+            .map_or(Err(NotAnOmzetbelastingnummer::Format), Self::check);
+        checked.map_err(|reason| field.reject(reason.key()))
     }
 }

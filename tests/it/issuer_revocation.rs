@@ -10,7 +10,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::issuer_sign_in::{ISSUER, Idp, connect, discovery, sign_in};
+use crate::issuer_sign_in::{CLIENT_ID, ISSUER, Idp, SECRET, authorization, claims, connect, discovery, info, sign_in};
 use crate::roles::as_user;
 use crate::verenigingen::vereniging;
 
@@ -140,10 +140,12 @@ async fn an_issuer_that_does_not_answer_ends_no_session(app: Application) -> lar
     ] {
         idp.answer_refresh(status, body);
         age(a, 241).await?;
+        let aged = grants(a).await?[0].checked_at;
         IssuerGrant::check_due().await?;
         let kept = grants(a).await?;
         assert_eq!(kept.len(), 1, "{status}");
-        assert!(laravel::now().timestamp().duration_since(kept[0].checked_at).as_secs() >= 240);
+        // The check leaves the time of the last answer as it was, however long the run took.
+        assert_eq!(kept[0].checked_at, aged, "{status}");
     }
     app.get("/home").with_cookies_from(&session).await.assert_ok();
     assert!(!audited(a).await?);
@@ -195,6 +197,85 @@ async fn a_grant_of_a_user_who_ended_their_sessions_goes_without_asking(app: App
 
     assert!(grants(a).await?.is_empty());
     http.assert_not_sent(|request| request.data()["grant_type"] == "refresh_token");
+
+    Ok(())
+}
+
+/// Connects the fake issuer as a generic one, with `scopes` as the discovery's `scopes_supported`.
+async fn connect_generic(app: &Application, vereniging: VerenigingId, pen: &User) {
+    as_user(
+        app.put("/settings/sign-in/issuer").form([
+            ("kind", "generic"),
+            ("address", "leden.example.test"),
+            ("client_id", CLIENT_ID),
+            ("client_secret", SECRET),
+        ]),
+        vereniging,
+        pen,
+    )
+    .await
+    .assert_redirect_to("/settings/sign-in");
+}
+
+// NOTE: OIDC Core 1.0 section 11 and OIDC Discovery 1.0 section 3: a generic issuer that lists
+// `offline_access` is asked it; one that does not (Google) and Congressus are not.
+#[laravel::test]
+async fn a_generic_issuer_is_asked_offline_access_when_it_lists_it(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let mut listed = discovery();
+    listed["scopes_supported"] = json!(["openid", "profile", "email", "offline_access"]);
+    let unlisted = discovery();
+    for (document, kind, scope) in [
+        (&listed, "generic", "openid email profile offline_access"),
+        (&unlisted, "generic", "openid email profile"),
+        (&listed, "congressus", "openid email profile"),
+    ] {
+        let idp = Idp::new();
+        let _http = idp.fake(document.clone());
+        if kind == "generic" {
+            connect_generic(&app, a, &pen).await;
+        } else {
+            connect(&app, a, &pen).await;
+        }
+        assert_eq!(authorization(&app.get("/v/a").await)["scope"], scope, "{kind}");
+    }
+
+    Ok(())
+}
+
+/// The issuer settings' `refreshTokens`, as the penningmeester sees it.
+async fn refresh_tokens(app: &Application, vereniging: VerenigingId, pen: &User) -> serde_json::Value {
+    let page = as_user(app.get("/settings/sign-in"), vereniging, pen).await;
+    page.assert_inertia().page().props["issuer"]["refreshTokens"].clone()
+}
+
+// NOTE: owner, 2026-12-18 (#477): without a refresh token OpenCash cannot see a revocation, so the
+// issuer settings say so; the next sign-in that gives one clears the warning.
+#[laravel::test]
+async fn the_settings_show_whether_the_last_sign_in_gave_a_refresh_token(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let (a, pen) = vereniging(&app, "A").await?;
+    connect(&app, a, &pen).await;
+    assert_eq!(refresh_tokens(&app, a, &pen).await, json!(null));
+
+    let start = app.get("/v/a").await;
+    let request = authorization(&start);
+    idp.answer(
+        idp.sign(&claims("1234", &request["nonce"])),
+        info("1234", "lid@example.test"),
+    );
+    idp.withhold_refresh_token();
+    crate::issuer_sign_in::callback(&app, &start, &format!("code=c1&state={}", request["state"]))
+        .await
+        .assert_redirect_to("/home");
+    assert_eq!(refresh_tokens(&app, a, &pen).await, json!(false));
+    assert!(grants(a).await?.is_empty());
+
+    sign_in(&app, &idp, "1234", "lid@example.test")
+        .await
+        .assert_redirect_to("/home");
+    assert_eq!(refresh_tokens(&app, a, &pen).await, json!(true));
 
     Ok(())
 }

@@ -193,7 +193,6 @@ fn bankrekeningen(variant: &Variant) -> Page {
             ledgerAccounts => json!([{ "value": "4", "number": "1110", "name": "Spaarrekening" }]),
             kostenplaatsen,
             canEdit => writes(&variant.role),
-            payout => "sepa",
         },
     )
 }

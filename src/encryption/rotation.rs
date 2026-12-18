@@ -27,6 +27,7 @@ use crate::models::{
 /// document and each kept bank statement file in storage move too.
 pub const ENCRYPTED: [(&str, &str); 41] = [
     ("verenigingen", "btw_id"),
+    ("verenigingen", "omzetbelastingnummer"),
     ("verenigingen", "role_address"),
     ("users", "name"),
     ("users", "email"),

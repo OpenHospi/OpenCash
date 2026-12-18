@@ -11,9 +11,8 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
-use opencash_bank::{CreditTransfer, CreditTransfers, Iban, Pain001Error, write_pain001};
+use opencash_bank::{CreditTransfer, CreditTransfers, Iban, Pain001Error, Pain001Version, write_pain001};
 use opencash_money::Amount;
-use serde::{Deserialize, Serialize};
 
 use crate::models::{
     AuditAction, AuditRecord, BankAccount, BankAccountId, Declaratie, DeclaratieId, DeclaratieStatus, LedgerPolicy,
@@ -25,23 +24,15 @@ super::id! {
     PaymentFileId
 }
 
-/// How the vereniging pays its approved declaraties.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
-#[serde(rename_all = "snake_case")]
-pub enum DeclaratiePayout {
-    /// The penningmeester pays each one at the bank.
-    #[default]
-    Hand,
-    /// OpenCash writes a pain.001 file to upload at the bank.
-    Sepa,
-}
-
 /// Why no payment file is made or written.
 #[derive(Debug, thiserror::Error, Status)]
 pub enum PaymentFileError {
     #[error("the payment file holds no declaratie that waits for payment")]
     #[status(404)]
     Empty,
+    #[error("the bank of the paying account publishes no pain.001 description")]
+    #[status(422)]
+    NoProfile,
     #[error("the payment file cannot be written: {0}")]
     #[status(422)]
     Unwritable(#[from] Pain001Error),
@@ -93,17 +84,14 @@ impl PaymentFile {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` is not the penningmeester, a validation error on `declaraties`
-    /// while the vereniging pays by hand, or for a declaratie that is not
-    /// approved or in another file, and on `bank` for a bank account of another vereniging.
-    // NOTE: docs/ARCHITECTURE.md 4.5 "Uitbetalen": with the setting on a pain.001 file, OpenCash makes
-    // the file of approved declaraties; a declaratie is in one file until it is released.
+    /// Returns a `403` when `actor` is not the penningmeester, a validation error on `bank` for a
+    /// bank account of another vereniging or one whose bank publishes no pain.001 description, and
+    /// on `declaraties` for a declaratie that is not approved or in another file.
+    // NOTE: decision on #131 (2026-12-18): the file is offered per bank account, only for a bank
+    // with a verified pain.001 description; a declaratie is in one file until it is released.
     pub async fn make(actor: &User, source: &str, order: PaymentOrder) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
-        if Vereniging::find_or_fail(vereniging).await?.declaratie_payout != DeclaratiePayout::Sepa {
-            invalid!(declaraties => "paymentFileByHand");
-        }
         let bank = BankAccount::query()
             .filter(BankAccount::vereniging_id.eq(vereniging) & BankAccount::id.eq(order.bank))
             .first()
@@ -111,6 +99,9 @@ impl PaymentFile {
         let Some(bank) = bank else {
             invalid!(bank => "paymentFileBank");
         };
+        if bank.pain001_version().await?.is_none() {
+            invalid!(bank => "paymentFileNoProfile");
+        }
         let mut chosen = order.declaraties;
         chosen.sort_unstable_by_key(|id| i64::from(*id));
         chosen.dedup();
@@ -166,13 +157,16 @@ impl PaymentFile {
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` is not the penningmeester, a `404` for a file of another
-    /// vereniging or one without a declaratie left to pay, a [`PaymentFileError::Unwritable`] for
-    /// one the writer refuses, and a [`crate::encryption::KeyError`].
-    // NOTE: EPC132-08 SCT C2PSP IG 2025 v1.0 and Betaalvereniging NL IG SCT 2023 v1.0: one
-    // pain.001.001.09 message, each declaratie one transfer to the IBAN and holder its submitter gave.
+    /// Returns a `403` when `actor` holds no role, a `404` for a file of another vereniging or one
+    /// without a declaratie left to pay, a [`PaymentFileError::NoProfile`] when the bank of its
+    /// account publishes no pain.001 description, a [`PaymentFileError::Unwritable`] for one the
+    /// writer refuses, and a [`crate::encryption::KeyError`].
+    // NOTE: EPC132-08 SCT C2PSP IG 2025 v1.0 and Betaalvereniging NL IG SCT 2023 v1.0: one pain.001
+    // message in the version the bank describes, each declaratie one transfer to the IBAN and holder
+    // its submitter gave. Decision on #131 (2026-12-18): the aspirant-penningmeester and the
+    // kascommissie read payment files as they read the rest of the ledger (BW 2:48 lid 2).
     pub async fn download(actor: &User, source: &str, id: PaymentFileId) -> laravel::Result<(String, String)> {
-        actor.authorize(LedgerPolicy::configure, ()).await?;
+        actor.authorize(LedgerPolicy::view, ()).await?;
         let vereniging = actor.vereniging_id;
         let file = Self::query()
             .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id))
@@ -207,6 +201,7 @@ impl PaymentFile {
             .first_or_fail()
             .await?;
         let debtor = Iban::parse(&bank.decrypt_iban().await?).ok().or_abort(500)?;
+        let version = Pain001Version::of_bank(&debtor).ok_or(PaymentFileError::NoProfile)?;
         let mut payees = Vec::with_capacity(declaraties.len());
         for declaratie in &declaraties {
             let payee = declaratie.payee().await?.or_abort(500)?;
@@ -237,6 +232,7 @@ impl PaymentFile {
         let message_id = format!("OPENCASH-{vereniging}-{id}");
         let name = Vereniging::find_or_fail(vereniging).await?.name;
         let xml = write_pain001(&CreditTransfers {
+            version,
             message_id: &message_id,
             created_at: laravel::now().in_tz("Europe/Amsterdam")?.datetime(),
             execution_date: file.execution_on,
@@ -314,27 +310,17 @@ impl PaymentFile {
     }
 }
 
-impl Vereniging {
-    /// Sets how the vereniging of `actor` pays its approved declaraties.
+impl BankAccount {
+    /// The pain.001 version the bank of this account describes, or `None` for a bank without a
+    /// published description or an IBAN that does not parse.
     ///
     /// # Errors
     ///
-    /// Returns a `403` when `actor` is not the penningmeester, and the database's error.
-    // NOTE: docs/ARCHITECTURE.md 4.5 "Uitbetalen": the penningmeester chooses in the settings.
-    pub async fn set_payout(actor: &User, payout: DeclaratiePayout) -> laravel::Result<()> {
-        actor.authorize(LedgerPolicy::configure, ()).await?;
-        let mut vereniging = Self::find_or_fail(actor.vereniging_id).await?;
-        update!(vereniging {
-            declaratie_payout: payout
-        })
-        .await?;
-
-        AuditRecord::write(
-            Some(actor.id),
-            AuditAction::DeclaratiePayoutSet,
-            vereniging.id.into(),
-            None,
-        )
-        .await
+    /// Returns a [`crate::encryption::KeyError`].
+    pub async fn pain001_version(&self) -> laravel::Result<Option<Pain001Version>> {
+        Ok(Iban::parse(&self.decrypt_iban().await?)
+            .ok()
+            .as_ref()
+            .and_then(Pain001Version::of_bank))
     }
 }

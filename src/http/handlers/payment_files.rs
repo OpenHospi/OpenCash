@@ -11,6 +11,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::Download;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use opencash_bank::{Iban, Pain001Version};
 use serde_json::json;
 
 use super::declaraties::DECLARATIES;
@@ -18,16 +19,15 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, te_verwerken};
 use crate::models::{
     Account, BankAccount, Declaratie, DeclaratieStatus, LedgerPolicy, PaymentFile, PaymentFileId, PaymentOrder, User,
-    Vereniging,
 };
 
 /// Where a payment file is downloaded.
 const PAYMENT_FILES: &str = "/declaraties/betaalbestanden";
 
 /// Lists every approved declaratie that waits for payment, with the file that holds it, and the
-/// bank accounts to pay from.
+/// bank accounts to pay from, each with whether OpenCash writes a payment file for its bank.
 pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Page> {
-    user.authorize(LedgerPolicy::configure, ()).await?;
+    user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
     let english = matches!(Locale::of(&request), Locale::En);
     let files: HashMap<_, _> = PaymentFile::holding(vereniging)
@@ -70,10 +70,17 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             .first_or_fail()
             .await?;
         let (name, name_en) = account.names().await?;
+        let iban = bank.decrypt_iban().await?;
+        let file = Iban::parse(&iban)
+            .ok()
+            .as_ref()
+            .and_then(Pain001Version::of_bank)
+            .is_some();
         banks.push(json!({
             "value": bank.id.to_string(),
             "name": if english { name_en } else { name },
-            "iban": te_verwerken::grouped(&bank.decrypt_iban().await?),
+            "iban": te_verwerken::grouped(&iban),
+            "file": file,
         }));
     }
 
@@ -81,7 +88,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         "Declaraties/Uitbetalen",
         props! {
             shell => home::shell(&user).await?,
-            payout => Vereniging::find_or_fail(vereniging).await?.declaratie_payout,
+            canPay => user.can(LedgerPolicy::configure, ()).await?,
             banks,
             declaraties,
         },

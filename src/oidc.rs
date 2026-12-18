@@ -80,6 +80,8 @@ pub struct Discovery {
     pub algorithms: Vec<SigningAlg>,
     /// RFC 9207 section 3: every authorization response carries `iss`.
     pub sends_iss: bool,
+    /// The issuer lists `offline_access` in `scopes_supported`, so it can give a refresh token for it.
+    pub offline_access: bool,
 }
 
 /// The part of a discovery document OpenCash reads (OpenID Connect Discovery 1.0 section 3).
@@ -96,6 +98,8 @@ struct Document {
     token_endpoint_auth_methods_supported: Option<Vec<String>>,
     #[serde(default)]
     authorization_response_iss_parameter_supported: bool,
+    #[serde(default)]
+    scopes_supported: Vec<String>,
 }
 
 const WELL_KNOWN: &str = "/.well-known/openid-configuration";
@@ -210,6 +214,9 @@ fn check(document: Document) -> Result<Discovery, OidcError> {
         jwks_uri: document.jwks_uri,
         algorithms,
         sends_iss: document.authorization_response_iss_parameter_supported,
+        // NOTE: OIDC Discovery 1.0 section 3: a scope OIDC Core defines SHOULD be listed when it is
+        // supported, so an issuer that does not list `offline_access` (Google) is not asked it.
+        offline_access: document.scopes_supported.iter().any(|scope| scope == "offline_access"),
     })
 }
 
