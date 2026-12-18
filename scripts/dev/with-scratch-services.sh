@@ -94,9 +94,11 @@ export OPENBAO_THROWAWAY_ADDR="$OPENBAO_ADDR"
 # DB_REKEY_URL (src/config/database.rs), so `laravel make:migration` needs both too.
 export SESSION_DRIVER="${SESSION_DRIVER:-database}"
 export APP_ENV="${APP_ENV:-local}"
-# At most 16 tests at once, each with a pool of 4 (src/testing.rs), stay under the scratch
-# PostgreSQL's max_connections of 100 on a machine with more cores.
-export RUST_TEST_THREADS="${RUST_TEST_THREADS:-16}"
+# Each test thread builds its own database copy when the run starts, and a test's pool must connect
+# within the framework's fixed 5 seconds (laravel-rust-database 0.4.0 `TEST_ACQUIRE_TIMEOUT`), so 8
+# threads keep that burst small enough when several runs share a machine; with a pool of 4 each
+# (src/testing.rs) they stay well under PostgreSQL's max_connections of 100.
+export RUST_TEST_THREADS="${RUST_TEST_THREADS:-8}"
 # laravel-rust-database 0.4.0 locks a test's database copy with a file in the temporary directory
 # named after the database name alone (src/db/migrations/refresh.rs, `Slot::lease`), so parallel
 # runs against their own servers would share one numbering, and a run would build a copy for every
