@@ -6,8 +6,8 @@ import { ShieldIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { type AdminPerson, type AdminSection, AdminSidebar } from '@/components/admin-sidebar';
+import { HintBadge } from '@/components/hint';
 import { PageHeader } from '@/components/page';
-import { Badge } from '@/components/ui/badge';
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/breadcrumb';
 import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useMessages } from '@/lang';
 
 /**
@@ -77,13 +77,7 @@ export function AdminLayout({
                                 </BreadcrumbItem>
                             </BreadcrumbList>
                         </Breadcrumb>
-                        <Tooltip>
-                            <TooltipTrigger render={<Badge variant="outline" tabIndex={0} />}>
-                                <ShieldIcon />
-                                {a.metadataShort}
-                            </TooltipTrigger>
-                            <TooltipContent>{a.metadataOnly}</TooltipContent>
-                        </Tooltip>
+                        <HintBadge icon={ShieldIcon} label={a.metadataShort} text={a.metadataOnly} />
                     </header>
                     <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 *:min-w-0 md:p-6">
                         <PageHeader title={title} />

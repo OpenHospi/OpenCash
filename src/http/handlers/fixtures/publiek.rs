@@ -64,6 +64,7 @@ pub async fn admin(Query(variant): Query<Variant>) -> laravel::Result<Page> {
         props! {
             base => "/admin",
             admin => json!({ "email": "beheer@example.test", "role": "bestuur" }),
+            "pendingCount" => 3,
             tab => if variant.state == "bezwaren" { "bezwaren" } else { "aanmeldingen" },
             queue => json!([
                 { "id": "a1", "name": "Studievereniging Voorbeeld", "city": "Utrecht", "kvk": "ok", "login": "Congressus", "domain": "svvoorbeeld.example.org", "role": "Penningmeester", "secondBoard": true, "dpa": "S. de Penningmeester, R. de Voorzitter", "submitted": "2026-12-15T10:12:00Z", "fast": true },

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Building2Icon, InboxIcon } from 'lucide-react';
 
 import mark from '../../../assets/brand/opencash-mark.svg';
@@ -14,6 +14,7 @@ import {
     SidebarGroup,
     SidebarHeader,
     SidebarMenu,
+    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarRail,
@@ -34,9 +35,11 @@ export type AdminSection = 'verenigingen' | 'aanmeldingen';
 export function AdminSidebar({ base, admin, section }: { base: string; admin: AdminPerson; section: AdminSection }) {
     const t = useMessages();
     const a = t.admin;
+    // Every admin page passes the number of signups waiting for review.
+    const { pendingCount } = usePage<{ pendingCount: number }>().props;
     const items = [
-        { key: 'verenigingen', href: `${base}/`, label: a.verenigingen, Icon: Building2Icon },
-        { key: 'aanmeldingen', href: `${base}/aanmeldingen`, label: a.queue, Icon: InboxIcon },
+        { key: 'verenigingen', href: `${base}/`, label: a.verenigingen, Icon: Building2Icon, count: 0 },
+        { key: 'aanmeldingen', href: `${base}/aanmeldingen`, label: a.queue, Icon: InboxIcon, count: pendingCount },
     ] as const;
 
     return (
@@ -55,7 +58,7 @@ export function AdminSidebar({ base, admin, section }: { base: string; admin: Ad
                 <nav aria-label={t.layout.navigation} className="contents">
                     <SidebarGroup>
                         <SidebarMenu>
-                            {items.map(({ key, href, label, Icon }) => (
+                            {items.map(({ key, href, label, Icon, count }) => (
                                 <SidebarMenuItem key={key}>
                                     <SidebarMenuButton
                                         render={
@@ -65,8 +68,10 @@ export function AdminSidebar({ base, admin, section }: { base: string; admin: Ad
                                         tooltip={label}
                                     >
                                         <Icon />
-                                        <span>{label}</span>
+                                        {count > 0 && <span className="sr-only">{t.ui.withCount(label, count)}</span>}
+                                        <span aria-hidden={count > 0 || undefined}>{label}</span>
                                     </SidebarMenuButton>
+                                    {count > 0 && <SidebarMenuBadge aria-hidden>{count}</SidebarMenuBadge>}
                                 </SidebarMenuItem>
                             ))}
                         </SidebarMenu>
