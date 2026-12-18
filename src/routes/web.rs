@@ -14,11 +14,11 @@ use crate::http::handlers::{
     budget_warning, buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals,
     declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_details,
     document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, home,
-    invitations, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language,
-    leave_confirmations, leaving, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets, passkey_sign_in,
-    passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports, rgs_moves, roles, sessions, sign_in,
-    sign_in_domains, sign_in_settings, site, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
-    user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren,
+    invitations, issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
+    kostenplaatsgroepen, language, leave_confirmations, leaving, ontvanger_gegevens, ontvangers, other_sessions,
+    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, reports,
+    rgs_moves, roles, sessions, sign_in, sign_in_domains, sign_in_settings, site, subkostenplaatsen,
+    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vereniging_sign_in, vrijwilligersregeling_jaren,
 };
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
 
@@ -65,9 +65,11 @@ pub fn routes(route: &mut Router) {
         route
             .post("/v/{slug}/recovery/passkey", account_recovery_passkey::store)
             .middleware(throttle_sign_in);
-        route.get("/sign-in/issuer/callback", issuer_sign_in::show);
         route.post("/passkeys", passkeys::store).middleware(throttle_sign_in);
     });
+
+    // A signed-in user comes back here from a re-authentication at the issuer.
+    route.get("/sign-in/issuer/callback", issuer_sign_in::show);
 
     // An account with a passkey may be signed in when it opens its invitation.
     route
@@ -129,6 +131,9 @@ pub fn routes(route: &mut Router) {
         route.get("/account/passkeys", account_passkeys::index);
         route
             .post("/account/passkeys", account_passkeys::store)
+            .middleware(throttle_sign_in);
+        route
+            .post("/account/passkeys/issuer", issuer_reauthentications::store)
             .middleware(throttle_sign_in);
         route.put("/account/passkeys/{passkey}", account_passkeys::update);
         route

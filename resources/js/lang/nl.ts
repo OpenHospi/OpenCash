@@ -1469,6 +1469,7 @@ const nl = {
         unused: 'Nog niet gebruikt',
         renamePasskey: 'Naam wijzigen',
         next: 'Verder',
+        issuerFirst: 'Log eerst opnieuw in via je vereniging.',
         removeTitle: 'Passkey verwijderen?',
         removeLine: 'Log eerst opnieuw in met een passkey. Daarna werkt deze passkey niet meer voor OpenCash.',
         cancelled: 'Afgebroken. Er is niets veranderd.',

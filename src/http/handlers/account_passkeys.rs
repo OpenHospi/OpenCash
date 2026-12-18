@@ -14,10 +14,10 @@ use webauthn_rs::prelude::{
     PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential, Webauthn,
 };
 
-use crate::http::handlers::home;
 use crate::http::handlers::passkey_sign_in::answer;
+use crate::http::handlers::{home, issuer_sign_in};
 use crate::http::middleware::SignedIn;
-use crate::models::{Passkey, PasskeyError, User, backed_up, device_bound};
+use crate::models::{Issuer, Passkey, PasskeyError, User, backed_up, device_bound};
 
 const CEREMONY: &str = "account_passkeys";
 
@@ -44,10 +44,11 @@ impl Ceremony {
     }
 }
 
-/// A new passkey with its name, and the fresh sign-in that allows it.
+/// A new passkey with its name, and the fresh passkey sign-in that allows it; a user without a
+/// passkey signed in again at the issuer instead.
 #[derive(Deserialize)]
 struct Addition {
-    confirmation: PublicKeyCredential,
+    confirmation: Option<PublicKeyCredential>,
     credential: RegisterPublicKeyCredential,
     name: String,
 }
@@ -98,7 +99,9 @@ struct Removal {
     confirmation: PublicKeyCredential,
 }
 
-/// Shows the user's passkeys, with the challenges to sign in afresh and to create one more.
+/// Shows the user's passkeys, with the challenges to sign in afresh and to create one more. A user
+/// without a passkey who signs in through the issuer signs in again there instead; `issuer` says
+/// whether that is still to do.
 pub async fn index(
     webauthn: Inject<Webauthn>,
     Authenticated(user): Authenticated<User>,
@@ -112,6 +115,14 @@ pub async fn index(
         let (options, state) = Passkey::start_confirming(&webauthn, &held)?;
         (Some(options), Some(state))
     };
+    let issuer =
+        if held.is_empty() && user.issuer_subject_index.is_some() && Issuer::of(user.vereniging_id).await?.is_some() {
+            Some(json!({
+                "reauthenticated": issuer_sign_in::holds_reauthentication(&session, user.id, CHALLENGE_LIFETIME),
+            }))
+        } else {
+            None
+        };
     let (add, add_state) = Passkey::start_adding(&webauthn, &user, &held).await?;
     session.put(
         CEREMONY,
@@ -139,6 +150,7 @@ pub async fn index(
             shell => home::shell(&user).await?,
             passkeys => passkeys,
             confirm => confirm,
+            issuer => issuer,
             add => add,
             proposedName => proposed_name(&request),
             hardwareKeyDue => SignedIn::is_hardware_key_due(&session),
@@ -146,10 +158,12 @@ pub async fn index(
     ))
 }
 
-/// Adds a passkey after a fresh sign-in with one the user holds (ASVS 5.0 7.5.1).
+/// Adds a passkey after a fresh sign-in with one the user holds, or, for a user without one, after
+/// signing in again at the issuer (ASVS 5.0 7.5.1).
 ///
-/// The body holds both answers as `PublicKeyCredential.toJSON()` gives them: `confirmation` to the
-/// sign-in challenge and `credential` to the creation challenge of the page.
+/// The body holds the answers as `PublicKeyCredential.toJSON()` gives them: `confirmation` to the
+/// sign-in challenge, left out after the issuer, and `credential` to the creation challenge of the
+/// page.
 pub async fn store(
     webauthn: Inject<Webauthn>,
     Authenticated(user): Authenticated<User>,
@@ -158,21 +172,24 @@ pub async fn store(
     request_id: RequestId,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let (
-        Some(body),
-        Some(Ceremony {
-            confirm: Some(confirm),
-            add,
-            ..
-        }),
-    ) = (answer::<Addition>(&request), Ceremony::pull(&session))
+    let (Some(body), Some(Ceremony { confirm, add, .. })) = (answer::<Addition>(&request), Ceremony::pull(&session))
     else {
         return refused(&user, &request_id);
     };
     let name = PasskeyName { name: body.name };
     name.validate().await?;
-    if let Err(error) = Passkey::confirm(&webauthn, &user, &body.confirmation, &confirm).await {
-        return refusal(error, &user, &request_id);
+    match (&body.confirmation, confirm) {
+        (Some(confirmation), Some(confirm)) => {
+            if let Err(error) = Passkey::confirm(&webauthn, &user, confirmation, &confirm).await {
+                return refusal(error, &user, &request_id);
+            }
+        }
+        // NOTE: decision on #299 (#475): the issuer's re-authentication counts only for a first passkey,
+        // used once and within the page's challenge lifetime.
+        (None, None)
+            if issuer_sign_in::reauthenticated(&session, user.id, CHALLENGE_LIFETIME)
+                && Passkey::of(&user).await?.is_empty() => {}
+        _ => return refused(&user, &request_id),
     }
     session.regenerate()?;
 
