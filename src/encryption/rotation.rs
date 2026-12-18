@@ -25,7 +25,7 @@ use crate::models::{
 /// `bank_accounts.iban`, the line key and counterparty IBAN in
 /// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
 /// bank statement file in storage move too.
-pub const ENCRYPTED: [(&str, &str); 25] = [
+pub const ENCRYPTED: [(&str, &str); 28] = [
     ("users", "name"),
     ("users", "email"),
     ("users", "locale"),
@@ -51,6 +51,9 @@ pub const ENCRYPTED: [(&str, &str); 25] = [
     ("declaraties", "iban"),
     ("declaraties", "holder"),
     ("declaraties", "reason"),
+    ("ontvangers", "name"),
+    ("ontvangers", "address"),
+    ("ontvangers", "birth_date"),
 ];
 
 /// The rows one transaction re-encrypts.

@@ -291,12 +291,19 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     }
     // Every member hands in declaraties; whoever reads them all sees the queue as well.
     let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });
+    let mut children = Vec::new();
     if user.can(DeclaratiePolicy::view_any, ()).await? {
         let count = Declaratie::count_waiting(user.vereniging_id).await?;
-        declaraties["children"] = json!([
-            { "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count },
-            { "href": "/declaraties/alle", "page": "alleDeclaraties" },
-        ]);
+        children.push(json!({ "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count }));
+        children.push(json!({ "href": "/declaraties/alle", "page": "alleDeclaraties" }));
+    }
+    // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur, the kascommissie and the aspirant-penningmeester
+    // see the register of payments to people.
+    if user.can(LedgerPolicy::view, ()).await? {
+        children.push(json!({ "href": "/betalingen-aan-personen", "page": "betalingenAanPersonen" }));
+    }
+    if !children.is_empty() {
+        declaraties["children"] = json!(children);
     }
     items.push(declaraties);
     if user.can(LedgerPolicy::view, ()).await? {

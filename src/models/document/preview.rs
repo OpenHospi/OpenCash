@@ -3,6 +3,7 @@
 
 //! Turns an uploaded file into what OpenCash keeps and shows: a photo is decoded and encoded again
 //! as a JPEG, a PDF is kept as it came and drawn into one JPEG per page. Nothing in a file runs.
+//! Everything runs on OpenCash's own server; no file goes to an outside service.
 
 use std::io::Cursor;
 
@@ -13,7 +14,11 @@ use hayro::vello_cpu::peniko::ImageAlphaType;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
-use image::{DynamicImage, ImageDecoder, ImageReader, Limits, RgbaImage};
+use image::{DynamicImage, GrayAlphaImage, GrayImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
+use zune_heic::zune_core::bytestream::ZCursor;
+use zune_heic::zune_core::colorspace::ColorSpace;
+use zune_heic::zune_core::options::DecoderOptions;
+use zune_heic::{HeicErrors, HeifDecoder};
 
 /// The longest side of a kept photo and of a drawn PDF page, in pixels: a receipt stays readable.
 const LONGEST_SIDE: u16 = 2000;
@@ -23,6 +28,9 @@ const QUALITY: u8 = 80;
 pub const MAX_PAGES: usize = 20;
 /// The largest photo OpenCash decodes, per side, so a small file cannot claim a huge canvas.
 const MAX_DECODED_SIDE: u32 = 12_000;
+/// The most memory the pixels of one decoded photo may take: a 48-megapixel phone photo with an
+/// alpha channel (8064 by 6048 pixels, 4 bytes each) fits, a larger canvas is refused.
+const MAX_DECODED_BYTES: u64 = 200 * 1024 * 1024;
 
 /// What OpenCash keeps of an upload.
 pub struct Kept {
@@ -37,6 +45,12 @@ pub struct Kept {
 pub enum Unreadable {
     #[error("the photo does not decode")]
     Photo(#[from] image::ImageError),
+    #[error("the HEIC photo does not decode")]
+    Heic(#[from] HeicErrors),
+    #[error("the photo is larger than OpenCash decodes")]
+    TooLarge,
+    #[error("the HEIC photo has a pixel layout OpenCash does not read")]
+    HeicLayout,
     #[error("the PDF does not open, or it is locked with a password")]
     Pdf,
     #[error("the PDF has no pages")]
@@ -47,7 +61,8 @@ pub enum Unreadable {
 ///
 /// # Errors
 ///
-/// Returns [`Unreadable::Photo`] when the bytes do not decode as an image within the limits.
+/// Returns [`Unreadable::Photo`] when the bytes do not decode as an image within the limits, and
+/// [`Unreadable::TooLarge`] for a canvas whose pixels would take more than the memory allowed.
 // NOTE: docs/ARCHITECTURE.md 4.10 (owner, 2026-12-15): a photo is encoded again to about 400 KB;
 // the new file carries no EXIF, so no location or other metadata of the phone stays with it.
 pub fn photo(bytes: &[u8]) -> Result<Kept, Unreadable> {
@@ -57,15 +72,64 @@ pub fn photo(bytes: &[u8]) -> Result<Kept, Unreadable> {
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_DECODED_SIDE);
     limits.max_image_height = Some(MAX_DECODED_SIDE);
+    limits.max_alloc = Some(MAX_DECODED_BYTES);
     reader.limits(limits);
     let mut decoder = reader.into_decoder()?;
+    if decoder.total_bytes() > MAX_DECODED_BYTES {
+        return Err(Unreadable::TooLarge);
+    }
     let orientation = decoder.orientation()?;
-    let mut image = DynamicImage::from_decoder(decoder)?;
+    // Turned upright after the resize, so the full-size pixels are never copied.
+    let mut image = fit(DynamicImage::from_decoder(decoder)?);
     image.apply_orientation(orientation);
 
     Ok(Kept {
         original: None,
-        pages: vec![jpeg(image)?],
+        pages: vec![jpeg(&image)?],
+    })
+}
+
+/// Re-encodes a HEIC photo, as an iPhone takes it, as [`photo`] does any other photo.
+///
+/// # Errors
+///
+/// Returns [`Unreadable::Heic`] when the bytes do not decode as a HEIC image, and
+/// [`Unreadable::TooLarge`] for a canvas beyond the limits.
+// NOTE: zune-heic 0.5.1, `HeifDecoder::decode`: the decoder applies the file's cropping (`clap`),
+// rotation (`irot`) and mirroring (`imir`) itself, so its pixels are upright; the EXIF is dropped.
+pub fn heic(bytes: &[u8]) -> Result<Kept, Unreadable> {
+    let side = usize::try_from(MAX_DECODED_SIDE).map_err(|_| Unreadable::TooLarge)?;
+    let options = DecoderOptions::default()
+        .hvec_set_use_videotoolbox(false)
+        .set_hevc_max_mdat_size(bytes.len())
+        .set_num_threads(1)
+        .set_max_width(side)
+        .set_max_height(side);
+    let mut decoder = HeifDecoder::new_with_options(ZCursor::new(bytes), options);
+    decoder.decode_headers()?;
+    decoder
+        .output_buffer_size()
+        .and_then(|size| u64::try_from(size).ok())
+        .filter(|&size| size <= MAX_DECODED_BYTES)
+        .ok_or(Unreadable::TooLarge)?;
+    let pixels = decoder.decode()?;
+    let (width, height) = decoder.width().zip(decoder.height()).ok_or(Unreadable::HeicLayout)?;
+    let (width, height) = (
+        u32::try_from(width).map_err(|_| Unreadable::TooLarge)?,
+        u32::try_from(height).map_err(|_| Unreadable::TooLarge)?,
+    );
+    let image = match decoder.colorspace() {
+        Some(ColorSpace::RGB) => RgbImage::from_raw(width, height, pixels).map(DynamicImage::ImageRgb8),
+        Some(ColorSpace::RGBA) => RgbaImage::from_raw(width, height, pixels).map(DynamicImage::ImageRgba8),
+        Some(ColorSpace::Luma) => GrayImage::from_raw(width, height, pixels).map(DynamicImage::ImageLuma8),
+        Some(ColorSpace::LumaA) => GrayAlphaImage::from_raw(width, height, pixels).map(DynamicImage::ImageLumaA8),
+        _ => None,
+    }
+    .ok_or(Unreadable::HeicLayout)?;
+
+    Ok(Kept {
+        original: None,
+        pages: vec![jpeg(&fit(image))?],
     })
 }
 
@@ -98,7 +162,7 @@ pub fn pdf(bytes: Vec<u8>) -> Result<Kept, Unreadable> {
         let pixmap = hayro::render(page, &cache, &interpreter, &render, &settings);
         let (w, h) = (u32::from(pixmap.width()), u32::from(pixmap.height()));
         let rgba = RgbaImage::from_raw(w, h, pixmap.take_rgba8(ImageAlphaType::Alpha)).ok_or(Unreadable::Pdf)?;
-        drawn.push(jpeg(DynamicImage::ImageRgba8(rgba))?);
+        drawn.push(jpeg(&fit(DynamicImage::ImageRgba8(rgba)))?);
     }
     let original = pdf.data().as_ref().to_vec();
 
@@ -125,13 +189,17 @@ fn scale_of(width: f32, height: f32) -> f32 {
     }
 }
 
-fn jpeg(image: DynamicImage) -> Result<Vec<u8>, Unreadable> {
+/// Scales `image` down to at most [`LONGEST_SIDE`] pixels on its longest side.
+fn fit(image: DynamicImage) -> DynamicImage {
     let longest = u32::from(LONGEST_SIDE);
-    let image = if image.width().max(image.height()) > longest {
+    if image.width().max(image.height()) > longest {
         image.resize(longest, longest, FilterType::Triangle)
     } else {
         image
-    };
+    }
+}
+
+fn jpeg(image: &DynamicImage) -> Result<Vec<u8>, Unreadable> {
     let mut out = Vec::new();
     JpegEncoder::new_with_quality(&mut out, QUALITY).encode_image(&image.to_rgb8())?;
 

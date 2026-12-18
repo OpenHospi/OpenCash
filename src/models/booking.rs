@@ -71,7 +71,7 @@ pub struct Booking {
     pub document: Option<DocumentId>,
     /// A receipt or invoice uploaded with the form, which the entry gets.
     #[validate(
-        mimes("pdf", "jpg", "png", "webp").message("documentKind"),
+        mimes("pdf", "jpg", "png", "webp", "heif").message("documentKind"),
         max_kilobytes(10240).message("documentSize")
     )]
     pub files: Option<UploadedFile>,

@@ -5,7 +5,7 @@
 [workspace]
 members = ["crates/*"]
 # Plain cargo commands cover the crates listed here; CI passes --workspace.
-default-members = [".", "crates/opencash-bank", "crates/opencash-money"]
+default-members = [".", "crates/opencash-bank", "crates/opencash-money", "crates/opencash-xaf"]
 
 [workspace.package]
 edition = "2024"
@@ -38,6 +38,7 @@ lettre = { version = "0.11.26", default-features = false, features = ["smtp-tran
 mimalloc = "0.1"
 opencash-bank = { version = "0.1.0", path = "crates/opencash-bank" }
 opencash-money = { version = "0.1.0", path = "crates/opencash-money" }
+opencash-xaf = { version = "0.1.0", path = "crates/opencash-xaf" }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
@@ -55,6 +56,7 @@ url = "2.5.9"
 webauthn-rs = { version = "0.6.3", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation", "danger-credential-internals"] }
 webauthn-rs-proto = { version = "0.6.3", default-features = false }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zune-heic = "0.5.1"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

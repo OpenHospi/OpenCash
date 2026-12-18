@@ -46,5 +46,52 @@
     "unappropriated": "of which not yet appropriated",
     "realisatie": "Actual",
     "verschil": "Difference from budget",
-    "onvoorzien": "Contingency"
+    "onvoorzien": "Contingency",
+    "betalingenAanPersonen": "Payments to people",
+    "jaaroverzichtPersonen": "Volunteer allowance year overview",
+    "jaaroverzichtPersoon": "Year overview",
+    "ubd": "Payments to third parties",
+    "recipient": "Recipient",
+    "months": "Months",
+    "hours": "Hours",
+    "adult": "21 or older",
+    "status": "Status",
+    "address": "Address",
+    "birthDate": "Date of birth",
+    "month": "Month",
+    "counted": "Counts",
+    "yes": "Yes",
+    "no": "No",
+    "betalingKinds": {
+        "vrijwilligersvergoeding": "Volunteer allowance",
+        "vacatiegeld": "Attendance fee",
+        "natura": "In kind",
+        "kostenvergoeding": "Expense allowance",
+        "aankoop": "Purchase for the association",
+        "factuur_met_btw": "Invoice with btw",
+        "factuur_zonder_btw": "Invoice without btw",
+        "loon": "Wages (external payroll)"
+    },
+    "statuses": {
+        "within": "Within the limits",
+        "near": "From 80% of the year limit",
+        "overMonth": "Above the month limit",
+        "overYear": "Above the year limit",
+        "hourly": "Hourly rate above the norm",
+        "unknown": "Limits unknown"
+    },
+    "monthNames": {
+        "1": "January",
+        "2": "February",
+        "3": "March",
+        "4": "April",
+        "5": "May",
+        "6": "June",
+        "7": "July",
+        "8": "August",
+        "9": "September",
+        "10": "October",
+        "11": "November",
+        "12": "December"
+    }
 }
