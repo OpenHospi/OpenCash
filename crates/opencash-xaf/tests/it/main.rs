@@ -15,12 +15,21 @@ mod read;
 mod schema;
 mod write;
 
+use std::sync::LazyLock;
+
 use opencash_xaf::{ErrorKind, XafError, read};
 
-/// The test file of the ODB package XML Auditfile Financieel 4.0.3, vendored with its XSD.
-const ODB_TEST: &str = include_str!(
+/// The test file of the ODB package XML Auditfile Financieel 4.0.3 as published, vendored with
+/// its XSD.
+const ODB_PUBLISHED: &str = include_str!(
     "../../../../docs/specs/belastingdienst/odb/XMLAuditfile-Financieel-XAF-v-4.0.3/XAF_4_0_Test_100425.XAF"
 );
+
+/// The ODB test file with the btw code of its second line set to one its `vatCodes` define.
+// NOTE: XMLAuditfileFinancieel_4.0_FunHie, trLine/vat/vatID: "Verwijzing naar de gedefinieerde VAT
+// code"; the published file names VatID, which its vatCodes (VatID01, VatID02) do not define.
+static ODB_TEST: LazyLock<String> =
+    LazyLock::new(|| edit(ODB_PUBLISHED, "<vatID>VatID</vatID>", "<vatID>VatID01</vatID>"));
 
 /// Returns `xml`, its line ends as LF, with the first `from` replaced by `to`, failing when it is
 /// not there.

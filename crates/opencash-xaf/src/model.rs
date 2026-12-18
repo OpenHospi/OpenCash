@@ -152,3 +152,40 @@ pub struct TransactionLine {
     /// The `project`, the subkostenplaats.
     pub project: Option<String>,
 }
+
+/// A `vatCode` of the general ledger: a btw code of the package the file comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VatCode {
+    /// The `vatID`.
+    pub id: String,
+    /// The `vatDesc`.
+    pub description: String,
+    /// The `vatToPayAccID`, the account of the btw owed.
+    pub to_pay: Option<String>,
+    /// The `vatToClaimAccID`, the account of the voorbelasting.
+    pub to_claim: Option<String>,
+}
+
+/// A `trLine` as it goes into OpenCash's history of the years before the switch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryLine {
+    /// The `jrnID` of its journal.
+    pub journal: String,
+    /// The `nr` of its transaction.
+    pub transaction: String,
+    /// The `trDt` of its transaction.
+    pub booked_on: Date,
+    /// The `desc` of the line, or else of its transaction.
+    pub description: String,
+    /// The `accID`.
+    pub account: String,
+    /// The amount, debit positive and credit negative.
+    pub cents: Cents,
+    /// The `cost`.
+    pub cost: Option<String>,
+    /// The `project`.
+    pub project: Option<String>,
+    /// The `vatID` of its `vat`, or for a line on the btw account of a code used in the same
+    /// transaction, that code.
+    pub vat: Option<String>,
+}

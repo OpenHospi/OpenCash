@@ -75,7 +75,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         .get()
         .await?;
     let used: HashSet<KostenplaatsId> = db::query!(
-        "SELECT DISTINCT kostenplaats_id FROM journal_lines
+        "SELECT DISTINCT kostenplaats_id FROM ledger_lines
          WHERE vereniging_id = {vereniging} AND kostenplaats_id IS NOT NULL"
     )
     .select_as::<KostenplaatsId>()
@@ -113,7 +113,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         .collect();
     let next = Kostenplaats::next_number(&taken, None).map(|number| format!("{number:03}"));
     let used: HashSet<SubkostenplaatsId> = db::query!(
-        "SELECT DISTINCT subkostenplaats_id FROM journal_lines
+        "SELECT DISTINCT subkostenplaats_id FROM ledger_lines
          WHERE vereniging_id = {vereniging} AND subkostenplaats_id IS NOT NULL"
     )
     .select_as::<SubkostenplaatsId>()

@@ -49,6 +49,9 @@ pub enum PostingError {
     #[error("the btw tijdvak that holds {0} is aangegeven, so no line takes a btw-code there")]
     #[status(422)]
     AangegevenTijdvak(Date),
+    #[error("{0} lies before the switch to OpenCash; the XAF of the package before holds that part")]
+    #[status(422)]
+    BeforeSwitch(Date),
 }
 
 /// A line of an entry still to be posted.
@@ -364,6 +367,7 @@ impl JournalEntry {
             match constraint {
                 Some("open_boekjaar") => PostingError::NoOpenBoekjaar(booked_on).into(),
                 Some("journal_entries_opening") => PostingError::OpeningExists.into(),
+                Some("journal_entries_xaf_switch") => PostingError::BeforeSwitch(booked_on).into(),
                 _ => error,
             }
         })?;
