@@ -1,0 +1,1 @@
+- Instellingen, Boekjaren lists every boekjaar. The penningmeester opens the next one (twelve months, or a transition year after a statuten change), closes one, reopens a closed one with a reason the bestuur receives by e-mail, and records the date of the ALV that adopted it, after which it is final.

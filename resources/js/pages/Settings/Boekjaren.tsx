@@ -71,6 +71,7 @@ export default function Boekjaren({ boekjaren, next, rgs, canEdit, errors }: Pro
         dialog &&
         router.post(`${SETTINGS}/${dialog.boekjaar.id}/${action}`, data, {
             preserveScroll: true,
+            preserveState: true,
             onSuccess: () => setDialog(null),
         });
     const year = dialog?.boekjaar.label ?? '';
@@ -269,7 +270,7 @@ function OpenNext({ next, rgs, errors }: { next: NonNullable<Props['next']>; rgs
                 router.post(
                     SETTINGS,
                     transition ? { ends_on: value('ends_on'), statuten_on: value('statuten_on') } : {},
-                    { preserveScroll: true, onSuccess: () => setOpen(false) },
+                    { preserveScroll: true, preserveState: true, onSuccess: () => setOpen(false) },
                 );
             }}
         >
