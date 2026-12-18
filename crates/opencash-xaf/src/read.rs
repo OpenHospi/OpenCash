@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! Reads the chart of accounts and the beginbalans of an audit file, for a vereniging that
-//! switches to OpenCash.
+//! Reads the chart of accounts, the beginbalans and the mutations of an audit file, for a
+//! vereniging that switches to OpenCash.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use jiff::civil::Date;
 use opencash_money::Cents;
@@ -14,7 +14,8 @@ use crate::model::{AccountKind, LedgerAccount, OpeningLine};
 use crate::schema::{Number, Schema};
 use crate::tree::{self, El, XafElement};
 
-/// What an audit file brings to OpenCash: its boekjaar, its chart of accounts and its beginbalans.
+/// What an audit file brings to OpenCash: its boekjaar, its chart of accounts, its beginbalans and
+/// what its transactions moved on each account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Imported {
     /// The `fiscalYear` of the header.
@@ -31,6 +32,9 @@ pub struct Imported {
     pub accounts: Vec<LedgerAccount>,
     /// The lines of the opening balance, in the order of the file.
     pub opening: Vec<OpeningLine>,
+    /// The sum of the transaction lines on each account, in the order of the chart; an account
+    /// without a line is left out.
+    pub movements: Vec<OpeningLine>,
 }
 
 /// Reads `input` after validating it against the XSD of XAF 4.0.
@@ -38,8 +42,8 @@ pub struct Imported {
 /// # Errors
 ///
 /// Returns an [`XafError`] at the element that fails: the XML, the XSD, a rule of the
-/// functional specification on the accounts or the opening balance, or an administration in
-/// another currency than the euro.
+/// functional specification on the accounts, the opening balance or the transactions, or an
+/// administration in another currency than the euro.
 pub fn read(input: &[u8]) -> Result<Imported, XafError> {
     let tree = tree::parse(input)?;
     Schema::xaf()
@@ -62,6 +66,10 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
         Some(opening) => opening_balance(opening, &accounts)?,
         None => Vec::new(),
     };
+    let movements = match company.child("transactions") {
+        Some(transactions) => movements(transactions, &accounts)?,
+        None => Vec::new(),
+    };
 
     Ok(Imported {
         fiscal_year: required(header, "fiscalYear")?.text().to_owned(),
@@ -71,6 +79,7 @@ pub fn read(input: &[u8]) -> Result<Imported, XafError> {
         company_name: required(company, "companyName")?.text().to_owned(),
         accounts,
         opening,
+        movements,
     })
 }
 
@@ -161,6 +170,78 @@ fn opening_balance(opening: El<'_>, accounts: &[LedgerAccount]) -> Result<Vec<Op
     }
 
     Ok(lines)
+}
+
+/// Sums the transaction lines per account, refused whole when a transaction or the totals do not
+/// balance.
+// NOTE: XMLAuditfileFinancieel_4.0_FunHie, transactions: linesCount is the number of trLines, rules
+// [0007] and [0008] make totalDebit and totalCredit the sums of the lines of each amntTp, [0009]
+// makes them equal and [0010] balances each transaction; a transaction nr is unique in its journal,
+// a line nr in its transaction, and each line names an account of the general ledger by its accID.
+fn movements(transactions: El<'_>, accounts: &[LedgerAccount]) -> Result<Vec<OpeningLine>, XafError> {
+    let mut sums: HashMap<&str, Cents> = accounts
+        .iter()
+        .map(|account| (account.id.as_str(), Cents::ZERO))
+        .collect();
+    let mut moved = HashSet::new();
+    let (mut debit, mut credit, mut count) = (Cents::ZERO, Cents::ZERO, 0_usize);
+    for journal in transactions.all("journal") {
+        let mut numbers = HashSet::new();
+        for transaction in journal.all("transaction") {
+            let nr = required(transaction, "nr")?;
+            if !numbers.insert(nr.text()) {
+                return Err(nr.error(ErrorKind::Duplicate));
+            }
+            let mut lines = HashSet::new();
+            let mut balance = Cents::ZERO;
+            for line in transaction.all("trLine") {
+                let nr = required(line, "nr")?;
+                if !lines.insert(nr.text()) {
+                    return Err(nr.error(ErrorKind::Duplicate));
+                }
+                let account = required(line, "accID")?;
+                let Some(sum) = sums.get_mut(account.text()) else {
+                    return Err(account.error(ErrorKind::UnknownAccount));
+                };
+                let amount = cents(required(line, "amnt")?)?;
+                let credit_side = required(line, "amntTp")?.text() == "C";
+                let signed = if credit_side { amount.negated() } else { amount };
+                let out_of_range = |_| line.error(ErrorKind::AmountRange);
+                let total = if credit_side { &mut credit } else { &mut debit };
+                *total = total.checked_add(amount).map_err(out_of_range)?;
+                *sum = sum.checked_add(signed).map_err(out_of_range)?;
+                balance = balance.checked_add(signed).map_err(out_of_range)?;
+                moved.insert(account.text());
+                count = count.saturating_add(1);
+            }
+            if balance != Cents::ZERO {
+                return Err(transaction.error(ErrorKind::TransactionUnbalanced));
+            }
+        }
+    }
+
+    let stated = required(transactions, "linesCount")?;
+    if number(stated.text()) != Some(i128::try_from(count).unwrap_or(i128::MAX)) {
+        return Err(stated.error(ErrorKind::TotalMismatch));
+    }
+    for (name, total) in [("totalDebit", debit), ("totalCredit", credit)] {
+        let stated = required(transactions, name)?;
+        if cents(stated)? != total {
+            return Err(stated.error(ErrorKind::TotalMismatch));
+        }
+    }
+    if debit != credit {
+        return Err(transactions.error(ErrorKind::Unbalanced));
+    }
+
+    Ok(accounts
+        .iter()
+        .filter(|account| moved.contains(account.id.as_str()))
+        .map(|account| OpeningLine {
+            account: account.id.clone(),
+            cents: sums.get(account.id.as_str()).copied().unwrap_or(Cents::ZERO),
+        })
+        .collect())
 }
 
 /// Reads a `TypeAmount2decimals` as exact cents.

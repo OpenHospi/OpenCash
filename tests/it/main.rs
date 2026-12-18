@@ -63,3 +63,4 @@ mod traces;
 mod trial_balance;
 mod verenigingen;
 mod vrijwilligersregeling;
+mod xaf_import;
