@@ -43,6 +43,11 @@ pub struct Issuer {
     pub client_secret: Vec<u8>,
     #[default]
     pub prefill_iban: bool,
+    /// The issuer lists `offline_access` in its discovery document.
+    pub offline_access: bool,
+    /// Whether the last sign-in through the issuer gave a refresh token; none before the first.
+    #[default]
+    pub refresh_tokens: Option<bool>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -117,6 +122,8 @@ impl Issuer {
                     jwks_uri: discovery.jwks_uri,
                     algorithms: discovery.algorithms,
                     sends_iss: discovery.sends_iss,
+                    offline_access: discovery.offline_access,
+                    refresh_tokens: None,
                     client_id,
                     client_secret,
                 })
@@ -141,6 +148,7 @@ impl Issuer {
                     jwks_uri: discovery.jwks_uri,
                     algorithms: discovery.algorithms,
                     sends_iss: discovery.sends_iss,
+                    offline_access: discovery.offline_access,
                     client_id,
                     client_secret: seal(vereniging, id, secret).await?,
                 })
@@ -180,13 +188,32 @@ impl Issuer {
 
     /// Returns the scopes a sign-in asks.
     // NOTE: ASVS 5.0 10.2.3 and AVG art. 5 lid 1 onder c: `openid email profile`, plus Congressus's
-    // `bank` only while the vereniging prefills the IBAN (Congressus kennisbank 2637210).
+    // `bank` only while the vereniging prefills the IBAN (Congressus kennisbank 2637210), and a generic
+    // issuer's `offline_access` for the refresh token that shows a revocation (OIDC Core 1.0 section 11).
     pub fn scopes(&self) -> &'static str {
-        if self.kind == IssuerKind::Congressus && self.prefill_iban {
-            "openid email profile bank"
-        } else {
-            "openid email profile"
+        match self.kind {
+            IssuerKind::Congressus if self.prefill_iban => "openid email profile bank",
+            IssuerKind::Congressus => "openid email profile",
+            IssuerKind::Generic if self.offline_access => "openid email profile offline_access",
+            IssuerKind::Generic => "openid email profile",
         }
+    }
+
+    /// Records whether the issuer's last sign-in gave a refresh token, which the settings warn about
+    /// when it did not.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn saw_refresh_token(&mut self, given: bool) -> laravel::Result<()> {
+        if self.refresh_tokens == Some(given) {
+            return Ok(());
+        }
+        update!(self {
+            refresh_tokens: Some(given)
+        })
+        .await
+        .map(drop)
     }
 
     /// Returns the user the issuer's subject signs in as, and makes an account for a first sign-in

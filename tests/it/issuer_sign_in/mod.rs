@@ -140,6 +140,12 @@ impl Idp {
             })
     }
 
+    /// Answers the next exchange as an issuer that gives no refresh token (RFC 6749 section 5.1).
+    pub(crate) fn withhold_refresh_token(&self) {
+        let mut token = self.token.lock().expect("the token");
+        token.as_object_mut().expect("a token answer").remove("refresh_token");
+    }
+
     /// Answers the next exchange with an ID token of `claims` and the userinfo of `info`.
     pub(crate) fn answer(&self, id_token: String, info: Value) {
         *self.token.lock().expect("the token") = json!({ "access_token": "synthetic-access", "token_type": "bearer", "expires_in": 240, "refresh_token": "synthetic-refresh", "id_token": id_token });

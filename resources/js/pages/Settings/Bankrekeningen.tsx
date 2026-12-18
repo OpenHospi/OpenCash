@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import { FolderIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -32,8 +31,6 @@ interface Props {
     ledgerAccounts: Numbered[];
     kostenplaatsen: Numbered[];
     canEdit: boolean;
-    /** How the vereniging pays its approved declaraties. */
-    payout: 'hand' | 'sepa';
 }
 
 const SETTINGS = '/settings/bankrekeningen';
@@ -41,7 +38,7 @@ const SETTINGS = '/settings/bankrekeningen';
 // The settings section Bankrekeningen: each bank account of the vereniging with the ledger account
 // its lines book to and the kostenplaats that owns it (docs/ARCHITECTURE.md 4.5 and 5). Only the
 // penningmeester adds one or changes its kostenplaats.
-export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatsen, canEdit, payout }: Props) {
+export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatsen, canEdit }: Props) {
     const t = useMessages();
     const b = t.bankrekeningen;
     const format = useFormat();
@@ -117,23 +114,6 @@ export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatse
             {canEdit && ledgerAccounts.length > 0 && (
                 <Register ledgerAccounts={ledgerAccounts} kostenplaatsen={kostenplaatsen} />
             )}
-            <div className="flex items-center gap-3">
-                <Switch
-                    aria-labelledby="payout"
-                    checked={payout === 'sepa'}
-                    disabled={!canEdit}
-                    onCheckedChange={(checked) =>
-                        router.put(
-                            `${SETTINGS}/uitbetalen`,
-                            { payout: checked ? 'sepa' : 'hand' },
-                            { preserveScroll: true },
-                        )
-                    }
-                />
-                <span id="payout" className="font-medium">
-                    {b.payout}
-                </span>
-            </div>
         </SettingsLayout>
     );
 }
