@@ -6,6 +6,7 @@ import { ChevronRightIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { AccountLink, KindBadge, type AccountKind } from '@/components/account-link';
+import { KvkExtractCard, type KvkExtractAsk } from '@/components/kvk-extract-card';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -60,10 +61,19 @@ type View =
     | { role: 'declaratieIndiener'; declaraties: OwnDeclaraties };
 
 /** Shows the overview the server prepared for the signed-in person's role. */
-export default function Home({ boekjaar, view }: { boekjaar: string; view: View }) {
+export default function Home({
+    boekjaar,
+    view,
+    kvkUittreksel,
+}: {
+    boekjaar: string;
+    view: View;
+    kvkUittreksel: KvkExtractAsk | null;
+}) {
     const t = useMessages();
     return (
         <Page title={t.navigation.overzicht} action={<Badge variant="outline">{boekjaar}</Badge>}>
+            <KvkExtractCard ask={kvkUittreksel} />
             <Body view={view} />
         </Page>
     );

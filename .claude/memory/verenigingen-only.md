@@ -22,9 +22,9 @@ contributions and commissies.
   feature that only a stichting or a company needs, nor another country's
   rules.
 - The free KvK endpoint cannot tell a vereniging from other legal entities;
-  the vereniging check comes with the OpenKvK rechtsvorm later
-  ([[kvk-check-provider]]). Until then, never claim the onboarding enforces
-  "vereniging only".
+  the optional signed KvK extract gives the rechtsvorm and a pass moves the
+  signup up the queue ([[kvk-check-provider]]). The extract is optional, so
+  never claim the onboarding enforces "vereniging only"; a person decides.
 - **Without KvK:** a vereniging without KvK registration (beperkte
   rechtsbevoegdheid) may join, without the KvK check (owner, 2026-12-14).
 
