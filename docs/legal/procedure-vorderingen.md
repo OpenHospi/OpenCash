@@ -50,7 +50,7 @@ Zo'n bevel gaat naar een aangewezen vestiging of wettelijke vertegenwoordiger (V
 | AWR art. 48 | Ja, vooraf (zie 3). |
 | Elke andere vordering | Ja, vóór de verwerking, tenzij de wet het verbiedt (AVG art. 28 lid 3 onder a; verwerkersovereenkomst art. 14). |
 
-Vraagt een vereniging waar haar verwijdering blijft, dan antwoordt het team alleen: "Jullie verzoek is ontvangen. Jullie krijgen bericht zodra het verwijderen klaar is." Zolang een bevel loopt, krijgt zij geen berichten met een datum over verwijderen of bewaren.
+Vraagt een vereniging waar haar verwijdering blijft, dan antwoordt het team alleen: "Jullie verzoek is ontvangen. Jullie krijgen bericht zodra het verwijderen klaar is." De melding over het verwijderen van een boekjaar zegt alleen dat het "op of na" een datum gebeurt, dus zij loopt gewoon door: een bewaarbevel stelt het verwijderen uit zonder dat de melding iets verraadt (verwerkersovereenkomst bijlage II).
 
 ## 6. Een bevel om te bewaren
 
