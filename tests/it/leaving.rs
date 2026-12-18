@@ -506,7 +506,7 @@ async fn the_team_deletes_a_vereniging_that_left_key_first_and_keeps_nothing(app
             .token(&bao.token)
             .await?;
         assert_eq!(key.status().as_u16(), 404, "the key is gone, so nothing of it decrypts");
-        for table in TENANT_TABLES {
+        for &table in TENANT_TABLES {
             let left = gone
                 .scope(async || db::table(table).filter(col("vereniging_id").eq(gone)).count().await)
                 .await?;
