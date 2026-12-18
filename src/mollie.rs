@@ -20,9 +20,10 @@ const TOKENS: &str = "https://api.mollie.com/oauth2/tokens";
 const API: &str = "https://api.mollie.com/v2";
 
 /// The permissions a vereniging grants OpenCash.
-// NOTE: Mollie docs "Authentication (via OAuth)", the bookkeeping scopes, plus refunds and
-// webhooks for the payment.paid subscription; added scopes need a new authorization.
-pub const SCOPES: &str = "payments.read refunds.read settlements.read balances.read invoices.read organizations.read webhooks.read webhooks.write";
+// NOTE: Mollie OpenAPI, the oAuth security of each call: the bookkeeping scopes, the balance
+// report (get-balance-report), profiles and payment links to key a payment, refunds and webhooks
+// for the payment.paid subscription. An added scope needs a new authorization.
+pub const SCOPES: &str = "payments.read refunds.read settlements.read balances.read balance-reports.read invoices.read organizations.read profiles.read payment-links.read webhooks.read webhooks.write";
 
 /// How long OpenCash waits for Mollie.
 const TIMEOUT: i64 = 10;

@@ -33,7 +33,7 @@ pub async fn index(
     Query(query): Query<ExportQuery>,
 ) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
-    let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
+    let boekjaren = Boekjaren::exportable(user.vereniging_id, query.boekjaar).await?;
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
     let today = today()?;
     let read_only_until = vereniging
@@ -77,7 +77,7 @@ pub async fn show(
     request: Request,
 ) -> laravel::Result<Streamed> {
     user.authorize(LedgerPolicy::export, ()).await?;
-    let boekjaar = Boekjaren::of(user.vereniging_id, Some(id)).await?.into_shown();
+    let boekjaar = Boekjaren::exportable(user.vereniging_id, Some(id)).await?.into_shown();
     AuditRecord::write(Some(user.id), AuditAction::BoekjaarExported, id.into(), None).await?;
     let locale = Locale::of(&request);
     let attachment = format!("attachment; filename=\"OpenCash {}.zip\"", boekjaar.label());

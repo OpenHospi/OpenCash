@@ -16,7 +16,8 @@ use crate::models::beginbalans::{self, Beginbalans};
 
 use crate::models::xaf_switch::CodeKind;
 use crate::models::{
-    Account, BoekjaarState, BtwPlicht, BtwStatus, Document, JournalEntry, LedgerPolicy, User, XafSwitch,
+    Account, Asset, BoekjaarState, BtwPlicht, BtwStatus, Document, JournalEntry, JournalLine, LedgerPolicy, User,
+    XafSwitch,
 };
 
 /// Shows the beginbalans: the form while the first boekjaar has none, the mapping of a switch while
@@ -31,6 +32,37 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
         for document in Document::of_entry(entry).await? {
             documents
                 .push(json!({ "id": document.id, "name": document.decrypt_name().await?, "pages": document.pages }));
+        }
+    }
+    let mut asset_lines = Vec::new();
+    if let Some(entry) = &entry {
+        let vereniging = user.vereniging_id;
+        for line in JournalLine::query()
+            .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.eq(entry.id))
+            .filter(JournalLine::amount.gt(0_i64))
+            .order_by(JournalLine::id)
+            .get()
+            .await?
+        {
+            let account = Account::query()
+                .filter(Account::vereniging_id.eq(vereniging) & Account::id.eq(line.account_id))
+                .first_or_fail()
+                .await?;
+            if !Asset::on_asset_account(&account.rgs_code) {
+                continue;
+            }
+            let assets = Asset::query()
+                .filter(Asset::vereniging_id.eq(vereniging) & Asset::journal_line_id.eq(line.id))
+                .count()
+                .await?;
+            let (name, name_en) = account.names().await?;
+            asset_lines.push(json!({
+                "line": line.id,
+                "account": format!("{} {}", account.number, if english { name_en } else { name }),
+                "date": entry.booked_on,
+                "cost": line.amount,
+                "assets": assets,
+            }));
         }
     }
     let can_add_document = entry.is_some() && user.can(LedgerPolicy::configure, ()).await?;
@@ -108,6 +140,9 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
             canAddDocument => can_add_document,
             documents,
             saldi,
+            assetLines => asset_lines,
+            kostenplaatsen => if can_add_document { journal_entries::kostenplaatsen(user.vereniging_id).await? } else { Vec::new() },
+            assetLife => Asset::settings(user.vereniging_id).await?.afschrijvingstermijn,
         },
     ))
 }

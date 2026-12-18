@@ -25,8 +25,8 @@ pub async fn index(Query(variant): Query<Variant>) -> Page {
         json!([])
     } else {
         json!([
-            { "id": 3, "name": "Studievereniging Voorbeeld", "slug": "sv-voorbeeld", "status": "pending", "users": 2, "journal_entries": 0, "documents": 0, "leaving": false, "submitted_at": "2026-12-15T09:12:00Z", "kvk_number": "90000001", "kvk_check": "passed", "city": "Utrecht", "sign_in": "congressus", "email_domain": "sv-voorbeeld.example.org", "board_role": "penningmeester", "about": null, "link": null, "fast_lane": true, "kind": "studievereniging", "btw_plichtig": false },
-            { "id": 4, "name": "Dispuut Voorbeeld", "slug": "dispuut-voorbeeld", "status": "pending", "users": 1, "journal_entries": 3, "documents": 1, "leaving": false, "submitted_at": "2026-12-15T16:40:00Z", "kvk_number": null, "kvk_check": "none", "city": "Groningen", "sign_in": "passkey", "email_domain": "example.org", "board_role": "voorzitter", "about": "Dispuut van 24 leden, informele vereniging.", "link": "https://dispuut.example.org", "fast_lane": false, "kind": "studentenvereniging", "btw_plichtig": false },
+            { "id": 3, "name": "Studievereniging Voorbeeld", "slug": "sv-voorbeeld", "status": "pending", "users": 2, "journal_entries": 0, "documents": 0, "leaving": false, "submitted_at": "2026-12-15T09:12:00Z", "kvk_number": "90000001", "kvk_check": "passed", "city": "Utrecht", "sign_in": "congressus", "email_domain": "sv-voorbeeld.example.org", "board_role": "penningmeester", "about": null, "link": null, "fast_lane": true, "kind": "studievereniging", "btw_plichtig": false, "held": false },
+            { "id": 4, "name": "Dispuut Voorbeeld", "slug": "dispuut-voorbeeld", "status": "pending", "users": 1, "journal_entries": 3, "documents": 1, "leaving": false, "submitted_at": "2026-12-15T16:40:00Z", "kvk_number": null, "kvk_check": "none", "city": "Groningen", "sign_in": "passkey", "email_domain": "example.org", "board_role": "voorzitter", "about": "Dispuut van 24 leden, informele vereniging.", "link": "https://dispuut.example.org", "fast_lane": false, "kind": "studentenvereniging", "btw_plichtig": false, "held": false },
         ])
     };
 
@@ -37,8 +37,8 @@ pub async fn index(Query(variant): Query<Variant>) -> Page {
             admin => admin(&variant),
             pending => pending,
             others => json!([
-                { "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": "active", "users": 14, "journal_entries": 1204, "documents": 388, "leaving": true, "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null },
-                { "id": 2, "name": "Vereniging Voorbeeld", "slug": "vv", "status": "suspended", "users": 3, "journal_entries": 41, "documents": 9, "leaving": false, "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null },
+                { "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": "active", "users": 14, "journal_entries": 1204, "documents": 388, "leaving": true, "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": false },
+                { "id": 2, "name": "Vereniging Voorbeeld", "slug": "vv", "status": "suspended", "users": 3, "journal_entries": 41, "documents": 9, "leaving": false, "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": false },
             ]),
         },
     )
@@ -46,14 +46,14 @@ pub async fn index(Query(variant): Query<Variant>) -> Page {
 
 /// Shows the metadata of one vereniging, with the bestuur's decisions (`?role=support` without,
 /// `?state=suspended` or `?state=rejected` for a suspended or a rejected one, `?state=staying` for
-/// one that is not leaving).
+/// one that is not leaving, `?state=held` for one under a preservation order).
 pub async fn show(Query(variant): Query<Variant>) -> Page {
     inertia::render(
         "Admin/Vereniging",
         props! {
             base => "/admin",
             admin => admin(&variant),
-            vereniging => json!({ "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": match variant.state.as_str() { "suspended" => "suspended", "rejected" => "rejected", _ => "active" }, "users": 14, "journal_entries": 1204, "documents": 388, "leaving": variant.state != "staying", "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null }),
+            vereniging => json!({ "id": 1, "name": "Studentenvereniging Voorbeeld", "slug": "svv", "status": match variant.state.as_str() { "suspended" => "suspended", "rejected" => "rejected", _ => "active" }, "users": 14, "journal_entries": 1204, "documents": 388, "leaving": variant.state != "staying", "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": variant.state == "held" }),
             deletionStartedAt => if variant.state == "deleting" { json!("2026-12-17T10:00:00Z") } else { Value::Null },
         },
     )

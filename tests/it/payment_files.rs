@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use app::models::retention;
 use app::models::{
-    AuditAction, AuditRecord, BankAccount, BankLine, DeclaratieId, DeclaratiePayout, DeclaratieStatus, PaymentFile,
-    User, Vereniging, VerenigingId,
+    AuditAction, AuditRecord, BankAccount, BankLine, Boekjaar, Declaratie, DeclaratieId, DeclaratiePayout,
+    DeclaratieStatus, PaymentFile, User, Vereniging, VerenigingId,
 };
 use laravel::queue;
 use laravel::storage;
@@ -342,5 +343,73 @@ async fn the_bank_line_still_closes_a_declaratie_in_a_file(app: Application) -> 
     .assert_not_found();
     let page = get(&app, a, &cast.pen, UITBETALEN).await;
     assert_eq!(page.assert_inertia().prop("declaraties"), Some(&json!([])));
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.11: a paid declaratie goes with its boekjaar when the retention
+// ends, and its payment file with the last of its declaraties.
+#[laravel::test]
+async fn a_payment_file_goes_with_the_boekjaar_of_its_declaraties(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let declaratie = approved(&app, &cast, 3_495, 7).await?;
+    let bank = bank(&app, &cast).await?;
+    set_payout(&app, a, &cast.pen, "sepa").await.assert_redirect();
+    post(&app, a, &cast.pen, FILES, order(bank, &[declaratie]))
+        .await
+        .assert_redirect();
+    upload(
+        &app,
+        a,
+        &cast.pen,
+        camt(
+            &by_iban(&iban(1)),
+            100_000,
+            "2026-10-05",
+            "2026-10-07",
+            &[Line(-3495, "REF-0001", "Synthetisch Lid", 7, "Declaratie")],
+            "EUR",
+        ),
+    )
+    .await
+    .assert_redirect();
+    let line = a.scope(async || BankLine::query().first_or_fail().await).await?;
+    let payable = account(a, "1410").await?;
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("/te-verwerken/{}/boeking", line.id),
+        json!({ "account": payable, "description": "Declaratie", "declaratie": declaratie }),
+    )
+    .await
+    .assert_redirect();
+    check_now().await?;
+    assert_eq!(last(a).await?.status, DeclaratieStatus::Uitbetaald);
+
+    let ends_on = a.scope(async || Boekjaar::query().first_or_fail().await).await?.ends_on;
+    let kept_until = ends_on.checked_add(8.years())?;
+    for on in [
+        kept_until.checked_sub(3.months())?,
+        kept_until.checked_sub(7.days())?,
+        kept_until.checked_add(1.day())?,
+    ] {
+        app.travel_to(on.at(0, 5, 0, 0).in_tz("Europe/Amsterdam")?);
+        retention::run().await?;
+    }
+    a.scope(async || {
+        let boekjaar = Boekjaar::query().first_or_fail().await?;
+        assert!(boekjaar.erased_on.is_some(), "the boekjaar went: {boekjaar:?}");
+        assert!(
+            Declaratie::query().first().await?.is_none(),
+            "the paid declaratie went with it"
+        );
+        assert!(PaymentFile::query().first().await?.is_none(), "so did its payment file");
+        Ok(())
+    })
+    .await?;
+
     Ok(())
 }

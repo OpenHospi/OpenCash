@@ -16,7 +16,7 @@ use crate::encryption::{self, KeyError};
 use crate::http::handlers::boekjaren;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Account, AuditAction, AuditRecord, BankError, BankLine, Role, RoleKind, User, UserId, VerenigingId,
+    Account, AuditAction, AuditRecord, BankError, BankLine, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
 };
 
 super::id! {
@@ -83,6 +83,9 @@ pub struct Boekjaar {
     /// `boekjaar_accounts`.
     #[default]
     pub rgs_version: String,
+    /// The day the retention schedule deleted it; its row stays with its carried saldi.
+    #[default]
+    pub erased_on: Option<Date>,
 }
 
 /// How long a new boekjaar lasts.
@@ -245,6 +248,27 @@ impl Boekjaar {
         }
     }
 
+    /// Tells whether the app still shows this boekjaar on `today`: until 7 years after its end.
+    /// The year after that it is reachable through the export only, and then it is deleted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the date leaves the calendar.
+    // NOTE: BW 2:10 lid 3, AWR art. 52 lid 4 and docs/ARCHITECTURE.md 4.11 (owner, 2026-12-15).
+    pub fn in_app_on(&self, today: Date) -> laravel::Result<bool> {
+        Ok(today <= self.ends_on.checked_add(7.years())?)
+    }
+
+    /// Returns the last day OpenCash keeps this boekjaar: 7 years after its end plus the export
+    /// year, a boekjaar end of the vereniging. `erase_boekjaar` in the database holds the same rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the date leaves the calendar.
+    pub fn kept_until(&self) -> laravel::Result<Date> {
+        Ok(self.ends_on.checked_add(8.years())?)
+    }
+
     /// Shows the number of an entry in this boekjaar: "2026-0042".
     pub fn entry_number(&self, number: i64) -> String {
         format!("{}-{number:04}", self.starts_on.year())
@@ -259,19 +283,45 @@ pub struct Boekjaren {
 }
 
 impl Boekjaren {
-    /// Loads the boekjaren of `vereniging` and picks `asked`, else the one that holds today in
-    /// the Netherlands, else the newest.
+    /// Loads the boekjaren of `vereniging` the app shows, without those in their export year,
+    /// and picks `asked`, else the one that holds today in the Netherlands, else the newest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a boekjaar of another vereniging, one in its export year, or a
+    /// vereniging without boekjaren.
+    pub async fn of(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
+        let today = today()?;
+        let mut all = Vec::new();
+        for boekjaar in Self::all(vereniging).await? {
+            if boekjaar.in_app_on(today)? {
+                all.push(boekjaar);
+            }
+        }
+
+        Self::pick(all, asked, today)
+    }
+
+    /// Loads every boekjaar of `vereniging` the export offers, those in their export year
+    /// included, and picks one as [`Boekjaren::of`] does.
     ///
     /// # Errors
     ///
     /// Returns a `404` for a boekjaar of another vereniging or a vereniging without boekjaren.
-    pub async fn of(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
-        let all = Boekjaar::query()
+    pub async fn exportable(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
+        Self::pick(Self::all(vereniging).await?, asked, today()?)
+    }
+
+    async fn all(vereniging: VerenigingId) -> laravel::Result<Vec<Boekjaar>> {
+        Boekjaar::query()
             .filter(Boekjaar::vereniging_id.eq(vereniging))
+            .filter(Boekjaar::erased_on.is_null())
             .order_by(Boekjaar::starts_on.desc())
             .get()
-            .await?;
-        let today = today()?;
+            .await
+    }
+
+    fn pick(all: Vec<Boekjaar>, asked: Option<BoekjaarId>, today: Date) -> laravel::Result<Self> {
         let shown = match asked {
             Some(id) => all.iter().position(|boekjaar| boekjaar.id == id),
             None => all
@@ -392,7 +442,7 @@ impl Aangifteschema {
     }
 }
 
-/// The e-mail that tells the bestuur a boekjaar was reopened, with a link to the boekjaren.
+/// The e-mail that tells the bestuur who reopened a boekjaar, and why, with a link to the boekjaren.
 #[derive(Debug, Mailable)]
 #[mail(subject = "{subject}", view = "mail.boekjaar-reopened")]
 pub struct ReopenedMail {
@@ -400,23 +450,41 @@ pub struct ReopenedMail {
     t: Value,
     why: String,
     locale: Locale,
+    starts_on: String,
+    ends_on: String,
+    actor: String,
+    reason: String,
     link: String,
 }
 
+/// What a [`ReopenedMail`] says: in which vereniging, which boekjaar, by whom and why.
+pub struct Reopened<'a> {
+    pub vereniging: &'a str,
+    pub starts_on: Date,
+    pub ends_on: Date,
+    pub actor: &'a str,
+    pub reason: String,
+}
+
 impl ReopenedMail {
-    /// Writes the notice of a reopened boekjaar, shown at `link`, in `locale`.
+    /// Writes the notice of `reopened`, shown at `link`, in `locale`.
     ///
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, link: String) -> laravel::Result<Self> {
+    pub fn new(locale: Locale, reopened: Reopened<'_>, link: String) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "boekjaar_reopened")?;
-        let why = crate::mail::why(&t, "boekjaar_reopened")?;
+        let why = crate::mail::why(&t, "boekjaar_reopened")?.replace(":vereniging", reopened.vereniging);
+        let (starts_on, ends_on) = (reopened.starts_on.to_string(), reopened.ends_on.to_string());
         Ok(Self {
-            subject,
+            subject: subject.replace(":from", &starts_on).replace(":to", &ends_on),
             t,
             why,
             locale,
+            starts_on,
+            ends_on,
+            actor: reopened.actor.to_owned(),
+            reason: reopened.reason,
             link,
         })
     }
@@ -424,8 +492,8 @@ impl ReopenedMail {
 
 /// The job that sends [`ReopenedMail`] to the bestuur.
 ///
-/// It waits on the queue with ids only; the recipients are read and decrypted when it runs, inside
-/// the vereniging.
+/// It waits on the queue with ids only; the reason and the recipients are read and decrypted when
+/// it runs, inside the vereniging.
 #[derive(Debug, Queueable)]
 pub struct ReopenedNotice {
     pub vereniging: VerenigingId,
@@ -440,11 +508,22 @@ impl ReopenedNotice {
         let vereniging = self.vereniging;
         let (people, notice) = vereniging
             .scope(async || {
-                Reopening::query()
+                let reopening = Reopening::query()
                     .filter(Reopening::vereniging_id.eq(vereniging))
                     .filter(Reopening::id.eq(self.reopening))
                     .first_or_fail()
                     .await?;
+                let boekjaar = Boekjaar::query()
+                    .filter(Boekjaar::vereniging_id.eq(vereniging))
+                    .filter(Boekjaar::id.eq(reopening.boekjaar_id))
+                    .first_or_fail()
+                    .await?;
+                let actor = User::query()
+                    .filter(User::vereniging_id.eq(vereniging))
+                    .filter(User::id.eq(reopening.reopened_by))
+                    .first_or_fail()
+                    .await?;
+                let reason = reopening.decrypt_reason().await?;
                 let bestuur = Role::current()
                     .filter(Role::vereniging_id.eq(vereniging))
                     .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
@@ -458,7 +537,17 @@ impl ReopenedNotice {
                 for user in &bestuur {
                     people.push(user.person().await?);
                 }
-                let notice = ReopenedMail::new(Locale::default(), url::route(boekjaren::index, ())?)?;
+                let notice = ReopenedMail::new(
+                    Locale::default(),
+                    Reopened {
+                        vereniging: &Vereniging::find_or_fail(vereniging).await?.name,
+                        starts_on: boekjaar.starts_on,
+                        ends_on: boekjaar.ends_on,
+                        actor: &actor.person().await?.name,
+                        reason,
+                    },
+                    url::route(boekjaren::index, ())?,
+                )?;
 
                 Ok((people, notice))
             })
