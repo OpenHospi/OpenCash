@@ -33,6 +33,12 @@ interface Previous {
     holder: string;
 }
 
+/** The member's IBAN from Congressus, with the member's own name as its holder. */
+interface Prefill {
+    iban: string;
+    holder: string;
+}
+
 const DECLARATIES = '/declaraties';
 
 /** The member's own declaraties, with the form to hand in a new one. */
@@ -44,7 +50,7 @@ export default function Declaraties({
     declaraties: Declaratie[];
     previous: Previous | null;
     /** The member's IBAN from Congressus, which fills the IBAN field for the member to confirm. */
-    prefill: string | null;
+    prefill: Prefill | null;
 }) {
     const t = useMessages();
     const format = useFormat();
@@ -121,7 +127,7 @@ interface Form {
 }
 
 /** Hands in a declaratie: the receipt, date, amount, description, and the IBAN with its holder. */
-function Submit({ previous, prefill }: { previous: Previous | null; prefill: string | null }) {
+function Submit({ previous, prefill }: { previous: Previous | null; prefill: Prefill | null }) {
     const t = useMessages();
     const d = t.declaraties;
     const [open, setOpen] = useState(false);
@@ -131,8 +137,8 @@ function Submit({ previous, prefill }: { previous: Previous | null; prefill: str
         cents: null,
         description: '',
         reuse: false,
-        iban: prefill ?? '',
-        holder: '',
+        iban: prefill?.iban ?? '',
+        holder: prefill?.holder ?? '',
     });
     const errors: Partial<Record<string, string>> = form.errors;
     const error = (field: string) => errors[field] && validationMessage(t, errors[field]);

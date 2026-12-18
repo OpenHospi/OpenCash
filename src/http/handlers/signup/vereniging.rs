@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The second step: the vereniging's name, kind, place, boekjaar, btw, whether membership reveals a
-//! special category and the role address, and for a vereniging without KvK number a description
-//! and a public link.
+//! The second step: the vereniging's name, kind, place, boekjaar, btw and role address, and for a
+//! vereniging without KvK number a description and a public link.
 
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
@@ -31,8 +30,6 @@ pub struct Vereniging {
     year_start: Date,
     #[validate(required.message("btwChoice"))]
     btw_plichtig: bool,
-    #[validate(required.message("art9Choice"))]
-    special_categories: bool,
     #[transform(lowercase)]
     #[validate(required.message("email"), email.message("email"), max_length(254).message("email"))]
     role_address: String,
@@ -92,7 +89,6 @@ pub async fn store(session: Session, Valid(input): Valid<Vereniging>) -> laravel
         city: input.city,
         kind: input.kind,
         btw_plichtig: input.btw_plichtig,
-        special_categories: input.special_categories,
         boekjaar_start: input.year_start,
         role_address: input.role_address,
     });
