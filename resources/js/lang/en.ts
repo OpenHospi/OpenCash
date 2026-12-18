@@ -400,7 +400,8 @@ const en: Messages = {
         congressusUnknownRate: 'A btw percentage of the invoice is no tariff on the invoice date.',
         congressusNotBtwPlichtig: 'The invoice charges btw, but the vereniging is not btw-plichtig on that date.',
         congressusNoReceivableAccount: 'Turn on Debiteuren or Debiteuren leden in the chart of accounts.',
-        congressusNoWriteOffAccount: 'Turn on Oninbare contributie and the receivables account in the chart of accounts.',
+        congressusNoWriteOffAccount:
+            'Turn on Oninbare contributie and the receivables account in the chart of accounts.',
         bankLineDecided: 'This bank line is decided already.',
         bankOwn: 'Declare that the account belongs to the association.',
         bankLedger: 'Choose an enabled bank account from the chart of accounts.',

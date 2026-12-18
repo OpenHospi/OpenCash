@@ -12,7 +12,8 @@ ALTER TABLE congressus_revenue_accounts ADD CONSTRAINT congressus_revenue_accoun
     UNIQUE NULLS NOT DISTINCT (vereniging_id, invoice_type, vat_percentage);
 
 -- A booked invoice goes with its entry; an invoice left unbooked goes with its boekjaar.
-CREATE FUNCTION congressus_invoices_erase() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION congressus_invoices_erase() RETURNS trigger LANGUAGE plpgsql
+    SET search_path = public, pg_temp AS $$
 BEGIN
     DELETE FROM congressus_invoices i
      WHERE i.vereniging_id = NEW.vereniging_id AND i.invoice_date <= NEW.ends_on;
