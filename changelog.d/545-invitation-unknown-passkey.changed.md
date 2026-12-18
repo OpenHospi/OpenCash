@@ -1,0 +1,1 @@
+- Accepting an invitation with a passkey OpenCash no longer knows gets the same message as signing in, and the browser is told to stop offering that passkey.
