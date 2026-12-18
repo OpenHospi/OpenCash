@@ -254,7 +254,10 @@ pub async fn store(
 /// Returns the validation error, or the other error unchanged.
 pub fn kept(result: laravel::Result<Document>) -> laravel::Result<Document> {
     match result {
-        Err(error) if error.is::<DocumentError>() => invalid!(files => "documentUnreadable"),
+        Err(error) => match error.downcast_ref::<DocumentError>() {
+            Some(refusal) => invalid!(files => refusal.message()),
+            None => Err(error),
+        },
         result => result,
     }
 }

@@ -46,5 +46,52 @@
     "unappropriated": "waarvan nog niet bestemd",
     "realisatie": "Realisatie",
     "verschil": "Verschil t.o.v. begroting",
-    "onvoorzien": "Onvoorzien"
+    "onvoorzien": "Onvoorzien",
+    "betalingenAanPersonen": "Betalingen aan personen",
+    "jaaroverzichtPersonen": "Jaaroverzicht vrijwilligersregeling",
+    "jaaroverzichtPersoon": "Jaaroverzicht",
+    "ubd": "Uitbetalingen aan derden",
+    "recipient": "Ontvanger",
+    "months": "Maanden",
+    "hours": "Uren",
+    "adult": "21 of ouder",
+    "status": "Status",
+    "address": "Adres",
+    "birthDate": "Geboortedatum",
+    "month": "Maand",
+    "counted": "Telt mee",
+    "yes": "Ja",
+    "no": "Nee",
+    "betalingKinds": {
+        "vrijwilligersvergoeding": "Vrijwilligersvergoeding",
+        "vacatiegeld": "Vacatiegeld",
+        "natura": "In natura",
+        "kostenvergoeding": "Kostenvergoeding",
+        "aankoop": "Aankoop voor de vereniging",
+        "factuur_met_btw": "Factuur met btw",
+        "factuur_zonder_btw": "Factuur zonder btw",
+        "loon": "Loon (externe salarisadministratie)"
+    },
+    "statuses": {
+        "within": "Binnen de grenzen",
+        "near": "Vanaf 80% van de jaargrens",
+        "overMonth": "Boven de maandgrens",
+        "overYear": "Boven de jaargrens",
+        "hourly": "Uurvergoeding boven de norm",
+        "unknown": "Grenzen onbekend"
+    },
+    "monthNames": {
+        "1": "januari",
+        "2": "februari",
+        "3": "maart",
+        "4": "april",
+        "5": "mei",
+        "6": "juni",
+        "7": "juli",
+        "8": "augustus",
+        "9": "september",
+        "10": "oktober",
+        "11": "november",
+        "12": "december"
+    }
 }

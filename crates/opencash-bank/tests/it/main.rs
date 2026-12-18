@@ -11,6 +11,7 @@
     reason = "a test indexes what it just asserted and fails loudly on a refusal"
 )]
 
+mod archive;
 mod camt053_refusals;
 mod camt053_v02;
 mod camt053_v08;

@@ -3,9 +3,9 @@
 
 //! Why a bank statement file is refused, and where.
 
-use std::fmt;
-
 use thiserror::Error;
+
+pub use opencash_xml::Location;
 
 use crate::IbanError;
 
@@ -18,26 +18,6 @@ pub struct ReadError {
     pub location: Location,
     /// What is wrong.
     pub kind: ErrorKind,
-}
-
-/// A place in the file: the line, and the element path where one is known,
-/// such as `Document/BkToCstmrStmt/Stmt[2]/Ntry[5]/Amt`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Location {
-    /// The line, from 1.
-    pub line: u32,
-    /// The element path, empty outside the root element.
-    pub path: String,
-}
-
-impl fmt::Display for Location {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.path.is_empty() {
-            write!(f, "line {}", self.line)
-        } else {
-            write!(f, "line {}, {}", self.line, self.path)
-        }
-    }
 }
 
 /// What makes a file unreadable.
@@ -129,4 +109,29 @@ pub enum ErrorKind {
     /// A batch whose count, total, direction or currency does not match.
     #[error("a batch whose count, total or currency does not match its entry")]
     BatchMismatch,
+}
+
+impl From<opencash_xml::Error> for ReadError {
+    fn from(error: opencash_xml::Error) -> Self {
+        use opencash_xml::ErrorKind as Xml;
+
+        let kind = match error.kind {
+            Xml::Encoding => ErrorKind::NotUtf8,
+            Xml::XmlVersion => ErrorKind::XmlVersion,
+            Xml::IllegalCharacter => ErrorKind::IllegalCharacter,
+            Xml::DocumentType => ErrorKind::DocumentType,
+            Xml::UndeclaredEntity => ErrorKind::UndeclaredEntity,
+            Xml::Malformed(message) => ErrorKind::Malformed(message),
+            Xml::TooDeep(depth) => ErrorKind::TooDeep(depth),
+            Xml::TooLong(chars) => ErrorKind::TooLong(chars),
+            Xml::Namespace => ErrorKind::Namespace,
+            Xml::MixedContent => ErrorKind::MixedContent,
+            Xml::UnexpectedAttribute(name) => ErrorKind::UnexpectedAttribute(name),
+        };
+
+        Self {
+            location: error.location,
+            kind,
+        }
+    }
 }

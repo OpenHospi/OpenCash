@@ -9,9 +9,11 @@ here: change the pin and re-run the script.
 - Source: <https://www.belastingdienst.nl/> and
   <https://stichtingenvereniging.belastingdienst.nl/> (the Stichting en
   Vereniging Loket; guidance pages) and <https://odb.belastingdienst.nl/> (Ondersteuning Digitaal Berichtenverkeer,
-  the documentation for software that files through Digipoort)
-- Fetched: 2026-12-17
-- Pages: 41, each pinned by URL and sha256 in
+  the documentation for software that files through Digipoort); a page of an
+  earlier year from its dated capture on <https://web.archive.org/>, as served
+  by the Belastingdienst on the capture date
+- Fetched: 2026-12-18
+- Pages: 43, each pinned by URL and sha256 in
   the script; their tree digest is the "Belastingdienst guidance pages" row. Each sha256 and
   the tree digest hash the page with the value of its WordPress nonce
   (`"nonce":"..."`) and the value of every `ver` query of an asset
@@ -59,6 +61,10 @@ here: change the pin and re-run the script.
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/>
 - `pages/sv-vrijwilligersregeling.html` sha256 `c7dabca73c079ad8e957e2c38c7ccb4419acf7a9961cd7b468139717bbbff539`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/vrijwilligersregeling>
+- `pages/sv-vrijwilligersregeling-2024.html` sha256 `b1ff93d01393acaee44cdf38cc1fdc41738b4f5031bd3a10996cf1e79971763b`
+  <https://web.archive.org/web/20240714052950id_/https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/vrijwilligersregeling>
+- `pages/sv-vrijwilligersregeling-2025.html` sha256 `ab0eaf455678839e8ef433cdd525f4ce431c0ee085d8119e110b98d367de823d`
+  <https://web.archive.org/web/20250514182842id_/https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/vrijwilligers-personeel-en-loonheffingen/vrijwilligersregeling>
 - `pages/sv-giften.html` sha256 `5023bbf7b99a28c2653c6357b677baae8b942ad8471829a34305e908053c45b8`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/stichtingen_en_verenigingen/giften-en-erfenissen/>
 - `pages/sv-als-er-iets-verandert.html` sha256 `83bdfe66c674653106837d2b5de01aa19f630befe664358c298c5238ba93510d`
@@ -121,11 +127,11 @@ here: change the pin and re-run the script.
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/ondernemen/administratie/een_administratie_opzetten>
 - `pages/anbi-voorwaarden.html` sha256 `f2c7d5a1daf45cb9060fac505359b1e48800b2dbcd4c9103c461a47e51e14077`
   <https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/bijzondere_regelingen/goede_doelen/algemeen_nut_beogende_instellingen/aan_welke_voorwaarden_moet_een_anbi_voldoen/>
-- `pages/sv-copyright.html` sha256 `4b2f6ebcea2a2ffac372086192556ea6497d87b7050705b237e30f72661cc06c`
+- `pages/sv-copyright.html` sha256 `59145b218d6dd970771d24cd32718d45f037fa17982ef1810e19818f748cf3b7`
   <https://stichtingenvereniging.belastingdienst.nl/copyright/>
-- `pages/sv-aftrek-voorbelasting.html` sha256 `d17b3f01c8d39feee99e6a4c7715b9a0c1587ba6864b5123afed06346fc95ed7`
+- `pages/sv-aftrek-voorbelasting.html` sha256 `67c3c2b7f72d2d841fd706d01d377f5f8d8fb88d33b6fa4c8751a87f77c12fdb`
   <https://stichtingenvereniging.belastingdienst.nl/aangifte/aangifte-omzetbelasting/aftrek-voorbelasting/>
-- `pages/odb-copyright.html` sha256 `dbce01d57bb13074144b02efa16b992e242633d56328a025b62e8b8afb485eee`
+- `pages/odb-copyright.html` sha256 `f6e0647dfb991085d12631ded3bdd23d25ccd5b5045b7a082ec6ddb808ec8e18`
   <https://odb.belastingdienst.nl/copyright/>
 
 ## ODB packages

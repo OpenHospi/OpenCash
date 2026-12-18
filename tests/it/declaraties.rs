@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use super::bank_import::{Line, by_iban, camt, iban, register, upload};
 use super::corrections::btw_per_rubriek;
 use super::database::check_now;
-use super::documents::session;
+use super::documents::{claimed_png, session};
 use super::roles::Cast;
 use super::verenigingen::vereniging;
 
@@ -227,6 +227,30 @@ async fn an_iban_that_fails_its_check_and_a_missing_receipt_are_refused(app: App
         .attach("receipt", Attachment::from_data(photo(), "bon.png"))
         .await
         .assert_invalid_messages(&[("iban", "required")]);
+    assert_eq!(a.scope(async || Declaratie::query().count().await).await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_receipt_photo_too_large_to_decode_is_refused_with_its_own_message(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let (a, pen) = vereniging(&app, "A").await?;
+
+    app.post(DECLARATIES)
+        .acting_as(&pen)
+        .with_session(session(a))
+        .from(DECLARATIES)
+        .form([
+            ("date", "2026-10-05"),
+            ("cents", "500"),
+            ("description", "Plakband"),
+            ("iban", iban(7).as_str()),
+            ("holder", "Pen"),
+        ])
+        .attach("receipt", Attachment::from_data(claimed_png(20_000, 100), "bon.png"))
+        .await
+        .assert_invalid_messages(&[("receipt", "documentPixels")]);
     assert_eq!(a.scope(async || Declaratie::query().count().await).await?, 0);
     Ok(())
 }

@@ -260,7 +260,7 @@ function Upload() {
                 <Input
                     id="statement"
                     type="file"
-                    accept=".xml,application/xml,text/xml"
+                    accept=".xml,.zip,application/xml,text/xml,application/zip"
                     required
                     aria-invalid={form.errors.file ? true : undefined}
                     onChange={(event) => form.setData('file', event.currentTarget.files?.[0] ?? null)}

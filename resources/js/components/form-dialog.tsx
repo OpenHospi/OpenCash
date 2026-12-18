@@ -32,7 +32,8 @@ interface Props {
     disabled?: boolean;
     /** Runs after the browser's own checks of the fields pass. */
     onSubmit?: () => void;
-    children: ReactNode;
+    /** The fields; a dialog that only confirms a step has none. */
+    children?: ReactNode;
 }
 
 // shadcn/ui's Dialog with a form, as its docs show it: title, fields, cancel and submit.
@@ -69,7 +70,7 @@ export function FormDialog({
                         <DialogTitle>{title}</DialogTitle>
                         {line && <DialogDescription>{line}</DialogDescription>}
                     </DialogHeader>
-                    <FieldGroup>{children}</FieldGroup>
+                    {children && <FieldGroup>{children}</FieldGroup>}
                     <DialogFooter>
                         <DialogClose render={<Button variant="outline" />}>{t.common.cancel}</DialogClose>
                         <Button type="submit" disabled={disabled}>

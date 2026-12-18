@@ -7,13 +7,13 @@ use jiff::civil::Date;
 use opencash_money::Amount;
 
 use crate::error::{ErrorKind, ReadError};
-use crate::xml::El;
+use crate::xml::{El, Element};
 use crate::{AccountNumber, BankAmount, CreditDebit, Iban};
 
 /// Returns the text of a `MaxNText` element: 1 to `max` characters, white
 /// space kept as the schema's `string` base keeps it.
 pub fn text(el: El<'_>, max: usize) -> Result<String, ReadError> {
-    let value = el.text()?;
+    let value = el.value()?;
     match value.chars().count() {
         0 => Err(el.error(ErrorKind::InvalidValue)),
         n if n > max => Err(el.error(ErrorKind::TooLong(max))),
@@ -28,7 +28,7 @@ pub fn opt_text(el: Option<El<'_>>, max: usize) -> Result<Option<String>, ReadEr
 
 /// Returns the value of a code element that must be one of `codes`.
 pub fn code<'t>(el: El<'t>, codes: &[&str]) -> Result<&'t str, ReadError> {
-    let value = el.text()?;
+    let value = el.value()?;
     if codes.contains(&value) {
         Ok(value)
     } else {
@@ -51,7 +51,7 @@ pub fn credit_debit(el: El<'_>) -> Result<CreditDebit, ReadError> {
 
 /// Returns an `xs:boolean`, after the schema's white-space collapse.
 pub fn boolean(el: El<'_>) -> Result<bool, ReadError> {
-    match collapse(el.text()?) {
+    match collapse(el.value()?) {
         "true" | "1" => Ok(true),
         "false" | "0" => Ok(false),
         _ => Err(el.error(ErrorKind::InvalidValue)),
@@ -60,7 +60,7 @@ pub fn boolean(el: El<'_>) -> Result<bool, ReadError> {
 
 /// Returns a `Max5NumericText` or `Max15NumericText`: 1 to `max` digits.
 pub fn numeric(el: El<'_>, max: usize) -> Result<u64, ReadError> {
-    let value = el.text()?;
+    let value = el.value()?;
     if !(1..=max).contains(&value.len()) || !value.bytes().all(|b| b.is_ascii_digit()) {
         return Err(el.error(ErrorKind::InvalidValue));
     }
@@ -70,7 +70,7 @@ pub fn numeric(el: El<'_>, max: usize) -> Result<u64, ReadError> {
 /// Returns a `Number` (`xs:decimal` without fraction digits) that is not
 /// negative.
 pub fn number(el: El<'_>) -> Result<u64, ReadError> {
-    let cents = decimal_cents(collapse(el.text()?), 0, false).map_err(|kind| el.error(kind))?;
+    let cents = decimal_cents(collapse(el.value()?), 0, false).map_err(|kind| el.error(kind))?;
     u64::try_from(cents / 100).map_err(|_| el.error(ErrorKind::InvalidValue))
 }
 
@@ -91,7 +91,7 @@ pub fn euro_amount(el: El<'_>) -> Result<Amount, ReadError> {
 /// Returns the currency code and the amount of an
 /// `ActiveOrHistoricCurrencyAndAmount`.
 pub fn currency_amount(el: El<'_>) -> Result<(&str, Amount), ReadError> {
-    let value = el.text_with(&["Ccy"])?;
+    let value = el.value_with(&["Ccy"])?;
     let currency = el.attribute("Ccy").ok_or_else(|| el.error(ErrorKind::Missing("Ccy")))?;
     if currency.len() != 3 || !currency.bytes().all(|b| b.is_ascii_uppercase()) {
         return Err(el.error(ErrorKind::InvalidValue));
@@ -104,7 +104,7 @@ pub fn currency_amount(el: El<'_>) -> Result<(&str, Amount), ReadError> {
 
 /// Returns a `DecimalNumber` (17 fraction digits allowed) as cents.
 pub fn decimal(el: El<'_>, negative: bool) -> Result<i64, ReadError> {
-    decimal_cents(collapse(el.text()?), 17, negative).map_err(|kind| el.error(kind))
+    decimal_cents(collapse(el.value()?), 17, negative).map_err(|kind| el.error(kind))
 }
 
 /// Returns the amount and direction of an amount element and a
@@ -155,9 +155,9 @@ fn decimal_cents(value: &str, fraction: usize, negative: bool) -> Result<i64, Er
 
 /// Returns the date of an `ISODate` or the date part of an `ISODateTime`.
 pub fn date(el: El<'_>) -> Result<Date, ReadError> {
-    let value = collapse(el.text()?);
+    let value = collapse(el.value()?);
     let parsed = match el.name() {
-        "DtTm" | "CreDtTm" => date_time(value),
+        "DtTm" | "CreDtTm" | "FrDtTm" | "ToDtTm" => date_time(value),
         _ => date_only(value),
     };
     parsed.ok_or_else(|| el.error(ErrorKind::InvalidValue))
@@ -252,7 +252,7 @@ pub fn account_number(el: El<'_>) -> Result<AccountNumber, ReadError> {
     use crate::xml::{one, opt};
     let chosen = el.choice(&[opt("IBAN"), opt("Othr")])?;
     if chosen.name() == "IBAN" {
-        return Iban::parse(chosen.text()?)
+        return Iban::parse(chosen.value()?)
             .map(AccountNumber::Iban)
             .map_err(|error| chosen.error(error.into()));
     }
@@ -277,7 +277,7 @@ pub fn account_number(el: El<'_>) -> Result<AccountNumber, ReadError> {
 
 /// Checks a BIC against the pattern of the message version's type.
 pub fn bic(el: El<'_>, v08: bool) -> Result<String, ReadError> {
-    let value = el.text()?;
+    let value = el.value()?;
     let b = value.as_bytes();
     let class = |i: usize, f: fn(&u8) -> bool| b.get(i).is_some_and(f);
     let upper_or_digit = |c: &u8| c.is_ascii_uppercase() || c.is_ascii_digit();

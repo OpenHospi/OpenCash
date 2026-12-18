@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 pub mod btw_rubrieken;
 pub mod btw_tarieven;
 pub mod herziening;
+pub mod vrijwilligersregeling;
 
 /// One version of the aangifte omzetbelasting, as one ODB package lays it out.
 #[derive(Debug)]
@@ -154,5 +155,42 @@ impl OnroerendBewaren {
         herziening::ONROEREND_BEWAREN
             .iter()
             .find(|rule| rule.valid_from <= day && rule.valid_until.is_none_or(|until| day < until))
+    }
+}
+
+/// The limits of the vrijwilligersregeling in one calendar year, in cents.
+#[derive(Debug)]
+pub struct VrijwilligersGrenzen {
+    pub year: i16,
+    pub month_cents: i64,
+    pub year_cents: i64,
+    /// The article and the vendored file it comes from.
+    pub source: &'static str,
+}
+
+impl VrijwilligersGrenzen {
+    /// Returns the limits of `year`, or none for a year whose limits are not published.
+    pub fn of(year: i16) -> Option<&'static Self> {
+        vrijwilligersregeling::GRENZEN
+            .iter()
+            .find(|grenzen| grenzen.year == year)
+    }
+}
+
+/// The hourly allowance the Belastingdienst still sees as a volunteer's in one calendar year, in
+/// cents, for a volunteer of 21 or older and for a younger one.
+#[derive(Debug)]
+pub struct Uurnorm {
+    pub year: i16,
+    pub adult_cents: i64,
+    pub young_cents: i64,
+    /// The publication and the vendored file it comes from.
+    pub source: &'static str,
+}
+
+impl Uurnorm {
+    /// Returns the hourly norms of `year`, or none for a year no vendored page describes.
+    pub fn of(year: i16) -> Option<&'static Self> {
+        vrijwilligersregeling::UURNORMEN.iter().find(|norm| norm.year == year)
     }
 }
