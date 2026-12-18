@@ -1,1 +1,0 @@
-- OpenCash keeps every bank statement file you upload in Te verwerken as it came, encrypted under your vereniging's key, for the archive and the full export.

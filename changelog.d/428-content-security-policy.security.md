@@ -1,1 +1,0 @@
-- Every page carries a Content-Security-Policy: scripts run only with a nonce made for that request, and no other site can frame OpenCash.

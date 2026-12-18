@@ -39,33 +39,15 @@ async fn liquidated(
 /// The days until the last backup that holds a deleted vereniging expires.
 const BACKUP_DAYS: i64 = 35;
 
-/// Delete a vereniging that left: its key first, then every row, session and document, and queue
-/// the confirmation for when its backups expire. Run it again after restoring a backup made before
-/// the deletion.
+/// Delete a vereniging that left: its key first, then every row, session and queued job, then the
+/// confirmation for when its backups expire, then its documents. Run it again after restoring a
+/// backup made before the deletion, or when the documents were not all deleted.
 #[command("vereniging:delete")]
 async fn delete_vereniging(
     /// The id of the vereniging.
     vereniging: VerenigingId,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let Some(found) = vereniging.scope(async || Vereniging::find(vereniging).await).await? else {
-        console.error(format!("Vereniging `{vereniging}` does not exist."));
-        return Ok(1);
-    };
-    let today = today()?;
-    match found.deletable_from() {
-        Some(from) if from <= today => {}
-        Some(from) => {
-            console.error(format!(
-                "Vereniging `{vereniging}` can still download its export; delete it from {from}."
-            ));
-            return Ok(1);
-        }
-        None => {
-            console.error(format!("Vereniging `{vereniging}` has not left OpenCash."));
-            return Ok(1);
-        }
-    }
     // NOTE: docs/ARCHITECTURE.md 4.11 and 4.14 (owner, 2026-12-15): a person starts the deletion
     // and never while an order to preserve data runs; the person checks that, not the software. The
     // stichting's bestuur records the start on the admin dashboard, and whoever runs this asks again.
@@ -74,12 +56,41 @@ async fn delete_vereniging(
         AdminAuditRecord::query()
             .filter(AdminAuditRecord::vereniging_id.eq(vereniging))
             .filter(AdminAuditRecord::action.eq(AdminAction::DeletionStarted))
+            .order_by(AdminAuditRecord::at.desc())
             .first(),
     )
     .await?;
-    if started.is_none() {
+    let Some(found) = vereniging.scope(async || Vereniging::find(vereniging).await).await? else {
+        // A run whose rows went before its documents did finishes the documents.
+        if started.is_none() {
+            console.error(format!("Vereniging `{vereniging}` does not exist."));
+            return Ok(1);
+        }
+        delete_documents(vereniging).await?;
+        console.success(format!(
+            "Vereniging `{vereniging}` was deleted already; its documents are gone now too."
+        ));
+        return Ok(0);
+    };
+    let today = today()?;
+    let (Some(read_only_from), Some(from)) = (found.read_only_from(), found.deletable_from()) else {
+        console.error(format!("Vereniging `{vereniging}` has not left OpenCash."));
+        return Ok(1);
+    };
+    if from > today {
         console.error(format!(
-            "The bestuur has not started the deletion of vereniging `{vereniging}` on the admin dashboard."
+            "Vereniging `{vereniging}` can still download its export; delete it from {from}."
+        ));
+        return Ok(1);
+    }
+    // NOTE: OWASP ASVS 5.0 2.3.1: a start recorded before the vereniging left belongs to no exit.
+    let recorded_on = started
+        .as_ref()
+        .map(|record| record.at.in_tz("Europe/Amsterdam").map(|at| at.date()))
+        .transpose()?;
+    if !recorded_on.is_some_and(|on| on >= read_only_from) {
+        console.error(format!(
+            "The bestuur has not started the deletion of vereniging `{vereniging}` on the admin dashboard since it left."
         ));
         return Ok(1);
     }
@@ -99,11 +110,16 @@ async fn delete_vereniging(
         .await?;
 
     // A run after a restored backup finds the key gone, and with it the addresses.
-    let recipients = match vereniging.scope(async || found.deletion_recipients().await).await {
-        Ok(recipients) => recipients,
+    let read = vereniging
+        .scope(async || Ok((found.deletion_recipients().await?, found.addresses().await?)))
+        .await;
+    let (recipients, addresses) = match read {
+        Ok(read) => read,
         Err(error) if error.is::<KeyError>() => {
-            console.warn("The key is gone, so the addresses no longer decrypt and this run queues no confirmation.");
-            Vec::new()
+            console.warn(
+                "The key is gone, so the addresses no longer decrypt: this run queues no confirmation and finds no queued mail by address.",
+            );
+            Default::default()
         }
         Err(error) => return Err(error),
     };
@@ -113,12 +129,9 @@ async fn delete_vereniging(
     encryption::delete_key(vereniging, &token).await?;
     db::using_connection(
         MIGRATIONS_CONNECTION,
-        vereniging.scope(async || Vereniging::erase(vereniging).await),
+        vereniging.scope(async || Vereniging::erase(vereniging, &addresses).await),
     )
     .await?;
-    for folder in ["documents", "bank_files"] {
-        storage::delete_directory(&format!("{folder}/{vereniging}")).await?;
-    }
 
     // NOTE: docs/ARCHITECTURE.md 4.11 and AVG art. 28 lid 3 onder g: deleted means the last backup
     // expired too, 35 days on; the queue keeps each mail encrypted with the application key.
@@ -126,10 +139,20 @@ async fn delete_vereniging(
     for (person, mail) in recipients {
         mail::to(&person).queue(mail).delay(BACKUP_DAYS.days()).await?;
     }
+    delete_documents(vereniging).await?;
     let backups_gone = today.checked_add(BACKUP_DAYS.days())?;
     console.success(format!(
         "Vereniging `{vereniging}` is deleted. Its backups expire by {backups_gone}, when {told} people get the confirmation; run this command again if a backup is restored before then."
     ));
 
     Ok(0)
+}
+
+/// Deletes the documents and bank files of a vereniging from the storage.
+async fn delete_documents(vereniging: VerenigingId) -> laravel::Result<()> {
+    for folder in ["documents", "bank_files"] {
+        storage::delete_directory(&format!("{folder}/{vereniging}")).await?;
+    }
+
+    Ok(())
 }

@@ -426,11 +426,17 @@ async fn the_team_deletes_a_vereniging_that_left_key_first_and_keeps_nothing(app
                 bestuurslid(&pen, "bestuur").await
             })
             .await?;
+        // It left 40 days ago, so the admin record made now comes after its end date.
+        own.travel((-40).days());
         gone.scope(async || {
             Vereniging::propose_leaving(&bestuur, later(0)).await?;
             Vereniging::confirm_leaving(&pen).await
         })
         .await?;
+        own.command_args(["vereniging:delete", &gone.to_string()])
+            .await
+            .assert_failed();
+        own.travel_back();
         // Joining the bestuur after the end date was set brings no confirmation.
         gone.scope(async || bestuurslid(&pen, "later").await.map(drop)).await?;
         for (session, user) in [("gone-session", pen.id), ("kept-session", UserId::from(1))] {
@@ -468,8 +474,6 @@ async fn the_team_deletes_a_vereniging_that_left_key_first_and_keeps_nothing(app
         let id = gone.to_string();
         let question = format!("Did you check that no order to preserve data runs for vereniging `{gone}`?");
 
-        own.command_args(["vereniging:delete", &id]).await.assert_failed();
-        own.travel(31.days());
         own.command_args(["vereniging:delete", &id]).await.assert_failed();
         db::using_connection(ADMIN_CONNECTION, async {
             db::query!(

@@ -144,4 +144,7 @@ pub struct AdminVereniging {
     pub users: i64,
     pub journal_entries: i64,
     pub documents: i64,
+    /// Whether it set an end date, its vereffening ended or it was rejected: only then may its
+    /// deletion start.
+    pub leaving: bool,
 }
