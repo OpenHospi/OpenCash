@@ -49,6 +49,14 @@ pub fn configure() -> ApplicationBuilder {
                     "OPENBAO_ADDR must be https, or plain http to a loopback address under APP_ENV=local or testing"
                 );
             }
+            // NOTE: #722 (owner, 2026-12-18): the team hears of every signup, so production starts
+            // only with a valid team address; elsewhere no such mail goes out without one.
+            let notify = env.get::<String>("ADMIN_NOTIFY_ADDRESS").filter(|address| !address.is_empty());
+            assert!(
+                notify.as_deref().is_none_or(|address| address.parse::<lettre::Address>().is_ok())
+                    && (notify.is_some() || !matches!(config.app.env, Environment::Production)),
+                "ADMIN_NOTIFY_ADDRESS must name the team's address under APP_ENV=production"
+            );
             if config.mail.default == "smtp" {
                 let relay = MailerConfig::custom("smtp").settings(SmtpRelay::from_env(env));
                 config.mail.add_mailer("smtp", relay);

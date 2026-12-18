@@ -13,6 +13,7 @@ pub fn routes(route: &mut Router) {
     route.get("/_fixtures/boekingen", fixtures::boekingen::index);
     route.get("/_fixtures/boekingen/nieuw", fixtures::boekingen::create);
     route.get("/_fixtures/boekingen/concepten", fixtures::boekingen::concepts);
+    route.get("/_fixtures/boekingen/terugkerend", fixtures::boekingen::recurring);
     route.get("/_fixtures/boekingen/{number}", fixtures::boekingen::show);
     route.get("/_fixtures/rekening", fixtures::boekingen::account);
     route.get("/_fixtures/te-verwerken", fixtures::declaraties::te_verwerken);
@@ -35,6 +36,7 @@ pub fn routes(route: &mut Router) {
     route.get("/_fixtures/overnemen", fixtures::publiek::overnemen);
     route.get("/_fixtures/admin", fixtures::publiek::admin);
     route.get("/_fixtures/beheer", fixtures::beheer::index);
+    route.get("/_fixtures/beheer/aanmeldingen", fixtures::beheer::aanmeldingen);
     route.get("/_fixtures/beheer/vereniging", fixtures::beheer::show);
     route.get("/_fixtures/mail/{name}", fixtures::publiek::mail);
 }

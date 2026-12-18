@@ -60,8 +60,6 @@ pub enum KvkCheck {
     Unexpected,
     /// The source did not answer in time, or answered with an error.
     Unavailable,
-    /// Another administration held the number when the signup was founded.
-    InUse,
     /// The vereniging has no KvK number.
     None,
 }

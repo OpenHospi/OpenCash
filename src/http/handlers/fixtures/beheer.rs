@@ -19,8 +19,25 @@ fn admin(variant: &Variant) -> Value {
     json!({ "email": "beheer@example.test", "role": role })
 }
 
-/// Shows the review queue and the other verenigingen (`?state=empty` for an empty queue).
+/// Shows every vereniging past its signup (`?state=empty` for none).
 pub async fn index(Query(variant): Query<Variant>) -> Page {
+    let verenigingen = if variant.state == "empty" {
+        json!([])
+    } else {
+        json!([
+            { "id": 1, "name": "Studentenvereniging Voorbeeld", "status": "active", "users": 14, "journal_entries": 1204, "documents": 388, "leaving": true, "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": false },
+            { "id": 2, "name": "Vereniging Voorbeeld", "status": "suspended", "users": 3, "journal_entries": 41, "documents": 9, "leaving": false, "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": false },
+        ])
+    };
+
+    inertia::render(
+        "Admin/Verenigingen",
+        props! { base => "/admin", admin => admin(&variant), verenigingen => verenigingen },
+    )
+}
+
+/// Shows the review queue (`?state=empty` for an empty queue).
+pub async fn aanmeldingen(Query(variant): Query<Variant>) -> Page {
     let pending = if variant.state == "empty" {
         json!([])
     } else {
@@ -31,23 +48,27 @@ pub async fn index(Query(variant): Query<Variant>) -> Page {
     };
 
     inertia::render(
-        "Admin/Verenigingen",
-        props! {
-            base => "/admin",
-            admin => admin(&variant),
-            pending => pending,
-            others => json!([
-                { "id": 1, "name": "Studentenvereniging Voorbeeld", "status": "active", "users": 14, "journal_entries": 1204, "documents": 388, "leaving": true, "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": false },
-                { "id": 2, "name": "Vereniging Voorbeeld", "status": "suspended", "users": 3, "journal_entries": 41, "documents": 9, "leaving": false, "submitted_at": null, "kvk_number": null, "kvk_check": null, "city": null, "sign_in": null, "email_domain": null, "board_role": null, "about": null, "link": null, "fast_lane": null, "kind": null, "btw_plichtig": null, "held": false },
-            ]),
-        },
+        "Admin/Aanmeldingen",
+        props! { base => "/admin", admin => admin(&variant), pending => pending },
     )
 }
 
 /// Shows the metadata of one vereniging, with the bestuur's decisions (`?role=support` without,
 /// `?state=suspended` or `?state=rejected` for a suspended or a rejected one, `?state=staying` for
-/// one that is not leaving, `?state=held` for one under a preservation order).
+/// one that is not leaving, `?state=held` for one under a preservation order, `?state=pending` for a
+/// signup waiting for review).
 pub async fn show(Query(variant): Query<Variant>) -> Page {
+    if variant.state == "pending" {
+        return inertia::render(
+            "Admin/Vereniging",
+            props! {
+                base => "/admin",
+                admin => admin(&variant),
+                vereniging => json!({ "id": 4, "name": "Dispuut Voorbeeld", "status": "pending", "users": 1, "journal_entries": 3, "documents": 1, "leaving": false, "submitted_at": "2026-12-15T16:40:00Z", "kvk_number": null, "kvk_check": "none", "city": "Groningen", "sign_in": "passkey", "email_domain": "example.org", "board_role": "voorzitter", "about": "Dispuut van 24 leden, informele vereniging.", "link": "https://dispuut.example.org", "fast_lane": false, "kind": "studentenvereniging", "btw_plichtig": false, "held": false }),
+                deletionStartedAt => Value::Null,
+            },
+        );
+    }
     inertia::render(
         "Admin/Vereniging",
         props! {

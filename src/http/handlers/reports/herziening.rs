@@ -10,19 +10,18 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::home;
-use crate::models::{Asset, BoekjaarId, Boekjaren, BtwStatus, LedgerPolicy, User};
+use crate::models::{Asset, BoekjaarId, Boekjaren, BtwStatus, HerzieningRatio, LedgerPolicy, ProRata, User};
 
-/// Picks the boekjaar and its definitive deduction ratio in whole percent.
+/// Picks the boekjaar.
 #[laravel::query]
 pub struct HerzieningQuery {
     boekjaar: Option<BoekjaarId>,
-    percentage: Option<i64>,
 }
 
 /// Shows the herziening of every asset with voorbelasting in its term, for a vereniging that is or
-/// was btw-plichtig.
-// NOTE: Uitvoeringsbeschikking OB 1968 art. 13 lid 2 and 3: the herziening goes into the aangifte
-// over the last tijdvak of the boekjaar, on the figures of the whole boekjaar.
+/// was btw-plichtig, with the omzet pro rata of the boekjaar and the ratios the penningmeester set.
+// NOTE: Uitvoeringsbeschikking OB 1968 art. 12 lid 3 and art. 13: the herziening goes into the
+// aangifte over the last tijdvak of the boekjaar, on the figures of the whole boekjaar.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<HerzieningQuery>,
@@ -31,8 +30,10 @@ pub async fn show(
     let vereniging = user.vereniging_id;
     BtwStatus::plichtig_since(vereniging).await?.or_abort(404)?;
     let boekjaren = Boekjaren::of(vereniging, query.boekjaar).await?;
-    let percentage = query.percentage.filter(|percent| (0..=100).contains(percent));
-    let (rule, rows) = Asset::herziening(vereniging, boekjaren.shown(), percentage).await?;
+    let boekjaar = boekjaren.shown();
+    let pro_rata = ProRata::of(boekjaar).await?;
+    let ratios = HerzieningRatio::of(boekjaar).await?;
+    let (rule, rows) = Asset::herziening(vereniging, boekjaar, HerzieningRatio::by_basis(&ratios)).await?;
     let mut shown: Vec<Value> = Vec::with_capacity(rows.len());
     for row in rows {
         let asset = Asset::query()
@@ -53,13 +54,29 @@ pub async fn show(
             "herziening": row.figures.map(|figures| figures.herziening),
         }));
     }
+    let mut set: Vec<Value> = Vec::with_capacity(ratios.len());
+    for ratio in &ratios {
+        set.push(json!({
+            "basis": ratio.basis,
+            "percentage": ratio.percentage,
+            "proposed": ratio.proposed,
+            "reason": ratio.decrypt_reason().await?,
+        }));
+    }
+    let can_set = user.can(LedgerPolicy::configure, ()).await?;
 
     Ok(inertia::render(
         "Rapporten/Herziening",
         props! {
             shell => home::shell(&user).await?,
             boekjaren => boekjaren.props(),
-            percentage,
+            proRata => json!({
+                "taxed": pro_rata.taxed,
+                "exempt": pro_rata.exempt,
+                "percentage": pro_rata.percentage(),
+            }),
+            ratios => set,
+            canSet => can_set,
             source => rule.map(|rule| rule.source),
             rows => shown,
         },

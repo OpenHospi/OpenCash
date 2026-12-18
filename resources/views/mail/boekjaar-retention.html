@@ -8,7 +8,7 @@
 {% block content %}
 {%- set m = t.boekjaar_retention -%}
 <h1>{{ m.title }}</h1>
-<p>{{ m.body|replace(":from", starts_on)|replace(":to", ends_on)|replace(":date", deleted_on)|replace(":vereniging", vereniging) }}</p>
+<p>{{ (m.xaf_body if xaf else m.body)|replace(":from", starts_on)|replace(":to", ends_on)|replace(":date", deleted_on)|replace(":vereniging", vereniging) }}</p>
 <p>{{ m.export }}</p>
 {%- if open %}
 <p>{{ m.open }}</p>

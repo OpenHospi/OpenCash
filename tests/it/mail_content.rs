@@ -5,6 +5,7 @@
 //! about and what happened (#661).
 
 use app::http::handlers::language::Locale;
+use app::models::dormancy::{DormancyMail, DormancyMailing};
 use app::models::retention::{KeptMail, RetentionMail, RetentionMailing};
 use app::models::{
     Boekjaar, DeclaratieMail, DeclaratieNotice, FailedSecondFactorMail, FailedSecondFactorNotice, HardwareKeyMail,
@@ -36,7 +37,17 @@ fn assert_carries(kind: &str, html: Option<&str>, text: Option<&str>, context: &
         for needle in context {
             assert!(content.contains(needle), "{kind} {part} lacks {needle}: {content}");
         }
-        for placeholder in [":vereniging", ":name", ":amount", ":actor", ":from", ":hours", ":time"] {
+        for placeholder in [
+            ":vereniging",
+            ":name",
+            ":amount",
+            ":actor",
+            ":from",
+            ":hours",
+            ":time",
+            ":since",
+            ":dormant_on",
+        ] {
             assert!(
                 !content.contains(placeholder),
                 "{kind} {part} keeps {placeholder}: {content}"
@@ -124,6 +135,14 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         vereniging: a,
         boekjaar,
         first: true,
+        xaf_file: None,
+    })
+    .await
+    .assert_succeeded();
+    app.job(DormancyMailing {
+        vereniging: a,
+        since: date(2027, 1, 15),
+        months: 18,
     })
     .await
     .assert_succeeded();
@@ -154,6 +173,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         UnknownDeviceMail => 1, [VERENIGING];
         FailedSecondFactorMail => 1, [VERENIGING];
         RetentionMail => 1, [VERENIGING, "2026-09-01", "2027-08-31", "2035-09-01", "/settings/export"];
+        DormancyMail => 1, [VERENIGING, "2027-01-15", "2029-01-15"];
     );
     assert!(
         mail.sent::<InvitationMail>()[0].subject().contains(VERENIGING),

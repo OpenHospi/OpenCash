@@ -1,0 +1,1 @@
+- The admin dashboard has the app's sidebar layout: Verenigingen and Aanmeldingen are separate pages in the sidebar, the admin's e-mail address, role and sign-out sit in the menu at the bottom, the lists show an empty state, and a vereniging's metadata and signup are shown as cards.

@@ -3,10 +3,8 @@
 
 import {
     CheckIcon,
-    CopyIcon,
     DownloadIcon,
     FileTextIcon,
-    InfoIcon,
     KeyRoundIcon,
     LockIcon,
     PlusIcon,
@@ -41,7 +39,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldContent, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Spinner } from '@/components/ui/spinner';
 import { Checkbox as UiCheckbox } from '@/components/ui/checkbox';
@@ -50,7 +47,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch as UiSwitch } from '@/components/ui/switch';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Hint } from '@/components/hint';
 import { useFormat, useMessages } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
@@ -147,13 +144,11 @@ function SaveButton() {
 interface VerenigingData {
     name: string;
     kvk: string;
-    link: string;
     notices: string;
 }
 
-function Vereniging({ name, kvk, link, notices }: VerenigingData) {
+function Vereniging({ name, kvk, notices }: VerenigingData) {
     const t = useMessages();
-    const [copied, setCopied] = useState(false);
 
     return (
         <form onSubmit={(event) => event.preventDefault()}>
@@ -172,47 +167,12 @@ function Vereniging({ name, kvk, link, notices }: VerenigingData) {
                     />
                 </Field>
                 <Field>
-                    <div className="flex items-center gap-1">
-                        <FieldLabel htmlFor="vereniging-link">{t.vereniging.link}</FieldLabel>
-                        <Hint text={t.vereniging.linkFixed} />
-                    </div>
-                    <InputGroup>
-                        <InputGroupAddon>
-                            <LockIcon />
-                        </InputGroupAddon>
-                        <InputGroupInput id="vereniging-link" value={link} readOnly />
-                        <InputGroupAddon align="inline-end">
-                            <InputGroupButton
-                                aria-label={copied ? t.ui.copied : t.ui.copy}
-                                size="icon-xs"
-                                onClick={() => {
-                                    void navigator.clipboard.writeText(`https://${link}`).then(() => setCopied(true));
-                                }}
-                            >
-                                {copied ? <CheckIcon /> : <CopyIcon />}
-                            </InputGroupButton>
-                        </InputGroupAddon>
-                    </InputGroup>
-                </Field>
-                <Field>
                     <FieldLabel htmlFor="vereniging-notices">{t.vereniging.notices}</FieldLabel>
                     <Input id="vereniging-notices" type="email" defaultValue={notices} />
                 </Field>
                 <SaveButton />
             </FieldGroup>
         </form>
-    );
-}
-
-/** An info icon whose explanation shows in a tooltip, for the one line a control may need. */
-function Hint({ text }: { text: string }) {
-    return (
-        <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={text} />}>
-                <InfoIcon />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{text}</TooltipContent>
-        </Tooltip>
     );
 }
 

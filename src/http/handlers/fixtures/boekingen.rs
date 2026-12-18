@@ -85,6 +85,21 @@ pub async fn concepts(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     ))
 }
 
+/// Lists the recurring bookings: a monthly one with its IBAN, a yearly one, and one that ended.
+pub async fn recurring(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    Ok(inertia::render(
+        "Fixtures/Terugkerend",
+        props! {
+            shell => shell(&variant),
+            recurring => json!([
+                { "id": 3, "kind": "uit", "description": "Huur opslag", "cents": 12500, "interval": "monthly", "next": "2026-11-01", "ends": "2027-06-30", "running": true, "iban": "NL61 TEST 0001 2345 67" },
+                { "id": 2, "kind": "memoriaal", "description": "Afschrijving bar", "cents": null, "interval": "yearly", "next": "2027-08-31", "ends": null, "running": true, "iban": null },
+                { "id": 1, "kind": "in", "description": "Sponsoring drukkerij", "cents": 50000, "interval": "quarterly", "next": "2026-10-01", "ends": "2026-09-30", "running": false, "iban": null },
+            ]),
+        },
+    ))
+}
+
 /// One line of a posted entry: the account, its kostenplaats, debit and credit.
 fn posted(number: &str, name: &str, kostenplaats: Option<&str>, debit: i64, credit: i64) -> Value {
     json!({ "number": number, "name": name, "kostenplaats": kostenplaats.map(numbered), "debit": debit, "credit": credit })

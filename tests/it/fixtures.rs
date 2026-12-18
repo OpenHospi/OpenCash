@@ -26,6 +26,7 @@ async fn the_fixture_routes_exist_locally(app: Application) {
         .assert_successful()
         .assert_output_contains("_fixtures/home");
     app.get("/_fixtures/mail/code?lang=en").await.assert_ok();
+    app.get("/_fixtures/mail/aanmelding").await.assert_ok();
 }
 
 #[laravel::test]
@@ -44,6 +45,7 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "boekingen",
         "boekingen/nieuw",
         "boekingen/concepten",
+        "boekingen/terugkerend",
         "boekingen/2026-0021",
         "rekening",
         "te-verwerken",
@@ -58,6 +60,7 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "instellingen",
         "instellingen/gebruikers",
         "instellingen/begroting",
+        "instellingen/mollie",
         "rekeningschema",
         "account",
         "account/passkeys",
@@ -75,6 +78,7 @@ async fn the_fixture_pages_exist_only_locally(app: Application) {
         "mail/uitnodiging",
         "mail/boekjaar-heropend",
         "mail/code?lang=en",
+        "mail/aanmelding",
     ] {
         app.get(format!("/_fixtures/{page}")).await.assert_not_found();
     }

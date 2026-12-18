@@ -34,3 +34,17 @@ test('the penningmeester starts connecting Mollie and lands at Mollie with the s
     await expect(page.getByText('Dit antwoord van Mollie hoort bij geen koppeling van deze sessie.')).toBeVisible();
     await expectNoAxeViolations(page);
 });
+
+test('a Congressus key with a space is refused before Congressus is asked', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await signInAsPenningmeester(page, testInfo);
+    await page.goto('/settings/koppelingen');
+
+    const key = page.getByLabel('API-sleutel');
+    await expect(key).toHaveAttribute('type', 'password');
+    await key.fill('two parts');
+    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(page.getByText('Plak de API-sleutel uit Congressus Manager, zonder spaties.')).toBeVisible();
+    await expect(key).toHaveAttribute('aria-invalid', 'true');
+    await expectNoAxeViolations(page);
+});

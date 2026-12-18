@@ -12,12 +12,13 @@ use crate::http::handlers::{
     accounts, asset_depreciations, asset_disposals, asset_settings, assets, bank_accounts, bank_line_bookings,
     bank_line_duplicates, bank_statements, beginbalans, begrotingen, betalingen_aan_personen, boekjaar_adoptions,
     boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids, btw_statuses,
-    budget_warning, buffer_floor, chart_of_accounts, concepts, corrections, current_session, declaratie_approvals,
-    declaratie_overview, declaratie_queue, declaratie_receipts, declaratie_rejections, declaraties, document_currents,
-    document_details, document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key,
-    home, iban_prefill, integrations, invitation_issuer, invitations, issuer_reauthentications, issuer_sign_in,
-    journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations,
-    leaving, mollie_authorizations, mollie_connections, omzetbelastingnummers, ontvanger_gegevens, ontvangers,
+    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_keys, congressus_syncs, corrections,
+    current_session, declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts,
+    declaratie_rejections, declaraties, document_currents, document_details, document_files, document_pages, documents,
+    entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations,
+    invitation_issuer, invitations, issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts,
+    kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations, leaving, mollie_authorizations,
+    mollie_connections, mollie_openings, mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers,
     other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
     recovery_codes, recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in,
     sign_in_choices, sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen,
@@ -227,6 +228,7 @@ pub fn routes(route: &mut Router) {
         route.get("/rapporten/balans", reports::balans::show);
         route.get("/rapporten/btw", reports::btw::show);
         route.get("/rapporten/herziening", reports::herziening::show);
+        route.put("/rapporten/herziening/verhouding", herziening_ratios::update);
         route.get(
             "/rapporten/staat-van-baten-en-lasten",
             reports::staat_van_baten_en_lasten::show,
@@ -283,9 +285,14 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/boekjaren/{boekjaar}/heropening", boekjaar_reopenings::store);
         route.post("/settings/boekjaren/{boekjaar}/vaststelling", boekjaar_adoptions::store);
         route.get("/settings/koppelingen", integrations::index);
+        route.post("/integrations/congressus", congressus_keys::store);
+        route.delete("/integrations/congressus", congressus_keys::destroy);
+        route.post("/integrations/congressus/sync", congressus_syncs::store);
         route.post("/integrations/mollie", mollie_connections::store);
         route.delete("/integrations/mollie", mollie_connections::destroy);
         route.get("/integrations/mollie/callback", mollie_authorizations::show);
+        route.post("/integrations/mollie/start", mollie_starts::store);
+        route.post("/integrations/mollie/opening", mollie_openings::store);
         route.get("/settings/export", exports::index);
         route.get("/exports/{boekjaar}", exports::show);
         route.put("/settings/vertrek", leaving::update);

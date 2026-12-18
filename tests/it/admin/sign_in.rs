@@ -431,6 +431,7 @@ fn a_server_without_an_admin_host_refuses_to_start() {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", "production"),
+            ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
             (
                 "DB_REKEY_URL",
                 "postgres://opencash_rekey@db.example.test/opencash?sslmode=verify-full",

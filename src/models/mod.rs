@@ -15,8 +15,11 @@ mod boekjaar;
 mod booking;
 mod btw_aangifte;
 mod concept;
+mod congressus_invoice;
+mod congressus_key;
 mod declaratie;
 mod document;
+pub mod dormancy;
 mod fiscal_status;
 mod invitation;
 mod issuer;
@@ -26,6 +29,7 @@ mod known_device;
 mod kostenplaats;
 mod leaving;
 mod mollie_connection;
+mod mollie_transaction;
 mod passkey;
 mod payment_file;
 mod recurring_booking;
@@ -46,7 +50,8 @@ pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewA
 pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminRole, AdminVereniging};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
-    HerzieningRow, NewAsset, Opening, Pending, ProposedLine, Reconciled, Registered,
+    HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata, ProposedLine, RatioBasis,
+    RatioError, Ratios, Reconciled, Registered,
 };
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
@@ -65,6 +70,8 @@ pub use boekjaar::{
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
 pub use concept::{Concept, ConceptId};
+pub use congressus_invoice::{CongressusInvoice, CongressusSync, Ran, RefusedInvoice, SyncOutcome};
+pub use congressus_key::CongressusKey;
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
     DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,
@@ -88,7 +95,10 @@ pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use leaving::{
     DeletionConfirmedMail, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS, TENANT_TABLES,
 };
-pub use mollie_connection::{MollieConnection, MollieConnectionError};
+pub use mollie_connection::{
+    MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,
+};
+pub use mollie_transaction::{MollieTransaction, MollieTransactionId, recognition_key};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
@@ -101,7 +111,7 @@ pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, Second
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
-    SignupVereniging, VerenigingKind, fast_lane, names_another_legal_form,
+    SignupVereniging, TeamSignupMail, TeamSignupNotice, VerenigingKind, fast_lane, names_another_legal_form,
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};

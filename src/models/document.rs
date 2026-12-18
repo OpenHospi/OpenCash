@@ -48,24 +48,33 @@ pub const MAX_SLOT_WAIT: Duration = Duration::from_secs(10);
 /// application holds one, as a service.
 pub struct Decoding {
     slots: Arc<Semaphore>,
+    wait: Duration,
 }
 
 impl Default for Decoding {
     fn default() -> Self {
-        Self {
-            slots: Arc::new(Semaphore::new(2)),
-        }
+        Self::new(2, MAX_SLOT_WAIT)
     }
 }
 
 impl Decoding {
-    /// Takes a slot, waiting at most [`MAX_SLOT_WAIT`].
+    /// Decoding with `slots` slots and a wait of `wait` for one; the application uses two and
+    /// [`MAX_SLOT_WAIT`], and a test that holds the slots itself picks its own.
+    #[must_use]
+    pub fn new(slots: usize, wait: Duration) -> Self {
+        Self {
+            slots: Arc::new(Semaphore::new(slots)),
+            wait,
+        }
+    }
+
+    /// Takes a slot, waiting at most the wait, [`MAX_SLOT_WAIT`] in the application.
     ///
     /// # Errors
     ///
-    /// Returns [`DocumentError::Busy`] when no slot frees within [`MAX_SLOT_WAIT`].
+    /// Returns [`DocumentError::Busy`] when no slot frees within the wait.
     pub async fn slot(&self) -> Result<OwnedSemaphorePermit, DocumentError> {
-        task::timeout(MAX_SLOT_WAIT, Arc::clone(&self.slots).acquire_owned())
+        task::timeout(self.wait, Arc::clone(&self.slots).acquire_owned())
             .await
             .map_err(|_| DocumentError::Busy)?
             .map_err(|error| DocumentError::Failed(Arc::new(error.into())))

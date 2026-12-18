@@ -25,6 +25,7 @@ for (const { slug, path } of screens) {
 for (const path of [
     '/_fixtures/boekingen',
     '/_fixtures/boekingen/concepten',
+    '/_fixtures/boekingen/terugkerend',
     '/_fixtures/te-verwerken',
     '/_fixtures/declaraties',
     '/_fixtures/declaraties/beoordelen',
@@ -96,7 +97,7 @@ test('the budget card shows the booked amount alone with the budget on its own l
     }
 });
 
-for (const mail of ['uitnodiging', 'boekjaar-heropend', 'code']) {
+for (const mail of ['uitnodiging', 'boekjaar-heropend', 'code', 'aanmelding']) {
     for (const lang of ['nl', 'en']) {
         const path = `/_fixtures/mail/${mail}?lang=${lang}`;
         test(`the e-mail ${path} has the OpenCash logo and passes the axe scan`, async ({ page }) => {
@@ -521,6 +522,7 @@ test('an asset from the beginbalans asks its cost, purchase date and depreciatio
 
 for (const [path, row, name] of [
     ['/_fixtures/boekingen/concepten', /^Acties voor/, 'Verwijderen'],
+    ['/_fixtures/boekingen/terugkerend', /^Acties voor/, 'Stoppen'],
     ['/_fixtures/boekingen/nieuw', null, /^Regel \d+ verwijderen$/],
     ['/_fixtures/instellingen/kostenplaatsen', 'Acties voor Kerstdiner', 'Verwijderen'],
     ['/_fixtures/account/passkeys', /^Acties voor/, 'Verwijderen'],

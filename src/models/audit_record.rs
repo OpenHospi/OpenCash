@@ -32,6 +32,9 @@ pub enum AuditAction {
     /// The retention schedule deleted an entry a deleted boekjaar kept for a document still
     /// current; the subject is the entry.
     KeptEntryDeleted,
+    /// The retention schedule deleted the closed file read in before the first boekjaar; the
+    /// subject is the file.
+    XafFileDeleted,
     /// The penningmeester opened a closed boekjaar again; the subject is the boekjaar.
     BoekjaarReopened,
     /// The ALV adopted the jaarstukken of a boekjaar; the subject is the boekjaar.
@@ -253,6 +256,9 @@ pub enum AuditAction {
     AssetDisposed,
     AssetsDepreciated,
     AssetSettingsSet,
+    /// The penningmeester set a deduction ratio of a boekjaar for the herziening; the subject is the
+    /// ratio.
+    HerzieningRatioSet,
     /// A payment to a person went into the register; the subject is the payment.
     BetalingRecorded,
     /// A payment recorded in error left the register; the subject is the payment.
@@ -269,6 +275,20 @@ pub enum AuditAction {
     /// The Mollie connection ended and its token was revoked: by the penningmeester, or because the
     /// vereniging left; the subject is the connection.
     MollieDisconnected,
+    /// The scheduled pull stored new movements of the vereniging's Mollie balance; the subject is
+    /// the connection.
+    MolliePulled,
+    /// The penningmeester saved the vereniging's Congressus API key, or replaced it; the subject is
+    /// the key's row.
+    CongressusKeySaved,
+    /// The penningmeester removed the Congressus API key; the subject is the key's row.
+    CongressusKeyRemoved,
+    /// The penningmeester chose the day the Mollie pull starts and the Mollie-saldo account; the
+    /// subject is the connection.
+    MollieStartChosen,
+    /// The penningmeester posted the entry that brings the Mollie-saldo account to Mollie's
+    /// balance at the start; the subject is the connection.
+    MollieOpeningPosted,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.

@@ -1,0 +1,24 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+
+    The notice to the OpenCash team of a new signup: admin metadata only.
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.team_signup -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":vereniging", vereniging) }}</p>
+{% call mail.table() %}
+<table role="presentation">
+<tr><th scope="row">{{ m.city }}</th><td>{{ city }}</td></tr>
+{% if kind %}<tr><th scope="row">{{ m.kind }}</th><td>{{ kind }}</td></tr>{% endif %}
+<tr><th scope="row">{{ m.kvk_check }}</th><td>{{ kvk_check }}</td></tr>
+</table>
+{% endcall %}
+{{ mail.button(m.button, link) }}
+{% endblock %}
+
+{% block footer %}{% call mail.footer() %}{{ why }}{% endcall %}{% endblock %}
