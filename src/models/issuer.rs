@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use laravel::auth::policy;
 use laravel::db::{self, Json};
 use laravel::errors::Status;
 use laravel::model::{create, model, update};
@@ -10,10 +9,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::encryption::{self, KeyError};
-use crate::models::{
-    AuditAction, AuditRecord, BankLine, Notice, RoleKind, SignInDomain, User, Vereniging, VerenigingId,
-    VerenigingStatus,
-};
+use crate::models::{AuditAction, AuditRecord, BankLine, Notice, SignInDomain, User, VerenigingId};
 use crate::oidc::{Discovery, IdToken, SigningAlg, UserInfo};
 use opencash_bank::Iban;
 
@@ -338,25 +334,4 @@ impl Issuer {
 
 async fn seal(vereniging: VerenigingId, id: i64, secret: &str) -> laravel::Result<Vec<u8>> {
     encryption::encrypt(vereniging, &format!("issuers/{id}/client_secret"), secret.as_bytes()).await
-}
-
-/// Who may connect the issuer and its domains.
-pub struct IssuerPolicy;
-
-#[policy]
-impl IssuerPolicy {
-    /// Allows the penningmeester of an active vereniging; a pending one waits for the review before
-    /// it connects an integration (ARCHITECTURE 4.3).
-    pub async fn connect(user: &User) -> laravel::Result<bool> {
-        let penningmeester = user
-            .role()
-            .await?
-            .is_some_and(|role| role.kind == RoleKind::Penningmeester);
-        if !penningmeester {
-            return Ok(false);
-        }
-        let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
-
-        Ok(vereniging.status == VerenigingStatus::Active)
-    }
 }

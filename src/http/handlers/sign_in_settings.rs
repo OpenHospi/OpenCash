@@ -12,7 +12,7 @@ use laravel::validation::invalid;
 use serde_json::json;
 
 use crate::http::handlers::{home, issuer_sign_in};
-use crate::models::{Connection, Issuer, IssuerError, IssuerKind, IssuerPolicy, RolePolicy, SignInDomain, User};
+use crate::models::{Connection, IntegrationPolicy, Issuer, IssuerError, IssuerKind, RolePolicy, SignInDomain, User};
 use crate::oidc::{self, OidcError};
 
 /// Shows the issuer, without its secret, and the sign-in domains with the TXT record each needs.
@@ -51,7 +51,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             issuer,
             domains,
             redirectUri => url::route(issuer_sign_in::show, ())?,
-            canEdit => user.can(IssuerPolicy::connect, ()).await?,
+            canEdit => user.can(IntegrationPolicy::connect, ()).await?,
         },
     ))
 }
@@ -77,7 +77,7 @@ pub async fn update(
     Authenticated(user): Authenticated<User>,
     Valid(form): Valid<IssuerForm>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(IssuerPolicy::connect, ()).await?;
+    user.authorize(IntegrationPolicy::connect, ()).await?;
     let discovery = match oidc::discover(&form.address).await {
         Ok(discovery) => discovery,
         Err(OidcError::UnsafeUrl) => invalid!(address => "issuerAddress"),
@@ -108,7 +108,7 @@ pub async fn update(
 
 /// Removes the issuer; its members sign in with a passkey again.
 pub async fn destroy(Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {
-    user.authorize(IssuerPolicy::connect, ()).await?;
+    user.authorize(IntegrationPolicy::connect, ()).await?;
     Issuer::disconnect(&user).await?;
 
     Ok(redirect!(index))

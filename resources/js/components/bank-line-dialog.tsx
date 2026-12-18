@@ -39,6 +39,8 @@ export interface BankLine {
     } | null;
     /** The percent of each btw tariff on the line's date, or null while the vereniging is not btw-plichtig then. */
     tarieven: { hoog: number | null; laag: number | null } | null;
+    /** Whether the line waits for the decision whether it repeats a line read before. */
+    possibleDuplicate: boolean;
 }
 
 type BtwCode = 'geen' | 'hoog' | 'laag';

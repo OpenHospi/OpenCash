@@ -6,7 +6,7 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::prelude::*;
 
-use crate::models::{Issuer, IssuerPolicy, User};
+use crate::models::{IntegrationPolicy, Issuer, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -19,7 +19,7 @@ pub async fn update(
     Authenticated(user): Authenticated<User>,
     Valid(input): Valid<Prefill>,
 ) -> laravel::Result<Redirect> {
-    user.authorize(IssuerPolicy::connect, ()).await?;
+    user.authorize(IntegrationPolicy::connect, ()).await?;
     Issuer::prefill(&user, input.on).await?;
 
     Ok(Redirect::back())
