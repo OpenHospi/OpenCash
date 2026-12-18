@@ -118,7 +118,7 @@ fn an_invoice_that_does_not_add_up_is_refused() {
 
 /// A vereniging with a Congressus key whose sync read `invoices`; btw-plichtig from 1 September
 /// 2026 when `plichtig`.
-async fn synced(
+pub(crate) async fn synced(
     app: &Application,
     invoices: Vec<Value>,
     plichtig: bool,
@@ -135,7 +135,7 @@ async fn synced(
     Ok((a, pen, http))
 }
 
-async fn row(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<CongressusInvoice> {
+pub(crate) async fn row(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<CongressusInvoice> {
     vereniging
         .scope(async || {
             CongressusInvoice::query()
@@ -146,7 +146,7 @@ async fn row(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<Co
         .await
 }
 
-async fn id_of(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<CongressusInvoiceId> {
+pub(crate) async fn id_of(vereniging: VerenigingId, congressus_id: i64) -> laravel::Result<CongressusInvoiceId> {
     Ok(row(vereniging, congressus_id).await?.id)
 }
 
@@ -163,7 +163,7 @@ async fn account(vereniging: VerenigingId, number: &str) -> laravel::Result<Acco
 }
 
 /// The lines of an entry as (account number, signed cents, btw code).
-async fn entry_lines(
+pub(crate) async fn entry_lines(
     vereniging: VerenigingId,
     entry: app::models::JournalEntryId,
 ) -> laravel::Result<Vec<(String, i64, Option<String>)>> {
@@ -188,7 +188,7 @@ async fn entry_lines(
         .await
 }
 
-fn of(number: &str, cents: i64, code: Option<&str>) -> (String, i64, Option<String>) {
+pub(crate) fn of(number: &str, cents: i64, code: Option<&str>) -> (String, i64, Option<String>) {
     (number.to_owned(), cents, code.map(str::to_owned))
 }
 
@@ -201,7 +201,7 @@ async fn proposals(app: &Application, vereniging: VerenigingId, user: &User) -> 
         .expect("the invoices")
 }
 
-fn book(app: &Application, invoice: CongressusInvoiceId, body: Value) -> TestRequest {
+pub(crate) fn book(app: &Application, invoice: CongressusInvoiceId, body: Value) -> TestRequest {
     app.post(format!("/te-verwerken/congressus/{invoice}/boeking"))
         .json(body)
 }
@@ -211,7 +211,7 @@ fn write_off(app: &Application, invoice: CongressusInvoiceId) -> TestRequest {
         .json(json!({}))
 }
 
-async fn audited(vereniging: VerenigingId, action: AuditAction) -> laravel::Result<usize> {
+pub(crate) async fn audited(vereniging: VerenigingId, action: AuditAction) -> laravel::Result<usize> {
     vereniging
         .scope(async || {
             Ok(AuditRecord::query()

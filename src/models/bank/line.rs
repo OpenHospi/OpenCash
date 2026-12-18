@@ -81,6 +81,14 @@ pub struct LineDetails {
     pub description: String,
     /// The ISO 20022 family code (`BkTxCd/Domn/Fmly/Cd`), or the bank's own code without one.
     pub code: Option<String>,
+    /// The end-to-end id of each payment that has one, which names the invoice a collection pays.
+    #[serde(default)]
+    pub references: Vec<String>,
+    /// Whether the line reverses an earlier one, or the reason code of a return.
+    #[serde(default)]
+    pub reversal: bool,
+    #[serde(default)]
+    pub return_reason: Option<String>,
 }
 
 /// How the penningmeester books a bank line: the account against the bank, with its kostenplaats,
@@ -159,12 +167,19 @@ impl LineDetails {
             (None, None) => None,
         };
 
+        let payments = &transaction.payments;
         Self {
             key,
             counterparty: party.and_then(|party| party.name.clone()),
             iban,
             description: texts.join(" "),
             code,
+            references: payments
+                .iter()
+                .filter_map(|payment| payment.references.end_to_end_id.clone())
+                .collect(),
+            reversal: transaction.reversal,
+            return_reason: payments.iter().find_map(|payment| payment.return_reason.clone()),
         }
     }
 

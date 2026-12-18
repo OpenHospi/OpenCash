@@ -661,3 +661,20 @@ test('the Congressus invoices wait as proposals to book, write off or skip', asy
         /€\s45,00 op Oninbare contributie, vandaag\./,
     );
 });
+
+test('a bank line that collects or returns Congressus invoices is booked with one click only without a difference', async ({
+    page,
+}) => {
+    await page.goto('/_fixtures/te-verwerken');
+    const lines = page.getByRole('table', { name: 'Bankregels te verwerken' });
+    const batch = lines.getByRole('row', { name: /SEPA incasso batch/ });
+    await expect(batch).toContainText('Incasso Congressus: 2026-0412, 2026-0418');
+    await batch.getByRole('button', { name: /Studievereniging Voorbeeld/ }).click();
+    await expect(page.getByRole('menuitem', { name: 'Boeken als incasso' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    const storno = lines.getByRole('row', { name: /Storno 2026-0412/ });
+    await expect(storno).toContainText('Storno Congressus: 2026-0412, weer open');
+    await expect(storno).toContainText(/Verschil -€\s5,00 met de facturen/);
+    await storno.getByRole('button', { name: /J\. Bakker/ }).click();
+    await expect(page.getByRole('menuitem', { name: 'Boeken als storno' })).toHaveCount(0);
+});

@@ -39,6 +39,12 @@ export interface BankLine {
     } | null;
     /** The due recurring booking the line pays: same bank account, amount and IBAN, within a week of its date. */
     recurring: { id: number; description: string | null; due: string } | null;
+    /** The Congressus invoices the line collects or returns, and what it differs from their sum. */
+    congressus: {
+        storno: boolean;
+        invoices: { number: string; cents: number }[];
+        difference: number;
+    } | null;
     /** The percent of each btw tariff on the line's date, or null while the vereniging is not btw-plichtig then. */
     tarieven: { hoog: number | null; laag: number | null } | null;
     /** Whether the line waits for the decision whether it repeats a line read before. */

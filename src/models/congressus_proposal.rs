@@ -147,13 +147,13 @@ pub struct Skipping {
 }
 
 /// The accounts a proposal books on.
-struct Ledger {
+pub(super) struct Ledger {
     by_code: HashMap<String, AccountId>,
     remembered: Vec<CongressusRevenueAccount>,
 }
 
 impl Ledger {
-    async fn of(vereniging: VerenigingId) -> laravel::Result<Self> {
+    pub(super) async fn of(vereniging: VerenigingId) -> laravel::Result<Self> {
         let accounts = Account::query()
             .filter(
                 Account::vereniging_id.eq(vereniging)
@@ -179,7 +179,7 @@ impl Ledger {
         self.by_code.get(code).copied()
     }
 
-    fn receivable(&self, details: &Details) -> Option<AccountId> {
+    pub(super) fn receivable(&self, details: &Details) -> Option<AccountId> {
         self.code(if details.member_id.is_some() {
             DEBITEUREN_LEDEN
         } else {
@@ -229,7 +229,7 @@ fn rubriek(tarief: BtwTariefKind) -> &'static str {
 
 /// Turns cents into a memoriaal line's debit and credit: `cents` on `positive`, its size on the
 /// other side when negative.
-fn sides(cents: i64, positive: Side) -> (Option<i64>, Option<i64>) {
+pub(super) fn sides(cents: i64, positive: Side) -> (Option<i64>, Option<i64>) {
     match (cents >= 0, positive) {
         (true, Side::Debit) | (false, Side::Credit) => (Some(cents.abs()), None),
         (true, Side::Credit) | (false, Side::Debit) => (None, Some(cents.abs())),
@@ -237,13 +237,13 @@ fn sides(cents: i64, positive: Side) -> (Option<i64>, Option<i64>) {
 }
 
 #[derive(Clone, Copy)]
-enum Side {
+pub(super) enum Side {
     Debit,
     Credit,
 }
 
 /// Rounds ten-thousandths of a euro to cents, a half away from zero.
-fn cents(ten_thousandths: i64) -> i64 {
+pub(super) fn cents(ten_thousandths: i64) -> i64 {
     let rest = ten_thousandths % 100;
     let whole = ten_thousandths / 100;
     match rest {
@@ -594,7 +594,7 @@ fn blocked_message(blocked: Blocked) -> &'static str {
     }
 }
 
-fn number(details: &Details, invoice: &CongressusInvoice) -> String {
+pub(super) fn number(details: &Details, invoice: &CongressusInvoice) -> String {
     details
         .number
         .clone()
@@ -611,7 +611,7 @@ fn description(proposal: &InvoiceProposal) -> String {
     )
 }
 
-fn line(
+pub(super) fn line(
     account: AccountId,
     debit: Option<i64>,
     credit: Option<i64>,
@@ -633,7 +633,7 @@ fn line(
     }
 }
 
-fn memoriaal(date: Date, description: String, lines: Vec<BookingLine>) -> Booking {
+pub(super) fn memoriaal(date: Date, description: String, lines: Vec<BookingLine>) -> Booking {
     Booking {
         kind: BookingKind::Memoriaal,
         date,

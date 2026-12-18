@@ -47,6 +47,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // Encrypted as record `congressus_invoices/<id>/details`.
             table.binary("details");
             table.timestamp_tz("synced_at").use_current();
+            table.unique(["vereniging_id", "id"]);
             table.unique(["vereniging_id", "congressus_id"]);
             table.check(
                 "congressus_invoices_status_check",

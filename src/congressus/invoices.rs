@@ -91,6 +91,9 @@ pub struct Details {
     pub addressee: Option<String>,
     pub items: Vec<Item>,
     pub payments: Vec<Payment>,
+    /// Whether Congressus collects the invoice by SEPA direct debit.
+    #[serde(default)]
+    pub use_direct_debit: bool,
 }
 
 /// A line of an invoice.
@@ -137,6 +140,7 @@ struct Wire {
     items: Vec<WireItem>,
     #[serde(default)]
     payments: Vec<WirePayment>,
+    use_direct_debit: Option<bool>,
     currency: Option<String>,
     price_inclusive_vat: Box<RawValue>,
     price_exclusive_vat: Box<RawValue>,
@@ -231,6 +235,7 @@ impl SaleInvoice {
                 addressee: wire.addressee,
                 items,
                 payments,
+                use_direct_debit: wire.use_direct_debit.unwrap_or_default(),
             },
             price_inclusive_vat: money("price_inclusive_vat", &wire.price_inclusive_vat)?,
             price_exclusive_vat: money("price_exclusive_vat", &wire.price_exclusive_vat)?,
