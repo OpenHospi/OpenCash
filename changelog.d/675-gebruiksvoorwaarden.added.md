@@ -1,0 +1,1 @@
+- OpenCash has short gebruiksvoorwaarden under /juridisch/gebruiksvoorwaarden, next to the verwerkersovereenkomst: the vereniging checks its own figures and files its own aangiftes, a free volunteer service promises no availability, and the rules for fair use. The signup and the site footer link to them.
