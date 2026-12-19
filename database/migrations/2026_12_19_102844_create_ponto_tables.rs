@@ -70,6 +70,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // token so the penningmeester renews the consent at Ponto.
             table.timestamp_tz("read_at").nullable();
             table.boolean("reauthorize").default(false);
+            table.timestamp_tz("consent_mailed_for").nullable();
             table.unique(["vereniging_id"]);
             table.unique(["organization_id"]);
         })

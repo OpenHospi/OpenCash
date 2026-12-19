@@ -2062,6 +2062,13 @@ const en: Messages = {
         check: 'Check',
         domainHint: 'An e-mail address at a verified domain signs in through the issuer.',
     },
+    pontoConsent: {
+        endingTitle: "The bank's consent ends",
+        ending: (date: string) => `On ${date} reading through Ponto stops, unless you renew the consent.`,
+        lapsedTitle: 'Reading through Ponto stopped',
+        lapsed: "The bank's consent has ended. Renew it to read again.",
+        renew: 'Renew consent',
+    },
     koppelingen: {
         names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },
         kinds: { betalingen: 'Payments', bank: 'Bank', leden: 'Members' },

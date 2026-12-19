@@ -393,7 +393,8 @@ fn congressus_rollen(variant: &Variant) -> Page {
 }
 
 /// The real Bankrekeningen, with Almanakcommissie owning a bank account and one bank account of the
-/// ledger not registered yet.
+/// ledger not registered yet; `?banner=ponto` with the bank's consent for Ponto ending in 10 days,
+/// `?banner=ponto-verlopen` with it ended.
 fn bankrekeningen(variant: &Variant) -> Page {
     let kostenplaatsen: Vec<Value> = super::kostenplaatsen::places()
         .into_iter()
@@ -413,6 +414,11 @@ fn bankrekeningen(variant: &Variant) -> Page {
             ledgerAccounts => json!([{ "value": "4", "number": "1110", "name": "Spaarrekening" }]),
             kostenplaatsen,
             canEdit => writes(&variant.role),
+            pontoConsent => match variant.banner.as_str() {
+                "ponto" => json!({ "endsAt": "2026-12-29T09:00:00Z", "account": 1, "lapsed": false }),
+                "ponto-verlopen" => json!({ "endsAt": "2026-12-18T09:00:00Z", "account": 1, "lapsed": true }),
+                _ => Value::Null,
+            },
         },
     )
 }

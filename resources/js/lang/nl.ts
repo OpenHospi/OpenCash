@@ -2050,6 +2050,13 @@ const nl = {
         check: 'Controleren',
         domainHint: 'Een e-mailadres op een geverifieerd domein logt in via de uitgever.',
     },
+    pontoConsent: {
+        endingTitle: 'Toestemming van de bank loopt af',
+        ending: (date: string) => `Op ${date} stopt het inlezen via Ponto, tenzij je de toestemming vernieuwt.`,
+        lapsedTitle: 'Inlezen via Ponto gestopt',
+        lapsed: 'De toestemming van de bank is verlopen. Vernieuw haar om weer in te lezen.',
+        renew: 'Toestemming vernieuwen',
+    },
     koppelingen: {
         names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },
         kinds: { betalingen: 'Betalingen', bank: 'Bank', leden: 'Leden' },

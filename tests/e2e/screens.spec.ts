@@ -649,6 +649,17 @@ test('a suspended vereniging sees the reason and the way to its export', async (
     );
 });
 
+test('the bank consent for Ponto shows its end and the button that renews it', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto');
+    await expect(page.getByText('Toestemming van de bank loopt af')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto-verlopen');
+    await expect(page.getByText('Inlezen via Ponto gestopt')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
+    await page.goto('/_fixtures/instellingen/rekeningen');
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toHaveCount(0);
+});
+
 test('the Congressus invoices wait as proposals to book, write off or skip', async ({ page }) => {
     await page.goto('/_fixtures/te-verwerken');
     const invoices = page.getByRole('table', { name: 'Congressus-facturen te verwerken' });

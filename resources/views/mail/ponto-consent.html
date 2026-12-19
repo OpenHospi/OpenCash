@@ -1,0 +1,13 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.ponto_consent -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":date", ends_on)|replace(":vereniging", vereniging) }}</p>
+{{ mail.button(m.renew, link) }}
+{% endblock %}

@@ -110,6 +110,10 @@ export const screens: Screen[] = [
         'koppelingen',
         'export',
     ].map((section) => ({ slug: `instellingen-${section}`, path: `/_fixtures/instellingen/${section}` })),
+    ...['ponto', 'ponto-verlopen'].map((banner) => ({
+        slug: `instellingen-rekeningen-${banner}`,
+        path: `/_fixtures/instellingen/rekeningen?banner=${banner}`,
+    })),
     { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
     ...['', 'vernieuwen', 'leeg'].map((state) => ({
         slug: `ponto${state && `-${state}`}`,
