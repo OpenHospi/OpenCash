@@ -115,8 +115,8 @@ pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, Un
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
 pub use kvk_extract::{KvkExtract, KvkExtractPolicy, TeamKvkExtractMail, TeamKvkExtractNotice};
 pub use leaving::{
-    DeletionConfirmedMail, ExitError, LIQUIDATION_DAYS, LeaveError, LeavePolicy, LeaveProposal, READ_ONLY_DAYS,
-    TENANT_TABLES,
+    DeletionConfirmedMail, ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, LeavingMail, LeavingNotice,
+    READ_ONLY_DAYS, TENANT_TABLES,
 };
 pub use mollie_connection::{
     MollieCongressusProfile, MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,

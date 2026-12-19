@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { screens } from './screens';
+import { screenshot } from './session';
 
 for (const { slug, path } of screens) {
     test(`the ${slug} screen has one h1 and passes the axe scan`, async ({ page }) => {
@@ -695,3 +696,42 @@ test('a bank line that collects or returns Congressus invoices is booked with on
     await storno.getByRole('button', { name: /J\. Bakker/ }).click();
     await expect(page.getByRole('menuitem', { name: 'Boeken als storno' })).toHaveCount(0);
 });
+
+/** Fails when the boxes of `a` and `b` share any area. */
+async function expectApart(a: Locator, b: Locator) {
+    const [one, two] = [await a.boundingBox(), await b.boundingBox()];
+    expect(one && two).toBeTruthy();
+    if (!one || !two) {
+        return;
+    }
+    const apart =
+        one.x + one.width <= two.x ||
+        two.x + two.width <= one.x ||
+        one.y + one.height <= two.y ||
+        two.y + two.height <= one.y;
+    expect(apart, `${JSON.stringify(one)} overlaps ${JSON.stringify(two)}`).toBe(true);
+}
+
+// NOTE: WCAG 2.2 SC 1.4.10 Reflow: at 320 CSS px nothing may cover other content.
+for (const width of [320, 390]) {
+    test(`the admin badge stays clear of the page title at ${width} px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto('/_fixtures/beheer/vereniging');
+        const main = page.getByRole('main');
+        await expectApart(
+            main.getByRole('navigation', { name: 'Kruimelpad' }).locator('[data-slot=breadcrumb-page]'),
+            main.getByText('Alleen metadata', { exact: true }),
+        );
+        await screenshot(page, testInfo, `beheer-vereniging-${width}`);
+    });
+
+    for (const banner of ['pending', 'readonly', 'suspended', 'leaving']) {
+        test(`the ${banner} banner's button stays clear of its text at ${width} px`, async ({ page }, testInfo) => {
+            await page.setViewportSize({ width, height: 844 });
+            await page.goto(`/_fixtures/home?banner=${banner}`);
+            const alert = page.locator('[data-slot=alert]').first();
+            await expectApart(alert.locator('[data-slot=alert-description]'), alert.getByRole('button'));
+            await screenshot(page, testInfo, `banner-${banner}-${width}`);
+        });
+    }
+}
