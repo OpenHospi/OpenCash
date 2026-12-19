@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{LimitUploads, ValidateSignature};
+use laravel::http::middleware::{LimitUploads, Throttle, ValidateSignature};
 use laravel::inertia;
 use laravel::prelude::*;
 
@@ -17,15 +17,15 @@ use crate::http::handlers::{
     congressus_syncs, corrections, current_session, declaratie_approvals, declaratie_overview, declaratie_queue,
     declaratie_receipts, declaratie_rejections, declaratie_settings, declaraties, document_currents, document_details,
     document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key,
-    herziening_ratios, home, iban_prefill, integrations, invitation_issuer, invitations, issuer_reauthentications,
-    issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, kvk_extracts,
-    language, leaving, mollie_authorizations, mollie_congressus_profiles, mollie_connections, mollie_days,
-    mollie_invoices, mollie_movements, mollie_openings, mollie_settlements, mollie_starts, omzetbelastingnummers,
-    ontvanger_gegevens, ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys,
-    penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings, recurring_skips, redactions,
-    reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_choices, sign_in_domains, sign_in_settings,
-    signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations,
-    users, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
+    herziening_ratios, home, iban_prefill, integrations, invitation_issuer, invitations, issuer_links,
+    issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen,
+    kostenplaatsgroepen, kvk_extracts, language, leaving, mollie_authorizations, mollie_congressus_profiles,
+    mollie_connections, mollie_days, mollie_invoices, mollie_movements, mollie_openings, mollie_settlements,
+    mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets,
+    passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings,
+    recurring_skips, redactions, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_choices,
+    sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer,
+    te_verwerken, user_invitations, users, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -122,10 +122,12 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(Authenticate).group(|route| {
         route.get("/home", home::show);
-        // One extract of at most 5 MB, with room for the form around it.
+        // One extract of at most 5 MB, with room for the form around it, three a minute per user.
+        // NOTE: OWASP ASVS 5.0 2.4.1: each check reads a PDF and may fetch CRLs.
         route
             .post("/kvk-uittreksel", kvk_extracts::store)
-            .middleware(LimitUploads::megabytes(6));
+            .middleware(LimitUploads::megabytes(6))
+            .middleware(Throttle::per_minute(3).bucket("kvk-extract"));
         route.get("/beginbalans", beginbalans::show);
         route.post("/beginbalans", beginbalans::store);
         // One audit file of at most 32 MB, with room for the form around it.
@@ -219,6 +221,9 @@ pub fn routes(route: &mut Router) {
             .middleware(throttle_sign_in);
         route
             .post("/account/passkeys/issuer", issuer_reauthentications::store)
+            .middleware(throttle_sign_in);
+        route
+            .post("/account/issuer", issuer_links::store)
             .middleware(throttle_sign_in);
         route.get("/sign-in/second-factor", second_factor::show);
         route

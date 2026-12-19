@@ -296,3 +296,29 @@ test('a one-factor role holder without a passkey is told to add one and can go b
     await page.getByRole('link', { name: 'Terug naar je declaraties' }).click();
     await expect(page).toHaveURL(/\/declaraties$/);
 });
+
+test('a passkey user sees the issuer link under the passkeys, open and then linked', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const { link } = invite(testInfo);
+    await authenticator(page, { transport: 'internal' });
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+
+    // The journeys have no issuer to sign in at, so the page is served as a vereniging with one sends it.
+    await withProps(page, '/account/passkeys', { issuerLink: 'open' });
+    await page.goto('/account/passkeys');
+    await expect(page.getByText('Inloggen via je vereniging')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Koppelen' })).toBeEnabled();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'passkey-koppelen');
+
+    await page.unrouteAll();
+    await withProps(page, '/account/passkeys', { issuerLink: 'linked' });
+    await page.goto('/account/passkeys');
+    await expect(page.getByText('Gekoppeld')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Koppelen' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+});

@@ -253,3 +253,21 @@ async fn removing_the_key_forgets_it_with_an_audit_record(app: Application) -> l
 
     Ok(())
 }
+
+// NOTE: OWASP ASVS 5.0 15.2.2: an answer of Congressus is read within a size cap, so one past it
+// is refused before it takes the memory of the server.
+#[laravel::test]
+async fn an_answer_of_congressus_past_the_size_cap_is_refused(_app: Application) -> laravel::Result<()> {
+    let congressus = app::congressus::Congressus::new("synthetic-key".to_owned());
+    {
+        let _http = client::fake().with(CHECK, client::response().body(" ".repeat(9 * 1024 * 1024)));
+        assert!(matches!(
+            congressus.check().await,
+            Err(app::congressus::CongressusError::Unreadable)
+        ));
+    }
+    let _http = client::fake().with(CHECK, client::response().body("[]"));
+    assert!(congressus.check().await.is_ok());
+
+    Ok(())
+}

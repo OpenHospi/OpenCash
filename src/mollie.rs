@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use laravel::config::app::Environment;
-use laravel::http::client::{self, PendingRequest, Response};
+use laravel::http::client::{self, PendingRequest};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use serde::de::DeserializeOwned;
@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::config::mollie::App;
+use crate::outbound::{self, Answer, Unanswered};
 
 // NOTE: Mollie OpenAPI (docs/specs/mollie-api), components.securitySchemes.oAuth: the authorize
 // and token endpoints; the API base is its `servers` entry.
@@ -30,6 +31,10 @@ pub const SCOPES: &str = "payments.read refunds.read settlements.read balances.r
 
 /// How long OpenCash waits for Mollie.
 const TIMEOUT: i64 = 10;
+/// The most one answer of Mollie may hold; a page of 250 payments is well under a megabyte.
+const MAX_BYTES: usize = 8 * 1024 * 1024;
+/// The longest one answer of Mollie may take to arrive whole.
+const ANSWER_TIME: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Why a call to Mollie gave no answer OpenCash can use.
 #[derive(Debug, thiserror::Error)]
@@ -555,18 +560,24 @@ pub async fn organization(access: &Access) -> Result<Organization, MollieError> 
     json(access.api().get("/organizations/me"), "organization").await
 }
 
-/// Sends a request and returns its successful response.
+/// Sends a request and returns its successful answer, read within [`MAX_BYTES`].
 ///
 /// # Errors
 ///
-/// Returns [`MollieError::Unreachable`] without an answer and [`MollieError::Refused`] for an
-/// error status.
-pub async fn send(request: PendingRequest) -> Result<Response, MollieError> {
-    let response = request.await.map_err(MollieError::Unreachable)?;
+/// Returns [`MollieError::Unreachable`] without an answer, [`MollieError::Unreadable`] for one
+/// past the size cap and [`MollieError::Refused`] for an error status.
+pub async fn send(request: PendingRequest) -> Result<Answer, MollieError> {
+    let response = outbound::read(request, MAX_BYTES, ANSWER_TIME)
+        .await
+        .map_err(|error| match error {
+            Unanswered::Unreachable(error) => MollieError::Unreachable(error),
+            Unanswered::TooLarge(_) => MollieError::Unreadable("size"),
+            Unanswered::Slow(_) => MollieError::Unreadable("answer in time"),
+        })?;
     if response.successful() {
         Ok(response)
     } else {
-        Err(MollieError::Refused(response.status().as_u16()))
+        Err(MollieError::Refused(response.status.as_u16()))
     }
 }
 

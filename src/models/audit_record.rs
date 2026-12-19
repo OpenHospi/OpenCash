@@ -200,8 +200,8 @@ pub enum AuditAction {
     /// A first sign-in through the vereniging's issuer made an account without a role; the subject
     /// is the user. Kept for the records it wrote: no sign-in makes an account since #709.
     IssuerAccountCreated,
-    /// A sign-in through the vereniging's issuer from an invitation link linked the issuer's account
-    /// to the invited user; the subject is the user.
+    /// A sign-in through the vereniging's issuer linked the issuer's account to a user, from an
+    /// invitation link or from Mijn account; the subject is the user.
     IssuerAccountLinked,
     /// The penningmeester connected or changed the vereniging's issuer; the subject is the issuer.
     IssuerConnected,

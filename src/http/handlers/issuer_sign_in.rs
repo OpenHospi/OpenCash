@@ -31,11 +31,13 @@ struct Pending {
     reauthentication: Option<Asked>,
 }
 
-/// A re-authentication a signed-in user asked, and when its request left.
+/// A re-authentication a signed-in user asked, when its request left, and whether its answer links
+/// the issuer's account to the user.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 struct Asked {
     user: UserId,
     at: i64,
+    link: bool,
 }
 
 /// A re-authentication the issuer proved, kept in the session until a change uses it.
@@ -101,6 +103,30 @@ pub(crate) async fn reauthenticate(
     let asked = Asked {
         user: user.id,
         at: laravel::now().timestamp().as_second(),
+        link: false,
+    };
+
+    send(&issuer, None, Some(asked), session, inertia).map(Some)
+}
+
+/// Sends the signed-in user to sign in afresh at the vereniging's issuer, whose answer links the
+/// issuer's account to the user, or returns `None` when the vereniging has no issuer or the user
+/// has an issuer account already.
+///
+/// # Errors
+///
+/// Returns the database's error, and an [`OidcError`] when the stored endpoint no longer parses.
+pub(crate) async fn link(user: &User, session: &Session, inertia: &Inertia) -> laravel::Result<Option<HttpResponse>> {
+    let Some(issuer) = Issuer::of(user.vereniging_id).await? else {
+        return Ok(None);
+    };
+    if user.issuer_subject_index.is_some() {
+        return Ok(None);
+    }
+    let asked = Asked {
+        user: user.id,
+        at: laravel::now().timestamp().as_second(),
+        link: true,
     };
 
     send(&issuer, None, Some(asked), session, inertia).map(Some)
@@ -242,7 +268,7 @@ pub async fn show(
 }
 
 /// Checks a re-authentication of the signed-in user who asked it, and keeps the proof in the
-/// session; a refusal goes back to the passkeys page with its reason.
+/// session or links the issuer's account; a refusal goes back to the passkeys page with its reason.
 async fn confirm(
     callback: &Callback,
     pending: &Pending,
@@ -255,17 +281,27 @@ async fn confirm(
         .user()
         .await?
         .filter(|user| pending.reauthentication.is_some_and(|asked| asked.user == user.id));
-    let result = match &user {
-        Some(user) => {
+    let link = pending.reauthentication.is_some_and(|asked| asked.link);
+    let result = match user {
+        Some(mut user) => {
             pending
                 .vereniging
                 .scope(async || {
                     let (issuer, _, token) = answer(callback, pending).await?;
-                    if issuer.signs_in_as(&token, user).await? {
-                        Ok(())
+                    if link {
+                        issuer.link(&token, &mut user).await?;
+                    } else if issuer.signs_in_as(&token, &user).await? {
+                        session.put(
+                            REAUTHENTICATED,
+                            Reauthenticated {
+                                user: user.id,
+                                at: laravel::now().timestamp(),
+                            },
+                        );
                     } else {
-                        Err(OidcError::Invalid("sub").into())
+                        return Err(OidcError::Invalid("sub").into());
                     }
+                    Ok(())
                 })
                 .await
         }
@@ -273,16 +309,19 @@ async fn confirm(
     };
 
     match result {
-        Ok(()) => {
-            if let Some(user) = user {
-                session.put(
-                    REAUTHENTICATED,
-                    Reauthenticated {
-                        user: user.id,
-                        at: laravel::now().timestamp(),
-                    },
-                );
-            }
+        Ok(()) if link => {
+            inertia.flash("issuerLinked", true);
+        }
+        Ok(()) => {}
+        Err(error) if matches!(error.downcast_ref(), Some(IssuerError::OtherAccount)) => {
+            // NOTE: ASVS 5.0 16.3.1: a refused link is logged with ids and the check that failed.
+            tracing::info!(
+                request = %request_id,
+                vereniging = %pending.vereniging,
+                reason = %error,
+                "an issuer link was refused"
+            );
+            inertia.flash("issuer", "other_account");
         }
         Err(error) if error.is::<OidcError>() => {
             // NOTE: ASVS 5.0 16.3.1: a refused re-authentication is logged with ids and the failed check.
