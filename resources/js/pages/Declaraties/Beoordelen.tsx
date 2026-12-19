@@ -22,6 +22,8 @@ interface Declaratie {
     cents: number;
     iban: string | null;
     newIban: boolean;
+    /** The member handed it in past the deadline, with a reason. */
+    late: boolean;
     /** The signed-in penningmeester's own declaratie, which a second person decides on. */
     own: boolean;
     /** The first preview page of the receipt. */
@@ -78,6 +80,12 @@ export default function Beoordelen({ canBook, queue }: { canBook: boolean; queue
                             <CardHeader>
                                 <CardTitle className="flex flex-wrap items-center gap-2">
                                     {chosen.description}
+                                    {chosen.late && (
+                                        <Badge variant="outline">
+                                            <TriangleAlertIcon />
+                                            {d.late}
+                                        </Badge>
+                                    )}
                                     {chosen.newIban && (
                                         <Badge variant="outline">
                                             <TriangleAlertIcon />

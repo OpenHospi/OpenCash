@@ -52,6 +52,9 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             declaraties => rows,
             previous,
             prefill,
+            // An expense before this date asks the member for the reason it comes late.
+            lateBefore => Declaratie::late_before(user.vereniging_id).await?,
+            deadlineDays => Declaratie::deadline_days(user.vereniging_id).await?,
         },
     ))
 }
@@ -181,6 +184,7 @@ pub async fn show(
                 "total": declaratie.cents,
                 "kind": declaratie.kind,
                 "newIban": reads_all && declaratie.new_iban,
+                "lateReason": declaratie.decrypt_late_reason().await?,
                 "iban": iban,
                 "lines": lines,
                 "history": history,

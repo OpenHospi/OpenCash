@@ -21,9 +21,9 @@ use serde::{Deserialize, Serialize};
 use crate::config::declaraties::DeclaratieLimits;
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, Booking, BookingKind, BookingLine, Categories,
-    Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy, RoleKind,
-    SubkostenplaatsId, User, UserId, VerenigingId, today, typed_iban,
+    Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, BoekjaarState, Booking, BookingKind, BookingLine,
+    Categories, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy,
+    RoleKind, SubkostenplaatsId, User, UserId, VerenigingId, today, typed_iban,
 };
 use crate::rules::BtwTariefKind;
 
@@ -101,6 +101,9 @@ pub struct Declaratie {
     /// The submitter used the IBAN for no declaratie before, and it is not the submitter's IBAN from
     /// the issuer.
     pub new_iban: bool,
+    /// Why the member handed it in past the deadline, encrypted as record
+    /// `declaraties/<id>/late_reason`; only a late declaratie has one.
+    pub late_reason: Option<Vec<u8>>,
     #[default]
     pub status: DeclaratieStatus,
     pub kind: Option<DeclaratieKind>,
@@ -135,6 +138,9 @@ pub struct Submission {
     pub iban: Option<String>,
     #[validate(max_length(200).message("counterpartyLength"))]
     pub holder: Option<String>,
+    /// Why the declaratie comes past the deadline; asked only then.
+    #[validate(max_length(500).message("descriptionLength"))]
+    pub late_reason: Option<String>,
 }
 
 /// How the penningmeester books a declaratie on approval.
@@ -195,8 +201,9 @@ impl Declaratie {
     /// # Errors
     ///
     /// Returns a `429` past the member's limit, a validation error on `iban` for an IBAN that
-    /// fails its check or is missing, on `holder` when it is missing, on `receipt` for a file
-    /// OpenCash does not keep, a [`KeyError`], and the error of the file storage.
+    /// fails its check or is missing, on `holder` when it is missing, on `late_reason` for a late
+    /// declaratie without one, on `receipt` for a file OpenCash does not keep, a [`KeyError`], and
+    /// the error of the file storage.
     // NOTE: docs/ARCHITECTURE.md 4.4 and 4.5 (owner, 2026-12-15 and 2026-12-16): every member hands
     // in the receipt, date, amount, description, IBAN and holder; ASVS 5.0 2.4.1 limits how often.
     pub async fn submit(actor: &User, form: Submission) -> laravel::Result<Self> {
@@ -237,13 +244,24 @@ impl Declaratie {
         let Some(file) = &form.receipt else {
             invalid!(receipt => "required");
         };
-        let document = match Document::read(file).await {
-            Ok(read) => Document::keep(actor, &read, None).await?,
+        let read = match Document::read(file).await {
+            Ok(read) => read,
             Err(error) => match error.message() {
                 Some(message) => invalid!(receipt => message),
                 None => return Err(error.into()),
             },
         };
+        // NOTE: docs/ARCHITECTURE.md 4.5 and the decision on #437: a late declaratie is accepted
+        // with the member's reason, never refused.
+        let late_reason = if form.date < Self::late_before(vereniging).await? {
+            match form.late_reason.as_deref().map(str::trim) {
+                Some(reason) if !reason.is_empty() => Some(reason),
+                _ => invalid!(late_reason => "lateReason"),
+            }
+        } else {
+            None
+        };
+        let document = Document::keep(actor, &read, None).await?;
 
         let iban_index = BankLine::index_of_counterparty(vereniging, &payee.iban).await?;
         // NOTE: ARCHITECTURE 4.5: the member's own IBAN in Congressus, the vereniging's member
@@ -277,6 +295,10 @@ impl Declaratie {
             holder: Some(seal("holder", &payee.holder).await?),
             iban_index: Some(iban_index),
             new_iban: !used,
+            late_reason: match late_reason {
+                Some(reason) => Some(seal("late_reason", reason).await?),
+                None => None,
+            },
         })
         .await?;
         AuditRecord::write(Some(actor.id), AuditAction::DeclaratieSubmitted, id.into(), None).await?;
@@ -288,6 +310,59 @@ impl Declaratie {
         .await?;
 
         Ok(declaratie)
+    }
+
+    /// Returns the first expense date that is on time today: the deadline's days before today, and
+    /// never inside a boekjaar that is closed.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: decision on #437 (2026-12-18): the deadline counts days after the expense date, and an
+    // expense in a closed boekjaar is late by itself.
+    pub async fn late_before(vereniging: VerenigingId) -> laravel::Result<Date> {
+        let days = Self::deadline_days(vereniging).await?;
+        let by_deadline = today()?.checked_sub(i64::from(days).days())?;
+        let closed_until = Boekjaar::query()
+            .filter(Boekjaar::vereniging_id.eq(vereniging) & Boekjaar::state.ne(BoekjaarState::Open))
+            .order_by(Boekjaar::ends_on.desc())
+            .first()
+            .await?
+            .map(|boekjaar| boekjaar.ends_on.tomorrow())
+            .transpose()?;
+
+        Ok(closed_until.map_or(by_deadline, |closed| closed.max(by_deadline)))
+    }
+
+    /// Returns the days after its expense within which a declaratie of `vereniging` is on time.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn deadline_days(vereniging: VerenigingId) -> laravel::Result<i16> {
+        db::query!("SELECT declaratie_deadline_days FROM verenigingen WHERE id = {vereniging}")
+            .scalar::<i16>()
+            .await?
+            .or_abort(404)
+    }
+
+    /// Sets the days after its expense within which a declaratie is on time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and a validation error on `days`
+    /// below 1, which the database refuses as well.
+    pub async fn set_deadline_days(actor: &User, days: i16) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        if days < 1 {
+            invalid!(days => "deadlineDays");
+        }
+        let id = actor.vereniging_id;
+        db::query!("UPDATE verenigingen SET declaratie_deadline_days = {days} WHERE id = {id}")
+            .update()
+            .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::DeclaratieDeadlineSet, id.into(), None).await
     }
 
     /// Finds a declaratie that `user` may read: an own one, or any for whoever reads them all.
@@ -686,6 +761,18 @@ impl Declaratie {
     pub async fn decrypt_reason(&self) -> laravel::Result<Option<String>> {
         match &self.reason {
             Some(reason) => self.open("reason", reason).await.map(Some),
+            None => Ok(None),
+        }
+    }
+
+    /// Decrypts why the member handed it in late.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when it does not decrypt for this declaratie.
+    pub async fn decrypt_late_reason(&self) -> laravel::Result<Option<String>> {
+        match &self.late_reason {
+            Some(reason) => self.open("late_reason", reason).await.map(Some),
             None => Ok(None),
         }
     }

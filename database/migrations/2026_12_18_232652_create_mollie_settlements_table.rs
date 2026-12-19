@@ -35,13 +35,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.text("mollie_id");
             // The day in Europe/Amsterdam Mollie settled it.
             table.date("settled_on");
-            // What Mollie paid out, the revenue it counted and the costs it withheld, with their btw
-            // and the part of the costs the btw is on.
+            // What Mollie paid out, the revenue it counted and the costs it withheld, btw included.
             table.big_integer("amount_cents");
             table.big_integer("revenue_cents");
             table.big_integer("costs_cents");
-            table.big_integer("btw_cents");
-            table.big_integer("taxed_cents");
+            // The bank reference the transfer's line on the statement carries.
+            table.text("reference").nullable();
             // The entry that booked the costs and the cost account it booked them on.
             table.foreign_id("journal_entry_id").nullable();
             table.foreign_id("account_id").nullable();

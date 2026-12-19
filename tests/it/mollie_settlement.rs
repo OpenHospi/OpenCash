@@ -23,7 +23,7 @@ use crate::verenigingen::vereniging;
 
 const TE_VERWERKEN: &str = "/te-verwerken";
 
-fn amount(value: &str) -> Value {
+pub(crate) fn amount(value: &str) -> Value {
     json!({ "currency": "EUR", "value": value })
 }
 
@@ -41,7 +41,7 @@ fn subtotal(net: &str, vat: Option<&str>, gross: &str) -> Value {
 
 /// The settlement of the Mollie OpenAPI example (`get-settlement`): 86.10 of iDEAL less 43.20 of
 /// refunds, costs of 2.5410 and 0.6050 with their btw, and 39.75 paid out.
-fn example() -> Value {
+pub(crate) fn example() -> Value {
     json!({
         "resource": "settlement",
         "id": "stl_Synthetic01",
@@ -62,11 +62,11 @@ fn example() -> Value {
     })
 }
 
-fn settlement(value: Value) -> Settlement {
+pub(crate) fn settlement(value: Value) -> Settlement {
     serde_json::from_value(value).expect("a settlement as Mollie sends it")
 }
 
-async fn stored(vereniging: VerenigingId) -> laravel::Result<Vec<MollieSettlement>> {
+pub(crate) async fn stored(vereniging: VerenigingId) -> laravel::Result<Vec<MollieSettlement>> {
     vereniging
         .scope(async || {
             MollieSettlement::query()
@@ -153,8 +153,8 @@ fn ten_thousandths_round_half_a_cent_away_from_zero() {
     assert_eq!(to_cents(0), 0);
 }
 
-// NOTE: Mollie OpenAPI, `get-settlement` example: 86.10 - 43.20 revenue, 3.1460 costs of which
-// 0.5460 btw, 39.75 paid out; each sum is rounded once.
+// NOTE: Mollie OpenAPI, `get-settlement` example: 86.10 - 43.20 revenue and 39.75 paid out; each
+// period's revenue is rounded once and the costs are what Mollie withheld.
 #[test]
 fn a_settlement_sums_each_period_at_four_decimals_and_rounds_once() {
     assert_eq!(
@@ -163,31 +163,26 @@ fn a_settlement_sums_each_period_at_four_decimals_and_rounds_once() {
             amount: 3_975,
             revenue: 4_290,
             costs: 315,
-            btw: 55,
-            taxed: 315,
         }
     );
 
-    let mut pass_through = example();
-    pass_through["periods"]["2026"]["09"]["costs"][1] = subtotal("0.6050", None, "0.6050");
-    pass_through["periods"]["2026"]["10"] = json!({
-        "revenue": [subtotal("10.0000", None, "10.0000")],
+    let mut two_months = example();
+    two_months["periods"]["2026"]["10"] = json!({
+        "revenue": [subtotal("10.0050", None, "10.0050")],
         "costs": [subtotal("0.2900", Some("0.0609"), "0.3509")],
     });
-    pass_through["amount"] = amount("49.40");
+    two_months["amount"] = amount("49.40");
     assert_eq!(
-        SettlementFigures::of(&settlement(pass_through)).expect("readable figures"),
+        SettlementFigures::of(&settlement(two_months)).expect("readable figures"),
         SettlementFigures {
             amount: 4_940,
-            revenue: 5_290,
-            costs: 350,
-            btw: 50,
-            taxed: 289,
+            revenue: 5_291,
+            costs: 351,
         }
     );
 
     let mut odd = example();
-    odd["periods"]["2026"]["09"]["costs"][0]["amountGross"] = amount("2.54105");
+    odd["periods"]["2026"]["09"]["revenue"][0]["amountGross"] = amount("86.10005");
     assert!(SettlementFigures::of(&settlement(odd)).is_err());
 }
 
@@ -257,16 +252,17 @@ async fn a_settlement_is_stored_once(app: Application) -> laravel::Result<()> {
     let only = settlements.first().or_abort(500)?;
     assert_eq!(only.mollie_id, "stl_Synthetic01");
     assert_eq!(only.settled_on, date(2026, 9, 16));
-    assert_eq!((only.amount_cents, only.costs_cents, only.btw_cents), (3_975, 315, 55));
+    assert_eq!((only.amount_cents, only.costs_cents), (3_975, 315));
+    assert_eq!(only.reference.as_deref(), Some("1234567.2609.01"));
     assert!(only.booked_at.is_none());
 
     Ok(())
 }
 
-// NOTE: Wet OB 1968 art. 15 lid 1 onder a: the btw Mollie charges is voorbelasting while the
-// vereniging is btw-plichtig; docs/ARCHITECTURE.md 5.1: the costs leave the Mollie-saldo.
+// NOTE: Wet OB 1968 art. 15 lid 1 onder a ties the deduction to Mollie's invoice, so a btw-plichtige
+// vereniging books the settlement's costs btw included; docs/ARCHITECTURE.md 5.1.
 #[laravel::test(app = with_mollie)]
-async fn the_costs_book_once_against_the_mollie_saldo_with_their_btw(app: Application) -> laravel::Result<()> {
+async fn the_costs_book_once_against_the_mollie_saldo_btw_included(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     started(&app, a, &pen).await?;
     a.scope(async || BtwStatus::set(&pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await)
@@ -286,11 +282,7 @@ async fn the_costs_book_once_against_the_mollie_saldo_with_their_btw(app: Applic
     check_now().await?;
     assert_eq!(
         booked(a, id).await?,
-        [
-            line("1610", 55, Some("5b")),
-            line("2010", -315, None),
-            line("4610", 260, Some("5b")),
-        ]
+        [line("2010", -315, None), line("4610", 315, None)]
     );
     assert_eq!(audited(a).await?, 1);
 

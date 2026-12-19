@@ -95,6 +95,9 @@ pub enum AuditAction {
     /// The penningmeester set or cleared the floor of the algemene reserve; the subject is the
     /// vereniging.
     BufferFloorSet,
+    /// The penningmeester set the days after the expense within which a declaratie is on time; the
+    /// subject is the vereniging.
+    DeclaratieDeadlineSet,
     /// A journal entry was posted; the subject is the entry.
     JournalEntryPosted,
     /// A journal entry was posted that reverses another; the subject is the new entry.
@@ -320,6 +323,11 @@ pub enum AuditAction {
     /// The penningmeester booked the costs Mollie withheld from a settlement; the subject is the
     /// settlement.
     MollieSettlementBooked,
+    /// The penningmeester deducted the btw of a Mollie invoice; the subject is the invoice.
+    MollieInvoiceBooked,
+    /// The penningmeester marked a Mollie movement OpenCash does not book as handled; the subject
+    /// is the movement.
+    MollieMovementHandled,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.
