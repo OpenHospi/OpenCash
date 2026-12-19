@@ -96,6 +96,8 @@ fetch() {
   fetched="$(corpus_fetched)"
   {
     cat << PROV
+<!-- SPDX-FileCopyrightText: OpenHospi -->
+<!-- SPDX-License-Identifier: MIT -->
 <!-- This file describes third-party material; each logo stays the trade mark of its bank. -->
 
 # Provenance: bank logos

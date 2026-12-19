@@ -150,12 +150,6 @@ precedence = "override"
 SPDX-FileCopyrightText = "Knab"
 SPDX-License-Identifier = "LicenseRef-Bank-Trade-Mark"
 
-[[annotations]]
-path = "resources/images/vendor/bank-logos/PROVENANCE.md"
-precedence = "override"
-SPDX-FileCopyrightText = "OpenHospi"
-SPDX-License-Identifier = "MIT"
-
 # The Developer Certificate of Origin 1.1, verbatim from
 # https://developercertificate.org; its own notice permits verbatim copies only.
 [[annotations]]
