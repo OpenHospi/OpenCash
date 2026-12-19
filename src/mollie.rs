@@ -105,10 +105,21 @@ impl Access {
         !self.testmode
     }
 
-    /// Returns the API with the access's token and mode; callers add the method and path, such
-    /// as `.get("/organizations/me")`.
+    /// Returns the API with the access's token; callers add the method and path, such as
+    /// `.get("/organizations/me")`. An operation whose OpenAPI entry defines `testmode` uses
+    /// [`Access::api_with_testmode`].
     pub fn api(&self) -> PendingRequest {
-        let api = API.request().token(&self.token);
+        API.request().token(&self.token)
+    }
+
+    /// Returns the API with `testmode=true` in test mode, for an operation whose OpenAPI entry
+    /// defines the `testmode` or `oauth-testmode` query parameter.
+    // NOTE: Mollie OpenAPI, the parameters of each operation: get-payment, list-payment-links and
+    // get-payment-link-payments define `testmode`, list-balance-transactions and
+    // get-balance-report `oauth-testmode`; get-current-organization, list-profiles,
+    // get-settlement and list-invoices define none.
+    pub fn api_with_testmode(&self) -> PendingRequest {
+        let api = self.api();
         if self.testmode {
             api.query([("testmode", "true")])
         } else {
@@ -285,7 +296,7 @@ pub async fn balance_transactions(
     from: Option<&str>,
 ) -> Result<Page<BalanceTransaction>, MollieError> {
     json(
-        page(access.api(), from).get("/balances/primary/transactions"),
+        page(access.api_with_testmode(), from).get("/balances/primary/transactions"),
         "balance transactions",
     )
     .await
@@ -298,7 +309,10 @@ pub async fn balance_transactions(
 /// Returns a [`MollieError`] when Mollie refuses or does not answer.
 pub async fn payment(access: &Access, id: &str) -> Result<Payment, MollieError> {
     json(
-        access.api().get("/payments/{id}").url_parameters([("id", id)]),
+        access
+            .api_with_testmode()
+            .get("/payments/{id}")
+            .url_parameters([("id", id)]),
         "payment",
     )
     .await
@@ -419,7 +433,7 @@ impl BalanceReport {
 pub async fn balance_report(access: &Access, on: Date) -> Result<BalanceReport, MollieError> {
     let until = on.tomorrow().map_err(|_| MollieError::Unreadable("balance report"))?;
     json(
-        access.api().get("/balances/primary/report").query([
+        access.api_with_testmode().get("/balances/primary/report").query([
             ("from", on.to_string()),
             ("until", until.to_string()),
             ("grouping", "transaction-categories".to_owned()),
@@ -463,7 +477,11 @@ pub async fn profiles(access: &Access) -> Result<Vec<Profile>, MollieError> {
 // NOTE: Mollie OpenAPI, operations `list-payment-links` and `get-payment-link-payments` (scope
 // payment-links.read): a payment names no link, so a link's payments are read from the link.
 pub async fn payment_links(access: &Access, from: Option<&str>) -> Result<Page<PaymentLink>, MollieError> {
-    json(page(access.api(), from).get("/payment-links"), "payment links").await
+    json(
+        page(access.api_with_testmode(), from).get("/payment-links"),
+        "payment links",
+    )
+    .await
 }
 
 /// Reads a page of the payments made through the payment link `link`, newest first.
@@ -473,7 +491,7 @@ pub async fn payment_links(access: &Access, from: Option<&str>) -> Result<Page<P
 /// Returns a [`MollieError`] when Mollie refuses or does not answer.
 pub async fn link_payments(access: &Access, link: &str, from: Option<&str>) -> Result<Page<Payment>, MollieError> {
     json(
-        page(access.api(), from)
+        page(access.api_with_testmode(), from)
             .get("/payment-links/{link}/payments")
             .url_parameters([("link", link)]),
         "payment link payments",
