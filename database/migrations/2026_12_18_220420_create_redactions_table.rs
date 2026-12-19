@@ -41,9 +41,9 @@ BEGIN
     END IF;
     -- A replacement of the data key re-encrypts the name and counterparty, as the rekey user only.
     IF TG_OP = 'UPDATE' AND current_user = 'opencash_rekey'
-        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.journal_entry_id, NEW.cents,
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.file_pages, NEW.journal_entry_id, NEW.cents,
              NEW.dated_on)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages,
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages, OLD.file_pages,
              OLD.journal_entry_id, OLD.cents, OLD.dated_on) THEN
         RETURN NEW;
     END IF;
@@ -57,15 +57,15 @@ BEGIN
         RETURN NEW;
     END IF;
     IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
-        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages, NEW.cents, NEW.dated_on,
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages, NEW.file_pages, NEW.cents, NEW.dated_on,
              NEW.counterparty)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages,
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages, OLD.file_pages,
              OLD.cents, OLD.dated_on, OLD.counterparty) THEN
         RETURN NEW;
     END IF;
     IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NULL
-        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages) THEN
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages, NEW.file_pages)
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages, OLD.file_pages) THEN
         RETURN NEW;
     END IF;
     IF TG_OP = 'DELETE' AND OLD.journal_entry_id IS NULL THEN
