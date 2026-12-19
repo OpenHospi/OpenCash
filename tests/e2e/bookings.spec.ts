@@ -180,6 +180,50 @@ test('an entry opens as a page and Corrigeren posts the reversal and the correct
     await expect(page.getByRole('link', { name: 'Corrigeren' })).toHaveCount(0);
 });
 
+test('a booking dated in a closed boekjaar says so under Datum', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    // The boekjaar that holds today closes once the next one is open, with a reason for the open year-end points.
+    await page.getByRole('link', { name: 'Instellingen' }).click();
+    await page.getByRole('link', { name: 'Boekjaren' }).click();
+    await page.getByRole('button', { name: 'Volgend boekjaar openen' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Volgend boekjaar openen' }).click();
+    await expect(page.getByRole('table', { name: 'Boekjaren' }).locator('tbody tr')).toHaveCount(2);
+    await page
+        .getByRole('button', { name: /afsluiten\?$/ })
+        .last()
+        .click();
+    const closing = page.getByRole('alertdialog');
+    await closing.getByRole('button', { name: 'Afsluiten' }).click();
+    await closing.getByLabel('Reden').fill('Synthetisch: de kas wordt in januari geteld');
+    await closing.getByRole('button', { name: 'Afsluiten' }).click();
+    await expect(closing).toHaveCount(0);
+    await expect(page.getByText('Afgesloten')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first().click();
+    await page
+        .getByRole('combobox', { name: /Categorie/ })
+        .first()
+        .fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    await page
+        .getByRole('textbox', { name: /Bedrag/ })
+        .first()
+        .fill('12,50');
+    await page.getByLabel('Omschrijving').fill('Taart');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+
+    const message = 'Deze datum valt niet in een open boekjaar.';
+    const date = page.getByRole('button', { name: 'Datum', exact: true });
+    await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
+    await expect(date).toHaveAttribute('aria-invalid', 'true');
+    await expect(date).toHaveAccessibleDescription(message);
+    await expect(page.getByLabel('Omschrijving')).toHaveValue('Taart');
+    await expectNoAxeViolations(page);
+});
+
 test('a btw-plichtige vereniging books Geld uit with the btw on its own line', async ({ page }, testInfo) => {
     test.setTimeout(180_000);
     await signInAsPenningmeester(page, testInfo);

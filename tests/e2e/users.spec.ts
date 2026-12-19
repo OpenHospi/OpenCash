@@ -42,7 +42,7 @@ async function inviteNoorAs(page: Page, vereniging: string, role: string) {
     return queuedInvitation(vereniging, since);
 }
 
-test('the penningmeester sees users and roles and cannot leave the vereniging without one', async ({
+test('the penningmeester sees users and roles and is offered no revoke of their own role', async ({
     page,
 }, testInfo) => {
     test.setTimeout(120_000);
@@ -62,15 +62,14 @@ test('the penningmeester sees users and roles and cannot leave the vereniging wi
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'gebruikers-en-rollen');
 
+    // The only penningmeester hands the role over in a bestuurswissel; revoking it is never offered.
     await row.getByRole('button', { name: 'Acties voor Sam Proef' }).click();
-    await page.getByRole('menuitem', { name: 'Rol intrekken' }).click();
-    await expect(page.getByRole('alertdialog')).toBeVisible();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem').first()).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Rol intrekken' })).toHaveCount(0);
+    await expect(menu.getByRole('menuitem', { name: 'Rol wijzigen' })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Rol intrekken' }).click();
-    await expect(page.getByText('De vereniging houdt altijd minstens één penningmeester.')).toBeVisible();
-    await expect(row.getByText('Penningmeester').filter({ visible: true })).toBeVisible();
-    await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'gebruikers-en-rollen-laatste-penningmeester');
+    await screenshot(page, testInfo, 'gebruikers-en-rollen-eigen-acties');
 });
 
 test('the penningmeester invites the kascommissie with the date of the ALV and sends it again', async ({

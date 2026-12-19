@@ -70,6 +70,8 @@ interface Person {
     resetProposedBy: number | null;
     /** The new person's name when that proposal hands the account over. */
     handoverTo: string | null;
+    /** Whether the server would let the signed-in user change or revoke this role. */
+    canRevoke: boolean;
 }
 
 type Props = {
@@ -199,7 +201,7 @@ export default function Users({
                 });
             }
         }
-        if (can.change && person.role !== 'declaratieIndiener') {
+        if (person.canRevoke) {
             list.push(
                 {
                     label: t.leden.changeRole,

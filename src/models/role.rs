@@ -249,7 +249,7 @@ impl Role {
                 .lock_for_update()
                 .get()
                 .await?;
-            if others.len() < 2 {
+            if !Self::may_end(role.kind, others.len()) {
                 return Err(RoleError::LastPenningmeester.into());
             }
         }
@@ -262,6 +262,12 @@ impl Role {
         User::end_sessions(actor, user).await?;
 
         Ok(role)
+    }
+
+    /// Whether a role of `kind` may end while the vereniging has `penningmeesters`: never the
+    /// last penningmeester.
+    pub const fn may_end(kind: RoleKind, penningmeesters: usize) -> bool {
+        !matches!(kind, RoleKind::Penningmeester) || penningmeesters > 1
     }
 
     /// The current roles that may be proposed as penningmeester.
