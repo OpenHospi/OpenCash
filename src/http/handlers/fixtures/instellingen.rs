@@ -124,7 +124,6 @@ fn begroting(versie: Option<i64>, variant: &Variant) -> Page {
         props! {
             shell => shell(variant),
             canViewUsers => variant.role != "kascommissie",
-            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 }),
             versions,
             shown,
             kostenplaatsen,
@@ -205,7 +204,6 @@ fn export(variant: &Variant) -> Page {
         "Settings/Export",
         props! {
             shell => shell(variant),
-            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }, { "id": 1, "label": "2024-2025" }], "shown": 2 }),
             canExport => variant.role != "declaratieIndiener",
             leaving => json!({ "leavesOn": null, "readOnlyUntil": null }),
             canLeave => bestuur,

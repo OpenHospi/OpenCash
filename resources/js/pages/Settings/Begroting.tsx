@@ -6,7 +6,7 @@ import { CalendarCheckIcon, InfoIcon, PlusIcon } from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { VersionSelect } from '@/components/budget-report';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
@@ -34,7 +34,6 @@ interface Version {
 
 interface Props {
     canViewUsers: boolean;
-    boekjaren: Boekjaren;
     versions: Version[];
     /** The id of the version shown; null while the boekjaar has no begroting. */
     shown: number | null;
@@ -66,7 +65,6 @@ interface Props {
 /** The begroting of a boekjaar per kostenplaats, one version at a time (docs/ARCHITECTURE.md 4.5). */
 export default function Begroting({
     canViewUsers,
-    boekjaren,
     versions,
     shown,
     kostenplaatsen,
@@ -78,6 +76,7 @@ export default function Begroting({
     editable,
     canAdd,
 }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
     const b = t.begroting;
     const { date, money } = useFormat();
@@ -123,17 +122,16 @@ export default function Begroting({
             title={t.settings.vereniging.title}
             sections={sections}
             current={SETTINGS}
-            action={canAdd && <NewVersion boekjaar={boekjaren.shown} first={versions.length === 0} />}
+            action={canAdd && <NewVersion boekjaar={chosen.id} first={versions.length === 0} />}
             wide
         >
             <div className="flex flex-col gap-6">
                 <div className="flex flex-wrap items-end gap-2">
-                    <BoekjaarSelect boekjaren={boekjaren} href={SETTINGS} />
                     {version && (
                         <VersionSelect
                             versions={versions.map((item) => ({ ...item, key: String(item.id) }))}
                             value={String(version.id)}
-                            onChange={(versie) => router.get(SETTINGS, { boekjaar: boekjaren.shown, versie })}
+                            onChange={(versie) => router.get(SETTINGS, { boekjaar: chosen.id, versie })}
                         />
                     )}
                     {version?.adoptedOn && <Badge variant="secondary">{b.adoptedOn(date(version.adoptedOn))}</Badge>}
@@ -148,9 +146,7 @@ export default function Begroting({
                     <form key={version.id} onSubmit={save} className="flex flex-col gap-6">
                         <div className="overflow-x-auto rounded-lg border">
                             <Table>
-                                <TableCaption className="sr-only">
-                                    {b.form(boekjaren.list.find((item) => item.id === boekjaren.shown)?.label ?? '')}
-                                </TableCaption>
+                                <TableCaption className="sr-only">{b.form(chosen.label)}</TableCaption>
                                 <TableHeader className="bg-muted">
                                     <TableRow>
                                         <TableHead scope="col">{t.common.kostenplaats}</TableHead>

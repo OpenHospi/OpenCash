@@ -37,6 +37,7 @@ import {
     SidebarRail,
 } from '@/components/ui/sidebar';
 import { useMessages } from '@/lang';
+import type { BoekjaarChoice } from '@/components/boekjaar-menu';
 import type { Messages } from '@/lang/nl';
 import { signOut } from '@/session';
 
@@ -62,6 +63,8 @@ export interface Shell {
     banner: Banner | null;
     /** The role that reads everything and changes nothing, shown as "Alleen lezen" on every page. */
     readOnly: keyof Messages['common']['readOnlyWhy'] | null;
+    /** The boekjaar every page shows, for whoever reads the books or every declaratie. */
+    boekjaar: BoekjaarChoice | null;
 }
 
 /** A question of the OpenCash team on the signup, which the penningmeester answers. */

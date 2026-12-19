@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';
 
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { Field, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import {
     Pagination,
@@ -18,7 +18,6 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from '@/components/ui/pagination';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
 import { Form } from '@/lib/form';
@@ -41,8 +40,6 @@ interface Props {
     canBook: boolean;
     /** The shown boekjaar is the first one, which holds the beginbalans. */
     beginbalans: boolean;
-    boekjaren: { id: number; label: string }[];
-    boekjaar: number;
     entries: Entry[];
     /** What the list searched the descriptions and numbers of the boekjaar for. */
     search: string | null;
@@ -52,13 +49,12 @@ interface Props {
 const BOEKINGEN = '/boekingen';
 
 /** The entries of a boekjaar, the newest first, after shadcn/ui's data table. */
-export default function Index({ canBook, beginbalans, boekjaren, boekjaar, entries, search, page }: Props) {
+export default function Index({ canBook, beginbalans, entries, search, page }: Props) {
     const t = useMessages();
+    const { id: boekjaar, label: year } = useBoekjaar();
     const format = useFormat();
-    const year = boekjaren.find((item) => item.id === boekjaar)?.label ?? '';
     const href = (number: number) =>
         `${BOEKINGEN}?${new URLSearchParams({ boekjaar: String(boekjaar), ...(search ? { zoek: search } : {}), page: String(number) })}`;
-    const items = boekjaren.map((item) => ({ value: String(item.id), label: item.label }));
     const newEntry = (
         <Link href={`${BOEKINGEN}/nieuw`} className={buttonVariants()}>
             <PlusIcon data-icon="inline-start" />
@@ -83,29 +79,6 @@ export default function Index({ canBook, beginbalans, boekjaren, boekjaar, entri
             }
             filters={
                 <>
-                    <Field orientation="horizontal" className="w-auto">
-                        <FieldLabel htmlFor="boekjaar" className="flex-none">
-                            {t.common.boekjaar}
-                        </FieldLabel>
-                        <Select
-                            items={items}
-                            value={String(boekjaar)}
-                            onValueChange={(value: string | null) =>
-                                value && router.get(BOEKINGEN, { boekjaar: value })
-                            }
-                        >
-                            <SelectTrigger id="boekjaar" className="w-36">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {items.map((item) => (
-                                    <SelectItem key={item.value} value={item.value}>
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </Field>
                     <Form action={BOEKINGEN} method="get" role="search" className="w-full sm:w-72">
                         <input type="hidden" name="boekjaar" value={boekjaar} />
                         <InputGroup>

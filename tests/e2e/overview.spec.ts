@@ -41,7 +41,7 @@ test('the overview shows the figures, the commissies and the last entries the se
 
     await page.getByRole('link', { name: 'Overzicht' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Boekjaar' })).toBeVisible();
+    await expect(page.locator('header').getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Saldo bank en kas openen' })).toHaveAttribute(
         'href',
         /\/rapporten\/grootboek\?boekjaar=\d+$/,

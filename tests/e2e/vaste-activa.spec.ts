@@ -42,11 +42,15 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     await screenshot(page, testInfo, 'vaste-activa');
 
     // Afgeschreven and Boekwaarde open the account each comes from, in the boekjaar shown.
-    const boekjaar = (await page.getByRole('combobox', { name: 'Boekjaar' }).textContent()) ?? '';
+    const boekjaar =
+        (await page
+            .locator('header')
+            .getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ })
+            .getAttribute('aria-label')) ?? '';
     for (const number of ['0110', '0100']) {
         await page.getByRole('link', { name: new RegExp(`Rekening ${number} openen$`) }).click();
         await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${number} `) })).toBeVisible();
-        await expect(page.getByRole('combobox', { name: 'Boekjaar' })).toHaveText(boekjaar);
+        await expect(page.locator('header').getByRole('button', { name: boekjaar })).toBeVisible();
         await page.goBack();
         await expect(page.getByRole('heading', { level: 1, name: 'Vaste activa' })).toBeVisible();
     }

@@ -93,7 +93,7 @@ pub use betaling_aan_persoon::{
 };
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
-    Length, Reopening, ReopeningId, today,
+    CHOSEN_BOEKJAAR, Length, Reopening, ReopeningId, today,
 };
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};

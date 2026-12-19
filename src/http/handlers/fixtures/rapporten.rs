@@ -18,11 +18,6 @@ fn line(number: &str, name: &str, cents: i64, previous: i64) -> Value {
     json!({ "id": number.parse::<u32>().ok(), "number": number, "name": name, "cents": cents, "previous": previous })
 }
 
-/// The boekjaar select of a report: this boekjaar and the one before.
-fn boekjaren() -> Value {
-    json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 })
-}
-
 /// A saldibalans row: the account, its kind and its debit or credit balance this year and last.
 fn saldo(number: &str, name: &str, kind: &str, debit: i64, credit: i64, previous: i64) -> Value {
     json!({ "number": number, "name": name, "kind": kind, "debit": debit, "credit": credit, "previous": previous })
@@ -230,7 +225,6 @@ pub async fn show(
                 "Rapporten/Grootboek",
                 props! {
                     shell,
-                    boekjaren => boekjaren(),
                     groups => json!([
                         { "kind": "bezitting", "lines": lines(&[("0100", "Inventaris", 120000, 150000), ("1000", "Kas", 23050, 18000), ("1100", "Bank", 1209567, 905617), ("1200", "Debiteuren", 45000, 30000)]) },
                         { "kind": "eigenVermogen", "lines": lines(&[("0500", "Algemene reserve", 605617, 500000), ("0510", "Bestemmingsreserve lustrum", 300000, 300000), ("0520", "Reserve nieuwe tap", 250000, 250000), ("0530", "Reserve jubileumboek", 50000, 50000)]) },
@@ -256,14 +250,13 @@ pub async fn show(
                 .collect();
             inertia::render(
                 "Rapporten/Saldibalans",
-                props! { shell, boekjaren => boekjaren(), rows, total => balance["total"].take(), prior, filter => Value::Null },
+                props! { shell, rows, total => balance["total"].take(), prior, filter => Value::Null },
             )
         }
         "balans" => inertia::render(
             "Rapporten/Balans",
             props! {
                 shell,
-                boekjaren => boekjaren(),
                 activa => json!([
                     group("Materiële vaste activa", json!([line("0100", "Inventaris", 120000, 150000)])),
                     group("Vorderingen", json!([line("1200", "Debiteuren", 45000, 30000)])),
@@ -282,7 +275,6 @@ pub async fn show(
             "Rapporten/StaatVanBatenEnLasten",
             props! {
                 shell,
-                boekjaren => boekjaren(),
                 baten => json!([
                     group("Opbrengsten", json!([line("8000", "Contributie", 1250000, 1180000), line("8200", "Sponsoring en partners", 150000, 175000), line("8100", "Deelnemersbijdragen activiteiten", 87500, 92000)])),
                 ]),
@@ -302,7 +294,6 @@ pub async fn show(
                 "Rapporten/Kostenplaatsen",
                 props! {
                     shell,
-                    boekjaren => boekjaren(),
                     versions => data["versions"].take(),
                     version => data["version"].take(),
                     shown => data["shown"].take(),
