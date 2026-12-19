@@ -159,6 +159,23 @@ impl Cents {
     }
 }
 
+/// Reads `whole` and `fraction`, two runs of ASCII digits, as a whole number of units of
+/// 10<sup>-places</sup>: `12` and `5` at four places is 125 000, and an empty `whole` is zero.
+///
+/// Returns `None` for another character, a fraction longer than `places`, or a value beyond
+/// `i64`. The caller checks the sign and the rest of its own grammar first.
+pub fn scaled(whole: &str, fraction: &str, places: usize) -> Option<i64> {
+    let padding = places.checked_sub(fraction.len())?;
+    whole
+        .bytes()
+        .chain(fraction.bytes())
+        .chain(std::iter::repeat_n(b'0', padding))
+        .try_fold(0_i64, |value, byte| {
+            let digit = i64::from(char::from(byte).to_digit(10)?);
+            value.checked_mul(10)?.checked_add(digit)
+        })
+}
+
 /// Writes `cents` as decimal euros with a point and no grouping, as `-1234.05`.
 pub fn decimal(cents: i64) -> String {
     grouped(cents, None, '.')

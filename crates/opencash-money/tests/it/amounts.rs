@@ -165,3 +165,17 @@ fn rounds_ten_thousandths_half_a_cent_away_from_zero() {
         );
     }
 }
+
+#[test]
+fn reads_digits_at_a_scale_exactly() {
+    use opencash_money::scaled;
+
+    assert_eq!(scaled("12", "5", 4), Some(125_000));
+    assert_eq!(scaled("", "05", 2), Some(5));
+    assert_eq!(scaled("0", "", 2), Some(0));
+    assert_eq!(scaled("922337203685477", "5807", 4), Some(i64::MAX));
+    assert_eq!(scaled("922337203685477", "5808", 4), None, "beyond i64");
+    assert_eq!(scaled("1", "123", 2), None, "a fraction longer than the scale");
+    assert_eq!(scaled("1a", "", 2), None);
+    assert_eq!(scaled("-1", "", 2), None, "the sign is the caller's");
+}
