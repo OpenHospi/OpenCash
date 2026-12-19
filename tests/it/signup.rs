@@ -10,8 +10,7 @@ use app::kvk::KvkCheck;
 use app::models::agreement::{AgreementMail, version_of};
 use app::models::{
     AgreementAcceptance, AuditAction, AuditRecord, BoardRole, BtwStatus, LegalText, Role, RoleKind, Signup,
-    SignupCodeMail, SignupSignIn, TeamSignupMail, User, Vereniging, VerenigingKind, VerenigingStatus, fast_lane,
-    names_another_legal_form,
+    SignupCodeMail, SignupSignIn, TeamSignupMail, User, Vereniging, VerenigingKind, VerenigingStatus,
 };
 use laravel::http::client;
 use laravel::mail;
@@ -237,7 +236,6 @@ async fn a_signup_founds_a_pending_vereniging_with_its_penningmeester(app: Appli
     assert_eq!(signup.board_role, BoardRole::Secretaris);
     assert_eq!(signup.kind, Some(VerenigingKind::Studievereniging));
     assert_eq!(signup.btw_plichtig, Some(false));
-    assert!(!signup.fast_lane, "a passkey signup never takes the fast lane");
     vereniging
         .id
         .scope(async || {
@@ -800,13 +798,7 @@ async fn a_signup_mails_the_team_its_metadata_only(app: Application) -> laravel:
         "{html}"
     );
     for part in [html, text] {
-        for needle in [
-            "Utrecht",
-            "Studievereniging",
-            "Rechtspersoon, actief",
-            "Snelle route",
-            link.as_str(),
-        ] {
+        for needle in ["Utrecht", "Studievereniging", "Rechtspersoon, actief", link.as_str()] {
             assert!(part.contains(needle), "lacks {needle}: {part}");
         }
         for personal in [
@@ -817,6 +809,8 @@ async fn a_signup_mails_the_team_its_metadata_only(app: Application) -> laravel:
             "Secretaris",
             "secretaris",
             KVK,
+            // A signup alone never moves up the queue (docs/ARCHITECTURE.md 4.3).
+            "Snelle route",
         ] {
             assert!(!part.contains(personal), "holds {personal}: {part}");
         }
@@ -943,62 +937,6 @@ async fn an_ipv6_client_counts_as_its_64(app: Application) -> laravel::Result<()
     other.start("c@example.test").await;
 
     Ok(())
-}
-
-// NOTE: docs/ARCHITECTURE.md 4.3 (owner, 2026-12-15): the fast lane needs a passed check, no other
-// legal form in the name and a sign-in through the vereniging's Congressus issuer.
-#[test]
-fn the_fast_lane_needs_every_condition() {
-    assert!(fast_lane(
-        KvkCheck::Passed,
-        "Studievereniging Synthetica",
-        SignupSignIn::Congressus
-    ));
-    assert!(!fast_lane(
-        KvkCheck::Passed,
-        "Studievereniging Synthetica",
-        SignupSignIn::Passkey
-    ));
-    assert!(!fast_lane(
-        KvkCheck::Passed,
-        "Stichting Synthetica",
-        SignupSignIn::Congressus
-    ));
-    for check in [
-        KvkCheck::NotFound,
-        KvkCheck::Inactive,
-        KvkCheck::OtherType,
-        KvkCheck::Unexpected,
-        KvkCheck::Unavailable,
-        KvkCheck::None,
-    ] {
-        assert!(
-            !fast_lane(check, "Studievereniging Synthetica", SignupSignIn::Congressus),
-            "{check:?}"
-        );
-    }
-}
-
-#[test]
-fn a_name_with_another_legal_form_is_seen() {
-    for name in [
-        "Stichting Synthetica",
-        "Synthetica B.V.",
-        "Synthetica BV",
-        "Synthetica N.V.",
-        "Coöperatie Synthetica",
-        "Synthetica (Stichting)",
-    ] {
-        assert!(names_another_legal_form(name), "{name}");
-    }
-    for name in [
-        "Studievereniging Synthetica",
-        "S.V. Bevers",
-        "NVSV Synthetica",
-        "Stichtse Vereniging",
-    ] {
-        assert!(!names_another_legal_form(name), "{name}");
-    }
 }
 
 /// The app that asks to accept the texts while they are a concept.

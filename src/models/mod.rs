@@ -136,7 +136,7 @@ pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, Second
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
-    SignupVereniging, TeamSignupMail, TeamSignupNotice, VerenigingKind, fast_lane, names_another_legal_form,
+    SignupVereniging, TeamSignupMail, TeamSignupNotice, VerenigingKind,
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};
