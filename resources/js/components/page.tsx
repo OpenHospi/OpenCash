@@ -33,6 +33,8 @@ export interface Crumb {
 interface Props {
     title: string;
     crumbs?: Crumb[];
+    /** The page's own name at the end of the breadcrumb, when it is not its title. */
+    here?: string;
     /** The page's actions, at the right of its title: one primary button and at most one menu. */
     action?: ReactNode;
     /** At most one short line under the title. */
@@ -44,7 +46,7 @@ interface Props {
 
 // The top bar of shadcn/ui block sidebar-07 (trigger, separator, breadcrumb), then the page's
 // header with its actions and its content.
-export function Page({ title, crumbs = [], action, line, filters, children }: Props) {
+export function Page({ title, crumbs = [], here = title, action, line, filters, children }: Props) {
     const t = useMessages();
     const { date } = useFormat();
     const { banner, readOnly, boekjaar } = usePage<{ shell: Shell }>().props.shell;
@@ -98,7 +100,7 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                             </Fragment>
                         ))}
                         <BreadcrumbItem>
-                            <BreadcrumbPage className="truncate">{title}</BreadcrumbPage>
+                            <BreadcrumbPage className="truncate">{here}</BreadcrumbPage>
                         </BreadcrumbItem>
                     </BreadcrumbList>
                 </Breadcrumb>
