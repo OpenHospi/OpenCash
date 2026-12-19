@@ -39,18 +39,26 @@ for (const path of [
     test(`every amount on ${path} is whole on a 390 px phone`, async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
-        const cut = await page.evaluate(() =>
-            Array.from(document.querySelectorAll('main td, main th'))
-                .filter((cell) => cell.textContent?.includes('€') && cell.getBoundingClientRect().width > 0)
-                .filter((cell) => {
-                    const box = cell.getBoundingClientRect();
-                    const wrap = cell.closest('[data-slot=table-container]')?.getBoundingClientRect();
-                    return cell.scrollWidth > cell.clientWidth || (wrap !== undefined && box.right > wrap.right + 1);
-                })
-                .map((cell) => cell.textContent),
-        );
-        expect(cut).toEqual([]);
+        // The table lays out again once the fonts and the shell settle, so the check polls until it does.
+        await expect
+            .poll(() =>
+                page.evaluate(() =>
+                    Array.from(document.querySelectorAll('main td, main th'))
+                        .filter((cell) => cell.textContent?.includes('€') && cell.getBoundingClientRect().width > 0)
+                        .filter((cell) => {
+                            const box = cell.getBoundingClientRect();
+                            const wrap = cell.closest('[data-slot=table-container]')?.getBoundingClientRect();
+                            return (
+                                cell.scrollWidth > cell.clientWidth ||
+                                (wrap !== undefined && box.right > wrap.right + 1)
+                            );
+                        })
+                        .map((cell) => cell.textContent),
+                ),
+            )
+            .toEqual([]);
     });
 }
 
