@@ -218,10 +218,10 @@ export default function Begroting({
                                     <TableHeader className="bg-muted">
                                         <TableRow>
                                             <TableHead scope="col">{b.reserve}</TableHead>
-                                            <TableHead scope="col" className="w-44 text-right">
+                                            <TableHead scope="col" className="w-44 min-w-36 text-right">
                                                 {b.toevoeging}
                                             </TableHead>
-                                            <TableHead scope="col" className="w-44 text-right">
+                                            <TableHead scope="col" className="w-44 min-w-36 text-right">
                                                 {b.onttrekking}
                                             </TableHead>
                                         </TableRow>
