@@ -41,6 +41,7 @@ fn a_pending_vereniging_sends_only_the_allowed_kinds_of_mail() {
         MailKind::TeamKvkExtractNotice,
         MailKind::Dormancy,
         MailKind::RetentionNotice,
+        MailKind::LeavingSet,
         MailKind::DeletionConfirmed,
     ];
     for kind in allowed {
