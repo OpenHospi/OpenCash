@@ -84,40 +84,31 @@ impl KvkAnswer {
     }
 }
 
-/// A source of KvK answers, so the check can move to another source (`docs/ARCHITECTURE.md` 4.3).
-pub trait KvkProvider {
-    /// Looks a number up. Every failure is an answer that sends the signup to the review.
-    fn lookup(&self, number: &KvkNumber) -> impl Future<Output = KvkAnswer> + Send;
-}
-
-/// The free source `free.bedrijfsdata.nl`, which knows the type and the activity of a number but
-/// not its legal form.
-pub struct Bedrijfsdata;
-
 /// How long the check waits for the source.
 const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
-impl KvkProvider for Bedrijfsdata {
-    // NOTE: docs/ARCHITECTURE.md 4.3: the answer `{status, found, kvk[]}` is known from use only, so
-    // any other shape and every outage go to the review, never through as passed.
-    async fn lookup(&self, number: &KvkNumber) -> KvkAnswer {
-        let response = client::get("https://free.bedrijfsdata.nl/v1.1/kvk")
-            .query([("kvk", number.as_str())])
-            .timeout(TIMEOUT)
-            .await;
-        let Ok(response) = response else {
-            return KvkAnswer::bare(KvkCheck::Unavailable);
-        };
-        if response.server_error() || response.status() == 429 {
-            return KvkAnswer::bare(KvkCheck::Unavailable);
-        }
-        if !response.successful() {
-            return KvkAnswer::bare(KvkCheck::Unexpected);
-        }
-        response
-            .json::<Value>()
-            .map_or(KvkAnswer::bare(KvkCheck::Unexpected), |answer| judge(&answer, number))
+/// Looks `number` up at the free source `free.bedrijfsdata.nl`, which knows the type and the
+/// activity of a number but not its legal form. Every failure is an answer that sends the signup to
+/// the review.
+// NOTE: docs/ARCHITECTURE.md 4.3: the answer `{status, found, kvk[]}` is known from use only, so any
+// other shape and every outage go to the review, never through as passed.
+pub async fn lookup(number: &KvkNumber) -> KvkAnswer {
+    let response = client::get("https://free.bedrijfsdata.nl/v1.1/kvk")
+        .query([("kvk", number.as_str())])
+        .timeout(TIMEOUT)
+        .await;
+    let Ok(response) = response else {
+        return KvkAnswer::bare(KvkCheck::Unavailable);
+    };
+    if response.server_error() || response.status() == 429 {
+        return KvkAnswer::bare(KvkCheck::Unavailable);
     }
+    if !response.successful() {
+        return KvkAnswer::bare(KvkCheck::Unexpected);
+    }
+    response
+        .json::<Value>()
+        .map_or(KvkAnswer::bare(KvkCheck::Unexpected), |answer| judge(&answer, number))
 }
 
 /// Reads an answer of `free.bedrijfsdata.nl` for `number`.

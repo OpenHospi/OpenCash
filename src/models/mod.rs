@@ -33,6 +33,7 @@ mod kvk_extract;
 mod leaving;
 mod mollie_connection;
 mod mollie_day;
+mod mollie_invoice;
 mod mollie_settlement;
 mod mollie_transaction;
 pub mod notice;
@@ -119,10 +120,12 @@ pub use mollie_connection::{
 pub use mollie_day::{
     Coding, MollieCoding, MollieCodingId, MollieDayBooking, MollieDayRow, Origin, ProposedRow, WaitingDay,
 };
+pub use mollie_invoice::{MollieInvoice, MollieInvoiceId, ProposedInvoice};
 pub use mollie_settlement::{
-    MollieSettlement, MollieSettlementBooking, MollieSettlementId, ProposedSettlement, SettlementFigures, to_cents,
+    MollieSettlement, MollieSettlementBooking, MollieSettlementId, Payouts, ProposedSettlement, SettlementFigures,
+    cost_coding, to_cents,
 };
-pub use mollie_transaction::{MollieTransaction, MollieTransactionId, recognition_key};
+pub use mollie_transaction::{Handling, MollieTransaction, MollieTransactionId, RefusedMovement, recognition_key};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
