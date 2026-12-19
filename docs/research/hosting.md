@@ -18,8 +18,8 @@ source URL. "Unverified" means the official pages did not settle it.
   copy in Nuremberg Object Storage (owner, 2026-12-17); backups age out within
   35 days; a monthly restore test.
 - `.claude/memory/openbao-single-server.md`: one OpenBao instance with its
-  static unseal key on its server only; on the app's server until the pilot
-  ends, then on its own (owner, 2026-12-17).
+  static unseal key on its server only; on the app's server until #367
+  moves it to its own (owner, 2026-12-17).
 - `.claude/memory/post-quantum-required.md`: TLS 1.3 with X25519MLKEM768.
   `docs/ARCHITECTURE.md` (4.1): terminate TLS ourselves, never on a load
   balancer without PQ; "still to be verified for the Hetzner LB".

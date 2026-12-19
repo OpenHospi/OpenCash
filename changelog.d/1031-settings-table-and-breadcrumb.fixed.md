@@ -1,0 +1,1 @@
+- Settings breadcrumbs now read from Instellingen down to the page, such as Instellingen › Koppelingen › Mollie.

@@ -28,14 +28,15 @@ a new, forward-only migration (`.claude/rules/laravel-rust.md`,
    shows the old names, the docs win.
 2. **Before the first release, edit the migration of the table** the change
    belongs to. Otherwise, or for a new table, **generate the file** with the
-   CLI, never by hand: `laravel make:migration <snake_case_description>`. It
-   writes the timestamped file under `database/migrations/`, which
+   CLI, never by hand, and always through the scratch services:
+   `scripts/dev/with-scratch-services.sh <scratch dir> -- laravel
+   make:migration <snake_case_description>`. The CLI boots the app, which
+   stops at startup without the database URL, OpenBao and `APP_ENV` the
+   wrapper sets. It writes the
+   timestamped file under `database/migrations/`, which
    `laravel::db::migrations!` picks up. The CLI compiles the whole app
    first, so run it on a tree that compiles: generate the file before you
-   change the Rust code that uses it, or after that code builds again. In a
-   worktree, without the main checkout's environment file, run it as
-   `scripts/dev/with-scratch-services.sh <scratch dir> -- laravel
-   make:migration <name>`.
+   change the Rust code that uses it, or after that code builds again.
 3. **Write `migrate`** against `&mut Transaction<'_>` with the schema builder
    (`schema.md`): `text`, `binary`, `timestamp_tz` for every point in time,
    named `check`s with `db::raw!`. Raw SQL only for what the builder lacks

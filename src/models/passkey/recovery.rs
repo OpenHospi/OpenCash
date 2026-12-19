@@ -6,6 +6,8 @@
 
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use laravel::db;
 use laravel::time::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -13,9 +15,9 @@ use webauthn_rs::prelude::{PasskeyRegistration, RegisterPublicKeyCredential, Web
 
 use super::notice::PasskeyChange;
 use super::{Passkey, PasskeyError, lock};
+use crate::encryption;
 use crate::mail::RecoveryCodeMail;
-use crate::models::Locale;
-use crate::models::{AuditAction, AuditRecord, MailKind, User, UserId, Vereniging, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, MailKind, User, UserId, VerenigingId};
 
 /// How long the e-mailed code works, and the new passkey may be made after it.
 // NOTE: ASVS 5.0 6.5.5: an out-of-band code lives 10 minutes at most.
@@ -60,78 +62,62 @@ pub struct Recovered {
 }
 
 impl Recovery {
-    /// Starts a recovery in a vereniging from an e-mail address and a recovery code, and e-mails a
-    /// new code when both name the same account.
+    /// Starts a recovery from an e-mail address and a recovery code, and e-mails a new code when
+    /// both name the same account.
     ///
-    /// Every answer looks the same: whether the address and the code matched shows only in the
-    /// mailbox (ASVS 5.0 6.3.8).
+    /// A known and an unknown address take the same steps: one platform-wide index and one query,
+    /// whether or not the address has an account. Only a matching pair goes on to the account and
+    /// its mail, and that shows only in the mailbox.
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`](crate::encryption::KeyError) when the data key cannot be unwrapped,
-    /// and the database's error.
-    pub async fn start(vereniging: &Vereniging, email: &str, code: &str, locale: Locale) -> laravel::Result<Self> {
-        let index = User::index_of_email(vereniging.id, email).await?;
+    /// Returns a [`KeyError`](crate::encryption::KeyError) when OpenBao fails, [`PasskeyError::Refused`]
+    /// when the system's random source fails, and the database's error.
+    // NOTE: ASVS 5.0 6.3.8: forgot-password functionality must not tell which users exist, by its
+    // answer or by its response time.
+    pub async fn start(email: &str, code: &str) -> laravel::Result<Self> {
+        let index = encryption::sign_in_index(email).await?;
+        let named = STANDARD.encode(&index);
         let hash = sha256(normalised(code).as_bytes());
         let emailed = six_digits()?;
-        let (account, recipient) = vereniging
-            .id
-            .scope(async || {
-                // One query whether or not the address exists, so the answer takes the same time.
-                let user = db::query!(
-                    "SELECT users.id FROM recovery_codes JOIN users ON users.id = recovery_codes.user_id
-                     WHERE users.email_index = {index} AND recovery_codes.hash = {hash}
-                       AND recovery_codes.used_at IS NULL"
-                )
-                .scalar::<UserId>()
+        // The policies `sign_in` show the accounts of the address and their codes, and no other.
+        let account = db::transaction(async |_| {
+            db::query!("SELECT set_config('opencash.sign_in_index', {named}, true)")
+                .statement()
                 .await?;
-                let Some(user) = user else {
-                    return Ok((None, None));
-                };
-                let user = User::find_or_fail(user).await?;
-
-                Ok((
-                    Some((vereniging.id, user.id, hash.clone())),
-                    Some((user.language().await?, user.person().await?)),
-                ))
-            })
-            .await?;
-        let mail = RecoveryCodeMail::new(recipient.as_ref().map_or(locale, |(locale, _)| *locale), &emailed)?;
-        if let Some((_, person)) = &recipient
-            && let Some(pending) = MailKind::RecoveryCode.to(person).await?
-        {
-            // NOTE: laravel-rust 0.4 mail.md, "Queueing mail": a queued mail is encrypted with the
-            // application key, so the code is no plaintext in the queue.
-            pending.queue(mail).await?;
+            db::query!(
+                "SELECT c.vereniging_id, c.user_id FROM recovery_codes c
+                   JOIN users u ON u.vereniging_id = c.vereniging_id AND u.id = c.user_id
+                  WHERE u.sign_in_index = {index} AND c.hash = {hash} AND c.used_at IS NULL"
+            )
+            .select_as::<(VerenigingId, UserId)>()
+            .await
+        })
+        .await?
+        .into_iter()
+        .next();
+        if let Some((vereniging, user)) = account {
+            vereniging
+                .scope(async || {
+                    let user = User::find_or_fail(user).await?;
+                    let mail = RecoveryCodeMail::new(user.language().await?, &emailed)?;
+                    if let Some(pending) = MailKind::RecoveryCode.to(&user.person().await?).await? {
+                        // NOTE: laravel-rust 0.4 mail.md, "Queueing mail": a queued mail is
+                        // encrypted with the application key, so the code is no plaintext in the
+                        // queue.
+                        pending.queue(mail).await?;
+                    }
+                    Ok(())
+                })
+                .await?;
         }
 
         Ok(Self {
-            account,
+            account: account.map(|(vereniging, user)| (vereniging, user, hash)),
             emailed: sha256(emailed.as_bytes()),
             issued: laravel::now().timestamp(),
             attempts: 0,
         })
-    }
-
-    /// Starts a recovery for an address no vereniging knows. It goes on to the e-mailed code like
-    /// any other, mails nothing and refuses every code.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`PasskeyError::Refused`] when the system's random source fails.
-    // NOTE: ASVS 5.0 6.3.8: forgot-password functionality must not tell which users exist.
-    pub fn unknown() -> laravel::Result<Self> {
-        Ok(Self {
-            account: None,
-            emailed: sha256(six_digits()?.as_bytes()),
-            issued: laravel::now().timestamp(),
-            attempts: 0,
-        })
-    }
-
-    /// Tells whether the address and the recovery code named the same account.
-    pub fn matched(&self) -> bool {
-        self.account.is_some()
     }
 
     /// Checks the e-mailed code a user typed. A recovery that never matched an account refuses

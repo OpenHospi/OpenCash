@@ -5,6 +5,7 @@ import { Link, router, usePoll } from '@inertiajs/react';
 import { TriangleAlertIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { BankLogo } from '@/components/bank-logo';
 import { DatePicker } from '@/components/DatePicker';
 import { HintBadge } from '@/components/hint';
 import { Disconnect, type Integration, IntegrationPage } from '@/components/integration';
@@ -34,6 +35,8 @@ interface Details {
     reauthorize: boolean;
     accounts: {
         id: number;
+        /** The bank code of a Dutch IBAN, for the bank's logo. */
+        bankCode: string | null;
         label: string;
         currency: string;
         status: 'registered' | 'unregistered' | 'notEuro' | 'noIban';
@@ -120,6 +123,7 @@ export default function Ponto({ integration, details, canEdit }: Props) {
                     <ul aria-label={p.accounts} className="flex flex-col gap-2 text-sm">
                         {details.accounts.map((account) => (
                             <li key={account.id} className="flex flex-wrap items-center gap-2">
+                                <BankLogo code={account.bankCode} />
                                 <span className="font-mono tabular-nums">
                                     {p.referenceTypes[account.label] ?? account.label}
                                 </span>

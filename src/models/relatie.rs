@@ -14,6 +14,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use opencash_bank::Iban;
+use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 
 use crate::encryption;
@@ -141,6 +142,11 @@ impl Relatie {
     /// Returns a `403` when `actor` is not the penningmeester, a validation error on `name` when it
     /// is blank, and a [`KeyError`](encryption::KeyError).
     pub async fn add(actor: &User, form: RelatieForm<'_>) -> laravel::Result<Self> {
+        Self::add_of(actor, form, None).await
+    }
+
+    /// Adds a relatie, of `user` when given.
+    async fn add_of(actor: &User, form: RelatieForm<'_>, user: Option<UserId>) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
         let name = required(form.name)?;
@@ -159,7 +165,7 @@ impl Relatie {
             iban_index,
             congressus_member: None,
             congressus_member_index: None,
-            user_id: None,
+            user_id: user,
             inactive: false,
         })
         .await?;
@@ -421,6 +427,83 @@ pub async fn last_relaties(vereniging: VerenigingId) -> laravel::Result<HashMap<
     Ok(rows.into_iter().collect())
 }
 
+/// The relatie a counterparty's IBAN names, with the open saldo it has on each account, debit
+/// positive.
+#[derive(Debug)]
+pub struct Known {
+    pub relatie: RelatieId,
+    pub open: Vec<(AccountId, Cents)>,
+}
+
+impl Known {
+    /// Returns the account whose open item a bank line of `cents` settles: money in pays what the
+    /// relatie owes, money out what the vereniging owes; the largest such item wins.
+    pub fn settles(&self, cents: Cents) -> Option<AccountId> {
+        self.open
+            .iter()
+            .filter(|(_, saldo)| saldo.cmp(&Cents::ZERO) == cents.cmp(&Cents::ZERO))
+            .max_by_key(|(_, saldo)| saldo.magnitude())
+            .map(|(account, _)| *account)
+    }
+}
+
+#[derive(db::FromRow)]
+struct KnownRow {
+    relatie: RelatieId,
+    iban_index: Vec<u8>,
+    account_id: Option<AccountId>,
+    saldo: Option<Cents>,
+}
+
+/// Finds, for each blind index of an IBAN the relaties of `vereniging` carry, the relatie it names
+/// with its open items on `on`; of two relaties with one IBAN the one with something open wins,
+/// then the oldest.
+///
+/// # Errors
+///
+/// Returns the database's error.
+// NOTE: #973 (owner, 2026-12-19): a bank line or payment whose IBAN matches an open item's
+// relatie takes that relatie by default.
+pub async fn by_iban(vereniging: VerenigingId, on: Date) -> laravel::Result<HashMap<Vec<u8>, Known>> {
+    let rows = db::query!(
+        "WITH open AS (
+             SELECT l.relatie_id, l.account_id, sum(l.amount)::bigint AS saldo
+               FROM journal_lines l
+               JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+              WHERE l.vereniging_id = {vereniging} AND l.relatie_id IS NOT NULL AND e.booked_on <= {on}
+              GROUP BY l.relatie_id, l.account_id
+             HAVING sum(l.amount) <> 0)
+         SELECT r.id AS relatie, r.iban_index, o.account_id, o.saldo
+           FROM relaties r
+           LEFT JOIN open o ON o.relatie_id = r.id
+          WHERE r.vereniging_id = {vereniging} AND r.iban_index IS NOT NULL
+          ORDER BY r.id"
+    )
+    .select_as::<KnownRow>()
+    .await?;
+    let mut found: HashMap<Vec<u8>, Known> = HashMap::new();
+    for row in rows {
+        let known = found.entry(row.iban_index).or_insert_with(|| Known {
+            relatie: row.relatie,
+            open: Vec::new(),
+        });
+        if known.relatie != row.relatie {
+            if !known.open.is_empty() || row.account_id.is_none() {
+                continue;
+            }
+            *known = Known {
+                relatie: row.relatie,
+                open: Vec::new(),
+            };
+        }
+        if let (Some(account), Some(saldo)) = (row.account_id, row.saldo) {
+            known.open.push((account, saldo));
+        }
+    }
+
+    Ok(found)
+}
+
 /// Trims a name and refuses an empty one.
 fn required(name: &str) -> laravel::Result<&str> {
     let name = name.trim();
@@ -444,4 +527,32 @@ async fn sealed_iban(
         Some(encryption::encrypt(vereniging, &record, iban.as_str().as_bytes()).await?),
         Some(BankLine::index_of_counterparty(vereniging, iban.as_str()).await?),
     ))
+}
+
+impl Relatie {
+    /// Returns the relatie of `user`, a member of the actor's vereniging, and adds one of kind
+    /// [`RelatieKind::Lid`] under the member's name the first time a booking needs it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and a [`KeyError`](encryption::KeyError).
+    // NOTE: #973 (owner, 2026-12-19): a member becomes a relatie the first time a booking needs one,
+    // and a relatie is unique per user, so a declaratie and its payout name the same one.
+    pub async fn for_user(actor: &User, user: &User) -> laravel::Result<RelatieId> {
+        let found = Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::user_id.eq(user.id))
+            .first()
+            .await?;
+        if let Some(found) = found {
+            return Ok(found.id);
+        }
+        let name = user.person().await?.name;
+        let form = RelatieForm {
+            name: &name,
+            kind: RelatieKind::Lid,
+            iban: None,
+        };
+
+        Ok(Self::add_of(actor, form, Some(user.id)).await?.id)
+    }
 }

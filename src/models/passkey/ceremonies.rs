@@ -7,8 +7,9 @@ use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use laravel::db;
 use webauthn_rs::prelude::{
-    CreationChallengeResponse, DiscoverableAuthentication, Passkey as Credential, PasskeyAuthentication,
-    PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential, RequestChallengeResponse, Webauthn,
+    AuthenticationResult, CreationChallengeResponse, DiscoverableAuthentication, Passkey as Credential,
+    PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
+    RequestChallengeResponse, Webauthn,
 };
 
 use super::{Passkey, PasskeyError, credential_hash, device_bound, lock, owner, registration};
@@ -198,20 +199,81 @@ impl Passkey {
                 let result = webauthn
                     .finish_discoverable_authentication_v2(answer, state, &credential)
                     .map_err(|_| PasskeyError::Refused)?;
-                Self::used(vereniging, user, &result).await?;
                 let user = User::find(user).await?.ok_or(PasskeyError::Refused)?;
-                let due = !device_bound(&credential) && Self::needs_hardware_key(&user).await?;
-                // NOTE: decision on #444 (2026-12-17): once the user holds a passkey that cannot be
-                // backed up, one that can no longer counts; the refusal is recorded, so it commits.
-                if due && Self::holds_device_bound(&user).await? {
-                    AuditRecord::write(Some(user.id), AuditAction::SyncedPasskeyRefused, user.id.into(), None).await?;
-                    return Ok(None);
-                }
-                AuditRecord::write(Some(user.id), AuditAction::SignedIn, user.id.into(), None).await?;
 
-                Ok(Some((user, due)))
+                Ok(Self::admit(&user, &credential, &result).await?.map(|due| (user, due)))
             })
             .await?
             .ok_or_else(|| PasskeyError::NotDeviceBound.into())
+    }
+
+    /// Starts the switch of a signed-in user to the account `user` of the same address in another
+    /// vereniging: only that account's own passkeys answer.
+    // NOTE: WebAuthn Level 3, 5.2.2: with allowCredentials the authenticator MAY leave out the user
+    // handle, so the switch names its account itself instead of a discoverable sign-in.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the account holds no passkey, and the database's error.
+    pub async fn start_switch(
+        webauthn: &Webauthn,
+        user: &User,
+    ) -> laravel::Result<(RequestChallengeResponse, PasskeyAuthentication)> {
+        let held: Vec<Credential> = Self::of(user)
+            .await?
+            .into_iter()
+            .map(|(_, credential)| credential)
+            .collect();
+
+        Ok(Self::start_confirming(webauthn, &held)?)
+    }
+
+    /// Signs `user` in on a switch with one of the user's own passkeys, and returns whether the user
+    /// must add a passkey that cannot be backed up before anything else, or `None` when the passkey
+    /// can be backed up and the user holds one that cannot. Runs in the user's vereniging, whose
+    /// scope commits the record of a refusal.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PasskeyError::Refused`] when the answer does not verify or names no passkey of the
+    /// user, and the database's error.
+    pub async fn switch_in(
+        webauthn: &Webauthn,
+        user: &User,
+        answer: &PublicKeyCredential,
+        state: &PasskeyAuthentication,
+    ) -> laravel::Result<Option<bool>> {
+        let result = webauthn
+            .finish_passkey_authentication(answer, state)
+            .map_err(|_| PasskeyError::Refused)?;
+        let credential = Self::of(user)
+            .await?
+            .into_iter()
+            .map(|(_, credential)| credential)
+            .find(|credential| credential.cred_id() == result.cred_id())
+            .ok_or(PasskeyError::Refused)?;
+
+        Self::admit(user, &credential, &result).await
+    }
+
+    /// Admits a verified passkey sign-in of `user` and returns whether a hardware key is due: the
+    /// counter must grow, and once the user holds a passkey that cannot be backed up, one that can is
+    /// refused with `None`. Writes the audit record either way.
+    async fn admit(
+        user: &User,
+        credential: &Credential,
+        result: &AuthenticationResult,
+    ) -> laravel::Result<Option<bool>> {
+        Self::used(user.vereniging_id, user.id, result).await?;
+        let due = !device_bound(credential) && Self::needs_hardware_key(user).await?;
+        // NOTE: decision on #444 (2026-12-17): once the user holds a passkey that cannot be
+        // backed up, one that can no longer counts; the refusal is recorded, so it commits.
+        if due && Self::holds_device_bound(user).await? {
+            AuditRecord::write(Some(user.id), AuditAction::SyncedPasskeyRefused, user.id.into(), None).await?;
+            return Ok(None);
+        }
+        AuditRecord::write(Some(user.id), AuditAction::SignedIn, user.id.into(), None).await?;
+
+        Ok(Some(due))
     }
 }

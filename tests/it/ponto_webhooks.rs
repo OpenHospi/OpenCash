@@ -30,6 +30,7 @@ use crate::verenigingen::vereniging;
 const PATH: &str = "/api/webhooks/ponto";
 const SCOPES: &str = "ai name offline_access";
 const KID: &str = "synthetic_key_1";
+const KEYS: &str = "api.ponto.example.test/webhooks/keys";
 
 /// The API Hub's webhook key, made for the test.
 struct Hub {
@@ -43,19 +44,18 @@ impl Hub {
         }
     }
 
+    /// The key as "List keys" of the webhooks API reference lists it under `kid`.
+    fn listed(&self, kid: &str) -> Value {
+        let (n, e) = components(self.key.public_key().as_ref());
+        json!({
+            "alg": "RS512", "kty": "RSA", "use": "sig", "status": "ACTIVE", "kid": kid,
+            "n": URL_SAFE_NO_PAD.encode(n), "e": URL_SAFE_NO_PAD.encode(e),
+        })
+    }
+
     /// Fakes the keys endpoint after Ponto's routes.
     fn fake(&self) -> client::HttpFake {
-        let (n, e) = components(self.key.public_key().as_ref());
-        let keys = json!({ "keys": [{
-            "alg": "RS512", "kty": "RSA", "use": "sig", "status": "ACTIVE", "kid": KID,
-            "n": URL_SAFE_NO_PAD.encode(n), "e": URL_SAFE_NO_PAD.encode(e),
-        }]});
-        ponto_after(
-            client::fake().with("api.ponto.example.test/webhooks/keys", keys),
-            tokens(SCOPES),
-            ORGANIZATION,
-            vec![],
-        )
+        keys_answer(json!({ "keys": [self.listed(KID)] }))
     }
 
     /// Signs `claims` under the header `header` with `encoding`.
@@ -83,6 +83,18 @@ impl Hub {
         change(&mut claims);
         self.sign_with(&json!({ "alg": "RS512", "kid": KID }), &claims, &RSA_PKCS1_SHA512)
     }
+}
+
+/// Ponto's routes after a keys endpoint that answers `keys`.
+fn keys_answer(keys: impl Into<client::FakeHandler>) -> client::HttpFake {
+    ponto_after(client::fake().with(KEYS, keys), tokens(SCOPES), ORGANIZATION, vec![])
+}
+
+fn key_fetches(http: &client::HttpFake) -> usize {
+    http.sent()
+        .iter()
+        .filter(|request| request.url().contains(KEYS))
+        .count()
 }
 
 /// An event of `kind` for `organization`, as the API reference's "Integration Account Added".
@@ -227,6 +239,80 @@ async fn a_call_for_no_linked_organisation_or_outside_ponto_connect_reads_nothin
         call(&app, Some(&signature), body).await.assert_ok();
     }
     assert!(queue.pushed::<PontoRead>().is_empty());
+
+    Ok(())
+}
+
+// NOTE: Isabel API Hub webhooks, "Key Rotation": the signing key changes from time to time, and
+// the new one is listed at `/webhooks/keys` before it signs.
+#[laravel::test(app = with_ponto)]
+async fn a_call_signed_by_a_rotated_key_fetches_the_keys_once_more(app: Application) -> laravel::Result<()> {
+    let a = linked(&app, "A", ORGANIZATION).await?;
+    let (old, new) = (Hub::new(), Hub::new());
+    let http = keys_answer(
+        client::sequence()
+            .push(json!({ "keys": [old.listed(KID)] }))
+            .when_empty(json!({ "keys": [old.listed(KID), new.listed("synthetic_key_2")] })),
+    );
+    let queue = queue::fake();
+
+    let first = event("pontoConnect.account.transactionsCreated", ORGANIZATION);
+    call(&app, Some(&old.sign(&first, |_| {})), &first).await.assert_ok();
+    assert_eq!(key_fetches(&http), 1);
+
+    let second = event("pontoConnect.integration.accountAdded", ORGANIZATION);
+    let now = laravel::now().timestamp().as_second();
+    let claims = json!({
+        "aud": APPLICATION_ID, "digest": STANDARD.encode(digest(&SHA512, second.as_bytes())),
+        "exp": now + 60, "iat": now, "iss": "https://api.ibanity.com", "jti": "00000000-0000-4000-8000-00000000f002",
+    });
+    let rotated = new.sign_with(
+        &json!({ "alg": "RS512", "kid": "synthetic_key_2" }),
+        &claims,
+        &RSA_PKCS1_SHA512,
+    );
+    call(&app, Some(&rotated), &second).await.assert_ok();
+    assert_eq!(key_fetches(&http), 2);
+    // One queued read per vereniging takes both calls.
+    assert_eq!(read_for(&queue), [a]);
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ponto)]
+async fn a_kid_the_keys_never_list_is_refused_after_one_fetch_at_most(app: Application) -> laravel::Result<()> {
+    linked(&app, "A", ORGANIZATION).await?;
+    let hub = Hub::new();
+    let http = hub.fake();
+    let body = event("pontoConnect.account.transactionsCreated", ORGANIZATION);
+    let now = laravel::now().timestamp().as_second();
+    let unknown = |jti: &str| {
+        let claims = json!({
+            "aud": APPLICATION_ID, "digest": STANDARD.encode(digest(&SHA512, body.as_bytes())),
+            "exp": now + 60, "iat": now, "iss": "https://api.ibanity.com", "jti": jti,
+        });
+        hub.sign_with(
+            &json!({ "alg": "RS512", "kid": "synthetic_key_9" }),
+            &claims,
+            &RSA_PKCS1_SHA512,
+        )
+    };
+
+    let queue = queue::fake();
+    call(&app, Some(&hub.sign(&body, |_| {})), &body).await.assert_ok();
+    assert_eq!(key_fetches(&http), 1);
+
+    // An unknown kid fetches the keys once more, then is refused.
+    call(&app, Some(&unknown("00000000-0000-4000-8000-00000000f003")), &body)
+        .await
+        .assert_unauthorized();
+    assert_eq!(key_fetches(&http), 2);
+    // Within the minute another unknown kid fetches nothing.
+    call(&app, Some(&unknown("00000000-0000-4000-8000-00000000f004")), &body)
+        .await
+        .assert_unauthorized();
+    assert_eq!(key_fetches(&http), 2);
+    assert_eq!(queue.pushed::<PontoRead>().len(), 1);
 
     Ok(())
 }

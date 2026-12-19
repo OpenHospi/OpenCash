@@ -356,8 +356,8 @@ fn bankrekeningen(variant: &Variant) -> Page {
         props! {
             shell => shell(variant),
             accounts => json!([
-                { "id": 1, "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "ledger": "1100", "kostenplaats": null, "statement": "2026-09-30" },
-                { "id": 2, "name": "Bank Almanakcommissie", "iban": "NL61 TEST 0001 2345 67", "ledger": "1101", "kostenplaats": almanak, "statement": "2026-09-30" },
+                { "id": 1, "name": "Bank", "bankCode": "RABO", "iban": "NL05 TEST 0417 1643 00", "ledger": "1100", "kostenplaats": null, "statement": "2026-09-30" },
+                { "id": 2, "name": "Bank Almanakcommissie", "bankCode": "TEST", "iban": "NL61 TEST 0001 2345 67", "ledger": "1101", "kostenplaats": almanak, "statement": "2026-09-30" },
             ]),
             ledgerAccounts => json!([{ "value": "4", "number": "1110", "name": "Spaarrekening" }]),
             kostenplaatsen,
@@ -475,10 +475,10 @@ fn ponto(variant: &Variant) -> Page {
         "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
         "readAt": "2026-12-02T09:00:00Z", "reading": variant.state == "inlezen", "reauthorize": renew,
         "accounts": [
-            { "id": 1, "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": "2026-09-01" },
-            { "id": 2, "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
-            { "id": 3, "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
-            { "id": 4, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
+            { "id": 1, "bankCode": "INGB", "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": "2026-09-01" },
+            { "id": 2, "bankCode": "BUNQ", "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
+            { "id": 3, "bankCode": "BUNQ", "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
+            { "id": 4, "bankCode": null, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
         ],
         "consent": consent,
     }));

@@ -1433,6 +1433,11 @@ const en: Messages = {
         file: 'File',
         page: (current: number, last: number) => `Page ${current} of ${last}`,
     },
+    switcher: {
+        title: 'Associations',
+        switch: 'Switch association',
+        current: 'Current association',
+    },
     userMenu: {
         account: 'My account',
     },
@@ -1548,6 +1553,7 @@ const en: Messages = {
         formats: { xlsx: 'Excel', csv: 'CSV', pdf: 'PDF' },
     },
     teVerwerken: {
+        newRelatie: (name: string) => `New relation: ${name}`,
         mollie: 'Mollie',
         mollieCount: (count: number) => (count === 1 ? '1 line' : `${count} lines`),
         mollieBook: (date: string) => `Book Mollie ${date}`,

@@ -12,8 +12,8 @@ use crate::http::handlers::reports::export::Table;
 use crate::models::Locale;
 
 use super::{
-    KOSTENPLAATSEN, Variant, accounts, bank_lines, kostenplaats_ids, kostenplaatsen, numbered, shell,
-    subkostenplaats_ids, writes,
+    KOSTENPLAATSEN, Variant, accounts, bank_lines, kostenplaats_ids, kostenplaatsen, minus, numbered, shell,
+    subkostenplaats_ids, total, writes,
 };
 
 /// Shows the inbox of documents without an entry, one with a proposed bank line, and the archive
@@ -54,6 +54,7 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
             "ledgerAccounts": ledger,
             "kostenplaatsen": kostenplaats_ids(),
             "subkostenplaatsen": subkostenplaats_ids(&variant),
+            "relaties": [],
         })
     } else {
         Value::Null
@@ -117,23 +118,30 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
     ];
     let rows: Vec<Value> = assets
         .iter()
-        .map(|&(id, name, purchased, cost, years, depreciated, kostenplaats)| {
-            json!({
+        .map(|&(id, name, purchased, cost, years, depreciated, kostenplaats)| -> laravel::Result<Value> {
+            Ok(json!({
                 "id": id, "name": name, "kind": "roerende_zaak", "purchased": purchased, "cost": cost, "years": years,
-                "residual": 0, "depreciated": depreciated, "bookValue": cost - depreciated,
+                "residual": 0, "depreciated": depreciated, "bookValue": minus(cost, depreciated)?,
                 "kostenplaats": numbered(kostenplaats), "account": "0100", "entry": 1,
                 "ledger": {
                     "depreciated": { "href": "/_fixtures/rekening?nummer=0110", "number": "0110" },
                     "bookValue": { "href": "/_fixtures/rekening?nummer=0100", "number": "0100" },
                 },
-            })
+            }))
         })
-        .collect();
-    let book_value: i64 = assets.iter().map(|asset| asset.3 - asset.5).sum();
-    let preview = assets.iter().find(|asset| asset.0 == disposal.afvoeren).map(|asset| {
-        let book_value = asset.3 - asset.5;
-        json!({ "id": asset.0, "bookValue": book_value, "proceeds": disposal.opbrengst, "cents": disposal.opbrengst - book_value })
-    });
+        .collect::<laravel::Result<_>>()?;
+    let book_value = minus(
+        total(assets.iter().map(|asset| asset.3))?,
+        total(assets.iter().map(|asset| asset.5))?,
+    )?;
+    let preview = match assets.iter().find(|asset| asset.0 == disposal.afvoeren) {
+        Some(asset) => {
+            let book_value = minus(asset.3, asset.5)?;
+            let cents = minus(disposal.opbrengst, book_value)?;
+            Some(json!({ "id": asset.0, "bookValue": book_value, "proceeds": disposal.opbrengst, "cents": cents }))
+        }
+        None => None,
+    };
     let can_book = writes(&variant.role);
     Ok(inertia::render(
         "VasteActiva/Index",

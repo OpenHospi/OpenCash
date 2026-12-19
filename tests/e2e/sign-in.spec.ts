@@ -395,3 +395,42 @@ test('the sign-in screen answers every address alike and searches the vereniging
     await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
+
+/** Accepts the invitation at `link` with a new passkey and keeps the recovery codes. */
+async function enrol(page: Page, link: string) {
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
+    await page.getByRole('button', { name: 'Downloaden' }).click();
+    await page.getByRole('button', { name: 'Verder naar OpenCash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+}
+
+test('one address at two verenigingen switches between them in the sidebar', async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const proef = invite(testInfo, { name: 'Studievereniging Proef' });
+    const echt = invite(testInfo, { name: 'Studentenvereniging Écht', email: proef.email });
+    await authenticator(page, { transport: 'internal' });
+
+    // A fresh browser session for the second invitation, as on another day.
+    await enrol(page, echt.link);
+    await page.context().clearCookies();
+    await enrol(page, proef.link);
+
+    const switcher = page.getByRole('button', { name: /^Studievereniging Proef.*Vereniging wisselen$/ });
+    await switcher.click();
+    await expect(page.getByRole('menuitem')).toHaveText(['SÉStudentenvereniging Écht', 'SPStudievereniging Proef']);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, '9-vereniging-wisselen');
+
+    // The first switch asks Écht's own passkey, which the browser answers. The screenshots resize
+    // the page, which closes the menu.
+    if (!(await page.getByRole('menu').isVisible())) await switcher.click();
+    await page.getByRole('menuitem', { name: /Studentenvereniging Écht/ }).click();
+    await expect(page.getByRole('button', { name: /^Studentenvereniging Écht.*Vereniging wisselen$/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
+
+    // Back to Proef, which this session signed in to already.
+    await page.getByRole('button', { name: /^Studentenvereniging Écht.*Vereniging wisselen$/ }).click();
+    await page.getByRole('menuitem', { name: /Studievereniging Proef/ }).click();
+    await expect(switcher).toBeVisible();
+});

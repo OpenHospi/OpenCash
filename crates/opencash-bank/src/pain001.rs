@@ -37,11 +37,7 @@ impl Pain001Version {
     // publish none.
     #[must_use]
     pub fn of_bank(account: &Iban) -> Option<Self> {
-        let iban = account.as_str();
-        if !iban.starts_with("NL") {
-            return None;
-        }
-        match iban.get(4..8)? {
+        match account.dutch_bank_code()? {
             "ABNA" | "INGB" | "ASNB" | "SNSB" | "RBRB" => Some(Self::V09),
             "RABO" => Some(Self::V03),
             _ => None,

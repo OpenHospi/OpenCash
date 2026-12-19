@@ -79,6 +79,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         banks.push(json!({
             "value": bank.id.to_string(),
             "name": if english { name_en } else { name },
+            "bankCode": te_verwerken::bank_code(&iban),
             "iban": te_verwerken::grouped(&iban),
             "file": file,
         }));

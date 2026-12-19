@@ -7,7 +7,7 @@ import { useId, useState } from 'react';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { useMessages } from '@/lang';
-import { parseCents } from '@/money';
+import { formatCents, parseCents, typedAmount } from '@/money';
 
 interface Props {
     /** The field it submits in cents; without it the amount only shows. */
@@ -31,8 +31,9 @@ interface Props {
 /**
  * Takes an amount as the user's language writes it and submits it under `name` in whole cents.
  *
- * Base UI Number Field holds a float and submits euros, which misreads Dutch "12.50" as 1250 and
- * rounds "1,005" without a word, so the text is read by {@link parseCents} instead.
+ * Typing stops at two decimals, a paste is rounded to cents at once and every readable amount is
+ * rewritten in the locale's format on blur, so the user sees what is booked (#1041). Base UI Number
+ * Field holds a float and submits euros, so the text is read by {@link parseCents} instead.
  */
 export function AmountInput({
     name,
@@ -48,11 +49,7 @@ export function AmountInput({
     const t = useMessages();
     const { locale } = usePage().props;
     const id = useId();
-    const [text, setText] = useState(() =>
-        defaultCents === undefined
-            ? ''
-            : new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).format(defaultCents / 100),
-    );
+    const [text, setText] = useState(() => (defaultCents === undefined ? '' : formatCents(defaultCents, locale)));
     const [left, setLeft] = useState(false);
     const cents = parseCents(text, locale, signed);
     const message = left && text !== '' && cents === null ? t.amount.invalid : error;
@@ -73,14 +70,33 @@ export function AmountInput({
                     required={required}
                     value={text}
                     onChange={(event) => {
-                        setText(event.target.value);
-                        onCents?.(parseCents(event.target.value, locale, signed));
+                        const typed = event.target.value;
+                        if (!typedAmount(typed, locale, signed)) {
+                            return;
+                        }
+                        setText(typed);
+                        onCents?.(parseCents(typed, locale, signed));
+                    }}
+                    onPaste={(event) => {
+                        const field = event.currentTarget;
+                        const pasted = event.clipboardData.getData('text');
+                        const next =
+                            field.value.slice(0, field.selectionStart ?? field.value.length) +
+                            pasted +
+                            field.value.slice(field.selectionEnd ?? field.value.length);
+                        const read = parseCents(next, locale, signed);
+                        if (read !== null || !typedAmount(next, locale, signed)) {
+                            event.preventDefault();
+                        }
+                        if (read !== null) {
+                            setText(formatCents(read, locale));
+                            onCents?.(read);
+                        }
                     }}
                     onBlur={() => {
                         setLeft(true);
                         if (cents !== null) {
-                            const euros = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 });
-                            setText(euros.format(cents / 100));
+                            setText(formatCents(cents, locale));
                         }
                     }}
                     aria-labelledby={labelledBy}
