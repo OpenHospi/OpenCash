@@ -62,6 +62,7 @@ END $$;
 CREATE TRIGGER takeover AFTER INSERT ON admin_audit_records
     FOR EACH ROW WHEN (NEW.action IN ('takeover_approved', 'takeover_refused'))
     EXECUTE FUNCTION admin_audit_records_takeover();
+REVOKE ALL ON FUNCTION admin_audit_records_takeover() FROM PUBLIC;
 
 -- The app finds the approved requests still to invite, as ids only, across every vereniging.
 CREATE POLICY takeover_invitations_due ON takeover_requests FOR SELECT TO opencash_owner

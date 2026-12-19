@@ -645,7 +645,8 @@ async fn every_table_is_a_framework_table_or_forces_row_level_security(_app: App
     assert_eq!(
         open,
         [
-            // The admin user's metadata view, which reads through the owner's policies (ARCHITECTURE 4.1).
+            // The admin user's metadata views, which read through the owner's policies (ARCHITECTURE 4.1).
+            "admin_takeover_requests",
             "admin_verenigingen",
             "cache",
             "cache_locks",
@@ -715,6 +716,7 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
             "admin_audit_reasons",
             "admin_audit_records",
             "admin_notices",
+            "admin_takeover_requests",
             "admin_verenigingen"
         ]
     );

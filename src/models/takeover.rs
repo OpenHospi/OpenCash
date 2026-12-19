@@ -43,9 +43,9 @@ pub struct TakeoverRequest {
     pub id: i64,
     #[default]
     pub vereniging_id: VerenigingId,
-    /// The applicant's name, sealed as `takeover_requests/<id>/name`.
+    /// The applicant's name, sealed as `takeover_requests/<id>/applicant_name`.
     pub applicant_name: Option<Vec<u8>>,
-    /// The applicant's address, sealed as `takeover_requests/<id>/email`.
+    /// The applicant's address, sealed as `takeover_requests/<id>/applicant_email`.
     pub applicant_email: Option<Vec<u8>>,
     pub board_role: BoardRole,
     /// When the KvK sealed the extract that named the applicant.
@@ -339,11 +339,11 @@ impl TakeoverRequest {
 }
 
 fn name_record(id: i64) -> String {
-    format!("takeover_requests/{id}/name")
+    format!("takeover_requests/{id}/applicant_name")
 }
 
 fn email_record(id: i64) -> String {
-    format!("takeover_requests/{id}/email")
+    format!("takeover_requests/{id}/applicant_email")
 }
 
 /// The e-mail that tells a role holder someone asks to take the administration over, with who,
