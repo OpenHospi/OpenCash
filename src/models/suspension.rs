@@ -7,7 +7,7 @@
 
 use laravel::db;
 use laravel::errors::Status;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::model;
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::sign_in;
-use crate::models::{Role, RoleKind, User, Vereniging, VerenigingId};
+use crate::models::{MailKind, Role, RoleKind, User, Vereniging, VerenigingId};
 
 /// Why a suspended vereniging refuses a change.
 #[derive(Debug, thiserror::Error, Status)]
@@ -163,12 +163,14 @@ impl SuspensionMailing {
             return Ok(());
         };
         for (person, locale) in &people {
-            mail::to(person)
-                .send(SuspensionMail::new(*locale, &named, &notice)?)
-                .await?;
+            if let Some(pending) = MailKind::SuspensionNotice.to(person).await? {
+                pending.send(SuspensionMail::new(*locale, &named, &notice)?).await?;
+            }
         }
-        if let Some(email) = role_address {
-            mail::to(email.as_str())
+        if let Some(email) = role_address
+            && let Some(pending) = MailKind::SuspensionNotice.to(email.as_str()).await?
+        {
+            pending
                 .send(SuspensionMail::new(Locale::default(), &named, &notice)?)
                 .await?;
         }

@@ -3,7 +3,7 @@
 
 //! The notice that tells people a passkey of a user was added or removed.
 
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::queue::{Queueable, job};
 use laravel::url;
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{account_passkeys, users};
-use crate::models::{User, UserId, Vereniging, VerenigingId};
+use crate::models::{MailKind, User, UserId, Vereniging, VerenigingId};
 
 /// What changed in a user's passkeys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,6 +139,9 @@ impl PasskeyNotice {
             })
             .await?;
 
-        mail::to(&person).send(notice).await.map(drop)
+        match MailKind::PasskeyChanged.to(&person).await? {
+            Some(mail) => mail.send(notice).await.map(drop),
+            None => Ok(()),
+        }
     }
 }

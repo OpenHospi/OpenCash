@@ -6,7 +6,7 @@
 
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::errors::Status;
-use laravel::mail::{self, Attachment, Mailable};
+use laravel::mail::{Attachment, Mailable};
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -15,7 +15,7 @@ use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{AuditAction, AuditRecord, BoardRole, User, UserId, Vereniging, VerenigingId};
+use super::{AuditAction, AuditRecord, BoardRole, MailKind, User, UserId, Vereniging, VerenigingId};
 use crate::config::agreement::ProcessingAgreement;
 use crate::http::handlers::language::Locale;
 
@@ -259,12 +259,14 @@ impl AgreementMailing {
             })
             .await?;
         // NOTE: BW 6:227c and AVG art. 28 lid 9: who accepted gets the texts, and the role address.
-        mail::to(&person)
-            .send(AgreementMail::new(locale, &person.name, &named, function)?)
-            .await?;
-        if let Some(email) = role_address {
-            mail::to(email.as_str())
-                .send(AgreementMail::new(Locale::default(), &person.name, &named, function)?)
+        if let Some(mail) = MailKind::AgreementConfirmed.to(&person).await? {
+            mail.send(AgreementMail::new(locale, &person.name, &named, function)?)
+                .await?;
+        }
+        if let Some(email) = role_address
+            && let Some(mail) = MailKind::AgreementConfirmed.to(email.as_str()).await?
+        {
+            mail.send(AgreementMail::new(Locale::default(), &person.name, &named, function)?)
                 .await?;
         }
 

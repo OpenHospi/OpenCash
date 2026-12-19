@@ -15,7 +15,6 @@ pub mod vereniging;
 pub mod without_kvk;
 
 use aws_lc_rs::digest::{SHA256, digest};
-use laravel::mail;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use serde::{Deserialize, Serialize};
@@ -25,7 +24,7 @@ use crate::config::signup::SignupLimits;
 use crate::http::handlers::language::Locale;
 use crate::http::middleware::network;
 use crate::kvk::{KvkAnswer, KvkNumber};
-use crate::models::{BoardRole, Person, SignupCode, SignupVereniging, UserId, VerenigingId};
+use crate::models::{BoardRole, MailKind, Person, SignupCode, SignupVereniging, UserId, VerenigingId};
 
 pub(crate) const SIGNUP: &str = "signup";
 
@@ -145,7 +144,9 @@ pub(crate) async fn send_code(email: &str, locale: Locale, limits: &SignupLimits
     let (code, mail) = SignupCode::issue(locale)?;
     // NOTE: laravel-rust 0.4 mail.md, "Queueing mail": a queued mail is encrypted with the
     // application key, so the code is no plaintext in the queue.
-    mail::to(email).queue(mail).await?;
+    if let Some(pending) = MailKind::SignupCode.to(email).await? {
+        pending.queue(mail).await?;
+    }
 
     Ok(code)
 }
