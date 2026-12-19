@@ -31,6 +31,8 @@ test('every page receives only the props its TypeScript type declares', async ({
     for (const url of guestPaths) {
         const response = await request.get(url);
         expect(response.ok(), url).toBe(true);
+        // A route that answers JSON (the sign-in dialog's list of verenigingen) renders no page.
+        if (response.headers()['content-type']?.startsWith('application/json')) continue;
         seen.push({ url, ...inertiaPage(await response.text(), url) });
     }
 

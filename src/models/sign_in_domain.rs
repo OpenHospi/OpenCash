@@ -10,6 +10,7 @@ use laravel::db;
 use laravel::errors::Status;
 use laravel::model::{create, model, update};
 use laravel::time::Timestamp;
+use serde::Serialize;
 
 use crate::models::{AuditAction, AuditRecord, User, VerenigingId};
 
@@ -242,5 +243,38 @@ impl SignInDomain {
                 .map(|row| row.vereniging_id))
         })
         .await
+    }
+}
+
+/// A vereniging that "Inloggen via je vereniging" offers: approved by the OpenCash team, with an
+/// issuer, named by its KvK name and plaats.
+#[derive(Debug, Clone, PartialEq, Eq, db::FromRow, Serialize)]
+pub struct ListedVereniging {
+    pub id: VerenigingId,
+    pub name: String,
+    pub city: Option<String>,
+}
+
+impl ListedVereniging {
+    /// Returns every listed vereniging, by name, outside any vereniging's scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn all() -> laravel::Result<Vec<Self>> {
+        db::query!("SELECT id, name, city FROM sign_in_verenigingen()")
+            .select_as::<Self>()
+            .await
+    }
+
+    /// Returns the vereniging when it is listed, outside any vereniging's scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn find(id: VerenigingId) -> laravel::Result<Option<Self>> {
+        db::query!("SELECT id, name, city FROM sign_in_verenigingen() WHERE id = {id}")
+            .select_one_as::<Self>()
+            .await
     }
 }

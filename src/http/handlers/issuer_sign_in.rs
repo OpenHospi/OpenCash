@@ -9,7 +9,7 @@ use laravel::time::{SignedDuration, Timestamp};
 use laravel::url;
 use serde::{Deserialize, Serialize};
 
-use crate::http::handlers::{account_passkeys, home, second_factor, sign_in};
+use crate::http::handlers::{account_passkeys, home, second_factor, sign_in, sign_in_verenigingen};
 use crate::http::middleware::SignedIn;
 use crate::models::{
     AuditAction, AuditRecord, DEVICE_COOKIE, InvitationError, Invited, Issuer, IssuerError, IssuerGrant, KnownDevice,
@@ -241,10 +241,14 @@ pub async fn show(
                     .scope(async || SecondFactor::asked_of(&user).await)
                     .await?
             {
-                return Ok(redirect!(second_factor::show).with_cookie(device));
+                return Ok(redirect!(second_factor::show)
+                    .with_cookie(device)
+                    .with_cookie(sign_in_verenigingen::remember(user.vereniging_id)));
             }
 
-            Ok(Redirect::intended(home::show, ()).with_cookie(device))
+            Ok(Redirect::intended(home::show, ())
+                .with_cookie(device)
+                .with_cookie(sign_in_verenigingen::remember(user.vereniging_id)))
         }
         Err(error) => {
             let reason = match error.downcast_ref::<IssuerError>() {

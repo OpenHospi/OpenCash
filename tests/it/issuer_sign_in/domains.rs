@@ -106,11 +106,12 @@ async fn a_proven_domain_routes_the_e_mail_page_to_its_issuer(app: Application) 
     let domain = a.scope(async || SignInDomain::query().first_or_fail().await).await?;
     assert_eq!(domain.domain, "vereniging.example.test");
 
-    let passkey = |response: TestResponse| {
-        response.assert_invalid_messages(&[("email", "noAccount")]);
+    // An address the domain does not route gets the page every address gets.
+    let methods = |response: TestResponse| {
+        response.assert_redirect_to("/sign-in/methods");
     };
-    // Unproven: no account.
-    passkey(
+    // Unproven: no route.
+    methods(
         app.post("/sign-in")
             .form([("email", "wie@vereniging.example.test")])
             .await,
@@ -130,9 +131,9 @@ async fn a_proven_domain_routes_the_e_mail_page_to_its_issuer(app: Application) 
         .form([("email", "wie@vereniging.example.test")])
         .await;
     authorization(&routed);
-    // Another domain, and an unknown address at no domain, have no account.
-    passkey(app.post("/sign-in").form([("email", "wie@elders.example.test")]).await);
-    passkey(app.post("/sign-in").form([("email", "wie@gmail.com")]).await);
+    // Another domain, and an address at a public domain, have no route.
+    methods(app.post("/sign-in").form([("email", "wie@elders.example.test")]).await);
+    methods(app.post("/sign-in").form([("email", "wie@gmail.com")]).await);
 
     // Another vereniging cannot take the proven domain, even with the same record.
     let taken = b
@@ -147,7 +148,7 @@ async fn a_proven_domain_routes_the_e_mail_page_to_its_issuer(app: Application) 
     as_user(app.delete(format!("{SETTINGS}/domains/{}", domain.id)), a, &pen_a)
         .await
         .assert_redirect_to(SETTINGS);
-    passkey(
+    methods(
         app.post("/sign-in")
             .form([("email", "wie@vereniging.example.test")])
             .await,

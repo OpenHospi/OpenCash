@@ -5,7 +5,7 @@
 import type { RequestPayload } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/react';
 import { FingerprintIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,7 @@ export function PasskeyCard({
     onError,
     automatic = false,
     refused = false,
+    children,
 }: {
     title: string;
     description?: string;
@@ -42,6 +43,8 @@ export function PasskeyCard({
     automatic?: boolean;
     /** The server refused the last answer with a redirect, which carries no validation error. */
     refused?: boolean;
+    /** Other ways to go on, below the button. */
+    children?: ReactNode;
 }) {
     const t = useMessages();
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
@@ -114,6 +117,7 @@ export function PasskeyCard({
                         {button}
                     </Button>
                 )}
+                {children}
                 <div aria-live="polite">
                     {message && (
                         <Alert variant="destructive">
