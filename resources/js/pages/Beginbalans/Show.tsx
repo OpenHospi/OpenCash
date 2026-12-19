@@ -13,7 +13,7 @@ import { MakeAssetDialog } from '@/components/make-asset-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { type Xaf, XafMapping, XafUpload } from '@/components/xaf-import';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import {
@@ -251,15 +251,16 @@ export default function Show({
                                 <li key={line.line} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                                     <span>{line.account}</span>
                                     <span className="tabular-nums">{money(line.cost)}</span>
-                                    <Button
-                                        variant="link"
-                                        size="sm"
-                                        className="h-auto px-0"
-                                        nativeButton={false}
-                                        render={<Link href="/vaste-activa" />}
+                                    <Link
+                                        href="/vaste-activa"
+                                        className={buttonVariants({
+                                            variant: 'link',
+                                            size: 'sm',
+                                            className: 'h-auto px-0',
+                                        })}
                                     >
                                         {t.vasteActiva.count(line.assets)}
-                                    </Button>
+                                    </Link>
                                     {canAddDocument && (
                                         <MakeAssetDialog
                                             opening

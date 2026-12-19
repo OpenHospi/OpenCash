@@ -9,7 +9,7 @@ import { AccountLink, KindBadge, type AccountKind } from '@/components/account-l
 import { KvkExtractCard, type KvkExtractAsk } from '@/components/kvk-extract-card';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import {
     Card,
     CardAction,
@@ -124,10 +124,10 @@ function DeclaratiesCard({ declaraties }: { declaraties: OwnDeclaraties }) {
                     {t.overview.open(declaraties.open)}
                 </CardTitle>
                 <CardAction>
-                    <Button size="sm" nativeButton={false} render={<Link href={declaraties.href} />}>
+                    <Link href={declaraties.href} className={buttonVariants({ size: 'sm' })}>
                         <PlusIcon data-icon="inline-start" />
                         {t.home.newDeclaratie}
-                    </Button>
+                    </Link>
                 </CardAction>
             </CardHeader>
         </Card>
@@ -152,10 +152,10 @@ function Body({ view }: { view: View }) {
                             <EmptyDescription>{t.overview.emptyLine}</EmptyDescription>
                         </EmptyHeader>
                         <EmptyContent>
-                            <Button nativeButton={false} render={<Link href="/_fixtures/boekingen/nieuw" />}>
+                            <Link href="/_fixtures/boekingen/nieuw" className={buttonVariants()}>
                                 <PlusIcon data-icon="inline-start" />
                                 {t.boekingen.new}
-                            </Button>
+                            </Link>
                         </EmptyContent>
                     </Empty>
                 );
@@ -271,14 +271,12 @@ function Body({ view }: { view: View }) {
                                     <h2>{t.home.lastEntries}</h2>
                                 </CardTitle>
                                 <CardAction>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        nativeButton={false}
-                                        render={<Link href="/_fixtures/boekingen" />}
+                                    <Link
+                                        href="/_fixtures/boekingen"
+                                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                                     >
                                         {t.home.allEntries}
-                                    </Button>
+                                    </Link>
                                 </CardAction>
                             </CardHeader>
                             <CardContent>
@@ -342,14 +340,12 @@ function Body({ view }: { view: View }) {
                         <CardHeader>
                             <CardTitle id="saldibalans">{t.navigation.saldibalans}</CardTitle>
                             <CardAction>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    nativeButton={false}
-                                    render={<Link href="/_fixtures/boekingen" />}
+                                <Link
+                                    href="/_fixtures/boekingen"
+                                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                                 >
                                     {t.home.allEntries}
-                                </Button>
+                                </Link>
                             </CardAction>
                         </CardHeader>
                         <CardContent>

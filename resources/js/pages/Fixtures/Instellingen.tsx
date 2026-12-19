@@ -35,7 +35,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldContent, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -360,14 +360,12 @@ function Boekjaren({ boekjaren }: BoekjarenData) {
                                     <div className="flex justify-end gap-2">
                                         {boekjaar.status === 'open' && (
                                             <Fragment>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    nativeButton={false}
-                                                    render={<Link href="/_fixtures/beginbalans" />}
+                                                <Link
+                                                    href="/_fixtures/beginbalans"
+                                                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                                                 >
                                                     {t.navigation.beginbalans}
-                                                </Button>
+                                                </Link>
                                                 <Button
                                                     variant="outline"
                                                     size="sm"

@@ -9,7 +9,7 @@ import { type AssetLine, MakeAssetDialog } from '@/components/make-asset-dialog'
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import {
@@ -80,22 +80,21 @@ export default function Boeking({
             action={
                 canBook && (
                     <div className="flex gap-2">
-                        <Button
-                            variant="outline"
-                            nativeButton={false}
-                            render={<Link href="/_fixtures/boekingen/nieuw?state=balanced" />}
+                        <Link
+                            href="/_fixtures/boekingen/nieuw?state=balanced"
+                            className={buttonVariants({ variant: 'outline' })}
                         >
                             <CopyIcon data-icon="inline-start" />
                             <span className="hidden sm:inline">{t.boekingen.copy}</span>
-                        </Button>
+                        </Link>
                         {!paired && (
-                            <Button
-                                nativeButton={false}
-                                render={<Link href={`/_fixtures/boekingen/nieuw?correctie=${entry.number}`} />}
+                            <Link
+                                href={`/_fixtures/boekingen/nieuw?correctie=${entry.number}`}
+                                className={buttonVariants()}
                             >
                                 <Undo2Icon data-icon="inline-start" />
                                 {t.boekingen.correct}
-                            </Button>
+                            </Link>
                         )}
                     </div>
                 )
@@ -177,15 +176,16 @@ export default function Boeking({
                                             {line.asset && (
                                                 <div className="mt-1">
                                                     {line.asset.id !== null ? (
-                                                        <Button
-                                                            variant="link"
-                                                            size="sm"
-                                                            className="h-auto px-0"
-                                                            nativeButton={false}
-                                                            render={<Link href="/_fixtures/vaste-activa" />}
+                                                        <Link
+                                                            href="/_fixtures/vaste-activa"
+                                                            className={buttonVariants({
+                                                                variant: 'link',
+                                                                size: 'sm',
+                                                                className: 'h-auto px-0',
+                                                            })}
                                                         >
                                                             {t.vasteActiva.view}
-                                                        </Button>
+                                                        </Link>
                                                     ) : (
                                                         canBook && (
                                                             <MakeAssetDialog

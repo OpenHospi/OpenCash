@@ -132,10 +132,10 @@ export default function Home({
                                     {t.overview.open(declaraties.open)}
                                 </CardTitle>
                                 <CardAction>
-                                    <Button size="sm" nativeButton={false} render={<Link href={declaraties.href} />}>
+                                    <Link href={declaraties.href} className={buttonVariants({ size: 'sm' })}>
                                         <PlusIcon data-icon="inline-start" />
                                         {t.home.newDeclaratie}
-                                    </Button>
+                                    </Link>
                                 </CardAction>
                             </CardHeader>
                         </Card>
@@ -254,10 +254,10 @@ function Books({ ledger, boekjaar }: { ledger: Ledger; boekjaar: number }) {
                 </EmptyHeader>
                 {ledger.canBook && (
                     <EmptyContent>
-                        <Button nativeButton={false} render={<Link href="/boekingen/nieuw" />}>
+                        <Link href="/boekingen/nieuw" className={buttonVariants()}>
                             <PlusIcon data-icon="inline-start" />
                             {t.boekingen.new}
-                        </Button>
+                        </Link>
                     </EmptyContent>
                 )}
             </Empty>
@@ -395,14 +395,12 @@ function Books({ ledger, boekjaar }: { ledger: Ledger; boekjaar: number }) {
                             <h2>{t.home.lastEntries}</h2>
                         </CardTitle>
                         <CardAction>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                nativeButton={false}
-                                render={<Link href={`/boekingen?boekjaar=${boekjaar}`} />}
+                            <Link
+                                href={`/boekingen?boekjaar=${boekjaar}`}
+                                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                             >
                                 {t.home.allEntries}
-                            </Button>
+                            </Link>
                         </CardAction>
                     </CardHeader>
                     <CardContent>
@@ -481,14 +479,12 @@ function Audit({ view, boekjaren }: { view: Kascommissie; boekjaren: Boekjaren }
                         <h2>{t.navigation.saldibalans}</h2>
                     </CardTitle>
                     <CardAction>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            nativeButton={false}
-                            render={<Link href={`/boekingen?boekjaar=${boekjaren.shown}`} />}
+                        <Link
+                            href={`/boekingen?boekjaar=${boekjaren.shown}`}
+                            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                         >
                             {t.home.allEntries}
-                        </Button>
+                        </Link>
                     </CardAction>
                 </CardHeader>
                 <CardContent>

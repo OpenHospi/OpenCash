@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 
 import { Page } from '@/components/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldLabel } from '@/components/ui/field';
@@ -268,17 +268,15 @@ export default function Uitbetalen({ banks, declaraties, canPay }: Props) {
                                         <TableCell>
                                             {declaratie.file && (
                                                 <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:justify-end sm:gap-2">
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        nativeButton={false}
-                                                        render={<a href={declaratie.file.href} />}
+                                                    <a
+                                                        href={declaratie.file.href}
+                                                        className={buttonVariants({ size: 'sm', variant: 'outline' })}
                                                     >
                                                         <DownloadIcon data-icon="inline-start" />
                                                         <span className="sr-only sm:not-sr-only">
                                                             {d.downloadAgain}
                                                         </span>
-                                                    </Button>
+                                                    </a>
                                                     {canPay && (
                                                         <Button
                                                             size="sm"

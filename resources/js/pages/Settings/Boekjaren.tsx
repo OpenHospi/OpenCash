@@ -19,7 +19,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -136,14 +136,12 @@ export default function Boekjaren({ boekjaren, next, rgs, canEdit, errors }: Pro
                                     <TableCell className="text-right">
                                         <div className="flex flex-wrap justify-end gap-2">
                                             {boekjaar.state === 'open' && boekjaar.first && (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    nativeButton={false}
-                                                    render={<Link href="/beginbalans" />}
+                                                <Link
+                                                    href="/beginbalans"
+                                                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                                                 >
                                                     {t.navigation.beginbalans}
-                                                </Button>
+                                                </Link>
                                             )}
                                             {boekjaar.state === 'open' && (
                                                 <Button

@@ -137,7 +137,7 @@ test('a KvK number that is no number stays on step 1', async ({ page }) => {
 test('the in-use page points to the penningmeester and sign-in', async ({ page }, testInfo) => {
     await page.goto('/aanmelden/in-gebruik');
     await expect(page.getByRole('heading', { level: 1, name: 'Jullie vereniging gebruikt OpenCash al' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Inloggen' })).toHaveAttribute('href', '/sign-in');
+    await expect(page.getByRole('link', { name: 'Inloggen' })).toHaveAttribute('href', '/sign-in');
     await expect(page.getByRole('link', { name: 'support@opencash.nl' })).toHaveAttribute(
         'href',
         'mailto:support@opencash.nl',

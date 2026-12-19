@@ -33,7 +33,7 @@ import type { Recurring } from '@/pages/Boekingen/Terugkerend';
 import type { Subkostenplaatsen } from '@/components/subkostenplaats-select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -366,15 +366,14 @@ function Due({ due }: { due: Recurring[] }) {
                                         <SkipForwardIcon data-icon="inline-start" />
                                         {r.skip}
                                     </Button>
-                                    <Button
-                                        size="sm"
+                                    <Link
+                                        href={`/boekingen/nieuw?recurring=${item.id}`}
                                         aria-label={`${t.teVerwerken.book}: ${name}`}
-                                        nativeButton={false}
-                                        render={<Link href={`/boekingen/nieuw?recurring=${item.id}`} />}
+                                        className={buttonVariants({ size: 'sm' })}
                                     >
                                         <NotebookPenIcon data-icon="inline-start" />
                                         {t.teVerwerken.book}
-                                    </Button>
+                                    </Link>
                                 </div>
                             </li>
                         );

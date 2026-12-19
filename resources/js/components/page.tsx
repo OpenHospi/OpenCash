@@ -18,7 +18,7 @@ import type { Shell } from '@/components/app-sidebar';
 import { HintBadge } from '@/components/hint';
 import { ReviewAnswer } from '@/components/review-answer';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useFormat, useMessages } from '@/lang';
@@ -129,26 +129,22 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                         )}
                         {banner.kind === 'pending' && banner.extract && (
                             <div className="col-start-2 mt-2">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    nativeButton={false}
-                                    render={<Link href="/home#kvk-uittreksel" />}
+                                <Link
+                                    href="/home#kvk-uittreksel"
+                                    className={buttonVariants({ size: 'sm', variant: 'outline' })}
                                 >
                                     {t.banner.extract}
-                                </Button>
+                                </Link>
                             </div>
                         )}
                         {exporting && (
                             <div className="col-start-2 mt-2">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    nativeButton={false}
-                                    render={<Link href="/settings/export" />}
+                                <Link
+                                    href="/settings/export"
+                                    className={buttonVariants({ size: 'sm', variant: 'outline' })}
                                 >
                                     {t.banner.export}
-                                </Button>
+                                </Link>
                             </div>
                         )}
                     </Alert>

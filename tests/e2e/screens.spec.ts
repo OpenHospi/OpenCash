@@ -170,12 +170,10 @@ test('the signup waits for the recovery codes to be kept', async ({ page, contex
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/_fixtures/aanmelden?stap=4');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Herstelcodes');
-    const next = page.getByRole('button', { name: 'Volgende' });
-    await expect(next).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('button', { name: 'Volgende' })).toHaveAttribute('aria-disabled', 'true');
     await page.getByRole('button', { name: 'Kopiëren' }).click();
     await expect(page.getByRole('status')).toHaveText('Gekopieerd.');
-    await expect(next).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(next).toHaveAttribute('href', '/_fixtures/aanmelden?stap=5');
+    await expect(page.getByRole('link', { name: 'Volgende' })).toHaveAttribute('href', '/_fixtures/aanmelden?stap=5');
 });
 
 for (const width of [320, 390]) {
@@ -646,7 +644,7 @@ test('a suspended vereniging sees the reason and the way to its export', async (
     await expect(
         page.getByText('Reden: Er ging spam via OpenCash uit naar adressen buiten de vereniging.'),
     ).toBeVisible();
-    await expect(page.getByRole('main').getByRole('button', { name: 'Naar export' })).toHaveAttribute(
+    await expect(page.getByRole('main').getByRole('link', { name: 'Naar export' })).toHaveAttribute(
         'href',
         '/settings/export',
     );
@@ -684,7 +682,7 @@ test('a rejected vereniging sees the reason and the way to its export', async ({
     await page.goto('/_fixtures/home?banner=rejected');
     await expect(page.getByRole('main').getByText('Jullie aanmelding is afgewezen.', { exact: false })).toBeVisible();
     await expect(page.getByText('Reden: Geen vereniging')).toBeVisible();
-    await expect(page.getByRole('main').getByRole('button', { name: 'Naar export' })).toHaveAttribute(
+    await expect(page.getByRole('main').getByRole('link', { name: 'Naar export' })).toHaveAttribute(
         'href',
         '/settings/export',
     );
@@ -734,11 +732,11 @@ for (const width of [320, 390]) {
     });
 
     for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected']) {
-        test(`the ${banner} banner's button stays clear of its text at ${width} px`, async ({ page }, testInfo) => {
+        test(`the ${banner} banner's link stays clear of its text at ${width} px`, async ({ page }, testInfo) => {
             await page.setViewportSize({ width, height: 844 });
             await page.goto(`/_fixtures/home?banner=${banner}`);
             const alert = page.locator('[data-slot=alert]').first();
-            await expectApart(alert.locator('[data-slot=alert-description]'), alert.getByRole('button'));
+            await expectApart(alert.locator('[data-slot=alert-description]'), alert.getByRole('link'));
             await screenshot(page, testInfo, `banner-${banner}-${width}`);
         });
     }
@@ -759,5 +757,16 @@ for (const width of [320, 390]) {
                 expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width);
             }
         }
+    });
+}
+
+// NOTE: WCAG 2.2 SC 4.1.2: a banner's action goes to another page, so it is a link, never a button.
+for (const banner of ['pending', 'readonly', 'suspended', 'leaving', 'rejected']) {
+    test(`the ${banner} banner's action is a link`, async ({ page }) => {
+        await page.goto(`/_fixtures/home?banner=${banner}`);
+        const alert = page.locator('[data-slot=alert]').first();
+        await expect(alert.getByRole('link')).toHaveCount(1);
+        await expect(alert.getByRole('button')).toHaveCount(0);
+        await expectNoAxeViolations(page);
     });
 }
