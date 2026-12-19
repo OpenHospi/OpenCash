@@ -53,12 +53,7 @@ pub async fn show(
     // NOTE: Ponto Connect v2 services, "Account Reauthorization": the bank sends the customer back
     // without a code; a read with a synchronization then takes the renewed consent's end.
     if callback.code.is_none() && callback.state.is_none() && session.pull::<bool>(REAUTHORIZING) == Some(true) {
-        PontoRead {
-            vereniging: user.vereniging_id,
-            customer_ip: Some(request.ip().to_string()),
-        }
-        .dispatch()
-        .await?;
+        PontoRead::requested(user.vereniging_id, request.ip().to_string()).await?;
         inertia.flash("ponto", "reading");
         return Ok(redirect!(integrations::show, Integration::Ponto.slug()));
     }
@@ -73,7 +68,12 @@ pub async fn show(
         (Some(_), Some(_), _) | (Some(_), None, None) => "denied",
         (Some(pending), None, Some(code)) => {
             match connect(&user, &ponto, code, &pending.verifier, &request_id.to_string()).await {
-                Ok(()) => "connected",
+                // NOTE: decision of 2026-12-19 on #181: the first link reads the accounts at once,
+                // with a synchronization the penningmeester asks for (Ponto Connect v2, "Synchronizations").
+                Ok(()) => {
+                    PontoRead::requested(user.vereniging_id, request.ip().to_string()).await?;
+                    "connected"
+                }
                 Err(error) => match error.downcast_ref::<PontoConnectionError>() {
                     Some(PontoConnectionError::MissingScope) => "scopes",
                     Some(PontoConnectionError::Taken) => "taken",

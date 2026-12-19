@@ -179,7 +179,20 @@ pub(crate) fn ponto(
     ponto_after(client::fake(), tokens, organization, accounts)
 }
 
-/// Adds Ponto's routes of [`ponto`] after the routes `fake` already matches first.
+/// The synchronization every read with a customer's address asks Ponto for.
+pub(crate) const SYNCHRONIZATION: &str = "00000000-0000-4000-8000-0000000575c1";
+
+/// Ponto's answer on synchronization `SYNCHRONIZATION` in `status`.
+fn synchronization(status: &str) -> Value {
+    json!({ "data": {
+        "type": "synchronization",
+        "id": SYNCHRONIZATION,
+        "attributes": { "status": status, "errors": [], "resourceType": "account", "subtype": "accountTransactions" },
+    } })
+}
+
+/// Adds Ponto's routes of [`ponto`] after the routes `fake` already matches first: every account
+/// without transactions, and each synchronization succeeds.
 pub(crate) fn ponto_after(
     fake: client::HttpFake,
     tokens: impl Into<client::FakeHandler>,
@@ -197,6 +210,12 @@ pub(crate) fn ponto_after(
             &format!("{API}/userinfo"),
             json!({ "sub": organization, "name": "Synthetische Studievereniging", "onboardingComplete": true }),
         )
+        .with(
+            &format!("{API}/accounts/*/transactions*"),
+            json!({ "data": [], "links": {}, "meta": { "paging": { "limit": 100 } } }),
+        )
+        .with(&format!("{API}/synchronizations/*"), synchronization("success"))
+        .with(&format!("{API}/synchronizations"), synchronization("pending"))
         .with(
             &format!("{API}/accounts*"),
             json!({ "data": accounts, "links": {}, "meta": { "paging": { "limit": 100 } } }),

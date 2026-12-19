@@ -2159,6 +2159,7 @@ const nl = {
             startTitle: 'Inlezen vanaf',
             startWhy: 'Een eerdere dag leest de regels ervoor ook in. Een latere dag verwijdert geen regels.',
             readAt: (at: string) => `Laatst ingelezen ${at}`,
+            readingNow: 'Bezig met inlezen…',
             refresh: 'Nu verversen',
             renew: 'Toestemming vernieuwen',
             reauthorize:
@@ -2179,7 +2180,7 @@ const nl = {
             } as Record<string, string>,
             ponto: {
                 connected: 'Ponto is gekoppeld.',
-                reading: 'OpenCash leest de rekeningen nu in. Ververs de pagina over een minuut.',
+                reading: 'OpenCash leest de rekeningen nu in.',
                 denied: 'De koppeling is bij Ponto geweigerd.',
                 invalid: 'Dit antwoord van Ponto hoort bij geen koppeling van deze sessie. Probeer het opnieuw.',
                 scopes: 'Ponto gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en geef alle rechten.',

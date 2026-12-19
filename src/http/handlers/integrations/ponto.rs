@@ -6,7 +6,7 @@
 use opencash_bank::MaskedIban;
 use serde_json::{Value, json};
 
-use crate::models::{PontoAccount, PontoConnection, PontoConsent, User};
+use crate::models::{PontoAccount, PontoConnection, PontoConsent, PontoRead, User};
 
 /// The Ponto organisation and its accounts, each with its masked IBAN or the kind of its reference,
 /// and whether OpenCash reads it: a euro account with an IBAN once the vereniging registered it.
@@ -41,6 +41,7 @@ pub(super) async fn details(user: &User) -> laravel::Result<Value> {
         "organization": connection.decrypt_organization_name().await?,
         "connectedAt": connection.connected_at,
         "readAt": connection.read_at,
+        "reading": PontoRead::running(vereniging).await?,
         "reauthorize": connection.reauthorize,
         "accounts": accounts,
         "consent": PontoConsent::banner(user).await?,
