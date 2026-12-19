@@ -19,13 +19,13 @@ use crate::http::handlers::{
     document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home,
     iban_prefill, integrations, invitation_issuer, invitations, issuer_reauthentications, issuer_sign_in,
     journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, kvk_extracts, language,
-    leave_confirmations, leaving, mollie_authorizations, mollie_connections, mollie_days, mollie_invoices,
-    mollie_movements, mollie_openings, mollie_settlements, mollie_starts, omzetbelastingnummers, ontvanger_gegevens,
-    ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
-    recovery_codes, recurring_bookings, recurring_skips, redactions, reports, rgs_moves, roles, second_factor,
-    sessions, sign_in, sign_in_choices, sign_in_domains, sign_in_settings, signup, site, skipped_start_items,
-    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vrijwilligersregeling_jaren,
-    xaf_import_confirmations, xaf_imports,
+    leave_confirmations, leaving, mollie_authorizations, mollie_congressus_profiles, mollie_connections, mollie_days,
+    mollie_invoices, mollie_movements, mollie_openings, mollie_settlements, mollie_starts, omzetbelastingnummers,
+    ontvanger_gegevens, ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys,
+    penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings, recurring_skips, redactions,
+    reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_choices, sign_in_domains, sign_in_settings,
+    signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations,
+    users, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -319,6 +319,7 @@ pub fn routes(route: &mut Router) {
         route.delete("/integrations/mollie", mollie_connections::destroy);
         route.get("/integrations/mollie/callback", mollie_authorizations::show);
         route.post("/integrations/mollie/start", mollie_starts::store);
+        route.post("/integrations/mollie/congressus", mollie_congressus_profiles::store);
         route.post("/integrations/mollie/opening", mollie_openings::store);
         route.get("/settings/export", exports::index);
         route.get("/exports/{boekjaar}", exports::show);

@@ -25,6 +25,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("organization");
             table.foreign_id("connected_by").references("users");
             table.timestamp_tz("connected_at").use_current();
+            // The Mollie website profile Congressus takes its payments through, which the
+            // penningmeester marks; its payments settle Congressus invoices on Debiteuren.
+            table.text("congressus_profile").nullable();
             table.unique(["vereniging_id"]);
         })
         .await?;

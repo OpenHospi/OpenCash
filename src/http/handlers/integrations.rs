@@ -18,6 +18,7 @@ use crate::models::{
     Account, Bookable, CongressusInvoice, CongressusKey, IntegrationPolicy, MollieConnection, MollieConnectionError,
     RolePolicy, User, today,
 };
+use crate::mollie;
 
 /// Shows the Congressus API key and whether Mollie is connected, to which organisation and since
 /// when; to the penningmeester also the start of the pull and the opening entry it proposes.
@@ -28,7 +29,8 @@ pub async fn index(
     request: Request,
 ) -> laravel::Result<Page> {
     user.authorize(RolePolicy::view, ()).await?;
-    let congressus = match CongressusKey::of(user.vereniging_id).await? {
+    let key = CongressusKey::of(user.vereniging_id).await?;
+    let congressus = match &key {
         Some(key) => Some(json!({
             "savedAt": key.saved_at,
             "syncOutcome": key.sync_outcome,
@@ -59,10 +61,14 @@ pub async fn index(
             };
             if can_edit {
                 setup = start_setup(&user, &request_id.to_string(), &mut connection, &accounts, english).await?;
+                if key.is_some() {
+                    setup["profiles"] = profiles(&mut connection).await?;
+                }
             }
             Some(json!({
                 "organization": connection.organization_name().await?,
                 "connectedAt": connection.connected_at,
+                "congressusProfile": connection.congressus_profile,
                 "start": connection.pull_from.map(|on| json!({
                     "on": on,
                     "account": connection.account_id.and_then(label),
@@ -134,6 +140,24 @@ async fn start_setup(
             .map(|account| numbered(account, english))
             .collect::<Vec<_>>(),
     }))
+}
+
+/// The website profiles of the Mollie organisation, to mark the one Congressus takes its payments
+/// through; `"unreachable"` when Mollie does not answer.
+async fn profiles(connection: &mut MollieConnection) -> laravel::Result<Value> {
+    let listed = async {
+        let access = connection.access().await?;
+        Ok::<_, laravel::Error>(mollie::profiles(&access).await.map_err(MollieConnectionError::from)?)
+    }
+    .await;
+    match listed {
+        Ok(profiles) => Ok(json!(profiles)),
+        // NOTE: reliability: an outage shows as such, never as an empty list.
+        Err(error) if matches!(error.downcast_ref(), Some(MollieConnectionError::Mollie(_))) => {
+            Ok(json!("unreachable"))
+        }
+        Err(error) => Err(error),
+    }
 }
 
 fn numbered(account: &Bookable, english: bool) -> Value {
