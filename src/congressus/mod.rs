@@ -5,6 +5,7 @@
 //! 4.4, "Congressus-API").
 
 pub mod invoices;
+pub mod members;
 pub mod money;
 
 use laravel::errors::Status;

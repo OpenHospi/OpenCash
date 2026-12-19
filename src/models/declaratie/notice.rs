@@ -12,7 +12,7 @@ use super::{Declaratie, DeclaratieId};
 use crate::http::handlers::declaraties;
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::reports::export::money;
-use crate::models::{User, Vereniging, VerenigingId};
+use crate::models::{MailKind, User, Vereniging, VerenigingId};
 
 /// The e-mail to the submitter of a declaratie, with its amount, its description and a link to it.
 // NOTE: docs/ARCHITECTURE.md 4.4 (owner, 2026-12-15): a member gets an e-mail for every submitted
@@ -67,6 +67,9 @@ pub struct DeclaratieNotice {
 impl DeclaratieNotice {
     async fn handle(self) -> laravel::Result<()> {
         let vereniging = self.vereniging;
+        if !MailKind::DeclaratieSubmitted.sent_by(vereniging).await? {
+            return Ok(());
+        }
         let (person, notice) = vereniging
             .scope(async || {
                 let declaratie = Declaratie::query()

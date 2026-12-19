@@ -72,6 +72,9 @@ pub enum AdminAction {
     HoldStarted,
     /// The bestuur recorded that the order to preserve the vereniging's data ended.
     HoldLifted,
+    /// The bestuur sent a notice to one vereniging, or to every vereniging when the record names
+    /// none; the app sends it (verwerkersovereenkomst artikel 10, 12, 13, 18 and 19).
+    NoticeSent,
     /// The scheduled exit deletion destroyed the key of a vereniging that left; its rows follow in
     /// the same run (`docs/ARCHITECTURE.md` 4.11).
     KeyDeleted,
@@ -130,6 +133,44 @@ impl AdminAuditRecord {
         })
         .await
     }
+}
+
+impl AdminAuditRecord {
+    /// Records that `admin` sends a notice with `subject` and `body` to `vereniging`, or to every
+    /// vereniging, in one transaction. The app sends it within a minute; the database refuses a
+    /// notice by the support role.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn send_notice(
+        admin: &Admin,
+        vereniging: Option<VerenigingId>,
+        subject: &str,
+        body: &str,
+    ) -> laravel::Result<Self> {
+        db::transaction(async |_| {
+            let record = Self::record(admin, AdminAction::NoticeSent, vereniging).await?;
+            create!(AdminNotice {
+                record_id: record.id,
+                subject,
+                body
+            })
+            .await?;
+            Ok(record)
+        })
+        .await
+    }
+}
+
+/// A notice of the stichting's bestuur: its subject and text beside its record in the admin audit
+/// chain. The app reads it to send it; the admin writes it and never sees an address.
+#[model(table = "admin_notices")]
+pub struct AdminNotice {
+    pub id: i64,
+    pub record_id: i64,
+    pub subject: String,
+    pub body: String,
 }
 
 /// Why the bestuur took a decision. It lies beside its record, outside the hash chain, because free

@@ -129,7 +129,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "admin_audit_records_action_check",
                 db::raw!(
                     "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
-                                'hold_started', 'hold_lifted', 'key_deleted')"
+                                'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted')"
                 ),
             );
             // Only the scheduled exit deletion writes the deletion of a key, and it writes nothing else.
