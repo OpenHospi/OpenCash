@@ -1,40 +1,34 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The Congressus webhooks and the role watch (#56, #856), against a Congressus the HTTP fake
-//! plays with synthetic answers shaped as the Congressus API v30 document. A signed call only
-//! queues the watch; the watch reads Congressus itself and tells the penningmeester once when a
-//! membership behind a confirmed role ended, and the role stays.
+//! The Congressus webhooks (#856), against a Congressus the HTTP fake plays with synthetic answers
+//! shaped as the Congressus API v30 document: one signed webhook for the `member` signal, whose
+//! calls count only with a valid signature.
 
 use std::sync::{Arc, Mutex};
 
 use app::config::services::OpenBao;
+use app::congressus::Congressus;
 use app::congressus::webhooks::signed;
-use app::mail::EndedMail;
-use app::models::{CongressusRoleWatch, CongressusWebhook, RoleKind, VerenigingId};
+use app::models::{CongressusWebhook, VerenigingId};
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
-use laravel::mail;
 use laravel::model::create;
-use laravel::queue;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::time::civil::date;
 use serde_json::{Value, json};
 
 use crate::roles::{Cast, as_user};
 
 const KEY: &str = "SyntheticCongressusKey01";
-const PAGE: &str = "/settings/users/congressus-roles";
 const SECRET: &str = "SyntheticSigningSecret01";
-const BODY: &str = r#"{"webhook_id":901,"webhook_event":"group_membership","webhook_event_trigger":"group_membership_updated","created":"2026-12-18T12:00:00","data":[{"id":702}]}"#;
+const BODY: &str = r#"{"webhook_id":901,"webhook_event":"member","webhook_event_trigger":"member_updated","created":"2026-12-18T12:00:00","data":[{"id":702}]}"#;
 
 fn page(data: Value) -> Value {
     json!({ "data": data, "has_next": false, "has_prev": false, "next_num": null, "prev_num": null, "total": 0 })
 }
 
-/// Fakes Congressus with group 70 ("Bestuur"), where the aspirant (member 22) is a member until
-/// 31 December 2026. A created webhook answers with `secret`; the URLs it was given are kept.
+/// Fakes Congressus, where a created webhook answers with `secret`; the URLs it was given are kept.
 fn congressus(secret: Option<&'static str>, urls: Arc<Mutex<Vec<String>>>) -> client::HttpFake {
     let openbao = laravel::config()
         .section::<OpenBao>()
@@ -44,22 +38,6 @@ fn congressus(secret: Option<&'static str>, urls: Arc<Mutex<Vec<String>>>) -> cl
     client::fake()
         .allow_stray_requests([format!("{openbao}/*")])
         .with("api.congressus.nl/v30/vat-categories*", page(json!([])))
-        .with(
-            "api.congressus.nl/v30/groups/memberships*",
-            page(json!([{ "id": 702, "member_id": 22, "group_id": 70, "start": "2026-09-01", "end": "2026-12-31", "function": "Secretaris" }])),
-        )
-        .with(
-            "api.congressus.nl/v30/groups/70",
-            json!({ "id": 70, "folder_id": 9, "name": "Bestuur", "slug": "bestuur" }),
-        )
-        .with(
-            "api.congressus.nl/v30/groups*",
-            page(json!([{ "id": 70, "folder_id": 9, "name": "Bestuur", "slug": "bestuur" }])),
-        )
-        .with(
-            "api.congressus.nl/v30/members/22",
-            json!({ "id": 22, "first_name": "Aspirant", "primary_last_name_main": "Synthetisch", "email": "aspirant@example.test" }),
-        )
         .with("api.congressus.nl/v30/webhooks*", move |request: &Request| {
             if request.method() == Method::DELETE {
                 return client::response().status(204);
@@ -107,10 +85,8 @@ fn now() -> i64 {
     laravel::now().timestamp().as_second()
 }
 
-/// Connects Congressus, maps group 70 to the bestuur, and confirms the aspirant's proposal on
-/// 18 December 2026.
-async fn confirmed(app: &Application, cast: &Cast) -> laravel::Result<()> {
-    app.travel_to(date(2026, 12, 18).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+/// Saves the Congressus key of `cast` and registers its webhooks.
+async fn connected(app: &Application, cast: &Cast) -> laravel::Result<()> {
     as_user(
         app.post("/integrations/congressus").json(json!({ "key": KEY })),
         cast.id,
@@ -118,33 +94,8 @@ async fn confirmed(app: &Application, cast: &Cast) -> laravel::Result<()> {
     )
     .await
     .assert_redirect_to("/settings/koppelingen/congressus");
-    as_user(
-        app.post(PAGE).json(json!({ "group_id": 70, "kind": "bestuur" })),
-        cast.id,
-        &cast.pen,
-    )
-    .await
-    .assert_redirect_to(PAGE);
-    as_user(app.post(format!("{PAGE}/sync")), cast.id, &cast.pen)
-        .await
-        .assert_redirect_to(PAGE);
-    let id = as_user(app.get(PAGE), cast.id, &cast.pen)
-        .await
-        .assert_inertia()
-        .prop("proposals")
-        .and_then(|proposals| proposals[0]["id"].as_i64())
-        .or_abort(404)?;
-    as_user(
-        app.post(format!("/settings/users/role-proposals/{id}/confirmation"))
-            .json(json!({})),
-        cast.id,
-        &cast.pen,
-    )
-    .await
-    .assert_redirect_to(PAGE);
-    assert_eq!(cast.kind(&cast.aspirant).await?, Some(RoleKind::Bestuur));
 
-    Ok(())
+    CongressusWebhook::register(cast.id, &Congressus::new(KEY.to_owned())).await
 }
 
 async fn webhooks(vereniging: VerenigingId) -> laravel::Result<Vec<CongressusWebhook>> {
@@ -219,18 +170,17 @@ fn a_signature_covers_the_timestamp_and_the_raw_body() {
 // NOTE: Congressus API v30 OpenAPI, `POST /v30/webhooks`: one webhook per signal, each with its own
 // signing secret, which OpenCash keeps encrypted.
 #[laravel::test]
-async fn the_watch_registers_a_signed_webhook_per_signal(app: Application) -> laravel::Result<()> {
+async fn registering_makes_one_signed_webhook_for_the_member_signal(app: Application) -> laravel::Result<()> {
     let urls = Arc::new(Mutex::new(Vec::new()));
     let http = congressus(Some(SECRET), Arc::clone(&urls));
     let cast = Cast::new(&app, "A").await?;
-    confirmed(&app, &cast).await?;
+    connected(&app, &cast).await?;
 
-    CongressusRoleWatch::run(cast.id).await?;
-    CongressusRoleWatch::run(cast.id).await?;
+    CongressusWebhook::register(cast.id, &Congressus::new(KEY.to_owned())).await?;
 
     let registered = webhooks(cast.id).await?;
     let signals: Vec<&str> = registered.iter().map(|webhook| webhook.signal.as_str()).collect();
-    assert_eq!(signals, ["member", "group_membership"]);
+    assert_eq!(signals, ["member"]);
     assert!(registered.iter().all(|webhook| webhook.congressus_id.is_some()));
     let sealed = registered[0].signing_secret.clone().unwrap_or_default();
     assert!(
@@ -238,12 +188,8 @@ async fn the_watch_registers_a_signed_webhook_per_signal(app: Application) -> la
         "the secret is encrypted"
     );
     let urls = urls.lock().expect("the URLs").clone();
-    assert_eq!(urls.len(), 2, "a second run registers nothing again");
-    assert_ne!(urls[0], urls[1], "each webhook has its own URL");
-    assert!(
-        urls.iter()
-            .all(|url| path(url).starts_with("/api/webhooks/congressus/"))
-    );
+    assert_eq!(urls.len(), 1, "a second registration registers nothing again");
+    assert!(path(&urls[0]).starts_with("/api/webhooks/congressus/"));
     http.assert_sent(|request: &Request| request.method() == Method::POST && request.data()["signal"] == "member");
 
     Ok(())
@@ -255,9 +201,8 @@ async fn the_watch_registers_a_signed_webhook_per_signal(app: Application) -> la
 async fn a_webhook_without_a_signing_secret_is_deleted_again(app: Application) -> laravel::Result<()> {
     let http = congressus(None, Arc::new(Mutex::new(Vec::new())));
     let cast = Cast::new(&app, "A").await?;
-    confirmed(&app, &cast).await?;
 
-    CongressusRoleWatch::run(cast.id).await?;
+    assert!(connected(&app, &cast).await.is_err());
 
     assert!(webhooks(cast.id).await?.is_empty());
     http.assert_sent(|request: &Request| {
@@ -267,18 +212,15 @@ async fn a_webhook_without_a_signing_secret_is_deleted_again(app: Application) -
     Ok(())
 }
 
-// NOTE: Congressus API v30, "Verifying signatures" and .claude/rules/reliability.md: a call only
-// queues the watch, and only with a valid signature less than five minutes old.
+// NOTE: Congressus API v30, "Verifying signatures": a call counts only with a valid signature
+// less than five minutes old.
 #[laravel::test]
-async fn only_a_signed_recent_call_queues_the_watch(app: Application) -> laravel::Result<()> {
+async fn only_a_signed_recent_call_is_accepted(app: Application) -> laravel::Result<()> {
     let urls = Arc::new(Mutex::new(Vec::new()));
     let _http = congressus(Some(SECRET), Arc::clone(&urls));
     let cast = Cast::new(&app, "A").await?;
-    let other = Cast::new(&app, "B").await?;
-    confirmed(&app, &cast).await?;
-    CongressusRoleWatch::run(cast.id).await?;
+    connected(&app, &cast).await?;
     let hook = path(&urls.lock().expect("the URLs")[0]);
-    let queue = queue::fake();
 
     call(&app, &hook, None).await.assert_status(401);
     call(&app, &hook, Some((now(), signature(now(), "{}"))))
@@ -298,16 +240,10 @@ async fn only_a_signed_recent_call_queues_the_watch(app: Application) -> laravel
     )
     .await
     .assert_status(401);
-    queue.assert_not_pushed::<CongressusRoleWatch>();
 
     call(&app, &hook, Some((now(), signature(now(), BODY))))
         .await
         .assert_ok();
-    call(&app, &hook, Some((now(), signature(now(), BODY))))
-        .await
-        .assert_ok();
-    queue.assert_pushed_where::<CongressusRoleWatch>(|job| job.job().vereniging == cast.id);
-    queue.assert_not_pushed_where::<CongressusRoleWatch>(|job| job.job().vereniging == other.id);
 
     Ok(())
 }
@@ -315,7 +251,7 @@ async fn only_a_signed_recent_call_queues_the_watch(app: Application) -> laravel
 // NOTE: Congressus API v30, "Webhooks": Congressus checks the URL before it answers the
 // registration, when OpenCash has no secret yet; that call is answered and acts on nothing.
 #[laravel::test]
-async fn a_call_while_the_registration_runs_is_answered_and_queues_nothing(app: Application) -> laravel::Result<()> {
+async fn a_call_while_the_registration_runs_is_answered(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
     let _http = congressus(Some(SECRET), Arc::new(Mutex::new(Vec::new())));
     as_user(
@@ -340,57 +276,10 @@ async fn a_call_while_the_registration_runs_is_answered_and_queues_nothing(app: 
             .map(drop)
         })
         .await?;
-    let queue = queue::fake();
 
     call(&app, &format!("/api/webhooks/congressus/{token}"), None)
         .await
         .assert_ok();
-    queue.assert_not_pushed::<CongressusRoleWatch>();
-
-    Ok(())
-}
-
-// NOTE: decision 5 on #56 and ASVS 5.0 8.3.2: the penningmeester hears once, the same day, that a
-// membership behind a confirmed role ended; the role stays until a person changes it.
-#[laravel::test]
-async fn an_ended_membership_tells_the_penningmeester_once_and_keeps_the_role(app: Application) -> laravel::Result<()> {
-    let _http = congressus(Some(SECRET), Arc::new(Mutex::new(Vec::new())));
-    let cast = Cast::new(&app, "A").await?;
-    let other = Cast::new(&app, "B").await?;
-    confirmed(&app, &cast).await?;
-    let mail = mail::fake();
-
-    CongressusRoleWatch::run(cast.id).await?;
-    mail.assert_nothing_sent();
-    as_user(app.get(PAGE), cast.id, &cast.pen)
-        .await
-        .assert_inertia()
-        .has_count("ended", 0);
-
-    app.travel_to(date(2027, 1, 1).at(7, 0, 0, 0).in_tz("Europe/Amsterdam")?);
-    CongressusRoleWatch::run(cast.id).await?;
-    CongressusRoleWatch::run(cast.id).await?;
-
-    let pen = cast.id.scope(async || cast.pen.person().await).await?;
-    mail.assert_sent_to::<EndedMail>(pen.email.as_str());
-    mail.assert_sent_times::<EndedMail>(1);
-    mail.assert_sent_where::<EndedMail>(|sent| sent.html().is_some_and(|html| html.contains("Aspirant Synthetisch")));
-    assert_eq!(
-        cast.kind(&cast.aspirant).await?,
-        Some(RoleKind::Bestuur),
-        "the role stays"
-    );
-    as_user(app.get(PAGE), cast.id, &cast.pen)
-        .await
-        .assert_inertia()
-        .has_count("ended", 1)
-        .equals("ended.0.name", "Aspirant Synthetisch")
-        .equals("ended.0.kind", "bestuur")
-        .equals("ended.0.endedOn", "2027-01-01");
-    as_user(app.get(PAGE), other.id, &other.pen)
-        .await
-        .assert_inertia()
-        .has_count("ended", 0);
 
     Ok(())
 }
@@ -401,20 +290,17 @@ async fn an_ended_membership_tells_the_penningmeester_once_and_keeps_the_role(ap
 async fn removing_the_key_deletes_the_webhooks(app: Application) -> laravel::Result<()> {
     let http = congressus(Some(SECRET), Arc::new(Mutex::new(Vec::new())));
     let cast = Cast::new(&app, "A").await?;
-    confirmed(&app, &cast).await?;
-    CongressusRoleWatch::run(cast.id).await?;
-    assert_eq!(webhooks(cast.id).await?.len(), 2);
+    connected(&app, &cast).await?;
+    assert_eq!(webhooks(cast.id).await?.len(), 1);
 
     as_user(app.delete("/integrations/congressus"), cast.id, &cast.pen)
         .await
         .assert_redirect_to("/settings/koppelingen/congressus");
 
     assert!(webhooks(cast.id).await?.is_empty());
-    for id in [901, 902] {
-        http.assert_sent(|request: &Request| {
-            request.method() == Method::DELETE && request.url().ends_with(&format!("/v30/webhooks/{id}"))
-        });
-    }
+    http.assert_sent(|request: &Request| {
+        request.method() == Method::DELETE && request.url().ends_with("/v30/webhooks/901")
+    });
 
     Ok(())
 }

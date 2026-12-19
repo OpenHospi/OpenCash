@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The webhooks OpenCash registers in a vereniging's Congressus administration, whose signed calls
-//! only start the role watch sooner (#56). The watch reads Congressus itself, so a missed,
-//! repeated or forged call costs time at most.
+//! The webhooks OpenCash registers in a vereniging's Congressus administration for the `member`
+//! signal, and the check of their signed calls (#856).
 
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
@@ -150,13 +149,13 @@ impl CongressusWebhook {
         Ok(())
     }
 
-    /// Checks a call at the URL of `token` against its webhook's signing secret and queues the role
-    /// watch of its vereniging. A webhook whose registration runs answers without acting.
+    /// Checks a call at the URL of `token` against its webhook's signing secret. A webhook whose
+    /// registration runs answers without acting.
     ///
     /// # Errors
     ///
     /// Returns a `401` for an unknown token, a missing or wrong signature or a timestamp more than
-    /// five minutes off; a [`crate::encryption::KeyError`], the database's and the queue's error.
+    /// five minutes off; a [`crate::encryption::KeyError`] and the database's error.
     pub async fn heard(
         token: &str,
         timestamp: Option<&str>,
