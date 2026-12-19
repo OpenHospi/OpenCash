@@ -253,7 +253,15 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
     let rekey = per_row.is_some()
         || matches!(
             table,
-            "bank_lines" | "declaraties" | "assets" | "mollie_transactions" | "congressus_invoices"
+            "bank_lines"
+                | "declaraties"
+                | "assets"
+                | "mollie_transactions"
+                | "congressus_invoices"
+                | "xaf_files"
+                | "xaf_accounts"
+                | "xaf_codes"
+                | "xaf_lines"
         );
     // The vereniging's own row is the one whose id is the vereniging.
     let owner = if table == "verenigingen" { "id" } else { "vereniging_id" };
@@ -290,7 +298,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
             Ok((rows.last().map(|(id, _)| *id), count))
         });
         // NOTE: the triggers that keep posted entries, linked documents, bank lines, declaraties,
-        // assets, booked Mollie movements and redacted Congressus invoices let only the rekey user
+        // assets, booked Mollie movements, redacted Congressus invoices and the XAF history let only the rekey user
         // rewrite their ciphertext (database/roles.sql), so their batches run as it.
         let (last, count) = if rekey {
             db::using_connection(REKEY_CONNECTION, batch).await?
