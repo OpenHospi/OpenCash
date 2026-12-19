@@ -185,12 +185,10 @@ impl VerenigingLogo {
     ///
     /// Returns the database's error.
     pub async fn approved_url(vereniging: VerenigingId) -> laravel::Result<Option<String>> {
-        let logo = db::query!("SELECT approved_logo_id({vereniging})")
-            .scalar::<Option<i64>>()
+        Ok(db::query!("SELECT approved_logo_url({vereniging})")
+            .scalar::<Option<String>>()
             .await?
-            .flatten();
-
-        Ok(logo.map(|logo| format!("/logos/{vereniging}/{logo}")))
+            .flatten())
     }
 
     /// Returns the approved logo `logo` of `vereniging` while it is the one shown publicly.

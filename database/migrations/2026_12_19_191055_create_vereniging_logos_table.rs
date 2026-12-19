@@ -64,6 +64,13 @@ END $$;
 REVOKE ALL ON FUNCTION approved_logo_id(bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION approved_logo_id(bigint) TO opencash;
 
+-- The address of /logos/{vereniging}/{logo}, null while no logo is approved.
+CREATE FUNCTION approved_logo_url(vereniging bigint) RETURNS text
+    LANGUAGE sql SET search_path = public, pg_temp
+    RETURN '/logos/' || vereniging || '/' || approved_logo_id(vereniging);
+REVOKE ALL ON FUNCTION approved_logo_url(bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION approved_logo_url(bigint) TO opencash;
+
 CREATE FUNCTION approved_logo(vereniging bigint, logo bigint) RETURNS bytea
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE

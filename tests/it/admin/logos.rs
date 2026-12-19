@@ -13,6 +13,7 @@ use laravel::mail;
 use laravel::queue;
 
 use super::*;
+use crate::issuer_sign_in::{Idp, connect, discovery};
 use crate::roles::{Cast, as_user};
 
 fn png(shade: u8) -> Vec<u8> {
@@ -122,7 +123,11 @@ async fn the_team_approves_or_rejects_a_logo(app: Application) -> laravel::Resul
             rejected.reason.as_deref(),
             Some("Het logo toont een merk van een ander.")
         );
-        assert_eq!(approved_url(a.id).await?, Some(public), "the approved logo stays");
+        assert_eq!(
+            approved_url(a.id).await?,
+            Some(public.clone()),
+            "the approved logo stays"
+        );
 
         // The bestuur hears the rejection once.
         let queued = queue::fake();
@@ -143,6 +148,14 @@ async fn the_team_approves_or_rejects_a_logo(app: Application) -> laravel::Resul
                 .unwrap_or_default()
                 .contains("Het logo toont een merk van een ander.")
         });
+
+        // The sign-in list shows the approved logo once the vereniging has an issuer (#812).
+        let idp = Idp::new();
+        let _http = idp.fake(discovery());
+        connect(app, a.id, &a.pen).await;
+        let list = app.get("/sign-in/verenigingen").await;
+        list.assert_ok();
+        assert_eq!(list.json()[0]["logo"], json!(public));
 
         Ok(())
     })
