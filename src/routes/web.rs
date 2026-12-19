@@ -20,10 +20,10 @@ use crate::http::handlers::{
     journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leave_confirmations,
     leaving, mollie_authorizations, mollie_connections, mollie_days, mollie_openings, mollie_starts,
     omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys,
-    penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings, recurring_skips, reports, rgs_moves,
-    roles, second_factor, sessions, sign_in, sign_in_choices, sign_in_domains, sign_in_settings, signup, site,
-    skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
-    vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
+    penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings, recurring_skips, reports,
+    review_answers, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_choices, sign_in_domains,
+    sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken,
+    user_invitations, users, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -280,6 +280,7 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/sign-in/domains", sign_in_domains::store);
         route.put("/settings/sign-in/domains/{domain}", sign_in_domains::update);
         route.delete("/settings/sign-in/domains/{domain}", sign_in_domains::destroy);
+        route.post("/aanmelding/vragen/{question}/antwoord", review_answers::store);
         route.post("/aan-de-slag/overgeslagen", skipped_start_items::store);
         route.delete("/aan-de-slag/overgeslagen", skipped_start_items::destroy);
         route.get("/settings/boekjaren", boekjaren::index);

@@ -35,7 +35,6 @@ pub fn routes(route: &mut Router) {
     route.get("/_fixtures/jaarafsluiting", fixtures::werk::jaarafsluiting);
     route.get("/_fixtures/aanmelden", fixtures::publiek::aanmelden);
     route.get("/_fixtures/overnemen", fixtures::publiek::overnemen);
-    route.get("/_fixtures/admin", fixtures::publiek::admin);
     route.get("/_fixtures/beheer", fixtures::beheer::index);
     route.get("/_fixtures/beheer/aanmeldingen", fixtures::beheer::aanmeldingen);
     route.get("/_fixtures/beheer/vereniging", fixtures::beheer::show);

@@ -188,5 +188,43 @@
         "reason": "Toelichting",
         "reply": "Heb je een vraag? Antwoord op deze e-mail.",
         "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "approved": {
+        "subject": "De aanmelding van :vereniging is goedgekeurd",
+        "title": "Aanmelding goedgekeurd",
+        "body": "Het OpenCash-team heeft de aanmelding van :vereniging goedgekeurd. Uitnodigingen, e-mail en de koppelingen met Mollie en Congressus werken nu.",
+        "reply": "Heb je een vraag? Antwoord op deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "question": {
+        "subject": "Een vraag over de aanmelding van :vereniging",
+        "title": "Een vraag over jullie aanmelding",
+        "body": "Het OpenCash-team heeft een vraag over de aanmelding van :vereniging. De penningmeester beantwoordt haar in OpenCash, bovenaan het overzicht.",
+        "reason": "Vraag",
+        "reply": "Kom je er niet uit? Antwoord op deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "rejected": {
+        "subject": "De aanmelding van :vereniging is afgewezen",
+        "title": "Aanmelding afgewezen",
+        "body": "Het OpenCash-team heeft de aanmelding van :vereniging afgewezen. De administratie is vanaf vandaag alleen te lezen en te exporteren, tot en met :until. Daarna verwijdert OpenCash alles. Download dus nu jullie export.",
+        "reason": "Reden",
+        "note": "Toelichting",
+        "reply": "Ben je het er niet mee eens? Antwoord op deze e-mail om bezwaar te maken. Het bestuur van Stichting OpenHospi beslist erover, en zolang het bezwaar loopt, verwijdert OpenCash niets.",
+        "reasons": {
+            "not_a_vereniging": "Geen vereniging",
+            "not_in_the_netherlands": "Niet in Nederland gevestigd",
+            "wrong_details": "De gegevens kloppen niet",
+            "no_answer": "Geen antwoord op onze vraag binnen 14 dagen",
+            "abuse": "Misbruik"
+        },
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "team_answer": {
+        "subject": "Antwoord van :vereniging",
+        "title": "Antwoord op een vraag",
+        "body": ":vereniging heeft jullie vraag over de aanmelding beantwoord.",
+        "button": "Antwoord lezen",
+        "why": "Je krijgt deze e-mail omdat dit adres de aanmeldingen voor het OpenCash-team ontvangt."
     }
 }

@@ -2,17 +2,16 @@
     SPDX-FileCopyrightText: OpenHospi
     SPDX-License-Identifier: MIT
 
-    The stichting suspended a vereniging, or lifted its suspension; the reason is the bestuur's own.
+    The notice to the OpenCash team that a vereniging answered its question: admin metadata only.
 -#}
 {% extends "mail.base" %}
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-{%- set m = t[kind] -%}
+{%- set m = t.team_answer -%}
 <h1>{{ m.title }}</h1>
 <p>{{ m.body|replace(":vereniging", vereniging) }}</p>
-<p><strong>{{ m.reason }}</strong></p>
-<p style="white-space: pre-line">{{ reason }}</p>
-{{ mail.button(t.open, link) }}
-<p>{{ m.reply }}</p>
+{{ mail.button(m.button, link) }}
 {% endblock %}
+
+{% block footer %}{% call mail.footer() %}{{ why }}{% endcall %}{% endblock %}

@@ -6,6 +6,7 @@ import { CheckIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AdminNotice } from '@/components/admin-notice';
+import { type AdminQuestion, ReviewDecisions, ReviewQuestions } from '@/components/admin-review';
 import type { AdminPerson } from '@/components/admin-sidebar';
 import { FormDialog } from '@/components/form-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -24,10 +25,11 @@ interface Props {
     pendingCount: number;
     vereniging: AdminVereniging;
     deletionStartedAt: string | null;
+    questions: AdminQuestion[];
 }
 
 /** The metadata of one vereniging, with the decisions of the stichting's bestuur for that role. */
-export default function Vereniging({ base, admin, pendingCount, vereniging, deletionStartedAt }: Props) {
+export default function Vereniging({ base, admin, pendingCount, vereniging, deletionStartedAt, questions }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { date } = useFormat();
@@ -88,7 +90,8 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, dele
             <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Facts title={a.details} facts={facts} />
                 {signup.length > 0 && <Facts title={a.signup} facts={signup} />}
-                {(admin.role === 'bestuur' || notes.length > 0) && (
+                {questions.length > 0 && <ReviewQuestions questions={questions} />}
+                {(pending || admin.role === 'bestuur' || notes.length > 0) && (
                     <Card>
                         <CardHeader>
                             <CardTitle>
@@ -99,6 +102,7 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, dele
                             {notes.map((note) => (
                                 <p key={note}>{note}</p>
                             ))}
+                            {pending && <ReviewDecisions name={vereniging.name} href={href} />}
                             {admin.role === 'bestuur' && (
                                 <div className="flex flex-wrap gap-2">
                                     {vereniging.status === 'suspended' ? (

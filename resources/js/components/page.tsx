@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/breadcrumb';
 import type { Shell } from '@/components/app-sidebar';
 import { HintBadge } from '@/components/hint';
+import { ReviewAnswer } from '@/components/review-answer';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -50,11 +51,25 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
         banner &&
         (banner.kind === 'suspended'
             ? t.banner.suspended
-            : banner.kind === 'readonly'
-              ? t.banner.readonly(date(banner.date))
-              : banner.kind === 'leaving'
-                ? t.banner.leaving(date(banner.date))
-                : t.banner[banner.kind]);
+            : banner.kind === 'rejected'
+              ? t.banner.rejected(date(banner.date))
+              : banner.kind === 'readonly'
+                ? t.banner.readonly(date(banner.date))
+                : banner.kind === 'leaving'
+                  ? t.banner.leaving(date(banner.date))
+                  : t.banner[banner.kind]);
+    const reason =
+        banner?.kind === 'suspended'
+            ? banner.reason
+            : banner?.kind === 'rejected' && banner.reason
+              ? t.admin.reasons[banner.reason]
+              : null;
+    const question = banner?.kind === 'pending' ? banner.question : null;
+    const exporting =
+        banner?.kind === 'readonly' ||
+        banner?.kind === 'leaving' ||
+        banner?.kind === 'suspended' ||
+        banner?.kind === 'rejected';
 
     return (
         <>
@@ -90,13 +105,29 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                         <InfoIcon />
                         <AlertDescription>
                             {bannerText}
-                            {banner.kind === 'suspended' && banner.reason && (
+                            {reason && (
                                 <span className="mt-1 block">
-                                    {t.banner.reason} {banner.reason}
+                                    {t.banner.reason} {reason}
+                                </span>
+                            )}
+                            {question && (
+                                <span className="mt-2 block">
+                                    <span className="font-medium text-foreground">{t.banner.question}</span>{' '}
+                                    <span className="whitespace-pre-line">{question.text}</span>
+                                </span>
+                            )}
+                            {question && (
+                                <span role="status" className="mt-1 block empty:hidden">
+                                    {question.answered && t.banner.answered}
                                 </span>
                             )}
                         </AlertDescription>
-                        {(banner.kind === 'readonly' || banner.kind === 'leaving' || banner.kind === 'suspended') && (
+                        {question && !question.answered && question.canAnswer && (
+                            <div className="col-start-2 mt-2">
+                                <ReviewAnswer question={question} />
+                            </div>
+                        )}
+                        {exporting && (
                             <div className="col-start-2 mt-2">
                                 <Button
                                     size="sm"

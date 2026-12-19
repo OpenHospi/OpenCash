@@ -18,16 +18,25 @@ BEGIN
 END $$;
 
 CREATE CONSTRAINT TRIGGER need_a_reason AFTER INSERT ON admin_audit_records DEFERRABLE INITIALLY DEFERRED
-    FOR EACH ROW WHEN (NEW.action IN ('vereniging_suspended', 'suspension_lifted'))
+    FOR EACH ROW WHEN (NEW.action IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected'))
     EXECUTE FUNCTION admin_audit_records_need_a_reason();
 
+-- A rejection's reason is one of its fixed codes, and only a rejection has a note (#556).
 CREATE FUNCTION admin_audit_reasons_decision() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE
+    decided text;
 BEGIN
-    IF NOT EXISTS (
-        SELECT FROM admin_audit_records
-        WHERE id = NEW.record_id AND action IN ('vereniging_suspended', 'suspension_lifted')
-    ) THEN
-        RAISE EXCEPTION 'only a suspension or its lift carries a reason' USING ERRCODE = 'check_violation';
+    SELECT action INTO decided FROM admin_audit_records WHERE id = NEW.record_id;
+    IF decided IS NULL OR decided NOT IN ('vereniging_suspended', 'suspension_lifted', 'question_asked', 'vereniging_rejected') THEN
+        RAISE EXCEPTION 'only a suspension, its lift, a question or a rejection carries a reason'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF (decided = 'vereniging_rejected')
+        <> (NEW.reason IN ('not_a_vereniging', 'not_in_the_netherlands', 'wrong_details', 'no_answer', 'abuse')) THEN
+        RAISE EXCEPTION 'a rejection carries one of its fixed reasons' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.note IS NOT NULL AND decided <> 'vereniging_rejected' THEN
+        RAISE EXCEPTION 'only a rejection carries a note' USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
 END $$;
@@ -44,7 +53,7 @@ CREATE POLICY erase ON admin_audit_reasons FOR DELETE TO opencash_owner USING (t
 
 REVOKE ALL ON admin_audit_reasons FROM opencash;
 REVOKE ALL ON SEQUENCE admin_audit_reasons_id_seq FROM opencash;
-GRANT SELECT, INSERT (record_id, reason) ON admin_audit_reasons TO opencash_admin;
+GRANT SELECT, INSERT (record_id, reason, note) ON admin_audit_reasons TO opencash_admin;
 GRANT USAGE ON SEQUENCE admin_audit_reasons_id_seq TO opencash_admin;
 ";
 
@@ -78,9 +87,15 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.id();
             table.foreign_id("record_id").unique().references("admin_audit_records");
             table.text("reason");
+            // The note of a rejection beside its fixed reason (#556).
+            table.text("note").nullable();
             table.check(
                 "admin_audit_reasons_reason_check",
                 db::raw!("btrim(reason) <> '' AND char_length(reason) <= 500"),
+            );
+            table.check(
+                "admin_audit_reasons_note_check",
+                db::raw!("btrim(note) <> '' AND char_length(note) <= 2000"),
             );
         })
         .await?;

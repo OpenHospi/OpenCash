@@ -17,6 +17,7 @@ mod btw_aangifte;
 mod concept;
 mod congressus_invoice;
 mod congressus_key;
+pub mod decision;
 mod declaratie;
 mod document;
 pub mod dormancy;
@@ -43,14 +44,16 @@ mod second_factor;
 mod sign_in_domain;
 mod signup;
 mod subkostenplaats;
-pub mod suspension;
 mod user;
 mod vereniging;
 pub mod xaf_switch;
 
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
-pub use admin::{Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminRole, AdminVereniging};
+pub use admin::{
+    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminQuestion, AdminRole, AdminVereniging,
+    RejectionReason,
+};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
     HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata, ProposedLine, RatioBasis,

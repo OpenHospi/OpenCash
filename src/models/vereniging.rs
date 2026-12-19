@@ -44,6 +44,8 @@ pub enum MailKind {
     PasskeyChanged,
     HardwareKeyRequired,
     TeamSignupNotice,
+    TeamAnswerNotice,
+    DecisionNotice,
     Dormancy,
     RetentionNotice,
     DeletionConfirmed,
@@ -66,6 +68,8 @@ impl MailKind {
             | Self::PasskeyChanged
             | Self::HardwareKeyRequired
             | Self::TeamSignupNotice
+            | Self::TeamAnswerNotice
+            | Self::DecisionNotice
             | Self::Dormancy
             | Self::RetentionNotice
             | Self::DeletionConfirmed => true,

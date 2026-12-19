@@ -650,3 +650,28 @@ test('a suspended vereniging sees the reason and the way to its export', async (
         '/settings/export',
     );
 });
+
+test('a rejected vereniging sees the reason and the way to its export', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=rejected');
+    await expect(page.getByRole('main').getByText('Jullie aanmelding is afgewezen.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Reden: Geen vereniging')).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Naar export' })).toHaveAttribute(
+        'href',
+        '/settings/export',
+    );
+});
+
+test('the penningmeester answers the team question from the banner', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=question');
+    await expect(page.getByText('Vraag van het OpenCash-team:')).toBeVisible();
+    await page.getByRole('main').getByRole('button', { name: 'Beantwoorden' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Vraag beantwoorden' });
+    await expect(dialog.getByRole('textbox', { name: 'Antwoord' })).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('an answered question says the answer is sent and offers no second answer', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=answered');
+    await expect(page.getByRole('status').filter({ hasText: 'Jullie antwoord is verstuurd.' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Beantwoorden' })).toHaveCount(0);
+});

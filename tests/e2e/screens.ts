@@ -14,7 +14,7 @@ export const screens: Screen[] = [
     { slug: 'overzicht', path: '/_fixtures/home' },
     { slug: 'overzicht-leeg', path: '/_fixtures/home?state=empty' },
     ...roles.map((role) => ({ slug: `overzicht-${role}`, path: `/_fixtures/home?role=${role}` })),
-    ...['suspended', 'pending', 'readonly', 'dormant', 'leaving'].map((banner) => ({
+    ...['suspended', 'pending', 'question', 'answered', 'rejected', 'readonly', 'dormant', 'leaving'].map((banner) => ({
         slug: `banner-${banner}`,
         path: `/_fixtures/home?banner=${banner}`,
     })),
@@ -132,8 +132,6 @@ export const screens: Screen[] = [
     })),
     { slug: 'aanmelden-geen-kvk', path: '/_fixtures/aanmelden?stap=5&kvk=geen' },
     { slug: 'bestuur-neemt-over', path: '/_fixtures/overnemen' },
-    { slug: 'admin', path: '/_fixtures/admin' },
-    { slug: 'admin-bezwaren', path: '/_fixtures/admin?state=bezwaren' },
     { slug: 'beheer-inloggen', path: '/admin/sign-in' },
     { slug: 'beheer-verenigingen', path: '/_fixtures/beheer' },
     { slug: 'beheer-verenigingen-leeg', path: '/_fixtures/beheer?state=empty' },
