@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from '@inertiajs/react';
-import { InboxIcon, ZapIcon } from 'lucide-react';
+import { InboxIcon, MessageCircleQuestionIcon, MessageSquareReplyIcon, ZapIcon } from 'lucide-react';
 
 import type { AdminPerson } from '@/components/admin-sidebar';
 import { Badge } from '@/components/ui/badge';
@@ -17,10 +17,12 @@ interface Props {
     admin: AdminPerson;
     pendingCount: number;
     pending: AdminVereniging[];
+    /** The state of the last question of each signup, by the vereniging's id. */
+    questions: Partial<Record<string, 'open' | 'answered'>>;
 }
 
 /** The review queue: the fast lane first, then the oldest signup, with metadata only. */
-export default function Aanmeldingen({ base, admin, pendingCount, pending }: Props) {
+export default function Aanmeldingen({ base, admin, pendingCount, pending, questions }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { dateTime } = useFormat();
@@ -69,6 +71,7 @@ export default function Aanmeldingen({ base, admin, pendingCount, pending }: Pro
                                                     {a.fast}
                                                 </Badge>
                                             )}
+                                            <QuestionBadge state={questions[vereniging.id]} />
                                         </div>
                                         {vereniging.city && (
                                             <div className="text-muted-foreground">{vereniging.city}</div>
@@ -90,5 +93,21 @@ export default function Aanmeldingen({ base, admin, pendingCount, pending }: Pro
                 </div>
             )}
         </AdminLayout>
+    );
+}
+
+/** Shows whether the team waits for the answer to its question, or has one to read. */
+function QuestionBadge({ state }: { state: 'open' | 'answered' | undefined }) {
+    const a = useMessages().admin;
+    if (!state) {
+        return null;
+    }
+    const Icon = state === 'open' ? MessageCircleQuestionIcon : MessageSquareReplyIcon;
+
+    return (
+        <Badge variant={state === 'answered' ? 'default' : 'outline'}>
+            <Icon />
+            {a.questionStates[state]}
+        </Badge>
     );
 }

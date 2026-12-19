@@ -11,7 +11,6 @@ use laravel::time::civil::date;
 use laravel::url;
 use serde_json::json;
 
-use super::Variant;
 use crate::http::handlers::language::Locale;
 use crate::kvk::KvkCheck;
 use crate::models::{
@@ -55,27 +54,6 @@ pub async fn overnemen() -> laravel::Result<Page> {
     Ok(inertia::render(
         "Fixtures/Public/Overnemen",
         props! { vereniging => "Studievereniging Voorbeeld" },
-    ))
-}
-
-/// Shows the design of the review queue with its decisions, and the appeals, in the admin frame; it
-/// never reads a vereniging's books (docs/ARCHITECTURE.md 4.1, 4.3).
-pub async fn admin(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    Ok(inertia::render(
-        "Fixtures/Public/Admin",
-        props! {
-            base => "/admin",
-            admin => json!({ "email": "beheer@example.test", "role": "bestuur" }),
-            "pendingCount" => 3,
-            tab => if variant.state == "bezwaren" { "bezwaren" } else { "aanmeldingen" },
-            queue => json!([
-                { "id": "a1", "name": "Studievereniging Voorbeeld", "city": "Utrecht", "kvk": "ok", "login": "Congressus", "domain": "svvoorbeeld.example.org", "role": "Penningmeester", "secondBoard": true, "dpa": "S. de Penningmeester, R. de Voorzitter", "submitted": "2026-12-15T10:12:00Z", "fast": true },
-                { "id": "a2", "name": "Dispuut Voorbeeld", "city": "Groningen", "kvk": "none", "login": "Passkey", "domain": "example.org", "role": "Voorzitter", "secondBoard": false, "dpa": "K. Voorbeeld", "submitted": "2026-12-15T16:40:00Z", "fast": false, "about": "Dispuut van 24 leden, informele vereniging.", "link": "https://dispuut.example.org" },
-            ]),
-            appeals => json!([
-                { "id": "b1", "name": "Vereniging Voorbeeld", "reason": "notVereniging", "decided": "2026-12-01", "by": "Beheerder A", "note": "Statuten tonen een vereniging." },
-            ]),
-        },
     ))
 }
 

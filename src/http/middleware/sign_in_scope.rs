@@ -8,7 +8,7 @@ use laravel::time::{RoundMode, SignedDuration, SignedDurationRound, Timestamp, U
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
-use crate::models::suspension::SuspensionError;
+use crate::models::decision::SuspensionError;
 use crate::models::{LeaveError, SecondFactor, User, UserId, Vereniging, VerenigingId, VerenigingStatus, today};
 
 /// How long a signed-in session may sit idle.

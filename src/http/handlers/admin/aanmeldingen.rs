@@ -6,7 +6,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::config::admin::AdminDashboard;
-use crate::models::{Admin, AdminVereniging, VerenigingStatus};
+use crate::models::{Admin, AdminQuestion, AdminVereniging, VerenigingStatus};
 
 /// Lists the review queue: the pending verenigingen with the metadata of their signup.
 pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> laravel::Result<Page> {
@@ -17,6 +17,17 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
         .await?;
     // NOTE: docs/ARCHITECTURE.md 4.3: the fast lane comes first, then the oldest signup.
     pending.sort_by_key(|vereniging| (vereniging.fast_lane != Some(true), vereniging.submitted_at));
+    // The last question of each signup tells whether the team waits for an answer or reads one.
+    let mut questions = serde_json::Map::new();
+    for question in AdminQuestion::query()
+        .filter(AdminQuestion::vereniging_id.is_in(pending.iter().map(|vereniging| vereniging.id)))
+        .order_by(AdminQuestion::record_id.asc())
+        .get()
+        .await?
+    {
+        let state = if question.answer.is_some() { "answered" } else { "open" };
+        questions.insert(i64::from(question.vereniging_id).to_string(), state.into());
+    }
 
     Ok(inertia::render(
         "Admin/Aanmeldingen",
@@ -25,6 +36,7 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
             admin => admin.shown(),
             pendingCount => pending.len(),
             pending => pending,
+            questions => questions,
         },
     ))
 }

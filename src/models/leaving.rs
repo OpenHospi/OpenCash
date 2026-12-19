@@ -420,7 +420,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "dormancy_notices",
     "notice_deliveries",
     "notice_mailings",
-    "suspension_notices",
+    "decision_notices",
     "recurring_bookings",
     "mollie_transactions",
     "mollie_codings",

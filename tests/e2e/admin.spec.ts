@@ -120,7 +120,6 @@ const shellPages = [
     { path: '/_fixtures/beheer/aanmeldingen?state=empty', h1: 'Aanmeldingen', current: 'Aanmeldingen' },
     { path: '/_fixtures/beheer/vereniging', h1: 'Studentenvereniging Voorbeeld', current: 'Verenigingen' },
     { path: '/_fixtures/beheer/vereniging?state=pending', h1: 'Dispuut Voorbeeld', current: 'Aanmeldingen' },
-    { path: '/_fixtures/admin', h1: 'Aanmeldingen', current: 'Aanmeldingen' },
 ];
 
 for (const { path, h1, current } of shellPages) {
@@ -203,4 +202,40 @@ test('the vereniging page shows its metadata and its signup as cards', async ({ 
     await expect(page.getByRole('heading', { level: 2, name: 'Gegevens' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Aanmelding' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Aanmeldingen' }).first()).toBeVisible();
+});
+
+test('support approves, asks or rejects a pending signup, and reads the answer', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging?state=pending&role=support');
+    await expect(page.getByRole('heading', { level: 2, name: 'Vragen' })).toBeVisible();
+    await expect(page.getByText('De statuten staan op https://dispuut.example.org/statuten.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Goedkeuren' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Vraag stellen' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Afwijzen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Dispuut Voorbeeld afwijzen?' });
+    await expect(dialog.getByRole('radio')).toHaveCount(5);
+    await expect(dialog.getByRole('button', { name: 'Afwijzen' })).toBeDisabled();
+    await dialog.getByRole('radio', { name: 'Geen antwoord op onze vraag binnen 14 dagen' }).check();
+    await expect(dialog.getByRole('textbox', { name: 'Toelichting (optioneel)' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Afwijzen' })).toBeEnabled();
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Vraag stellen' }).click();
+    const ask = page.getByRole('dialog', { name: 'Vraag aan Dispuut Voorbeeld' });
+    await expect(ask.getByRole('textbox', { name: 'Vraag' })).toBeVisible();
+    await expectNoAxeViolations(page);
+});
+
+test('an active vereniging offers no review decisions', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/vereniging');
+    await expect(page.getByRole('heading', { level: 1, name: 'Studentenvereniging Voorbeeld' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Goedkeuren' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Afwijzen' })).toHaveCount(0);
+});
+
+test('the queue marks a signup whose question is answered', async ({ page }) => {
+    await page.goto('/_fixtures/beheer/aanmeldingen');
+    const row = page.getByRole('row').filter({ hasText: 'Dispuut Voorbeeld' });
+    await expect(row.getByText('Beantwoord', { exact: true })).toBeVisible();
 });

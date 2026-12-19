@@ -354,8 +354,8 @@ async fn the_admin_user_reaches_only_the_definer_triggers_of_its_decisions(_app:
     assert_eq!(
         reachable,
         [
-            // Copies the reason of a suspension or its lift to the vereniging's own notice (#745).
-            "admin_audit_reasons_tell",
+            // Writes each decision to the vereniging's own notice and sets its status (#745, #556).
+            "admin_audit_records_decide",
             "admin_audit_records_lift",
             "admin_audit_records_suspend",
         ]
