@@ -47,6 +47,7 @@ pub enum MailKind {
     TeamKvkExtractNotice,
     Dormancy,
     RetentionNotice,
+    LeavingSet,
     DeletionConfirmed,
     DeclaratieSubmitted,
     BoekjaarReopened,
@@ -70,6 +71,7 @@ impl MailKind {
             | Self::TeamKvkExtractNotice
             | Self::Dormancy
             | Self::RetentionNotice
+            | Self::LeavingSet
             | Self::DeletionConfirmed => true,
             Self::DeclaratieSubmitted | Self::BoekjaarReopened => false,
         }
