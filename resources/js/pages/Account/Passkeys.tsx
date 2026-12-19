@@ -20,9 +20,11 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
 import { useMessages, validationMessage } from '@/lang';
 import { type CreationOptions, createPasskey, getPasskey, type PasskeyAnswer, passkeysSupported } from '@/passkey';
 
@@ -31,6 +33,8 @@ interface Props {
     confirm: { publicKey: PublicKeyCredentialRequestOptionsJSON } | null;
     /** For a user without a passkey who signs in through the issuer: whether they signed in there again. */
     issuer: { reauthenticated: boolean } | null;
+    /** Whether the user's account signs in through the vereniging's issuer too; null without an issuer. */
+    issuerLink: 'open' | 'linked' | null;
     add: CreationOptions;
     /** The name proposed from the platform the browser reports. */
     proposedName: string;
@@ -49,6 +53,7 @@ export default function Passkeys({
     passkeys,
     confirm,
     issuer,
+    issuerLink,
     add,
     proposedName,
     hardwareKeyDue,
@@ -67,13 +72,15 @@ export default function Passkeys({
         ? t.passkey.unsupported
         : cancelled
           ? m.cancelled
-          : page.flash.issuer !== undefined
-            ? t.signIn.issuer.refused
-            : page.flash.hardwareKey === true
-              ? validationMessage(t, 'hardwareKey')
-              : errors.credential || errors.name
-                ? validationMessage(t, errors.credential ?? errors.name)
-                : null;
+          : page.flash.issuer === 'other_account'
+            ? t.signIn.issuer.other_account
+            : page.flash.issuer !== undefined
+              ? t.signIn.issuer.refused
+              : page.flash.hardwareKey === true
+                ? validationMessage(t, 'hardwareKey')
+                : errors.credential || errors.name
+                  ? validationMessage(t, errors.credential ?? errors.name)
+                  : null;
 
     /** Runs the ceremonies, then sends their answers; a cancelled prompt changes nothing. */
     async function change(ceremonies: () => Promise<PasskeyAnswer>, send: (payload: PasskeyAnswer) => void) {
@@ -99,6 +106,12 @@ export default function Passkeys({
                 name,
             })),
             (payload) => router.post(href, payload, { preserveScroll: true, onFinish: () => setBusy(false) }),
+        );
+
+    const linkIssuer = () =>
+        change(
+            confirmed(async (confirmation) => ({ confirmation })),
+            (data) => router.post('/account/issuer', data, { onFinish: () => setBusy(false) }),
         );
 
     const removePasskey = (id: number) =>
@@ -144,6 +157,11 @@ export default function Passkeys({
                         <AlertDescription>{message}</AlertDescription>
                     </Alert>
                 )}
+                {page.flash.issuerLinked === true && (
+                    <Alert>
+                        <AlertDescription>{m.issuerLinked}</AlertDescription>
+                    </Alert>
+                )}
                 {changed && (
                     <Alert>
                         <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
@@ -176,6 +194,23 @@ export default function Passkeys({
                     },
                 ]}
             />
+            {issuerLink && (
+                <Item variant="outline">
+                    <ItemContent>
+                        <ItemTitle>{m.issuerLink}</ItemTitle>
+                        {issuerLink === 'open' && <ItemDescription>{m.issuerLinkWhy}</ItemDescription>}
+                    </ItemContent>
+                    <ItemActions>
+                        {issuerLink === 'linked' ? (
+                            <Badge variant="secondary">{m.issuerLinked}</Badge>
+                        ) : (
+                            <Button variant="outline" size="sm" disabled={busy || !supported} onClick={linkIssuer}>
+                                {m.issuerLinkButton}
+                            </Button>
+                        )}
+                    </ItemActions>
+                </Item>
+            )}
         </SettingsLayout>
     );
 }

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{LimitUploads, ValidateSignature};
+use laravel::http::middleware::{LimitUploads, Throttle, ValidateSignature};
 use laravel::inertia;
 use laravel::prelude::*;
 
@@ -17,9 +17,9 @@ use crate::http::handlers::{
     current_session, declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts,
     declaratie_rejections, declaratie_settings, declaraties, document_currents, document_details, document_files,
     document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home,
-    iban_prefill, integrations, invitation_issuer, invitations, issuer_reauthentications, issuer_sign_in,
-    journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, kvk_extracts, language,
-    leave_confirmations, leaving, mollie_authorizations, mollie_connections, mollie_days, mollie_invoices,
+    iban_prefill, integrations, invitation_issuer, invitations, issuer_links, issuer_reauthentications, issuer_sign_in,
+    journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, kvk_extracts, language, leaving,
+    mollie_authorizations, mollie_congressus_profiles, mollie_connections, mollie_days, mollie_invoices,
     mollie_movements, mollie_openings, mollie_settlements, mollie_starts, omzetbelastingnummers, ontvanger_gegevens,
     ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
     recovery_codes, recurring_bookings, recurring_skips, redactions, reports, review_answers, rgs_moves, roles,
@@ -122,10 +122,12 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(Authenticate).group(|route| {
         route.get("/home", home::show);
-        // One extract of at most 5 MB, with room for the form around it.
+        // One extract of at most 5 MB, with room for the form around it, three a minute per user.
+        // NOTE: OWASP ASVS 5.0 2.4.1: each check reads a PDF and may fetch CRLs.
         route
             .post("/kvk-uittreksel", kvk_extracts::store)
-            .middleware(LimitUploads::megabytes(6));
+            .middleware(LimitUploads::megabytes(6))
+            .middleware(Throttle::per_minute(3).bucket("kvk-extract"));
         route.get("/beginbalans", beginbalans::show);
         route.post("/beginbalans", beginbalans::store);
         // One audit file of at most 32 MB, with room for the form around it.
@@ -218,6 +220,9 @@ pub fn routes(route: &mut Router) {
             .middleware(throttle_sign_in);
         route
             .post("/account/passkeys/issuer", issuer_reauthentications::store)
+            .middleware(throttle_sign_in);
+        route
+            .post("/account/issuer", issuer_links::store)
             .middleware(throttle_sign_in);
         route.get("/sign-in/second-factor", second_factor::show);
         route
@@ -320,12 +325,12 @@ pub fn routes(route: &mut Router) {
         route.delete("/integrations/mollie", mollie_connections::destroy);
         route.get("/integrations/mollie/callback", mollie_authorizations::show);
         route.post("/integrations/mollie/start", mollie_starts::store);
+        route.post("/integrations/mollie/congressus", mollie_congressus_profiles::store);
         route.post("/integrations/mollie/opening", mollie_openings::store);
         route.get("/settings/export", exports::index);
         route.get("/exports/{boekjaar}", exports::show);
         route.put("/settings/vertrek", leaving::update);
         route.delete("/settings/vertrek", leaving::destroy);
-        route.post("/settings/vertrek/bevestiging", leave_confirmations::store);
         route.post("/settings/btw/aangiften", btw_aangiften::store);
         route.delete("/settings/btw/aangiften/{aangifte}", btw_aangiften::destroy);
     });

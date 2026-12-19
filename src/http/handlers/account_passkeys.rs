@@ -93,7 +93,7 @@ pub(crate) fn proposed_name(request: &Request) -> &'static str {
     }
 }
 
-/// The fresh sign-in that allows removing a passkey.
+/// The fresh sign-in that allows removing a passkey or linking the issuer's account.
 #[derive(Deserialize)]
 struct Removal {
     confirmation: PublicKeyCredential,
@@ -144,6 +144,13 @@ pub async fn index(
         }));
     }
 
+    // NOTE: decision on #480 (2026-12-18): a passkey account links its issuer account from here.
+    let issuer_link = match Issuer::of(user.vereniging_id).await? {
+        Some(_) if user.issuer_subject_index.is_some() => Some("linked"),
+        Some(_) if !held.is_empty() => Some("open"),
+        _ => None,
+    };
+
     // A one-factor role holder without a passkey lands here from a page of the role (#57).
     let role_needs_passkey = laravel::context::get_hidden::<UserId>(ONE_FACTOR) == Some(user.id)
         && SecondFactor::step(&user).await? == Some("/account/passkeys");
@@ -155,6 +162,7 @@ pub async fn index(
             passkeys => passkeys,
             confirm => confirm,
             issuer => issuer,
+            issuerLink => issuer_link,
             add => add,
             proposedName => proposed_name(&request),
             hardwareKeyDue => SignedIn::is_hardware_key_due(&session),
@@ -239,19 +247,7 @@ pub async fn destroy(
     request_id: RequestId,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    let (
-        Some(body),
-        Some(Ceremony {
-            confirm: Some(confirm), ..
-        }),
-    ) = (answer::<Removal>(&request), Ceremony::pull(&session))
-    else {
-        return refused(&user, &request_id);
-    };
-    if let Err(error) = Passkey::confirm(&webauthn, &user, &body.confirmation, &confirm).await {
-        return refusal(error, &user, &request_id);
-    }
-    session.regenerate()?;
+    confirmed(&webauthn, &user, &session, &request_id, &request).await?;
 
     match Passkey::remove(&user, passkey).await {
         Ok(()) => {
@@ -264,6 +260,36 @@ pub async fn destroy(
         Err(error) if error.status() == 422 => laravel::validation::invalid!(credential => "passkey"),
         Err(error) => Err(error),
     }
+}
+
+/// Checks the fresh passkey sign-in in the body's `confirmation` against the page's challenge,
+/// which it uses up.
+///
+/// # Errors
+///
+/// Returns a validation error on `credential` for a missing, stale or wrong answer, and any other
+/// error of the check.
+pub(crate) async fn confirmed(
+    webauthn: &Webauthn,
+    user: &User,
+    session: &Session,
+    request_id: &RequestId,
+    request: &Request,
+) -> laravel::Result<()> {
+    let (
+        Some(body),
+        Some(Ceremony {
+            confirm: Some(confirm), ..
+        }),
+    ) = (answer::<Removal>(request), Ceremony::pull(session))
+    else {
+        return refused(user, request_id).map(drop);
+    };
+    if let Err(error) = Passkey::confirm(webauthn, user, &body.confirmation, &confirm).await {
+        return refusal(error, user, request_id).map(drop);
+    }
+
+    session.regenerate()
 }
 
 /// Logs a refused fresh sign-in with ids only and answers it as a wrong passkey.

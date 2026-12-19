@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 use opencash_pades::{Refusal, TrustedList, verify};
 
-use crate::seal::{self, CA_CRL_URL, KVK_ORGANIZATION_IDENTIFIER, STAMPS_CRL_URL, Seal, Sealer, pki};
+use crate::seal::{self, CA_CRL_URL, KVK_ORGANIZATION_IDENTIFIER, STAMPS_CRL_URL, Seal, Sealer, Unit, pki};
 
 const LINES: &[&str] = &[
     "Chamber of Commerce",
@@ -168,7 +168,7 @@ fn refuses_a_trusted_list_that_is_no_xml() {
 fn refuses_a_timestamp_whose_unit_has_no_crl_and_no_address() {
     let pdf = Seal {
         dss: false,
-        bare_unit: true,
+        unit: Unit::Bare,
         ..Seal::new(LINES)
     }
     .pdf();
@@ -176,5 +176,111 @@ fn refuses_a_timestamp_whose_unit_has_no_crl_and_no_address() {
     assert!(matches!(
         verify(&pdf, &trusted(), &[pki().seals_crl()], Timestamp::now()).err(),
         Some(Refusal::RevocationMissing(urls)) if urls.is_empty()
+    ));
+}
+
+/// A zlib stream (RFC 1950, RFC 1951 fixed Huffman codes) that inflates to `1 + 258 * matches`
+/// zero bytes: one literal zero, then matches of length 258 at distance 1.
+fn zeros_deflated(matches: usize) -> Vec<u8> {
+    let mut out = vec![0x78, 0x01];
+    let (mut byte, mut filled) = (0_u8, 0);
+    let mut put = |value: u32, bits: u32, msb_first: bool, out: &mut Vec<u8>| {
+        for index in 0..bits {
+            let bit = if msb_first {
+                (value >> (bits - 1 - index)) & 1
+            } else {
+                (value >> index) & 1
+            };
+            byte |= u8::try_from(bit).unwrap() << filled;
+            filled += 1;
+            if filled == 8 {
+                out.push(byte);
+                (byte, filled) = (0, 0);
+            }
+        }
+    };
+    // BFINAL 1, BTYPE 01 (fixed Huffman codes), then literal 0 (00110000).
+    put(1, 1, false, &mut out);
+    put(1, 2, false, &mut out);
+    put(0b0011_0000, 8, true, &mut out);
+    for _ in 0..matches {
+        // Length code 285 (258, no extra bits), then distance code 0 (distance 1).
+        put(0b1100_0101, 8, true, &mut out);
+        put(0, 5, true, &mut out);
+    }
+    // End of block, padded to the byte.
+    put(0, 7, true, &mut out);
+    put(0, 7, true, &mut out);
+    let length = u32::try_from(1 + 258 * matches).unwrap();
+    let adler = ((length % 65521) << 16) | 1;
+    out.extend_from_slice(&adler.to_be_bytes());
+    out
+}
+
+/// Appends a revision whose document security store lists `crls` as flate streams.
+fn with_flate_crls(pdf: &[u8], crls: &[Vec<u8>]) -> Vec<u8> {
+    let mut objects: Vec<(u32, Vec<u8>)> = Vec::new();
+    for (id, crl) in (10..).zip(crls) {
+        let mut object = format!("<</Length {}/Filter/FlateDecode>>stream\n", crl.len()).into_bytes();
+        object.extend_from_slice(crl);
+        object.extend_from_slice(b"\nendstream");
+        objects.push((id, object));
+    }
+    let dss = 10 + u32::try_from(crls.len()).unwrap();
+    let list: Vec<String> = (10..dss).map(|id| format!("{id} 0 R")).collect();
+    objects.push((dss, format!("<</CRLs[{}]>>", list.join(" ")).into_bytes()));
+    objects.push((1, seal::catalog(Some(dss)).into_bytes()));
+    seal::append(pdf, &objects)
+}
+
+// NOTE: OWASP ASVS 5.0 5.2.3: a stream of the document security store that inflates past the
+// budget is refused while it inflates; this one is 1.6 MB and would be 1 GiB.
+#[test]
+fn refuses_a_flate_bomb_in_the_document_security_store() {
+    let unsigned = Seal {
+        dss: false,
+        ..Seal::new(LINES)
+    }
+    .pdf();
+    let bomb = zeros_deflated(1024 * 1024 * 1024 / 258);
+    let pdf = with_flate_crls(&unsigned, &[bomb]);
+
+    assert_eq!(check(&pdf).err(), Some(Refusal::Unreadable));
+}
+
+// NOTE: OWASP ASVS 5.0 5.2.3: the budget covers the streams of the store together, so streams
+// that each fit cannot add up past it.
+#[test]
+fn refuses_streams_of_the_document_security_store_that_add_up_past_the_budget() {
+    let unsigned = Seal {
+        dss: false,
+        ..Seal::new(LINES)
+    }
+    .pdf();
+    let six_megabytes = zeros_deflated(6 * 1024 * 1024 / 258);
+    let fits = with_flate_crls(&unsigned, &[six_megabytes.clone(), six_megabytes.clone()]);
+    let past = with_flate_crls(
+        &unsigned,
+        &[six_megabytes.clone(), six_megabytes.clone(), six_megabytes],
+    );
+
+    assert_ne!(check(&fits).err(), Some(Refusal::Unreadable));
+    assert_eq!(check(&past).err(), Some(Refusal::Unreadable));
+}
+
+// NOTE: RFC 5280 4.2.1.13: the verifier fetches nothing; it names every address a certificate
+// gives, a loopback one too, and the caller decides which it fetches.
+#[test]
+fn names_a_loopback_crl_address_without_fetching_it() {
+    let pdf = Seal {
+        dss: false,
+        unit: Unit::Loopback,
+        ..Seal::new(LINES)
+    }
+    .pdf();
+
+    assert!(matches!(
+        verify(&pdf, &trusted(), &[pki().seals_crl()], Timestamp::now()).err(),
+        Some(Refusal::RevocationMissing(urls)) if urls == [seal::LOOPBACK_CRL_URL]
     ));
 }

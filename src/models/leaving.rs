@@ -9,19 +9,23 @@ use std::collections::BTreeSet;
 use laravel::auth::{Authorizable, policy};
 use laravel::db::{self, col};
 use laravel::errors::Status;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
+use laravel::queue::{Queueable, job};
 use laravel::storage;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use laravel::url;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    AuditAction, AuditRecord, MollieConnection, Person, RoleKind, User, UserId, Vereniging, VerenigingId, today,
+    AuditAction, AuditRecord, MailKind, MollieConnection, Person, Role, RoleKind, User, UserId, Vereniging,
+    VerenigingId, today,
 };
 use crate::encryption::{self, KeyError};
+use crate::http::handlers::exports;
 use crate::http::handlers::language::Locale;
 
 /// The days after the end date that everything stays readable and the export downloads.
@@ -31,7 +35,7 @@ pub const READ_ONLY_DAYS: i32 = 30;
 // NOTE: BW 2:24 (the bewaarder keeps the books seven years); verwerkersovereenkomst art. 17 lid 3.
 pub const LIQUIDATION_DAYS: i32 = 90;
 
-/// Why the end date cannot be set, confirmed or withdrawn.
+/// Why the end date cannot be set or withdrawn.
 #[derive(Debug, thiserror::Error, Status)]
 pub enum LeaveError {
     #[error("the end date lies in the past")]
@@ -45,7 +49,7 @@ pub enum LeaveError {
     ReadOnly,
 }
 
-/// Who may propose, confirm and withdraw the end date: the penningmeester and the bestuur.
+/// Who may set and withdraw the end date: the penningmeester and the bestuur.
 pub struct LeavePolicy;
 
 #[policy]
@@ -58,121 +62,74 @@ impl LeavePolicy {
     }
 }
 
-/// An end date one bestuurslid proposed, which a second confirms; a confirmed one keeps who was in
-/// the bestuur that day.
+/// An end date a bestuurslid set, which keeps who was in the bestuur that day.
 #[model]
-pub struct LeaveProposal {
+pub struct LeaveDate {
     pub id: i64,
     #[default]
     pub vereniging_id: VerenigingId,
     pub leaves_on: Date,
-    pub proposed_by: UserId,
+    pub set_by: UserId,
     #[default]
-    pub proposed_at: Timestamp,
-    pub confirmed_by: Option<UserId>,
-    pub confirmed_at: Option<Timestamp>,
+    pub set_at: Timestamp,
 }
 
-impl LeaveProposal {
-    /// The proposal of `vereniging` that waits for a second bestuurslid, if any.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error.
-    pub async fn open(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
-        Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::confirmed_at.is_null())
-            .first()
-            .await
-    }
-}
-
-// NOTE: verwerkersovereenkomst art. 15 lid 2 and 3; decision on #104 (2026-12-18): a bestuurslid
-// proposes the end date, a second confirms it, and the bestuur withdraws it until that day.
+// NOTE: verwerkersovereenkomst art. 15 lid 2 and 3; decision 10 on #759 (2026-12-18): one bestuurslid
+// sets the end date, the bestuur and the role address hear of it, and any bestuurslid withdraws it
+// until that day.
 impl Vereniging {
-    /// Proposes the last day everything works for `actor`'s vereniging, today or later, in place of
-    /// a proposal still open. The bestuur confirmed that the vereniging keeps its administratie
-    /// itself, which the validation of the form requires.
+    /// Sets the last day everything works for `actor`'s vereniging, today or later, keeps who is in
+    /// the bestuur today for the confirmation of the deletion, and tells the bestuur and the role
+    /// address. The bestuurslid confirmed that the vereniging keeps its administratie itself, which
+    /// the validation of the form requires.
     ///
     /// # Errors
     ///
     /// Returns a `403` for a user who is no bestuurslid, [`LeaveError`] for a date in the past or an
     /// end date that passed, and the database's error.
     // NOTE: BW 2:10 lid 3 and AWR art. 52 lid 4 keep the bewaarplicht with the vereniging.
-    pub async fn propose_leaving(actor: &User, leaves_on: Date) -> laravel::Result<LeaveProposal> {
+    pub async fn set_leaving(actor: &User, leaves_on: Date) -> laravel::Result<()> {
         Self::check_leaving(actor).await?;
         if leaves_on < today()? {
             return Err(LeaveError::Past.into());
         }
-        LeaveProposal::query()
-            .filter(LeaveProposal::vereniging_id.eq(actor.vereniging_id) & LeaveProposal::confirmed_at.is_null())
-            .delete()
-            .await?;
-        let proposal = create!(LeaveProposal {
+        let set = create!(LeaveDate {
             vereniging_id: actor.vereniging_id,
             leaves_on,
-            proposed_by: actor.id,
-        })
-        .await?;
-        AuditRecord::write(
-            Some(actor.id),
-            AuditAction::LeaveDateProposed,
-            actor.vereniging_id.into(),
-            None,
-        )
-        .await?;
-
-        Ok(proposal)
-    }
-
-    /// Confirms the end date another bestuurslid proposed, which then holds, and keeps who is in the
-    /// bestuur today for the confirmation of the deletion.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `403` for a user who is no bestuurslid, a `404` when nobody else proposed an end
-    /// date, [`LeaveError`] for a proposed day that has gone by or an end date that passed, and the
-    /// database's error.
-    pub async fn confirm_leaving(actor: &User) -> laravel::Result<()> {
-        Self::check_leaving(actor).await?;
-        let mut proposal = LeaveProposal::query()
-            .filter(LeaveProposal::vereniging_id.eq(actor.vereniging_id) & LeaveProposal::confirmed_at.is_null())
-            .filter(LeaveProposal::proposed_by.ne(actor.id))
-            .lock_for_update()
-            .first_or_fail()
-            .await?;
-        if proposal.leaves_on < today()? {
-            return Err(LeaveError::Past.into());
-        }
-        update!(proposal {
-            confirmed_by: actor.id,
-            confirmed_at: laravel::now().timestamp(),
+            set_by: actor.id,
         })
         .await?;
         let vereniging = Self::query().filter(Self::id.eq(actor.vereniging_id));
         update!(vereniging {
-            leaves_on: Some(proposal.leaves_on)
+            leaves_on: Some(leaves_on)
         })
         .await?;
         db::query!(
-            "INSERT INTO leave_recipients (vereniging_id, leave_proposal_id, user_id)
-             SELECT vereniging_id, {proposal.id}, user_id FROM roles
+            "INSERT INTO leave_recipients (vereniging_id, leave_date_id, user_id)
+             SELECT vereniging_id, {set.id}, user_id FROM roles
               WHERE vereniging_id = {actor.vereniging_id} AND ended_at IS NULL
                 AND kind IN ('penningmeester', 'bestuur')"
         )
         .insert()
         .await?;
-
         AuditRecord::write(
             Some(actor.id),
             AuditAction::LeaveDateSet,
             actor.vereniging_id.into(),
             None,
         )
+        .await?;
+
+        LeavingNotice {
+            vereniging: actor.vereniging_id,
+            leaves_on,
+        }
+        .dispatch()
         .await
+        .map(drop)
     }
 
-    /// Withdraws the end date and a proposal still open, until the end date passes.
+    /// Withdraws the end date, until it passes.
     ///
     /// # Errors
     ///
@@ -180,11 +137,7 @@ impl Vereniging {
     /// [`LeaveError::Passed`] once the end date passed, and the database's error.
     pub async fn withdraw_leaving(actor: &User) -> laravel::Result<()> {
         let current = Self::check_leaving(actor).await?;
-        let open = LeaveProposal::query()
-            .filter(LeaveProposal::vereniging_id.eq(actor.vereniging_id) & LeaveProposal::confirmed_at.is_null())
-            .delete()
-            .await?;
-        if current.leaves_on.is_none() && open == 0 {
+        if current.leaves_on.is_none() {
             return Err(laravel::abort(404));
         }
         let vereniging = Self::query().filter(Self::id.eq(actor.vereniging_id));
@@ -274,6 +227,93 @@ impl Vereniging {
     }
 }
 
+/// The e-mail that tells the bestuur and the address of the signup the end date a bestuurslid set.
+#[derive(Debug, Mailable)]
+#[mail(subject = "{subject}", view = "mail.leaving-set")]
+pub struct LeavingMail {
+    subject: String,
+    t: Value,
+    why: String,
+    locale: Locale,
+    vereniging: String,
+    leaves_on: String,
+    link: String,
+}
+
+impl LeavingMail {
+    /// Writes the notice that `vereniging` leaves OpenCash after `leaves_on`, in `locale`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the strings of `locale` cannot be read or the link cannot be made.
+    pub fn new(locale: Locale, vereniging: &str, leaves_on: Date) -> laravel::Result<Self> {
+        let (t, subject) = crate::mail::strings(locale, "leaving_set")?;
+        let why = crate::mail::why(&t, "leaving_set")?.replace(":vereniging", vereniging);
+        Ok(Self {
+            subject: subject.replace(":vereniging", vereniging),
+            t,
+            why,
+            locale,
+            vereniging: vereniging.to_owned(),
+            leaves_on: leaves_on.strftime("%Y-%m-%d").to_string(),
+            link: url::route(exports::index, ())?,
+        })
+    }
+}
+
+/// The job that sends [`LeavingMail`] to every current penningmeester and bestuurslid, each in
+/// their own language, and to the role address of the signup. It waits on the queue with the
+/// vereniging's id and the end date only.
+#[derive(Debug, Queueable)]
+pub struct LeavingNotice {
+    pub vereniging: VerenigingId,
+    pub leaves_on: Date,
+}
+
+// NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
+// retry reads again and sends once more, and writes nothing.
+#[job(name = "vereniging.leaving_notice", tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl LeavingNotice {
+    async fn handle(self) -> laravel::Result<()> {
+        let vereniging = self.vereniging;
+        let (people, named, role_address) = vereniging
+            .scope(async || {
+                let holders = Role::current()
+                    .filter(Role::vereniging_id.eq(vereniging))
+                    .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
+                    .select_column(Role::user_id);
+                let users = User::query()
+                    .filter(User::vereniging_id.eq(vereniging))
+                    .filter(User::id.is_in(holders))
+                    .get()
+                    .await?;
+                let mut people = Vec::with_capacity(users.len());
+                for user in &users {
+                    people.push((user.person().await?, user.language().await?));
+                }
+                let found = Vereniging::find_or_fail(vereniging).await?;
+                let role_address = found.decrypt_role_address().await?;
+
+                Ok((people, found.name, role_address))
+            })
+            .await?;
+        for (person, locale) in &people {
+            if let Some(pending) = MailKind::LeavingSet.to(person).await? {
+                pending.send(LeavingMail::new(*locale, &named, self.leaves_on)?).await?;
+            }
+        }
+        if let Some(email) = role_address
+            && let Some(pending) = MailKind::LeavingSet.to(email.as_str()).await?
+        {
+            pending
+                .send(LeavingMail::new(Locale::default(), &named, self.leaves_on)?)
+                .await?;
+        }
+
+        Ok(())
+    }
+}
+
 /// The e-mail that tells the bestuur and the address of the signup that the vereniging is deleted,
 /// backups included.
 #[derive(Debug, Mailable)]
@@ -307,7 +347,7 @@ impl DeletionConfirmedMail {
 
 impl Vereniging {
     /// Returns who hears that the vereniging is deleted, each with the mail in their language: the
-    /// bestuur of the day the end date was confirmed and the role address the signup gave, or the
+    /// bestuur of the day the end date was set and the role address the signup gave, or the
     /// first penningmeester of a vereniging `vereniging:create` made. Read before the key goes,
     /// since nothing decrypts after.
     ///
@@ -324,9 +364,8 @@ impl Vereniging {
         }
         let rows = db::query!(
             "SELECT r.user_id FROM leave_recipients r
-               JOIN leave_proposals p ON p.vereniging_id = r.vereniging_id AND p.id = r.leave_proposal_id
               WHERE r.vereniging_id = {self.id}
-                AND p.confirmed_at = (SELECT max(confirmed_at) FROM leave_proposals WHERE vereniging_id = {self.id})"
+                AND r.leave_date_id = (SELECT max(id) FROM leave_dates WHERE vereniging_id = {self.id})"
         )
         .select_as::<Recipient>()
         .await?;
@@ -399,7 +438,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "vrijwilligersregeling_jaren",
     "leave_recipients",
     "agreement_acceptances",
-    "leave_proposals",
+    "leave_dates",
     "payment_file_declaraties",
     "payment_files",
     "declaraties",
@@ -550,7 +589,9 @@ async fn delete_departed(vereniging: VerenigingId, today: Date) -> laravel::Resu
     // NOTE: AVG art. 28 lid 3 onder g: the mail says the backups that still hold the vereniging
     // expire within 35 days.
     for (person, mail) in recipients {
-        mail::to(&person).queue(mail).await?;
+        if let Some(pending) = MailKind::DeletionConfirmed.to(&person).await? {
+            pending.queue(mail).await?;
+        }
     }
 
     Ok(true)

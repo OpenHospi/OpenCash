@@ -7,7 +7,7 @@
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use laravel::db;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::time::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,7 +16,7 @@ use webauthn_rs::prelude::{PasskeyRegistration, RegisterPublicKeyCredential, Web
 use super::notice::PasskeyChange;
 use super::{Passkey, PasskeyError, lock};
 use crate::http::handlers::language::Locale;
-use crate::models::{AuditAction, AuditRecord, User, UserId, Vereniging, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, MailKind, User, UserId, Vereniging, VerenigingId};
 
 /// How long the e-mailed code works, and the new passkey may be made after it.
 // NOTE: ASVS 5.0 6.5.5: an out-of-band code lives 10 minutes at most.
@@ -98,10 +98,12 @@ impl Recovery {
             })
             .await?;
         let mail = RecoveryCodeMail::new(recipient.as_ref().map_or(locale, |(locale, _)| *locale), &emailed)?;
-        if let Some((_, person)) = &recipient {
+        if let Some((_, person)) = &recipient
+            && let Some(pending) = MailKind::RecoveryCode.to(person).await?
+        {
             // NOTE: laravel-rust 0.4 mail.md, "Queueing mail": a queued mail is encrypted with the
             // application key, so the code is no plaintext in the queue.
-            mail::to(person).queue(mail).await?;
+            pending.queue(mail).await?;
         }
 
         Ok(Self {

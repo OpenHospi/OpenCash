@@ -9,7 +9,10 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::encryption::{self, KeyError};
-use crate::models::{AuditAction, AuditRecord, BankLine, Invitation, InvitationId, Notice, User, UserId, VerenigingId};
+use crate::models::{
+    AuditAction, AuditRecord, BankLine, Invitation, InvitationId, Notice, Passkey, PasskeyChange, User, UserId,
+    VerenigingId,
+};
 use crate::oidc::{Discovery, IdToken, SigningAlg, UserInfo};
 use opencash_bank::Iban;
 
@@ -258,17 +261,50 @@ impl Issuer {
             None if user.issuer_subject_index.is_some() => return Err(IssuerError::OtherAccount.into()),
             None => {}
         }
-        let record = format!("users/{}/issuer_subject", user.id);
-        let sealed = encryption::encrypt(vereniging, &record, subject.as_bytes()).await?;
-        update!(user {
-            issuer_subject: Some(sealed),
-            issuer_subject_index: Some(indexes[0].clone()),
-        })
-        .await?;
-        AuditRecord::write(Some(user.id), AuditAction::IssuerAccountLinked, user.id.into(), None).await?;
+        self.keep_subject(&mut user, &subject, &indexes).await?;
         open.accept().await?;
 
         Ok((user, Notice::Skip))
+    }
+
+    /// Links the issuer's account in `token` to `user`, who signed in with a passkey and has no
+    /// issuer account yet, and tells them and, for a penningmeester, the bestuur.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IssuerError::OtherAccount`] when `user` has an issuer account already or another
+    /// account holds this one, a [`KeyError`] when the data key cannot be unwrapped, and the
+    /// database's error.
+    // NOTE: OIDC Core 1.0 section 5.7 and ASVS 5.0 6.8.1: the link is issuer plus `sub`, never the
+    // e-mail address; ASVS 5.0 6.3.7: a new way to sign in is notified (decision on #480, 2026-12-18).
+    pub async fn link(&self, token: &IdToken, user: &mut User) -> laravel::Result<()> {
+        let subject = format!("{}\n{}", self.issuer, token.subject);
+        let indexes = self.subject_indexes(&subject).await?;
+        let taken = User::query()
+            .filter(User::vereniging_id.eq(self.vereniging_id))
+            .filter(User::issuer_subject_index.is_in(&indexes))
+            .exists()
+            .await?;
+        if taken || user.issuer_subject_index.is_some() {
+            return Err(IssuerError::OtherAccount.into());
+        }
+        self.keep_subject(user, &subject, &indexes).await?;
+
+        Passkey::notify(user, PasskeyChange::IssuerLinked).await
+    }
+
+    /// Keeps the issuer's `subject` on `user`, encrypted and with its blind index, with an audit
+    /// record.
+    async fn keep_subject(&self, user: &mut User, subject: &str, indexes: &[Vec<u8>]) -> laravel::Result<()> {
+        let record = format!("users/{}/issuer_subject", user.id);
+        let sealed = encryption::encrypt(self.vereniging_id, &record, subject.as_bytes()).await?;
+        update!(user {
+            issuer_subject: Some(sealed),
+            issuer_subject_index: indexes.first().cloned(),
+        })
+        .await?;
+
+        AuditRecord::write(Some(user.id), AuditAction::IssuerAccountLinked, user.id.into(), None).await
     }
 
     /// Keeps the IBAN the issuer gave `user` while the vereniging prefills it, so the declaratie form

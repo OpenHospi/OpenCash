@@ -7,7 +7,7 @@
 
 use laravel::db;
 use laravel::errors::Status;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::model;
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -18,7 +18,7 @@ use serde_json::Value;
 use crate::config::admin::AdminDashboard;
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::sign_in;
-use crate::models::{LedgerPolicy, Role, RoleKind, User, Vereniging, VerenigingId, today};
+use crate::models::{LedgerPolicy, MailKind, Role, RoleKind, User, Vereniging, VerenigingId, today};
 
 /// Why a suspended vereniging refuses a change.
 #[derive(Debug, thiserror::Error, Status)]
@@ -254,12 +254,16 @@ impl DecisionMailing {
             return Ok(());
         };
         for (person, locale) in &people {
-            mail::to(person)
-                .send(DecisionMail::new(*locale, &named, &notice, until.as_deref())?)
-                .await?;
+            if let Some(pending) = MailKind::DecisionNotice.to(person).await? {
+                pending
+                    .send(DecisionMail::new(*locale, &named, &notice, until.as_deref())?)
+                    .await?;
+            }
         }
-        if let Some(email) = role_address {
-            mail::to(email.as_str())
+        if let Some(email) = role_address
+            && let Some(pending) = MailKind::DecisionNotice.to(email.as_str()).await?
+        {
+            pending
                 .send(DecisionMail::new(Locale::default(), &named, &notice, until.as_deref())?)
                 .await?;
         }
@@ -323,7 +327,10 @@ impl TeamAnswerNotice {
             return Ok(());
         };
         let link = route!(crate::http::handlers::admin::verenigingen::show, id)?;
-        mail::to(address)
+        let Some(pending) = MailKind::TeamAnswerNotice.to(address).await? else {
+            return Ok(());
+        };
+        pending
             .send(TeamAnswerMail::new(Locale::Nl, &name, link)?)
             .await
             .map(drop)

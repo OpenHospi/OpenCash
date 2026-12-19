@@ -226,7 +226,8 @@ fn bankrekeningen(variant: &Variant) -> Page {
 }
 
 /// The real Koppelingen with Mollie connected: the start to choose, then the opening entry it
-/// proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening booked (`geboekt`).
+/// proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening booked with the
+/// Congressus profile marked (`geboekt`).
 fn mollie(variant: &Variant) -> Page {
     let start = json!({ "on": "2026-09-01", "account": "2010 Mollie-saldo" });
     let (start, setup) = match variant.state.as_str() {
@@ -240,8 +241,17 @@ fn mollie(variant: &Variant) -> Page {
                 ],
             }),
         ),
-        "onbereikbaar" => (start, json!({ "opening": { "state": "unreachable" } })),
-        "geboekt" => (start, json!({})),
+        "onbereikbaar" => (
+            start,
+            json!({ "opening": { "state": "unreachable" }, "profiles": "unreachable" }),
+        ),
+        "geboekt" => (
+            start,
+            json!({ "profiles": [
+                { "id": "pfl_Synthetic01", "name": "Synthetische webshop" },
+                { "id": "pfl_Synthetic02", "name": "Synthetische ledenadministratie" },
+            ] }),
+        ),
         _ => (
             Value::Null,
             json!({
@@ -259,7 +269,10 @@ fn mollie(variant: &Variant) -> Page {
                 "savedAt": "2026-09-02T10:00:00Z", "syncOutcome": "synced", "syncedAt": "2026-12-01T04:00:00Z",
                 "syncAttemptedAt": "2026-12-01T04:00:00Z", "refused": [], "invoices": 42,
             }),
-            mollie => json!({ "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start }),
+            mollie => json!({
+                "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start,
+                "congressusProfile": (variant.state == "geboekt").then_some("pfl_Synthetic01"),
+            }),
             setup,
             mollieAvailable => true,
             canEdit => writes(&variant.role),

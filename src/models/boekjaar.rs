@@ -3,7 +3,7 @@
 
 use laravel::auth::{Authorizable, policy};
 use laravel::db;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model, row, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -478,9 +478,6 @@ pub struct ReopenedNotice {
 impl ReopenedNotice {
     async fn handle(self) -> laravel::Result<()> {
         let vereniging = self.vereniging;
-        if !MailKind::BoekjaarReopened.sent_by(vereniging).await? {
-            return Ok(());
-        }
         let (people, notice) = vereniging
             .scope(async || {
                 let reopening = Reopening::query()
@@ -528,7 +525,10 @@ impl ReopenedNotice {
             })
             .await?;
 
-        mail::to(&people).send(notice).await.map(drop)
+        match MailKind::BoekjaarReopened(vereniging).to(&people).await? {
+            Some(mail) => mail.send(notice).await.map(drop),
+            None => Ok(()),
+        }
     }
 }
 

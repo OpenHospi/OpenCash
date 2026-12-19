@@ -89,12 +89,25 @@
         "unexpected": "Not expected? Contact the board right away.",
         "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
     },
+    "issuer_linked": {
+        "subject": "Sign-in through the association linked to the account of :name",
+        "title": "Sign-in through the association linked",
+        "body": "The account of :name at :vereniging can now sign in through the association as well.",
+        "unexpected": "Not expected? Contact the board right away.",
+        "why": "You get this e-mail because it is about your account, or because you are the treasurer or on the board of :vereniging."
+    },
     "unknown_device": {
         "subject": "New sign-in to :vereniging in OpenCash",
         "title": "Signed in on a new device",
         "body": "At :time (Dutch time), someone signed in to your account at :vereniging from a device or browser you have not signed in from in the last 90 days.",
         "unexpected": "Wasn't you? Remove any passkey you don't recognise under My account right away, and contact the board.",
         "why": "You get this e-mail because someone signed in to your account at :vereniging."
+    },
+    "leaving_set": {
+        "subject": "End date set: :vereniging leaves OpenCash",
+        "title": "End date set",
+        "body": ":vereniging leaves OpenCash after :date. After that everything stays readable and exportable for 30 days; then OpenCash deletes the records. Any board member can withdraw the end date until that day under Settings > Export and leaving.",
+        "why": "You get this e-mail because you are on the board of :vereniging, or because the vereniging signed up with this address."
     },
     "deletion_confirmed": {
         "subject": "The records of :vereniging have been deleted",

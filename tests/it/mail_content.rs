@@ -9,9 +9,9 @@ use app::models::dormancy::{DormancyMail, DormancyMailing};
 use app::models::retention::{KeptMail, RetentionMail, RetentionMailing};
 use app::models::{
     Boekjaar, DeclaratieMail, DeclaratieNotice, FailedSecondFactorMail, FailedSecondFactorNotice, HardwareKeyMail,
-    HardwareKeyNotice, Invitation, InvitationMail, PasskeyChange, PasskeyChangedMail, PasskeyNotice, Person,
-    RecoveryCodeMail, ReopenedMail, ReopenedNotice, SendInvitation, SignupCodeMail, UnknownDeviceMail,
-    UnknownDeviceNotice, Vereniging,
+    HardwareKeyNotice, Invitation, InvitationMail, LeavingMail, LeavingNotice, PasskeyChange, PasskeyChangedMail,
+    PasskeyNotice, Person, RecoveryCodeMail, ReopenedMail, ReopenedNotice, SendInvitation, SignupCodeMail,
+    UnknownDeviceMail, UnknownDeviceNotice, Vereniging,
 };
 use laravel::mail::{self, Address};
 use laravel::queue;
@@ -102,6 +102,7 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         PasskeyChange::Recovered,
         PasskeyChange::ResetProposed,
         PasskeyChange::Reset,
+        PasskeyChange::IssuerLinked,
     ] {
         for recipient in [lid.id, pen.id] {
             app.job(PasskeyNotice {
@@ -145,6 +146,12 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
     })
     .await
     .assert_succeeded();
+    app.job(LeavingNotice {
+        vereniging: a,
+        leaves_on: date(2027, 6, 30),
+    })
+    .await
+    .assert_succeeded();
     app.job(FailedSecondFactorNotice {
         vereniging: a,
         user: lid.id,
@@ -167,12 +174,13 @@ async fn no_mail_names_the_vereniging_a_person_a_description_or_an_amount(app: A
         InvitationMail => 1, [VERENIGING, MEMBER, &sign_in];
         DeclaratieMail => 1, [VERENIGING, DESCRIPTION, "€ 43,21", "/declaraties/"];
         ReopenedMail => 1, [VERENIGING, "Pen", REASON, "/settings/boekjaren"];
-        PasskeyChangedMail => 10, [VERENIGING, MEMBER];
+        PasskeyChangedMail => 12, [VERENIGING, MEMBER];
         HardwareKeyMail => 2, [VERENIGING];
         UnknownDeviceMail => 1, [VERENIGING];
         FailedSecondFactorMail => 1, [VERENIGING];
         RetentionMail => 1, [VERENIGING, "2026-09-01", "2027-08-31", "2035-09-01", "/settings/export"];
         DormancyMail => 1, [VERENIGING, "2027-01-15"];
+        LeavingMail => 1, [VERENIGING, "2027-06-30", "/settings/export"];
     );
     assert!(
         mail.sent::<InvitationMail>()[0].subject().contains(VERENIGING),

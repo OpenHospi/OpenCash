@@ -3,7 +3,7 @@
 
 //! The notice that tells people a passkey of a user was added or removed.
 
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::queue::{Queueable, job};
 use laravel::url;
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::{account_passkeys, users};
-use crate::models::{User, UserId, Vereniging, VerenigingId};
+use crate::models::{MailKind, User, UserId, Vereniging, VerenigingId};
 
 /// What changed in a user's passkeys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +25,8 @@ pub enum PasskeyChange {
     ResetProposed,
     /// Every passkey of the account was revoked, and a new invitation is on its way.
     Reset,
+    /// The account signs in through the vereniging's issuer as well.
+    IssuerLinked,
 }
 
 impl PasskeyChange {
@@ -35,6 +37,7 @@ impl PasskeyChange {
             Self::Recovered => "passkey_recovered",
             Self::ResetProposed => "passkey_reset_proposed",
             Self::Reset => "passkey_reset",
+            Self::IssuerLinked => "issuer_linked",
         }
     }
 
@@ -43,13 +46,13 @@ impl PasskeyChange {
     pub(super) fn tells_the_bestuur(self) -> bool {
         match self {
             Self::ResetProposed | Self::Reset => true,
-            Self::Added | Self::Removed | Self::Recovered => false,
+            Self::Added | Self::Removed | Self::Recovered | Self::IssuerLinked => false,
         }
     }
 }
 
-/// The e-mail that tells a user, the penningmeester and, for a change to the penningmeester's own
-/// passkeys, the bestuur that a passkey of the user was added or removed.
+/// The e-mail that tells a user, and for a penningmeester's passkeys or a reset the penningmeester
+/// and the bestuur, that a passkey of the user was added or removed.
 #[derive(Debug, Mailable)]
 #[mail(subject = "{subject}", view = "mail.passkey-changed")]
 pub struct PasskeyChangedMail {
@@ -136,6 +139,9 @@ impl PasskeyNotice {
             })
             .await?;
 
-        mail::to(&person).send(notice).await.map(drop)
+        match MailKind::PasskeyChanged.to(&person).await? {
+            Some(mail) => mail.send(notice).await.map(drop),
+            None => Ok(()),
+        }
     }
 }
