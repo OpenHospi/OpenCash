@@ -7,8 +7,9 @@
 
 use app::encryption::rotation::ReplaceDataKey;
 use app::models::{
-    Account, AccountId, AuditAction, AuditRecord, BtwPlicht, BtwStatus, JournalEntry, JournalLine, MollieCoding,
-    MollieConnection, MollieTransaction, MollieTransactionId, REDACTED, User, VerenigingId, recognition_key,
+    Account, AccountId, AuditAction, AuditRecord, BtwPlicht, BtwStatus, CongressusInvoice, JournalEntry, JournalLine,
+    MollieCoding, MollieConnection, MollieTransaction, MollieTransactionId, REDACTED, User, VerenigingId,
+    recognition_key,
 };
 use app::rules::BtwTariefKind;
 use laravel::db;
@@ -557,10 +558,32 @@ async fn a_new_data_key_rebuilds_the_index_of_a_kept_coding(app: Application) ->
                 let entry = JournalEntry::post(&pen, SOURCE, zaalhuur(ON, 1_000).await?).await?;
                 let id = movement(a, "payment", "tr_Synthetic01", 1_000, ON, None).await?;
                 let mut row = MollieTransaction::find_or_fail(id).await?;
+                // A booked movement with a description, and a redacted Congressus invoice of the
+                // same entry: only the rekey user rewrites either.
+                let description =
+                    app::encryption::encrypt(a, &format!("mollie_transactions/{id}/description"), b"Synthetisch").await?;
                 update!(row {
+                    description: Some(description),
                     recognition: Some(index.clone()),
                     journal_entry_id: Some(entry.id)
                 })
+                .await?;
+                let invoice = db::query!("SELECT nextval('congressus_invoices_id_seq')")
+                    .scalar::<i64>()
+                    .await?
+                    .or_abort(500)?;
+                let details = app::encryption::encrypt(
+                    a,
+                    &format!("congressus_invoices/{invoice}/details"),
+                    br#"{"number":null,"invoice_type":null,"member_id":null,"addressee":"[verwijderd]","items":[],"payments":[]}"#,
+                )
+                .await?;
+                db::query!(
+                    "INSERT INTO congressus_invoices (id, congressus_id, status, price_inclusive_vat, price_exclusive_vat,
+                         vat, price_paid, price_unpaid, details, journal_entry_id, redacted_at)
+                     VALUES ({invoice}, 1, 'paid', 0, 0, 0, 0, 0, {details}, {entry.id}, now())"
+                )
+                .insert()
                 .await?;
                 create!(MollieCoding {
                     vereniging_id: a,
@@ -591,17 +614,27 @@ async fn a_new_data_key_rebuilds_the_index_of_a_kept_coding(app: Application) ->
         .await
         .assert_succeeded();
 
-        let (payment, coding) = app
+        let (payment, coding, description, addressee) = app
             .scope(async || {
                 a.scope(async || {
+                    let movement = MollieTransaction::find_or_fail(id).await?;
+                    let invoice = CongressusInvoice::query().first_or_fail().await?;
                     Ok((
-                        MollieTransaction::find_or_fail(id).await?.recognition,
+                        movement.recognition.clone(),
                         MollieCoding::query().first_or_fail().await?.recognition,
+                        movement.decrypt_description().await?,
+                        invoice.decrypt_details().await?.addressee,
                     ))
                 })
                 .await
             })
             .await?;
+        assert_eq!(
+            description.as_deref(),
+            Some("Synthetisch"),
+            "the description moves to the new key"
+        );
+        assert_eq!(addressee.as_deref(), Some(REDACTED), "so do the redacted invoice details");
         assert_ne!(payment.as_ref(), Some(&before), "the payment's index is rebuilt");
         assert_eq!(payment, Some(coding), "and the kept coding follows it");
 

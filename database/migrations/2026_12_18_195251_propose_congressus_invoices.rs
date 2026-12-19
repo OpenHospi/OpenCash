@@ -29,7 +29,10 @@ CREATE TRIGGER congressus_invoices_erase AFTER UPDATE OF erased_on ON boekjaren
 CREATE FUNCTION congressus_invoice_redacted() RETURNS trigger LANGUAGE plpgsql
     SET search_path = public, pg_temp AS $$
 BEGIN
-    IF current_user = 'opencash_rekey' OR (NEW.details, NEW.redacted_at) IS NOT DISTINCT FROM (OLD.details, OLD.redacted_at)
+    IF current_user = 'opencash_rekey' THEN
+        RETURN NEW;
+    END IF;
+    IF (NEW.details, NEW.redacted_at) IS NOT DISTINCT FROM (OLD.details, OLD.redacted_at)
         OR OLD.redacted_at IS NULL AND NEW.redacted_at IS NOT NULL
            AND (redacted(OLD.vereniging_id, OLD.journal_entry_id, NULL, 'description')
                 OR redacted(OLD.vereniging_id, OLD.write_off_entry_id, NULL, 'description'))
@@ -41,6 +44,7 @@ BEGIN
 END $$;
 CREATE TRIGGER redacted BEFORE UPDATE ON congressus_invoices
     FOR EACH ROW EXECUTE FUNCTION congressus_invoice_redacted();
+GRANT SELECT (id, vereniging_id, details), UPDATE (details) ON congressus_invoices TO opencash_rekey;
 ";
 
 // What became of each Congressus sale invoice in Te verwerken, and the revenue account the
