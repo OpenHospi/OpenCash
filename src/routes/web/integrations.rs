@@ -7,8 +7,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     congressus_keys, congressus_syncs, integrations, mollie_authorizations, mollie_automatics,
-    mollie_congressus_profiles, mollie_connections, mollie_openings, mollie_starts, ponto_authorizations,
-    ponto_connections, ponto_reads, ponto_starts,
+    mollie_congressus_profiles, mollie_connections, mollie_openings, mollie_starts, mollie_webhook_subscriptions,
+    ponto_authorizations, ponto_connections, ponto_reads, ponto_starts,
 };
 
 /// Registers the routes of this area.
@@ -25,6 +25,7 @@ pub fn routes(route: &mut Router) {
     route.post("/integrations/mollie/congressus", mollie_congressus_profiles::store);
     route.post("/integrations/mollie/opening", mollie_openings::store);
     route.post("/integrations/mollie/automatic", mollie_automatics::store);
+    route.post("/integrations/mollie/webhook", mollie_webhook_subscriptions::store);
     route.post("/integrations/ponto", ponto_connections::store);
     route.delete("/integrations/ponto", ponto_connections::destroy);
     route.get("/integrations/ponto/callback", ponto_authorizations::show);

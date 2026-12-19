@@ -2124,6 +2124,8 @@ const nl = {
         startChosen: (date: string, account: string | null) =>
             account ? `Ingelezen vanaf ${date} op ${account}` : `Ingelezen vanaf ${date}`,
         saldoAccountMissing: 'Kies de rekening van het Mollie-saldo om de betalingen te boeken.',
+        webhookMissing: 'Mollie meldt nieuwe betalingen niet direct; OpenCash haalt ze elk kwartier op.',
+        webhookRetry: 'Opnieuw proberen',
         saldoAccountChoose: 'Rekening kiezen',
         opening: 'Beginsaldo',
         openingAt: (date: string) => `Eind van de dag vóór ${date}`,
@@ -2173,6 +2175,8 @@ const nl = {
                 scopes: 'Mollie gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en geef alle rechten.',
                 refused: 'Mollie weigerde de koppeling. Probeer het opnieuw.',
                 unreachable: 'Mollie is niet bereikbaar. Probeer het later opnieuw.',
+                webhook: 'Mollie meldt nieuwe betalingen nu direct.',
+                webhookRefused: 'Mollie weigerde de melding van nieuwe betalingen. Probeer het later opnieuw.',
             } as Record<string, string>,
             ponto: {
                 connected: 'Ponto is gekoppeld.',

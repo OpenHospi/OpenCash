@@ -119,7 +119,7 @@ export const screens: Screen[] = [
         slug: `congressus${state && `-${state}`}`,
         path: `/_fixtures/instellingen/congressus${state && `?state=${state}`}`,
     })),
-    ...['start', 'rekening', 'beginsaldo', 'onbereikbaar', 'geboekt'].map((state) => ({
+    ...['start', 'rekening', 'beginsaldo', 'onbereikbaar', 'geboekt', 'zonder-webhook'].map((state) => ({
         slug: `mollie-${state}`,
         path: `/_fixtures/instellingen/mollie?state=${state}`,
     })),

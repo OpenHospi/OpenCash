@@ -2136,6 +2136,8 @@ const en: Messages = {
         startChosen: (date: string, account: string | null) =>
             account ? `Read from ${date} on ${account}` : `Read from ${date}`,
         saldoAccountMissing: 'Choose the Mollie balance account to book the payments.',
+        webhookMissing: 'Mollie does not report new payments right away; OpenCash fetches them every 15 minutes.',
+        webhookRetry: 'Try again',
         saldoAccountChoose: 'Choose account',
         opening: 'Opening balance',
         openingAt: (date: string) => `End of the day before ${date}`,
@@ -2184,6 +2186,8 @@ const en: Messages = {
                 scopes: 'Mollie granted fewer permissions than OpenCash needs. Connect again and grant all of them.',
                 refused: 'Mollie refused the connection. Try again.',
                 unreachable: 'Mollie cannot be reached. Try again later.',
+                webhook: 'Mollie now reports new payments right away.',
+                webhookRefused: 'Mollie refused to report new payments. Try again later.',
             } as Record<string, string>,
             ponto: {
                 connected: 'Ponto is connected.',
