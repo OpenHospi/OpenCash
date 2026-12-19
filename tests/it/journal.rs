@@ -435,7 +435,7 @@ async fn a_closed_boekjaar_takes_no_entries(app: Application) -> laravel::Result
         assert_eq!(closed_on(post(outside).await), outside);
     }
     let posted = post(ON).await?;
-    a.scope(async || Boekjaar::close(&pen, first).await).await?;
+    a.scope(async || Boekjaar::close(&pen, first, None).await).await?;
     for on in [date(2026, 9, 1), ON, date(2027, 8, 31)] {
         closed_on(post(on).await);
     }

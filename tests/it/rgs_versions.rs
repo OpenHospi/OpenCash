@@ -178,7 +178,7 @@ async fn the_move_waits_for_the_next_boekjaar_and_an_open_boekjaar_keeps_its_cod
 
         assert_eq!(version_of(current).await?, "3.9", "the open boekjaar keeps its release");
         assert_eq!(kept_code(current, "4000").await?.as_deref(), Some("WBedHuiBeh"));
-        Boekjaar::close(&pen, current).await?;
+        Boekjaar::close(&pen, current, None).await?;
         assert_eq!(kept_code(current, "4000").await?.as_deref(), Some("WBedHuiBeh"));
         Boekjaar::reopen(&pen, current, "Late bon").await?;
         assert_eq!(
@@ -327,7 +327,7 @@ async fn a_boekjaar_never_changes_its_rgs_version(app: Application) -> laravel::
         .scope(async || {
             let closed = Boekjaar::query().first_or_fail().await?.id;
             let open = Boekjaar::open_next(&pen, Length::TwelveMonths).await?.id;
-            Boekjaar::close(&pen, closed).await?;
+            Boekjaar::close(&pen, closed, None).await?;
             Ok((open, closed))
         })
         .await?;

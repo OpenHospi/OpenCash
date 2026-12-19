@@ -33,7 +33,7 @@ interface Props {
     passkeys: Passkey[];
     confirm: { publicKey: PublicKeyCredentialRequestOptionsJSON } | null;
     /** For a user without a passkey who signs in through the issuer: whether they signed in there again. */
-    issuer: { reauthenticated: boolean } | null;
+    issuer: { reauthenticated: boolean; handover: boolean } | null;
     /** Whether the user's account signs in through the vereniging's issuer too; null without an issuer. */
     issuerLink: 'open' | 'linked' | null;
     add: CreationOptions;
@@ -120,7 +120,7 @@ export default function Passkeys({
 
     const handOver = (name: string) =>
         change(
-            confirmed(async (confirmation) => ({ confirmation, name })),
+            confirmed(async (confirmation) => ({ ...(confirmation && { confirmation }), name })),
             (data) => router.post('/account/handover', data, { onFinish: () => setBusy(false) }),
         );
 
@@ -221,14 +221,14 @@ export default function Passkeys({
                     </ItemActions>
                 </Item>
             )}
-            {handover && confirm !== null && (
+            {handover && (confirm !== null || issuer !== null) && (
                 <Item variant="outline">
                     <ItemContent>
                         <ItemTitle>{m.handover}</ItemTitle>
                         <ItemDescription>{m.handoverWhy}</ItemDescription>
                     </ItemContent>
                     <ItemActions>
-                        <HandoverDialog disabled={busy || !supported} onHandOver={handOver} />
+                        <HandoverDialog disabled={busy || !supported} issuer={issuer} onHandOver={handOver} />
                     </ItemActions>
                 </Item>
             )}
@@ -253,7 +253,7 @@ function AddDialog({
 }) {
     const t = useMessages();
     const m = t.myAccount;
-    const [open, setOpen] = useState(issuer?.reauthenticated === true);
+    const [open, setOpen] = useState(issuer?.reauthenticated === true && !issuer.handover);
     const [name, setName] = useState(proposedName);
 
     if (issuer && !issuer.reauthenticated) {
@@ -371,11 +371,38 @@ function RemoveDialog({ open, onOpenChange, finalFocus, onRemove }: RowDialog & 
     );
 }
 
-/** Asks the new person's name, then hands the own account over after a fresh sign-in. */
-function HandoverDialog({ disabled, onHandOver }: { disabled: boolean; onHandOver: (name: string) => void }) {
+/**
+ * Asks the new person's name, then hands the own account over after a fresh sign-in. A user without
+ * a passkey signs in again at the issuer first, and the dialog opens again on the way back.
+ */
+function HandoverDialog({
+    disabled,
+    issuer,
+    onHandOver,
+}: {
+    disabled: boolean;
+    issuer: Props['issuer'];
+    onHandOver: (name: string) => void;
+}) {
     const t = useMessages();
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(issuer?.reauthenticated === true && issuer.handover);
     const [name, setName] = useState('');
+
+    if (issuer && !issuer.reauthenticated) {
+        return (
+            <FormDialog
+                trigger={
+                    <Button variant="outline" size="sm" disabled={disabled}>
+                        {t.myAccount.handoverButton}
+                    </Button>
+                }
+                title={t.myAccount.handover}
+                line={t.myAccount.issuerFirst}
+                submit={t.myAccount.next}
+                onSubmit={() => router.post('/account/passkeys/issuer', { handover: true })}
+            />
+        );
+    }
 
     return (
         <FormDialog

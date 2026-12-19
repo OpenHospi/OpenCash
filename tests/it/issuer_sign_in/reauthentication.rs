@@ -1,23 +1,28 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! Signing in again at the issuer before adding a first passkey.
+//! Signing in again at the issuer before adding a first passkey or handing the own account over.
 
 use super::*;
 
 /// Spoils the claims of an ID token.
 type Spoiler = fn(&mut Value);
 
-/// Asks a re-authentication from the passkeys page and comes back with an ID token `change` may
-/// spoil; returns the callback's response.
+/// Asks a re-authentication from the passkeys page for the purpose in `body` and comes back with an
+/// ID token `change` may spoil; returns the callback's response.
 async fn reauthenticated(
     app: &Application,
     idp: &Idp,
     session: &TestResponse,
     sub: &str,
+    body: Value,
     change: impl FnOnce(&mut Value),
 ) -> TestResponse {
-    let start = app.post("/account/passkeys/issuer").with_cookies_from(session).await;
+    let start = app
+        .post("/account/passkeys/issuer")
+        .with_cookies_from(session)
+        .json(body)
+        .await;
     let request = authorization(&start);
     // NOTE: OIDC Core 1.0 section 3.1.2.1: `prompt=login` and `max_age=0` ask an active re-authentication.
     assert_eq!(request["prompt"], "login");
@@ -73,14 +78,14 @@ async fn an_issuer_user_adds_a_first_passkey_after_signing_in_again_there(app: A
 
     let props = passkeys_page(&app, &session).await;
     assert!(props["confirm"].is_null());
-    assert_eq!(props["issuer"], json!({ "reauthenticated": false }));
+    assert_eq!(props["issuer"], json!({ "reauthenticated": false, "handover": false }));
     add_first(&app, &session).await.assert_status(422);
     assert_eq!(passkeys(a).await?, before);
 
-    let back = reauthenticated(&app, &idp, &session, "1234", |_| {}).await;
+    let back = reauthenticated(&app, &idp, &session, "1234", json!({}), |_| {}).await;
     assert_eq!(
         passkeys_page(&app, &back).await["issuer"],
-        json!({ "reauthenticated": true })
+        json!({ "reauthenticated": true, "handover": false })
     );
     let added = add_first(&app, &back).await;
     added.assert_redirect_to("/account/passkeys");
@@ -117,11 +122,14 @@ async fn a_re_authentication_without_a_fresh_auth_time_or_of_another_member_is_r
         ("5678", |_| {}),
     ];
     for (sub, change) in spoilers {
-        let back = reauthenticated(&app, &idp, &session, sub, change).await;
+        let back = reauthenticated(&app, &idp, &session, sub, json!({}), change).await;
         let page = app.get("/account/passkeys").with_cookies_from(&back).await;
         let inertia = page.assert_inertia();
         assert_eq!(inertia.page().flash["issuer"], "refused");
-        assert_eq!(inertia.prop("issuer"), Some(&json!({ "reauthenticated": false })));
+        assert_eq!(
+            inertia.prop("issuer"),
+            Some(&json!({ "reauthenticated": false, "handover": false }))
+        );
         add_first(&app, &back).await.assert_status(422);
     }
     assert_eq!(passkeys(a).await?, 0);
@@ -168,6 +176,116 @@ async fn a_signed_in_browser_never_completes_a_sign_in_through_the_callback(app:
 
     let back = callback(&app, &session, "code=c&state=s").await;
     back.assert_redirect_to("/home");
+
+    Ok(())
+}
+
+/// A bestuurslid who signs in through the issuer with more than one factor and holds no passkey;
+/// returns the vereniging, the user and the signed-in session.
+async fn issuer_bestuurslid(app: &Application, idp: &Idp) -> laravel::Result<(VerenigingId, User, TestResponse)> {
+    let (a, pen) = vereniging(app, "A").await?;
+    connect(app, a, &pen).await;
+    join(app, idp, a, "77", "penningmeester@example.test")
+        .await
+        .assert_redirect_to("/home");
+    let user = a
+        .scope(async || {
+            let user = User::query().order_by(User::id.desc()).first_or_fail().await?;
+            give_role(&pen, user.id, Grant::Bestuur).await?;
+            Ok(user)
+        })
+        .await?;
+    let start = start(app, "penningmeester@example.test").await;
+    let request = authorization(&start);
+    let mut strong = claims("77", &request["nonce"]);
+    strong["amr"] = json!(["pwd", "mfa"]);
+    idp.answer(idp.sign(&strong), info("77", "penningmeester@example.test"));
+    let session = callback(app, &start, &format!("code=c2&state={}", request["state"])).await;
+    session.assert_redirect_to("/home");
+
+    Ok((a, user, session))
+}
+
+async fn hand_over(app: &Application, session: &TestResponse) -> TestResponse {
+    app.post("/account/handover")
+        .with_cookies_from(session)
+        .json(json!({ "name": "Nieuwe Penningmeester" }))
+        .await
+}
+
+async fn handed_over(vereniging: VerenigingId) -> laravel::Result<u64> {
+    vereniging
+        .scope(async || {
+            AuditRecord::query()
+                .filter(AuditRecord::action.eq(AuditAction::AccountHandedOver))
+                .count()
+                .await
+        })
+        .await
+}
+
+// NOTE: ASVS 5.0 7.5.1 and the decision on #902: a holder who signs in through the issuer and holds no
+// passkey hands the own account over after signing in again there.
+#[laravel::test]
+async fn an_issuer_holder_hands_the_own_account_over_after_signing_in_again_there(
+    app: Application,
+) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let _queue = queue::fake();
+    let (a, user, session) = issuer_bestuurslid(&app, &idp).await?;
+
+    let props = passkeys_page(&app, &session).await;
+    assert_eq!(props["handover"], json!(true));
+    assert_eq!(props["issuer"], json!({ "reauthenticated": false, "handover": false }));
+    hand_over(&app, &session).await.assert_invalid(&["credential"]);
+
+    let back = reauthenticated(&app, &idp, &session, "77", json!({ "handover": true }), |_| {}).await;
+    assert_eq!(
+        passkeys_page(&app, &back).await["issuer"],
+        json!({ "reauthenticated": true, "handover": true })
+    );
+    hand_over(&app, &back).await.assert_redirect_to("/sign-in");
+
+    let renamed = a
+        .scope(async || {
+            let row = User::find_or_fail(user.id).await?;
+            Ok((
+                row.person().await?.name,
+                row.issuer_subject_index,
+                row.sessions_ended_at,
+            ))
+        })
+        .await?;
+    assert_eq!(renamed.0, "Nieuwe Penningmeester");
+    assert_eq!(renamed.1, None);
+    assert!(renamed.2.is_some());
+    assert_eq!(handed_over(a).await?, 1);
+
+    Ok(())
+}
+
+// NOTE: OIDC Core 1.0 section 3.1.2.1 and section 3.1.3.7 item 13, decision on #902: a token without
+// `auth_time` proves nothing, and the issuer's sign-in counts for 5 minutes.
+#[laravel::test]
+async fn a_handover_without_auth_time_or_after_five_minutes_is_refused(app: Application) -> laravel::Result<()> {
+    let idp = Idp::new();
+    let _http = idp.fake(discovery());
+    let _queue = queue::fake();
+    let (a, _, session) = issuer_bestuurslid(&app, &idp).await?;
+
+    let without = reauthenticated(&app, &idp, &session, "77", json!({ "handover": true }), |claims| {
+        claims.as_object_mut().expect("claims").remove("auth_time");
+    })
+    .await;
+    let page = app.get("/account/passkeys").with_cookies_from(&without).await;
+    assert_eq!(page.assert_inertia().page().flash["issuer"], "refused");
+    hand_over(&app, &without).await.assert_invalid(&["credential"]);
+
+    let back = reauthenticated(&app, &idp, &session, "77", json!({ "handover": true }), |_| {}).await;
+    app.travel(5.minutes());
+    hand_over(&app, &back).await.assert_invalid(&["credential"]);
+    assert_eq!(handed_over(a).await?, 0);
 
     Ok(())
 }

@@ -6,6 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use app::mail::{SmtpRelay, SmtpTransport};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use laravel::mail::{self, Email, Message, Transport};
 use laravel::testing::prelude::*;
 use lettre::transport::smtp::client::{Certificate, CertificateStore, TlsParameters};
@@ -116,6 +118,7 @@ fn transport(host: &str, port: u16, key: &CertifiedKey<rcgen::KeyPair>) -> SmtpT
         host: host.to_owned(),
         port,
         reply_to: "support@example.test".to_owned(),
+        ca_file: None,
     };
     let tls = TlsParameters::builder("localhost".to_owned())
         .certificate_store(CertificateStore::None)
@@ -264,4 +267,89 @@ async fn refuses_a_relay_with_only_an_ipv6_address(_app: Application) {
     );
     assert!(!unused.is_finished());
     unused.abort();
+}
+
+/// The fake relay's certificate as a PEM file of its own, as `MAIL_CA_FILE` names one.
+fn ca_file(key: &CertifiedKey<rcgen::KeyPair>, name: &str) -> String {
+    let path = std::env::temp_dir().join(format!("opencash-mail-ca-{name}-{}.pem", std::process::id()));
+    let der = STANDARD.encode(key.cert.der());
+    std::fs::write(
+        &path,
+        format!("-----BEGIN CERTIFICATE-----\n{der}\n-----END CERTIFICATE-----\n"),
+    )
+    .unwrap();
+    path.to_string_lossy().into_owned()
+}
+
+fn local_relay(port: u16, ca_file: Option<String>) -> SmtpRelay {
+    SmtpRelay {
+        host: "localhost".to_owned(),
+        port,
+        reply_to: "support@example.test".to_owned(),
+        ca_file,
+    }
+}
+
+#[laravel::test]
+async fn trusts_the_ca_of_mail_ca_file_for_a_local_relay(_app: Application) {
+    let key = key();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let fake = tokio::spawn(relay(listener, key.clone(), true));
+    let relay = local_relay(port, Some(ca_file(&key, "trusted")));
+
+    SmtpTransport::new(&relay, relay.tls().unwrap())
+        .unwrap()
+        .send(&email(Message::new()))
+        .await
+        .unwrap();
+
+    let received = fake.await.unwrap();
+    assert_eq!(received.commands.last().map(String::as_str), Some("QUIT"));
+    assert!(!received.message.is_empty());
+}
+
+#[laravel::test]
+async fn checks_a_relay_against_the_public_roots_without_mail_ca_file(_app: Application) {
+    let key = key();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let fake = tokio::spawn(relay(listener, key.clone(), true));
+    let relay = local_relay(port, None);
+
+    let error = SmtpTransport::new(&relay, relay.tls().unwrap())
+        .unwrap()
+        .send(&email(Message::new()))
+        .await
+        .unwrap_err();
+
+    assert!(error.to_string().contains("UnknownIssuer"), "{error}");
+    // The relay's side of the refused handshake fails, so no message reached it.
+    assert!(fake.await.is_err());
+}
+
+/// A production database address the configuration accepts; the test never connects.
+const DATABASE: &str = "postgres://opencash@db.example.test/opencash?sslmode=verify-full&sslrootcert=system";
+
+#[test]
+#[should_panic(expected = "MAIL_CA_FILE is for a local relay and is refused under APP_ENV=production")]
+fn production_refuses_mail_ca_file() {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("DATABASE_URL", DATABASE),
+            ("DB_REKEY_URL", DATABASE),
+            ("DB_ADMIN_URL", DATABASE),
+            ("ADMIN_HOST", "admin.example.test"),
+            ("ADMIN_NOTIFY_ADDRESS", "team@example.test"),
+            ("OPENBAO_ADDR", "https://openbao.example.test:8200"),
+            ("OPENBAO_TOKEN", "t"),
+            ("MAIL_MAILER", "smtp"),
+            ("MAIL_HOST", "smtp-relay.example.test"),
+            ("MAIL_PORT", "587"),
+            ("MAIL_REPLY_TO_ADDRESS", "support@example.test"),
+            ("MAIL_CA_FILE", "/tmp/local-ca.pem"),
+        ])
+        .create();
 }

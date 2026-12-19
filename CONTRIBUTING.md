@@ -97,6 +97,22 @@ both afterwards. Every vereniging a test creates leaves a Transit key behind,
 so `cargo test` refuses any other OpenBao. The browser journeys run the same
 way with `-- npm run test:e2e`.
 
+### Local mail
+
+Locally the app writes each e-mail to its log (`MAIL_MAILER=log`). To see
+the e-mails as they render, run the app through Mailpit, the local mail
+catcher (`brew install mailpit`):
+
+```sh
+scripts/dev/mailpit.sh "${TMPDIR:-/tmp}/opencash" -- cargo run -- serve
+```
+
+The script starts Mailpit on free ports with STARTTLS on a certificate of a
+development CA, prints the web UI address, and runs the command with
+`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT` and `MAIL_CA_FILE` set, so every
+e-mail lands in Mailpit. Without a command it waits for Ctrl-C. Production
+refuses `MAIL_CA_FILE`.
+
 ### Live checks against the providers' test environments
 
 The integration tests run against fakes. The live checks call the provider's

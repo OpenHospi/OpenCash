@@ -412,7 +412,7 @@ async fn a_boekjaar_does_not_close_while_a_line_waits(app: Application) -> larav
     let first = a
         .scope(async || Ok(Boekjaar::query().first_or_fail().await?.id))
         .await?;
-    let refused = a.scope(async || Boekjaar::close(&pen, first).await).await;
+    let refused = a.scope(async || Boekjaar::close(&pen, first, None).await).await;
     assert_eq!(refused.unwrap_err().status().as_u16(), 422);
 
     let suspense = number(a, "2100").await?;
@@ -431,7 +431,7 @@ async fn a_boekjaar_does_not_close_while_a_line_waits(app: Application) -> larav
         .assert_inertia()
         .has_count("lines", 0)
         .equals("parked", -8_450);
-    a.scope(async || Boekjaar::close(&pen, first).await).await
+    a.scope(async || Boekjaar::close(&pen, first, None).await).await
 }
 
 // NOTE: docs/ARCHITECTURE.md 6: the section Boekjaren names why a boekjaar does not close.

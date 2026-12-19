@@ -1,0 +1,1 @@
+- A role holder who signs in through the vereniging's own sign-in and has no passkey can hand their own account over after signing in there again.

@@ -16,9 +16,10 @@ use crate::encryption;
 use crate::http::handlers::boekjaren;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Account, AuditAction, AuditRecord, BankError, BankLine, MailKind, Role, RoleKind, User, UserId, Vereniging,
-    VerenigingId,
+    Account, AuditAction, AuditRecord, BankError, BankLine, ClosingReason, MailKind, MollieCheck, MollieConnection,
+    Role, RoleKind, User, UserId, Vereniging, VerenigingId,
 };
+use laravel::validation::invalid;
 
 super::id! {
     /// Identifies a boekjaar.
@@ -150,15 +151,20 @@ impl Boekjaar {
         Self::find_or_fail(id).await
     }
 
-    /// Closes an open boekjaar, once no bank line of it waits in Te verwerken.
+    /// Closes an open boekjaar, once no bank line of it waits in Te verwerken. While the
+    /// Mollie-saldo account does not agree with Mollie at its end, or Mollie cannot be asked, it
+    /// closes only with `reason`, which is kept with an audit record.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` when the boekjaar is not
-    /// open, and [`BankError::LinesWaiting`] while a bank line up to its last day waits.
+    /// open, [`BankError::LinesWaiting`] while a bank line up to its last day waits, a validation
+    /// error on `reason` for a Mollie difference or outage without one, a [`KeyError`] and the
+    /// database's error.
     // NOTE: docs/ARCHITECTURE.md 6 (owner, 2026-12-14): a boekjaar closes only when Te verwerken is
-    // empty, so the balans always agrees with the bank statement.
-    pub async fn close(actor: &User, id: BoekjaarId) -> laravel::Result<()> {
+    // empty, so the balans always agrees with the bank statement. A Mollie difference warns and
+    // goes on with a reason (owner, 2026-12-15: people decide, OpenCash reminds).
+    pub async fn close(actor: &User, id: BoekjaarId, reason: Option<&str>) -> laravel::Result<()> {
         actor.authorize(BoekjaarPolicy::manage, ()).await?;
         let boekjaar = Self::query()
             .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id))
@@ -166,6 +172,16 @@ impl Boekjaar {
             .await?;
         if BankLine::waiting_until(actor.vereniging_id, boekjaar.ends_on).await? > 0 {
             return Err(BankError::LinesWaiting.into());
+        }
+        let check = MollieConnection::check(actor.vereniging_id, boekjaar.ends_on).await?;
+        if check != MollieCheck::Agrees {
+            let Some(reason) = reason.map(str::trim).filter(|reason| !reason.is_empty()) else {
+                invalid!(reason => match check {
+                    MollieCheck::Differs(difference) => format!("mollieDifference|{difference}"),
+                    MollieCheck::Agrees | MollieCheck::Unreachable => "mollieUnreachable".to_owned(),
+                });
+            };
+            ClosingReason::keep(actor, id, check, reason).await?;
         }
         Self::change(actor, id, BoekjaarState::Open, BoekjaarState::Afgesloten, None).await
     }

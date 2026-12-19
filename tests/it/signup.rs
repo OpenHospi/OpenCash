@@ -656,7 +656,9 @@ async fn a_vereniging_without_kvk_number_signs_up_without_the_check(app: Applica
 #[laravel::test]
 async fn every_kvk_answer_is_recorded_for_the_review(app: Application) -> laravel::Result<()> {
     let item = |kind: &str, active: u8| json!({ "status": "ok", "found": 1, "kvk": [{ "id": 1, "coc": KVK, "vestiging": "1", "name": "S", "city": "U", "type": kind, "active": active }] });
-    let cases: [(client::FakeHandler, KvkCheck); 8] = [
+    // An answer over the cap is unread, however valid its JSON (ASVS 5.0 15.2.2).
+    let oversized = format!("{}{}", " ".repeat(65 * 1024), found());
+    let cases: [(client::FakeHandler, KvkCheck); 9] = [
         (found().into(), KvkCheck::Passed),
         (
             json!({ "status": "ok", "found": 0, "kvk": [] }).into(),
@@ -668,6 +670,7 @@ async fn every_kvk_answer_is_recorded_for_the_review(app: Application) -> larave
         ("<html>".into(), KvkCheck::Unexpected),
         (client::failed_connection(), KvkCheck::Unavailable),
         (503_u16.into(), KvkCheck::Unavailable),
+        (client::response().body(oversized).into(), KvkCheck::Unavailable),
     ];
     for (index, (answer, check)) in cases.into_iter().enumerate() {
         let _kvk = kvk_answers(answer);

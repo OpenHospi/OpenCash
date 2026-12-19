@@ -270,15 +270,14 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
     ))
 }
 
-/// A line of an account: date, entry, description, kostenplaats, cents into the account, the other
-/// account of the entry, and whether a correction pairs it.
+/// A line of an account: date, entry, description, kostenplaats, cents into the account, and
+/// whether a correction pairs it.
 type Line = (
     &'static str,
     &'static str,
     &'static str,
     Option<&'static str>,
     i64,
-    &'static str,
     bool,
 );
 
@@ -297,7 +296,7 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
     let hide_corrected = query.verberg == 1;
     let (account, begin, rows): (Value, i64, Vec<Line>) = match query.nummer.as_str() {
         "4300" => (
-            json!({ "number": "4300", "name": "Drukwerk", "kind": "lasten" }),
+            json!({ "id": 4300, "number": "4300", "name": "Drukwerk", "kind": "lasten" }),
             0,
             vec![
                 (
@@ -306,7 +305,6 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
                     "Posters introductie",
                     Some("Algemeen"),
                     6050,
-                    "1100 Bank",
                     false,
                 ),
                 (
@@ -315,7 +313,6 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
                     "Drukwerk almanak",
                     Some("Algemeen"),
                     24500,
-                    "1100 Bank",
                     true,
                 ),
                 (
@@ -324,7 +321,6 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
                     "Tegenboeking drukwerk almanak",
                     Some("Algemeen"),
                     -24500,
-                    "1100 Bank",
                     true,
                 ),
                 (
@@ -333,114 +329,64 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
                     "Drukwerk almanak",
                     Some("Almanakcommissie"),
                     25400,
-                    "1100 Bank",
                     false,
                 ),
             ],
         ),
         _ => (
-            json!({ "number": "1100", "name": "Bank", "kind": "bezitting" }),
+            json!({ "id": 1100, "number": "1100", "name": "Bank", "kind": "bezitting" }),
             1000000,
             vec![
-                (
-                    "2026-09-14",
-                    "2026-0008",
-                    "Posters introductie",
-                    None,
-                    -6050,
-                    "4300 Drukwerk",
-                    false,
-                ),
-                (
-                    "2026-09-18",
-                    "2026-0015",
-                    "Inschrijving studiereis",
-                    None,
-                    87500,
-                    "8100 Deelnemersbijdragen activiteiten",
-                    false,
-                ),
-                (
-                    "2026-09-20",
-                    "2026-0016",
-                    "Bankkosten september",
-                    None,
-                    -1295,
-                    "4600 Bankkosten",
-                    false,
-                ),
+                ("2026-09-14", "2026-0008", "Posters introductie", None, -6050, false),
+                ("2026-09-18", "2026-0015", "Inschrijving studiereis", None, 87500, false),
+                ("2026-09-20", "2026-0016", "Bankkosten september", None, -1295, false),
                 (
                     "2026-09-27",
                     "2026-0019",
                     "Sponsoring Voorbeeld B.V.",
                     None,
                     50000,
-                    "8200 Sponsoring en partners",
                     false,
                 ),
-                (
-                    "2026-09-30",
-                    "2026-0021",
-                    "Drukwerk almanak",
-                    None,
-                    -24500,
-                    "4300 Drukwerk",
-                    true,
-                ),
-                (
-                    "2026-10-02",
-                    "2026-0023",
-                    "Contributie oktober",
-                    None,
-                    312500,
-                    "8000 Contributie",
-                    false,
-                ),
+                ("2026-09-30", "2026-0021", "Drukwerk almanak", None, -24500, true),
+                ("2026-10-02", "2026-0023", "Contributie oktober", None, 312500, false),
                 (
                     "2026-10-03",
                     "2026-0024",
                     "Tegenboeking drukwerk almanak",
                     None,
                     24500,
-                    "4300 Drukwerk",
                     true,
                 ),
-                (
-                    "2026-10-03",
-                    "2026-0025",
-                    "Drukwerk almanak",
-                    None,
-                    -25400,
-                    "4300 Drukwerk",
-                    false,
-                ),
+                ("2026-10-03", "2026-0025", "Drukwerk almanak", None, -25400, false),
             ],
         ),
     };
     let mut saldo = begin;
     let lines: Vec<Value> = rows
         .into_iter()
-        .filter(|row| !hide_corrected || !row.6)
-        .map(|(date, entry, description, kostenplaats, cents, counter, corrected)| {
+        .filter(|row| !hide_corrected || !row.5)
+        .map(|(date, number, description, kostenplaats, cents, corrected)| {
             saldo += cents;
-            let (bij, af) = if cents >= 0 { (cents, 0) } else { (0, -cents) };
             json!({
-                "date": date, "entry": entry, "description": description, "kostenplaats": kostenplaats.map(numbered),
-                "in": bij, "out": af, "saldo": saldo, "corrected": corrected, "counter": counter,
+                "id": number[5..].parse::<u32>().ok(), "number": number, "date": date, "description": description,
+                "kostenplaats": kostenplaats.map(numbered), "debit": cents.max(0), "credit": (-cents).max(0),
+                "saldo": saldo, "corrected": corrected,
             })
         })
         .collect();
     Ok(inertia::render(
-        "Fixtures/Rekening",
+        "Rapporten/Rekening",
         props! {
             shell => shell(&variant),
             account,
+            boekjaren => json!({ "list": BOEKJAREN.map(|(id, label)| json!({ "id": id, "label": label })), "shown": BOEKJAREN[0].0 }),
             begin => json!({ "date": "2026-09-01", "saldo": begin }),
             end => json!({ "date": "2026-10-03", "saldo": saldo }),
             lines,
-            "hideCorrected" => hide_corrected,
-            boekjaren => BOEKJAREN.map(|(_, label)| label),
+            periods => ["2026-09", "2026-10"],
             kostenplaatsen => kostenplaatsen(),
+            filters => json!({ "period": null, "kostenplaats": null, "hideCorrected": hide_corrected }),
         },
     ))
 }
