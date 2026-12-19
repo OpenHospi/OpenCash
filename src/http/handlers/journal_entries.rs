@@ -250,6 +250,7 @@ pub async fn show(
             "id": document.id,
             "name": document.decrypt_name().await?,
             "pages": document.pages,
+            "filePages": document.file_pages,
             "counterparty": document.counterparty.is_some(),
         }));
     }

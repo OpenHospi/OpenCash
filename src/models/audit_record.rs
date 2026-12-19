@@ -154,13 +154,10 @@ pub enum AuditAction {
     PaymentFileReleased,
     /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
     BoekjaarExported,
-    /// A bestuurslid proposed the last day before the vereniging leaves OpenCash; the subject is the
-    /// vereniging.
-    LeaveDateProposed,
-    /// A second bestuurslid confirmed the proposed last day, which now holds; the subject is the
+    /// A bestuurslid set the last day before the vereniging leaves OpenCash; the subject is the
     /// vereniging.
     LeaveDateSet,
-    /// A bestuurslid withdrew the end date and any open proposal; the subject is the vereniging.
+    /// A bestuurslid withdrew the end date; the subject is the vereniging.
     LeaveDateWithdrawn,
     /// The OpenCash team recorded the end of the vereffening; the subject is the vereniging.
     LiquidationEnded,
@@ -295,6 +292,9 @@ pub enum AuditAction {
     /// The penningmeester chose the day the Mollie pull starts and the Mollie-saldo account; the
     /// subject is the connection.
     MollieStartChosen,
+    /// The penningmeester marked the Mollie website profile Congressus takes its payments through,
+    /// or cleared it; the subject is the connection.
+    MollieCongressusProfileChosen,
     /// The penningmeester posted the entry that brings the Mollie-saldo account to Mollie's
     /// balance at the start; the subject is the connection.
     MollieOpeningPosted,
@@ -320,6 +320,11 @@ pub enum AuditAction {
     /// The penningmeester booked the costs Mollie withheld from a settlement; the subject is the
     /// settlement.
     MollieSettlementBooked,
+    /// The penningmeester deducted the btw of a Mollie invoice; the subject is the invoice.
+    MollieInvoiceBooked,
+    /// The penningmeester marked a Mollie movement OpenCash does not book as handled; the subject
+    /// is the movement.
+    MollieMovementHandled,
     /// The penningmeester made a recurring booking; the subject is the recurring booking.
     RecurringBookingCreated,
     /// The penningmeester skipped the due booking of a recurring booking without posting it.

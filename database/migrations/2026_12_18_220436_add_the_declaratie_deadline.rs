@@ -21,10 +21,14 @@ BEGIN
         RETURN NEW;
     END IF;
     IF TG_OP = 'DELETE'
-        OR (NEW.id, NEW.vereniging_id, NEW.submitted_by, NEW.submitted_at, NEW.spent_on, NEW.cents, NEW.description,
-            NEW.new_iban, NEW.late_reason)
+        OR (NEW.id, NEW.vereniging_id, NEW.submitted_by, NEW.submitted_at, NEW.spent_on, NEW.cents, NEW.new_iban,
+            NEW.late_reason)
             IS DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.submitted_by, OLD.submitted_at, OLD.spent_on, OLD.cents,
-             OLD.description, OLD.new_iban, OLD.late_reason)
+             OLD.new_iban, OLD.late_reason)
+        -- A redaction of its entry's description, in the same transaction, takes it out here too.
+        OR NOT (NEW.description = OLD.description
+            OR OLD.journal_entry_id IS NOT NULL
+                AND redacted(OLD.vereniging_id, OLD.journal_entry_id, NULL, 'description'))
         OR (NEW.status <> OLD.status AND NOT (OLD.status = 'ingediend' AND NEW.status IN ('goedgekeurd', 'afgewezen')
             OR OLD.status = 'goedgekeurd' AND NEW.status = 'uitbetaald'))
         OR (OLD.status <> 'ingediend'

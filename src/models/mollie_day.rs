@@ -13,23 +13,25 @@ use laravel::validation::{InvalidInput, invalid};
 use opencash_money::Side;
 use serde::Serialize;
 
+use super::congressus_proposal::{DEBITEUREN, DEBITEUREN_LEDEN};
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, JournalEntry, KostenplaatsId,
-    LedgerPolicy, MollieConnection, MollieTransaction, MollieTransactionId, NewEntry, SubkostenplaatsId, User, UserId,
-    VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, CongressusKey,
+    JournalEntry, KostenplaatsId, LedgerPolicy, MollieConnection, MollieTransaction, MollieTransactionId, NewEntry,
+    SubkostenplaatsId, User, UserId, VerenigingId,
 };
 use crate::rules::BtwTariefKind;
 
 /// The kinds of movement the daily proposal books: a payment, and what reverses or restores one.
 // NOTE: Mollie OpenAPI, schema `balance-transaction-type`; transfers, fees and the other kinds
 // belong to the settlement that carries them.
-pub const PROPOSED: [&str; 6] = [
+pub const PROPOSED: [&str; 7] = [
     "payment",
     "refund",
     "returned-refund",
     "chargeback",
     "chargeback-reversal",
     "failed-payment",
+    "unauthorized-direct-debit",
 ];
 
 super::id! {
@@ -73,6 +75,52 @@ pub enum Origin {
     Last,
     /// The payment a refund or chargeback reverses.
     Original,
+    /// A payment through the Congressus profile, which settles a Congressus invoice.
+    Congressus,
+}
+
+/// The Mollie website profile Congressus takes its payments through, while the vereniging has a
+/// Congressus API key, and the Debiteuren accounts those payments settle, the default first.
+// NOTE: owner decision of 2026-12-18 on #61: with a Congressus key, a payment Congressus created
+// books Mollie-saldo aan Debiteuren and never on revenue; without a key nothing changes.
+struct CongressusProfile {
+    profile: String,
+    debiteuren: Vec<AccountId>,
+}
+
+impl CongressusProfile {
+    async fn of(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
+        let Some(profile) = MollieConnection::of(vereniging)
+            .await?
+            .and_then(|connection| connection.congressus_profile)
+        else {
+            return Ok(None);
+        };
+        if CongressusKey::of(vereniging).await?.is_none() {
+            return Ok(None);
+        }
+        let mut accounts = Account::query()
+            .filter(
+                Account::vereniging_id.eq(vereniging)
+                    & Account::enabled.eq(true)
+                    & Account::rgs_code.is_in([DEBITEUREN, DEBITEUREN_LEDEN].map(str::to_owned)),
+            )
+            .order_by(Account::number.asc())
+            .get()
+            .await?;
+        // Debiteuren comes before Debiteuren leden, so the default is the first.
+        accounts.sort_by_key(|account| account.rgs_code != DEBITEUREN);
+
+        Ok(Some(Self {
+            profile,
+            debiteuren: accounts.into_iter().map(|account| account.id).collect(),
+        }))
+    }
+
+    /// Says whether `movement` is a payment through the Congressus profile.
+    fn takes(&self, movement: &MollieTransaction) -> bool {
+        movement.kind == "payment" && movement.profile_id.as_deref() == Some(self.profile.as_str())
+    }
 }
 
 /// A day with movements that wait for the proposal.
@@ -170,9 +218,21 @@ impl MollieTransaction {
     /// Returns the database's error, and a key error when a description does not decrypt.
     pub async fn proposal(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<ProposedRow>> {
         let movements = day(vereniging, on, false).await?;
+        let congressus = CongressusProfile::of(vereniging).await?;
         let mut rows = Vec::with_capacity(movements.len());
         for movement in &movements {
+            let through_congressus = congressus.as_ref().filter(|congressus| congressus.takes(movement));
             let (coding, origin, fixed) = match movement.kind.as_str() {
+                "payment" if let Some(congressus) = through_congressus => (
+                    congressus.debiteuren.first().map(|&account| Coding {
+                        account,
+                        kostenplaats: None,
+                        subkostenplaats: None,
+                        btw: None,
+                    }),
+                    Some(Origin::Congressus),
+                    false,
+                ),
                 "payment" => {
                     let (coding, origin) = suggestion(movement).await?.unzip();
                     (coding, origin, false)
@@ -243,9 +303,17 @@ impl MollieTransaction {
             invalid!(rows => "mollieDayChanged");
         }
 
+        let congressus = CongressusProfile::of(vereniging).await?;
         let mut codings: HashMap<MollieTransactionId, Coding> = HashMap::new();
         for movement in movements.iter().filter(|movement| movement.kind == "payment") {
-            codings.insert(movement.id, chosen(&form.rows, index[&movement.id], saldo)?);
+            let row = index[&movement.id];
+            let coding = chosen(&form.rows, row, saldo)?;
+            if let Some(congressus) = congressus.as_ref().filter(|congressus| congressus.takes(movement))
+                && (coding.btw.is_some() || !congressus.debiteuren.contains(&coding.account))
+            {
+                invalid!(format!("rows.{row}.account") => "mollieCongressusDebiteuren");
+            }
+            codings.insert(movement.id, coding);
         }
         for movement in movements.iter().filter(|movement| movement.kind != "payment") {
             let row = index[&movement.id];

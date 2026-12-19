@@ -51,8 +51,8 @@ impl PasskeyChange {
     }
 }
 
-/// The e-mail that tells a user, the penningmeester and, for a change to the penningmeester's own
-/// passkeys, the bestuur that a passkey of the user was added or removed.
+/// The e-mail that tells a user, and for a penningmeester's passkeys or a reset the penningmeester
+/// and the bestuur, that a passkey of the user was added or removed.
 #[derive(Debug, Mailable)]
 #[mail(subject = "{subject}", view = "mail.passkey-changed")]
 pub struct PasskeyChangedMail {

@@ -133,6 +133,8 @@ pub struct Document {
     pub name: Vec<u8>,
     /// The number of preview pages.
     pub pages: i16,
+    /// The pages of the file: those of a PDF, past the previews too; one for a photo.
+    pub file_pages: i16,
     /// The posted entry the document belongs to, once linked.
     pub journal_entry_id: Option<JournalEntryId>,
     /// The amount the uploader typed, in cents.
@@ -293,6 +295,7 @@ impl Document {
             uploaded_by: actor.id,
             name,
             pages: i16::try_from(kept.pages.len())?,
+            file_pages: i16::try_from(kept.file_pages)?,
             journal_entry_id: entry,
             cents: None,
             dated_on: None,
@@ -549,17 +552,22 @@ impl Document {
         Ok((bytes, media_type))
     }
 
-    /// Replaces preview page `number` with a white page of its size and empties that page of the
-    /// PDF as it came; a photo's one page is its whole file.
+    /// Empties page `number` of the PDF as it came and replaces its preview, when it has one, with a
+    /// white page of its size; a photo's one page is its whole file.
     ///
     /// # Errors
     ///
     /// Returns a `404` for a page the document does not have, [`DocumentError::Unreadable`] for a
     /// page or PDF that does not open, a [`KeyError`] and the error of the file storage.
     pub(crate) async fn blank_page(&self, number: i16) -> laravel::Result<()> {
-        (1..=self.pages).contains(&number).then_some(()).or_abort(404)?;
+        (1..=self.file_pages).contains(&number).then_some(()).or_abort(404)?;
         let page = number.to_string();
-        let blank = preview::blank(&self.get(&page).await?).map_err(DocumentError::from)?;
+        // A PDF page past the previews has no image to blank.
+        let blank = if number <= self.pages {
+            Some(preview::blank(&self.get(&page).await?).map_err(DocumentError::from)?)
+        } else {
+            None
+        };
         match self.get("original").await {
             Err(error) if error.is::<NotFound>() => {}
             original => {
@@ -568,7 +576,10 @@ impl Document {
             }
         }
 
-        self.put(&page, &blank).await
+        match blank {
+            Some(blank) => self.put(&page, &blank).await,
+            None => Ok(()),
+        }
     }
 
     /// Moves the stored file and preview pages to the vereniging's current data key, during a data

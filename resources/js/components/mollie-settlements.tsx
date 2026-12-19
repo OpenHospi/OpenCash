@@ -24,7 +24,6 @@ export interface MollieSettlement {
     revenue: number;
     /** What Mollie withheld: the revenue less what it paid out. */
     costs: number;
-    btw: number;
     account: number | null;
     kostenplaats: number | null;
     subkostenplaats: number | null;
@@ -63,7 +62,16 @@ export function MollieSettlements({
                                     )}
                                 </div>
                             </div>
-                            {canBook && <BookSettlement settlement={settlement} {...choices} />}
+                            {canBook && (
+                                <BookCosts
+                                    coding={settlement}
+                                    url={`/te-verwerken/mollie-uitbetalingen/${settlement.id}`}
+                                    title={v.settlementBook(format.date(settlement.on))}
+                                    line={`${v.settlementCosts}: ${format.money(settlement.costs)}`}
+                                    submit={v.settlementConfirm}
+                                    {...choices}
+                                />
+                            )}
                         </li>
                     ))}
                 </ul>
@@ -72,28 +80,37 @@ export function MollieSettlements({
     );
 }
 
-/** Books a settlement's costs on the cost account the penningmeester confirms. */
-function BookSettlement({
-    settlement,
+/** The cost account, kostenplaats and subkostenplaats OpenCash proposes for Mollie's costs. */
+export interface CostCoding {
+    account: number | null;
+    kostenplaats: number | null;
+    subkostenplaats: number | null;
+}
+
+/** Books Mollie's costs, or the btw on them, on the cost account the penningmeester confirms. */
+export function BookCosts({
+    coding,
+    url,
+    title,
+    line,
+    submit,
     ledgerAccounts,
     kostenplaatsen,
     subkostenplaatsen,
-}: { settlement: MollieSettlement } & BankChoices) {
+}: { coding: CostCoding; url: string; title: string; line: string; submit: string } & BankChoices) {
     const t = useMessages();
     const v = t.teVerwerken;
-    const format = useFormat();
     const [open, setOpen] = useState(false);
     const form = useForm({
-        account: settlement.account ? String(settlement.account) : '',
-        kostenplaats: settlement.kostenplaats ? String(settlement.kostenplaats) : '',
-        subkostenplaats: settlement.subkostenplaats ? String(settlement.subkostenplaats) : '',
+        account: coding.account ? String(coding.account) : '',
+        kostenplaats: coding.kostenplaats ? String(coding.kostenplaats) : '',
+        subkostenplaats: coding.subkostenplaats ? String(coding.subkostenplaats) : '',
     });
     const error = (field: 'account' | 'kostenplaats' | 'subkostenplaats') => {
         const key = form.errors[field];
         return key && validationMessage(t, key);
     };
     const chosen = ledgerAccounts.find((item) => String(item.value) === form.data.account);
-    const title = v.settlementBook(format.date(settlement.on));
 
     return (
         <FormDialog
@@ -109,10 +126,8 @@ function BookSettlement({
                 </Button>
             }
             title={title}
-            line={`${v.settlementCosts}: ${format.money(settlement.costs)}${
-                settlement.btw ? ` · ${v.settlementBtw}: ${format.money(settlement.btw)}` : ''
-            }`}
-            submit={v.settlementConfirm}
+            line={line}
+            submit={submit}
             disabled={form.processing}
             onSubmit={() => {
                 form.transform((data) => ({
@@ -120,7 +135,7 @@ function BookSettlement({
                     kostenplaats: data.kostenplaats ? Number(data.kostenplaats) : null,
                     subkostenplaats: data.subkostenplaats ? Number(data.subkostenplaats) : null,
                 }));
-                form.post(`/te-verwerken/mollie-uitbetalingen/${settlement.id}`, {
+                form.post(url, {
                     preserveScroll: true,
                     onSuccess: () => setOpen(false),
                 });
