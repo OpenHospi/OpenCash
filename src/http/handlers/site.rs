@@ -36,6 +36,9 @@ pub enum LegalDocument {
     Toegankelijkheid,
     KwetsbaarheidMelden,
     Export,
+    ModelDpia,
+    ModelPrivacyverklaring,
+    ModelRegister,
 }
 
 impl SitePage {
@@ -79,11 +82,14 @@ struct Text {
 }
 
 impl LegalDocument {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 9] = [
         Self::Privacyverklaring,
         Self::Verwerkersovereenkomst,
         Self::Gebruiksvoorwaarden,
         Self::Export,
+        Self::ModelDpia,
+        Self::ModelPrivacyverklaring,
+        Self::ModelRegister,
         Self::Toegankelijkheid,
         Self::KwetsbaarheidMelden,
     ];
@@ -96,11 +102,15 @@ impl LegalDocument {
             Self::Toegankelijkheid => "toegankelijkheid",
             Self::KwetsbaarheidMelden => "kwetsbaarheid-melden",
             Self::Export => "export",
+            Self::ModelDpia => "model-dpia",
+            Self::ModelPrivacyverklaring => "model-privacyverklaring",
+            Self::ModelRegister => "model-register",
         }
     }
 
     /// Returns the text in the reader's language where the repository has one; the
-    /// verwerkersovereenkomst and the gebruiksvoorwaarden are Dutch only, the accessibility and security policies English only.
+    /// verwerkersovereenkomst, the gebruiksvoorwaarden and the models for a vereniging's own privacy
+    /// records are Dutch only, the accessibility and security policies English only.
     fn text(self, locale: Locale) -> Text {
         let (markdown, lang, folder) = match (self, locale) {
             (Self::Privacyverklaring, Locale::Nl) => (
@@ -131,6 +141,21 @@ impl LegalDocument {
             (Self::Export, Locale::En) => (
                 include_str!("../../../docs/legal/export-formats.md"),
                 Locale::En,
+                "docs/legal/",
+            ),
+            (Self::ModelDpia, _) => (
+                include_str!("../../../docs/legal/model-dpia.md"),
+                Locale::Nl,
+                "docs/legal/",
+            ),
+            (Self::ModelPrivacyverklaring, _) => (
+                include_str!("../../../docs/legal/model-privacyverklaring.md"),
+                Locale::Nl,
+                "docs/legal/",
+            ),
+            (Self::ModelRegister, _) => (
+                include_str!("../../../docs/legal/model-register.md"),
+                Locale::Nl,
                 "docs/legal/",
             ),
             (Self::Toegankelijkheid, _) => (include_str!("../../../ACCESSIBILITY.md"), Locale::En, ""),
