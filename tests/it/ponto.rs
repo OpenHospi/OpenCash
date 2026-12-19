@@ -580,6 +580,21 @@ async fn a_missing_ponto_setting_stops_the_server(_app: Application) {}
 #[should_panic(expected = "PONTO_PRIVATE_KEY_PASSPHRASE")]
 async fn a_wrong_passphrase_stops_the_server(_app: Application) {}
 
+fn with_legacy_key() -> Application {
+    let key = certificate().certificate.with_file_name("legacy_key.pem");
+    std::fs::write(
+        &key,
+        "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-256-CBC,00000000000000000000000000000000\n\nAAAA\n-----END RSA PRIVATE KEY-----\n",
+    )
+    .expect("written");
+    configured(&key, PASSPHRASE).create()
+}
+
+// The Isabel sandbox issues its key in the legacy OpenSSL format; boot names the conversion.
+#[laravel::test(app = with_legacy_key)]
+#[should_panic(expected = "openssl pkcs8 -topk8")]
+async fn a_key_in_the_legacy_format_stops_the_server_with_the_conversion(_app: Application) {}
+
 #[laravel::test(app = with_encrypted_key)]
 async fn an_encrypted_key_opens_with_its_passphrase(_app: Application) -> laravel::Result<()> {
     assert!(laravel::resolve::<app::ponto::PontoClient>().await?.enabled());

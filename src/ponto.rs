@@ -239,6 +239,11 @@ pub enum PontoSetupError {
     Unreadable(#[from] std::io::Error),
     #[error("PONTO_PRIVATE_KEY_PATH holds no PKCS#8 private key")]
     Key,
+    #[error(
+        "PONTO_PRIVATE_KEY_PATH holds a key in the legacy OpenSSL format; convert it once with \
+         `openssl pkcs8 -topk8 -v2 aes-256-cbc -in <key> -out <new key>`"
+    )]
+    LegacyKey,
     #[error("PONTO_PRIVATE_KEY_PASSPHRASE does not open the encrypted PONTO_PRIVATE_KEY_PATH")]
     Passphrase,
     #[error("the Ponto certificate and key, or the CA chain, are no valid PEM")]
@@ -306,6 +311,11 @@ impl Link {
 /// Reads the private key as a PKCS#8 PEM, decrypting an encrypted one with `passphrase`.
 fn private_key(pem: &[u8], passphrase: Option<&str>) -> Result<Zeroizing<String>, PontoSetupError> {
     let text = std::str::from_utf8(pem).map_err(|_| PontoSetupError::Key)?;
+    // NOTE: RFC 8017 appendix A.1.2 and RFC 1421 4.6.1.1: the Isabel sandbox issues a PKCS#1 key
+    // under a `Proc-Type` encryption header; OpenCash reads PKCS#8 (RFC 5958) only.
+    if text.contains("-----BEGIN RSA PRIVATE KEY-----") {
+        return Err(PontoSetupError::LegacyKey);
+    }
     let (label, document) = SecretDocument::from_pem(text).map_err(|_| PontoSetupError::Key)?;
     let plain = match label {
         "PRIVATE KEY" => document,
