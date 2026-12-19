@@ -19,7 +19,7 @@ BEGIN
     RETURN CASE TG_OP WHEN 'DELETE' THEN OLD ELSE NEW END;
 END $$;
 CREATE TRIGGER adopted BEFORE UPDATE OR DELETE ON begrotingen
-    FOR EACH ROW EXECUTE FUNCTION begroting_adopted();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION begroting_adopted();
 
 CREATE FUNCTION begroting_regel_adopted() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
@@ -35,7 +35,7 @@ BEGIN
     RETURN row;
 END $$;
 CREATE TRIGGER adopted BEFORE INSERT OR UPDATE OR DELETE ON begroting_regels
-    FOR EACH ROW EXECUTE FUNCTION begroting_regel_adopted();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION begroting_regel_adopted();
 
 ALTER TABLE begrotingen ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON begrotingen USING (vereniging_id = current_vereniging());

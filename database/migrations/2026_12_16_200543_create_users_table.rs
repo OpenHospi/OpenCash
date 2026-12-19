@@ -3,6 +3,19 @@
 
 use laravel::db::{self, Transaction};
 
+// NOTE: docs/ARCHITECTURE.md 4.4 (owner, 2026-12-18, #708): the sign-in screen looks an address up
+// before it knows the vereniging; the policy `sign_in` shows a guest's sign-in the rows whose index
+// the transaction names. The admin user has no privilege on `users`, so it reads no index.
+const RULES: &str = "
+CREATE UNIQUE INDEX users_issuer_subject_index_unique ON users (vereniging_id, issuer_subject_index)
+    WHERE issuer_subject_index IS NOT NULL;
+CREATE INDEX users_sign_in_index ON users (sign_in_index);
+ALTER TABLE users ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON users USING (vereniging_id = current_vereniging());
+CREATE POLICY sign_in ON users FOR SELECT
+    USING (sign_in_index = decode(current_setting('opencash.sign_in_index', true), 'base64'));
+";
+
 // An encrypted field is an algorithm byte (1: AES-256-GCM), a 12-byte nonce, the ciphertext and
 // a 16-byte tag, so a plaintext written by mistake is refused. The e-mail address is found by its
 // blind index.
@@ -19,6 +32,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("email_index");
             table.timestamp_tz("sessions_ended_at").nullable();
             table.binary("locale").nullable();
+            // A user signed in through the vereniging's OIDC issuer is keyed by the issuer and
+            // `sub`, encrypted with a blind index, never by the e-mail address.
+            table.binary("issuer_subject").nullable();
+            table.binary("issuer_subject_index").nullable();
+            // The member's IBAN as Congressus's `bank` scope gave it at the last sign-in, encrypted
+            // as record `users/<id>/issuer_iban`, with the blind index the declaratie IBAN has.
+            table.binary("issuer_iban").nullable();
+            table.binary("issuer_iban_index").nullable();
+            // The platform-wide blind index of the e-mail address, under OpenBao's `sign-in-lookup` key.
+            table.binary("sign_in_index").nullable();
             table.unique(["vereniging_id", "id"]);
             table.unique(["vereniging_id", "email_index"]);
             table.check(
@@ -34,14 +57,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "users_locale_check",
                 db::raw!("locale IS NULL OR (length(locale) >= 29 AND get_byte(locale, 0) = 1)"),
             );
+            table.check(
+                "users_issuer_subject_check",
+                db::raw!("(issuer_subject IS NULL) = (issuer_subject_index IS NULL)"),
+            );
         })
         .await?;
-    tx.query(
-        "ALTER TABLE users ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
-         CREATE POLICY vereniging ON users USING (vereniging_id = current_vereniging());",
-    )
-    .unprepared()
-    .await?;
+    // The schema builder has no partial index or row-level security.
+    tx.query(RULES).unprepared().await?;
 
     Ok(())
 }

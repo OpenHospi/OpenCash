@@ -86,10 +86,11 @@ CREATE TRIGGER opening BEFORE INSERT ON journal_lines
 
 -- NOTE: RGS 3.9 (referentiegrootboekschema.nl): a level-5 mutatie code under a
 -- balans code names the kind of movement, which the verloop of BW 2:368 lid 1 and 2:378 lid 1 needs.
--- A reversal keeps the RGS version of the line it reverses, even after the account moved on.
+-- A reversal keeps the RGS version of the line it reverses, even after the account moved on; any
+-- other line's code hangs under the code its account has in the line's boekjaar.
 CREATE FUNCTION journal_line_rgs_mutatie() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
-    account accounts;
+    account record;
     reversed text;
 BEGIN
     SELECT o.rgs_version INTO reversed
@@ -103,7 +104,13 @@ BEGIN
         NEW.rgs_version := reversed;
         RETURN NEW;
     END IF;
-    SELECT * INTO account FROM accounts WHERE vereniging_id = NEW.vereniging_id AND id = NEW.account_id;
+    SELECT a.number, coalesce(k.rgs_version, a.rgs_version) AS rgs_version, coalesce(k.rgs_code, a.rgs_code) AS rgs_code
+      INTO account
+      FROM accounts a
+      JOIN journal_entries e ON e.vereniging_id = a.vereniging_id AND e.id = NEW.journal_entry_id
+      LEFT JOIN boekjaar_accounts k ON k.vereniging_id = a.vereniging_id AND k.boekjaar_id = e.boekjaar_id
+                                   AND k.account_id = a.id
+     WHERE a.vereniging_id = NEW.vereniging_id AND a.id = NEW.account_id;
     NEW.rgs_version := coalesce(NEW.rgs_version, account.rgs_version);
     IF account.rgs_code NOT LIKE 'B%' OR NEW.rgs_version IS DISTINCT FROM account.rgs_version
         OR NOT EXISTS (SELECT FROM rgs_codes
@@ -162,40 +169,32 @@ BEGIN ATOMIC
          WHERE o.vereniging_id = entry.vereniging_id AND o.id IN (entry.reverses, entry.corrects) AND o.opening);
 END;
 
--- An account holds a balance in an open boekjaar: a balans account carries its balance into the
--- next boekjaar, a result account starts each boekjaar at zero.
-CREATE FUNCTION account_holds_balance(account accounts) RETURNS boolean
-    LANGUAGE sql STABLE PARALLEL SAFE
-BEGIN ATOMIC
-    SELECT EXISTS (
-        SELECT FROM boekjaren b
-         WHERE b.vereniging_id = account.vereniging_id AND b.state = 'open'
-           AND (SELECT coalesce(sum(l.amount), 0)
-                  FROM journal_lines l
-                  JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
-                 WHERE l.vereniging_id = account.vereniging_id AND l.account_id = account.id
-                   AND e.booked_on <= b.ends_on
-                   AND (account.rgs_code LIKE 'B%' OR e.booked_on >= b.starts_on)) <> 0);
-END;
-
 CREATE FUNCTION journal_posted() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION '% are posted and never change; post a correction', TG_TABLE_NAME
         USING ERRCODE = 'integrity_constraint_violation';
 END $$;
 CREATE TRIGGER posted BEFORE DELETE OR TRUNCATE ON journal_entries
-    FOR EACH STATEMENT EXECUTE FUNCTION journal_posted();
+    FOR EACH STATEMENT WHEN (NOT retention_erasing()) EXECUTE FUNCTION journal_posted();
 
 -- A replacement of the data key re-encrypts the description and reason of a posted entry under
--- the new key. Only the rekey user may (database/roles.sql), and every other column stays as posted.
-CREATE FUNCTION journal_entry_reencrypted() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+-- the new key, as the rekey user only (database/roles.sql); a redaction of the same transaction
+-- (`redacted`, with the redactions table) seals them. Every other column stays as posted.
+CREATE FUNCTION journal_entry_reencrypted() RETURNS trigger LANGUAGE plpgsql
+    SET search_path = public, pg_temp AS $$
 DECLARE
     kept journal_entries := NEW;
 BEGIN
     kept.description := OLD.description;
     kept.reason := OLD.reason;
-    IF current_user = 'opencash_rekey' AND kept IS NOT DISTINCT FROM OLD
-        AND (NEW.reason IS NULL) = (OLD.reason IS NULL) THEN
+    IF kept IS DISTINCT FROM OLD OR (NEW.reason IS NULL) <> (OLD.reason IS NULL) THEN
+        NULL;
+    ELSIF current_user = 'opencash_rekey' THEN
+        RETURN NEW;
+    ELSIF (NEW.description = OLD.description
+            OR redacted(OLD.vereniging_id, OLD.id, NULL, 'description') AND sealed_redaction(NEW.description))
+        AND (NEW.reason IS NOT DISTINCT FROM OLD.reason
+            OR redacted(OLD.vereniging_id, OLD.id, NULL, 'reason') AND sealed_redaction(NEW.reason)) THEN
         RETURN NEW;
     END IF;
     RAISE EXCEPTION '% are posted and never change; post a correction', TG_TABLE_NAME
@@ -204,7 +203,7 @@ END $$;
 CREATE TRIGGER posted_kept BEFORE UPDATE ON journal_entries
     FOR EACH ROW EXECUTE FUNCTION journal_entry_reencrypted();
 CREATE TRIGGER posted BEFORE UPDATE OR DELETE OR TRUNCATE ON journal_lines
-    FOR EACH STATEMENT EXECUTE FUNCTION journal_posted();
+    FOR EACH STATEMENT WHEN (NOT retention_erasing()) EXECUTE FUNCTION journal_posted();
 
 -- A boekjaar holds at most one opening entry.
 CREATE UNIQUE INDEX journal_entries_opening ON journal_entries (boekjaar_id) WHERE opening;
@@ -312,6 +311,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table
                 .foreign(["vereniging_id", "kostenplaats_id", "subkostenplaats_id"])
                 .references("subkostenplaatsen", ["vereniging_id", "kostenplaats_id", "id"]);
+            table.foreign(["btw_code"]).references("btw_codes", ["code"]);
+            // An asset refers to the line it came from.
+            table.unique(["vereniging_id", "id"]);
             table.index(["vereniging_id", "journal_entry_id"]);
             table.check(
                 "journal_lines_amount_check",

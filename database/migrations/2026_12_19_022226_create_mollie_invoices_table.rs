@@ -72,12 +72,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.index(["vereniging_id", "booked_at", "issued_on"]);
         })
         .await?;
-    tx.schema()
-        .alter("mollie_transactions", |table| {
-            // When the penningmeester marked a movement OpenCash does not book as handled.
-            table.timestamp_tz("handled_at").nullable();
-        })
-        .await?;
     tx.query(RULES).unprepared().await?;
 
     Ok(())
