@@ -72,6 +72,7 @@ mod mollie_live;
 mod mollie_pull;
 mod mollie_settlement;
 mod mollie_start;
+mod mollie_webhooks;
 mod outbound;
 mod overview;
 mod passkey_resets;

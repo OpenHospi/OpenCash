@@ -11,7 +11,7 @@ use laravel::prelude::*;
 use laravel::url;
 
 use crate::config::mollie::Mollie;
-use crate::http::handlers::integrations;
+use crate::http::handlers::{integrations, mollie_webhooks};
 use crate::models::{IntegrationPolicy, MollieConnection, MollieConnectionError, User};
 use crate::mollie::{self, Access, MollieError};
 use crate::oidc;
@@ -72,10 +72,17 @@ async fn connect(user: &User, config: &Mollie, code: &str, source: &str) -> lara
     let tokens = mollie::exchange(app, &redirect_uri, code)
         .await
         .map_err(MollieConnectionError::from)?;
-    let organization = mollie::organization(&Access::connected(tokens.access_token.clone()))
+    let access = Access::connected(tokens.access_token.clone());
+    let organization = mollie::organization(&access)
         .await
         .map_err(MollieConnectionError::from)?;
-    MollieConnection::connect(user, &tokens, &organization, source).await?;
+    let mut connection = MollieConnection::connect(user, &tokens, &organization, source).await?;
+    let hook = url::route(mollie_webhooks::store, connection.id)?;
+    // NOTE: docs/ARCHITECTURE.md 5.1: the scheduled pull is the source of truth and a webhook only
+    // starts it sooner, so a subscription Mollie refuses leaves the connection whole.
+    if let Err(error) = connection.subscribe(&access, &hook).await {
+        tracing::warn!(connection = connection.id, error = %error, "the Mollie webhook subscription failed");
+    }
 
     Ok(())
 }
