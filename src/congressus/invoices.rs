@@ -155,7 +155,7 @@ struct WireItem {
     description: Option<String>,
     quantity: i64,
     price: Box<RawValue>,
-    vat_percentage: Box<RawValue>,
+    vat_percentage: Option<Box<RawValue>>,
 }
 
 #[derive(Deserialize)]
@@ -197,16 +197,29 @@ impl SaleInvoice {
         if wire.currency.as_deref().is_some_and(|currency| currency != "EUR") {
             return Err(refuse("currency", "not EUR".to_owned()));
         }
+        let vat = money("vat", &wire.vat)?;
         let items = wire
             .items
             .into_iter()
             .map(|item| {
+                // NOTE: an item of a product without a VAT category has `vat_percentage` null (the
+                // Congressus demo, #1015); it is an item without btw only on an invoice without btw.
+                let vat_percentage = match &item.vat_percentage {
+                    Some(raw) => money("items.vat_percentage", raw)?,
+                    None if vat.ten_thousandths() == 0 => Euros::from_ten_thousandths(0),
+                    None => {
+                        return Err(refuse(
+                            "items.vat_percentage",
+                            "missing on an invoice with btw".to_owned(),
+                        ));
+                    }
+                };
                 Ok(Item {
                     name: item.name,
                     description: item.description,
                     quantity: item.quantity,
                     price: money("items.price", &item.price)?,
-                    vat_percentage: money("items.vat_percentage", &item.vat_percentage)?,
+                    vat_percentage,
                 })
             })
             .collect::<Result<_, Refused>>()?;
@@ -239,7 +252,7 @@ impl SaleInvoice {
             },
             price_inclusive_vat: money("price_inclusive_vat", &wire.price_inclusive_vat)?,
             price_exclusive_vat: money("price_exclusive_vat", &wire.price_exclusive_vat)?,
-            vat: money("vat", &wire.vat)?,
+            vat,
             price_paid: money("price_paid", &wire.price_paid)?,
             price_unpaid: money("price_unpaid", &wire.price_unpaid)?,
         }))
