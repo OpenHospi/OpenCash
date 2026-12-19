@@ -1,0 +1,38 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! A user's own account: recovery codes, passkeys and sessions.
+
+use laravel::prelude::*;
+
+use crate::http::handlers::{
+    account_passkeys, issuer_links, issuer_reauthentications, other_sessions, recovery_codes, second_factor, sessions,
+    sign_in,
+};
+use crate::http::middleware::throttle_sign_in;
+
+/// Registers the routes of this area.
+pub fn routes(route: &mut Router) {
+    route.get("/recovery-codes", recovery_codes::show);
+    route.get("/account/passkeys", account_passkeys::index);
+    route
+        .post("/account/passkeys", account_passkeys::store)
+        .middleware(throttle_sign_in);
+    route
+        .post("/account/passkeys/issuer", issuer_reauthentications::store)
+        .middleware(throttle_sign_in);
+    route
+        .post("/account/issuer", issuer_links::store)
+        .middleware(throttle_sign_in);
+    route.get("/sign-in/second-factor", second_factor::show);
+    route
+        .post("/sign-in/second-factor", second_factor::store)
+        .middleware(throttle_sign_in);
+    route.put("/account/passkeys/{passkey}", account_passkeys::update);
+    route
+        .delete("/account/passkeys/{passkey}", account_passkeys::destroy)
+        .middleware(throttle_sign_in);
+    route.delete("/sign-in", sign_in::destroy);
+    route.delete("/sessions", sessions::destroy);
+    route.delete("/sessions/others", other_sessions::destroy);
+}
