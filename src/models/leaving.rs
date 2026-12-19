@@ -425,6 +425,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "mollie_connections",
     "signups",
     "kvk_extracts",
+    "takeover_requests",
     "xaf_lines",
     "xaf_codes",
     "xaf_accounts",
