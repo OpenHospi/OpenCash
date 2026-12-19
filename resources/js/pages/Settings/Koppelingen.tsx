@@ -31,6 +31,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 
+/** The Mollie-saldo account beside Mollie's balance now. */
+interface Balance {
+    state: 'agrees' | 'differs' | 'unreachable';
+    mollie?: number;
+    ledger?: number;
+    difference?: number;
+}
+
 interface Opening {
     state: 'proposed' | 'agrees' | 'unreachable';
     on?: string;
@@ -63,6 +71,7 @@ interface Props {
         connectedAt: string;
         start: { on: string; account: string | null } | null;
         congressusProfile: string | null;
+        balance: Balance | null;
     } | null;
     setup: Setup;
     mollieAvailable: boolean;
@@ -120,21 +129,27 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
                               : k.unavailable}
                     </CardDescription>
                 </CardHeader>
-                {mollie && (mollie.start || setup.proposedStart || setup.opening || setup.profiles) && (
-                    <CardContent className="flex flex-col gap-6">
-                        {mollie.start && (
-                            <p className="text-sm">
-                                <span className="font-medium">{k.start}: </span>
-                                {k.startChosen(format.date(mollie.start.on), mollie.start.account ?? '')}
-                            </p>
-                        )}
-                        {setup.proposedStart && (
-                            <StartForm proposed={setup.proposedStart} accounts={setup.saldoAccounts ?? []} />
-                        )}
-                        {setup.opening && <OpeningForm opening={setup.opening} accounts={setup.ledgerAccounts ?? []} />}
-                        {setup.profiles && <ProfileForm profiles={setup.profiles} chosen={mollie.congressusProfile} />}
-                    </CardContent>
-                )}
+                {mollie &&
+                    (mollie.start || mollie.balance || setup.proposedStart || setup.opening || setup.profiles) && (
+                        <CardContent className="flex flex-col gap-6">
+                            {mollie.start && (
+                                <p className="text-sm">
+                                    <span className="font-medium">{k.start}: </span>
+                                    {k.startChosen(format.date(mollie.start.on), mollie.start.account ?? '')}
+                                </p>
+                            )}
+                            {mollie.balance && <BalanceSection balance={mollie.balance} />}
+                            {setup.proposedStart && (
+                                <StartForm proposed={setup.proposedStart} accounts={setup.saldoAccounts ?? []} />
+                            )}
+                            {setup.opening && (
+                                <OpeningForm opening={setup.opening} accounts={setup.ledgerAccounts ?? []} />
+                            )}
+                            {setup.profiles && (
+                                <ProfileForm profiles={setup.profiles} chosen={mollie.congressusProfile} />
+                            )}
+                        </CardContent>
+                    )}
                 {canEdit && mollieAvailable && (
                     <CardFooter>
                         {mollie ? (
@@ -400,6 +415,45 @@ function StartForm({ proposed, accounts }: { proposed: string; accounts: Numbere
                 );
             }}
         </Form>
+    );
+}
+
+/** Shows the Mollie-saldo account beside Mollie's balance now, and the difference. */
+function BalanceSection({ balance }: { balance: Balance }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const { money, signed } = useFormat();
+
+    if (balance.state === 'unreachable') {
+        return (
+            <Alert variant="destructive">
+                <AlertDescription>{k.balanceUnreachable}</AlertDescription>
+            </Alert>
+        );
+    }
+
+    return (
+        <section aria-labelledby="mollie-balance" className="flex flex-col gap-2">
+            <h3 id="mollie-balance" className="font-medium">
+                {k.balance}
+            </h3>
+            <dl className="grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+                <dt>{k.openingMollie}</dt>
+                <dd className="text-right tabular-nums">{money(balance.mollie ?? 0)}</dd>
+                <dt>{k.openingLedger}</dt>
+                <dd className="text-right tabular-nums">{money(balance.ledger ?? 0)}</dd>
+                {balance.state === 'differs' && (
+                    <>
+                        <dt className="flex items-center gap-1 font-medium">
+                            <TriangleAlertIcon aria-hidden className="size-4 text-destructive" />
+                            {k.balanceDifference}
+                        </dt>
+                        <dd className="text-right font-medium tabular-nums">{signed(balance.difference ?? 0)}</dd>
+                    </>
+                )}
+            </dl>
+            {balance.state === 'agrees' && <p className="text-sm">{k.balanceAgrees}</p>}
+        </section>
     );
 }
 

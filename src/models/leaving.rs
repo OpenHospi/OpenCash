@@ -472,6 +472,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "journal_lines",
     "kept_entries",
     "journal_entries",
+    "boekjaar_closing_reasons",
     "boekjaar_reopenings",
     "boekjaar_accounts",
     "rgs_moves",

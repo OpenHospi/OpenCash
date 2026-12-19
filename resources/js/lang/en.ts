@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+import { euros } from '@/lib/money';
+
 import type { Messages } from './nl';
 
 const en: Messages = {
@@ -487,6 +489,10 @@ const en: Messages = {
         boekjaarEnd: 'Pick the last day of a month, after the start of the financial year.',
         statutenOn: 'Fill in the date of the statuten change.',
         boekjaarLinesWaiting: 'Bank lines of this financial year still wait in To process. Process them first.',
+        mollieDifference: (cents: string) =>
+            `The Mollie balance in the books differs ${euros('en', Number(cents))} from Mollie on the last day. Give a reason to close anyway.`,
+        mollieUnreachable:
+            'Mollie cannot be reached, so the Mollie balance cannot be checked. Give a reason to close anyway.',
         reopenReason: 'Give a reason to reopen the financial year.',
         alvOn: 'Pick the date of the ALV, after the end of the financial year.',
         name: 'Enter a name of at most 200 characters.',
@@ -2054,6 +2060,10 @@ const en: Messages = {
         openingPost: 'Book opening balance',
         openingAgrees: 'The Mollie balance agrees with the books.',
         openingUnreachable: 'Mollie cannot be reached, so the opening balance cannot be read now.',
+        balance: 'Mollie balance',
+        balanceAgrees: 'The Mollie balance agrees with Mollie.',
+        balanceDifference: 'Difference',
+        balanceUnreachable: 'Mollie cannot be reached, so the balance cannot be compared now.',
     },
     exportAndLeave: {
         export: 'Export',

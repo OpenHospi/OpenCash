@@ -36,6 +36,7 @@ mod leaving;
 mod mollie_connection;
 mod mollie_day;
 mod mollie_invoice;
+mod mollie_reconciliation;
 mod mollie_settlement;
 mod mollie_transaction;
 pub mod notice;
@@ -129,6 +130,7 @@ pub use mollie_day::{
     Coding, MollieCoding, MollieCodingId, MollieDayBooking, MollieDayRow, Origin, ProposedRow, WaitingDay,
 };
 pub use mollie_invoice::{BankPaid, BankPaidProposal, MollieInvoice, MollieInvoiceId, ProposedInvoice};
+pub use mollie_reconciliation::{ClosingReason, ClosingReasonId, MollieCheck, MollieReconciliation};
 pub use mollie_settlement::{
     MollieSettlement, MollieSettlementBooking, MollieSettlementId, Payouts, ProposedSettlement, SettlementFigures,
     cost_coding, to_cents,
