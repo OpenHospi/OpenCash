@@ -29,10 +29,11 @@ Nuremberg (NBG1).
 | `backup.timer` | `opencash-backup` at 02:30 | none |
 | `backup-check.timer` | `opencash-backup-check` every hour: fails when no backup finished in the last 26 hours or no restore test passed in the last 35 days | none |
 | `restore-test.timer` | `opencash-restore-test` on the first of every month at 04:00: restores the newest backup in the bucket into a throwaway PostgreSQL cluster and a throwaway OpenBao, checks them, removes both | 127.0.0.1:8210 and 8211 during the run |
-| `openbao-watch.timer` | `opencash-bao-watch` every five minutes, as `openbao`: fails on unusual use in the OpenBao audit log (`docs/operations/openbao.md`) and marks a new vereniging key | none |
-| `openbao-snapshot.path` | starts `backup.service` when the watch marked a new vereniging key | none |
+| `key-deletion.timer` | `opencash vereniging:delete-departed` at 03:30, as its own user `opencash-keys` with the only OpenBao token that deletes a key (`/etc/opencash/key-deletion.env`): deletes each vereniging that left, its key first, at most three a day | none |
+| `openbao-watch.timer` | `opencash-bao-watch` every five minutes, as `openbao`: fails on unusual use in the OpenBao audit log (`docs/operations/openbao.md`) and marks a new vereniging key or the sign-in-lookup key | none |
+| `openbao-snapshot.path` | starts `backup.service` when the watch marked a new key | none |
 | logrotate | rotates `/var/log/openbao/audit.log` every day and keeps 90 days, OpenBao reopens the file on the reload's SIGHUP; rotates `/var/log/nginx/*.log` every day and deletes them after 14 days, nginx reopens them on USR1 | none |
-| `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `restore-test`, `openbao`, `openbao-watch` or an `opencash-*` unit fails | none |
+| `alert@.service` | mails `ALERT_TO` (`ops@opencash.nl`) when `backup`, `backup-check`, `restore-test`, `key-deletion`, `openbao`, `openbao-watch` or an `opencash-*` unit fails | none |
 | `localhost-tls.timer` | renews the localhost certificates of PostgreSQL and OpenBao | none |
 
 The app speaks plain HTTP only to nginx on the same host; the framework has no
@@ -222,17 +223,21 @@ again after every change to Sentry's terms.
    bao secrets enable transit
    bao policy write opencash-app /etc/openbao/policies/opencash-app.hcl
    bao policy write opencash-backup /etc/openbao/policies/opencash-backup.hcl
+   bao policy write opencash-key-delete /etc/openbao/policies/opencash-key-delete.hcl
    bao token create -policy=opencash-app -no-default-policy -orphan -period=768h
    bao token create -policy=opencash-backup -no-default-policy -orphan -period=768h
+   bao token create -policy=opencash-key-delete -no-default-policy -orphan -period=768h
    bao token revoke -self
    ```
 
    Keep the recovery key offline with the unseal key. Put the first token in
-   `OPENBAO_TOKEN` of `/etc/opencash/app.env` and the second in `BAO_TOKEN`
-   of `/etc/opencash/backup/backup.env`. A periodic token lives as long as it
-   is renewed within its period: the app renews its token every day from its
-   scheduler and the backup at every run. A refused renewal fails
-   `opencash-schedule` or `backup`, which mails `ALERT_TO`.
+   `OPENBAO_TOKEN` of `/etc/opencash/app.env`, the second in `BAO_TOKEN`
+   of `/etc/opencash/backup/backup.env` and the third in
+   `OPENBAO_DELETION_TOKEN` of `/etc/opencash/key-deletion.env`. A periodic
+   token lives as long as it is renewed within its period: the app renews its
+   token every day from its scheduler, the key deletion and the backup at every
+   run. A refused renewal fails `opencash-schedule`, `key-deletion` or
+   `backup`, which mails `ALERT_TO`.
 
 ### HTTPS, the app and the backups
 
@@ -417,7 +422,7 @@ again after every change to Sentry's terms.
 | `APP_KEY` | first boot | `/etc/opencash/app.env` |
 | OpenBao unseal key | first boot | `/etc/openbao/unseal/unseal-1.key` (600, `openbao`), two offline copies |
 | OpenBao recovery key and root token | step 7 | offline; the root token is revoked |
-| OpenBao app and backup tokens | step 7 | `app.env`, `backup.env` |
+| OpenBao app, backup and deletion tokens | step 7 | `app.env`, `backup.env`, `key-deletion.env` (600, root) |
 | Backup passphrase | first boot | `/etc/opencash/backup/passphrase` (600, root), two offline copies |
 | S3 credentials `opencash-backup` | step 10 | `backup.env` |
 | Object Storage credentials for documents | step 9 | `app.env` |

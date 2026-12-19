@@ -44,11 +44,10 @@ async fn create_vereniging(
         })
         .await;
     if let Err(error) = founded {
-        console.error(format!("Vereniging `{id}` was not created: {error}"));
-        // The key holds nothing yet, and the founding error stays the one to report.
-        if let Err(kept) = encryption::delete_key(id).await {
-            console.warn(format!("The key `vereniging-{id}` stays in OpenBao: {kept}"));
-        }
+        // NOTE: #809: the app's token cannot delete a key, so the key, which wraps nothing, stays.
+        console.error(format!(
+            "The key `vereniging-{id}` stays in OpenBao and wraps nothing. Vereniging `{id}` was not created: {error}"
+        ));
         return Err(error);
     }
     console.success(format!("Vereniging `{id}` created."));

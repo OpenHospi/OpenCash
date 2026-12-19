@@ -28,13 +28,15 @@ BEGIN
     END IF;
     PERFORM set_config('opencash.exit_due', 'on', true);
     RETURN QUERY SELECT id FROM verenigingen
-        WHERE least(leaves_on + 31, liquidation_ended_on + 91) <= today ORDER BY id;
+        WHERE least(leaves_on + 31, greatest(liquidation_ended_on, liquidation_recorded_on) + 91) <= today ORDER BY id;
     PERFORM set_config('opencash.exit_due', '', true);
 END $$;
 REVOKE ALL ON FUNCTION verenigingen_to_delete(date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION verenigingen_to_delete(date) TO opencash;
 
--- 30 days read-only after the end date, 90 after a vereffening; the day after them it goes.
+-- 30 days read-only after the end date, 90 after a vereffening ended or after the day that was
+-- recorded, whichever is later; the day after them it goes. The lock comes first, so a hold that
+-- an admin inserts meanwhile (hold_waits_for_exit_deletion) is seen or waits for the commit.
 CREATE FUNCTION start_exit_deletion(today date) RETURNS text
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
@@ -45,17 +47,17 @@ BEGIN
     IF today IS NULL OR NOT isfinite(today) THEN
         RAISE EXCEPTION 'the day % is no finite date', today USING ERRCODE = 'invalid_parameter_value';
     END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('exit_deletion', 0));
     SELECT * INTO leaving FROM verenigingen WHERE id = v FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'vereniging % does not exist', v USING ERRCODE = 'no_data_found';
     END IF;
-    IF least(leaving.leaves_on + 31, leaving.liquidation_ended_on + 91) IS NULL
-       OR least(leaving.leaves_on + 31, leaving.liquidation_ended_on + 91) > today THEN
+    IF least(leaving.leaves_on + 31, greatest(leaving.liquidation_ended_on, leaving.liquidation_recorded_on) + 91) IS NULL
+       OR least(leaving.leaves_on + 31, greatest(leaving.liquidation_ended_on, leaving.liquidation_recorded_on) + 91) > today THEN
         RETURN 'not_due';
     ELSIF vereniging_held(v) THEN
         RETURN 'held';
     END IF;
-    PERFORM pg_advisory_xact_lock(hashtextextended('exit_deletion', 0));
     PERFORM set_config('opencash.exit_deletion', 'on', true);
     IF EXISTS (SELECT FROM admin_audit_records WHERE action = 'key_deleted' AND vereniging_id = v) THEN
         outcome := 'deleted_before';
@@ -72,6 +74,15 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION start_exit_deletion(date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION start_exit_deletion(date) TO opencash;
+
+CREATE FUNCTION hold_waits_for_exit_deletion() RETURNS trigger
+    LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('exit_deletion', 0));
+    RETURN NEW;
+END $$;
+CREATE TRIGGER hold_waits_for_exit_deletion BEFORE INSERT ON admin_audit_records
+    FOR EACH ROW WHEN (NEW.action = 'hold_started') EXECUTE FUNCTION hold_waits_for_exit_deletion();
 
 CREATE FUNCTION erase_vereniging(tables text[]) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$

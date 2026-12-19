@@ -175,11 +175,13 @@ impl Vereniging {
     ///
     /// Returns the database's error.
     // NOTE: BW 2:19 lid 5: a dissolved vereniging exists while it is liquidated, so everything works
-    // until this day; verwerkersovereenkomst art. 17 lid 3.
+    // until this day; verwerkersovereenkomst art. 17 lid 3: the 90 days of export count from the later
+    // of this day and the day it is recorded, so a late or mistyped date never cuts them short.
     pub async fn liquidated(id: VerenigingId, ended_on: Date, source: &str) -> laravel::Result<()> {
         let vereniging = Self::query().filter(Self::id.eq(id));
         update!(vereniging {
-            liquidation_ended_on: Some(ended_on)
+            liquidation_ended_on: Some(ended_on),
+            liquidation_recorded_on: Some(today()?),
         })
         .await?;
 
@@ -211,14 +213,17 @@ impl Vereniging {
             .transpose()?)
     }
 
-    /// The first day on which a person of the OpenCash team may start the deletion: after the
-    /// 30 days after the end date, or the 90 days after the vereffening ended.
+    /// The first day on which the deletion may start: after the 30 days after the end date, or the
+    /// 90 days after the vereffening ended or was recorded, whichever is later.
     pub fn deletable_from(&self) -> Option<Date> {
         let after = |last: Option<Date>, days: i32| last.and_then(|last| last.checked_add((days + 1).days()).ok());
 
         [
             after(self.leaves_on, READ_ONLY_DAYS),
-            after(self.liquidation_ended_on, LIQUIDATION_DAYS),
+            after(
+                self.liquidation_ended_on.max(self.liquidation_recorded_on),
+                LIQUIDATION_DAYS,
+            ),
         ]
         .into_iter()
         .flatten()
