@@ -170,22 +170,24 @@ pub async fn index(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     } else {
         format!("?role={}", variant.role)
     };
-    let row = |id: u32, date: &str, description: &str, cents: i64, status: &str| {
+    let row = |id: u32, date: &str, description: &str, cents: i64, status: &str, reason: Option<&str>| {
         json!({ "id": id, "href": format!("/_fixtures/declaraties/{id}{role}"), "date": date, "description": description,
-                "cents": cents, "status": status })
+                "cents": cents, "status": status, "reason": reason })
     };
-    let mut rejected = row(12, "2026-09-12", "Taxi na feest", 4500, "afgewezen");
-    rejected["reason"] = json!("Geen bon bijgevoegd.");
     Ok(inertia::render(
-        "Fixtures/Declaraties",
+        "Declaraties/Index",
         props! {
             shell => shell(&variant),
             declaraties => json!([
-                row(14, "2026-09-26", "Boodschappen borrel", 3495, "uitbetaald"),
-                row(17, "2026-09-29", "Treinkaartje sponsorgesprek", 1840, "goedgekeurd"),
-                row(19, "2026-10-01", "Plakband en stiften", 1299, "ingediend"),
-                rejected,
+                row(14, "2026-09-26", "Boodschappen borrel", 3495, "uitbetaald", None),
+                row(17, "2026-09-29", "Treinkaartje sponsorgesprek", 1840, "goedgekeurd", None),
+                row(19, "2026-10-01", "Plakband en stiften", 1299, "ingediend", None),
+                row(12, "2026-09-12", "Taxi na feest", 4500, "afgewezen", Some("Geen bon bijgevoegd.")),
             ]),
+            previous => json!({ "iban": masked("NL30 TEST 0002 4455 88"), "holder": "Eva Visser" }),
+            prefill => Value::Null,
+            lateBefore => "2026-08-02",
+            deadlineDays => 60,
         },
     ))
 }
@@ -201,44 +203,62 @@ fn masked(iban: &str) -> Value {
 /// Shows one declaratie: its receipt, lines, status and history, with Goedkeuren and Afwijzen for
 /// the penningmeester while it waits (docs/ARCHITECTURE.md 4.5).
 pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    // NOTE: docs/ARCHITECTURE.md 4.5: the penningmeester, the aspirant-penningmeester and the
+    // kascommissie read every declaratie with its IBAN; the submitter sees only its last digits.
+    let reads_all = matches!(
+        variant.role.as_str(),
+        "" | "penningmeester" | "aspirant" | "kascommissie"
+    );
+    let iban = |iban: &str, holder: &str| {
+        if reads_all {
+            json!({ "shown": iban, "holder": holder })
+        } else {
+            masked(iban)
+        }
+    };
     let line = |category: &str, kostenplaats: &str, cents: i64| json!({ "category": category, "kostenplaats": numbered(kostenplaats), "cents": cents });
     let step = |status: &str, at: &str, by: &str| json!({ "status": status, "at": at, "by": by });
+    let receipt = |name: &str, page: Option<&str>| json!({ "name": name, "pages": page.map(|page| vec![format!("/_fixtures/bon/{page}")]).unwrap_or_default() });
     let declaratie = match id.as_str() {
         "19" => json!({
-            "id": 19, "description": "Plakband en stiften", "status": "ingediend", "by": "A. Jansen", "at": "2026-10-01T14:40:00",
-            "iban": masked("NL13 TEST 0123 4567 89"), "total": 1299,
+            "id": 19, "description": "Plakband en stiften", "status": "ingediend", "by": "A. Jansen", "at": "2026-10-01T14:40:00Z",
+            "date": "2026-10-01", "kind": null, "newIban": reads_all, "lateReason": null,
+            "iban": iban("NL13 TEST 0123 4567 89", "A. Jansen"), "total": 1299,
             "lines": [],
-            "history": [step("ingediend", "2026-10-01T14:40:00", "A. Jansen")],
-            "receipt": { "name": "bon-papierhandel.jpg", "image": "papierhandel" },
+            "history": [step("ingediend", "2026-10-01T14:40:00Z", "A. Jansen")],
+            "receipt": receipt("bon-papierhandel.jpg", Some("papierhandel")),
         }),
         "14" => json!({
-            "id": 14, "description": "Boodschappen borrel", "status": "uitbetaald", "by": "Eva Visser", "at": "2026-09-26T19:12:00",
-            "iban": masked("NL30 TEST 0002 4455 88"), "total": 3495,
-            "lines": [line("4010 Eten en drinken", "Activiteitencommissie", 2245), line("4040 Materialen en decoratie", "Activiteitencommissie", 1250)],
+            "id": 14, "description": "Boodschappen borrel", "status": "uitbetaald", "by": "Eva Visser", "at": "2026-09-26T19:12:00Z",
+            "date": "2026-09-26", "kind": "aankoop", "newIban": false, "lateReason": null,
+            "iban": iban("NL30 TEST 0002 4455 88", "Eva Visser"), "total": 3495,
+            "lines": if reads_all { json!([line("4010 Eten en drinken", "Activiteitencommissie", 2245), line("4040 Materialen en decoratie", "Activiteitencommissie", 1250)]) } else { json!([]) },
             "history": [
-                step("ingediend", "2026-09-26T19:12:00", "Eva Visser"),
-                step("goedgekeurd", "2026-09-27T10:05:00", "Sam de Penningmeester"),
-                step("uitbetaald", "2026-09-30T09:00:00", "Sam de Penningmeester"),
+                step("ingediend", "2026-09-26T19:12:00Z", "Eva Visser"),
+                step("goedgekeurd", "2026-09-27T10:05:00Z", "Sam de Penningmeester"),
+                step("uitbetaald", "2026-09-30T09:00:00Z", "Sam de Penningmeester"),
             ],
-            "receipt": { "name": "bon-supermarkt.jpg", "image": "supermarkt" },
+            "receipt": receipt("bon-supermarkt.jpg", Some("supermarkt")),
         }),
         "17" => json!({
-            "id": 17, "description": "Treinkaartje sponsorgesprek", "status": "goedgekeurd", "by": "Eva Visser", "at": "2026-09-29T08:30:00",
-            "iban": masked("NL30 TEST 0002 4455 88"), "total": 1840,
-            "lines": [line("4020 Vervoer, reis en verblijf", "Algemeen", 1840)],
+            "id": 17, "description": "Treinkaartje sponsorgesprek", "status": "goedgekeurd", "by": "Eva Visser", "at": "2026-09-29T08:30:00Z",
+            "date": "2026-09-28", "kind": "eigen_kosten", "newIban": false, "lateReason": null,
+            "iban": iban("NL30 TEST 0002 4455 88", "Eva Visser"), "total": 1840,
+            "lines": if reads_all { json!([line("4020 Vervoer, reis en verblijf", "Algemeen", 1840)]) } else { json!([]) },
             "history": [
-                step("ingediend", "2026-09-29T08:30:00", "Eva Visser"),
-                step("goedgekeurd", "2026-09-29T17:45:00", "Sam de Penningmeester"),
+                step("ingediend", "2026-09-29T08:30:00Z", "Eva Visser"),
+                step("goedgekeurd", "2026-09-29T17:45:00Z", "Sam de Penningmeester"),
             ],
-            "receipt": { "name": "treinkaartje.pdf", "image": null },
+            "receipt": receipt("treinkaartje.pdf", None),
         }),
         "12" => json!({
-            "id": 12, "description": "Taxi na feest", "status": "afgewezen", "by": "Eva Visser", "at": "2026-09-12T02:10:00",
-            "iban": masked("NL30 TEST 0002 4455 88"), "total": 4500,
-            "lines": [line("4020 Vervoer, reis en verblijf", "Activiteitencommissie", 4500)],
+            "id": 12, "description": "Taxi na feest", "status": "afgewezen", "by": "Eva Visser", "at": "2026-09-12T02:10:00Z",
+            "date": "2026-06-30", "kind": null, "newIban": false, "lateReason": "De taxi werd pas na de zomer vergoed door de commissie.",
+            "iban": iban("NL30 TEST 0002 4455 88", "Eva Visser"), "total": 4500,
+            "lines": [],
             "history": [
-                step("ingediend", "2026-09-12T02:10:00", "Eva Visser"),
-                { "status": "afgewezen", "at": "2026-09-13T11:00:00", "by": "Sam de Penningmeester", "reason": "Geen bon bijgevoegd." },
+                step("ingediend", "2026-09-12T02:10:00Z", "Eva Visser"),
+                { "status": "afgewezen", "at": "2026-09-13T11:00:00Z", "by": "Sam de Penningmeester", "reason": "Geen bon bijgevoegd." },
             ],
             "receipt": null,
         }),
@@ -252,11 +272,20 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
                 .into_iter()
                 .filter(|account| account["kind"] == "lasten")
                 .collect();
-            Ok(json!({ "accounts": lasten, "kostenplaatsen": kostenplaatsen(), "subkostenplaatsen": subkostenplaatsen(&variant) }))
+            Ok(json!({
+                "accounts": lasten,
+                "kostenplaatsen": kostenplaatsen(),
+                "subkostenplaatsen": subkostenplaatsen(&variant),
+                "btw": true,
+                "tarieven": { "hoog": 21, "laag": 9 },
+                "budgets": { "Activiteitencommissie": { "near": 1500, "over": 0 } },
+                "simplified": declaratie["total"].as_i64().is_some_and(|cents| cents <= 10_000),
+                "vereniging": "Studievereniging Voorbeeld",
+            }))
         })
         .transpose()?;
     Ok(inertia::render(
-        "Fixtures/Declaratie",
+        "Declaraties/Show",
         props! {
             shell => shell(&variant),
             review,
@@ -267,16 +296,24 @@ pub async fn show(Params(id): Params<String>, Query(variant): Query<Variant>) ->
 
 /// Shows the queue of submitted declaraties with the receipt of the selected one.
 pub async fn beoordelen(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    // Prijzen pubquiz came in late, Parkeren studiereis goes to a new IBAN without a receipt, and
+    // the penningmeester's own waits for a second person.
+    let queue = json!([
+        { "id": 19, "href": "/_fixtures/declaraties/19", "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "cents": 1299,
+          "iban": "NL13 TEST 0123 4567 89", "newIban": false, "late": false, "own": false, "receipt": "/_fixtures/bon/papierhandel" },
+        { "id": 20, "href": "/_fixtures/declaraties/20", "date": "2026-07-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "cents": 2750,
+          "iban": "NL62 TEST 0123 4567 80", "newIban": false, "late": true, "own": false, "receipt": "/_fixtures/bon/papierhandel" },
+        { "id": 21, "href": "/_fixtures/declaraties/21", "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "cents": 1500,
+          "iban": "NL30 TEST 0002 4455 88", "newIban": true, "late": false, "own": false, "receipt": null },
+        { "id": 22, "href": "/_fixtures/declaraties/22", "date": "2026-10-03", "person": "Sam de Penningmeester", "description": "Postzegels uitnodigingen", "cents": 980,
+          "iban": "NL44 TEST 0987 6543 21", "newIban": false, "late": false, "own": true, "receipt": "/_fixtures/bon/supermarkt" },
+    ]);
     Ok(inertia::render(
-        "Fixtures/Beoordelen",
+        "Declaraties/Beoordelen",
         props! {
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
-            queue => json!([
-                { "id": 19, "date": "2026-10-01", "person": "A. Jansen", "description": "Plakband en stiften", "cents": 1299, "iban": "NL13 TEST 0123 4567 89" },
-                { "id": 20, "date": "2026-10-02", "person": "B. de Boer", "description": "Prijzen pubquiz", "cents": 2750, "iban": "NL62 TEST 0123 4567 80" },
-                { "id": 21, "date": "2026-10-02", "person": "C. Visser", "description": "Parkeren studiereis", "cents": 1500, "iban": "NL30 TEST 0002 4455 88" },
-            ]),
+            queue,
         },
     ))
 }

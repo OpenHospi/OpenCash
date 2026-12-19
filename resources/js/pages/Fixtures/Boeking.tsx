@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFormat, useMessages } from '@/lang';
-import receipt from './bon.svg';
+import receipt from '../../../fixtures/bon-papierhandel.svg';
 
 interface Entry {
     number: string;
