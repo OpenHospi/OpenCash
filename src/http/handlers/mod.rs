@@ -109,6 +109,7 @@ pub mod penningmeesters;
 pub mod ponto_authorizations;
 pub mod ponto_connections;
 pub mod ponto_reads;
+pub mod ponto_reauthorizations;
 pub mod ponto_starts;
 pub mod ponto_webhooks;
 pub mod recovery_codes;

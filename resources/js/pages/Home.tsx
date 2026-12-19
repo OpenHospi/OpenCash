@@ -10,6 +10,7 @@ import type { Shell } from '@/components/app-sidebar';
 import { useBoekjaar } from '@/components/boekjaar-menu';
 import { BudgetWarningMark } from '@/components/budget-report';
 import { type KvkExtractAsk, KvkExtractCard } from '@/components/kvk-extract-card';
+import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
 import { Page } from '@/components/page';
 import { type TakeoverAsk, TakeoverNotice } from '@/components/takeover-notice';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -91,6 +92,7 @@ export default function Home({
     aanDeSlag,
     kvkUittreksel,
     overname,
+    pontoConsent,
     ledger,
     kascommissie,
     declaraties,
@@ -100,6 +102,8 @@ export default function Home({
     kvkUittreksel: KvkExtractAsk | null;
     /** An open takeover request the user may object to, as a role holder. */
     overname: TakeoverAsk | null;
+    /** The bank's consent for Ponto when it ends soon or ended, for whoever may renew it. */
+    pontoConsent: PontoConsent | null;
     ledger: Ledger | null;
     kascommissie: Kascommissie | null;
     /** A member without a role: how many own declaraties are open. */
@@ -111,6 +115,7 @@ export default function Home({
     return (
         <Page title={t.navigation.overzicht}>
             <TakeoverNotice ask={overname} />
+            <PontoConsentBanner consent={pontoConsent} />
             <KvkExtractCard ask={kvkUittreksel} />
             {aanDeSlag && <Start list={aanDeSlag} />}
             {ledger ? (
