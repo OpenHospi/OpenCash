@@ -75,7 +75,11 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
             json!({
                 "id": id, "name": name, "kind": "roerende_zaak", "purchased": purchased, "cost": cost, "years": years,
                 "residual": 0, "depreciated": depreciated, "bookValue": cost - depreciated,
-                "kostenplaats": numbered(kostenplaats), "account": 100, "entry": 1,
+                "kostenplaats": numbered(kostenplaats), "account": "0100", "entry": 1,
+                "ledger": {
+                    "depreciated": { "href": "/_fixtures/rekening?nummer=0110", "number": "0110" },
+                    "bookValue": { "href": "/_fixtures/rekening?nummer=0100", "number": "0100" },
+                },
             })
         })
         .collect();

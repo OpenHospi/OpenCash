@@ -12,7 +12,7 @@ use laravel::time::civil::Date;
 
 use super::schedule::{self, Kept};
 use super::{Asset, AssetDepreciation, AssetKind};
-use crate::models::{BtwPlicht, BtwStatus, JournalEntry, JournalEntryId, VerenigingId};
+use crate::models::{AccountId, BtwPlicht, BtwStatus, JournalEntry, JournalEntryId, VerenigingId};
 
 /// An asset on the balance sheet with what was written off it.
 #[derive(Debug)]
@@ -21,6 +21,9 @@ pub struct Registered {
     /// The cost account's number and the asset group's RGS prefix, such as `BMvaBei`.
     pub account: String,
     pub group: String,
+    pub account_id: AccountId,
+    /// The group's account of the cumulatieve afschrijvingen, by id and number, where the chart has one.
+    pub contra: Option<(AccountId, String)>,
     /// The entry of the line it was made from.
     pub entry: JournalEntryId,
     pub depreciated: i64,
@@ -61,6 +64,9 @@ struct Placed {
     entry: JournalEntryId,
     account: String,
     group_code: String,
+    account_id: AccountId,
+    contra_id: Option<AccountId>,
+    contra_number: Option<String>,
 }
 
 #[derive(db::FromRow)]
@@ -80,10 +86,15 @@ impl Asset {
     /// Returns the database's error.
     pub async fn register(vereniging: VerenigingId) -> laravel::Result<Vec<Registered>> {
         let placed = db::query!(
-            "SELECT s.id, l.journal_entry_id AS entry, a.number AS account, left(a.rgs_code, length(a.rgs_code) - 3) AS group_code
+            "SELECT s.id, l.journal_entry_id AS entry, a.number AS account, left(a.rgs_code, length(a.rgs_code) - 3) AS group_code,
+                    a.id AS account_id, c.id AS contra_id, c.number AS contra_number
                FROM assets s
                JOIN journal_lines l ON l.vereniging_id = s.vereniging_id AND l.id = s.journal_line_id
                JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+               LEFT JOIN LATERAL (SELECT c.id, c.number FROM accounts c
+                                   WHERE c.vereniging_id = a.vereniging_id
+                                     AND c.rgs_code = left(a.rgs_code, length(a.rgs_code) - 3) || 'Cae'
+                                   ORDER BY c.number LIMIT 1) c ON true
               WHERE s.vereniging_id = {vereniging} AND s.disposed_on IS NULL
               ORDER BY s.in_use_on, s.id"
         )
@@ -114,6 +125,8 @@ impl Asset {
                 entry: place.entry,
                 account: place.account,
                 group: place.group_code,
+                account_id: place.account_id,
+                contra: place.contra_id.zip(place.contra_number),
                 asset,
             });
         }

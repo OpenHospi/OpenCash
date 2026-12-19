@@ -45,8 +45,15 @@ interface Asset {
     depreciated: number;
     bookValue: number;
     kostenplaats: string | null;
-    account: number;
+    account: string;
     entry: number;
+    /** The ledger pages of the cumulatieve afschrijvingen and of the cost account, in the shown boekjaar. */
+    ledger: { depreciated: Ledger | null; bookValue: Ledger };
+}
+
+interface Ledger {
+    href: string;
+    number: string;
 }
 
 /** The register against the balans, per RGS group of asset accounts. */
@@ -203,9 +210,11 @@ export default function VasteActivaIndex({
                                     <TableCell className="text-right tabular-nums">{money(asset.cost)}</TableCell>
                                     <TableCell className="hidden md:table-cell">{v.yearsValue(asset.years)}</TableCell>
                                     <TableCell className="hidden text-right tabular-nums md:table-cell">
-                                        {money(asset.depreciated)}
+                                        <LedgerAmount ledger={asset.ledger.depreciated} cents={asset.depreciated} />
                                     </TableCell>
-                                    <TableCell className="text-right tabular-nums">{money(asset.bookValue)}</TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        <LedgerAmount ledger={asset.ledger.bookValue} cents={asset.bookValue} />
+                                    </TableCell>
                                     {canBook && (
                                         <TableCell className={cn(rowActionsCell, 'text-right')}>
                                             <RowActions
@@ -525,5 +534,23 @@ function Settings({ settings, errors }: { settings: Props['settings']; errors: R
                 </Field>
             </div>
         </FormDialog>
+    );
+}
+
+/** An amount that opens the ledger page of the account it comes from, where the chart has that account. */
+function LedgerAmount({ ledger, cents }: { ledger: Ledger | null; cents: number }) {
+    const t = useMessages();
+    const { money } = useFormat();
+    if (ledger === null) {
+        return <>{money(cents)}</>;
+    }
+    return (
+        <Link
+            href={ledger.href}
+            className="underline-offset-4 hover:underline"
+            aria-label={`${money(cents)}, ${t.rapporten.openAccount(ledger.number)}`}
+        >
+            {money(cents)}
+        </Link>
     );
 }
