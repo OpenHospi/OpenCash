@@ -12,10 +12,10 @@ command below ran against OpenBao 2.7.3 in the drill at the end.
 
 ## The setup
 
-- **One instance with raft storage.** Until the pilot ends it runs on the
+- **One instance with raft storage.** It runs on the
   app's one server, a CAX21-class Arm server in Falkenstein (FSN1) that also holds the app and
-  PostgreSQL (owner, 2026-12-17; `docs/ARCHITECTURE.md` 2). At the end of
-  the pilot it moves to its own small server (#367). Only the owner has root
+  PostgreSQL (owner, 2026-12-17, 2026-12-19; `docs/ARCHITECTURE.md` 2), also after
+  go-live. It moves to its own small server at a moment the owner picks (#367). Only the owner has root
   for now (owner, 2026-12-15).
 - **Its own system user.** OpenBao runs as `openbao`, a system user with no
   login shell. Its storage (`/var/lib/openbao`), the unseal key

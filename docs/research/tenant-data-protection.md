@@ -7,8 +7,8 @@ Status: **decided 2026-12-14: option B (D1).** D2 to D5 and D8 to D10
 decided 2026-12-15 (`docs/ARCHITECTURE.md` 4.1, 4.11 and 4.14); D6 and D7
 remain open (section 7, question 1). **Superseded 2026-12-15:** break-glass
 (section 6.2 and every mention of it) is not built, and OpenBao runs on one
-server that unseals itself. **Superseded 2026-12-17:** until the pilot ends,
-OpenBao runs on the app's own server, a recorded deviation
+server that unseals itself. **Superseded 2026-12-17 and 2026-12-19:**
+OpenBao runs on the app's own server, also after go-live, a recorded deviation
 (`docs/ARCHITECTURE.md` 4.1); every "separate host" below describes the
 design after that move. This
 document answers open question 1 in `docs/ARCHITECTURE.md` (section 4.1 and
@@ -226,7 +226,7 @@ web-only app (3.3).
   key for blind indexes.
 - DEKs are stored wrapped in PostgreSQL. The wrapping key (KEK) for each
   tenant is a named key in the OpenBao Transit engine (`aes256-gcm96`), on
-  the app's server until the pilot ends and on a separate host after it. The app sends a wrapped DEK to Transit and gets the
+  the app's server until the owner moves it to a separate host. The app sends a wrapped DEK to Transit and gets the
   plaintext DEK back, cached in memory for a short TTL.
 - Every ciphertext carries an algorithm id and key version (crypto agility,
   `.claude/rules/post-quantum.md`), and binds tenant id, table, row id and
@@ -535,8 +535,8 @@ Adopt **option B** as the base design, with these parts:
 
 1. Per-tenant DEKs (ledger, documents, credentials, index HMAC) in
    PostgreSQL, wrapped by per-tenant non-exportable Transit KEKs in OpenBao
-   2.7.x at Hetzner, on the app's server until the pilot ends and on its
-   own server after it, TLS with X25519MLKEM768 between app and OpenBao.
+   2.7.x at Hetzner, on the app's server until the owner moves it to
+   its own server, TLS with X25519MLKEM768 between app and OpenBao.
 2. Three roles with separate people where staffing allows: platform admin
    (metadata only), deployer, key-service operator. OpenBao
    unseals itself with a static key held only on its server (D3).
