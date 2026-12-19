@@ -13,12 +13,6 @@
 #                     developers.kvk.nl, with the KVK API Agreement and the
 #                     Gebruiksvoorwaarden that govern the data; pinned by
 #                     the "KvK API documents" row.
-#   openkvk           the overheid.io OpenKvK v3 documentation, its API-key
-#                     page, its terms and its prices, as the Internet
-#                     Archive captured them (the live pages carry a fresh
-#                     CSRF token on every request, so only an archived
-#                     capture is byte-stable); pinned by the "OpenKvK v3
-#                     documentation captures" row.
 #   bedrijfsdata-kvk  the undocumented endpoint OpenCash calls today
 #                     (https://free.bedrijfsdata.nl/v1.1/kvk?kvk=<nr>): no
 #                     documentation or terms of its own exist, so the cache
@@ -28,8 +22,8 @@
 #                     endpoint itself.
 #
 # Usage:
-#   scripts/vendor/kvk.sh          fetch all three into .vendor-cache/ and stamp
-#   scripts/vendor/kvk.sh --check  fetch nothing; check the three provenances
+#   scripts/vendor/kvk.sh          fetch both into .vendor-cache/ and stamp
+#   scripts/vendor/kvk.sh --check  fetch nothing; check the two provenances
 #                                  (and the caches, when present)
 #
 # Requires: curl, shasum.
@@ -49,11 +43,9 @@ cd "$root"
 . "$root/scripts/vendor/lib/cache-only.sh"
 
 kvk_sha="$(corpus_pin_sha256 "$(corpus_pin_cell "KvK API documents")")"
-ovio_sha="$(corpus_pin_sha256 "$(corpus_pin_cell "OpenKvK v3 documentation captures")")"
 bd_sha="$(corpus_pin_sha256 "$(corpus_pin_cell "bedrijfsdata.nl free KvK endpoint")")"
 
 kvk_uploads="https://developers.kvk.nl/cms/api/uploads"
-wayback="https://web.archive.org/web"
 
 declare_kvk() {
   cache_reset
@@ -65,17 +57,6 @@ declare_kvk() {
     "$kvk_uploads/Gebruiksvoorwaarden_Verstrekking_en_Gebruik_Handelsregistergegevens.pdf"
 }
 
-# Each capture by its Wayback timestamp; `id_` asks for the bytes the site
-# served, unrewritten. The v3 page was captured zstd-encoded and the archive
-# replays it so, which curl here does not decode: it is kept as served.
-declare_ovio() {
-  cache_reset
-  cache_entry documentatie_v3_openkvk.html.zst "$wayback/20261209163658id_/https://overheid.io/documentatie/v3/openkvk"
-  cache_entry documentatie.html "$wayback/20260812080716id_/https://overheid.io/documentatie"
-  cache_entry algemene-voorwaarden.html "$wayback/20260812081237id_/https://overheid.io/algemene-voorwaarden"
-  cache_entry abonnementen.html "$wayback/20260812084614id_/https://overheid.io/abonnementen"
-}
-
 declare_bd() {
   cache_reset
   cache_entry algemene-voorwaarden.html "https://www.bedrijfsdata.nl/algemene-voorwaarden/"
@@ -85,9 +66,8 @@ case "${1:-}" in
   --check)
     corpus_require shasum awk
     cache_check kvk-api "$kvk_sha"
-    cache_check openkvk "$ovio_sha"
     cache_check bedrijfsdata-kvk "$bd_sha"
-    corpus_check_done "KvK API, OpenKvK v3 and bedrijfsdata.nl sources, cache only"
+    corpus_check_done "KvK API and bedrijfsdata.nl sources, cache only"
     exit 0
     ;;
   "") ;;
@@ -158,64 +138,6 @@ $files
    re-run, and run \`scripts/checks/versions.sh\`.
 PROV
 say "kvk-api: Zoeken $v_zoeken, Basisprofiel $v_basis, Vestigingsprofiel $v_vest, digest $kvk_sha"
-
-# --- OpenKvK v3 (overheid.io) ----------------------------------------------
-declare_ovio
-cache_fetch openkvk "$ovio_sha"
-grep -q 'ovio-api-key' .vendor-cache/openkvk/documentatie.html ||
-  die "the captured documentatie page no longer names the ovio-api-key header"
-files="$(cache_file_list openkvk)"
-
-mkdir -p docs/specs/openkvk
-cat > docs/specs/openkvk/PROVENANCE.md << PROV
-<!-- This file describes third-party material that is cache only: no copy
-     of it is committed. It keeps its upstream licence. -->
-
-# Provenance: OpenKvK v3 on overheid.io (documentation, API key, terms, prices)
-
-Fetched verbatim by \`scripts/vendor/kvk.sh\` into the git-ignored
-\`.vendor-cache/openkvk/\`. Never commit a copy and never edit it.
-
-- Source: <https://overheid.io/documentatie/v3/openkvk>,
-  <https://overheid.io/documentatie> (the \`ovio-api-key\` header),
-  <https://overheid.io/algemene-voorwaarden> and
-  <https://overheid.io/abonnementen>, each as the Internet Archive captured
-  it: the live pages embed a new CSRF token in every response, so the
-  captures (immutable by their timestamp) are the pin. The v3 page is the
-  capture of 2026-12-09; the other three of 2026-08-12, and their visible
-  text matched the live pages when the pin was set on 2026-12-14 (prices:
-  Small EUR 15/month for 2,500 API calls, Medium EUR 40 for 25,000, Large
-  EUR 130 for 100,000).
-- API: \`https://api.overheid.io/v3/openkvk\`, \`/v3/openkvk/{id}\`,
-  \`/v3/suggest/openkvk/{query}\`; the detail carries \`rechtsvormCode\`
-  and \`rechtsvormOmschrijving\`. No OpenAPI document is published.
-- Fetched: $fetched
-- Mode: cache
-- Cache tree digest (sha256 over the sorted per-file \`sha256  path\`
-  listing of \`.vendor-cache/openkvk/\`): \`$ovio_sha\`
-- Licence: none for the documentation. The terms (article 4.1, as read on
-  $fetched) license the data only: "De informatie die via de API wordt
-  verstrekt mag worden hergebruikt onder de Creative Commons licentie
-  Naamsvermelding-Gelijkdelen tenzij in de output anders is aangegeven."
-  The pages themselves carry no licence, so no copy is committed (mode
-  \`cache\`). \`documentatie_v3_openkvk.html.zst\` is the zstd-encoded
-  response as served; read it with \`zstd -dc\`.
-
-## Files
-
-$files
-
-## Refresh
-
-1. Find a newer capture in
-   <https://web.archive.org/cdx/search/cdx?url=overheid.io/documentatie/v3/openkvk>
-   (or ask the Internet Archive to capture the page) and compare it with
-   the live page.
-2. Move the timestamps in the script and the "OpenKvK v3 documentation
-   captures" row of docs/VERSIONS.md to the digest it reports, re-run, and
-   run \`scripts/checks/versions.sh\`.
-PROV
-say "openkvk: digest $ovio_sha"
 
 # --- free.bedrijfsdata.nl ------------------------------------------------
 declare_bd
