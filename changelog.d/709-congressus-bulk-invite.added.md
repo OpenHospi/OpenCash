@@ -1,0 +1,1 @@
+- The penningmeester and the bestuur invite members from the Congressus member list, by member status or saved filter, in one go.

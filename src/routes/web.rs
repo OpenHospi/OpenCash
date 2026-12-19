@@ -12,17 +12,18 @@ use crate::http::handlers::{
     accounts, asset_depreciations, asset_disposals, asset_settings, assets, bank_accounts, bank_line_bookings,
     bank_line_duplicates, bank_statements, beginbalans, begrotingen, betalingen_aan_personen, boekjaar_adoptions,
     boekjaar_closings, boekjaar_reopenings, boekjaren, booking_rights, btw_aangiften, btw_ids, btw_statuses,
-    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_keys, congressus_syncs, corrections,
-    current_session, declaratie_approvals, declaratie_overview, declaratie_queue, declaratie_receipts,
-    declaratie_rejections, declaraties, document_currents, document_details, document_files, document_pages, documents,
-    entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home, iban_prefill, integrations,
-    invitation_issuer, invitations, issuer_reauthentications, issuer_sign_in, journal_entries, kostenplaats_accounts,
-    kostenplaatsen, kostenplaatsgroepen, language, leaving, mollie_authorizations, mollie_connections, mollie_days,
-    mollie_openings, mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions,
-    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
-    recurring_bookings, recurring_skips, reports, rgs_moves, roles, second_factor, sessions, sign_in, sign_in_choices,
-    sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer,
-    te_verwerken, user_invitations, users, vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
+    budget_warning, buffer_floor, chart_of_accounts, concepts, congressus_invitations, congressus_keys,
+    congressus_syncs, corrections, current_session, declaratie_approvals, declaratie_overview, declaratie_queue,
+    declaratie_receipts, declaratie_rejections, declaraties, document_currents, document_details, document_files,
+    document_pages, documents, entry_documents, exports, fiscal_status, hardware_key, herziening_ratios, home,
+    iban_prefill, integrations, invitation_issuer, invitations, issuer_reauthentications, issuer_sign_in,
+    journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, language, leaving,
+    mollie_authorizations, mollie_connections, mollie_days, mollie_openings, mollie_starts, omzetbelastingnummers,
+    ontvanger_gegevens, ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys,
+    penningmeester_proposals, penningmeesters, recovery_codes, recurring_bookings, recurring_skips, reports, rgs_moves,
+    roles, second_factor, sessions, sign_in, sign_in_choices, sign_in_domains, sign_in_settings, signup, site,
+    skipped_start_items, subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users,
+    vrijwilligersregeling_jaren, xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging, throttle_sign_in};
@@ -209,6 +210,8 @@ pub fn routes(route: &mut Router) {
         route.delete("/sessions/others", other_sessions::destroy);
         route.get("/settings/users", users::index);
         route.post("/settings/users", users::store);
+        route.get("/settings/users/congressus", congressus_invitations::index);
+        route.post("/settings/users/congressus", congressus_invitations::store);
         route.put("/settings/users/hardware-key", hardware_key::update);
         route.post("/settings/users/{user}/invitation", user_invitations::store);
         route.put("/settings/users/{user}/role", roles::update);
