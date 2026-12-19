@@ -65,6 +65,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("declaraties", "iban"),
     ("declaraties", "holder"),
     ("declaraties", "reason"),
+    ("declaraties", "late_reason"),
     ("assets", "name"),
     ("ontvangers", "name"),
     ("ontvangers", "address"),
