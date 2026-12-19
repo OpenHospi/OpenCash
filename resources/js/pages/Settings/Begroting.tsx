@@ -48,6 +48,8 @@ interface Props {
         lasten: number;
         saldo: number;
     }[];
+    /** The planned toevoeging and onttrekking per reserve in the version shown; the algemene reserve takes what is left. */
+    reserves: { id: number; number: string; name: string; toevoeging: number; onttrekking: number }[];
     /** The begrote lasten for Onvoorzien, which belong to no kostenplaats. */
     onvoorzien: number;
     canConfigure: boolean;
@@ -68,6 +70,7 @@ export default function Begroting({
     versions,
     shown,
     kostenplaatsen,
+    reserves,
     onvoorzien,
     canConfigure,
     warningPercent,
@@ -81,7 +84,7 @@ export default function Begroting({
     const { errors } = usePage().props;
     const sections = useVerenigingSections(canViewUsers);
     const version = versions.find((item) => item.id === shown);
-    const error = errors.kostenplaatsen ?? errors.begroting;
+    const error = errors.kostenplaatsen ?? errors.reserves ?? errors.begroting;
     const amount = (name: string, label: string, cents: number) =>
         editable ? (
             <AmountInput name={name} label={label} labelClassName="sr-only" defaultCents={cents} required />
@@ -102,9 +105,15 @@ export default function Begroting({
             baten[kostenplaats.id] = cents(`baten[${kostenplaats.id}]`);
             lasten[kostenplaats.id] = cents(`lasten[${kostenplaats.id}]`);
         }
+        const toevoegingen: Record<string, number> = {};
+        const onttrekkingen: Record<string, number> = {};
+        for (const reserve of reserves) {
+            toevoegingen[reserve.id] = cents(`toevoegingen[${reserve.id}]`);
+            onttrekkingen[reserve.id] = cents(`onttrekkingen[${reserve.id}]`);
+        }
         router.put(
             `/begrotingen/${version.id}`,
-            { baten, lasten, onvoorzien: cents('onvoorzien') },
+            { baten, lasten, onvoorzien: cents('onvoorzien'), toevoegingen, onttrekkingen },
             { preserveScroll: true },
         );
     };
@@ -202,6 +211,50 @@ export default function Begroting({
                                 </TableBody>
                             </Table>
                         </div>
+                        {reserves.length > 0 && (
+                            <div className="overflow-x-auto rounded-lg border">
+                                <Table>
+                                    <TableCaption className="sr-only">{b.reserveringen}</TableCaption>
+                                    <TableHeader className="bg-muted">
+                                        <TableRow>
+                                            <TableHead scope="col">{b.reserve}</TableHead>
+                                            <TableHead scope="col" className="w-44 text-right">
+                                                {b.toevoeging}
+                                            </TableHead>
+                                            <TableHead scope="col" className="w-44 text-right">
+                                                {b.onttrekking}
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {reserves.map((reserve) => (
+                                            <TableRow key={reserve.id}>
+                                                <TableHead scope="row" className="font-normal whitespace-normal">
+                                                    <span className="text-muted-foreground tabular-nums">
+                                                        {reserve.number}
+                                                    </span>{' '}
+                                                    {reserve.name}
+                                                </TableHead>
+                                                <TableCell className="text-right tabular-nums">
+                                                    {amount(
+                                                        `toevoegingen[${reserve.id}]`,
+                                                        b.toevoegingFor(reserve.name),
+                                                        reserve.toevoeging,
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="text-right tabular-nums">
+                                                    {amount(
+                                                        `onttrekkingen[${reserve.id}]`,
+                                                        b.onttrekkingFor(reserve.name),
+                                                        reserve.onttrekking,
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        )}
                         {editable && (
                             <Button type="submit" className="self-start">
                                 {t.common.save}

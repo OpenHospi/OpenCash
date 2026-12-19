@@ -21,10 +21,16 @@ END $$;
 CREATE TRIGGER adopted BEFORE UPDATE OR DELETE ON begrotingen
     FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION begroting_adopted();
 
+-- The lines of a version, per kostenplaats and per reserve, change only while it is voorlopig.
 CREATE FUNCTION begroting_regel_adopted() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
-    row begroting_regels := CASE TG_OP WHEN 'DELETE' THEN OLD ELSE NEW END;
+    row record;
 BEGIN
+    IF TG_OP = 'DELETE' THEN
+        row := OLD;
+    ELSE
+        row := NEW;
+    END IF;
     IF EXISTS (SELECT FROM begrotingen
         WHERE vereniging_id = row.vereniging_id AND id = row.begroting_id AND adopted_on IS NOT NULL)
         OR (TG_OP = 'UPDATE' AND OLD.begroting_id <> NEW.begroting_id) THEN
@@ -36,11 +42,31 @@ BEGIN
 END $$;
 CREATE TRIGGER adopted BEFORE INSERT OR UPDATE OR DELETE ON begroting_regels
     FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION begroting_regel_adopted();
+CREATE TRIGGER adopted BEFORE INSERT OR UPDATE OR DELETE ON begroting_reserves
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION begroting_regel_adopted();
+
+-- A reserve is an account of the eigen vermogen other than the result and the algemene reserve,
+-- which takes what is left of the result (decision on #859, 2026-12-19).
+CREATE FUNCTION begroting_reserve_account() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM accounts a
+        WHERE a.vereniging_id = NEW.vereniging_id AND a.id = NEW.account_id AND a.rgs_code LIKE 'BEiv%'
+          AND a.rgs_code <> 'BEivOreRvh' AND a.rgs_code NOT LIKE 'BEivOvrAlr%') THEN
+        RAISE EXCEPTION 'account % is no reserve', NEW.account_id
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'begroting_reserves_account';
+    END IF;
+
+    RETURN NEW;
+END $$;
+CREATE TRIGGER reserve BEFORE INSERT OR UPDATE OF account_id ON begroting_reserves
+    FOR EACH ROW EXECUTE FUNCTION begroting_reserve_account();
 
 ALTER TABLE begrotingen ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON begrotingen USING (vereniging_id = current_vereniging());
 ALTER TABLE begroting_regels ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON begroting_regels USING (vereniging_id = current_vereniging());
+ALTER TABLE begroting_reserves ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON begroting_reserves USING (vereniging_id = current_vereniging());
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -93,6 +119,29 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .references("kostenplaatsen", ["vereniging_id", "id"]);
             table.check("begroting_regels_baten_check", db::raw!("baten >= 0"));
             table.check("begroting_regels_lasten_check", db::raw!("lasten >= 0"));
+        })
+        .await?;
+    // The planned toevoeging to and onttrekking from one reserve in one version, which the budget
+    // report shows under the baten and lasten (docs/ARCHITECTURE.md 4.5, #859).
+    tx.schema()
+        .create("begroting_reserves", |table| {
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.foreign_id("begroting_id");
+            table.foreign_id("account_id");
+            table.big_integer("toevoeging");
+            table.big_integer("onttrekking");
+            table.primary(["begroting_id", "account_id"]);
+            table
+                .foreign(["vereniging_id", "begroting_id"])
+                .references("begrotingen", ["vereniging_id", "id"]);
+            table
+                .foreign(["vereniging_id", "account_id"])
+                .references("accounts", ["vereniging_id", "id"]);
+            table.check("begroting_reserves_toevoeging_check", db::raw!("toevoeging >= 0"));
+            table.check("begroting_reserves_onttrekking_check", db::raw!("onttrekking >= 0"));
         })
         .await?;
     // The schema builder has no trigger or row-level security.

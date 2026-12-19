@@ -245,6 +245,9 @@ BEGIN
         DELETE FROM begroting_regels r
          WHERE r.vereniging_id = v
            AND r.begroting_id IN (SELECT g.id FROM begrotingen g WHERE g.vereniging_id = v AND g.boekjaar_id = y.id);
+        DELETE FROM begroting_reserves r
+         WHERE r.vereniging_id = v
+           AND r.begroting_id IN (SELECT g.id FROM begrotingen g WHERE g.vereniging_id = v AND g.boekjaar_id = y.id);
         DELETE FROM begrotingen g WHERE g.vereniging_id = v AND g.boekjaar_id = y.id;
         DELETE FROM boekjaar_reopenings r WHERE r.vereniging_id = v AND r.boekjaar_id = y.id;
         SELECT e.document_ids, e.bank_file_ids INTO document_ids, bank_file_ids

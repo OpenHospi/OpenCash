@@ -20,6 +20,7 @@ interface Props {
     kostenplaatsen: BudgetData['rows'];
     onvoorzien: BudgetData['onvoorzien'];
     total: BudgetData['total'];
+    reserveringen: NonNullable<BudgetData['reserveringen']>;
 }
 
 /** The begroting against the realisatie per kostenplaats in the boekjaar, as the server computed them. */
@@ -31,6 +32,7 @@ export default function Kostenplaatsen({
     kostenplaatsen,
     onvoorzien,
     total,
+    reserveringen,
 }: Props) {
     const t = useMessages();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
@@ -57,7 +59,11 @@ export default function Kostenplaatsen({
                 </>
             }
         >
-            <BudgetReport data={{ rows: kostenplaatsen, onvoorzien, total }} versions={columns} year={year} />
+            <BudgetReport
+                data={{ rows: kostenplaatsen, onvoorzien, total, reserveringen }}
+                versions={columns}
+                year={year}
+            />
         </Page>
     );
 }
