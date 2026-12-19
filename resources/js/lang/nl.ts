@@ -650,7 +650,7 @@ const nl = {
     },
     banner: {
         pending:
-            'Jullie aanmelding wordt gecontroleerd. Tot dan kun je één bestuurslid uitnodigen; andere e-mail en koppelingen wachten. Bij een afwijzing hebben jullie 30 dagen voor export en bezwaar.',
+            'Jullie aanmelding wordt gecontroleerd. Tot dan kunnen jullie het bestuur uitnodigen; andere e-mail en koppelingen wachten. Bij een afwijzing hebben jullie 30 dagen voor export en bezwaar.',
         readonly: (date: string) =>
             `Alleen lezen tot ${date}. Daarna verwijdert OpenCash alles. Download nu jullie export.`,
         suspended:

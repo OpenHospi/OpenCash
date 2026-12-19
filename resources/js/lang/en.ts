@@ -644,7 +644,7 @@ const en: Messages = {
     },
     banner: {
         pending:
-            'Your sign-up is being checked. Until then you can invite one board member; other e-mail and integrations wait. If it is rejected, you have 30 days to export and appeal.',
+            'Your sign-up is being checked. Until then you can invite your board; other e-mail and integrations wait. If it is rejected, you have 30 days to export and appeal.',
         readonly: (date: string) =>
             `Read only until ${date}. After that OpenCash deletes everything. Download your export now.`,
         suspended: 'OpenCash has limited your administration to reading and exporting. Questions? Reply to our e-mail.',
