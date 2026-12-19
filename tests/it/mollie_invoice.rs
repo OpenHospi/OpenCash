@@ -386,6 +386,154 @@ async fn the_payout_bank_line_is_proposed_on_the_mollie_saldo(app: Application) 
     Ok(())
 }
 
+/// The lines of the entry a bank line was booked with, as account number and cents, sorted, and
+/// whether the entry keeps a reason.
+async fn bank_booked(vereniging: VerenigingId, line: i64) -> laravel::Result<(Vec<(String, i64)>, bool)> {
+    vereniging
+        .scope(async || {
+            let entry = app::models::BankLine::query()
+                .filter(app::models::BankLine::id.eq(app::models::BankLineId::from(line)))
+                .first_or_fail()
+                .await?
+                .journal_entry_id
+                .or_abort(500)?;
+            let reason = JournalEntry::find_or_fail(entry).await?.reason.is_some();
+            let mut lines = Vec::new();
+            for line in JournalLine::query()
+                .filter(JournalLine::vereniging_id.eq(vereniging) & JournalLine::journal_entry_id.eq(entry))
+                .get()
+                .await?
+            {
+                lines.push((Account::find_or_fail(line.account_id).await?.number, line.amount));
+            }
+            lines.sort();
+            Ok((lines, reason))
+        })
+        .await
+}
+
+// NOTE: Wet OB 1968 art. 15 lid 1 onder a: the invoice's btw is deducted at its date, so its
+// payment by bank is proposed without btw and asks why when it is booked with btw (#806).
+#[laravel::test(app = with_mollie)]
+async fn a_bank_paid_mollie_invoice_is_proposed_without_btw_and_btw_asks_why(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    started(&app, a, &pen).await?;
+    plichtig(a, &pen).await?;
+    waiting(a).await?;
+    let kosten = account(a, "4610").await?;
+    register(&app, a, &pen, 41).await.assert_redirect();
+    upload(
+        &app,
+        a,
+        &pen,
+        camt(
+            &by_iban(&iban(41)),
+            10_000,
+            "2026-10-05",
+            "2026-10-05",
+            &[
+                Line(-315, "REF-INV1", "Mollie B.V.", 7, "Factuur 2026.10001"),
+                Line(-315, "REF-INV2", "Mollie B.V.", 7, "Factuur 2026.10001"),
+                Line(-315, "REF-OTHER", "Drukkerij", 8, "Factuur 778"),
+            ],
+            "EUR",
+        ),
+    )
+    .await
+    .assert_redirect();
+
+    let page = as_user(app.get(TE_VERWERKEN), a, &pen).await;
+    let lines = page.assert_inertia().prop("lines").cloned().unwrap_or_default();
+    let ids: Vec<(i64, String)> = lines
+        .as_array()
+        .or_abort(500)?
+        .iter()
+        .map(|line| {
+            (
+                line["id"].as_i64().unwrap_or_default(),
+                line["description"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect();
+    let paying: Vec<i64> = ids
+        .iter()
+        .filter(|(_, text)| text.contains("2026.10001"))
+        .map(|(id, _)| *id)
+        .collect();
+    let other = ids.iter().find(|(_, text)| text == "Factuur 778").or_abort(500)?.0;
+    for line in lines.as_array().or_abort(500)? {
+        if line["description"] == json!("Factuur 778") {
+            assert_eq!(line["proposal"], Value::Null);
+        } else {
+            assert_eq!(line["proposal"]["account"], json!(kosten));
+            assert_eq!(line["proposal"]["mollieInvoice"], json!("2026.10001"));
+        }
+    }
+    let book = |line: i64, body: Value| as_user(app.post(format!("/te-verwerken/{line}/boeking")).json(body), a, &pen);
+
+    book(
+        paying[0],
+        json!({ "account": kosten, "description": "Mollie", "btw": "hoog" }),
+    )
+    .await
+    .assert_invalid_messages(&[("reason", "mollieInvoiceBtw")]);
+    book(paying[0], json!({ "account": kosten, "description": "Mollie" }))
+        .await
+        .assert_redirect();
+    book(
+        paying[1],
+        json!({ "account": kosten, "description": "Mollie", "btw": "hoog", "reason": "Synthetische creditnota" }),
+    )
+    .await
+    .assert_redirect();
+    book(
+        other,
+        json!({ "account": kosten, "description": "Drukwerk", "btw": "hoog" }),
+    )
+    .await
+    .assert_redirect();
+    check_now().await?;
+    assert_eq!(
+        bank_booked(a, paying[0]).await?,
+        (vec![("1100".to_owned(), -315), ("4610".to_owned(), 315)], false)
+    );
+    assert!(bank_booked(a, paying[1]).await?.1, "the override keeps its reason");
+    assert!(!bank_booked(a, other).await?.1, "another invoice asks nothing");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_mollie)]
+async fn another_vereniging_pays_nothing_of_the_mollie_invoice(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    started(&app, a, &pen).await?;
+    plichtig(a, &pen).await?;
+    waiting(a).await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    register(&app, b, &pen_b, 42).await.assert_redirect();
+    upload(
+        &app,
+        b,
+        &pen_b,
+        camt(
+            &by_iban(&iban(42)),
+            10_000,
+            "2026-10-05",
+            "2026-10-05",
+            &[Line(-315, "REF-INV1", "Mollie B.V.", 7, "Factuur 2026.10001")],
+            "EUR",
+        ),
+    )
+    .await
+    .assert_redirect();
+
+    let page = as_user(app.get(TE_VERWERKEN), b, &pen_b).await;
+    let lines = page.assert_inertia().prop("lines").cloned().unwrap_or_default();
+    assert_eq!(lines[0]["proposal"], Value::Null);
+
+    Ok(())
+}
+
 // NOTE: Mollie OpenAPI, schemas `balance-transaction-type` and `entity-balance-transaction`: each
 // kind is booked by the day proposal, the settlement's costs or the payout's bank line, or refused.
 #[test]

@@ -16,9 +16,9 @@ use serde::{Deserialize, Serialize};
 use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, Declaratie, DeclaratieId,
-    Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError, RecurringBooking,
-    RecurringBookingId, SubkostenplaatsId, User, VerenigingId,
+    AccountId, AuditAction, AuditRecord, BankPaid, Booking, BookingKind, BookingLine, Categories, Declaratie,
+    DeclaratieId, Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError,
+    RecurringBooking, RecurringBookingId, SubkostenplaatsId, User, VerenigingId,
 };
 use crate::rules::BtwTariefKind;
 
@@ -409,7 +409,20 @@ impl BankLine {
                 }
             }
         };
-        let posted = JournalEntry::post(actor, source, booking.entry(vereniging, Categories::Either).await?).await?;
+        let reason = booking.reason.clone().filter(|reason| !reason.trim().is_empty());
+        let mut entry = booking.entry(vereniging, Categories::Either).await?;
+        // NOTE: Wet OB 1968 art. 15 lid 1 onder a: a Mollie invoice's btw is deducted at its date
+        // (#782), so btw on the bank line that pays it asks why (people decide, OpenCash reminds).
+        if form.btw.is_some() {
+            let description = line.decrypt_details().await?.description;
+            if BankPaid::of(vereniging).await?.pays(line.cents, &description).is_some() {
+                let Some(reason) = reason else {
+                    invalid!(reason => "mollieInvoiceBtw");
+                };
+                entry = entry.because(reason);
+            }
+        }
+        let posted = JournalEntry::post(actor, source, entry).await?;
         update!(line {
             journal_entry_id: Some(posted.id)
         })
