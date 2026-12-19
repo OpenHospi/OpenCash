@@ -211,6 +211,7 @@ function ComboboxChip({
 }: ComboboxPrimitive.Chip.Props & {
     showRemove?: boolean;
 }) {
+    const t = useMessages();
     return (
         <ComboboxPrimitive.Chip
             data-slot="combobox-chip"
@@ -226,6 +227,7 @@ function ComboboxChip({
                     render={<Button variant="ghost" size="icon-xs" />}
                     className="-ml-1 opacity-50 hover:opacity-100"
                     data-slot="combobox-chip-remove"
+                    aria-label={t.combobox.remove}
                 >
                     <XIcon className="pointer-events-none" />
                 </ComboboxPrimitive.ChipRemove>

@@ -8,6 +8,7 @@ use laravel::time::civil::Date;
 
 use super::{Source, result_account, source};
 use crate::models::{AccountId, Boekjaar, JournalEntryId, KostenplaatsId, XafLineId};
+use opencash_money::Cents;
 
 /// A line of an account in a boekjaar, with the saldo after it, debit positive.
 #[derive(Debug)]
@@ -15,8 +16,8 @@ pub struct AccountLine {
     pub source: Source,
     pub booked_on: Date,
     pub kostenplaats_id: Option<KostenplaatsId>,
-    pub amount: i64,
-    pub saldo: i64,
+    pub amount: Cents,
+    pub saldo: Cents,
     /// The entry reverses another, or another reverses it.
     pub corrected: bool,
 }
@@ -29,8 +30,8 @@ struct AccountLineRow {
     transaction: Option<String>,
     booked_on: Date,
     kostenplaats_id: Option<KostenplaatsId>,
-    amount: i64,
-    saldo: i64,
+    amount: Cents,
+    saldo: Cents,
     corrected: bool,
 }
 
@@ -64,7 +65,7 @@ impl Selection {
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn opening(boekjaar: &Boekjaar, account: AccountId, selection: &Selection) -> laravel::Result<i64> {
+pub async fn opening(boekjaar: &Boekjaar, account: AccountId, selection: &Selection) -> laravel::Result<Cents> {
     let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
     let carries = result_account(boekjaar).await? == Some(account);
     let Selection {
@@ -89,7 +90,7 @@ pub async fn opening(boekjaar: &Boekjaar, account: AccountId, selection: &Select
             AND ({kostenplaats}::bigint IS NULL OR l.kostenplaats_id = {kostenplaats})
             AND NOT ({hide_corrected} AND l.corrected)"
     )
-    .scalar::<i64>()
+    .scalar::<Cents>()
     .await
     .map(Option::unwrap_or_default)
 }
@@ -104,7 +105,7 @@ pub async fn account_lines(
     boekjaar: &Boekjaar,
     account: AccountId,
     selection: &Selection,
-    begin: i64,
+    begin: Cents,
 ) -> laravel::Result<Vec<AccountLine>> {
     let (vereniging, id) = (boekjaar.vereniging_id, boekjaar.id);
     let Selection {

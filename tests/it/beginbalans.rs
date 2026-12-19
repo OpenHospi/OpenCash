@@ -19,6 +19,7 @@ use super::database::check_now;
 use super::documents::pdf;
 use super::journal::{SOURCE, account, line};
 use super::verenigingen::{give_role, member, vereniging};
+use opencash_money::Cents;
 
 fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -95,7 +96,7 @@ async fn the_penningmeester_posts_the_beginbalans_as_one_opening_entry(app: Appl
                 .first_or_fail()
                 .await?
                 .number;
-            lines.push((number, line.amount, line.rgs_mutatie));
+            lines.push((number, line.amount.get(), line.rgs_mutatie));
         }
         let beg = |code: &str| Some(code.to_owned());
         assert_eq!(
@@ -123,9 +124,9 @@ async fn the_penningmeester_posts_the_beginbalans_as_one_opening_entry(app: Appl
         let boekjaar = Boekjaar::query().first_or_fail().await?;
         let lustrum = account("0510").await?;
         let whole = Selection::whole(&boekjaar);
-        assert_eq!(report::opening(&boekjaar, lustrum, &whole).await?, -300_000);
+        assert_eq!(report::opening(&boekjaar, lustrum, &whole).await?.get(), -300_000);
         assert!(
-            report::account_lines(&boekjaar, lustrum, &whole, -300_000)
+            report::account_lines(&boekjaar, lustrum, &whole, Cents::new(-300_000)?)
                 .await?
                 .is_empty()
         );
@@ -564,7 +565,7 @@ async fn coded(entry: &JournalEntry) -> laravel::Result<Vec<(String, i64, Option
             .first_or_fail()
             .await?
             .number;
-        lines.push((number, line.amount, line.rgs_mutatie));
+        lines.push((number, line.amount.get(), line.rgs_mutatie));
     }
     Ok(lines)
 }
@@ -603,9 +604,9 @@ async fn a_correction_of_the_beginbalans_keeps_beg_and_the_beginsaldo(app: Appli
         let boekjaar = Boekjaar::query().first_or_fail().await?;
         let reserve = account("0500").await?;
         let whole = Selection::whole(&boekjaar);
-        assert_eq!(report::opening(&boekjaar, reserve, &whole).await?, -2_500);
+        assert_eq!(report::opening(&boekjaar, reserve, &whole).await?.get(), -2_500);
         assert!(
-            report::account_lines(&boekjaar, reserve, &whole, -2_500)
+            report::account_lines(&boekjaar, reserve, &whole, Cents::new(-2_500)?)
                 .await?
                 .is_empty()
         );
@@ -613,7 +614,7 @@ async fn a_correction_of_the_beginbalans_keeps_beg_and_the_beginsaldo(app: Appli
             hide_corrected: true,
             ..whole
         };
-        assert_eq!(report::opening(&boekjaar, reserve, &shown).await?, -2_500);
+        assert_eq!(report::opening(&boekjaar, reserve, &shown).await?.get(), -2_500);
 
         Ok(())
     })

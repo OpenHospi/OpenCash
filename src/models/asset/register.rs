@@ -13,6 +13,7 @@ use laravel::time::civil::Date;
 use super::schedule::{self, Kept};
 use super::{Asset, AssetDepreciation, AssetKind};
 use crate::models::{AccountId, BtwPlicht, BtwStatus, JournalEntry, JournalEntryId, VerenigingId};
+use opencash_money::Cents;
 
 /// An asset on the balance sheet with what was written off it.
 #[derive(Debug)]
@@ -26,8 +27,8 @@ pub struct Registered {
     pub contra: Option<(AccountId, String)>,
     /// The entry of the line it was made from.
     pub entry: JournalEntryId,
-    pub depreciated: i64,
-    pub book_value: i64,
+    pub depreciated: Cents,
+    pub book_value: Cents,
 }
 
 /// One asset group's register total against its saldo in the ledger.
@@ -36,8 +37,8 @@ pub struct Reconciled {
     pub group: String,
     /// The numbers of the group's cost accounts.
     pub accounts: Vec<String>,
-    pub register: i64,
-    pub ledger: i64,
+    pub register: Cents,
+    pub ledger: Cents,
 }
 
 impl Reconciled {
@@ -53,7 +54,7 @@ pub struct Pending {
     pub line: i64,
     pub entry: JournalEntryId,
     pub booked_on: Date,
-    pub cents: i64,
+    pub cents: Cents,
     pub account: String,
     pub opening: bool,
 }
@@ -74,7 +75,7 @@ struct Saldo {
     group_code: String,
     number: String,
     vvp: bool,
-    saldo: i64,
+    saldo: Cents,
 }
 
 impl Asset {
@@ -117,10 +118,9 @@ impl Asset {
             let depreciated = booked
                 .iter()
                 .filter(|row| row.asset_id == asset.id)
-                .try_fold(asset.depreciated_before, |sum, row| sum.checked_add(row.amount))
-                .or_abort(500)?;
+                .try_fold(asset.depreciated_before, |sum, row| sum.checked_add(row.amount))?;
             register.push(Registered {
-                book_value: asset.cost.checked_sub(depreciated).or_abort(500)?,
+                book_value: asset.cost.checked_sub(depreciated)?,
                 depreciated,
                 entry: place.entry,
                 account: place.account,
@@ -160,14 +160,14 @@ impl Asset {
                     groups.push(Reconciled {
                         group: saldo.group_code,
                         accounts: Vec::new(),
-                        register: 0,
-                        ledger: 0,
+                        register: Cents::ZERO,
+                        ledger: Cents::ZERO,
                     });
                     groups.len() - 1
                 }
             };
             let group = groups.get_mut(index).or_abort(500)?;
-            group.ledger = group.ledger.checked_add(saldo.saldo).or_abort(500)?;
+            group.ledger = group.ledger.checked_add(saldo.saldo)?;
             if saldo.vvp {
                 group.accounts.push(saldo.number);
             }
@@ -177,10 +177,10 @@ impl Asset {
                 .iter_mut()
                 .find(|group| group.group == asset.group)
                 .or_abort(500)?;
-            group.register = group.register.checked_add(asset.book_value).or_abort(500)?;
+            group.register = group.register.checked_add(asset.book_value)?;
         }
         // A group with neither a saldo nor an asset has nothing to reconcile.
-        groups.retain(|group| group.ledger != 0 || group.register != 0);
+        groups.retain(|group| group.ledger != Cents::ZERO || group.register != Cents::ZERO);
 
         Ok(groups)
     }

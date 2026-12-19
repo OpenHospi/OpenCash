@@ -49,27 +49,28 @@ struct WireMember {
     #[serde(default)]
     primary_last_name_main: Option<String>,
     #[serde(default)]
-    secondary_nobility_title: Option<String>,
+    additional_nobility_title: Option<String>,
     #[serde(default)]
-    secondary_last_name_prefix: Option<String>,
+    additional_last_name_prefix: Option<String>,
     #[serde(default)]
-    secondary_last_name_main: Option<String>,
+    additional_last_name_main: Option<String>,
     #[serde(default)]
     email: Option<String>,
 }
 
 impl From<WireMember> for Member {
     fn from(wire: WireMember) -> Self {
-        // The parts in the order of the `Member` schema: each nobility title directly before the
-        // last name it belongs to, with that last name's prefix.
+        // NOTE: Congressus API v30 OpenAPI, schema `Member`: the read-only `last_name` joins the
+        // primary and the additional last name; the secondary one is a name of its own. Each
+        // nobility title stands before the last name it belongs to.
         let parts = [
             wire.first_name.as_deref(),
             wire.nobility_title.as_deref(),
             wire.primary_last_name_prefix.as_deref(),
             wire.primary_last_name_main.as_deref(),
-            wire.secondary_nobility_title.as_deref(),
-            wire.secondary_last_name_prefix.as_deref(),
-            wire.secondary_last_name_main.as_deref(),
+            wire.additional_nobility_title.as_deref(),
+            wire.additional_last_name_prefix.as_deref(),
+            wire.additional_last_name_main.as_deref(),
         ];
         let name = parts
             .into_iter()

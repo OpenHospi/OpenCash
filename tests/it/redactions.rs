@@ -99,7 +99,7 @@ fn booking(lines: &[JournalLine]) -> Vec<(String, Option<String>, i64)> {
             (
                 line.account_id.to_string(),
                 line.kostenplaats_id.map(|id| id.to_string()),
-                line.amount,
+                line.amount.get(),
             )
         })
         .collect()
@@ -176,7 +176,7 @@ async fn the_penningmeester_takes_out_a_description_and_the_booking_stays(app: A
         "accounts and amounts stay"
     );
     assert_eq!(
-        lines_after.iter().map(|line| line.amount).sum::<i64>(),
+        lines_after.iter().map(|line| line.amount.get()).sum::<i64>(),
         0,
         "the entry still balances"
     );

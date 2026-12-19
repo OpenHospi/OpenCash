@@ -20,6 +20,7 @@ use super::line::{BankLine, BankLineId, LineDetails};
 use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, LedgerPolicy, User, UserId, VerenigingId};
+use opencash_money::Cents;
 
 /// A statement of a bank account: an uploaded one with its booked opening and closing balance and
 /// whether its opening differs from the closing balance stored before it, or the new lines of a
@@ -40,11 +41,11 @@ pub struct BankStatement {
     pub opening_on: Date,
     /// Cents, credit positive; `None` for a read through Ponto.
     #[default]
-    pub opening_cents: Option<i64>,
+    pub opening_cents: Option<Cents>,
     pub closing_on: Date,
     /// Cents, credit positive; `None` for a read through Ponto.
     #[default]
-    pub closing_cents: Option<i64>,
+    pub closing_cents: Option<Cents>,
     pub gap: bool,
 }
 
@@ -251,7 +252,7 @@ impl BankStatement {
         let vereniging = actor.vereniging_id;
         let (opening, closing) = booked(statement)?;
         let (opening_on, closing_on) = (civil(opening.date)?, civil(closing.date)?);
-        let (opening_cents, closing_cents) = (opening.amount.cents().get(), closing.amount.cents().get());
+        let (opening_cents, closing_cents) = (opening.amount.cents(), closing.amount.cents());
         let of_account = || {
             Self::query().filter(
                 Self::vereniging_id.eq(vereniging) & Self::bank_account_id.eq(account) & Self::source.eq(UPLOAD),

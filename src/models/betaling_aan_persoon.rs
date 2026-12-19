@@ -19,6 +19,7 @@ use crate::encryption::{self, KeyError};
 use crate::models::{
     AuditAction, AuditRecord, Declaratie, DeclaratieKind, DeclaratieStatus, LedgerPolicy, User, UserId, VerenigingId,
 };
+use opencash_money::Cents;
 
 mod overview;
 
@@ -113,7 +114,7 @@ pub struct Betaling {
     pub vereniging_id: VerenigingId,
     pub ontvanger_id: OntvangerId,
     pub paid_on: Date,
-    pub cents: i64,
+    pub cents: Cents,
     pub first_month: Date,
     pub last_month: Date,
     pub kind: BetalingKind,
@@ -224,7 +225,7 @@ impl Betaling {
             vereniging_id: actor.vereniging_id,
             ontvanger_id: ontvanger,
             paid_on: form.date,
-            cents: form.cents,
+            cents: Cents::new(form.cents)?,
             first_month: form.first_month,
             last_month: form.last_month,
             kind: form.kind,
@@ -260,7 +261,7 @@ impl Betaling {
         Line {
             kind: self.kind,
             paid_on: self.paid_on,
-            cents: self.cents,
+            cents: self.cents.get(),
             first_month: self.first_month,
             last_month: self.last_month,
             minutes: self.minutes,
@@ -603,7 +604,7 @@ async fn eigen_kosten(vereniging: VerenigingId, user: UserId, start: Date, end: 
             Ok(Line {
                 kind: BetalingKind::Kostenvergoeding,
                 paid_on: declaratie.spent_on,
-                cents: declaratie.cents,
+                cents: declaratie.cents.get(),
                 first_month: month,
                 last_month: month,
                 minutes: None,

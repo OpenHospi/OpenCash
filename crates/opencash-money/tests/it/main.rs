@@ -11,3 +11,5 @@
 
 mod amounts;
 mod properties;
+#[cfg(feature = "serde")]
+mod serde;

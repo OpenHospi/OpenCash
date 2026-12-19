@@ -373,7 +373,10 @@ async fn a_release_moves_the_amount_to_the_algemene_reserve_outside_the_result(
     let boekjaar = a.scope(async || Boekjaar::query().first_or_fail().await).await?;
     let rows = a.scope(async || equity(&boekjaar).await).await?;
     let result = rows.last().expect("the result row");
-    assert_eq!((result.movement.added, result.movement.end), (35_000, 35_000));
+    assert_eq!(
+        (result.movement.added.get(), result.movement.end.get()),
+        (35_000, 35_000)
+    );
 
     Ok(())
 }
@@ -437,13 +440,13 @@ async fn the_resultaatbestemming_withdraws_the_reserve_costs_and_books_the_rest_
         .assert_redirect();
     let boekjaar = a.scope(async || Boekjaar::query().first_or_fail().await).await?;
     let proposal = a.scope(async || Resultaatbestemming::propose(&boekjaar).await).await?;
-    assert_eq!(proposal.result, 35_000);
+    assert_eq!(proposal.result.get(), 35_000);
     let lustrum = proposal
         .lines
         .iter()
         .find(|line| line.account == books.bestemming)
         .expect("a line for the lustrum reserve");
-    assert_eq!((lustrum.added, lustrum.withdrawn), (0, 15_000));
+    assert_eq!((lustrum.added.get(), lustrum.withdrawn.get()), (0, 15_000));
     assert_eq!(proposal.rest_to, Some(books.algemene));
 
     let page = app
@@ -515,7 +518,13 @@ async fn the_resultaatbestemming_withdraws_the_reserve_costs_and_books_the_rest_
         .iter()
         .map(|row| {
             let m = row.movement;
-            (row.number.as_str(), m.begin, m.added, m.withdrawn, m.end)
+            (
+                row.number.as_str(),
+                m.begin.get(),
+                m.added.get(),
+                m.withdrawn.get(),
+                m.end.get(),
+            )
         })
         .collect();
     assert_eq!(

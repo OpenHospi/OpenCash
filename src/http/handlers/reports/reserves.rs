@@ -16,6 +16,7 @@ use crate::models::{
     Boekjaar, BoekjaarState, JournalEntry, JournalLine, LedgerPolicy, Movement, Reserve, ReserveTransfer, User,
     Vereniging, movements, reserve_accounts, today,
 };
+use opencash_money::Cents;
 
 /// The RGS code of the algemene reserve.
 const ALGEMENE_RESERVE: &str = "BEivOvrAlr";
@@ -42,7 +43,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     for (account, (_, years)) in accounts.iter().zip(&all) {
         let general = account.rgs_code == ALGEMENE_RESERVE;
         let detail = details.iter().find(|detail| detail.account_id == account.id);
-        let balance = years.last().map_or(0, |(_, movement)| movement.end);
+        let balance = years.last().map_or(Cents::ZERO, |(_, movement)| movement.end);
         let decided = match detail {
             Some(detail) => json!({
                 "purpose": detail.decrypt_purpose().await?,
@@ -60,7 +61,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             "decided": decided,
             "balance": balance,
             "unusedSince": if general { None } else { unused_since(years) },
-            "floor": floor.filter(|_| general).map(|floor| json!({ "cents": floor, "below": balance < floor })),
+            "floor": floor.filter(|_| general).map(|floor| json!({ "cents": floor, "below": balance.get() < floor })),
             "movements": years.iter().map(|(year, movement)| json!({
                 "year": year.label(),
                 "open": year.state == BoekjaarState::Open,
@@ -119,7 +120,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
 /// Returns the boekjaar since which a reserve did not move, once at least [`QUIET_YEARS`] closed
 /// boekjaren went by without a movement and none moved it since.
 fn unused_since(years: &[(Boekjaar, Movement)]) -> Option<String> {
-    let moved = |movement: &Movement| movement.added != 0 || movement.withdrawn != 0 || movement.moved != 0;
+    let moved = |movement: &Movement| {
+        movement.added != Cents::ZERO || movement.withdrawn != Cents::ZERO || movement.moved != Cents::ZERO
+    };
     let last = years.iter().rposition(|(_, movement)| moved(movement)).unwrap_or(0);
     let (since, _) = years.get(last)?;
     let closed = years[last + 1..]
@@ -131,12 +134,14 @@ fn unused_since(years: &[(Boekjaar, Movement)]) -> Option<String> {
 }
 
 /// The amount of a transfer: the debit side of its entry.
-async fn journal_lines_total(entry: &JournalEntry) -> laravel::Result<i64> {
+async fn journal_lines_total(entry: &JournalEntry) -> laravel::Result<Cents> {
     let lines = JournalLine::query()
         .filter(JournalLine::vereniging_id.eq(entry.vereniging_id))
         .filter(JournalLine::journal_entry_id.eq(entry.id))
         .get()
         .await?;
 
-    Ok(lines.iter().map(|line| line.amount.max(0)).sum())
+    Ok(lines
+        .iter()
+        .try_fold(Cents::ZERO, |sum, line| sum.checked_add(line.amount.max(Cents::ZERO)))?)
 }

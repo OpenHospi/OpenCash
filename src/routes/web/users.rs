@@ -20,6 +20,7 @@ pub fn routes(route: &mut Router) {
     route.get("/settings/users/congressus-roles", congressus_roles::index);
     route.post("/settings/users/congressus-roles", congressus_roles::store);
     route.post("/settings/users/congressus-roles/sync", congressus_role_syncs::store);
+    route.put("/settings/users/congressus-roles/{mapping}", congressus_roles::update);
     route.delete("/settings/users/congressus-roles/{mapping}", congressus_roles::destroy);
     route.post(
         "/settings/users/role-proposals/confirmation",

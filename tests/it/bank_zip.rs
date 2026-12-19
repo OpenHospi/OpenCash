@@ -32,7 +32,7 @@ async fn a_zip_file_of_statements_reads_each_and_is_kept_whole(app: Application)
         .await
         .assert_redirect();
     assert_eq!(
-        lines(a).await?.iter().map(|line| line.cents).collect::<Vec<_>>(),
+        lines(a).await?.iter().map(|line| line.cents.get()).collect::<Vec<_>>(),
         [12_500, -4_050, 2_000],
         "the statement read before adds nothing, the new one its line"
     );
@@ -66,7 +66,7 @@ async fn the_asn_web_download_zip_reads(app: Application) -> laravel::Result<()>
         .await
         .assert_redirect();
     assert_eq!(
-        lines(a).await?.iter().map(|line| line.cents).collect::<Vec<_>>(),
+        lines(a).await?.iter().map(|line| line.cents.get()).collect::<Vec<_>>(),
         [12_500, -4_050, -3_800]
     );
 

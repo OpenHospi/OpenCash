@@ -400,7 +400,7 @@ async fn the_penningmeester_reads_in_the_last_closed_year_and_its_closing_saldi_
             .get()
             .await?
         {
-            lines.push((number_of(line.account_id).await?, line.amount));
+            lines.push((number_of(line.account_id).await?, line.amount.get()));
         }
         lines.sort();
         assert_eq!(
@@ -440,7 +440,11 @@ async fn the_penningmeester_reads_in_the_last_closed_year_and_its_closing_saldi_
         let prior = prior_year(&boekjaar).await?.expect("a prior year");
         assert_eq!(prior.label, "2025-2026");
         assert_eq!(
-            (prior.result.baten, prior.result.lasten, prior.result.saldo),
+            (
+                prior.result.baten.get(),
+                prior.result.lasten.get(),
+                prior.result.saldo.get()
+            ),
             (50_000, 15_000, 35_000)
         );
         let actions: Vec<_> = AuditRecord::query()
@@ -881,7 +885,7 @@ async fn with_both_files_the_closed_year_is_the_prior_year(app: Application) -> 
         let boekjaar = app::models::beginbalans::first_boekjaar(a).await?;
         let prior = prior_year(&boekjaar).await?.expect("a prior year");
         assert_eq!(prior.label, "2025-2026");
-        assert_eq!(prior.result.saldo, 35_000);
+        assert_eq!(prior.result.saldo.get(), 35_000);
         let entry = JournalEntry::query()
             .filter(JournalEntry::opening.eq(true))
             .first_or_fail()
@@ -892,7 +896,7 @@ async fn with_both_files_the_closed_year_is_the_prior_year(app: Application) -> 
             .get()
             .await?
         {
-            lines.push((number_of(line.account_id).await?, line.amount));
+            lines.push((number_of(line.account_id).await?, line.amount.get()));
         }
         lines.sort();
         assert_eq!(
