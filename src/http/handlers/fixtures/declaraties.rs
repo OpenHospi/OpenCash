@@ -149,7 +149,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 "id": 21, "account": "Bank", "date": "2026-10-05", "counterparty": "Mollie B.V.", "iban": null,
                 "description": "Factuur 2026.10001", "code": null, "cents": -315,
                 "proposal": { "account": kosten, "kostenplaats": null, "subkostenplaats": null, "mollieInvoice": "2026.10001" },
-                "recurring": null, "tarieven": { "hoog": 21, "laag": 9 }, "possibleDuplicate": false,
+                "recurring": null, "congressus": null, "tarieven": { "hoog": 21, "laag": 9 }, "possibleDuplicate": false,
             }]),
             parked => 0,
             invoices => json!([]),
