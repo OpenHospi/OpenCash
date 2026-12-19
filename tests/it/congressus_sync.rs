@@ -258,6 +258,39 @@ async fn an_invoice_with_a_fifth_decimal_is_refused_and_the_others_are_kept(app:
     Ok(())
 }
 
+// NOTE: Congressus demo (#1015): an item of a product without a VAT category carries
+// `vat_percentage` null; it reads as 0 % only on an invoice whose `vat` is 0.
+#[laravel::test]
+async fn an_item_without_a_vat_category_reads_as_no_btw_only_on_an_invoice_without_btw(
+    app: Application,
+) -> laravel::Result<()> {
+    let untaxed = json!({
+        "items": [{ "name": "Contributie", "description": null, "quantity": 2, "price": 25.5, "vat_percentage": null }],
+        "price_inclusive_vat": 51.0,
+        "price_exclusive_vat": 51.0,
+        "vat": 0,
+        "price_unpaid": 51.0,
+    });
+    let taxed = json!({
+        "items": [{ "name": "Contributie", "description": null, "quantity": 1, "price": 10.0, "vat_percentage": null }],
+    });
+    let _http = congressus(page(vec![invoice(301, untaxed), invoice(302, taxed)], None));
+    let (a, pen) = vereniging(&app, "A").await?;
+    with_key(&app, a, &pen).await;
+
+    CongressusSync::run(a).await?;
+
+    assert_eq!(
+        kept(a).await?.iter().map(|row| row.congressus_id).collect::<Vec<_>>(),
+        [301]
+    );
+    let refused = key(a).await?.refused.0;
+    let refused: Vec<(Option<i64>, &str)> = refused.iter().map(|one| (one.id, one.field.as_str())).collect();
+    assert_eq!(refused, [(Some(302), "items.vat_percentage")]);
+
+    Ok(())
+}
+
 // NOTE: Congressus API v30, "Rate limiting": a 429 carries `Retry-After` in seconds.
 #[laravel::test]
 async fn a_rate_limit_asks_to_run_again_after_retry_after(app: Application) -> laravel::Result<()> {
