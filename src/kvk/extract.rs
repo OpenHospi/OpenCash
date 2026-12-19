@@ -5,17 +5,17 @@
 //! Kamer van Koophandel under a trusted list, its age, its KvK number and the rechtsvorm it
 //! names. The PDF is read in memory only; what the check keeps is an [`Extract`].
 
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use laravel::http::client::{Client, reqwest};
+use laravel::http::client::Client;
 use opencash_pades::{Refusal, Sealed, TrustedList, TrustedListError};
 use serde::{Deserialize, Serialize};
 use url::{Host, Url};
 
 use crate::models::Decoding;
-use crate::outbound::{self, PublicOnly};
+use crate::outbound;
 
 /// The vendored Dutch trusted list (`docs/specs/trusted-lists/`), the default trust anchor.
 static DUTCH_TRUSTED_LIST: LazyLock<Result<TrustedList, TrustedListError>> =
@@ -35,21 +35,12 @@ const MAX_CRLS: usize = 4;
 /// The most one fetched CRL may hold.
 const MAX_CRL_BYTES: usize = 4 * 1024 * 1024;
 
-// NOTE: OWASP ASVS 5.0 1.3.6 and the OWASP SSRF Prevention Cheat Sheet, "Case 2": a CRL address
-// comes from a certificate in the upload, so only a public address is reached, without a redirect
-// or a proxy from the environment.
+// NOTE: OWASP ASVS 5.0 1.3.6: a CRL address comes from a certificate in the upload, so only a
+// public address is reached.
 static CRL_CLIENT: LazyLock<Client> = LazyLock::new(|| {
-    Client::new()
+    outbound::public_client()
         .timeout(CRL_TIMEOUT)
         .connect_timeout(CRL_TIMEOUT)
-        .user_agent("OpenCash")
-        .configure_transport(|transport| {
-            transport
-                .no_proxy()
-                .redirect(reqwest::redirect::Policy::none())
-                .retry(reqwest::retry::never())
-                .dns_resolver(Arc::new(PublicOnly))
-        })
 });
 
 /// What the check of an extract found. Only [`Outcome::Passed`] moves the application up; every
