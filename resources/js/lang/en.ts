@@ -2170,6 +2170,7 @@ const en: Messages = {
             startTitle: 'Read from',
             startWhy: 'An earlier day also reads the lines before it. A later day removes no lines.',
             readAt: (at: string) => `Last read ${at}`,
+            readingNow: 'Reading…',
             refresh: 'Refresh now',
             renew: 'Renew consent',
             reauthorize: "The bank's consent has expired or was withdrawn. Renew it at Ponto to keep reading.",
@@ -2189,7 +2190,7 @@ const en: Messages = {
             } as Record<string, string>,
             ponto: {
                 connected: 'Ponto is connected.',
-                reading: 'OpenCash is reading the accounts now. Refresh the page in a minute.',
+                reading: 'OpenCash is reading the accounts now.',
                 denied: 'The connection was declined at Ponto.',
                 invalid: 'This answer from Ponto belongs to no connection of this session. Try again.',
                 scopes: 'Ponto granted fewer permissions than OpenCash needs. Connect again and grant all of them.',

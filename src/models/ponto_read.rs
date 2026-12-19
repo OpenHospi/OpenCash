@@ -18,6 +18,8 @@ use crate::ponto::{Access, PontoClient, PontoError, SynchronizationStatus, Webho
 
 /// The source an audit record names for a read on the schedule.
 const SCHEDULE: &str = "ponto-read";
+/// How long a read may run, so a mark of a read that never ended lapses with it.
+const JOB_TIMEOUT: SignedDuration = SignedDuration::from_mins(10);
 /// How long a read the penningmeester asked for waits on Ponto's synchronization with the bank.
 const SYNCHRONIZATION_WAIT: Duration = Duration::from_secs(60);
 
@@ -32,6 +34,32 @@ pub struct PontoRead {
 }
 
 impl PontoRead {
+    /// Queues a read with a synchronization for the penningmeester at `customer_ip`, which the
+    /// Ponto page shows as running until it ends.
+    ///
+    /// # Errors
+    ///
+    /// Returns the cache's or the queue's error.
+    pub async fn requested(vereniging: VerenigingId, customer_ip: String) -> laravel::Result<()> {
+        cache::put(&running_key(vereniging), true, JOB_TIMEOUT).await?;
+        Self {
+            vereniging,
+            customer_ip: Some(customer_ip),
+        }
+        .dispatch()
+        .await
+        .map(drop)
+    }
+
+    /// Returns whether a read the penningmeester asked for is waiting or running.
+    ///
+    /// # Errors
+    ///
+    /// Returns the cache's error.
+    pub async fn running(vereniging: VerenigingId) -> laravel::Result<bool> {
+        cache::has(&running_key(vereniging)).await
+    }
+
     /// Queues a read for every active vereniging with a Ponto connection.
     ///
     /// # Errors
@@ -116,6 +144,11 @@ impl PontoConnection {
 // NOTE: Ponto Connect v2 services, "Synchronizations": Ponto synchronizes four times a day by
 // itself; one queued read per vereniging takes the schedule and a request together, and the next
 // scheduled read retries a failure.
+/// The cache key that marks a requested read of `vereniging` as running.
+fn running_key(vereniging: VerenigingId) -> String {
+    format!("ponto:reading:{vereniging}")
+}
+
 #[job(name = "ponto.read", unique_for = 10.minutes(), timeout = 10.minutes())]
 impl PontoRead {
     fn unique_id(&self) -> VerenigingId {
@@ -123,7 +156,11 @@ impl PontoRead {
     }
 
     async fn handle(self) -> laravel::Result<()> {
-        PontoConnection::read(self.vereniging, self.customer_ip.as_deref()).await
+        let read = PontoConnection::read(self.vereniging, self.customer_ip.as_deref()).await;
+        // NOTE: no specification governs this: our own design. The mark ends with the read,
+        // whatever its outcome, so the page stops waiting; the outcome shows on the page itself.
+        cache::forget(&running_key(self.vereniging)).await?;
+        read
     }
 }
 

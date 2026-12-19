@@ -95,6 +95,10 @@ test('each integration page shows its status and actions', async ({ page }, test
     await expect(page.getByText('Actie nodig')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
 
+    await page.goto('/_fixtures/instellingen/ponto?state=inlezen');
+    await expect(page.getByRole('status').filter({ hasText: 'Bezig met inlezen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nu verversen' })).toBeDisabled();
+
     await page.goto('/_fixtures/instellingen/congressus');
     await expect(page.getByText('42 facturen gelezen', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nu ophalen' })).toBeVisible();
