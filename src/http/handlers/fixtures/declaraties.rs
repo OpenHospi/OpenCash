@@ -138,7 +138,8 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             "mollieInvoices" => mollie_invoices,
             "mollieRefused" => mollie_refused,
             accounts => json!([
-                { "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "statement": "2026-10-05", "bank": 1234567, "ledger": 1234567, "difference": 0 },
+                { "id": 1, "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "open": 1,
+                  "figures": { "statement": "2026-10-05", "bank": 1234567, "ledger": 1234567, "difference": 0, "gap": false } },
             ]),
             lines => json!([{
                 "id": 21, "account": "Bank", "date": "2026-10-05", "counterparty": "Mollie B.V.", "iban": null,
