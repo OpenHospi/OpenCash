@@ -231,10 +231,11 @@ fn rubriek(tarief: BtwTariefKind) -> &'static str {
 
 /// Turns cents into a memoriaal line's debit and credit: `cents` on `positive`, its size on the
 /// other side when negative.
-pub(super) fn sides(cents: i64, positive: Side) -> (Option<i64>, Option<i64>) {
-    match (cents >= 0, positive) {
-        (true, Side::Debit) | (false, Side::Credit) => (Some(cents.abs()), None),
-        (true, Side::Credit) | (false, Side::Debit) => (None, Some(cents.abs())),
+pub(super) fn sides(cents: Cents, positive: Side) -> (Option<i64>, Option<i64>) {
+    let size = Some(cents.magnitude().get());
+    match (cents.get() >= 0, positive) {
+        (true, Side::Debit) | (false, Side::Credit) => (size, None),
+        (true, Side::Credit) | (false, Side::Debit) => (None, size),
     }
 }
 
@@ -382,7 +383,7 @@ impl CongressusInvoice {
             invalid!(invoice => "congressusNoReceivableAccount");
         };
         let mut lines = Vec::with_capacity(proposal.rates.len() * 2 + 1);
-        let (debit, credit) = sides(proposal.receivable, Side::Debit);
+        let (debit, credit) = sides(Cents::new(proposal.receivable)?, Side::Debit);
         lines.push(line(receivable, debit, credit, None, None, None));
         let mut chosen = Vec::with_capacity(proposal.rates.len());
         for rate in &proposal.rates {
@@ -397,7 +398,7 @@ impl CongressusInvoice {
             chosen.push((rate.percentage, account));
             let code = rate.tarief.map(rubriek);
             if rate.revenue != 0 {
-                let (debit, credit) = sides(rate.revenue, Side::Credit);
+                let (debit, credit) = sides(Cents::new(rate.revenue)?, Side::Credit);
                 lines.push(line(
                     account,
                     debit,
@@ -409,7 +410,7 @@ impl CongressusInvoice {
             }
             if rate.btw != 0 {
                 let btw = ledger.code(BTW).or_abort(500)?;
-                let (debit, credit) = sides(rate.btw, Side::Credit);
+                let (debit, credit) = sides(Cents::new(rate.btw)?, Side::Credit);
                 lines.push(line(btw, debit, credit, None, None, code));
             }
         }
@@ -466,7 +467,7 @@ impl CongressusInvoice {
         let (Some(receivable), Some(oninbaar)) = (ledger.receivable(&details), ledger.code(ONINBAAR)) else {
             invalid!(invoice => "congressusNoWriteOffAccount");
         };
-        let (debit, credit) = sides(open, Side::Debit);
+        let (debit, credit) = sides(Cents::new(open)?, Side::Debit);
         let lines = vec![
             line(oninbaar, debit, credit, form.kostenplaats, form.subkostenplaats, None),
             line(receivable, credit, debit, None, None, None),

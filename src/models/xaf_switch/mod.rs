@@ -17,6 +17,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
+use opencash_money::Cents;
 use opencash_xaf::{AccountKind, ErrorKind, Imported};
 use serde::{Deserialize, Serialize};
 
@@ -466,15 +467,15 @@ fn carried_over(
     current: &Imported,
     accounts: &HashMap<&str, &opencash_xaf::LedgerAccount>,
 ) -> laravel::Result<()> {
-    let mut closing: HashMap<&str, i64> = HashMap::new();
+    let mut closing: HashMap<&str, Cents> = HashMap::new();
     for line in closed.opening.iter().chain(&closed.movements) {
-        add(closing.entry(line.account.as_str()).or_default(), line.cents.get())?;
+        add(closing.entry(line.account.as_str()).or_default(), line.cents)?;
     }
-    let mut opening: HashMap<&str, i64> = HashMap::new();
+    let mut opening: HashMap<&str, Cents> = HashMap::new();
     for line in &current.opening {
-        add(opening.entry(line.account.as_str()).or_default(), line.cents.get())?;
+        add(opening.entry(line.account.as_str()).or_default(), line.cents)?;
     }
-    let (mut result, mut equity) = (0_i64, 0_i64);
+    let (mut result, mut equity) = (Cents::ZERO, Cents::ZERO);
     let ids: BTreeSet<&str> = closing.keys().chain(opening.keys()).copied().collect();
     for id in ids {
         let Some(account) = accounts.get(id) else { continue };
@@ -485,7 +486,7 @@ fn carried_over(
         if account.kind == AccountKind::ProfitAndLoss {
             add(&mut result, end)?;
         } else if account.rgs_code.as_deref().is_some_and(|code| code.starts_with("BEiv")) {
-            let Some(change) = start.checked_sub(end) else {
+            let Ok(change) = start.checked_sub(end) else {
                 invalid!(current => "amount");
             };
             add(&mut equity, change)?;
@@ -500,10 +501,10 @@ fn carried_over(
     Ok(())
 }
 
-fn add(sum: &mut i64, cents: i64) -> laravel::Result<()> {
+fn add(sum: &mut Cents, cents: Cents) -> laravel::Result<()> {
     match sum.checked_add(cents) {
-        Some(total) => *sum = total,
-        None => invalid!(current => "amount"),
+        Ok(total) => *sum = total,
+        Err(_) => invalid!(current => "amount"),
     }
 
     Ok(())
