@@ -105,7 +105,12 @@ impl Passkey {
             .first()
             .await?
             .ok_or(PasskeyError::Refused)?;
-        let opened = encryption::decrypt(vereniging, &record(row.id, "passkey"), &row.passkey).await?;
+        let opened = encryption::decrypt(
+            vereniging,
+            &encryption::record("passkeys", row.id, "passkey"),
+            &row.passkey,
+        )
+        .await?;
         let mut credential: Credential = serde_json::from_slice(&opened)?;
         let stored = WebauthnCredential::from(credential.clone()).counter;
         if (result.counter() != 0 || stored != 0) && result.counter() <= stored {
@@ -115,7 +120,7 @@ impl Passkey {
         if credential.update_credential(result) == Some(true) {
             let passkey = encryption::encrypt(
                 vereniging,
-                &record(row.id, "passkey"),
+                &encryption::record("passkeys", row.id, "passkey"),
                 &serde_json::to_vec(&credential)?,
             )
             .await?;
@@ -139,11 +144,16 @@ impl Passkey {
             .or_abort(500)?;
         let passkey = encryption::encrypt(
             user.vereniging_id,
-            &record(id, "passkey"),
+            &encryption::record("passkeys", id, "passkey"),
             &serde_json::to_vec(credential)?,
         )
         .await?;
-        let name = encryption::encrypt(user.vereniging_id, &record(id, "name"), name.as_bytes()).await?;
+        let name = encryption::encrypt(
+            user.vereniging_id,
+            &encryption::record("passkeys", id, "name"),
+            name.as_bytes(),
+        )
+        .await?;
         let hash = credential_hash(credential.cred_id());
         db::query!(
             "INSERT INTO passkeys (id, user_id, credential, passkey, name)
@@ -223,9 +233,4 @@ fn owner(handle: Uuid) -> (VerenigingId, UserId) {
 
 fn credential_hash(credential_id: &[u8]) -> Vec<u8> {
     digest(&SHA256, credential_id).as_ref().to_vec()
-}
-
-/// Names a column of a passkey row as the associated data of its ciphertext.
-fn record(id: i64, column: &str) -> String {
-    format!("passkeys/{id}/{column}")
 }

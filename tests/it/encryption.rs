@@ -141,6 +141,23 @@ async fn a_value_moved_to_another_vereniging_or_record_does_not_decrypt(app: App
 }
 
 #[laravel::test]
+async fn decrypt_text_opens_text_of_its_record_and_refuses_bytes_that_are_no_text(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A", "pen@example.test").await?;
+    let record = encryption::record("users", 1, "name");
+    assert_eq!(record, "users/1/name");
+    let sealed = encryption::encrypt(a, &record, PEN.as_bytes()).await?;
+    let bytes = encryption::encrypt(a, &record, &[0xff, 0xfe]).await?;
+
+    assert_eq!(encryption::decrypt_text(a, &record, &sealed).await?, PEN);
+    assert_undecryptable(encryption::decrypt_text(a, &encryption::record("users", 1, "email"), &sealed).await);
+    assert_undecryptable(encryption::decrypt_text(a, &record, &bytes).await);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_database_holds_no_person_field_in_plaintext(app: Application) -> laravel::Result<()> {
     let (a, _) = vereniging(&app, "A", "pen@example.test").await?;
 
