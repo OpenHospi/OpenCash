@@ -54,7 +54,7 @@ CREATE OR REPLACE VIEW admin_verenigingen WITH (security_barrier) AS
         (v.leaves_on IS NOT NULL OR v.liquidation_ended_on IS NOT NULL
             OR v.status = 'rejected' OR v.suspended_from IS NOT DISTINCT FROM 'rejected') AS leaving,
         s.submitted_at, coalesce(v.kvk_number, s.kvk_number) AS kvk_number, s.kvk_check, s.city,
-        s.sign_in, s.email_domain, s.board_role, s.about, s.link, s.applicant, s.fast_lane
+        s.sign_in, s.email_domain, s.board_role, s.about, s.link, s.applicant
     FROM verenigingen v LEFT JOIN signups s ON s.vereniging_id = v.id;
 ";
 
@@ -79,7 +79,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.text("link").nullable();
             // The applicant's name under the application key, only for a claim (ARCHITECTURE 4.3).
             table.text("applicant").nullable();
-            table.boolean("fast_lane");
             table.check(
                 "signups_kvk_check_check",
                 db::raw!(
@@ -104,13 +103,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "signups_board_role_check",
                 db::raw!("board_role IN ('voorzitter', 'secretaris', 'penningmeester', 'bestuurslid')"),
-            );
-            // NOTE: docs/ARCHITECTURE.md 4.3 (owner, 2026-12-15): only a passed KvK check, a number
-            // not in use and a sign-in through the vereniging's Congressus issuer move a signup to
-            // the front; the name check stays with the application.
-            table.check(
-                "signups_fast_lane_check",
-                db::raw!("NOT fast_lane OR (kvk_check = 'passed' AND sign_in = 'congressus')"),
             );
         })
         .await?;

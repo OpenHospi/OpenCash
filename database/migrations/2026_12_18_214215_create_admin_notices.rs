@@ -85,7 +85,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "admin_audit_records_action_check",
                 db::raw!(
                     "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
-                                'deletion_started', 'hold_started', 'hold_lifted', 'notice_sent', 'vereniging_approved',
+                                'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted', 'vereniging_approved',
                                 'question_asked', 'vereniging_rejected')"
                 ),
             );

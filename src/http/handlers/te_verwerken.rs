@@ -17,7 +17,8 @@ use crate::http::handlers::language::Locale;
 use crate::http::handlers::{home, journal_entries, recurring_bookings};
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankLine, BankStatement, BtwStatus, Declaratie, InvoiceProposal,
-    LedgerPolicy, MollieTransaction, RecurringBooking, User, VerenigingId, receivables, today,
+    LedgerPolicy, MollieInvoice, MollieSettlement, MollieTransaction, Payouts, RecurringBooking, User, VerenigingId,
+    receivables, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -93,6 +94,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             "rows": MollieTransaction::proposal(vereniging, day.on).await?,
         }));
     }
+    let settlements = MollieSettlement::proposals(vereniging).await?;
+    let mollie_invoices = MollieInvoice::proposals(vereniging).await?;
+    let mollie_refused = MollieTransaction::refused(vereniging).await?;
     Ok(inertia::render(
         "TeVerwerken/Index",
         props! {
@@ -100,6 +104,9 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             canBook => can_book,
             due,
             mollie,
+            settlements,
+            mollieInvoices => mollie_invoices,
+            mollieRefused => mollie_refused,
             accounts,
             lines => lines(vereniging, &waiting, &names).await?,
             parked => parked(vereniging).await?,
@@ -127,6 +134,7 @@ pub async fn lines(
     let proposals = BankLine::proposals(vereniging).await?;
     let recurring = RecurringBooking::matching(vereniging, waiting).await?;
     let repayments = Declaratie::repayments(vereniging).await?;
+    let payouts = Payouts::of(vereniging).await?;
     let mut plichtig: HashMap<Date, bool> = HashMap::new();
     let mut lines = Vec::with_capacity(waiting.len());
     for line in waiting {
@@ -150,14 +158,24 @@ pub async fn lines(
             .and_then(|index| repayments.get(index))
             .zip(line.cents.checked_neg())
             .and_then(|(amounts, cents)| amounts.get(&cents));
-        let proposal = match repayment {
-            Some(repayment) => Some(json!({
+        // NOTE: docs/ARCHITECTURE.md 5.1: the transfer of a settlement books against the
+        // Mollie-saldo from its bank line.
+        let payout = payouts
+            .as_ref()
+            .and_then(|payouts| payouts.account_for(line.cents, &details.description));
+        let proposal = match (payout, repayment) {
+            (Some(saldo), _) => Some(json!({
+                "account": saldo,
+                "kostenplaats": null,
+                "subkostenplaats": null,
+            })),
+            (None, Some(repayment)) => Some(json!({
                 "account": repayment.account,
                 "kostenplaats": null,
                 "subkostenplaats": null,
                 "declaratie": repayment.declaratie,
             })),
-            None => line
+            (None, None) => line
                 .counterparty_index
                 .as_ref()
                 .and_then(|index| proposals.get(index))

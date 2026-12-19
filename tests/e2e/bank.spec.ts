@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
 import { invoice } from './pdf';
@@ -38,6 +38,22 @@ function statement(account: string, day = '2026-10-01') {
         entry(-4050, 'E2E-0002', 'Cdtr', 'Synthetische Drukkerij', 3, 'Factuur 2026-017') +
         `</Stmt></BkToCstmrStmt></Document>`
     );
+}
+
+/**
+ * Uploads `xml` as a statement on Te verwerken and waits for the import to answer, which can take
+ * longer than an assertion's timeout on a loaded runner.
+ */
+async function uploadStatement(page: Page, xml: string) {
+    await page.getByRole('button', { name: 'Afschrift uploaden' }).click();
+    await page
+        .getByLabel('Bestand')
+        .setInputFiles({ name: 'afschrift.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
+    const imported = page.waitForResponse(
+        (response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/te-verwerken',
+    );
+    await page.getByRole('dialog').getByRole('button', { name: 'Afschrift uploaden' }).click();
+    await imported;
 }
 
 test('the penningmeester registers the bank account, uploads a statement and books a line', async ({
@@ -83,11 +99,7 @@ test('the penningmeester registers the bank account, uploads a statement and boo
 
     await page.goto('/te-verwerken');
     await expect(page.getByRole('heading', { level: 1, name: 'Te verwerken' })).toBeVisible();
-    await page.getByRole('button', { name: 'Afschrift uploaden' }).click();
-    await page
-        .getByLabel('Bestand')
-        .setInputFiles({ name: 'afschrift.xml', mimeType: 'application/xml', buffer: Buffer.from(statement(account)) });
-    await page.getByRole('dialog').getByRole('button', { name: 'Afschrift uploaden' }).click();
+    await uploadStatement(page, statement(account));
     await expect(page.getByText('Synthetische Drukkerij')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'te-verwerken');
@@ -120,11 +132,7 @@ test('a typed receipt gets its bank line proposed and is linked with one booking
     await expect(register).toBeHidden();
 
     await page.goto('/te-verwerken');
-    await page.getByRole('button', { name: 'Afschrift uploaden' }).click();
-    await page
-        .getByLabel('Bestand')
-        .setInputFiles({ name: 'afschrift.xml', mimeType: 'application/xml', buffer: Buffer.from(statement(account)) });
-    await page.getByRole('dialog').getByRole('button', { name: 'Afschrift uploaden' }).click();
+    await uploadStatement(page, statement(account));
     await expect(page.getByText('Synthetische Drukkerij')).toBeVisible();
 
     await page.goto('/documenten');
@@ -180,13 +188,7 @@ test('a btw-plichtige vereniging books a bank line with its btw', async ({ page 
 
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
     await page.goto('/te-verwerken');
-    await page.getByRole('button', { name: 'Afschrift uploaden' }).click();
-    await page.getByLabel('Bestand').setInputFiles({
-        name: 'afschrift.xml',
-        mimeType: 'application/xml',
-        buffer: Buffer.from(statement(account, today)),
-    });
-    await page.getByRole('dialog').getByRole('button', { name: 'Afschrift uploaden' }).click();
+    await uploadStatement(page, statement(account, today));
     await expect(page.getByText('Synthetische Drukkerij')).toBeVisible();
 
     await page.getByRole('button', { name: /Synthetische Drukkerij/ }).click();

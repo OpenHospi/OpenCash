@@ -86,9 +86,10 @@ The OpenCash team has no support access to a tenant's books (owner,
 - **A queued job never carries decrypted tenant data.** Its payload holds
   ids and ciphertext only; it decrypts what it needs when it runs, inside
   the vereniging's scope (#149).
-- **A person starts every deletion of a tenant** and checks first that no
-  preservation order runs (`docs/ARCHITECTURE.md` 4.14). Deletion that runs
-  by itself needs a hold per tenant first.
+- **A deletion that runs by itself checks the hold per tenant first**
+  (`docs/ARCHITECTURE.md` 4.14), in the same transaction that deletes. The
+  exit deletion runs on schedule, deletes at most three tenant keys a day,
+  and only through the definer functions of the schema owner (#760).
 - No recovery key per vereniging exists.
 - OpenBao unseals itself with a static key held only on its server, readable
   only by the `openbao` system user. That key never goes into a backup, a

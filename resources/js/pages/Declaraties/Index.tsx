@@ -2,19 +2,21 @@
 // SPDX-License-Identifier: MIT
 
 import { Link, useForm } from '@inertiajs/react';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
 import { type DeclaratieStatus, StatusBadge } from '@/components/declaratie-status';
 import { FormDialog } from '@/components/form-dialog';
 import { Page } from '@/components/page';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 
 interface Declaratie {
@@ -46,17 +48,28 @@ export default function Declaraties({
     declaraties,
     previous,
     prefill,
+    lateBefore,
+    deadlineDays,
 }: {
     declaraties: Declaratie[];
     previous: Previous | null;
     /** The member's IBAN from Congressus, which fills the IBAN field for the member to confirm. */
     prefill: Prefill | null;
+    /** The first expense date that is on time; an earlier one asks for a reason. */
+    lateBefore: string;
+    /** The days after its expense within which a declaratie is on time. */
+    deadlineDays: number;
 }) {
     const t = useMessages();
     const format = useFormat();
 
     return (
-        <Page title={t.navigation.declaraties} action={<Submit previous={previous} prefill={prefill} />}>
+        <Page
+            title={t.navigation.declaraties}
+            action={
+                <Submit previous={previous} prefill={prefill} lateBefore={lateBefore} deadlineDays={deadlineDays} />
+            }
+        >
             {declaraties.length === 0 ? (
                 <Empty className="border">
                     <EmptyHeader>
@@ -124,10 +137,21 @@ interface Form {
     reuse: boolean;
     iban: string;
     holder: string;
+    late_reason: string;
 }
 
 /** Hands in a declaratie: the receipt, date, amount, description, and the IBAN with its holder. */
-function Submit({ previous, prefill }: { previous: Previous | null; prefill: Prefill | null }) {
+function Submit({
+    previous,
+    prefill,
+    lateBefore,
+    deadlineDays,
+}: {
+    previous: Previous | null;
+    prefill: Prefill | null;
+    lateBefore: string;
+    deadlineDays: number;
+}) {
     const t = useMessages();
     const d = t.declaraties;
     const [open, setOpen] = useState(false);
@@ -139,9 +163,12 @@ function Submit({ previous, prefill }: { previous: Previous | null; prefill: Pre
         reuse: false,
         iban: prefill?.iban ?? '',
         holder: prefill?.holder ?? '',
+        late_reason: '',
     });
     const errors: Partial<Record<string, string>> = form.errors;
     const error = (field: string) => errors[field] && validationMessage(t, errors[field]);
+    // ISO dates compare as text; the server decides again on submit.
+    const late = (form.data.date !== '' && form.data.date < lateBefore) || errors.late_reason !== undefined;
 
     return (
         <FormDialog
@@ -163,6 +190,7 @@ function Submit({ previous, prefill }: { previous: Previous | null; prefill: Pre
                     ...data,
                     iban: data.reuse ? null : data.iban,
                     holder: data.reuse ? null : data.holder,
+                    late_reason: late ? data.late_reason : null,
                 }));
                 form.post(DECLARATIES, { forceFormData: true, onSuccess: () => setOpen(false) });
             }}
@@ -191,6 +219,27 @@ function Submit({ previous, prefill }: { previous: Previous | null; prefill: Pre
                 />
                 <FieldError>{error('date')}</FieldError>
             </Field>
+            {late && (
+                <>
+                    <Alert>
+                        <TriangleAlertIcon />
+                        <AlertTitle>{d.late}</AlertTitle>
+                        <AlertDescription>{d.lateWarning(deadlineDays)}</AlertDescription>
+                    </Alert>
+                    <Field data-invalid={error('late_reason') ? true : undefined}>
+                        <FieldLabel htmlFor="declaratie-late-reason">{d.lateReason}</FieldLabel>
+                        <Textarea
+                            id="declaratie-late-reason"
+                            required
+                            maxLength={500}
+                            value={form.data.late_reason}
+                            aria-invalid={error('late_reason') ? true : undefined}
+                            onChange={(event) => form.setData('late_reason', event.currentTarget.value)}
+                        />
+                        <FieldError>{error('late_reason')}</FieldError>
+                    </Field>
+                </>
+            )}
             <AmountInput
                 label={t.common.amount}
                 error={error('cents')}

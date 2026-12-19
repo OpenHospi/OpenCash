@@ -223,6 +223,8 @@ async fn the_rekey_user_holds_only_its_grants(_app: Application) -> laravel::Res
             "declaraties.iban_index:SELECT",
             "declaraties.iban_index:UPDATE",
             "declaraties.id:SELECT",
+            "declaraties.late_reason:SELECT",
+            "declaraties.late_reason:UPDATE",
             "declaraties.reason:SELECT",
             "declaraties.reason:UPDATE",
             "declaraties.vereniging_id:SELECT",

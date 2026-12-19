@@ -37,8 +37,9 @@ changes (`official-specs-lead.md`).
    (`post-quantum.md`).
 7. **The integration specifications:** the Mollie API reference, the
    Congressus API, the PSD2 regulatory technical standards and the API of
-   the aggregator once chosen, the KvK source in use (free.bedrijfsdata.nl
-   now, OpenKvK v3 later).
+   the aggregator once chosen, the KvK lookup (free.bedrijfsdata.nl), and
+   for the signed KvK extract eIDAS, ETSI EN 319 142-1, EN 319 412-5,
+   TS 119 612, the Dutch trusted list and RFC 3161, 5280 and 5652.
 8. **The documentation of the pinned tools:** the Markdown docs bundled
    with the installed `laravel-rust` crate (`laravel-rust.md`), and the
    official docs of Inertia, React, Tailwind, Vite Plus and PostgreSQL at

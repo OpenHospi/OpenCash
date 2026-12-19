@@ -46,6 +46,7 @@ pub enum MailKind {
     TeamSignupNotice,
     TeamAnswerNotice,
     DecisionNotice,
+    TeamKvkExtractNotice,
     Dormancy,
     RetentionNotice,
     DeletionConfirmed,
@@ -70,6 +71,7 @@ impl MailKind {
             | Self::TeamSignupNotice
             | Self::TeamAnswerNotice
             | Self::DecisionNotice
+            | Self::TeamKvkExtractNotice
             | Self::Dormancy
             | Self::RetentionNotice
             | Self::DeletionConfirmed => true,

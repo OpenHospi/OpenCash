@@ -17,7 +17,7 @@ use laravel::queue;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::database::with_own_database;
+use crate::database::{unique_id, with_own_database};
 use crate::declaraties::submit;
 use crate::roles::{Cast, as_user};
 
@@ -448,6 +448,87 @@ async fn the_reason_of_a_rejection_goes_after_twelve_months(app: Application) ->
         decision::erase_rejection_reasons().await?;
         assert_eq!(rejection_reasons().await?, 0);
         assert_eq!(suspensions().await?, 1, "a suspension keeps its reason");
+
+        Ok(())
+    })
+    .await
+}
+
+async fn hold(vereniging: VerenigingId, action: &str) -> laravel::Result<()> {
+    db::using_connection(ADMIN_CONNECTION, async {
+        db::query!(
+            "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+             VALUES ('synthetic-sub', 'bestuur', {action}, {vereniging})"
+        )
+        .statement()
+        .await
+    })
+    .await
+    .map(drop)
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.3 and 4.11, decision 4 on #759: a rejected vereniging reads only for
+// the 30 days of an exit and then goes by the schedule with its reason, unless a hold runs.
+#[laravel::test]
+async fn a_rejected_vereniging_goes_after_its_30_days_unless_a_hold_runs(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "review_rejected_deletion", 4, &[], async |own| {
+        let start = unique_id();
+        db::query!("SELECT setval('verenigingen_id_seq', {start})")
+            .statement()
+            .await?;
+        own.command_args([
+            "vereniging:create",
+            "Afgewezen",
+            "Pen",
+            "pen@example.test",
+            "2026-09-01",
+        ])
+        .await
+        .assert_successful();
+        let rejected = db::query!("SELECT last_value FROM verenigingen_id_seq")
+            .scalar::<VerenigingId>()
+            .await?
+            .expect("a vereniging");
+        set_status(rejected, VerenigingStatus::Pending).await?;
+        decide_with(
+            rejected,
+            "vereniging_rejected",
+            Some("abuse"),
+            Some("Synthetische toelichting."),
+        )
+        .await?;
+        let exists = async || {
+            rejected
+                .scope(async || Vereniging::find(rejected).await)
+                .await
+                .map(|found| found.is_some())
+        };
+        let decided = today()?;
+
+        own.travel_to(
+            decided
+                .checked_add(29.days())?
+                .at(12, 0, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        Vereniging::delete_departed().await?;
+        assert!(exists().await?, "the 30 read-only days run");
+
+        own.travel_to(
+            decided
+                .checked_add(30.days())?
+                .at(12, 0, 0, 0)
+                .in_tz("Europe/Amsterdam")?,
+        );
+        hold(rejected, "hold_started").await?;
+        Vereniging::delete_departed().await?;
+        assert!(exists().await?, "a hold keeps it");
+        assert_eq!(rejection_reasons().await?, 1);
+
+        hold(rejected, "hold_lifted").await?;
+        Vereniging::delete_departed().await?;
+        assert!(!exists().await?);
+        assert_eq!(rejection_reasons().await?, 0, "its reason goes with it");
 
         Ok(())
     })

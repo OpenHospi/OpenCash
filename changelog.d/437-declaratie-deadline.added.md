@@ -1,0 +1,1 @@
+- The penningmeester sets a deadline for declaraties under Instellingen > Declaraties, in days after the expense date (60 by default). A member who hands in a declaratie past it, or for an expense in a closed boekjaar, gives the reason and is never refused; the penningmeester sees "Te laat ingediend" with that reason when approving.

@@ -74,7 +74,7 @@ corpus_require curl shasum jq
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-declare -a rows=() tlp5=() tlp4=() preexisting=()
+declare -a rows=() tlp5=() tlp4=() tlp2009=() preexisting=()
 count=0
 while IFS= read -r item; do
   number="${item#RFC }"
@@ -98,12 +98,17 @@ while IFS= read -r item; do
   # The Trust Legal Provisions in force on the publication date: 5.0 from
   # 2015-03-25, 4.0 from 2009-12-28; before 2008-11-10, BCP 78 as it then
   # stood.
-  # A month that straddles a boundary is classified by hand.
+  # A month that straddles a boundary is classified by hand. TLP 2.0 (from
+  # 2009-02-15) and TLP 3.0 (from 2009-09-12) grant the same copy right in
+  # section 3.c.i, so an RFC from March to November 2009 is under one of them.
   year="${published##* }"
   case "$published" in
+    "March 2009" | "April 2009" | "May 2009" | "June 2009" | "July 2009" | "August 2009" | "September 2009" | "October 2009" | "November 2009") ;;
     "March 2015" | "November 2008" | "December 2008" | *" 2009") die "RFC $number ($published) straddles a licence boundary; classify it by hand" ;;
   esac
-  if [[ "$year" -ge 2015 ]] && [[ "$published" != "January 2015" ]] && [[ "$published" != "February 2015" ]]; then
+  if [[ "$year" = "2009" ]]; then
+    tlp2009+=("RFC $number")
+  elif [[ "$year" -ge 2015 ]] && [[ "$published" != "January 2015" ]] && [[ "$published" != "February 2015" ]]; then
     tlp5+=("RFC $number")
   elif [[ "$year" -ge 2010 ]]; then
     tlp4+=("RFC $number")
@@ -160,6 +165,11 @@ change the pin in docs/VERSIONS.md and re-run the script.
   $(listed ${tlp4[@]+"${tlp4[@]}"}), published before, under TLP 4.0, effective
   2009-12-28 (<https://trustee.ietf.org/license-info/IETF-TLP-4.htm>), whose
   section 3.c.i grants the same in the same words.
+  $(listed ${tlp2009[@]+"${tlp2009[@]}"}), published from March to November
+  2009, fall under TLP 2.0, effective 2009-02-15
+  (<https://trustee.ietf.org/license-info/IETF-TLP-2.htm>), or TLP 3.0,
+  effective 2009-09-12 (<https://trustee.ietf.org/license-info/IETF-TLP-3.htm>);
+  section 3.c.i of both grants the same in the same words.
   $(listed ${preexisting[@]+"${preexisting[@]}"}), published before 2008-11-10, carry "Copyright (C) The Internet
   Society" (or "The IETF Trust (2008)") and are "subject to the rights,
   licenses and restrictions contained in BCP 78", as their Full Copyright

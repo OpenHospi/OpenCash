@@ -9,12 +9,14 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
+use crate::kvk::extract::Outcome;
 use crate::models::decision::{DecisionKind, DecisionNotice};
 use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
-    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, LedgerPolicy,
-    RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging, VerenigingStatus, today,
+    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
+    KvkExtractPolicy, LedgerPolicy, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, User, Vereniging,
+    VerenigingStatus, today,
 };
 
 /// How many of the last entries the overview lists.
@@ -69,12 +71,29 @@ pub async fn show(
         props! {
             shell => shell(&user).await?,
             aanDeSlag => start(&user).await?,
+            kvkUittreksel => kvk_extract(&user).await?,
             boekjaren,
             ledger,
             kascommissie,
             declaraties,
         },
     ))
+}
+
+/// The card that asks a bestuurslid of a pending vereniging for its signed KvK extract, with what
+/// the last check found when it did not pass.
+async fn kvk_extract(user: &User) -> laravel::Result<Option<Value>> {
+    if !user.can(KvkExtractPolicy::upload, ()).await? {
+        return Ok(None);
+    }
+    // A passed extract that does not name its uploader asks a named bestuurder to upload it.
+    let last = match KvkExtract::of(user.vereniging_id).await? {
+        Some(extract) if extract.outcome == Outcome::Passed => json!("not_bestuurder"),
+        Some(extract) => serde_json::to_value(extract.outcome)?,
+        None => Value::Null,
+    };
+
+    Ok(Some(json!({ "outcome": last })))
 }
 
 /// The "Aan de slag" list for the penningmeester and the aspirant-penningmeester, until every item
@@ -400,7 +419,8 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
                 "canAnswer": can_answer,
             })
         });
-        Some(json!({ "kind": "pending", "question": question }))
+        let extract = user.can(KvkExtractPolicy::upload, ()).await?;
+        Some(json!({ "kind": "pending", "question": question, "extract": extract }))
     } else if let Some(until) = vereniging.read_only_until(today()?)?
         && vereniging.status == VerenigingStatus::Rejected
     {

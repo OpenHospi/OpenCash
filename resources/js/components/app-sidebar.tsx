@@ -74,7 +74,8 @@ export interface ReviewQuestion {
 /** Names a status of the vereniging that limits the app: suspended with the stichting's reason, in review with the team's last question, rejected, read-only before deletion, or leaving on a date. */
 export type Banner =
     | { kind: 'suspended'; reason: string | null }
-    | { kind: 'pending'; question: ReviewQuestion | null }
+    /** `extract` says whether this user may upload the KvK extract that speeds the review up. */
+    | { kind: 'pending'; question: ReviewQuestion | null; extract: boolean }
     | { kind: 'rejected'; reason: keyof Messages['admin']['reasons'] | null; date: string }
     | { kind: 'readonly'; date: string }
     | { kind: 'leaving'; date: string };

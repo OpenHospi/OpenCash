@@ -3,7 +3,7 @@
 
 use laravel::db::Transaction;
 
-// `vereniging:delete` runs as the owner and erases the reasons of that vereniging's suspensions,
+// The exit deletion runs as the owner and erases the reasons of that vereniging's suspensions,
 // lifts, questions and rejection. A DELETE with a WHERE reads the rows it deletes, so the owner sees those reasons and the
 // ids of their records, and no other admin record.
 // NOTE: decision on #490 (2026-12-18): a reason lives as long as the vereniging's own records;

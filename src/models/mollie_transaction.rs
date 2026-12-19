@@ -8,11 +8,14 @@ use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use laravel::validation::invalid;
+use serde::Serialize;
 
+use super::mollie_day::PROPOSED;
 use crate::encryption::{self, KeyError};
 use crate::models::{
-    AccountId, AuditAction, AuditRecord, JournalEntryId, KostenplaatsId, MollieConnection, SubkostenplaatsId,
-    VerenigingId,
+    AccountId, AuditAction, AuditRecord, JournalEntryId, KostenplaatsId, LedgerPolicy, MollieConnection, MollieInvoice,
+    MollieSettlement, SubkostenplaatsId, User, VerenigingId,
 };
 use crate::mollie::{self, Access, BalanceTransaction, MollieError, Payment};
 use crate::rules::BtwTariefKind;
@@ -59,6 +62,73 @@ pub struct MollieTransaction {
     pub subkostenplaats_id: Option<SubkostenplaatsId>,
     #[default]
     pub btw: Option<BtwTariefKind>,
+    /// When the penningmeester marked a movement OpenCash does not book as handled.
+    #[default]
+    pub handled_at: Option<Timestamp>,
+}
+
+/// How OpenCash books a kind of movement on the Mollie balance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Handling {
+    /// A payment or what reverses or restores one, in the daily proposal.
+    Day,
+    /// A fee, a compensation or a correction Mollie withheld, booked with the costs of the
+    /// settlement that carries it.
+    Settlement,
+    /// The transfer of a settlement to the bank, booked from its bank line.
+    Payout,
+    /// A kind OpenCash does not book: the penningmeester books it by hand and marks it handled.
+    Refused,
+}
+
+/// The kinds Mollie withholds from the balance as its costs, which the settlement's costs carry.
+// NOTE: Mollie OpenAPI, schema `entity-balance-transaction`: fees, the invoice compensations and
+// `balance-correction` ("Invoicing"), and the compensations Mollie charges for refunds and
+// chargebacks.
+const WITHHELD: [&str; 15] = [
+    "payment-fee",
+    "failed-payment-fee",
+    "reimbursement-fee",
+    "balance-charge-fee",
+    "bank-charged-failure-fee",
+    "fee-prepayment",
+    "managed-fee",
+    "returned-managed-fee",
+    "invoice-compensation",
+    "invoice-rounding-compensation",
+    "balance-correction",
+    "refund-compensation",
+    "returned-refund-compensation",
+    "chargeback-compensation",
+    "reversed-chargeback-compensation",
+];
+
+impl Handling {
+    /// Returns how a movement of Mollie's type `kind` is booked; a kind Mollie adds later is
+    /// refused until OpenCash knows it.
+    // NOTE: Mollie OpenAPI, schema `balance-transaction-type` ("x-speakeasy-unknown-values:
+    // allow"): Mollie adds types, so only a known kind is booked.
+    #[must_use]
+    pub fn of(kind: &str) -> Self {
+        if PROPOSED.contains(&kind) {
+            Self::Day
+        } else if WITHHELD.contains(&kind) {
+            Self::Settlement
+        } else if kind == "outgoing-transfer" {
+            Self::Payout
+        } else {
+            Self::Refused
+        }
+    }
+}
+
+/// A movement OpenCash does not book, as Te verwerken shows it until it is marked handled.
+#[derive(Debug, Serialize)]
+pub struct RefusedMovement {
+    pub id: MollieTransactionId,
+    pub on: Date,
+    pub kind: String,
+    pub cents: i64,
 }
 
 /// The blind-index field of the recognition key.
@@ -141,12 +211,36 @@ impl MollieTransaction {
             return Ok(());
         };
         let access = vereniging.scope(async || connection.access().await).await?;
-        let movements = new_movements(&access, connection.pulled_until.as_deref(), start).await?;
+        Self::pull_through(vereniging, connection, start, &access).await
+    }
+
+    /// Reads and stores what [`MollieTransaction::pull`] reads, through `access`, for the
+    /// connection that pulls from `start`; a test gives a live access here.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`MollieTransaction::pull`].
+    pub async fn pull_through(
+        vereniging: VerenigingId,
+        mut connection: MollieConnection,
+        start: Date,
+        access: &Access,
+    ) -> laravel::Result<()> {
+        let invoices = invoices(vereniging, access, start).await?;
+        let movements = new_movements(access, connection.pulled_until.as_deref(), start).await?;
         let Some(newest) = movements.last().map(|movement| movement.id.clone()) else {
-            return Ok(());
+            return vereniging
+                .scope(async || {
+                    for invoice in &invoices {
+                        MollieInvoice::store(vereniging, invoice).await?;
+                    }
+                    Ok(())
+                })
+                .await;
         };
-        let payments = payments(&access, &movements).await?;
-        let links = links(&access, &payments).await?;
+        let payments = payments(access, &movements).await?;
+        let links = links(access, &payments).await?;
+        let settlements = settlements(access, &movements).await?;
 
         vereniging
             .scope(async || {
@@ -161,6 +255,12 @@ impl MollieTransaction {
                 for movement in movements.iter().filter(|movement| !known.contains(&movement.id)) {
                     store(vereniging, movement, &payments, &links).await?;
                 }
+                for (settlement, on) in &settlements {
+                    MollieSettlement::store(vereniging, settlement, *on).await?;
+                }
+                for invoice in &invoices {
+                    MollieInvoice::store(vereniging, invoice).await?;
+                }
                 let id = connection.id;
                 update!(connection {
                     pulled_until: Some(newest)
@@ -170,6 +270,67 @@ impl MollieTransaction {
                 AuditRecord::write(None, AuditAction::MolliePulled, id, Some("schedule:mollie-pull")).await
             })
             .await
+    }
+
+    /// Lists the movements of `vereniging` OpenCash does not book and nobody marked handled yet,
+    /// oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn refused(vereniging: VerenigingId) -> laravel::Result<Vec<RefusedMovement>> {
+        Ok(Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::handled_at.is_null())
+            .order_by(Self::occurred_on.asc())
+            .order_by(Self::id.asc())
+            .get()
+            .await?
+            .into_iter()
+            .filter(|movement| Handling::of(&movement.kind) == Handling::Refused)
+            .map(|movement| RefusedMovement {
+                id: movement.id,
+                on: movement.occurred_on,
+                kind: movement.kind,
+                cents: movement.cents,
+            })
+            .collect())
+    }
+
+    /// Marks movement `id`, of a kind OpenCash does not book, as handled by the penningmeester,
+    /// with an audit record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` books the ledger, a `404` for another vereniging's movement or
+    /// one OpenCash books, a validation error on `movement` when it was handled before, and the
+    /// database's error.
+    // NOTE: no specification governs this: our own design; a refused kind is booked by hand and
+    // only marked here.
+    pub async fn handle(actor: &User, source: &str, id: MollieTransactionId) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let mut movement = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id))
+            .lock_for_update()
+            .first()
+            .await?
+            .filter(|movement| Handling::of(&movement.kind) == Handling::Refused)
+            .or_abort(404)?;
+        if movement.handled_at.is_some() {
+            invalid!(movement => "mollieMovementHandled");
+        }
+        update!(movement {
+            handled_at: Some(laravel::now().timestamp())
+        })
+        .await?;
+
+        AuditRecord::write(
+            Some(actor.id),
+            AuditAction::MollieMovementHandled,
+            id.into(),
+            Some(source),
+        )
+        .await
     }
 
     /// Returns the blind index of a recognition key.
@@ -222,6 +383,64 @@ async fn new_movements(access: &Access, until: Option<&str>, start: Date) -> lar
     movements.reverse();
 
     Ok(movements)
+}
+
+/// Reads the settlement behind each transfer to the bank, with the day the transfer left the
+/// balance, which is the day its costs are booked.
+// NOTE: Mollie OpenAPI, schema `entity-balance-transaction`: an `outgoing-transfer` names its
+// `settlementId`; the settlement's periods give the costs Mollie withheld.
+async fn settlements(
+    access: &Access,
+    movements: &[BalanceTransaction],
+) -> laravel::Result<Vec<(mollie::Settlement, Date)>> {
+    let mut settlements = Vec::new();
+    // NOTE: Mollie OpenAPI, schema `settlement-mode`: "Settlements are always in live mode", so a
+    // test-mode pull has none to read and never asks for a live one.
+    if !access.live() {
+        return Ok(settlements);
+    }
+    for movement in movements.iter().filter(|movement| movement.kind == "outgoing-transfer") {
+        let Some(id) = &movement.context.settlement_id else {
+            continue;
+        };
+        let on = timestamp(&movement.created_at)?.in_tz("Europe/Amsterdam")?.date();
+        settlements.push((mollie::settlement(access, id).await?, on));
+    }
+
+    Ok(settlements)
+}
+
+/// Reads Mollie's invoices issued from `start` on that are not stored yet, newest first.
+// NOTE: Mollie OpenAPI, operation `list-invoices`; an invoice bills the costs of settlements, which
+// are always live (schema `settlement-mode`), so a test-mode pull reads none.
+async fn invoices(vereniging: VerenigingId, access: &Access, start: Date) -> laravel::Result<Vec<mollie::Invoice>> {
+    let mut invoices = Vec::new();
+    if !access.live() {
+        return Ok(invoices);
+    }
+    let mut from = None;
+    'pages: loop {
+        let page = mollie::invoices(access, from.as_deref()).await?;
+        from = page.next_from();
+        for invoice in page.into_items() {
+            let issued: Date = invoice
+                .issued_at
+                .parse()
+                .map_err(|_| MollieError::Unreadable("issuedAt"))?;
+            let known = vereniging
+                .scope(async || MollieInvoice::known(vereniging, &invoice.id).await)
+                .await?;
+            if issued < start || known {
+                break 'pages;
+            }
+            invoices.push(invoice);
+        }
+        if from.is_none() {
+            break;
+        }
+    }
+
+    Ok(invoices)
 }
 
 /// Reads the payment behind each new payment movement, for the day it was paid and its profile.

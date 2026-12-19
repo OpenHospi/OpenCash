@@ -6,7 +6,6 @@
 
 pub mod aanmeldingen;
 pub mod approvals;
-pub mod deletions;
 pub mod google;
 pub mod holds;
 pub mod notices;

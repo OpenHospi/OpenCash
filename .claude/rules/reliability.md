@@ -61,9 +61,9 @@ a wish, so a new rule comes with its check.
   documents. Only two paths remove them: the retention schedule after its
   notices, and the exit or rejection flow, which gives the full export
   first and has the bestuur confirm that the vereniging carries the
-  bewaarplicht itself. A person of the OpenCash team starts the exit
-  deletion, and never while a preservation order runs
-  (`docs/ARCHITECTURE.md` 4.11 and 4.14). Personal data is minimised under the AVG. The exact
+  bewaarplicht itself. The exit deletion runs on schedule once the
+  read-only days passed, never while a preservation order runs and at most
+  three keys a day (`docs/ARCHITECTURE.md` 4.11 and 4.14). Personal data is minimised under the AVG. The exact
   periods and their start come from the vendored texts, cited. (Tier 3.)
 - **The audit chain holds ids, not personal data.** A chained or signed
   audit record names the user, the tenant and the row by id, so personal

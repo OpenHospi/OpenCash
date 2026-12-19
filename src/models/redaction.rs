@@ -128,7 +128,7 @@ impl Redaction {
         let page = match (form.part, &document) {
             (RedactedPart::Page, Some(document)) => {
                 let page = form.page.or_abort(422)?;
-                (1..=document.pages).contains(&page).then_some(()).or_abort(404)?;
+                (1..=document.file_pages).contains(&page).then_some(()).or_abort(404)?;
                 Some(page)
             }
             _ => None,

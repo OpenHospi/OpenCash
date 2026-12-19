@@ -51,6 +51,7 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
                 "journal_entries",
                 "kind",
                 "kvk_check",
+                "kvk_extract",
                 "kvk_number",
                 "leaving",
                 "link",
@@ -67,18 +68,7 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
             .with_cookies_from(&support)
             .await
             .assert_forbidden();
-        app.post("/admin/verenigingen/1/deletion")
-            .with_cookies_from(&support)
-            .json(json!({ "no_preservation_order": true }))
-            .await
-            .assert_forbidden();
-        // The role is checked before the input, so support learns nothing from a validation error.
-        app.post("/admin/verenigingen/1/deletion")
-            .with_cookies_from(&support)
-            .await
-            .assert_forbidden();
         assert!(audited(AdminAction::VerenigingSuspended).await?.is_empty());
-        assert!(audited(AdminAction::DeletionStarted).await?.is_empty());
 
         let bestuur = signed_in(app, &google, &BOARD_MEMBER).await;
         // A suspension needs a reason, as a lift does.
@@ -112,37 +102,6 @@ async fn support_reads_and_only_the_bestuur_decides(app: Application) -> laravel
             .await
             .assert_redirect_to("/admin/verenigingen/1");
         assert_eq!(audited(AdminAction::VerenigingSuspended).await?.len(), 1);
-
-        // NOTE: docs/ARCHITECTURE.md 4.14: no deletion without the check for a preservation order.
-        app.post("/admin/verenigingen/2/deletion")
-            .with_cookies_from(&bestuur)
-            .json(json!({ "no_preservation_order": false }))
-            .await
-            .assert_invalid(&["no_preservation_order"]);
-        assert!(audited(AdminAction::DeletionStarted).await?.is_empty());
-        // NOTE: OWASP ASVS 5.0 2.3.1: only a vereniging on its way out may be deleted.
-        app.post("/admin/verenigingen/2/deletion")
-            .with_cookies_from(&bestuur)
-            .json(json!({ "no_preservation_order": true }))
-            .await
-            .assert_status(409);
-        assert!(audited(AdminAction::DeletionStarted).await?.is_empty());
-        let two = VerenigingId::from(2);
-        two.scope(async || Vereniging::liquidated(two, laravel::time::civil::date(2026, 10, 1), "test").await)
-            .await?;
-        app.post("/admin/verenigingen/2/deletion")
-            .with_cookies_from(&bestuur)
-            .json(json!({ "no_preservation_order": true }))
-            .await
-            .assert_redirect_to("/admin/verenigingen/2");
-        let started = audited(AdminAction::DeletionStarted).await?;
-        assert_eq!(started.len(), 1);
-        assert_eq!(started[0].vereniging_id, Some(VerenigingId::from(2)));
-        app.get("/admin/verenigingen/2")
-            .with_cookies_from(&bestuur)
-            .await
-            .assert_inertia()
-            .satisfies("deletionStartedAt", |at: String| !at.is_empty());
 
         app.post("/admin/verenigingen/999/suspension")
             .with_cookies_from(&bestuur)
@@ -310,7 +269,7 @@ async fn a_rejected_vereniging_is_not_suspended(app: Application) -> laravel::Re
 // NOTE: docs/ARCHITECTURE.md 4.11 and 4.14: while a preservation order runs nothing of the
 // vereniging is deleted; only the bestuur records the hold or lifts it, and nothing else.
 #[laravel::test]
-async fn only_the_bestuur_records_and_lifts_a_hold_which_blocks_a_deletion(app: Application) -> laravel::Result<()> {
+async fn only_the_bestuur_records_and_lifts_a_hold(app: Application) -> laravel::Result<()> {
     with_own_database(&app, "admin_holds", 4, &SIGN_IN, async |app| {
         let google = Google::new();
         let support = signed_in(app, &google, &SUPPORTER).await;
@@ -343,16 +302,6 @@ async fn only_the_bestuur_records_and_lifts_a_hold_which_blocks_a_deletion(app: 
             .assert_inertia()
             .equals("vereniging.held", false);
 
-        let two = VerenigingId::from(2);
-        two.scope(async || Vereniging::liquidated(two, laravel::time::civil::date(2026, 10, 1), "test").await)
-            .await?;
-        app.post("/admin/verenigingen/2/deletion")
-            .with_cookies_from(&bestuur)
-            .json(json!({ "no_preservation_order": true }))
-            .await
-            .assert_status(409);
-        assert!(audited(AdminAction::DeletionStarted).await?.is_empty());
-
         app.delete("/admin/verenigingen/2/hold")
             .with_cookies_from(&support)
             .await
@@ -367,11 +316,6 @@ async fn only_the_bestuur_records_and_lifts_a_hold_which_blocks_a_deletion(app: 
             .await
             .assert_inertia()
             .equals("vereniging.held", false);
-        app.post("/admin/verenigingen/2/deletion")
-            .with_cookies_from(&bestuur)
-            .json(json!({ "no_preservation_order": true }))
-            .await
-            .assert_redirect_to("/admin/verenigingen/2");
 
         Ok(())
     })
