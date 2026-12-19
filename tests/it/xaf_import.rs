@@ -641,6 +641,7 @@ async fn a_switch_in_the_middle_of_the_boekjaar_reports_as_if_everything_was_boo
     assert_eq!(lines[0]["credit"], 10_000);
     let drill = get(&app, "/rapporten/btw?tijdvak=2026-09-01&rubriek=1a", a, &pen).await;
     assert_eq!(prop(&drill, "drill.lines.0.number"), "XAF 11");
+    assert_eq!(prop(&drill, "drill.lines.0.description"), "Advertentie almanak");
 
     Ok(())
 }

@@ -1236,6 +1236,14 @@ async fn the_btw_overview_sums_each_rubriek_of_the_tijdvak(app: Application) -> 
             owned(&[("2026-0007", 0), ("2026-0007", 2_100)])
         )
     );
+    assert!(
+        lines
+            .as_array()
+            .into_iter()
+            .flatten()
+            .all(|line| line["description"] == "Advertentie almanak"),
+        "{lines}"
+    );
     let next = get(&app, "/rapporten/btw?tijdvak=2026-12-01", a, &pen).await;
     assert_eq!(prop(&next, "total"), json!(210));
     let csv = get(&app, "/rapporten/btw?tijdvak=2026-09-01&formaat=csv", a, &pen).await;
