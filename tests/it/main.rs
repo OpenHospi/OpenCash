@@ -86,6 +86,7 @@ mod passkeys;
 mod payment_files;
 mod pending_vereniging;
 mod ponto;
+mod ponto_consent;
 mod ponto_live;
 mod ponto_read;
 mod ponto_register;

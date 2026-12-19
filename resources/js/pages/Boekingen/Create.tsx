@@ -83,10 +83,11 @@ interface Props {
     relaties: Numbered[];
     /** The relatie of the last line on each debiteuren or crediteuren account, which a new line proposes. */
     lastRelaties: Record<string, number>;
-    today: string;
-    /** Whether the vereniging is btw-plichtig today, which shows the btw of each line. */
+    /** The date a new booking proposes: today, or the nearest day of the boekjaar shown. */
+    date: string;
+    /** Whether the vereniging is btw-plichtig on that date, which shows the btw of each line. */
     btw: boolean;
-    /** The percent of each tariff today, which the form proposes the btw of a line from. */
+    /** The percent of each tariff on that date, which the form proposes the btw of a line from. */
     tarieven: { hoog: number | null; laag: number | null };
     budgets: Budgets;
     /** The own concept the form goes on with. */
@@ -100,7 +101,7 @@ interface Props {
     document: (DocumentFile & { date: string | null; cents: number | null }) | null;
     /** The recurring booking whose due booking the form books, dated on its due date. */
     recurring: { id: number; form: Draft } | null;
-    /** The form of an entry to copy, as a memoriaal dated today. */
+    /** The form of an entry to copy, as a memoriaal on the proposed date. */
     copy: Draft | null;
 }
 
@@ -526,7 +527,7 @@ function Money({
     btw,
     tarieven,
     budgets,
-    today,
+    date,
     document,
     start,
     errors,
@@ -622,7 +623,7 @@ function Money({
                 <DatePicker
                     name="date"
                     label={t.common.date}
-                    defaultValue={start?.date ?? today}
+                    defaultValue={start?.date ?? date}
                     error={error('date')}
                 />
                 <SimpleSelect
@@ -822,7 +823,7 @@ function Money({
     );
 }
 
-function Overboeking({ moneyAccounts, today, start, errors }: Props & { start: Draft | null; errors: Errors }) {
+function Overboeking({ moneyAccounts, date, start, errors }: Props & { start: Draft | null; errors: Errors }) {
     const t = useMessages();
     const n = t.newBooking;
     const error = useError(errors);
@@ -852,7 +853,7 @@ function Overboeking({ moneyAccounts, today, start, errors }: Props & { start: D
                 <DatePicker
                     name="date"
                     label={t.common.date}
-                    defaultValue={start?.date ?? today}
+                    defaultValue={start?.date ?? date}
                     error={error('date')}
                 />
                 <AmountInput
@@ -889,7 +890,7 @@ function Memoriaal({
     subkostenplaatsen,
     relaties,
     lastRelaties,
-    today,
+    date,
     start,
     concept,
     recurring,
@@ -960,7 +961,7 @@ function Memoriaal({
                     <DatePicker
                         name="date"
                         label={t.common.date}
-                        defaultValue={start?.date ?? today}
+                        defaultValue={start?.date ?? date}
                         error={error('date')}
                     />
                     <Description error={error('description')} defaultValue={start?.description} />

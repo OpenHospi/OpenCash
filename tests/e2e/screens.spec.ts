@@ -605,17 +605,17 @@ for (const width of [1280, 375]) {
     });
 }
 
-test('the boekjaar select sits in the filter row under the title, never in the top bar', async ({ page }) => {
+test('the boekjaar sits once at the right of the top bar, and no page repeats it as a filter', async ({ page }) => {
     for (const path of [
         '/_fixtures/rekening?nummer=1100',
         '/_fixtures/rapporten/balans',
         '/_fixtures/rapporten/kostenplaatsen',
     ]) {
         await page.goto(path);
-        await expect(page.locator('header').getByRole('combobox')).toHaveCount(0);
-        const title = await page.getByRole('heading', { level: 1 }).boundingBox();
-        const select = await page.getByRole('combobox', { name: 'Boekjaar' }).boundingBox();
-        expect(title && select && select.y > title.y + title.height).toBe(true);
+        await expect(page.getByRole('combobox', { name: 'Boekjaar' })).toHaveCount(0);
+        const bar = await page.locator('header').boundingBox();
+        const menu = await page.locator('header').getByRole('button', { name: 'Boekjaar 2026-2027' }).boundingBox();
+        expect(bar && menu && menu.x + menu.width > bar.x + bar.width - 80).toBe(true);
     }
 });
 
@@ -647,6 +647,21 @@ test('a suspended vereniging sees the reason and the way to its export', async (
         'href',
         '/settings/export',
     );
+});
+
+test('the bank consent for Ponto shows its end and the button that renews it', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto');
+    await expect(page.getByText('Toestemming van de bank loopt af')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto-verlopen');
+    await expect(page.getByText('Inlezen via Ponto gestopt')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
+    await page.goto('/_fixtures/instellingen/rekeningen');
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toHaveCount(0);
+    await page.goto('/_fixtures/instellingen/ponto?state=bijna');
+    await expect(page.getByText('Toestemming van de bank loopt af')).toBeVisible();
+    await page.goto('/_fixtures/instellingen/ponto');
+    await expect(page.getByText('Toestemming van de bank loopt af')).toHaveCount(0);
 });
 
 test('the Congressus invoices wait as proposals to book, write off or skip', async ({ page }) => {

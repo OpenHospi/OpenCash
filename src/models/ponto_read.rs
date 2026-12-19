@@ -184,10 +184,15 @@ impl PontoConnection {
     /// transaction of its own that commits before any other call, under a lock that keeps two reads
     /// apart. Returns `None` without a connection, or once Ponto refused the token, which marks the
     /// connection for a renewed consent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PontoConnectionError::Ponto`] when Ponto refuses or does not answer, a
+    /// [`encryption::KeyError`] and the database's error.
     // NOTE: Ponto Connect v2 services, "Token Basics": a refresh token works once, and the one
     // issued with it replaces it; RFC 6749 section 5.2: `invalid_grant` for a revoked or expired
     // grant.
-    async fn access(vereniging: VerenigingId, ponto: &PontoClient) -> laravel::Result<Option<Access>> {
+    pub async fn access(vereniging: VerenigingId, ponto: &PontoClient) -> laravel::Result<Option<Access>> {
         let refreshed = vereniging
             .scope(async || {
                 let Some(mut connection) = Self::query()

@@ -5,7 +5,7 @@ import { router } from '@inertiajs/react';
 import { PencilIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { FormDialog } from '@/components/form-dialog';
 import { fieldsOf } from '@/components/make-asset-dialog';
 import { Page } from '@/components/page';
@@ -51,7 +51,6 @@ interface ProRata {
 }
 
 interface Props {
-    boekjaren: Boekjaren;
     proRata: ProRata;
     ratios: Ratio[];
     canSet: boolean;
@@ -60,10 +59,9 @@ interface Props {
     errors: Record<string, string>;
 }
 
-const REPORT = '/rapporten/herziening';
-
 /** Shows the herziening of the btw on each fixed asset in its term, as the server computed it. */
-export default function Herziening({ boekjaren, proRata, ratios, canSet, source, rows, errors }: Props) {
+export default function Herziening({ proRata, ratios, canSet, source, rows, errors }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
     const h = t.herziening;
     const { money } = useFormat();
@@ -74,7 +72,6 @@ export default function Herziening({ boekjaren, proRata, ratios, canSet, source,
             title={t.navigation.herziening}
             crumbs={[{ label: t.navigation.rapporten }]}
             line={t.rapporten.reportOnly}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href={REPORT} />}
         >
             {rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{h.empty}</p>
@@ -85,7 +82,7 @@ export default function Herziening({ boekjaren, proRata, ratios, canSet, source,
                             <RatioCard
                                 key={basis}
                                 basis={basis}
-                                boekjaar={boekjaren.shown}
+                                boekjaar={chosen.id}
                                 proRata={proRata}
                                 ratio={ratios.find((ratio) => ratio.basis === basis)}
                                 canSet={canSet}

@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
+import { type PontoConsent, PontoConsentBanner } from '@/components/ponto-consent-banner';
 import { RowActions, type RowDialog, rowActionsCell } from '@/components/row-actions';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ interface Props {
     ledgerAccounts: Numbered[];
     kostenplaatsen: Numbered[];
     canEdit: boolean;
+    pontoConsent: PontoConsent | null;
 }
 
 const SETTINGS = '/settings/bankrekeningen';
@@ -38,7 +40,7 @@ const SETTINGS = '/settings/bankrekeningen';
 // The settings section Bankrekeningen: each bank account of the vereniging with the ledger account
 // its lines book to and the kostenplaats that owns it (docs/ARCHITECTURE.md 4.5 and 5). Only the
 // penningmeester adds one or changes its kostenplaats.
-export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatsen, canEdit }: Props) {
+export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatsen, canEdit, pontoConsent }: Props) {
     const t = useMessages();
     const b = t.bankrekeningen;
     const format = useFormat();
@@ -46,6 +48,7 @@ export default function Bankrekeningen({ accounts, ledgerAccounts, kostenplaatse
 
     return (
         <SettingsLayout title={t.settings.vereniging.title} sections={sections} current={SETTINGS}>
+            <PontoConsentBanner consent={pontoConsent} />
             {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{b.none}</p>
             ) : (

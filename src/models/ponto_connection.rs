@@ -45,6 +45,9 @@ pub struct PontoConnection {
     /// Ponto refused the refresh token, so the penningmeester renews the consent at Ponto.
     #[default]
     pub reauthorize: bool,
+    /// The end of the bank's consent the penningmeester was mailed about.
+    #[default]
+    pub consent_mailed_for: Option<Timestamp>,
 }
 
 /// An account in the integration's scope, linked to the registered bank account of its IBAN.

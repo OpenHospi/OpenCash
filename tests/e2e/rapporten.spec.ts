@@ -20,7 +20,7 @@ test('the penningmeester opens every report under Rapporten', async ({ page }, t
     ] as const) {
         await page.getByRole('link', { name: link, exact: true }).click();
         await expect(page.getByRole('heading', { level: 1, name: link })).toBeVisible();
-        await expect(page.getByRole('combobox', { name: 'Boekjaar' })).toBeVisible();
+        await expect(page.locator('header').getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ })).toBeVisible();
         if (name === 'grootboek' || name === 'saldibalans') {
             // The boekjaar before holds no bookings, so no column compares with it.
             await expect(page.getByRole('columnheader', { name: /^\d{4}-\d{4}$/ })).toHaveCount(0);

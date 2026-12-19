@@ -563,6 +563,7 @@ const en: Messages = {
         kas: 'Cash',
         grootboek: 'General ledger',
         saldibalans: 'Trial balance',
+        openstaandePosten: 'Open items',
         jaarafsluiting: 'Year end',
         beginbalans: 'Opening balance',
         documenten: 'Documents',
@@ -687,6 +688,12 @@ const en: Messages = {
         openEntry: (entry: string) => `Open entry ${entry}`,
         document: 'Document',
         reason: 'Reason',
+    },
+    boekjaarMenu: {
+        closed: 'closed',
+        viewing: (year: string) => `You are viewing financial year ${year}`,
+        viewingClosed: (year: string) => `You are viewing financial year ${year}, which is closed`,
+        toCurrent: 'Go to the current financial year',
     },
     banner: {
         pending:
@@ -1719,6 +1726,8 @@ const en: Messages = {
         fileHint: 'Upload the file at the bank. The bank statement then closes each expense claim in To process.',
     },
     rapporten: {
+        onDate: 'On date',
+        nothingOpen: 'Nothing open on this date.',
         unappropriated: (amount: string) => `of which ${amount} not yet appropriated`,
         empty: 'No entries in this financial year.',
         balans: 'Balance sheet',
@@ -2078,6 +2087,13 @@ const en: Messages = {
         record: 'Add this TXT record to the DNS of the domain:',
         check: 'Check',
         domainHint: 'An e-mail address at a verified domain signs in through the issuer.',
+    },
+    pontoConsent: {
+        endingTitle: "The bank's consent ends",
+        ending: (date: string) => `On ${date} reading through Ponto stops, unless you renew the consent.`,
+        lapsedTitle: 'Reading through Ponto stopped',
+        lapsed: "The bank's consent has ended. Renew it to read again.",
+        renew: 'Renew consent',
     },
     koppelingen: {
         names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },

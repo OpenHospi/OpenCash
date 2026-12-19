@@ -5,7 +5,7 @@ import { Link } from '@inertiajs/react';
 
 import { BudgetWarningMark } from '@/components/budget-report';
 import { ExportMenu } from '@/components/export-menu';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
 import { type Subkostenplaats, SubkostenplaatsenTable } from '@/components/subkostenplaatsen-table';
 import { buttonVariants } from '@/components/ui/button';
@@ -24,7 +24,6 @@ import { cn } from 'cn';
 
 interface Props {
     kostenplaats: { id: number; number: string; name: string; commissie: boolean; active: boolean };
-    boekjaren: Boekjaren;
     totals: { baten: number; lasten: number; saldo: number };
     /** The begrote saldo in the current version, the realised saldo less it and the warning on the lasten; null without a begroting. */
     budget: { saldo: number; left: number; warning: 'near' | 'over' | null } | null;
@@ -46,19 +45,12 @@ interface Props {
 }
 
 /** One kostenplaats in the boekjaar: its figures, the same per subkostenplaats, and its lines. */
-export default function Kostenplaats({
-    kostenplaats,
-    boekjaren,
-    totals,
-    budget,
-    subkostenplaatsen,
-    filter,
-    lines,
-}: Props) {
+export default function Kostenplaats({ kostenplaats, totals, budget, subkostenplaatsen, filter, lines }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
     const a = t.subkostenplaatsen;
     const { date, money, signed } = useFormat();
-    const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
+    const year = chosen.label;
     const title = `${kostenplaats.number} ${kostenplaats.name}`;
     const href = `/rapporten/kostenplaatsen/${kostenplaats.id}`;
     const filterName = filter && (filter.name ?? a.without);
@@ -76,7 +68,7 @@ export default function Kostenplaats({
                 { label: t.navigation.rapporten },
                 {
                     label: t.navigation.kostenplaatsRapport,
-                    href: `/rapporten/kostenplaatsen?boekjaar=${boekjaren.shown}`,
+                    href: `/rapporten/kostenplaatsen?boekjaar=${chosen.id}`,
                 },
             ]}
             line={[
@@ -85,8 +77,7 @@ export default function Kostenplaats({
             ]
                 .filter(Boolean)
                 .join(' · ')}
-            action={<ExportMenu href={`${href}?boekjaar=${boekjaren.shown}`} />}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href={href} />}
+            action={<ExportMenu href={`${href}?boekjaar=${chosen.id}`} />}
         >
             <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-3', budget && 'sm:grid-cols-2 lg:grid-cols-4')}>
                 {figures.map((figure) => (
@@ -134,7 +125,7 @@ export default function Kostenplaats({
                     {filter && (
                         <CardAction>
                             <Link
-                                href={`${href}?boekjaar=${boekjaren.shown}`}
+                                href={`${href}?boekjaar=${chosen.id}`}
                                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
                             >
                                 {a.allLines}

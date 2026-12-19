@@ -55,7 +55,6 @@ pub async fn index(
     Ok(inertia::render(
         "Declaraties/Alle",
         props! {
-            boekjaren => boekjaren.props(),
             status => query.status,
             declaraties,
         },

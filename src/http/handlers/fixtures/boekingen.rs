@@ -11,9 +11,6 @@ use super::{
     Variant, account_id, accounts, kostenplaats_ids, kostenplaatsen, numbered, shell, subkostenplaats_ids, writes,
 };
 
-/// The boekjaren of the list's select, the current one first.
-const BOEKJAREN: [(u32, &str); 3] = [(3, "2026-2027"), (2, "2025-2026"), (1, "2024-2025")];
-
 /// Searches the descriptions and numbers of the boekjaar (`?zoek=`).
 #[laravel::query]
 pub struct ListQuery {
@@ -64,8 +61,6 @@ pub async fn index(Query(list): Query<ListQuery>, Query(variant): Query<Variant>
             shell => shell(&variant),
             "canBook" => writes(&variant.role),
             beginbalans => empty,
-            boekjaren => BOEKJAREN.map(|(id, label)| json!({ "id": id, "label": label })),
-            boekjaar => BOEKJAREN[0].0,
             entries,
             search => (!list.zoek.is_empty()).then_some(list.zoek),
             page => json!({ "current": 1, "last": last, "total": total }),
@@ -127,7 +122,7 @@ fn document(id: u32, name: &str, receipt: &str) -> Value {
 pub async fn show(Params(number): Params<String>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let entry = |number: &str, date: &str, description: &str, at: &str, total: i64| {
         json!({
-            "id": number[5..].parse::<u32>().ok(), "number": number, "boekjaar": BOEKJAREN[0].0,
+            "id": number[5..].parse::<u32>().ok(), "number": number, "boekjaar": 3,
             "date": date, "description": description, "postedBy": "Sam de Penningmeester", "postedAt": at, "automatic": null, "reason": null,
             "reverses": null, "reversedBy": null, "corrects": null, "correctedBy": null, "total": total,
         })
@@ -380,7 +375,7 @@ pub async fn create(Query(query): Query<NewQuery>, Query(variant): Query<Variant
             relaties => [("1", "Drukkerij De Letter"), ("2", "Sponsor Fietsenmaker")]
                 .map(|(value, name)| json!({ "value": value, "number": "", "name": name })),
             lastRelaties => json!({}),
-            today => "2026-10-05",
+            date => "2026-10-05",
             concept,
             correction,
             document,
@@ -500,7 +495,6 @@ pub async fn account(Query(query): Query<AccountQuery>, Query(variant): Query<Va
         props! {
             shell => shell(&variant),
             account,
-            boekjaren => json!({ "list": BOEKJAREN.map(|(id, label)| json!({ "id": id, "label": label })), "shown": BOEKJAREN[0].0 }),
             begin => json!({ "date": "2026-09-01", "saldo": begin }),
             end => json!({ "date": "2026-10-03", "saldo": saldo }),
             lines,

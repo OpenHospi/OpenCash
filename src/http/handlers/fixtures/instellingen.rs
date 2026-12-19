@@ -123,7 +123,6 @@ fn begroting(versie: Option<i64>, variant: &Variant) -> Page {
         props! {
             shell => shell(variant),
             canViewUsers => variant.role != "kascommissie",
-            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 }),
             versions,
             shown,
             kostenplaatsen,
@@ -204,7 +203,6 @@ fn export(variant: &Variant) -> Page {
         "Settings/Export",
         props! {
             shell => shell(variant),
-            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }, { "id": 1, "label": "2024-2025" }], "shown": 2 }),
             canExport => variant.role != "declaratieIndiener",
             leaving => json!({ "leavesOn": null, "readOnlyUntil": null }),
             canLeave => bestuur,
@@ -395,7 +393,8 @@ fn congressus_rollen(variant: &Variant) -> Page {
 }
 
 /// The real Bankrekeningen, with Almanakcommissie owning a bank account and one bank account of the
-/// ledger not registered yet.
+/// ledger not registered yet; `?banner=ponto` with the bank's consent for Ponto ending in 10 days,
+/// `?banner=ponto-verlopen` with it ended.
 fn bankrekeningen(variant: &Variant) -> Page {
     let kostenplaatsen: Vec<Value> = super::kostenplaatsen::places()
         .into_iter()
@@ -415,6 +414,11 @@ fn bankrekeningen(variant: &Variant) -> Page {
             ledgerAccounts => json!([{ "value": "4", "number": "1110", "name": "Spaarrekening" }]),
             kostenplaatsen,
             canEdit => writes(&variant.role),
+            pontoConsent => match variant.banner.as_str() {
+                "ponto" => json!({ "endsAt": "2026-12-29T09:00:00Z", "account": 1, "lapsed": false }),
+                "ponto-verlopen" => json!({ "endsAt": "2026-12-18T09:00:00Z", "account": 1, "lapsed": true }),
+                _ => Value::Null,
+            },
         },
     )
 }
@@ -507,10 +511,17 @@ fn koppelingen(variant: &Variant) -> Page {
     )
 }
 
-/// The real Ponto page with four accounts, one of each status; `?state=vernieuwen` asks to renew
-/// the bank consent and `?state=leeg` shows Ponto not connected.
+/// The real Ponto page with four accounts, one of each status; `?state=bijna` with the bank's
+/// consent ending in 10 days, `?state=vernieuwen` after Ponto refused the refresh token and
+/// `?state=leeg` shows Ponto not connected.
 fn ponto(variant: &Variant) -> Page {
     let renew = variant.state == "vernieuwen";
+    let consent = match variant.state.as_str() {
+        "bijna" => json!({ "endsAt": "2026-12-29T09:00:00Z", "account": 1, "lapsed": false }),
+        "vernieuwen" => json!({ "endsAt": null, "account": null, "lapsed": true }),
+        _ => Value::Null,
+    };
+    let attention = !consent.is_null();
     let details = (variant.state != "leeg").then(|| json!({
         "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
         "readAt": "2026-12-02T09:00:00Z", "reauthorize": renew,
@@ -520,8 +531,9 @@ fn ponto(variant: &Variant) -> Page {
             { "id": 3, "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
             { "id": 4, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
         ],
+        "consent": consent,
     }));
-    let status = match (&details, renew) {
+    let status = match (&details, attention) {
         (None, _) => "notConnected",
         (Some(_), true) => "attention",
         (Some(_), false) => "connected",

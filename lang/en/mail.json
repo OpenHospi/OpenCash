@@ -294,5 +294,12 @@
         "body": "In Congressus, these members no longer belong to the group that gave them their role in OpenCash:",
         "stays": "Their role stays until you change or revoke it.",
         "why": "You get this e-mail because you are the penningmeester of :vereniging."
+    },
+    "ponto_consent": {
+        "subject": "The bank's consent for Ponto ends on :date",
+        "title": "The bank's consent ends",
+        "body": "On :date the consent through which Ponto reads the bank accounts of :vereniging ends. Renew it before then, so OpenCash keeps reading the bank lines.",
+        "renew": "Renew consent",
+        "why": "You get this e-mail because you are the treasurer of :vereniging."
     }
 }

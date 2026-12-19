@@ -567,6 +567,7 @@ const nl = {
         kas: 'Kas',
         grootboek: 'Grootboek',
         saldibalans: 'Saldibalans',
+        openstaandePosten: 'Openstaande posten',
         jaarafsluiting: 'Jaarafsluiting',
         beginbalans: 'Beginbalans',
         documenten: 'Documenten',
@@ -692,6 +693,12 @@ const nl = {
         openEntry: (entry: string) => `Boeking ${entry} openen`,
         document: 'Document',
         reason: 'Reden',
+    },
+    boekjaarMenu: {
+        closed: 'afgesloten',
+        viewing: (year: string) => `Je bekijkt boekjaar ${year}`,
+        viewingClosed: (year: string) => `Je bekijkt boekjaar ${year}, dat is afgesloten`,
+        toCurrent: 'Naar het huidige boekjaar',
     },
     banner: {
         pending:
@@ -1727,6 +1734,8 @@ const nl = {
         fileHint: 'Upload het bestand bij de bank. Het bankafschrift sluit daarna elke declaratie af in Te verwerken.',
     },
     rapporten: {
+        onDate: 'Op datum',
+        nothingOpen: 'Niets open op deze datum.',
         unappropriated: (amount: string) => `waarvan ${amount} nog niet bestemd`,
         empty: 'Geen boekingen in dit boekjaar.',
         balans: 'Balans',
@@ -2066,6 +2075,13 @@ const nl = {
         record: 'Zet dit TXT-record in de DNS van het domein:',
         check: 'Controleren',
         domainHint: 'Een e-mailadres op een geverifieerd domein logt in via de uitgever.',
+    },
+    pontoConsent: {
+        endingTitle: 'Toestemming van de bank loopt af',
+        ending: (date: string) => `Op ${date} stopt het inlezen via Ponto, tenzij je de toestemming vernieuwt.`,
+        lapsedTitle: 'Inlezen via Ponto gestopt',
+        lapsed: 'De toestemming van de bank is verlopen. Vernieuw haar om weer in te lezen.',
+        renew: 'Toestemming vernieuwen',
     },
     koppelingen: {
         names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },

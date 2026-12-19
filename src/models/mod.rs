@@ -49,6 +49,7 @@ pub mod notice;
 mod passkey;
 mod payment_file;
 mod ponto_connection;
+pub mod ponto_consent;
 mod ponto_read;
 mod recurring_booking;
 mod redaction;
@@ -94,7 +95,7 @@ pub use betaling_aan_persoon::{
 };
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
-    Length, Reopening, ReopeningId, today,
+    CHOSEN_BOEKJAAR, Length, Reopening, ReopeningId, today,
 };
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
@@ -160,10 +161,11 @@ pub use passkey::{
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
 pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, PontoStart};
+pub use ponto_consent::PontoConsent;
 pub use ponto_read::PontoRead;
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
-pub use relatie::{Open, Relatie, RelatieForm, RelatieId, RelatieKind};
+pub use relatie::{Open, OpenLine, Relatie, RelatieForm, RelatieId, RelatieKind};
 pub use reserve::{
     Bestemming, BestemmingError, BestemmingLine, BestemmingProposal, DecidedBy, EquityRow, Movement, NamedReserve,
     Reserve, ReserveAccount, ReserveDetails, ReserveTransfer, Resultaatbestemming, Target, Transfer, TransferError,

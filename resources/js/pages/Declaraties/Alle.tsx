@@ -3,7 +3,6 @@
 
 import { Link, router } from '@inertiajs/react';
 
-import { type Boekjaren } from '@/components/boekjaar-select';
 import { type DeclaratieStatus, StatusBadge } from '@/components/declaratie-status';
 import { Page } from '@/components/page';
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
@@ -29,50 +28,19 @@ const ALL = 'alle';
 const STATUSES: DeclaratieStatus[] = ['ingediend', 'goedgekeurd', 'afgewezen', 'uitbetaald'];
 
 /** Every declaratie of a boekjaar, filtered by status, for whoever reads them all. */
-export default function Alle({
-    boekjaren,
-    status,
-    declaraties,
-}: {
-    boekjaren: Boekjaren;
-    status: DeclaratieStatus | null;
-    declaraties: Declaratie[];
-}) {
+export default function Alle({ status, declaraties }: { status: DeclaratieStatus | null; declaraties: Declaratie[] }) {
     const t = useMessages();
     const d = t.declaraties;
     const format = useFormat();
-    const years = boekjaren.list.map(({ id, label }) => ({ value: String(id), label }));
     const statuses = [
         { value: ALL, label: d.allStatuses },
         ...STATUSES.map((value) => ({ value, label: d.status[value] })),
     ];
-    const show = (boekjaar: string, chosen: string) =>
-        router.get(ALLE, chosen === ALL ? { boekjaar } : { boekjaar, status: chosen });
+    const show = (chosen: string) => router.get(ALLE, chosen === ALL ? {} : { status: chosen });
 
     return (
         <Page title={t.navigation.alleDeclaraties} crumbs={[{ label: t.navigation.declaraties, href: '/declaraties' }]}>
             <div className="flex flex-wrap gap-4">
-                <Field orientation="horizontal" className="w-auto">
-                    <FieldLabel htmlFor="boekjaar" className="flex-none">
-                        {t.common.boekjaar}
-                    </FieldLabel>
-                    <Select
-                        items={years}
-                        value={String(boekjaren.shown)}
-                        onValueChange={(value: string | null) => value && show(value, status ?? ALL)}
-                    >
-                        <SelectTrigger id="boekjaar" className="w-36">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {years.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
                 <Field orientation="horizontal" className="w-auto">
                     <FieldLabel htmlFor="status" className="flex-none">
                         {t.common.status}
@@ -80,7 +48,7 @@ export default function Alle({
                     <Select
                         items={statuses}
                         value={status ?? ALL}
-                        onValueChange={(value: string | null) => value && show(String(boekjaren.shown), value)}
+                        onValueChange={(value: string | null) => value && show(value)}
                     >
                         <SelectTrigger id="status" className="w-40">
                             <SelectValue />

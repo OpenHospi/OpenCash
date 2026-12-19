@@ -12,12 +12,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::http::handlers::integrations;
 use crate::integrations::Integration;
-use crate::models::{IntegrationPolicy, PontoConnection, PontoConnectionError, User};
+use crate::models::{IntegrationPolicy, PontoConnection, PontoConnectionError, PontoRead, User};
 use crate::oidc;
 use crate::ponto::{Access, PontoClient, PontoError};
 
 /// The session key of the authorization request this session started.
 pub(crate) const PENDING: &str = "ponto_authorization";
+/// The session key of a renewal of the bank's consent this session started at Ponto.
+pub(crate) const REAUTHORIZING: &str = "ponto_reauthorization";
 
 /// What the session keeps of an authorization request: its `state` and PKCE verifier.
 #[derive(Serialize, Deserialize)]
@@ -45,8 +47,21 @@ pub async fn show(
     session: Session,
     inertia: Inertia,
     request_id: RequestId,
+    request: Request,
 ) -> laravel::Result<Redirect> {
     user.authorize(IntegrationPolicy::connect, ()).await?;
+    // NOTE: Ponto Connect v2 services, "Account Reauthorization": the bank sends the customer back
+    // without a code; a read with a synchronization then takes the renewed consent's end.
+    if callback.code.is_none() && callback.state.is_none() && session.pull::<bool>(REAUTHORIZING) == Some(true) {
+        PontoRead {
+            vereniging: user.vereniging_id,
+            customer_ip: Some(request.ip().to_string()),
+        }
+        .dispatch()
+        .await?;
+        inertia.flash("ponto", "reading");
+        return Ok(redirect!(integrations::show, Integration::Ponto.slug()));
+    }
     let pending = session.pull::<Pending>(PENDING);
     // NOTE: RFC 6749 section 10.12: the `state` must match the one this session sent.
     let pending = match (pending, &callback.state) {
