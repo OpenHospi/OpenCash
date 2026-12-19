@@ -388,17 +388,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .default(db::raw!("current_vereniging()"))
                 .references("verenigingen");
             table.foreign_id("boekjaar_id");
-            table.text("notice");
             table.date("sent_on");
-            table.unique(["vereniging_id", "boekjaar_id", "notice"]);
+            table.unique(["vereniging_id", "boekjaar_id"]);
             table
                 .foreign(["vereniging_id", "boekjaar_id"])
                 .references("boekjaren", ["vereniging_id", "id"])
                 .cascade_on_delete();
-            table.check(
-                "retention_notices_notice_check",
-                db::raw!("notice IN ('three_months', 'one_month', 'one_week')"),
-            );
         })
         .await?;
     // The files of a deleted boekjaar leave the storage after the commit; a row waits until its

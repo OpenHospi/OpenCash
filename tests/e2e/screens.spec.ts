@@ -341,6 +341,9 @@ test('the btw report reads like the aangifte and opens the lines behind a figure
 test('the aspirant-penningmeester sees what the penningmeester sees and changes nothing', async ({ page }) => {
     await page.goto('/_fixtures/te-verwerken?role=aspirant');
     await expect(page.getByText('Alleen lezen')).toBeVisible();
+    await expect(page.getByText('Alleen lezen')).toHaveAccessibleDescription(
+        'Je leest mee als aspirant-penningmeester en wijzigt niets.',
+    );
     await expect(page.getByRole('link', { name: /Beoordelen/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Concepten/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Afschrift uploaden' })).toHaveCount(0);
@@ -629,4 +632,32 @@ test('the lists show a kostenplaats with its number', async ({ page }) => {
     await expect(page.getByRole('row', { name: /2026-0020/ })).toContainText('320 Reiscommissie');
     await page.goto('/_fixtures/home');
     await expect(page.getByRole('table', { name: 'Laatste boekingen' })).toContainText('340 Almanakcommissie');
+});
+
+test('the Congressus invoices wait as proposals to book, write off or skip', async ({ page }) => {
+    await page.goto('/_fixtures/te-verwerken');
+    const invoices = page.getByRole('table', { name: 'Congressus-facturen te verwerken' });
+    await expect(invoices.getByRole('row')).toHaveCount(6);
+    await expect(
+        page.getByText(/Debiteuren in het grootboek: €\s132,10\. Open in Congressus: €\s102,10\./),
+    ).toBeVisible();
+    await expect(
+        invoices.getByText('De regels tellen niet op tot het bedrag inclusief of exclusief btw.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Boeken: 2026-0431' })).toHaveCount(0);
+    await expect(invoices.getByText('Creditfactuur')).toBeVisible();
+    await page.getByRole('checkbox', { name: '2026-0412 selecteren' }).click();
+    await page.getByRole('checkbox', { name: '2026-0420 selecteren' }).click();
+    await expect(page.getByRole('button', { name: '2 overslaan' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: '2026-0207 selecteren' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Boeken: 2026-0418' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Boeken: 2026-0418' });
+    await expect(dialog.getByText('Btw 21%')).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Opbrengst 21%' })).toHaveValue('');
+    await expect(dialog.getByRole('checkbox', { name: 'Onthouden' })).not.toBeChecked();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Afboeken: 2026-0207' }).click();
+    await expect(page.getByRole('dialog', { name: 'Afboeken: 2026-0207' })).toContainText(
+        /€\s45,00 op Oninbare contributie, vandaag\./,
+    );
 });

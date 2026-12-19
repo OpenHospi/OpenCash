@@ -20,7 +20,12 @@ pub async fn index(session: Session, dashboard: Section<AdminDashboard>) -> lara
 
     Ok(inertia::render(
         "Admin/Verenigingen",
-        props! { base => dashboard.base(), admin => admin.shown(), verenigingen => verenigingen },
+        props! {
+            base => dashboard.base(),
+            admin => admin.shown(),
+            pendingCount => AdminVereniging::pending_count().await?,
+            verenigingen => verenigingen,
+        },
     ))
 }
 
@@ -38,6 +43,7 @@ pub async fn show(
         props! {
             base => dashboard.base(),
             admin => admin.shown(),
+            pendingCount => AdminVereniging::pending_count().await?,
             vereniging => vereniging,
         },
     ))

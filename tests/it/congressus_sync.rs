@@ -32,7 +32,7 @@ fn openbao() -> String {
 }
 
 /// Fakes Congressus: the key check, and `invoices` for every page of sale invoices.
-fn congressus(invoices: impl Into<client::FakeHandler>) -> client::HttpFake {
+pub(crate) fn congressus(invoices: impl Into<client::FakeHandler>) -> client::HttpFake {
     client::fake()
         .allow_stray_requests([format!("{}/*", openbao())])
         .with(
@@ -43,7 +43,7 @@ fn congressus(invoices: impl Into<client::FakeHandler>) -> client::HttpFake {
 }
 
 /// A synthetic invoice of 12.1000 incl. 21% btw, with `extra` merged in.
-fn invoice(id: i64, extra: Value) -> Value {
+pub(crate) fn invoice(id: i64, extra: Value) -> Value {
     let mut invoice = json!({
         "id": id,
         "invoice_date": "2026-10-01",
@@ -67,7 +67,7 @@ fn invoice(id: i64, extra: Value) -> Value {
     invoice
 }
 
-fn page(invoices: Vec<Value>, next: Option<u32>) -> Value {
+pub(crate) fn page(invoices: Vec<Value>, next: Option<u32>) -> Value {
     json!({
         "total": invoices.len(),
         "has_prev": false,
@@ -78,7 +78,7 @@ fn page(invoices: Vec<Value>, next: Option<u32>) -> Value {
     })
 }
 
-async fn with_key(app: &Application, vereniging: VerenigingId, pen: &app::models::User) {
+pub(crate) async fn with_key(app: &Application, vereniging: VerenigingId, pen: &app::models::User) {
     as_user(
         app.post("/integrations/congressus")
             .json(json!({ "key": "SyntheticCongressusKey01" })),

@@ -20,11 +20,12 @@ import type { AdminVereniging } from './Verenigingen';
 interface Props {
     base: string;
     admin: AdminPerson;
+    pendingCount: number;
     vereniging: AdminVereniging;
 }
 
 /** The metadata of one vereniging, with the decisions of the stichting's bestuur for that role. */
-export default function Vereniging({ base, admin, vereniging }: Props) {
+export default function Vereniging({ base, admin, pendingCount, vereniging }: Props) {
     const t = useMessages();
     const a = t.admin;
     const { date } = useFormat();
@@ -62,6 +63,7 @@ export default function Vereniging({ base, admin, vereniging }: Props) {
             title={vereniging.name}
             base={base}
             admin={admin}
+            pendingCount={pendingCount}
             section={pending ? 'aanmeldingen' : 'verenigingen'}
             crumb={
                 pending ? { label: a.queue, href: `${base}/aanmeldingen` } : { label: a.verenigingen, href: `${base}/` }

@@ -47,9 +47,9 @@ CREATE POLICY retention ON kept_entries FOR SELECT TO opencash_owner
     USING (current_setting('opencash.retention_due', true) = 'on');
 REVOKE INSERT, UPDATE, DELETE ON kept_entries FROM opencash;
 
-ALTER TABLE retention_notices DROP CONSTRAINT retention_notices_vereniging_id_boekjaar_id_notice_unique;
+ALTER TABLE retention_notices DROP CONSTRAINT retention_notices_vereniging_id_boekjaar_id_unique;
 ALTER TABLE retention_notices ADD CONSTRAINT retention_notices_once
-    UNIQUE NULLS NOT DISTINCT (vereniging_id, boekjaar_id, journal_entry_id, notice);
+    UNIQUE NULLS NOT DISTINCT (vereniging_id, boekjaar_id, journal_entry_id);
 
 DROP TRIGGER kept ON assets;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON assets

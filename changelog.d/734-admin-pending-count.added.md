@@ -1,0 +1,1 @@
+- The Aanmeldingen item in the admin sidebar shows how many signups wait for review. Screen readers now hear the full sentence behind the "Alleen metadata" and "Alleen lezen" badges.

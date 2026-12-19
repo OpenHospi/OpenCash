@@ -20,6 +20,7 @@ use crate::http::handlers::account_passkeys::proposed_name;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
 use crate::http::middleware::SignedIn;
+use crate::models::agreement::{self, AgreementMailing};
 use crate::models::{
     Application, DEVICE_COOKIE, KnownDevice, Notice, Passkey, Signup, SignupSignIn, TeamSignupNotice, User, Vereniging,
 };
@@ -119,6 +120,16 @@ pub async fn store(
     // NOTE: #722 (owner, 2026-12-18): the administration stands, so a notice the queue refuses is
     // reported and never fails the signup.
     if let Err(error) = TeamSignupNotice::queue(id).await {
+        laravel::report(error);
+    }
+    if agreement::required()
+        && let Err(error) = (AgreementMailing {
+            vereniging: id,
+            user: user.id,
+        })
+        .dispatch()
+        .await
+    {
         laravel::report(error);
     }
     session.forget(SIGNUP);
