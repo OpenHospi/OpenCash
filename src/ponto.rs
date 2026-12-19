@@ -311,8 +311,8 @@ impl Link {
 /// Reads the private key as a PKCS#8 PEM, decrypting an encrypted one with `passphrase`.
 fn private_key(pem: &[u8], passphrase: Option<&str>) -> Result<Zeroizing<String>, PontoSetupError> {
     let text = std::str::from_utf8(pem).map_err(|_| PontoSetupError::Key)?;
-    // NOTE: RFC 8017 appendix A.1.2 and RFC 1421 4.6.1.1: the Isabel sandbox issues a PKCS#1 key
-    // under a `Proc-Type` encryption header; OpenCash reads PKCS#8 (RFC 5958) only.
+    // NOTE: RFC 8017 appendix A.1.2 and RFC 5958 section 2: the Isabel sandbox issues a PKCS#1 key
+    // under OpenSSL's `Proc-Type` encryption header; OpenCash reads PKCS#8 keys only.
     if text.contains("-----BEGIN RSA PRIVATE KEY-----") {
         return Err(PontoSetupError::LegacyKey);
     }
