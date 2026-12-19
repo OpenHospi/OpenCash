@@ -653,6 +653,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         "/settings/btw/aangiften/{aangifte}",
         "/settings/sign-in/domains/{domain}",
         "/settings/sign-in/issuer",
+        // A mapping of a Congressus group, which deletes its open proposals and no role.
+        "/settings/users/congressus-roles/{mapping}",
         "/settings/users/{user}/passkey-reset",
         "/settings/users/{user}/role",
         "/settings/vertrek",
