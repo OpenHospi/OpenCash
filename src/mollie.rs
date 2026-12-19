@@ -74,6 +74,12 @@ impl Access {
         }
     }
 
+    /// Says whether the access reaches live entities, which settlements always are.
+    #[must_use]
+    pub fn live(&self) -> bool {
+        !self.testmode
+    }
+
     /// Returns the API with the access's token and mode; callers add the method and path, such
     /// as `.get("/organizations/me")`.
     pub fn api(&self) -> PendingRequest {

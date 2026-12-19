@@ -237,6 +237,11 @@ async fn settlements(
     movements: &[BalanceTransaction],
 ) -> laravel::Result<Vec<(mollie::Settlement, Date)>> {
     let mut settlements = Vec::new();
+    // NOTE: Mollie OpenAPI, schema `settlement-mode`: "Settlements are always in live mode", so a
+    // test-mode pull has none to read and never asks for a live one.
+    if !access.live() {
+        return Ok(settlements);
+    }
     for movement in movements.iter().filter(|movement| movement.kind == "outgoing-transfer") {
         let Some(id) = &movement.context.settlement_id else {
             continue;

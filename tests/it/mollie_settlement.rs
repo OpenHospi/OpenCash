@@ -9,7 +9,7 @@ use app::models::{
     MollieTransaction, SettlementFigures, User, VerenigingId, to_cents,
 };
 use app::mollie::Settlement;
-use laravel::http::client::Request;
+use laravel::http::client::{HttpFake, Request};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
@@ -191,12 +191,8 @@ fn a_settlement_sums_each_period_at_four_decimals_and_rounds_once() {
     assert!(SettlementFigures::of(&settlement(odd)).is_err());
 }
 
-// NOTE: Mollie OpenAPI, schema `entity-balance-transaction`: an outgoing transfer names its
-// settlement; reading the balance again stores the settlement once.
-#[laravel::test(app = with_mollie)]
-async fn the_pull_stores_the_settlement_of_each_transfer_once(app: Application) -> laravel::Result<()> {
-    let (a, pen) = vereniging(&app, "A").await?;
-    started(&app, a, &pen).await?;
+/// Fakes a balance that sent the example settlement to the bank on 16 September 2026.
+fn transferred() -> HttpFake {
     let transfer = json!({
         "resource": "balance_transaction",
         "id": "baltr_SyntheticOut1",
@@ -206,7 +202,7 @@ async fn the_pull_stores_the_settlement_of_each_transfer_once(app: Application) 
         "createdAt": "2026-09-16T07:00:00+00:00",
         "context": { "settlementId": "stl_Synthetic01", "transferId": "trf_Synthetic01" },
     });
-    let http = mollie(json!({
+    mollie(json!({
         "access_token": "access_SyntheticAccess03",
         "refresh_token": "refresh_SyntheticRotated03",
         "expires_in": 3600,
@@ -223,17 +219,38 @@ async fn the_pull_stores_the_settlement_of_each_transfer_once(app: Application) 
             })
         },
     )
-    .with("api.mollie.com/v2/settlements/stl_Synthetic01*", example());
+    .with("api.mollie.com/v2/settlements/stl_Synthetic01*", example())
+}
+
+// NOTE: Mollie OpenAPI, schema `settlement-mode`: settlements are always live, so a test-mode
+// pull stores the transfer and asks Mollie for no settlement.
+#[laravel::test(app = with_mollie)]
+async fn a_test_mode_pull_asks_for_no_settlement(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    started(&app, a, &pen).await?;
+    let http = transferred();
 
     MollieTransaction::pull(a).await?;
-    a.scope(async || {
-        let mut connection = app::models::MollieConnection::of(a).await?.or_abort(500)?;
-        laravel::model::update!(connection { pulled_until: None })
-            .await
-            .map(drop)
-    })
-    .await?;
-    MollieTransaction::pull(a).await?;
+
+    assert!(stored(a).await?.is_empty());
+    assert!(
+        !http
+            .sent()
+            .iter()
+            .any(|request| request.url().contains("/v2/settlements/"))
+    );
+
+    Ok(())
+}
+
+// NOTE: Mollie OpenAPI, schema `entity-settlement-base`: a settlement id is unique, so a
+// settlement read again on a later pull keeps its one row.
+#[laravel::test(app = with_mollie)]
+async fn a_settlement_is_stored_once(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    started(&app, a, &pen).await?;
+    waiting(a).await?;
+    waiting(a).await?;
 
     let settlements = stored(a).await?;
     assert_eq!(settlements.len(), 1);
@@ -242,11 +259,6 @@ async fn the_pull_stores_the_settlement_of_each_transfer_once(app: Application) 
     assert_eq!(only.settled_on, date(2026, 9, 16));
     assert_eq!((only.amount_cents, only.costs_cents, only.btw_cents), (3_975, 315, 55));
     assert!(only.booked_at.is_none());
-    assert!(
-        http.sent()
-            .iter()
-            .any(|request| request.url().contains("/v2/settlements/stl_Synthetic01"))
-    );
 
     Ok(())
 }
