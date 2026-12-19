@@ -64,6 +64,12 @@ test('the penningmeester enters, adopts and revises the begroting and reads it a
     await page.getByRole('dialog').getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.getByLabel('Begrote lasten Algemeen')).toHaveValue('100,00');
     await expect(page.getByLabel('Toevoeging aan Bestemmingsreserve lustrum')).toHaveValue('1.500,00');
+    // The version select shows the adopted Begroting again, with its figures and without inputs.
+    await page.getByRole('combobox', { name: 'Versie' }).click();
+    await page.getByRole('option', { name: 'Begroting', exact: true }).click();
+    await expect(page).toHaveURL(/versie=\d+/);
+    await expect(page.getByLabel('Begrote lasten Algemeen')).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /100 Algemeen/ })).toContainText('-€ 100,00');
 
     await page.goto('/rapporten/kostenplaatsen');
     const table = page.getByRole('table', { name: /^Begroting / });

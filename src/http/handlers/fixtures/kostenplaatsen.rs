@@ -69,9 +69,9 @@ pub(super) fn budget_rows(version: &str) -> (Vec<Value>, i64) {
     let herbegroting = version == "herbegroting";
     let rows = PLACES
         .iter()
-        .map(|&((id, number, name, ..), figures)| {
+        .map(|&((id, number, name, _, active), figures)| {
             let (baten, lasten) = if herbegroting { (figures.2, figures.3) } else { (figures.0, figures.1) };
-            json!({ "id": id, "number": number, "name": name, "baten": baten, "lasten": lasten, "saldo": baten - lasten })
+            json!({ "id": id, "number": number, "name": name, "active": active, "baten": baten, "lasten": lasten, "saldo": baten - lasten })
         })
         .collect();
     (rows, if herbegroting { ONVOORZIEN.1 } else { ONVOORZIEN.0 })
