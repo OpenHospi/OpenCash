@@ -331,6 +331,7 @@ const nl = {
         selection: 'Kies een lidstatus of een filter.',
         members: 'Kies tot 2000 leden om uit te nodigen.',
         passkeyUnknown: 'OpenCash kent deze passkey niet. Kies een andere passkey.',
+        unknownVereniging: 'Via deze vereniging kun je niet meer inloggen. Kies opnieuw.',
         noAccount: 'Geen account gevonden. Vraag je penningmeester om een uitnodiging.',
         recoveryCode: 'Vul een van je herstelcodes in.',
         emailedCode: 'Deze code klopt niet. Kijk in je e-mail en probeer het opnieuw.',
@@ -1845,6 +1846,8 @@ const nl = {
         confirm: 'Bevestigen',
         dismiss: 'Afwijzen',
         appointedOn: 'Benoemd door de ALV op',
+        ended: (name: string, role: string, date: string) =>
+            `${name} is sinds ${date} geen lid meer van de groep in Congressus. De rol ${role} blijft tot je die wijzigt.`,
         notConnected: 'Koppel eerst Congressus onder Koppelingen.',
     },
     congressusInvite: {
@@ -1919,12 +1922,6 @@ const nl = {
         confirmHandover: (name: string) => `Overdracht aan ${name} bevestigen`,
         handoverProposed: (name: string) => `Overdracht aan ${name} voorgesteld`,
         ownHandover: 'Je eigen account overdragen',
-        wissel: 'Bestuurswissel',
-        wisselTitle: 'Bestuurswissel vastleggen',
-        wisselDate: 'Datum van de ALV',
-        wisselSubmit: 'Vastleggen',
-        wisselDone: (date: string) =>
-            `Bestuurswissel van de ALV van ${date} vastgelegd. Draag hieronder de accounts over die naar een nieuwe persoon gaan.`,
         tooFew: 'Geef minstens twee mensen toegang, bijvoorbeeld de penningmeester en de voorzitter.',
     },
     rekeningschema: {
@@ -2132,6 +2129,8 @@ const nl = {
         startChosen: (date: string, account: string | null) =>
             account ? `Ingelezen vanaf ${date} op ${account}` : `Ingelezen vanaf ${date}`,
         saldoAccountMissing: 'Kies de rekening van het Mollie-saldo om de betalingen te boeken.',
+        webhookMissing: 'Mollie meldt nieuwe betalingen niet direct; OpenCash haalt ze elk kwartier op.',
+        webhookRetry: 'Opnieuw proberen',
         saldoAccountChoose: 'Rekening kiezen',
         opening: 'Beginsaldo',
         openingAt: (date: string) => `Eind van de dag vóór ${date}`,
@@ -2181,6 +2180,8 @@ const nl = {
                 scopes: 'Mollie gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en geef alle rechten.',
                 refused: 'Mollie weigerde de koppeling. Probeer het opnieuw.',
                 unreachable: 'Mollie is niet bereikbaar. Probeer het later opnieuw.',
+                webhook: 'Mollie meldt nieuwe betalingen nu direct.',
+                webhookRefused: 'Mollie weigerde de melding van nieuwe betalingen. Probeer het later opnieuw.',
             } as Record<string, string>,
             ponto: {
                 connected: 'Ponto is gekoppeld.',
@@ -2251,7 +2252,16 @@ const nl = {
         continue: 'Verder',
         withPasskey: 'Inloggen met passkey',
         or: 'of',
+        viaVereniging: 'Inloggen via je vereniging',
+        via: (name: string) => `Inloggen via ${name}`,
         chooseTitle: 'Kies je vereniging',
+        chooseDescription: 'Zoek op naam of plaats.',
+        search: 'Zoek op naam of plaats',
+        loading: 'Even laden…',
+        none: 'Geen vereniging gevonden.',
+        listFailed: 'De lijst kon niet laden. Probeer het opnieuw.',
+        lastUsed: 'Laatst gebruikt',
+        allVerenigingen: 'Verenigingen',
         issuer: {
             refused: 'Inloggen via je vereniging is niet gelukt. Probeer het opnieuw.',
             not_invited: 'Je hebt nog geen uitnodiging, vraag je penningmeester.',

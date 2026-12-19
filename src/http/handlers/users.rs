@@ -15,8 +15,8 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{
-    Bestuurswissel, CongressusKey, Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy,
-    PasskeyReset, Person, Role, RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
+    CongressusKey, Grant, Invitation, InvitationError, InvitationPolicy, Invitee, LedgerPolicy, PasskeyReset, Person,
+    Role, RoleKind, RolePolicy, StartPolicy, User, UserId, Vereniging,
 };
 
 /// One row of the section: a user of the vereniging with the role in force.
@@ -124,7 +124,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                     },
                 )
                 .await?;
-        // A penningmeester hands their own role over in a bestuurswissel, never by revoking it.
+        // A penningmeester hands their own account over, never by revoking the role.
         let can_revoke = can_change
             && role.as_ref().is_some_and(|role| {
                 Role::may_end(role.kind, penningmeesters)
@@ -178,8 +178,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                 "configure": user.can(LedgerPolicy::configure, ()).await?,
             }),
             hardwareKey => Vereniging::hardware_key_required(user.vereniging_id).await?,
-            wissel => Bestuurswissel::latest(user.vereniging_id).await?.map(|wissel| wissel.alv_on),
-            tooFew => Bestuurswissel::too_few(user.vereniging_id).await?,
+            tooFew => Role::too_few(user.vereniging_id).await?,
             startSkipped => skipped_start_items(&user).await?,
             congressus => congressus_invites(&user).await?,
         },

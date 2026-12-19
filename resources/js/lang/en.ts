@@ -326,6 +326,7 @@ const en: Messages = {
         selection: 'Choose a member status or a filter.',
         members: 'Choose up to 2000 members to invite.',
         passkeyUnknown: 'OpenCash does not know this passkey. Choose another passkey.',
+        unknownVereniging: 'You can no longer sign in through this association. Choose again.',
         noAccount: 'No account found. Ask your treasurer for an invitation.',
         recoveryCode: 'Enter one of your recovery codes.',
         emailedCode: 'This code is not right. Check your e-mail and try again.',
@@ -1857,6 +1858,8 @@ const en: Messages = {
         confirm: 'Confirm',
         dismiss: 'Dismiss',
         appointedOn: 'Appointed by the ALV on',
+        ended: (name: string, role: string, date: string) =>
+            `${name} left the group in Congressus on ${date}. The ${role} role stays until you change it.`,
         notConnected: 'Connect Congressus under Integrations first.',
     },
     congressusInvite: {
@@ -1931,12 +1934,6 @@ const en: Messages = {
         confirmHandover: (name: string) => `Confirm the handover to ${name}`,
         handoverProposed: (name: string) => `Handover to ${name} proposed`,
         ownHandover: 'Hand over your own account',
-        wissel: 'Board change',
-        wisselTitle: 'Record a board change',
-        wisselDate: 'Date of the ALV',
-        wisselSubmit: 'Record',
-        wisselDone: (date: string) =>
-            `Board change of the ALV of ${date} recorded. Hand over below the accounts that go to a new person.`,
         tooFew: 'Give at least two people access, for example the treasurer and the chair.',
     },
     rekeningschema: {
@@ -2143,6 +2140,8 @@ const en: Messages = {
         startChosen: (date: string, account: string | null) =>
             account ? `Read from ${date} on ${account}` : `Read from ${date}`,
         saldoAccountMissing: 'Choose the Mollie balance account to book the payments.',
+        webhookMissing: 'Mollie does not report new payments right away; OpenCash fetches them every 15 minutes.',
+        webhookRetry: 'Try again',
         saldoAccountChoose: 'Choose account',
         opening: 'Opening balance',
         openingAt: (date: string) => `End of the day before ${date}`,
@@ -2191,6 +2190,8 @@ const en: Messages = {
                 scopes: 'Mollie granted fewer permissions than OpenCash needs. Connect again and grant all of them.',
                 refused: 'Mollie refused the connection. Try again.',
                 unreachable: 'Mollie cannot be reached. Try again later.',
+                webhook: 'Mollie now reports new payments right away.',
+                webhookRefused: 'Mollie refused to report new payments. Try again later.',
             } as Record<string, string>,
             ponto: {
                 connected: 'Ponto is connected.',
@@ -2261,7 +2262,16 @@ const en: Messages = {
         continue: 'Continue',
         withPasskey: 'Sign in with a passkey',
         or: 'or',
+        viaVereniging: 'Sign in through your association',
+        via: (name: string) => `Sign in through ${name}`,
         chooseTitle: 'Choose your association',
+        chooseDescription: 'Search by name or town.',
+        search: 'Search by name or town',
+        loading: 'Loading…',
+        none: 'No association found.',
+        listFailed: 'The list did not load. Please try again.',
+        lastUsed: 'Last used',
+        allVerenigingen: 'Associations',
         issuer: {
             refused: 'Signing in through your association did not work. Please try again.',
             not_invited: 'You have no invitation yet. Ask your treasurer.',

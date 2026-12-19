@@ -101,7 +101,6 @@ fn users(variant: &Variant) -> Page {
             hardwareKey => false,
             startSkipped => false,
             congressus => books,
-            wissel => "2026-06-24",
             tooFew => false,
         },
     )
@@ -344,8 +343,8 @@ fn congressus_leden(variant: &Variant) -> Page {
     )
 }
 
-/// Rollen uit Congressus with a mapped folder and group and four open proposals; empty (`leeg`) or
-/// with Congressus unreachable (`fout`).
+/// Rollen uit Congressus with a mapped folder and group, four open proposals and a role whose
+/// membership ended; empty (`leeg`) or with Congressus unreachable (`fout`).
 fn congressus_rollen(variant: &Variant) -> Page {
     let empty = variant.state == "leeg";
     let pen = writes(&variant.role);
@@ -367,6 +366,11 @@ fn congressus_rollen(variant: &Variant) -> Page {
             { "id": 4, "name": "Kim van de Kascommissie", "kind": "kascommissie", "startsOn": "2026-10-01", "known": true, "byEmail": false },
         ])
     };
+    let ended = if empty {
+        json!([])
+    } else {
+        json!([{ "id": 5, "name": "Sam Oudbestuur", "kind": "bestuur", "endedOn": "2026-12-01" }])
+    };
     let sources = (pen && variant.state != "fout").then(|| {
         json!({
             "groups": [{ "id": 50, "name": "Bestuur 26/27" }, { "id": 60, "name": "Kascommissie 26/27" }],
@@ -383,6 +387,7 @@ fn congressus_rollen(variant: &Variant) -> Page {
             canAppoint => pen || variant.role == "bestuur",
             mappings,
             proposals,
+            ended,
             sources,
             error => (variant.state == "fout").then_some("congressusUnreachable"),
         },
@@ -419,7 +424,7 @@ fn bankrekeningen(variant: &Variant) -> Page {
 /// opening entry it proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening
 /// booked with the Congressus profile marked and automatic booking on (`geboekt`), or standing
 /// still because who turned it on is no penningmeester any more (`stilgezet`), each with the
-/// Mollie balance beside the books.
+/// Mollie balance beside the books; `zonder-webhook` shows a webhook subscription that failed.
 fn mollie(variant: &Variant) -> Page {
     let saldo = json!([
         { "value": "12", "number": "2010", "name": "Mollie-saldo" },
@@ -464,6 +469,7 @@ fn mollie(variant: &Variant) -> Page {
             integration => integration("mollie", "redirect", if account.is_some() { "connected" } else { "attention" }),
             details => json!({
                 "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start,
+                "webhook": variant.state != "zonder-webhook",
                 "congressusProfile": (variant.state == "geboekt").then_some("pfl_Synthetic01"),
                 "balance": balance,
                 "automatic": matches!(variant.state.as_str(), "geboekt" | "stilgezet").then(|| json!({

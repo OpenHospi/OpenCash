@@ -113,3 +113,18 @@ test('each integration page shows its status and actions', async ({ page }, test
     await expect(page.getByRole('button', { name: 'Ontkoppelen' })).toHaveCount(0);
     await screenshot(page, testInfo, 'koppelingen-mollie');
 });
+
+test('a webhook Mollie refused shows a notice, and only the penningmeester retries it', async ({ page }, testInfo) => {
+    await page.goto('/_fixtures/instellingen/mollie');
+    await expect(page.getByText('Mollie meldt nieuwe betalingen niet direct', { exact: false })).toHaveCount(0);
+
+    await page.goto('/_fixtures/instellingen/mollie?state=zonder-webhook');
+    await expect(page.getByText('Mollie meldt nieuwe betalingen niet direct', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'koppelingen-mollie-webhook');
+
+    await page.goto('/_fixtures/instellingen/mollie?state=zonder-webhook&role=aspirant');
+    await expect(page.getByText('Mollie meldt nieuwe betalingen niet direct', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toHaveCount(0);
+});

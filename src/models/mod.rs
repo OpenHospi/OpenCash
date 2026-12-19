@@ -11,7 +11,6 @@ mod audit_record;
 mod bank;
 pub mod beginbalans;
 mod begroting;
-mod bestuurswissel;
 mod betaling_aan_persoon;
 mod boekjaar;
 mod booking;
@@ -22,6 +21,8 @@ mod congressus_invoice;
 mod congressus_key;
 mod congressus_proposal;
 mod congressus_role;
+mod congressus_role_watch;
+mod congressus_webhook;
 pub mod decision;
 mod declaratie;
 mod document;
@@ -87,7 +88,6 @@ pub use bank::{
     UPLOAD, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
-pub use bestuurswissel::Bestuurswissel;
 pub use betaling_aan_persoon::{
     AdultChoice, Betaling, BetalingId, BetalingKind, Grond, Jaaroverzicht, Line, NewBetaling, Ontvanger, OntvangerId,
     OntvangerJaar, PersonYear, RegelingJaar, Register, UbdDetails, Warning, YearChoice, ubd_cents,
@@ -114,6 +114,8 @@ pub use congressus_role::{
     CongressusRoleMapping, CongressusRoleProposal, MappedRole, MappedSource, ProposalError, ProposalOutcome,
     ProposedRole,
 };
+pub use congressus_role_watch::CongressusRoleWatch;
+pub use congressus_webhook::{CongressusWebhook, WebhookError};
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratiePolicy, DeclaratieStatus, Payee,
     Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission, TE_BETALEN_DECLARATIES,
@@ -169,7 +171,7 @@ pub use reserve::{
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::SecondFactor;
-pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
+pub use sign_in_domain::{Dns, DomainError, ListedVereniging, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CODE_LIFETIME, CodeCheck, Signup, SignupCode, SignupSignIn,
     SignupVereniging, VerenigingKind,

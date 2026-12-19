@@ -264,7 +264,9 @@ export function IntegrationPage({
             {outcome && (
                 <Alert
                     variant={
-                        flash === 'connected' || flash === 'reading' || flash === 'queued' ? 'default' : 'destructive'
+                        typeof flash === 'string' && ['connected', 'reading', 'queued', 'webhook'].includes(flash)
+                            ? 'default'
+                            : 'destructive'
                     }
                 >
                     <AlertDescription>{outcome}</AlertDescription>

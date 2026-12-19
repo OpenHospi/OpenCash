@@ -10,6 +10,7 @@ use crate::http::handlers::account_passkeys::proposed_name;
 use crate::http::handlers::invitations::{ENROLMENT, Enrolment};
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
+use crate::http::handlers::sign_in_verenigingen;
 use crate::http::middleware::SignedIn;
 use crate::models::{DEVICE_COOKIE, Invitation, KnownDevice, Notice, Passkey, PasskeyError, User};
 
@@ -47,7 +48,9 @@ pub async fn store(
             session.put(RECOVERY_CODES, codes);
             let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Skip).await?;
 
-            Ok(redirect!(recovery_codes::show).with_cookie(device))
+            Ok(redirect!(recovery_codes::show)
+                .with_cookie(device)
+                .with_cookie(sign_in_verenigingen::remember(user.vereniging_id)))
         }
         Err(error) if matches!(error.downcast_ref(), Some(PasskeyError::NotDeviceBound)) => {
             Passkey::record_synced_refusal(enrolment.vereniging, enrolment.user).await?;
