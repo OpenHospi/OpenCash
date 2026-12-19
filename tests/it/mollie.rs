@@ -181,12 +181,18 @@ async fn the_penningmeester_connects_mollie_and_the_token_stays_encrypted(app: A
             && request.data()["grant_type"] == "authorization_code"
             && request.data()["code"] == "auth_Synthetic01"
     });
-    // Off production every call asks test mode (Mollie OpenAPI parameter `oauth-testmode`).
+    // get-current-organization defines no `testmode` (Mollie OpenAPI), so even off production the
+    // request carries none.
     http.assert_sent(|request: &Request| {
         request.url().starts_with("https://api.mollie.com/v2/organizations/me")
-            && request.url().contains("testmode=true")
             && request.has_header("authorization", &format!("Bearer {ACCESS}"))
     });
+    assert!(
+        http.sent()
+            .iter()
+            .filter(|request| request.url().contains("/v2/organizations/me"))
+            .all(|request| !request.url().contains("testmode"))
+    );
     let stored = connection(a).await?.expect("a connection");
     assert!(
         !stored
