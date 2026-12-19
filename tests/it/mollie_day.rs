@@ -8,7 +8,7 @@
 use app::encryption::rotation::ReplaceDataKey;
 use app::models::{
     Account, AccountId, AuditAction, AuditRecord, BtwPlicht, BtwStatus, JournalEntry, JournalLine, MollieCoding,
-    MollieConnection, MollieTransaction, MollieTransactionId, User, VerenigingId, recognition_key,
+    MollieConnection, MollieTransaction, MollieTransactionId, REDACTED, User, VerenigingId, recognition_key,
 };
 use app::rules::BtwTariefKind;
 use laravel::db;
@@ -23,6 +23,7 @@ use crate::database::{check_now, with_own_database};
 use crate::encryption;
 use crate::journal::{self, ON, SOURCE, zaalhuur};
 use crate::mollie::{GRANTED, connect, mollie, tokens, with_mollie};
+use crate::redactions::{redact, refusal};
 use crate::retention::{Books, boekjaar_exists, books, post, run_on};
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
@@ -607,4 +608,75 @@ async fn a_new_data_key_rebuilds_the_index_of_a_kept_coding(app: Application) ->
         Ok(())
     })
     .await
+}
+
+// NOTE: AVG art. 17 lid 1: Mollie's description of a booked payment repeats what the day's entry
+// holds, so a redaction of the entry's description takes it and its recognition index out; the
+// database refuses any other change to a booked movement's texts.
+#[laravel::test(app = with_mollie)]
+async fn a_redaction_takes_the_description_out_of_the_booked_movements(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    started(&app, a, &pen).await?;
+    let fees = account(a, "8100").await?;
+    let id = movement(a, "payment", "tr_Synthetic01", 1_000, date(2026, 9, 15), Some(1)).await?;
+    a.scope(async || {
+        let mut row = MollieTransaction::find_or_fail(id).await?;
+        let description =
+            app::encryption::encrypt(a, &format!("mollie_transactions/{id}/description"), b"Synthetisch Lid").await?;
+        update!(row {
+            description: Some(description)
+        })
+        .await
+        .map(drop)
+    })
+    .await?;
+    confirm(
+        &app,
+        a,
+        &pen,
+        "2026-09-15",
+        json!([{ "transaction": id, "account": fees }]),
+    )
+    .await
+    .assert_redirect();
+    let entry = stored(a, id).await?.journal_entry_id.or_abort(500)?;
+    let user = pen.id;
+    let unredacted = refusal(
+        a,
+        &format!("UPDATE mollie_transactions SET recognition = NULL WHERE id = {id}"),
+    )
+    .await;
+    assert!(unredacted.is_some(), "a booked movement keeps its texts");
+    let other_text = refusal(
+        a,
+        &format!(
+            "INSERT INTO redactions (journal_entry_id, part, ground, redacted_by)
+                 VALUES ({entry}, 'description', 'niet_nodig', {user});
+             UPDATE mollie_transactions SET description = description || '\\x00'::bytea, recognition = NULL
+              WHERE id = {id}"
+        ),
+    )
+    .await;
+    assert!(other_text.is_some(), "a redaction admits only a sealed [verwijderd]");
+
+    let posted = a.scope(async || JournalEntry::find_or_fail(entry).await).await?;
+    redact(
+        &app,
+        a,
+        &pen,
+        &posted,
+        json!({ "part": "description", "ground": "niet_nodig" }),
+    )
+    .await
+    .assert_redirect();
+
+    let after = stored(a, id).await?;
+    assert_eq!(
+        a.scope(async || after.decrypt_description().await).await?,
+        Some(REDACTED.to_owned())
+    );
+    assert_eq!(after.recognition, None, "the recognition index goes too");
+    assert_eq!((after.cents, after.account_id), (1_000, Some(fees)));
+
+    Ok(())
 }

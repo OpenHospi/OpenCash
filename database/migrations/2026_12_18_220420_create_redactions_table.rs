@@ -5,8 +5,14 @@ use laravel::db::{self, Transaction};
 
 // NOTE: AVG art. 17 lid 1 and verwerkersovereenkomst art. 7: a personal-data item goes while the
 // booking stays. A posted entry or linked document changes only in the text a redaction of the same
-// transaction names, and a redaction is never changed or removed but with its entry.
+// transaction names, to a sealed value of twelve bytes, and a redaction is never changed or removed.
 const RULES: &str = "
+-- The database cannot open a sealed value, so it checks the form of a sealed [verwijderd]: version 1
+-- (AES-256-GCM), a 12-byte nonce, the 12 bytes of the text and a 16-byte tag.
+CREATE FUNCTION sealed_redaction(value bytea) RETURNS boolean
+    LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp
+    RETURN octet_length(value) = 41 AND get_byte(value, 0) = 1;
+
 CREATE FUNCTION redacted(v bigint, entry bigint, document bigint, item text) RETURNS boolean
     LANGUAGE sql STABLE SET search_path = public, pg_temp
     RETURN EXISTS (SELECT FROM redactions r
@@ -25,8 +31,10 @@ BEGIN
         NULL;
     ELSIF current_user = 'opencash_rekey' THEN
         RETURN NEW;
-    ELSIF (NEW.description = OLD.description OR redacted(OLD.vereniging_id, OLD.id, NULL, 'description'))
-        AND (NEW.reason IS NOT DISTINCT FROM OLD.reason OR redacted(OLD.vereniging_id, OLD.id, NULL, 'reason')) THEN
+    ELSIF (NEW.description = OLD.description
+            OR redacted(OLD.vereniging_id, OLD.id, NULL, 'description') AND sealed_redaction(NEW.description))
+        AND (NEW.reason IS NOT DISTINCT FROM OLD.reason
+            OR redacted(OLD.vereniging_id, OLD.id, NULL, 'reason') AND sealed_redaction(NEW.reason)) THEN
         RETURN NEW;
     END IF;
     RAISE EXCEPTION '% are posted and never change; post a correction', TG_TABLE_NAME
@@ -51,9 +59,11 @@ BEGIN
     IF TG_OP = 'UPDATE' AND current_user <> 'opencash_rekey' AND OLD.journal_entry_id IS NOT NULL
         AND to_jsonb(NEW) - 'name' - 'counterparty' = to_jsonb(OLD) - 'name' - 'counterparty'
         AND (NEW.counterparty IS NULL) = (OLD.counterparty IS NULL)
-        AND (NEW.name = OLD.name OR redacted(OLD.vereniging_id, OLD.journal_entry_id, OLD.id, 'name'))
+        AND (NEW.name = OLD.name
+             OR redacted(OLD.vereniging_id, OLD.journal_entry_id, OLD.id, 'name') AND sealed_redaction(NEW.name))
         AND (NEW.counterparty IS NOT DISTINCT FROM OLD.counterparty
-             OR redacted(OLD.vereniging_id, OLD.journal_entry_id, OLD.id, 'counterparty')) THEN
+             OR redacted(OLD.vereniging_id, OLD.journal_entry_id, OLD.id, 'counterparty')
+                AND sealed_redaction(NEW.counterparty)) THEN
         RETURN NEW;
     END IF;
     IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL

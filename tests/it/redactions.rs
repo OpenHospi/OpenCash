@@ -5,8 +5,8 @@
 //! (verwerkersovereenkomst art. 7; AVG art. 5 lid 1 onder c and art. 17).
 
 use app::models::{
-    Account, AuditAction, AuditRecord, Declaratie, Document, JournalEntry, JournalLine, NewEntry, NewLine, REDACTED,
-    RedactedPart, Redaction, User, VerenigingId,
+    Account, AuditAction, AuditRecord, BankLine, Declaratie, Document, JournalEntry, JournalLine, NewEntry, NewLine,
+    REDACTED, RedactedPart, Redaction, User, VerenigingId,
 };
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -18,9 +18,10 @@ use laravel::time::civil::date;
 use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
+use super::bank_import::{imported, lines, number};
 use super::database::check_now;
 use super::declaraties::{DECLARATIES, last, post, submit};
-use super::documents::{long_pdf, pdf, photo, session};
+use super::documents::{form_pdf, long_pdf, pdf, photo, session};
 use super::roles::Cast;
 
 async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> {
@@ -57,7 +58,13 @@ async fn entry(cast: &Cast) -> laravel::Result<JournalEntry> {
         .await
 }
 
-async fn redact(app: &Application, a: VerenigingId, user: &User, entry: &JournalEntry, body: Value) -> TestResponse {
+pub(crate) async fn redact(
+    app: &Application,
+    a: VerenigingId,
+    user: &User,
+    entry: &JournalEntry,
+    body: Value,
+) -> TestResponse {
     let page = format!("/boekingen/{}", entry.id);
     app.post(format!("{page}/verwijderingen"))
         .acting_as(user)
@@ -117,7 +124,7 @@ async fn attach(app: &Application, cast: &Cast, entry: &JournalEntry, file: Vec<
 }
 
 /// Runs `sql` as the app's user in a transaction of its own and returns the database's refusal.
-async fn refusal(a: VerenigingId, sql: &str) -> Option<String> {
+pub(crate) async fn refusal(a: VerenigingId, sql: &str) -> Option<String> {
     a.scope(async || db::transaction(async |tx| tx.query(db::AssertSqlSafe(sql)).unprepared().await.map(drop)).await)
         .await
         .err()
@@ -287,12 +294,25 @@ async fn the_database_refuses_any_other_change_to_a_posted_entry(app: Applicatio
     )
     .await;
     assert!(removed.is_some(), "a redaction is kept");
-    let allowed = refusal(
+    let other_text = refusal(
         a,
         &format!(
             "INSERT INTO redactions (journal_entry_id, part, ground, redacted_by)
                  VALUES ({id}, 'description', 'niet_nodig', {user});
              UPDATE journal_entries SET description = description || '\\x00'::bytea WHERE id = {id}"
+        ),
+    )
+    .await;
+    assert!(
+        other_text.is_some(),
+        "a redaction admits only a sealed text of the length of [verwijderd]"
+    );
+    let allowed = refusal(
+        a,
+        &format!(
+            "INSERT INTO redactions (journal_entry_id, part, ground, redacted_by)
+                 VALUES ({id}, 'description', 'niet_nodig', {user});
+             UPDATE journal_entries SET description = '\\x01'::bytea || decode(repeat('00', 40), 'hex') WHERE id = {id}"
         ),
     )
     .await;
@@ -515,6 +535,135 @@ async fn a_page_past_the_previews_is_emptied_in_the_pdf(app: Application) -> lar
     )
     .await
     .assert_not_found();
+
+    Ok(())
+}
+
+// NOTE: BW 2:10 lid 3 and AVG art. 17 lid 3 onder b: the bank line is part of the administration
+// as the bank sent it, so a redaction of the entry's description leaves it as it is.
+#[laravel::test]
+async fn the_bank_line_stays_as_the_bank_sent_it(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let (a, pen) = imported(&app, "A", 1).await?;
+    let contributie = number(a, "8000").await?;
+    let line = lines(a).await?[0].id;
+    app.post(format!("/te-verwerken/{line}/boeking"))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .json(json!({ "account": contributie, "description": "Contributie Synthetisch Lid" }))
+        .await
+        .assert_redirect();
+    let before = a.scope(async || BankLine::find_or_fail(line).await).await?;
+    let posted = a
+        .scope(async || JournalEntry::find_or_fail(before.journal_entry_id.expect("the line is booked")).await)
+        .await?;
+
+    redact(
+        &app,
+        a,
+        &pen,
+        &posted,
+        json!({ "part": "description", "ground": "niet_nodig" }),
+    )
+    .await
+    .assert_redirect();
+
+    let after = a.scope(async || BankLine::find_or_fail(line).await).await?;
+    assert_eq!(
+        (after.details, after.counterparty_index),
+        (before.details, before.counterparty_index)
+    );
+
+    Ok(())
+}
+
+// NOTE: ISO 32000-1 12.7.3.1, 14.9.3, 14.9.4, 12.3.3 and 14.3: a field value, the replacement text
+// of the structure tree, the outline and the metadata repeat a page outside its content stream.
+#[laravel::test]
+async fn a_blank_page_leaves_no_text_in_the_form_tags_outline_or_metadata(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let posted = entry(&cast).await?;
+    let document = attach(&app, &cast, &posted, form_pdf(), "formulier.pdf").await;
+    let hidden = [
+        "Veld synthetisch",
+        "Tag synthetisch",
+        "Alt synthetisch",
+        "Kop synthetisch",
+        "Xmp synthetisch",
+        "Auteur synthetisch",
+        "Titel synthetisch",
+    ];
+    let (original, _) = a.scope(async || document.original().await).await?;
+    let text = String::from_utf8_lossy(&original);
+    for item in hidden {
+        assert!(text.contains(item), "the upload keeps {item}");
+    }
+
+    redact(
+        &app,
+        a,
+        &cast.pen,
+        &posted,
+        json!({ "part": "page", "document": document.id, "page": 1, "ground": "niet_nodig" }),
+    )
+    .await
+    .assert_redirect();
+
+    let (blanked, _) = a.scope(async || document.original().await).await?;
+    let text = String::from_utf8_lossy(&blanked);
+    for item in hidden.iter().chain(&["Bon synthetisch"]) {
+        assert!(!text.contains(item), "{item} is gone from the PDF");
+    }
+    assert!(text.contains("/MediaBox"), "the page stays");
+
+    Ok(())
+}
+
+// NOTE: ASVS 5.0 16.3.3: the redaction is a logged security event. The file storage takes no part in the
+// transaction, so the redaction and its audit record are written before the page is blanked; an
+// audit that fails leaves the file as it was.
+#[laravel::test]
+async fn a_failed_audit_record_leaves_the_page_as_it_was(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let posted = entry(&cast).await?;
+    let document = attach(&app, &cast, &posted, pdf(), "bon.pdf").await;
+    // An audit log that refuses every record, as the owner of the tables sets it up; the test's
+    // transaction never commits.
+    db::query!(
+        "SET LOCAL ROLE opencash_owner;
+         CREATE FUNCTION audit_refused() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'synthetic audit failure'; END $$;
+         CREATE TRIGGER refused BEFORE INSERT ON audit_records FOR EACH ROW EXECUTE FUNCTION audit_refused();
+         SET LOCAL ROLE opencash"
+    )
+    .unprepared()
+    .await?;
+
+    let response = redact(
+        &app,
+        a,
+        &cast.pen,
+        &posted,
+        json!({ "part": "page", "document": document.id, "page": 1, "ground": "rechter" }),
+    )
+    .await;
+    assert!(response.status().is_server_error(), "the redaction fails whole");
+
+    let (original, _) = a.scope(async || document.original().await).await?;
+    assert!(
+        String::from_utf8_lossy(&original).contains("Bon synthetisch"),
+        "the page keeps its text"
+    );
+    let shown = a.scope(async || document.page(1).await).await?;
+    let page = image::load_from_memory(&shown).expect("a page").to_rgb8();
+    assert!(
+        page.pixels().any(|pixel| pixel.0.iter().any(|&value| value < 128)),
+        "the preview keeps its text"
+    );
 
     Ok(())
 }
