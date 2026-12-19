@@ -154,13 +154,10 @@ pub enum AuditAction {
     PaymentFileReleased,
     /// A bestuurslid took the full export of a boekjaar; the subject is the boekjaar.
     BoekjaarExported,
-    /// A bestuurslid proposed the last day before the vereniging leaves OpenCash; the subject is the
-    /// vereniging.
-    LeaveDateProposed,
-    /// A second bestuurslid confirmed the proposed last day, which now holds; the subject is the
+    /// A bestuurslid set the last day before the vereniging leaves OpenCash; the subject is the
     /// vereniging.
     LeaveDateSet,
-    /// A bestuurslid withdrew the end date and any open proposal; the subject is the vereniging.
+    /// A bestuurslid withdrew the end date; the subject is the vereniging.
     LeaveDateWithdrawn,
     /// The OpenCash team recorded the end of the vereffening; the subject is the vereniging.
     LiquidationEnded,

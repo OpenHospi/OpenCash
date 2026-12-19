@@ -6,9 +6,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { authenticator, screenshot, seedCast } from './session';
 
-test('one bestuurslid proposes the end date, a second confirms it, and the bestuur withdraws it', async ({
-    browser,
-}, testInfo) => {
+test('one bestuurslid sets the end date and another withdraws it', async ({ browser }, testInfo) => {
     test.setTimeout(180_000);
     const cast = seedCast();
     const signIn = async (role: string) => {
@@ -34,22 +32,13 @@ test('one bestuurslid proposes the end date, a second confirms it, and the bestu
     await pen.locator(`[data-day="${lastOfThisMonth()}"] button`).click();
     await pen.getByRole('checkbox', { name: 'De vereniging bewaart haar administratie zelf, 7 jaar lang' }).click();
     await pen.getByRole('button', { name: 'Opzeggen' }).click();
-    await expect(pen.getByText(/^Je stelde .* voor als laatste dag\./)).toBeVisible();
-    await expect(pen.getByRole('button', { name: 'Bevestigen' })).toHaveCount(0);
+    await expect(pen.getByText(/^Laatste dag: /)).toBeVisible();
+    await expect(pen.getByRole('button', { name: 'Einddatum verzetten' })).toBeVisible();
     await expectNoAxeViolations(pen);
-    await screenshot(pen, testInfo, 'opzeggen-voorstel');
+    await screenshot(pen, testInfo, 'opzeggen');
 
     const bestuur = await signIn('bestuur');
-    await expect(bestuur.getByText(/^Sam Proef stelt .* voor als laatste dag\./)).toBeVisible();
-    await expectNoAxeViolations(bestuur);
-    await screenshot(bestuur, testInfo, 'opzeggen-bevestigen');
-    await bestuur.getByRole('checkbox', { name: 'De vereniging bewaart haar administratie zelf, 7 jaar lang' }).click();
-    await bestuur.getByRole('button', { name: 'Bevestigen' }).click();
     await expect(bestuur.getByText(/^Laatste dag: /)).toBeVisible();
-    await expect(bestuur.getByRole('button', { name: 'Einddatum verzetten' })).toBeVisible();
-    await expectNoAxeViolations(bestuur);
-    await screenshot(bestuur, testInfo, 'opzeggen');
-
     await bestuur.getByRole('button', { name: 'Intrekken' }).click();
     await expect(bestuur.getByText('Na opzeggen 30 dagen alleen lezen, daarna wordt alles verwijderd.')).toBeVisible();
     await expectNoAxeViolations(bestuur);

@@ -54,6 +54,7 @@ pub enum MailKind {
     SuspensionNotice,
     Dormancy,
     RetentionNotice,
+    LeavingSet,
     DeletionConfirmed,
     DeclaratieSubmitted(VerenigingId),
     BoekjaarReopened(VerenigingId),
@@ -81,6 +82,7 @@ impl MailKind {
             | Self::SuspensionNotice
             | Self::Dormancy
             | Self::RetentionNotice
+            | Self::LeavingSet
             | Self::DeletionConfirmed => None,
             Self::DeclaratieSubmitted(vereniging) | Self::BoekjaarReopened(vereniging) => Some(vereniging),
         }
