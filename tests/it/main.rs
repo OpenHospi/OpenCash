@@ -81,6 +81,7 @@ mod passkey_resets;
 mod passkeys;
 mod payment_files;
 mod pending_vereniging;
+mod ponto;
 mod recovery;
 mod recurring_bookings;
 mod redactions;

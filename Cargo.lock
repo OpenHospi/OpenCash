@@ -3972,6 +3972,7 @@ dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "pkcs8",
  "printpdf",
  "proptest",
  "rcgen",

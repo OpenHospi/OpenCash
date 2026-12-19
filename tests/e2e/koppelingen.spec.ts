@@ -13,6 +13,9 @@ test('the penningmeester starts connecting Mollie and lands at Mollie with the s
     await page.getByRole('link', { name: 'Koppelingen' }).click();
 
     await expect(page.getByText('Betalingen en uitbetalingen van jullie Mollie-account.')).toBeVisible();
+    // The journeys run without a Ponto client certificate, so the bank link is not offered.
+    await expect(page.getByText('Ponto is op deze server niet ingesteld.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Koppelen met Ponto' })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'koppelingen');
 

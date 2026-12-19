@@ -7,10 +7,10 @@ Vendored verbatim by `scripts/vendor/rfcs.sh` from the RFC Editor
 (<https://www.rfc-editor.org/rfc/>), the text form of each, as published. Never edit a file here:
 change the pin in docs/VERSIONS.md and re-run the script.
 
-- Fetched: 2026-12-18
-- Files: 41
+- Fetched: 2026-12-19
+- Files: 43
 - Tree digest (sha256 over the sorted per-file `sha256  path` listing,
-  `PROVENANCE.md` excluded): `7662a8e7ac64cd0366d1b6793b8fff0904a23605e706aeea8c714c04ff54905d`
+  `PROVENANCE.md` excluded): `8a76181870793d4a7a565699469c4c427445acf8d9e7392e4167e19887db3414`
 - Licence: an RFC published from 2009-12-28 is "Copyright (c) <year> IETF
   Trust and the persons identified as the document authors. All rights
   reserved." and "subject to BCP 78 and the IETF Trust's Legal Provisions
@@ -21,10 +21,10 @@ change the pin in docs/VERSIONS.md and re-run the script.
   is permitted to do so, a non-exclusive, royalty-free, worldwide right and
   license under all copyrights and rights of authors: i. to copy, publish,
   display and distribute IETF Contributions and IETF Documents in full and
-  without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8176, RFC 8259, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9116, RFC 9180, RFC 9207, RFC 9449, RFC 9580, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
+  without modification". RFC 7515, RFC 7517, RFC 7518, RFC 7519, RFC 7636, RFC 7662, RFC 7748, RFC 8017, RFC 8176, RFC 8259, RFC 8414, RFC 8725, RFC 9068, RFC 9110, RFC 9116, RFC 9180, RFC 9207, RFC 9449, RFC 9580, RFC 9700, RFC 9846, RFC 9864, RFC 9954, RFC 9964 and RFC 10024, published from
   2015-03-25, fall under TLP 5.0
   (<https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/>);
-  RFC 5869, RFC 6177, RFC 6265, RFC 6749, RFC 6750, RFC 6890 and RFC 7009, published before, under TLP 4.0, effective
+  RFC 5869, RFC 5958, RFC 6177, RFC 6265, RFC 6749, RFC 6750, RFC 6890 and RFC 7009, published before, under TLP 4.0, effective
   2009-12-28 (<https://trustee.ietf.org/license-info/IETF-TLP-4.htm>), whose
   section 3.c.i grants the same in the same words.
   RFC 5652, published from March to November
@@ -59,6 +59,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
 | RFC 5321 | Simple Mail Transfer Protocol | October 2008 | DRAFT STANDARD | RFC7504 | `7d560eddff1b213c17d4e1e5f95005728b2f05bc2b3947f0fcc91717c6707634` |
 | RFC 5652 | Cryptographic Message Syntax (CMS) | September 2009 | INTERNET STANDARD | RFC8933, RFC9629 | `dbd209ae7844031f51722c4d9e2d1fa3fff3081319851d581f914f5f0147f918` |
 | RFC 5869 | HMAC-based Extract-and-Expand Key Derivation Function (HKDF) | May 2010 | INFORMATIONAL | none | `7a40eb3835b35fc947eb12a2ed614db079d43b26e50dbc537c31fba16397089c` |
+| RFC 5958 | Asymmetric Key Packages | August 2010 | PROPOSED STANDARD | none | `82778b9ce7b34f02b5ae9777bfb9e42579744aebd2e1479f476513864525af67` |
 | RFC 6177 | IPv6 Address Assignment to End Sites | March 2011 | BEST CURRENT PRACTICE | none | `6964b32276721dfa8b52ac6091e21dd38ce3601856be5fb4a0fa4d5f0305f4ca` |
 | RFC 6265 | HTTP State Management Mechanism | April 2011 | PROPOSED STANDARD | none | `dc4177094813e85a44a7897b892b76bc09160b3a03aea44f0f511f3a98f91933` |
 | RFC 6749 | The OAuth 2.0 Authorization Framework | October 2012 | PROPOSED STANDARD | RFC8252, RFC8996, RFC9700 | `f204fc8661d6c92d2ec6e0b54808f961a9ad26e792f57f312d9528335519bd71` |
@@ -72,6 +73,7 @@ change the pin in docs/VERSIONS.md and re-run the script.
 | RFC 7636 | Proof Key for Code Exchange by OAuth Public Clients | September 2015 | PROPOSED STANDARD | none | `1972e5d81cbaba7066cfd46374207bc2b4546b085ed5dd9b034e79e023e0ca31` |
 | RFC 7662 | OAuth 2.0 Token Introspection | October 2015 | PROPOSED STANDARD | none | `2b7d688cb849f093e860557ac97e6cddac2556d69a4386561b22cdf97bf13657` |
 | RFC 7748 | Elliptic Curves for Security | January 2016 | INFORMATIONAL | none | `279ca0ecc5e92e2962e27b846986aeb74729d9dd34bd4a04a362f80dcb596ad3` |
+| RFC 8017 | PKCS #1: RSA Cryptography Specifications Version 2.2 | November 2016 | INFORMATIONAL | none | `1e72dc473d18df3fc5598cdc12795a9f18f36f1aef15abc23a55eb0d58151d11` |
 | RFC 8176 | Authentication Method Reference Values | June 2017 | PROPOSED STANDARD | none | `1ce9b7b6b8af9871b6e03c03c59537c17e10f678546cd2742efbee8a5aa116da` |
 | RFC 8259 | The JavaScript Object Notation (JSON) Data Interchange Format | December 2017 | INTERNET STANDARD | none | `61a5378f4255c720beb2a4b4a63b29540147c140f36988bf086291989b4cd2d7` |
 | RFC 8414 | OAuth 2.0 Authorization Server Metadata | June 2018 | PROPOSED STANDARD | none | `16c816e4e0fdbffb7e910ff3017867bf39debe9cb7f52f5cbc508a052ed660e8` |

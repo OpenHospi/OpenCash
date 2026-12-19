@@ -45,6 +45,7 @@ mod mollie_webhook;
 pub mod notice;
 mod passkey;
 mod payment_file;
+mod ponto_connection;
 mod recurring_booking;
 mod redaction;
 pub mod report;
@@ -150,6 +151,7 @@ pub use passkey::{
     RecoveryCodeMail, ResetError, backed_up, device_bound,
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
+pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError};
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
 pub use reserve::{
