@@ -53,4 +53,26 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     await close.getByRole('button', { name: 'Boekjaar afsluiten' }).click();
     await expect(close).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Boekjaar afsluiten' })).toHaveCount(0);
+
+    // A booking dated in the closed boekjaar is refused, with the message under Datum.
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('link', { name: 'Nieuwe boeking', exact: true }).first().click();
+    await page
+        .getByRole('combobox', { name: /Categorie/ })
+        .first()
+        .fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    await page
+        .getByRole('textbox', { name: /Bedrag/ })
+        .first()
+        .fill('12,50');
+    await page.getByLabel('Omschrijving').fill('Synthetisch: na de afsluiting');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+    const date = page.getByRole('button', { name: 'Datum' });
+    await expect(date).toHaveAttribute('aria-invalid', 'true');
+    await expect(date).toHaveAccessibleDescription('Deze datum valt niet in een open boekjaar.');
+    await expect(
+        page.getByRole('alert').filter({ hasText: 'Deze datum valt niet in een open boekjaar.' }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
 });

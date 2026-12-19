@@ -1,0 +1,1 @@
+- A screen reader now reads a date field's error with the field, so a booking refused for a date outside an open boekjaar names the reason when you reach Datum.
