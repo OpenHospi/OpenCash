@@ -178,5 +178,21 @@
         "subject": "Notice from OpenCash",
         "intro": "The foundation behind OpenCash sends this notice to the board of :vereniging.",
         "why": "You get this notice because you hold a board role at :vereniging in OpenCash, or because this is the general address of :vereniging."
+    },
+    "suspended": {
+        "subject": "OpenCash has limited the books of :vereniging",
+        "title": "Books limited",
+        "body": "The board of Stichting OpenHospi has limited the books of :vereniging in OpenCash to reading and exporting. Everything stays visible and the export works; nothing can change until the limit ends.",
+        "reason": "Reason",
+        "reply": "Do you disagree or have a question? Reply to this e-mail.",
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
+    },
+    "suspension_lifted": {
+        "subject": "The books of :vereniging work fully again",
+        "title": "Limit lifted",
+        "body": "The board of Stichting OpenHospi has lifted the limit on the books of :vereniging. Everything works as before.",
+        "reason": "Note",
+        "reply": "Have a question? Reply to this e-mail.",
+        "why": "You get this e-mail because you hold a role at :vereniging, or because :vereniging signed up with this address."
     }
 }

@@ -7,6 +7,7 @@ import { CopyIcon, FileTextIcon, InfoIcon, PackagePlusIcon, Undo2Icon } from 'lu
 import { AddDocument } from '@/components/add-document';
 import { type DocumentFile, DocumentPreview } from '@/components/document-preview';
 import { MakeAssetDialog } from '@/components/make-asset-dialog';
+import { RedactDialog, type Redacted } from '@/components/redact-dialog';
 import type { Numbered } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
@@ -66,9 +67,13 @@ interface Props {
     /** Whether the person may book, so Kopiëren opens the form filled in with this entry. */
     canCopy: boolean;
     canAddDocument: boolean;
+    /** Whether the person may take a personal-data item out of the entry or its documents. */
+    canRedact: boolean;
+    /** The items taken out before. */
+    redacted: Redacted[];
     entry: Entry;
     /** The receipts and invoices of the entry. */
-    documents: DocumentFile[];
+    documents: (DocumentFile & { counterparty: boolean })[];
     /** The documents still to link, which the entry may get. */
     unlinked: { value: string; label: string }[];
     /** The active kostenplaatsen, for an asset made of a line. */
@@ -84,6 +89,8 @@ export default function Show({
     canCorrect,
     canCopy,
     canAddDocument,
+    canRedact,
+    redacted,
     entry,
     documents,
     unlinked,
@@ -106,8 +113,16 @@ export default function Show({
             crumbs={[{ label: t.navigation.boekingen, href: BOEKINGEN }]}
             line={`${date(entry.date)} · ${entry.description}`}
             action={
-                (canCopy || canCorrect) && (
+                (canCopy || canCorrect || canRedact) && (
                     <div className="flex flex-wrap gap-2">
+                        {canRedact && (
+                            <RedactDialog
+                                entry={entry.id}
+                                hasReason={entry.reason !== null}
+                                documents={documents}
+                                redacted={redacted}
+                            />
+                        )}
                         {canCopy && (
                             <Button
                                 variant="outline"
