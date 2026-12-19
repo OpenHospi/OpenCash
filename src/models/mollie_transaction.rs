@@ -15,7 +15,7 @@ use super::mollie_day::PROPOSED;
 use crate::encryption::{self, KeyError};
 use crate::models::{
     AccountId, AuditAction, AuditRecord, JournalEntryId, KostenplaatsId, LedgerPolicy, MollieConnection, MollieInvoice,
-    MollieSettlement, SubkostenplaatsId, User, VerenigingId, today,
+    MollieSettlement, REDACTED, SubkostenplaatsId, User, VerenigingId, today,
 };
 use crate::mollie::{self, Access, BalanceTransaction, MollieError, Payment};
 use crate::rules::BtwTariefKind;
@@ -342,6 +342,33 @@ impl MollieTransaction {
     /// Returns a [`KeyError`] when the data key cannot be unwrapped.
     pub(crate) async fn index_of_recognition(vereniging: VerenigingId, key: &str) -> laravel::Result<Vec<u8>> {
         encryption::blind_index(vereniging, RECOGNITION, key.as_bytes()).await
+    }
+
+    /// Takes Mollie's description and its recognition index out of the movements booked by `entry`,
+    /// for a redaction of its description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] and the database's error.
+    pub(crate) async fn redact(vereniging: VerenigingId, entry: JournalEntryId) -> laravel::Result<()> {
+        let movements = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::journal_entry_id.eq(entry))
+            .lock_for_update()
+            .get()
+            .await?;
+        for mut movement in movements {
+            let description = match movement.description {
+                Some(_) => Some(encryption::encrypt(vereniging, &record(movement.id), REDACTED.as_bytes()).await?),
+                None => None,
+            };
+            update!(movement {
+                description,
+                recognition: None,
+            })
+            .await?;
+        }
+
+        Ok(())
     }
 
     /// Decrypts Mollie's description.

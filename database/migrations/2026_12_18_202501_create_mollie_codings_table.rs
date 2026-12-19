@@ -21,11 +21,26 @@ BEGIN
         RAISE EXCEPTION 'a booked Mollie movement does not change'
             USING ERRCODE = 'check_violation', CONSTRAINT = 'mollie_transactions_booked';
     END IF;
+    -- Its description changes only under a new data key, or by a redaction of its entry's
+    -- description to a sealed [verwijderd] that drops the recognition index; a new index key only
+    -- rebuilds an index (both functions come with the redactions table).
+    IF current_user = 'opencash_rekey' THEN
+        RETURN NEW;
+    END IF;
+    IF OLD.journal_entry_id IS NOT NULL
+        AND (NEW.description IS DISTINCT FROM OLD.description OR NEW.recognition IS NULL AND OLD.recognition IS NOT NULL)
+        AND NOT (redacted(OLD.vereniging_id, OLD.journal_entry_id, NULL, 'description')
+                 AND NEW.recognition IS NULL
+                 AND (NEW.description IS NULL OR sealed_redaction(NEW.description))) THEN
+        RAISE EXCEPTION 'a booked Mollie movement keeps its texts but for a redaction'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'mollie_transactions_booked';
+    END IF;
     RETURN NEW;
 END $$;
 
 CREATE TRIGGER mollie_transactions_booked BEFORE UPDATE ON mollie_transactions
     FOR EACH ROW EXECUTE FUNCTION mollie_transaction_booked();
+GRANT SELECT (id, vereniging_id, description), UPDATE (description) ON mollie_transactions TO opencash_rekey;
 ";
 
 // The coding of the daily Mollie proposal (#706): the coding each booked payment, refund or

@@ -264,14 +264,17 @@ pub fn blank(page: &[u8]) -> Result<Vec<u8>, Unreadable> {
 }
 
 /// Empties page `number` of a PDF, counted from 1: its content, resources and annotations go, the
-/// page and its size stay, and every object no other page uses leaves the file.
+/// page and its size stay, and every object no other page uses leaves the file. The form, the
+/// structure tree, the outline and the metadata of the whole file go with it.
 ///
 /// # Errors
 ///
 /// Returns [`Unreadable::Pdf`] for a PDF that does not open or save, and [`Unreadable::NoPages`]
 /// when it has no page `number`.
 // NOTE: ISO 32000-1 7.7.3.3 (Table 30): a page draws only what its Contents and Resources name, so
-// an empty content stream and no resources leave a blank page of the same MediaBox.
+// an empty content stream and no resources leave a blank page of the same MediaBox. Its text can
+// also sit in field values (12.7.3.1, /V), the structure tree (14.7, 14.9.3 /Alt, 14.9.4
+// /ActualText), the outline (12.3.3) and the metadata (14.3), which go from the whole file.
 pub fn blank_pdf_page(pdf: &[u8], number: u32) -> Result<Vec<u8>, Unreadable> {
     let mut document = lopdf::Document::load_mem(pdf).map_err(|_| Unreadable::Pdf)?;
     let page = *document.get_pages().get(&number).ok_or(Unreadable::NoPages)?;
@@ -284,9 +287,22 @@ pub fn blank_pdf_page(pdf: &[u8], number: u32) -> Result<Vec<u8>, Unreadable> {
         .map_err(|_| Unreadable::Pdf)?;
     dictionary.set("Contents", content);
     dictionary.set("Resources", lopdf::Dictionary::new());
-    for key in [b"Annots".as_slice(), b"Thumb", b"PieceInfo", b"Metadata"] {
+    for key in [
+        b"Annots".as_slice(),
+        b"Thumb",
+        b"PieceInfo",
+        b"Metadata",
+        b"StructParents",
+    ] {
         dictionary.remove(key);
     }
+    // The form values, the tagged text and the document metadata repeat what a page shows, outside
+    // its content stream.
+    let catalog = document.catalog_mut().map_err(|_| Unreadable::Pdf)?;
+    for key in [b"AcroForm".as_slice(), b"StructTreeRoot", b"Metadata", b"Outlines"] {
+        catalog.remove(key);
+    }
+    document.trailer.remove(b"Info");
     document.prune_objects();
     let mut out = Vec::new();
     document.save_to(&mut out).map_err(|_| Unreadable::Pdf)?;
