@@ -173,8 +173,8 @@ taxed activity while `geen ondernemer`).
 - **Wwft**: it binds belastingadviseurs, external accountants and those
   who do comparable work "zelfstandig ... beroeps- of bedrijfsmatig"
   (art. 1a lid 4 sub a and b). A tool the vereniging uses for its own books
-  does not; it is not vendored. It would apply if OpenCash ever keeps books
-  or prepares aangiftes for verenigingen as a service.
+  does not. It would apply if OpenCash ever keeps books or prepares
+  aangiftes for verenigingen as a service.
 
 ## Owner decisions
 

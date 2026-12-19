@@ -12,9 +12,9 @@ here: change its `BWB ...` row in docs/VERSIONS.md and re-run the script.
   one row per text in the "Dutch fiscal and legal corpora" table of
   docs/VERSIONS.md; every file was also checked against the sha512 the
   publisher's `manifest.xml` records for that toestand
-- Fetched: 2026-12-17
-- Files: 32
-- Tree digest: `084a24b9c415e695bd394aed98758fe56f6dfa16caf698d441bcb546329cde13`
+- Fetched: 2026-12-19
+- Files: 31
+- Tree digest: `71da330109ee63f1f9587244210ee4e805ef6fd57460fdafd05f693d519cad73`
 - Licence: none is needed. Auteurswet art. 11 (BWBR0001886, vendored
   here), read on 2026-12-14: "Er bestaat geen auteursrecht op wetten,
   besluiten en verordeningen, door de openbare macht uitgevaardigd, noch op
@@ -72,8 +72,6 @@ here: change its `BWB ...` row in docs/VERSIONS.md and re-run the script.
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0009950/2026-08-15_0/xml/BWBR0009950_2026-08-15_0.xml>
 - Wet ter voorkoming van witwassen en financieren van terrorisme, BWBR0024282: `BWBR0024282_2026-07-01_0.xml` sha256 `b6ee6fad70c3cd114920b696bce35d1c7b6e74dd933e0b9c02b06bf248a4ef95` (660702 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0024282/2026-07-01_0/xml/BWBR0024282_2026-07-01_0.xml>
-- Uitvoeringsbesluit Wwft 2018, BWBR0041193: `BWBR0041193_2026-04-30_0.xml` sha256 `a8583614d2b71829a5fbaff6ef07a38bb99d53162562b099250448d20e91c83b` (108204 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
-  <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0041193/2026-04-30_0/xml/BWBR0041193_2026-04-30_0.xml>
 - Alcoholwet, BWBR0002458: `BWBR0002458_2025-02-12_0.xml` sha256 `3768144fb4ef6373ca039e7a672377c66b088d849643c154af5a9d640a8ad044` (391452 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
   <https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0002458/2025-02-12_0/xml/BWBR0002458_2025-02-12_0.xml>
 - Alcoholbesluit, BWBR0045211: `BWBR0045211_2026-01-01_0.xml` sha256 `91c9ab668225601dd2822d375a8c05f1e1486220f3705b064412bc3aed858367` (166728 bytes; manifest sha512 matched; zichtdatum_eind 9999-12-31)
