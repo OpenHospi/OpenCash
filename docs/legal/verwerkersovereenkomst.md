@@ -50,9 +50,10 @@ Wij verwerken de gegevens alleen om jullie boekhouding en de accounts van jullie
 ## 7. Gegevens die echt weg moeten
 
 1. Soms moet een gegeven weg terwijl de boeking blijft. Bijvoorbeeld omdat de wet, een rechter of de Autoriteit Persoonsgegevens (AP) dat eist, of omdat er iets op een bon staat dat de boekhouding niet nodig heeft.
-2. Jullie penningmeester haalt het gegeven zelf weg op de pagina van de boeking, met de reden: de omschrijving, de reden van een correctie, de naam van een document of één pagina ervan. Een tekst wordt "[verwijderd]", een pagina wordt wit. Bedragen, rekeningen en datums blijven staan. Het logboek van wijzigingen noemt wat er weg is, door wie en waarom, nooit wat er stond.
-3. Lukt het zo niet, schrijf ons dan om welke boeking en welk gegeven het gaat. Stuur het gegeven zelf niet mee. Binnen een maand laten wij weten hoe het weg kan terwijl de boeking blijft staan.
-4. In back-ups is het binnen 35 dagen daarna verdwenen.
+2. Jullie penningmeester haalt het gegeven zelf weg op de pagina van de boeking, met de reden: de omschrijving, de reden van een correctie, de naam of de tegenpartij van een document, of één pagina ervan. Een tekst wordt "[verwijderd]", een pagina wordt wit. Bedragen, rekeningen en datums blijven staan. Het logboek van wijzigingen noemt wat er weg is, door wie en waarom, nooit wat er stond.
+3. Een bankregel en het bankafschrift blijven zoals de bank ze stuurde. Ze horen bij de administratie die jullie volgens de wet bewaren (artikel 2:10 BW), en die plicht gaat voor (artikel 17 lid 3 AVG).
+4. Lukt het zo niet, schrijf ons dan om welke boeking en welk gegeven het gaat. Stuur het gegeven zelf niet mee. Binnen een maand laten wij weten hoe het weg kan terwijl de boeking blijft staan.
+5. In back-ups is het binnen 35 dagen daarna verdwenen.
 
 ## 8. Geheimhouding en beveiliging
 

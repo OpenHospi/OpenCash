@@ -65,6 +65,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("name");
             // The number of preview images: one for a photo, one per page shown of a PDF.
             table.small_integer("pages");
+            // The pages of the file: those of a PDF, shown or not; one for a photo.
+            table.small_integer("file_pages");
             table.foreign_id("journal_entry_id").nullable();
             // What the uploader typed of a document still to link, to propose a bank line: the
             // amount in cents, the date and the counterparty, encrypted as `documents/<id>/counterparty`.
@@ -84,6 +86,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("length(name) > 29 AND get_byte(name, 0) = 1"),
             );
             table.check("documents_pages_check", db::raw!("pages BETWEEN 1 AND 20"));
+            table.check("documents_file_pages_check", db::raw!("file_pages >= pages"));
             table.check("documents_cents_check", db::raw!("cents > 0"));
             table.check(
                 "documents_counterparty_check",

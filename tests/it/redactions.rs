@@ -5,11 +5,12 @@
 //! (verwerkersovereenkomst art. 7; AVG art. 5 lid 1 onder c and art. 17).
 
 use app::models::{
-    Account, AuditAction, AuditRecord, Document, JournalEntry, JournalLine, NewEntry, NewLine, REDACTED, RedactedPart,
-    Redaction, User, VerenigingId,
+    Account, AuditAction, AuditRecord, Declaratie, Document, JournalEntry, JournalLine, NewEntry, NewLine, REDACTED,
+    RedactedPart, Redaction, User, VerenigingId,
 };
 use laravel::db;
 use laravel::http::client::Attachment;
+use laravel::queue;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -18,7 +19,8 @@ use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
 use super::database::check_now;
-use super::documents::{pdf, photo, session};
+use super::declaraties::{DECLARATIES, last, post, submit};
+use super::documents::{long_pdf, pdf, photo, session};
 use super::roles::Cast;
 
 async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> {
@@ -398,6 +400,121 @@ async fn the_file_name_and_the_reason_are_taken_out(app: Application) -> laravel
     redact(&app, a, &cast.pen, &posted, json!({ "part": "name", "ground": "wet" }))
         .await
         .assert_invalid(&["document"]);
+
+    Ok(())
+}
+
+// NOTE: verwerkersovereenkomst art. 7: the declaratie that made the entry holds the same text, so it
+// goes with the entry's description; everything else the member handed in stays.
+#[laravel::test]
+async fn the_description_goes_from_the_declaratie_that_made_the_entry(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _queue = queue::fake();
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    submit(&app, a, &cast.lid, 3495, 7).await.assert_redirect();
+    let declaratie = last(a).await?;
+    let cost = a
+        .scope(async || {
+            Ok(Account::query()
+                .filter(Account::number.eq("4010"))
+                .first_or_fail()
+                .await?
+                .id)
+        })
+        .await?;
+    post(
+        &app,
+        a,
+        &cast.pen,
+        &format!("{DECLARATIES}/{}/goedkeuring", declaratie.id),
+        json!({ "account": cost, "kind": "eigen_kosten" }),
+    )
+    .await
+    .assert_redirect();
+    let approved = last(a).await?;
+    let posted = a
+        .scope(async || JournalEntry::find_or_fail(approved.journal_entry_id.expect("an entry")).await)
+        .await?;
+
+    // Outside a redaction, the description of a decided declaratie never changes.
+    let sql = format!(
+        "UPDATE declaraties SET description = description || '\\x00'::bytea WHERE id = {}",
+        approved.id
+    );
+    let refused = refusal(a, &sql).await.unwrap_or_default();
+    assert!(
+        refused.contains("decided once"),
+        "a decided declaratie keeps its text: {refused}"
+    );
+    redact(
+        &app,
+        a,
+        &cast.pen,
+        &posted,
+        json!({ "part": "description", "ground": "niet_nodig" }),
+    )
+    .await
+    .assert_redirect();
+    a.scope(async || check_now().await).await?;
+
+    let after: Declaratie = last(a).await?;
+    assert_eq!(a.scope(async || after.decrypt_description().await).await?, REDACTED);
+    assert_eq!(
+        (
+            after.cents,
+            after.spent_on,
+            after.status,
+            after.document_id,
+            after.iban_index
+        ),
+        (
+            approved.cents,
+            approved.spent_on,
+            approved.status,
+            approved.document_id,
+            approved.iban_index
+        )
+    );
+
+    Ok(())
+}
+
+// NOTE: verwerkersovereenkomst art. 7 lid 2: a PDF keeps every page as it came, also past the 20 it
+// shows, so a page past them is emptied in the PDF; it has no preview to blank.
+#[laravel::test]
+async fn a_page_past_the_previews_is_emptied_in_the_pdf(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let cast = Cast::new(&app, "A").await?;
+    let a = cast.id;
+    let posted = entry(&cast).await?;
+    let document = attach(&app, &cast, &posted, long_pdf(22), "afschrift.pdf").await;
+    assert_eq!((document.pages, document.file_pages), (20, 22));
+
+    redact(
+        &app,
+        a,
+        &cast.pen,
+        &posted,
+        json!({ "part": "page", "document": document.id, "page": 22, "ground": "wet" }),
+    )
+    .await
+    .assert_redirect();
+
+    let (original, _) = a.scope(async || document.original().await).await?;
+    let text = String::from_utf8_lossy(&original);
+    assert!(!text.contains("Pagina 22 synthetisch"), "the page is empty");
+    assert!(text.contains("Pagina 21 synthetisch"), "the other pages stay");
+    assert!(text.contains("/Count 22"), "every page stays");
+    redact(
+        &app,
+        a,
+        &cast.pen,
+        &posted,
+        json!({ "part": "page", "document": document.id, "page": 23, "ground": "wet" }),
+    )
+    .await
+    .assert_not_found();
 
     Ok(())
 }

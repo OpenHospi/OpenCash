@@ -210,6 +210,80 @@ async fn the_deletion_revokes_the_mollie_connection_first(app: Application) -> l
     .await
 }
 
+// NOTE: Mollie docs "Authentication (via OAuth)": a revoked token is refused on a second revoke.
+// A key OpenBao keeps rolls the run back after the revoke; the next run ends the connection anyway.
+#[laravel::test]
+async fn a_key_openbao_keeps_leaves_a_run_that_the_next_one_finishes(app: Application) -> laravel::Result<()> {
+    let envs = [
+        ("MOLLIE_CLIENT_ID", "app_SyntheticClient01"),
+        ("MOLLIE_CLIENT_SECRET", "synthetic-client-secret"),
+    ];
+    with_own_database(&app, "a_key_openbao_keeps", 4, &envs, async |own| {
+        let gone = liquidated(own).await?;
+        let tokens: Tokens = serde_json::from_value(json!({
+            "access_token": "access_SyntheticAccessToken02",
+            "refresh_token": "refresh_SyntheticRefreshToken02",
+            "scope": app::mollie::SCOPES,
+        }))?;
+        let organization: Organization =
+            serde_json::from_value(json!({ "id": "org_12345679", "name": "Synthetische Dispuut" }))?;
+        gone.scope(async || {
+            let pen = User::query().first_or_fail().await?;
+            accepted(pen.id).await?;
+            MollieConnection::connect(&pen, &tokens, &organization, "test").await
+        })
+        .await?;
+        let bao = own.config().section::<app::config::services::OpenBao>().clone();
+        let live = format!("{}/*", bao.address.trim_end_matches('/'));
+        let key = format!("/v1/transit/keys/vereniging-{gone}");
+        let connected = async || gone.scope(async || MollieConnection::of(gone).await).await;
+        let recorded = async || {
+            db::using_connection(ADMIN_CONNECTION, async {
+                AdminAuditRecord::query()
+                    .filter(AdminAuditRecord::action.eq(AdminAction::KeyDeleted))
+                    .get()
+                    .await
+            })
+            .await
+        };
+
+        {
+            let _http = client::fake()
+                .with(
+                    key.as_str(),
+                    |request: &Request| {
+                        if request.method() == Method::DELETE { 500 } else { 204 }
+                    },
+                )
+                .with("api.mollie.com/oauth2/tokens", 204)
+                .allow_stray_requests([live.as_str()]);
+            assert!(Vereniging::delete_departed().await.is_err());
+        }
+        assert!(exists(gone).await?, "a kept key keeps the vereniging");
+        assert!(connected().await?.is_some(), "the rollback keeps the connection row");
+        assert!(recorded().await?.is_empty(), "a kept key leaves no record");
+
+        let http = client::fake()
+            .with(
+                "api.mollie.com/oauth2/tokens",
+                client::response()
+                    .status(401)
+                    .json(json!({ "status": 401, "title": "Unauthorized Request" })),
+            )
+            .allow_stray_requests([live.as_str()]);
+        Vereniging::delete_departed().await?;
+
+        http.assert_sent(|request: &Request| {
+            request.method() == Method::DELETE && request.url() == "https://api.mollie.com/oauth2/tokens"
+        });
+        assert!(!exists(gone).await?);
+        assert_eq!(recorded().await?.len(), 1);
+
+        Ok(())
+    })
+    .await
+}
+
 // The documents go before the rows; the next run finds the key gone and finishes the rest.
 #[cfg(unix)]
 #[laravel::test]

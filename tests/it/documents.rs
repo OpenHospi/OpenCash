@@ -57,6 +57,30 @@ pub(crate) fn pdf() -> Vec<u8> {
     assemble(&objects, "")
 }
 
+/// A synthetic PDF of `count` pages, page `n` reading "Pagina n synthetisch".
+pub(crate) fn long_pdf(count: usize) -> Vec<u8> {
+    let kids: Vec<String> = (0..count).map(|index| format!("{} 0 R", 4 + 2 * index)).collect();
+    let mut objects = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        format!("<< /Type /Pages /Kids [{}] /Count {count} >>", kids.join(" ")).into_bytes(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+    ];
+    for index in 0..count {
+        let contents = 5 + 2 * index;
+        objects.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents {contents} 0 R /Resources << /Font << /F1 3 0 R >> >> >>"
+            )
+            .into_bytes(),
+        );
+        objects.push(stream(
+            "",
+            format!("BT /F1 18 Tf 40 100 Td (Pagina {} synthetisch) Tj ET", index + 1).as_bytes(),
+        ));
+    }
+    assemble(&objects, "")
+}
+
 /// A synthetic PDF whose one page is locked with a password, as the standard security handler of
 /// revision 2 does (ISO 32000-2, 7.6.4): the empty password does not open it.
 pub(crate) fn locked_pdf() -> Vec<u8> {

@@ -22,7 +22,8 @@ export interface Redacted {
 export interface RedactableDocument {
     id: number;
     name: string;
-    pages: number;
+    /** The pages of the file, past the previews too. */
+    filePages: number;
     counterparty: boolean;
 }
 
@@ -66,7 +67,7 @@ export function RedactDialog({
                       },
                   ]
                 : []),
-            ...Array.from({ length: document.pages }, (_, index) => ({
+            ...Array.from({ length: document.filePages }, (_, index) => ({
                 part: 'page' as const,
                 document: document.id,
                 page: index + 1,

@@ -25,7 +25,7 @@ use super::documents::{claimed_png, locked_pdf, session, stored};
 use super::roles::Cast;
 use super::verenigingen::vereniging;
 
-const DECLARATIES: &str = "/declaraties";
+pub(crate) const DECLARATIES: &str = "/declaraties";
 
 /// A small synthetic photo of a receipt.
 fn photo() -> Vec<u8> {
