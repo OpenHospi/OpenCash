@@ -16,7 +16,8 @@ use webauthn_rs::prelude::{
 
 use crate::http::handlers::issuer_sign_in;
 use crate::http::handlers::passkey_sign_in::answer;
-use crate::http::middleware::{ONE_FACTOR, SignedIn};
+use crate::http::middleware::SignedIn;
+use crate::models::ONE_FACTOR;
 use crate::models::{Issuer, Passkey, PasskeyError, RolePolicy, SecondFactor, User, UserId, backed_up, device_bound};
 
 const CEREMONY: &str = "account_passkeys";

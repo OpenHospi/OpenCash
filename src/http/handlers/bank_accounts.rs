@@ -11,8 +11,8 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::{journal_entries, te_verwerken};
+use crate::models::Locale;
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankStatement, Kostenplaats, KostenplaatsId, LedgerPolicy,
     Registration, RolePolicy, User, today,

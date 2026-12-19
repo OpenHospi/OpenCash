@@ -10,21 +10,27 @@ use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
-use laravel::time::Timestamp;
+use laravel::time::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::encryption;
-use crate::http::handlers::language::Locale;
-use crate::http::middleware::ONE_FACTOR;
-use crate::models::{AuditAction, AuditRecord, PasskeyError, Role, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, Locale, PasskeyError, Role, VerenigingId};
 
 super::id! {
     /// Identifies a user.
     UserId
 }
 
+/// How long a signed-in session lasts at most.
+// NOTE: ASVS 5.0 7.3.2; the cheat sheet gives 4 to 8 hours for a working day. Decided on #66.
+pub const SESSION_LIFETIME: SignedDuration = SignedDuration::from_hours(8);
+
+/// The context key, and the session key, that name the user whose sign-in proved one factor only.
+pub const ONE_FACTOR: &str = "one_factor_user";
+
 /// A person's account in one vereniging. Its person fields are encrypted under the vereniging's
 /// data key.
+
 #[model]
 pub struct User {
     pub id: UserId,

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use super::account_name;
 use crate::http::handlers::home;
 use crate::http::handlers::journal_entries;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     Boekjaar, BoekjaarState, JournalEntry, JournalLine, LedgerPolicy, Movement, Reserve, ReserveTransfer, User,
     Vereniging, movements, reserve_accounts, today,

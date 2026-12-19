@@ -12,7 +12,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::documents;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report;
 use crate::models::{
     Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings,

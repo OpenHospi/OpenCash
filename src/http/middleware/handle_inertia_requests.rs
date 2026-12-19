@@ -6,9 +6,9 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
 use crate::http::handlers::home;
-use crate::http::handlers::language::Locale;
 use crate::http::middleware::sign_in_scope::SIGNED_IN;
 use crate::http::middleware::{SignedIn, session_ends_in};
+use crate::models::Locale;
 use crate::models::User;
 
 pub struct HandleInertiaRequests;

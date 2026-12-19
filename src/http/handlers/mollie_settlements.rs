@@ -7,7 +7,7 @@ use laravel::auth::Authenticated;
 use laravel::http::RequestId;
 use laravel::prelude::*;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{MollieSettlement, MollieSettlementBooking, MollieSettlementId, User};
 
 /// Books the costs Mollie withheld from a settlement on the cost account the penningmeester chose.

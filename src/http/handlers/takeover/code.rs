@@ -11,9 +11,9 @@ use laravel::validation::invalid;
 
 use super::{Page, TAKEOVER, reached, redirect_to};
 use crate::config::signup::SignupLimits;
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::signup::code::props_of;
 use crate::http::handlers::signup::send_code;
+use crate::models::Locale;
 use crate::models::{CODE_ATTEMPTS, CodeCheck};
 
 /// The code from the e-mail.

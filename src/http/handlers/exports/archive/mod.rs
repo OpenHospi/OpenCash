@@ -20,7 +20,7 @@ use zip::write::{SimpleFileOptions, StreamWriter, ZipWriter};
 
 use super::super::reports::export::neutralised;
 use super::super::reports::{balans, btw, grootboek, kostenplaatsen, saldibalans, staat_van_baten_en_lasten};
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report;
 use crate::models::xaf_switch::FileKind;
 use crate::models::{Boekjaar, Boekjaren, BtwStatus, XafFile, XafSwitch};

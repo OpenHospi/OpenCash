@@ -25,8 +25,8 @@ use super::{
 };
 use crate::config::admin::AdminDashboard;
 use crate::encryption;
-use crate::http::handlers::language::Locale;
 use crate::kvk::{KvkCheck, KvkNumber};
+use crate::models::Locale;
 
 /// How the applicant signed in when the vereniging was founded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]

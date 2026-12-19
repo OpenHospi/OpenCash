@@ -11,8 +11,8 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::betalingen_aan_personen::{limits, overview_of, year_of};
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::reports::export::{Cell, Format, Table};
+use crate::models::Locale;
 use crate::models::{AdultChoice, LedgerPolicy, Ontvanger, OntvangerId, Register, User};
 
 /// Picks the calendar year and the file to export to.

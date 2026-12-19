@@ -9,7 +9,7 @@ use laravel::http::RequestId;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{MollieDayBooking, MollieTransaction, User};
 
 /// Books the day's payments, refunds and chargebacks as the penningmeester coded them.

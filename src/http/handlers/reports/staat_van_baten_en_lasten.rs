@@ -12,8 +12,8 @@ use serde_json::json;
 
 use super::export::{Cell, Table};
 use super::{Prior, ReportQuery, account_name, bestuurders, groups, prior_boekjaar};
-use crate::http::handlers::language::Locale;
 use crate::models::Boekjaren;
+use crate::models::Locale;
 use crate::models::report::{self, AccountSaldo, Resultaat};
 use crate::models::xaf_switch::{self, PriorYear};
 use crate::models::{AccountKind, LedgerPolicy, User};

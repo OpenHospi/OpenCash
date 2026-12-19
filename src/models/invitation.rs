@@ -14,8 +14,8 @@ use laravel::url;
 use serde_json::Value;
 
 use crate::config::invitations::InvitationLimits;
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::{invitations, sign_in};
+use crate::models::Locale;
 use crate::models::boekjaar::today;
 use crate::models::{
     AuditAction, AuditRecord, Grant, MailKind, Passkey, Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId,

@@ -24,8 +24,8 @@ use serde_json::Value;
 use crate::config::admin::AdminDashboard;
 use crate::encryption;
 use crate::http::handlers::home;
-use crate::http::handlers::language::Locale;
 use crate::kvk::extract::{Extract, Outcome};
+use crate::models::Locale;
 use crate::models::boekjaar::today;
 use crate::models::{
     AuditAction, AuditRecord, BoardRole, Invitation, MailKind, Offer, Person, Role, User, UserId, Vereniging,

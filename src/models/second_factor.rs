@@ -12,7 +12,7 @@ use serde_json::Value;
 use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, RequestChallengeResponse, Webauthn};
 
 use crate::http::handlers::account_passkeys;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     AuditAction, AuditRecord, MailKind, Passkey, PasskeyError, Role, User, UserId, Vereniging, VerenigingId,
     device_bound,

@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use super::account_name;
 use super::export::{Cell, Format, Table};
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report::{self, Descriptions, Lines};
 use crate::models::{
     Begroting, BegrotingId, Boekjaar, BoekjaarId, BudgetWarning, BudgetWarnings, Kostenplaats, KostenplaatsId,

@@ -12,7 +12,7 @@ use serde_json::json;
 
 use super::export::{Cell, Table};
 use super::{ReportQuery, account_name};
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report;
 use crate::models::{AccountId, Boekjaar, Boekjaren};
 use crate::models::{LedgerPolicy, User};

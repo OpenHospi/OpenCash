@@ -26,7 +26,7 @@ use super::{
 };
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::exports;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 
 /// The days after the end date that everything stays readable and the export downloads.
 // NOTE: Verordening (EU) 2023/2854 art. 25 lid 2 onder a and g; verwerkersovereenkomst art. 15 lid 4.

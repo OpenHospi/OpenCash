@@ -11,7 +11,7 @@ use opencash_money::Side;
 use serde_json::{Value, json};
 
 use crate::http::handlers::journal_entries;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::beginbalans::{self, Beginbalans};
 
 use crate::models::xaf_switch::CodeKind;

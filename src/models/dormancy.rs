@@ -14,8 +14,8 @@ use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
 use serde_json::Value;
 
-use crate::http::handlers::language::Locale;
 use crate::http::handlers::sign_in;
+use crate::models::Locale;
 use crate::models::{MailKind, MollieConnection, RoleKind, Vereniging, VerenigingId, today};
 
 /// The months without a role holder's sign-in after which the vereniging is dormant.

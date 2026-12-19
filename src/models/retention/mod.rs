@@ -20,7 +20,7 @@ use laravel::time::civil::Date;
 use serde_json::Value;
 
 use crate::http::handlers::exports;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     AuditAction, AuditRecord, Boekjaar, BoekjaarId, JournalEntryId, MailKind, Person, Role, RoleKind, Vereniging,
     VerenigingId, XafFile, XafFileId, today,

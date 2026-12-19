@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use app::config::database::ADMIN_CONNECTION;
 use app::encryption;
-use app::http::handlers::language::Locale;
+use app::models::Locale;
 use app::models::{
     AuditAction, AuditRecord, DeletionConfirmedMail, Grant, Kostenplaats, LeaveError, LeavingMail, LeavingNotice,
     Person, TENANT_TABLES, User, UserId, Vereniging, VerenigingId, today,

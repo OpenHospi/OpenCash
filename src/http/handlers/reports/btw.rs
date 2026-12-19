@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::account_name;
 use super::export::{Cell, Format, Table};
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::report::{self, BtwFigure};
 use crate::models::{Boekjaren, BtwStatus, LedgerPolicy, User, Vereniging, VerenigingId, today};
 use crate::rules::BtwForm;

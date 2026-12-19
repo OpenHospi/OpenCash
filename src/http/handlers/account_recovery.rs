@@ -9,7 +9,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::http::handlers::account_recovery_code;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{Recovery, User, Vereniging};
 
 pub(crate) const RECOVERY: &str = "account_recovery";

@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use opencash_money::decimal;
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 
 /// The file a report goes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]

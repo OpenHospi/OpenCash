@@ -9,7 +9,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{Account, LedgerPolicy, RgsMove, RolePolicy, User, Vereniging, today};
 
 /// Lists the accounts the chart shows, enabled or not, with the number length, and the proposed or confirmed move to a later RGS release.

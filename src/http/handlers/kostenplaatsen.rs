@@ -13,7 +13,7 @@ use laravel::prelude::*;
 use laravel::validation::Sometimes;
 use serde_json::{Value, json};
 
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{
     Account, Kostenplaats, KostenplaatsId, Kostenplaatsgroep, LedgerPolicy, RolePolicy, Subkostenplaats,
     SubkostenplaatsId, User, Vereniging, today,

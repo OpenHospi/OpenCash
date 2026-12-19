@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::{Account, Page, SIGNUP, reached, redirect_to, refuse_past_the_limits, send_code};
 use crate::config::signup::SignupLimits;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{BoardRole, Person, agreement};
 
 /// The applicant.

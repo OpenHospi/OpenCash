@@ -34,6 +34,7 @@ mod known_device;
 mod kostenplaats;
 mod kvk_extract;
 mod leaving;
+mod locale;
 mod mollie_automatic;
 mod mollie_connection;
 mod mollie_day;
@@ -127,6 +128,7 @@ pub use leaving::{
     DeletionConfirmedMail, ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, LeavingMail, LeavingNotice,
     READ_ONLY_DAYS, TENANT_TABLES,
 };
+pub use locale::Locale;
 pub use mollie_automatic::MollieAutomatic;
 pub use mollie_connection::{
     MollieCongressusProfile, MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,
@@ -165,7 +167,7 @@ pub use takeover::{
     NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverMailing, TakeoverObjectedMail, TakeoverPolicy,
     TakeoverRequest, TakeoverRequestedMail, TeamTakeoverMail, TeamTakeoverNotice,
 };
-pub use user::{Person, User, UserId, Users};
+pub use user::{ONE_FACTOR, Person, SESSION_LIFETIME, User, UserId, Users};
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,
     VerenigingStatus,

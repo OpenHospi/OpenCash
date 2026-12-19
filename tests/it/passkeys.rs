@@ -4,8 +4,8 @@
 //! A signed-in user's own passkeys: adding and removing one after a fresh sign-in, the notice and
 //! the audit record of each change.
 
-use app::http::handlers::language::Locale;
 use app::http::middleware::SignedIn;
+use app::models::Locale;
 use app::models::{
     AuditAction, AuditRecord, Passkey, PasskeyChange, PasskeyChangedMail, PasskeyNotice, Role, User, UserId,
     VerenigingId,

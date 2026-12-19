@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::{Declaratie, DeclaratieId};
 use crate::http::handlers::declaraties;
-use crate::http::handlers::language::Locale;
+use crate::models::Locale;
 use crate::models::{MailKind, User, Vereniging, VerenigingId};
 
 /// The e-mail to the submitter of a declaratie, with its amount, its description and a link to it.

@@ -4,7 +4,7 @@
 //! Every e-mail OpenCash sends, rendered through the job that sends it, says which vereniging it is
 //! about and what happened (#661).
 
-use app::http::handlers::language::Locale;
+use app::models::Locale;
 use app::models::dormancy::{DormancyMail, DormancyMailing};
 use app::models::retention::{KeptMail, RetentionMail, RetentionMailing};
 use app::models::{
