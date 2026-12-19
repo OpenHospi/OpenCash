@@ -30,8 +30,8 @@ async fn lines_of(kind: FileKind) -> laravel::Result<usize> {
     Ok(count as usize)
 }
 
-// NOTE: BW 2:10 lid 3 and AWR art. 52 lid 4 (7 years); docs/ARCHITECTURE.md 4.11: the export year
-// and the notices 3 months, 1 month and 1 week before; the closed year ends before the first.
+// NOTE: BW 2:10 lid 3 and AWR art. 52 lid 4 (7 years); docs/ARCHITECTURE.md 4.11: one year more and
+// one notice 3 months before; the closed year ends before the first.
 #[laravel::test]
 async fn the_closed_file_goes_on_its_own_date_and_the_current_file_stays(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
@@ -53,9 +53,8 @@ async fn the_closed_file_goes_on_its_own_date_and_the_current_file_stays(app: Ap
     for (on, notices) in [
         (date(2034, 5, 30), 0),
         (date(2034, 5, 31), 1),
-        (date(2034, 7, 31), 2),
-        (date(2034, 8, 24), 3),
-        (date(2034, 8, 31), 3),
+        (date(2034, 7, 31), 1),
+        (date(2034, 8, 31), 1),
     ] {
         run_on(&app, on).await?;
         assert_eq!(queue.pushed::<RetentionMailing>().len(), notices, "notices on {on}");
@@ -67,14 +66,15 @@ async fn the_closed_file_goes_on_its_own_date_and_the_current_file_stays(app: Ap
     }
     let pushed = queue.pushed::<RetentionMailing>();
     let job = pushed[0].job();
-    assert_eq!(job.xaf_file, Some(closed));
+    assert_eq!((job.xaf_file, job.deleted_from), (Some(closed), date(2034, 9, 1)));
 
     let mail = mail::fake();
     app.job(RetentionMailing { ..*job }).await.assert_succeeded();
     mail.assert_sent_where::<RetentionMail>(|notice| {
         notice.has_to("pen@example.test")
             && notice.text().is_some_and(|text| {
-                text.contains("De XAF van boekjaar 2025-09-01 tot en met 2026-08-31") && text.contains("2034-09-01")
+                text.contains("de XAF van boekjaar 2025-09-01 tot en met 2026-08-31")
+                    && text.contains("Op of na 2034-09-01")
             })
     });
 
