@@ -6,8 +6,8 @@
 use laravel::db;
 
 use super::{Archive, open};
-use crate::http::handlers::reports::export::decimal;
 use crate::models::Boekjaar;
+use opencash_money::decimal;
 
 #[derive(db::FromRow)]
 struct NamedRow {

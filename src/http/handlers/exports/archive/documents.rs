@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use laravel::db;
 
 use super::Archive;
-use crate::http::handlers::reports::export::decimal;
 use crate::models::{Boekjaar, Document, DocumentId};
+use opencash_money::decimal;
 
 #[derive(db::FromRow)]
 struct DocumentRow {

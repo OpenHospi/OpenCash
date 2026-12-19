@@ -9,8 +9,8 @@ use laravel::db;
 
 use super::{Archive, open};
 use crate::encryption::KeyError;
-use crate::http::handlers::reports::export::decimal;
 use crate::models::{BankFile, Boekjaar, LineDetails};
+use opencash_money::decimal;
 
 #[derive(db::FromRow)]
 struct BankAccountRow {

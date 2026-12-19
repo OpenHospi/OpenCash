@@ -11,10 +11,10 @@ use opencash_money::Cents;
 use opencash_xaf::{AccountKind, Auditfile, FiscalYear, LedgerAccount, OpeningLine, Transaction, TransactionLine};
 
 use super::{Archive, open};
-use crate::http::handlers::reports::export::decimal;
 use crate::models::report;
 use crate::models::xaf_switch;
 use crate::models::{Boekjaar, Vereniging, today};
+use opencash_money::decimal;
 
 #[derive(db::FromRow)]
 struct AccountRow {
