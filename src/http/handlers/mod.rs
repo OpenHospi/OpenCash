@@ -103,6 +103,8 @@ pub mod recurring_bookings;
 pub mod recurring_skips;
 pub mod redactions;
 pub mod reports;
+pub mod reserves;
+pub mod resultaatbestemmingen;
 pub mod review_answers;
 pub mod rgs_moves;
 pub mod roles;

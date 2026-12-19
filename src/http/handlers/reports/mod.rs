@@ -9,6 +9,7 @@ pub mod export;
 pub mod grootboek;
 pub mod herziening;
 pub mod kostenplaatsen;
+pub mod reserves;
 pub mod saldibalans;
 pub mod staat_van_baten_en_lasten;
 

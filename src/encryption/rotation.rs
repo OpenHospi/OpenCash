@@ -58,6 +58,8 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("documents", "name"),
     ("documents", "counterparty"),
     ("boekjaar_reopenings", "reason"),
+    ("reserves", "purpose"),
+    ("reserve_transfers", "reason"),
     ("herziening_ratios", "reason"),
     ("bank_accounts", "iban"),
     ("bank_lines", "details"),

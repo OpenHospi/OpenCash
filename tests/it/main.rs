@@ -82,6 +82,7 @@ mod recurring_bookings;
 mod redactions;
 mod rekey_user;
 mod reports;
+mod reserves;
 mod retention;
 mod rgs_mutatie;
 mod rgs_named;

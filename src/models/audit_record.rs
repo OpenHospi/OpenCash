@@ -50,6 +50,13 @@ pub enum AuditAction {
     /// The penningmeester recorded that the ALV extended the term of the jaarstukken; the subject
     /// is the boekjaar.
     JaarstukkenTermExtended,
+    /// The penningmeester recorded or changed the purpose and decision of a reserve; the subject
+    /// is its account.
+    ReserveSet,
+    /// The penningmeester released a reserve or redesignated it; the subject is the transfer.
+    ReserveTransferred,
+    /// The penningmeester booked the resultaatbestemming of a boekjaar; the subject is its row.
+    ResultaatbestemmingBooked,
     /// The penningmeester set a row of the btw aangifteschema; the subject is the vereniging.
     AangifteschemaChanged,
     /// The penningmeester set a row of the btw status; the subject is the vereniging.
