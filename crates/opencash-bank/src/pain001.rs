@@ -11,7 +11,7 @@
 use std::fmt::Write as _;
 
 use jiff::civil::{Date, DateTime};
-use opencash_money::{Amount, Cents, decimal};
+use opencash_money::{Amount, Cents};
 use thiserror::Error;
 
 use crate::Iban;
@@ -143,7 +143,7 @@ pub fn write_pain001(file: &CreditTransfers<'_>) -> Result<String, Pain001Error>
             .map_err(|_| Pain001Error::Total)?;
     }
     let count = file.transfers.len();
-    let total = decimal(total.get());
+    let total = total.decimal();
 
     let mut xml = String::with_capacity(count.saturating_mul(640).saturating_add(1_200));
     xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -188,7 +188,7 @@ pub fn write_pain001(file: &CreditTransfers<'_>) -> Result<String, Pain001Error>
              <Amt><InstdAmt Ccy=\"EUR\">{}</InstdAmt></Amt>\
              <Cdtr><Nm>{}</Nm></Cdtr><CdtrAcct><Id><IBAN>{}</IBAN></Id></CdtrAcct>",
             reference(transfer.end_to_end_id)?,
-            decimal(transfer.amount.get()),
+            transfer.amount.cents().decimal(),
             name(transfer.creditor_name, 70)?,
             transfer.creditor_iban.as_str(),
         );

@@ -6,6 +6,7 @@
 use laravel::mail::Mailable;
 use laravel::queue::{Queueable, job};
 use laravel::url;
+use opencash_money::Cents;
 use serde_json::Value;
 
 use crate::http::handlers::declaraties;
@@ -34,7 +35,13 @@ impl DeclaratieMail {
     /// # Errors
     ///
     /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, vereniging: &str, cents: i64, description: &str, link: String) -> laravel::Result<Self> {
+    pub fn new(
+        locale: Locale,
+        vereniging: &str,
+        cents: Cents,
+        description: &str,
+        link: String,
+    ) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "declaratie_submitted")?;
         let why = crate::mail::why(&t, "declaratie_submitted")?.replace(":vereniging", vereniging);
         Ok(Self {
@@ -77,7 +84,7 @@ impl DeclaratieNotice {
                 let notice = DeclaratieMail::new(
                     submitter.language().await?,
                     &Vereniging::find_or_fail(vereniging).await?.name,
-                    declaratie.cents,
+                    Cents::new(declaratie.cents)?,
                     &declaratie.decrypt_description().await?,
                     url::route(declaraties::show, declaratie.id)?,
                 )?;

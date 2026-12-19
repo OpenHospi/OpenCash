@@ -8,6 +8,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde_json::json;
 
 use crate::http::handlers::betalingen_aan_personen::{limits, overview_of, year_of};
@@ -54,12 +55,12 @@ pub async fn show(
         for (month, cents) in (1..).zip(months) {
             table.rows.push(vec![
                 Cell::Text(table.text(&format!("monthNames.{month}"))?),
-                Cell::Cents(cents),
+                Cell::Cents(Cents::new(cents)?),
             ]);
         }
         table.rows.push(vec![
             Cell::Text(table.text("total")?),
-            Cell::Cents(overview.as_ref().map_or(0, |overview| overview.total)),
+            Cell::Cents(Cents::new(overview.as_ref().map_or(0, |overview| overview.total))?),
         ]);
         return Ok(table.download(format)?.into_response());
     }
