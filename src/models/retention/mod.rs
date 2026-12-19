@@ -22,7 +22,7 @@ use serde_json::Value;
 use crate::http::handlers::exports;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    AuditAction, AuditRecord, Boekjaar, BoekjaarId, JournalEntryId, MailKind, Person, Role, RoleKind, User, Vereniging,
+    AuditAction, AuditRecord, Boekjaar, BoekjaarId, JournalEntryId, MailKind, Person, Role, RoleKind, Vereniging,
     VerenigingId, XafFile, XafFileId, today,
 };
 
@@ -198,15 +198,7 @@ async fn queue_files(vereniging: VerenigingId, erased: Erased) -> laravel::Resul
 /// Lists who hears about a deletion: the penningmeester and every bestuurslid, each in their own
 /// language, and the role address of the signup.
 async fn mail_recipients(vereniging: VerenigingId) -> laravel::Result<Vec<(Person, Locale)>> {
-    let bestuur = Role::current()
-        .filter(Role::vereniging_id.eq(vereniging))
-        .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
-        .select_column(Role::user_id);
-    let users = User::query()
-        .filter(User::vereniging_id.eq(vereniging))
-        .filter(User::id.is_in(bestuur))
-        .get()
-        .await?;
+    let users = Role::holders(vereniging, &RoleKind::BESTUUR).await?;
     let mut recipients = Vec::with_capacity(users.len() + 1);
     for user in &users {
         recipients.push((user.person().await?, user.language().await?));

@@ -114,10 +114,7 @@ impl NoticeMailingJob {
                     return Ok(Vec::new());
                 };
                 let mut recipients = Vec::new();
-                for recipient in found
-                    .notice_recipients(&[RoleKind::Penningmeester, RoleKind::Bestuur])
-                    .await?
-                {
+                for recipient in found.notice_recipients(&RoleKind::BESTUUR).await? {
                     let mail = NoticeMail::new(recipient.locale, &found.name, &notice)?;
                     recipients.push((recipient.user, recipient.address, mail));
                 }
