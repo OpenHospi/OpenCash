@@ -327,7 +327,6 @@ const en: Messages = {
         members: 'Choose up to 2000 members to invite.',
         passkeyUnknown: 'OpenCash does not know this passkey. Choose another passkey.',
         unknownVereniging: 'You can no longer sign in through this association. Choose again.',
-        noAccount: 'No account found. Ask your treasurer for an invitation.',
         recoveryCode: 'Enter one of your recovery codes.',
         emailedCode: 'This code is not right. Check your e-mail and try again.',
         recoveryOver: 'This recovery has expired. Start again.',

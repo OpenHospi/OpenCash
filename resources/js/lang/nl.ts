@@ -332,7 +332,6 @@ const nl = {
         members: 'Kies tot 2000 leden om uit te nodigen.',
         passkeyUnknown: 'OpenCash kent deze passkey niet. Kies een andere passkey.',
         unknownVereniging: 'Via deze vereniging kun je niet meer inloggen. Kies opnieuw.',
-        noAccount: 'Geen account gevonden. Vraag je penningmeester om een uitnodiging.',
         recoveryCode: 'Vul een van je herstelcodes in.',
         emailedCode: 'Deze code klopt niet. Kijk in je e-mail en probeer het opnieuw.',
         recoveryOver: 'Dit herstel is verlopen. Begin opnieuw.',
