@@ -118,18 +118,21 @@ pub async fn show(Authenticated(user): Authenticated<User>, request: Request) ->
         beginbalans::saldi(&boekjaar, entry.as_ref()).await?
     };
     // The posted opening entry balances, so its debit total is its credit total.
-    let total: Option<i64> = entry.is_some().then(|| {
-        rows.iter()
-            .map(|saldo| {
-                if saldo.side == Side::Credit {
-                    -saldo.cents
-                } else {
-                    saldo.cents
-                }
-            })
-            .filter(|signed| *signed > 0)
-            .sum()
-    });
+    let total = match &entry {
+        Some(_) => Some(
+            rows.iter()
+                .map(|saldo| {
+                    if saldo.side == Side::Credit {
+                        saldo.cents.negated()
+                    } else {
+                        saldo.cents
+                    }
+                })
+                .filter(|signed| *signed > Cents::ZERO)
+                .try_fold(Cents::ZERO, Cents::checked_add)?,
+        ),
+        None => None,
+    };
     let saldi: Vec<Value> = rows
         .into_iter()
         .map(|saldo| {

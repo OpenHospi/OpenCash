@@ -10,7 +10,7 @@ use app::models::{
 };
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
-use opencash_money::Side;
+use opencash_money::{Cents, Side};
 use serde_json::{Value, json};
 
 use super::bank_import::{iban, number};
@@ -211,7 +211,7 @@ async fn open_items_add_up_per_relatie_and_a_settlement_nets_them_out(app: Appli
     let reversed = a
         .scope(async || {
             JournalLine::query()
-                .filter(JournalLine::account_id.eq(debiteuren) & JournalLine::amount.eq(-50_000))
+                .filter(JournalLine::account_id.eq(debiteuren) & JournalLine::amount.eq(Cents::new(-50_000)?))
                 .first_or_fail()
                 .await
         })
