@@ -4,10 +4,11 @@
 //! The kostenplaatsen, their subkostenplaatsen, groups and budgets.
 
 use laravel::db;
-
-use super::{Archive, open};
-use crate::models::Boekjaar;
 use opencash_money::decimal;
+
+use super::Archive;
+use crate::encryption;
+use crate::models::Boekjaar;
 
 #[derive(db::FromRow)]
 struct NamedRow {
@@ -65,7 +66,12 @@ pub(super) async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: 
     for place in places {
         table.push(vec![
             format!("{:03}", place.number),
-            open(vereniging, format!("kostenplaatsen/{}/name", place.id), &place.name).await?,
+            encryption::decrypt_text(
+                vereniging,
+                &encryption::record("kostenplaatsen", place.id, "name"),
+                &place.name,
+            )
+            .await?,
             place.is_commissie.to_string(),
             place.active.to_string(),
         ]);
@@ -82,9 +88,9 @@ pub(super) async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: 
     for group in groups {
         table.push(vec![
             group.start.to_string(),
-            open(
+            encryption::decrypt_text(
                 vereniging,
-                format!("kostenplaatsgroepen/{}/name", group.id),
+                &encryption::record("kostenplaatsgroepen", group.id, "name"),
                 &group.name,
             )
             .await?,
@@ -107,7 +113,12 @@ pub(super) async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: 
     for sub in subs {
         table.push(vec![
             format!("{:03}.{:02}", sub.kostenplaats, sub.number),
-            open(vereniging, format!("subkostenplaatsen/{}/name", sub.id), &sub.name).await?,
+            encryption::decrypt_text(
+                vereniging,
+                &encryption::record("subkostenplaatsen", sub.id, "name"),
+                &sub.name,
+            )
+            .await?,
             sub.active.to_string(),
         ]);
     }
@@ -125,7 +136,12 @@ pub(super) async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: 
     for version in versions {
         table.push(vec![
             version.version.to_string(),
-            open(vereniging, format!("begrotingen/{}/name", version.id), &version.name).await?,
+            encryption::decrypt_text(
+                vereniging,
+                &encryption::record("begrotingen", version.id, "name"),
+                &version.name,
+            )
+            .await?,
             version.adopted_on.unwrap_or_default(),
             decimal(version.onvoorzien),
         ]);

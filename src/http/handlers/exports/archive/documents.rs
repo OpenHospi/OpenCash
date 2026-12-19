@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 
 use laravel::db;
+use opencash_money::decimal;
 
 use super::Archive;
 use crate::models::{Boekjaar, Document, DocumentId};
-use opencash_money::decimal;
 
 #[derive(db::FromRow)]
 struct DocumentRow {

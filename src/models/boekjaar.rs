@@ -12,7 +12,7 @@ use laravel::url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::http::handlers::boekjaren;
 use crate::http::handlers::language::Locale;
 use crate::models::{
@@ -46,11 +46,14 @@ impl Reopening {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the reason does not decrypt for this reopening.
+    /// Returns a [`KeyError`](encryption::KeyError) when the reason does not decrypt for this reopening.
     pub async fn decrypt_reason(&self) -> laravel::Result<String> {
-        let reason = encryption::decrypt(self.vereniging_id, &reason_record(self.id), &self.reason).await?;
-
-        String::from_utf8(reason).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("boekjaar_reopenings", self.id, "reason"),
+            &self.reason,
+        )
+        .await
     }
 }
 
@@ -189,7 +192,7 @@ impl Boekjaar {
     /// # Errors
     ///
     /// Returns a `422` without a reason, a `403` when `actor` is not the penningmeester, a `404`
-    /// when the boekjaar is not afgesloten, and a [`KeyError`] when the reason cannot be encrypted.
+    /// when the boekjaar is not afgesloten, and a [`KeyError`](encryption::KeyError) when the reason cannot be encrypted.
     pub async fn reopen(actor: &User, id: BoekjaarId, reason: &str) -> laravel::Result<()> {
         let reason = reason.trim();
         (!reason.is_empty()).then_some(()).or_abort(422)?;
@@ -205,7 +208,12 @@ impl Boekjaar {
             vereniging_id: vereniging,
             boekjaar_id: id,
             reopened_by: actor.id,
-            reason: encryption::encrypt(vereniging, &reason_record(reopening), reason.as_bytes()).await?,
+            reason: encryption::encrypt(
+                vereniging,
+                &encryption::record("boekjaar_reopenings", reopening, "reason"),
+                reason.as_bytes()
+            )
+            .await?,
         })
         .await?;
 
@@ -530,10 +538,6 @@ impl ReopenedNotice {
             None => Ok(()),
         }
     }
-}
-
-fn reason_record(reopening: ReopeningId) -> String {
-    format!("boekjaar_reopenings/{reopening}/reason")
 }
 
 /// Who may open, close, reopen and adopt a boekjaar.

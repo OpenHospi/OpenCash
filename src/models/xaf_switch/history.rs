@@ -7,7 +7,7 @@ use laravel::db;
 use laravel::time::civil::Date;
 
 use super::{FileKind, XafLineId};
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::report::{self, AccountSaldo, Resultaat, SaldoRow};
 use crate::models::{Boekjaar, UserId};
 
@@ -137,16 +137,15 @@ pub async fn history(boekjaar: &Boekjaar) -> laravel::Result<Vec<HistoryRow>> {
     .await?;
     let mut shown = Vec::with_capacity(rows.len());
     for row in rows {
-        let plaintext = encryption::decrypt(
-            vereniging,
-            &format!("xaf_lines/{}/description", row.id),
-            &row.description,
-        )
-        .await?;
         shown.push(HistoryRow {
             transaction: row.transaction,
             booked_on: row.booked_on,
-            description: String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable)?,
+            description: encryption::decrypt_text(
+                vereniging,
+                &encryption::record("xaf_lines", row.id, "description"),
+                &row.description,
+            )
+            .await?,
             account: row.account,
             kostenplaats: row.kostenplaats,
             subkostenplaats: row.subkostenplaats,

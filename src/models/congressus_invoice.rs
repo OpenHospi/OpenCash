@@ -124,7 +124,12 @@ impl CongressusInvoice {
                     vat: invoice.vat.ten_thousandths(),
                     price_paid: invoice.price_paid.ten_thousandths(),
                     price_unpaid: invoice.price_unpaid.ten_thousandths(),
-                    details: encryption::encrypt(vereniging, &record(id), &details).await?,
+                    details: encryption::encrypt(
+                        vereniging,
+                        &encryption::record("congressus_invoices", id, "details"),
+                        &details
+                    )
+                    .await?,
                     synced_at: laravel::now().timestamp(),
                 })
                 .await
@@ -148,7 +153,12 @@ impl CongressusInvoice {
                     vat: invoice.vat.ten_thousandths(),
                     price_paid: invoice.price_paid.ten_thousandths(),
                     price_unpaid: invoice.price_unpaid.ten_thousandths(),
-                    details: encryption::encrypt(vereniging, &record(id), &details).await?,
+                    details: encryption::encrypt(
+                        vereniging,
+                        &encryption::record("congressus_invoices", id, "details"),
+                        &details
+                    )
+                    .await?,
                 })
                 .await
                 .map(drop)
@@ -164,7 +174,12 @@ impl CongressusInvoice {
     ///
     /// Returns a key error when the details do not decrypt, and a JSON error when they do not read.
     pub async fn decrypt_details(&self) -> laravel::Result<Details> {
-        let plain = encryption::decrypt(self.vereniging_id, &record(self.id), &self.details).await?;
+        let plain = encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("congressus_invoices", self.id, "details"),
+            &self.details,
+        )
+        .await?;
 
         Ok(serde_json::from_slice(&plain)?)
     }
@@ -194,7 +209,12 @@ impl CongressusInvoice {
             for item in &mut details.items {
                 item.description = item.description.as_ref().map(|_| REDACTED.to_owned());
             }
-            let details = encryption::encrypt(vereniging, &record(invoice.id), &serde_json::to_vec(&details)?).await?;
+            let details = encryption::encrypt(
+                vereniging,
+                &encryption::record("congressus_invoices", invoice.id, "details"),
+                &serde_json::to_vec(&details)?,
+            )
+            .await?;
             update!(invoice {
                 details,
                 redacted_at: Some(laravel::now().timestamp()),
@@ -204,10 +224,6 @@ impl CongressusInvoice {
 
         Ok(())
     }
-}
-
-fn record(id: CongressusInvoiceId) -> String {
-    format!("congressus_invoices/{id}/details")
 }
 
 /// The job that reads a vereniging's sale invoices from Congressus. It waits on the queue with

@@ -4,10 +4,11 @@
 //! The declaraties of the boekjaar with their decisions.
 
 use laravel::db;
-
-use super::{Archive, open};
-use crate::models::Boekjaar;
 use opencash_money::decimal;
+
+use super::Archive;
+use crate::encryption;
+use crate::models::Boekjaar;
 
 #[derive(db::FromRow)]
 struct DeclaratieRow {
@@ -63,17 +64,17 @@ pub(super) async fn declaraties(archive: &mut Archive, boekjaar: &Boekjaar) -> l
     .await?;
     let mut table = Vec::with_capacity(rows.len());
     for row in rows {
-        let record = |column: &str| format!("declaraties/{}/{column}", row.id);
+        let record = |column: &str| encryption::record("declaraties", row.id, column);
         let iban = match &row.iban {
-            Some(sealed) => open(vereniging, record("iban"), sealed).await?,
+            Some(sealed) => encryption::decrypt_text(vereniging, &record("iban"), sealed).await?,
             None => String::new(),
         };
         let holder = match &row.holder {
-            Some(sealed) => open(vereniging, record("holder"), sealed).await?,
+            Some(sealed) => encryption::decrypt_text(vereniging, &record("holder"), sealed).await?,
             None => String::new(),
         };
         let reason = match &row.reason {
-            Some(sealed) => open(vereniging, record("reason"), sealed).await?,
+            Some(sealed) => encryption::decrypt_text(vereniging, &record("reason"), sealed).await?,
             None => String::new(),
         };
         table.push(vec![
@@ -81,7 +82,7 @@ pub(super) async fn declaraties(archive: &mut Archive, boekjaar: &Boekjaar) -> l
             row.submitted_by.to_string(),
             row.submitted_at,
             row.spent_on,
-            open(vereniging, record("description"), &row.description).await?,
+            encryption::decrypt_text(vereniging, &record("description"), &row.description).await?,
             decimal(row.cents),
             iban,
             holder,

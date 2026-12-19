@@ -3,9 +3,10 @@
 
 //! The register "Betalingen aan personen": the people the vereniging pays and what it paid them.
 
+use opencash_money::decimal;
+
 use super::Archive;
 use crate::models::{Betaling, Boekjaar, Ontvanger, OntvangerJaar, RegelingJaar};
-use opencash_money::decimal;
 
 /// Writes every person of the register, the payments of the boekjaar, and what the vereniging
 /// recorded for each calendar year the boekjaar reaches into.
