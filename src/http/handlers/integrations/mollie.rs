@@ -11,7 +11,8 @@ use crate::models::Locale;
 use crate::models::{Account, Bookable, CongressusKey, MollieConnection, MollieConnectionError, User, today};
 use crate::mollie;
 
-/// The connected Mollie organisation and its settings; null while Mollie is not connected. The
+/// The connected Mollie organisation and its settings, with whether Mollie's webhooks reach
+/// OpenCash; null while Mollie is not connected. The
 /// penningmeester also gets `setup`: the start, the opening entry, and with a Congressus key the
 /// website profiles.
 pub(super) async fn details(user: &User, can_edit: bool, source: &str, request: &Request) -> laravel::Result<Value> {
@@ -42,6 +43,7 @@ pub(super) async fn details(user: &User, can_edit: bool, source: &str, request: 
         "organization": connection.organization_name().await?,
         "balance": balance,
         "connectedAt": connection.connected_at,
+        "webhook": connection.webhook_id.is_some(),
         "congressusProfile": connection.congressus_profile,
         "automatic": match connection.automatic().await? {
             Some((by, stands_still)) => Some(json!({

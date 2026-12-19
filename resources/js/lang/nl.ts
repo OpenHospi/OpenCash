@@ -776,23 +776,13 @@ const nl = {
     jaarafsluiting: {
         title: (year: string) => `Jaarafsluiting ${year}`,
         open: (n: number) => `${n} open`,
-        accruals: 'Nog te ontvangen en nog te betalen',
-        ontvangen: 'Nog te ontvangen',
-        betalen: 'Nog te betalen',
-        addOntvangen: 'Nog te ontvangen boeken',
-        addBetalen: 'Nog te betalen boeken',
         booked: (entry: string) => `Geboekt in ${entry}`,
-        notBooked: 'Nog niet geboekt',
         close: 'Boekjaar afsluiten',
         closeTitle: (year: string) => `Boekjaar ${year} afsluiten?`,
         closeLine: 'Daarna neemt dit boekjaar geen nieuwe boekingen aan.',
         closeReason: (open: number) =>
             `${open} ${open === 1 ? 'punt staat' : 'punten staan'} nog open. Waarom toch afsluiten?`,
         go: 'Openen',
-        depreciation: 'Afschrijvingen',
-        depreciationLine: (date: string, debit: string, credit: string) =>
-            `Eén boeking op ${date}: ${debit} aan ${credit}.`,
-        depreciationSubmit: 'Afschrijvingen boeken',
         asset: 'Activum',
         bestemming: 'Resultaatbestemming',
         result: (year: string) => `Resultaat ${year}`,
@@ -803,7 +793,6 @@ const nl = {
         rest: (reserve: string) => `Rest naar ${reserve}`,
         bestemmingBooked: 'De resultaatbestemming is geboekt.',
         bestemmingSubmit: 'Resultaatbestemming boeken',
-        amount: 'Bedrag',
         due: (date: string) => `Jaarstukken uiterlijk ${date} op de ALV`,
         dueWhy: (months: number) =>
             months === 6
@@ -842,11 +831,9 @@ const nl = {
         reason: 'Reden',
         decidedOn: 'Datum ALV-besluit',
         releaseSubmit: 'Overboeking vastleggen',
-        redesignations: (year: string) => `Herbestemmingen ${year}`,
         from: 'Van',
         reserve: 'Reserve',
         purpose: 'Doel',
-        lastMoved: 'Laatste mutatie',
         balance: 'Saldo',
         target: 'Naar',
         newReserve: 'Nieuwe bestemmingsreserve…',
@@ -856,7 +843,6 @@ const nl = {
         by: { alv: 'ALV', bestuur: 'Bestuur' },
         moved: 'Herbestemming',
         openYear: 'Open',
-        addition: 'Toevoeging via resultaatbestemming',
         open: (year: string) => `De resultaatbestemming van ${year} staat nog open.`,
         decision: (by: string, date: string) => `Besloten door ${by} op ${date}`,
         notSet: 'Doel en besluit nog niet vastgelegd',
@@ -1090,15 +1076,7 @@ const nl = {
         removeConfirm: (name: string) => `De betaling aan ${name} verwijderen?`,
     },
     jaarstukken: {
-        deadline: (date: string) => `Vaststellen door de ALV vóór ${date}`,
-        deadlineWhy: 'Binnen zes maanden na het boekjaar, tenzij de statuten iets anders zeggen of de ALV verlengt.',
         documents: 'Stukken',
-        balans: 'Balans',
-        resultaat: 'Staat van baten en lasten met toelichting',
-        bestuursverslag: 'Opzet bestuursverslag',
-        kascommissie: 'Verslag kascommissie',
-        optional: 'Optioneel',
-        download: 'PDF',
         sign: 'De bestuurders tekenen de balans en de staat op papier en bewaren dat zelf.',
         checklist: 'Jaareinde',
         checks: {
@@ -1111,7 +1089,6 @@ const nl = {
             resultaatbestemming: 'Resultaatbestemming geboekt',
         },
         warning: 'Let op',
-        equity: 'Verloop eigen vermogen',
     },
     signup: {
         title: 'Vereniging aanmelden',
@@ -1842,6 +1819,8 @@ const nl = {
         confirm: 'Bevestigen',
         dismiss: 'Afwijzen',
         appointedOn: 'Benoemd door de ALV op',
+        ended: (name: string, role: string, date: string) =>
+            `${name} is sinds ${date} geen lid meer van de groep in Congressus. De rol ${role} blijft tot je die wijzigt.`,
         notConnected: 'Koppel eerst Congressus onder Koppelingen.',
     },
     congressusInvite: {
@@ -2130,6 +2109,8 @@ const nl = {
         startChosen: (date: string, account: string | null) =>
             account ? `Ingelezen vanaf ${date} op ${account}` : `Ingelezen vanaf ${date}`,
         saldoAccountMissing: 'Kies de rekening van het Mollie-saldo om de betalingen te boeken.',
+        webhookMissing: 'Mollie meldt nieuwe betalingen niet direct; OpenCash haalt ze elk kwartier op.',
+        webhookRetry: 'Opnieuw proberen',
         saldoAccountChoose: 'Rekening kiezen',
         opening: 'Beginsaldo',
         openingAt: (date: string) => `Eind van de dag vóór ${date}`,
@@ -2179,6 +2160,8 @@ const nl = {
                 scopes: 'Mollie gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en geef alle rechten.',
                 refused: 'Mollie weigerde de koppeling. Probeer het opnieuw.',
                 unreachable: 'Mollie is niet bereikbaar. Probeer het later opnieuw.',
+                webhook: 'Mollie meldt nieuwe betalingen nu direct.',
+                webhookRefused: 'Mollie weigerde de melding van nieuwe betalingen. Probeer het later opnieuw.',
             } as Record<string, string>,
             ponto: {
                 connected: 'Ponto is gekoppeld.',

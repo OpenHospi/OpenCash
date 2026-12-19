@@ -10,6 +10,7 @@ pub mod invoices;
 pub mod members;
 pub mod money;
 pub mod proposal;
+pub mod webhooks;
 
 use std::borrow::Cow;
 use std::time::Duration;

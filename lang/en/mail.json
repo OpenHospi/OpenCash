@@ -279,5 +279,12 @@
         "body": ":vereniging has answered your question about its signup.",
         "button": "Read the answer",
         "why": "You get this e-mail because this address receives the signups for the OpenCash team."
+    },
+    "congressus_role_ended": {
+        "subject": "A membership behind a role in OpenCash has ended",
+        "title": "Membership ended",
+        "body": "In Congressus, these members no longer belong to the group that gave them their role in OpenCash:",
+        "stays": "Their role stays until you change or revoke it.",
+        "why": "You get this e-mail because you are the penningmeester of :vereniging."
     }
 }

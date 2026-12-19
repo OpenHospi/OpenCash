@@ -16,8 +16,8 @@ use laravel::schedule::{self, Schedule};
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::models::{
-    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead, TakeoverRequest, decision,
-    dormancy, notice, retention,
+    CongressusRoleWatch, CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
+    TakeoverRequest, decision, dormancy, notice, retention,
 };
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
@@ -93,6 +93,13 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(CongressusSync::dispatch_all)
         .name("congressus-sync")
+        .daily()
+        .without_overlapping_for(1.hours());
+    // NOTE: decision 5 on #56: the penningmeester hears the same day of a membership behind a
+    // confirmed role that ended, also when no webhook came.
+    schedule
+        .call(CongressusRoleWatch::dispatch_all)
+        .name("congressus-role-watch")
         .daily()
         .without_overlapping_for(1.hours());
     // NOTE: Ponto Connect v2 services, "Fetching account information from Ponto": Ponto synchronizes

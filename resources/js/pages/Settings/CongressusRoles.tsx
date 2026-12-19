@@ -52,12 +52,21 @@ interface Proposal {
     byEmail: boolean;
 }
 
+/** A confirmed role whose membership in Congressus ended; the role stays until a person changes it. */
+interface Ended {
+    id: number;
+    name: string;
+    kind: ProposedRole;
+    endedOn: string | null;
+}
+
 type Props = {
     connected: boolean;
     canMap: boolean;
     canAppoint: boolean;
     mappings: Mapping[];
     proposals: Proposal[];
+    ended: Ended[];
     sources: { groups: Source[]; folders: Source[] } | null;
     /** Why Congressus gave no list, as a validation key. */
     error: string | null;
@@ -73,11 +82,13 @@ export default function CongressusRoles({
     canAppoint,
     mappings,
     proposals,
+    ended,
     sources,
     error,
     errors,
 }: Props) {
     const t = useMessages();
+    const format = useFormat();
     const sections = useVerenigingSections();
     const flash = usePage().flash;
     const proposed = flash.proposed as number | undefined;
@@ -122,6 +133,18 @@ export default function CongressusRoles({
                     </AlertDescription>
                 </Alert>
             )}
+            {ended.map((role) => (
+                <Alert key={role.id}>
+                    <CircleAlertIcon />
+                    <AlertDescription>
+                        {t.congressusRoles.ended(
+                            role.name,
+                            t.roles[role.kind],
+                            role.endedOn ? format.date(role.endedOn) : '',
+                        )}
+                    </AlertDescription>
+                </Alert>
+            ))}
             {proposed !== undefined && (
                 <Alert>
                     <CircleCheckIcon />

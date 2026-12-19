@@ -52,6 +52,8 @@ interface Props {
     /** The documents of the opening entry. */
     documents: DocumentFile[];
     saldi: Saldo[];
+    /** The debit total of the posted opening entry, which equals its credit total. */
+    total: number | null;
     /** The debit lines on an asset account, with the number of assets made of each. */
     assetLines: { line: number; account: string; date: string; cost: number; assets: number }[];
     kostenplaatsen: Numbered[];
@@ -60,7 +62,7 @@ interface Props {
     xaf: Xaf | null;
 }
 
-/** Sums the saldi on the debit and the credit side. */
+/** Sums the typed saldi on the debit and the credit side, a guide while typing; the server checks the balance. */
 function totals(saldi: Saldo[], cents: (saldo: Saldo) => number) {
     let debit = 0;
     let credit = 0;
@@ -83,6 +85,7 @@ export default function Show({
     canAddDocument,
     documents,
     saldi,
+    total: posted,
     assetLines,
     kostenplaatsen,
     assetLife,
@@ -92,8 +95,9 @@ export default function Show({
     const b = t.beginbalans;
     const { money, date } = useFormat();
     const [typed, setTyped] = useState<Record<number, number>>({});
-    const cents = (saldo: Saldo) => (canEnter ? (typed[saldo.account] ?? 0) : saldo.cents);
-    const total = totals(saldi, cents);
+    const total = canEnter
+        ? totals(saldi, (saldo) => typed[saldo.account] ?? 0)
+        : { debit: posted ?? 0, credit: posted ?? 0 };
     const balanced = total.debit === total.credit && total.debit > 0;
     const grootboek = (account: number) => `/rapporten/grootboek/${account}?boekjaar=${boekjaar.id}`;
 

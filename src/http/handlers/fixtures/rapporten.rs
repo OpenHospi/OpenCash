@@ -338,9 +338,10 @@ const CLOSED: [&str; 5] = ["2020-2021", "2021-2022", "2022-2023", "2023-2024", "
 /// The open boekjaar.
 const OPEN: &str = "2025-2026";
 
-/// A reserve: its account, name, purpose, the date the ALV decided it, the floor the ALV set, and
-/// per closed boekjaar the addition and the withdrawal in cents.
+/// A reserve: its account id and number, name, purpose, the date the ALV decided it, the floor the
+/// ALV set, and per closed boekjaar the addition and the withdrawal in cents.
 struct Reserve {
+    account: u32,
     number: &'static str,
     name: &'static str,
     purpose: &'static str,
@@ -353,6 +354,7 @@ const ALGEMEEN: usize = 0;
 
 const RESERVES: [Reserve; 4] = [
     Reserve {
+        account: 3,
         number: "0500",
         name: "Algemene reserve",
         purpose: "Buffer voor tegenvallers",
@@ -367,6 +369,7 @@ const RESERVES: [Reserve; 4] = [
         ],
     },
     Reserve {
+        account: 4,
         number: "0510",
         name: "Bestemmingsreserve lustrum",
         purpose: "Lustrum 2028",
@@ -375,6 +378,7 @@ const RESERVES: [Reserve; 4] = [
         moves: &[("2023-2024", 150000, 0), ("2024-2025", 150000, 0)],
     },
     Reserve {
+        account: 5,
         number: "0520",
         name: "Reserve nieuwe tap",
         purpose: "Vervanging van de tap-installatie",
@@ -383,6 +387,7 @@ const RESERVES: [Reserve; 4] = [
         moves: &[("2020-2021", 250000, 0)],
     },
     Reserve {
+        account: 6,
         number: "0530",
         name: "Reserve jubileumboek",
         purpose: "Jubileumboek 2030",
@@ -395,15 +400,6 @@ const RESERVES: [Reserve; 4] = [
 /// Herbestemmingen in the open boekjaar: from, to, cents, decision date and who decided. Each is a
 /// transfer between two equity accounts on that date, outside the resultaatbestemming.
 const REDESIGNATIONS: [(usize, usize, i64, &str, &str); 1] = [(2, 1, 250000, "2026-03-10", "alv")];
-
-/// The balance of a reserve at the end of the last closed boekjaar.
-fn closing(reserve: &Reserve) -> i64 {
-    reserve
-        .moves
-        .iter()
-        .map(|(_, added, withdrawn)| added - withdrawn)
-        .sum()
-}
 
 /// What the herbestemmingen of the open boekjaar move into a reserve, out of it negative.
 fn moved(index: usize) -> i64 {
@@ -423,12 +419,15 @@ fn moved(index: usize) -> i64 {
 
 /// One movement row: begin, addition, withdrawal, herbestemming and end.
 fn movement(year: &str, begin: i64, added: i64, withdrawn: i64, moved: i64) -> Value {
-    json!({ "year": year, "begin": begin, "added": added, "withdrawn": withdrawn, "moved": moved, "end": begin + added - withdrawn + moved })
+    json!({
+        "year": year, "open": year == OPEN, "begin": begin, "added": added, "withdrawn": withdrawn,
+        "moved": moved, "end": begin + added - withdrawn + moved,
+    })
 }
 
-/// Shows every reserve with its ALV decision and its movement over all boekjaren, the open one with
-/// its herbestemmingen; a bestemmingsreserve without a movement in two closed boekjaren says since
-/// when it is unused.
+/// The real Reserves: every reserve with its ALV decision and its movement over all boekjaren, the
+/// open one with its herbestemmingen; a bestemmingsreserve without a movement in two closed
+/// boekjaren says since when it is unused.
 pub async fn reserves(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let reserves: Vec<Value> = RESERVES
         .iter()
@@ -450,9 +449,7 @@ pub async fn reserves(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 })
                 .collect();
             let moved = moved(index);
-            let mut open = movement(OPEN, begin, 0, 0, moved);
-            open["open"] = json!(true);
-            movements.push(open);
+            movements.push(movement(OPEN, begin, 0, 0, moved));
             begin += moved;
             let last = reserve.moves.last().map(|move_| move_.0);
             // Unused after two closed boekjaren without a movement and none in the open one.
@@ -460,75 +457,35 @@ pub async fn reserves(Query(variant): Query<Variant>) -> laravel::Result<Page> {
                 && last
                     .and_then(|year| CLOSED.iter().position(|closed| *closed == year))
                     .is_some_and(|at| CLOSED.len() - 1 - at >= 2);
-            let unused_since = (index != ALGEMEEN && quiet).then(|| last.map(|year| &year[5..]));
-            let last_moved = if moved == 0 { last } else { Some(OPEN) };
+            let unused_since = (index != ALGEMEEN && quiet).then(|| last.map(|year| &year[5..])).flatten();
             json!({
-                "number": reserve.number, "name": reserve.name, "purpose": reserve.purpose, "decided": reserve.decided,
-                "general": index == ALGEMEEN, "balance": begin, "lastMoved": last_moved, "unusedSince": unused_since.flatten(),
+                "account": reserve.account, "number": reserve.number, "name": reserve.name, "general": index == ALGEMEEN,
+                "decided": { "purpose": reserve.purpose, "by": "alv", "on": reserve.decided, "kostenplaats": null },
+                "balance": begin, "unusedSince": unused_since,
                 "floor": reserve.floor.map(|floor| json!({ "cents": floor, "below": begin < floor })),
                 "movements": movements,
             })
         })
         .collect();
-    let redesignations: Vec<Value> = REDESIGNATIONS
-        .iter()
-        .map(|&(from, to, cents, date, by)| json!({ "from": RESERVES[from].name, "to": RESERVES[to].name, "cents": cents, "date": date, "by": by }))
-        .collect();
-    Ok(inertia::render(
-        "Fixtures/Reserves",
-        props! {
-            shell => shell(&variant),
-            "canBook" => super::writes(&variant.role),
-            reserves,
-            redesignations,
-            open => json!({ "year": OPEN, "href": "/_fixtures/jaarafsluiting" }),
-        },
-    ))
-}
-
-/// The proposed resultaatbestemming of the open boekjaar and the movement of the eigen vermogen it
-/// gives: the additions and withdrawals the ALV decided, the rest to the algemene reserve, and the
-/// herbestemmingen beside them.
-// NOTE: no specification governs the proposal: our own design (docs/ARCHITECTURE.md 4.12). BW 2:361
-// lid 1 counts the reserves as eigen vermogen; the jaarstukken show their movement.
-pub(super) fn resultaatbestemming() -> (Value, Value) {
-    let result = 95000;
-    // Reserve, addition and withdrawal; the withdrawal is the lustrum costs on kostenplaats 330.
-    let proposed = [(1, 150000, 184000)];
-    let rest = result
-        - proposed
-            .iter()
-            .map(|(_, added, withdrawn)| added - withdrawn)
-            .sum::<i64>();
-    let mut rows = Vec::new();
-    for &(index, added, withdrawn) in &proposed {
-        let name = RESERVES[index].name;
-        rows.push(json!({ "kind": "toevoeging", "reserve": name, "cents": -added, "why": "Jaarlijkse toevoeging, besloten door de ALV" }));
-        rows.push(
-            json!({ "kind": "onttrekking", "reserve": name, "cents": withdrawn, "why": "Kosten 330 Lustrumcommissie" }),
-        );
-    }
-    let bestemming = json!({ "year": OPEN, "result": result, "rows": rows, "rest": rest, "restTo": RESERVES[ALGEMEEN].name, "entry": null });
-    let equity: Vec<Value> = RESERVES
+    let transfers: Vec<Value> = REDESIGNATIONS
         .iter()
         .enumerate()
-        .map(|(index, reserve)| {
-            let (added, withdrawn) = proposed
-                .iter()
-                .find(|row| row.0 == index)
-                .map_or((0, 0), |row| (row.1, row.2));
-            let added = if index == ALGEMEEN { added + rest.max(0) } else { added };
-            let withdrawn = if index == ALGEMEEN {
-                withdrawn - rest.min(0)
-            } else {
-                withdrawn
-            };
-            let mut row = movement(OPEN, closing(reserve), added, withdrawn, moved(index));
-            row["name"] = json!(reserve.name);
-            row
+        .map(|(id, &(from, to, cents, date, by))| {
+            json!({
+                "id": id + 1, "kind": "herbestemming", "from": RESERVES[from].name, "to": RESERVES[to].name,
+                "cents": cents, "date": date, "by": by, "reason": "De tap is vervangen; het lustrum heeft het nodig",
+            })
         })
         .collect();
-    let sum = |key: &str| equity.iter().filter_map(|row| row[key].as_i64()).sum::<i64>();
-    let total = movement(OPEN, sum("begin"), sum("added"), sum("withdrawn"), sum("moved"));
-    (bestemming, json!({ "rows": equity, "total": total }))
+    Ok(inertia::render(
+        "Rapporten/Reserves",
+        props! {
+            shell => shell(&variant),
+            reserves,
+            transfers,
+            kostenplaatsen => super::kostenplaats_ids(),
+            today => "2026-10-05",
+            canEdit => super::writes(&variant.role),
+        },
+    ))
 }

@@ -311,6 +311,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "congressus_revenue_accounts",
     "herziening_ratios",
     "congressus_keys",
+    "congressus_webhooks",
     "dormancy_notices",
     "notice_deliveries",
     "notice_mailings",
