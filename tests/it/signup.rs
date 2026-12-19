@@ -7,10 +7,12 @@
 //! signup limits (docs/ARCHITECTURE.md 4.3 and 4.4).
 
 use app::kvk::KvkCheck;
-use app::models::agreement::{AgreementMail, is_concept, version_of};
+use app::mail::AgreementMail;
+use app::mail::{SignupCodeMail, TeamSignupMail};
+use app::models::agreement::{is_concept, version_of};
 use app::models::{
     AgreementAcceptance, AuditAction, AuditRecord, BoardRole, BtwStatus, LegalText, Role, RoleKind, Signup,
-    SignupCodeMail, SignupSignIn, TeamSignupMail, User, Vereniging, VerenigingKind, VerenigingStatus,
+    SignupSignIn, User, Vereniging, VerenigingKind, VerenigingStatus,
 };
 use laravel::http::client;
 use laravel::mail;

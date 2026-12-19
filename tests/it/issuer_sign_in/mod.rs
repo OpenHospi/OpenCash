@@ -12,9 +12,10 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use app::config::services::OpenBao;
+use app::mail::{InvitationMail, SendInvitation, UnknownDeviceNotice};
 use app::models::{
-    AuditAction, AuditRecord, DEVICE_COOKIE, Dns, Grant, Invitation, InvitationMail, Issuer, IssuerKind, Offer,
-    Passkey, Role, RoleKind, SendInvitation, SignInDomain, UnknownDeviceNotice, User, Vereniging, VerenigingId,
+    AuditAction, AuditRecord, DEVICE_COOKIE, Dns, Grant, Invitation, Issuer, IssuerKind, Offer, Passkey, Role,
+    RoleKind, SignInDomain, User, Vereniging, VerenigingId,
 };
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test issuer signs with RS256, the algorithm OIDC Core 1.0 section 15.1 requires and Congressus offers (ARCHITECTURE 4.4, #80).

@@ -6,9 +6,8 @@
 
 use std::collections::BTreeSet;
 
-use app::models::{
-    AuditAction, AuditRecord, Boekjaar, FailedSecondFactorMail, FailedSecondFactorNotice, Grant, User, VerenigingId,
-};
+use app::mail::{FailedSecondFactorMail, FailedSecondFactorNotice};
+use app::models::{AuditAction, AuditRecord, Boekjaar, Grant, User, VerenigingId};
 use laravel::mail;
 use laravel::queue;
 use laravel::storage;

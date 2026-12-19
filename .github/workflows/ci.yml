@@ -129,6 +129,11 @@ jobs:
           bash scripts/checks/asvs-citations.sh
           bash scripts/checks/rfc-citations.sh --self-test
           bash scripts/checks/rfc-citations.sh
+      - name: The models never name the HTTP layer
+        if: ${{ !cancelled() }}
+        run: |
+          bash scripts/checks/model-layer.sh --self-test
+          bash scripts/checks/model-layer.sh
       - name: Conflict markers
         if: ${{ !cancelled() }}
         run: |

@@ -5,11 +5,9 @@
 //! the audit record of each change.
 
 use app::http::middleware::SignedIn;
+use app::mail::{PasskeyChangedMail, PasskeyNotice};
 use app::models::Locale;
-use app::models::{
-    AuditAction, AuditRecord, Passkey, PasskeyChange, PasskeyChangedMail, PasskeyNotice, Role, User, UserId,
-    VerenigingId,
-};
+use app::models::{AuditAction, AuditRecord, Passkey, PasskeyChange, Role, User, UserId, VerenigingId};
 use laravel::mail;
 use laravel::queue;
 use laravel::testing::TestResponse;
