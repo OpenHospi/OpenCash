@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-use laravel::db::{self, Transaction};
+use laravel::db::Transaction;
 
 // The scheduled exit deletion runs as the app's user and reaches the owner's rights through these
 // definer functions only. The first checks the exit, the hold and the daily cap and writes the
@@ -117,31 +117,6 @@ GRANT EXECUTE ON FUNCTION erase_vereniging(text[]) TO opencash;
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.schema()
-        .alter("admin_audit_records", |table| {
-            table.drop_check("admin_audit_records_role_check");
-            table.drop_check("admin_audit_records_action_check");
-            table.check(
-                "admin_audit_records_role_check",
-                db::raw!("role IN ('support', 'bestuur', 'schedule')"),
-            );
-            table.check(
-                "admin_audit_records_action_check",
-                db::raw!(
-                    "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
-                                'hold_started', 'hold_lifted', 'notice_sent', 'key_deleted')"
-                ),
-            );
-            // Only the scheduled exit deletion writes the deletion of a key, and it writes nothing else.
-            table.check(
-                "admin_audit_records_schedule_check",
-                db::raw!(
-                    "(role = 'schedule') = (action = 'key_deleted')
-                     AND (action <> 'key_deleted' OR (actor = 'exit.delete' AND vereniging_id IS NOT NULL))"
-                ),
-            );
-        })
-        .await?;
     // The schema builder has no policies or functions.
     tx.query(EXIT).unprepared().await?;
 

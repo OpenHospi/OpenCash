@@ -101,7 +101,15 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("hash");
             table.check(
                 "admin_audit_records_role_check",
-                db::raw!("role IN ('support', 'bestuur')"),
+                db::raw!("role IN ('support', 'bestuur', 'schedule')"),
+            );
+            // Only the scheduled exit deletion writes the deletion of a key, and it writes nothing else.
+            table.check(
+                "admin_audit_records_schedule_check",
+                db::raw!(
+                    "(role = 'schedule') = (action = 'key_deleted')
+                     AND (action <> 'key_deleted' OR (actor = 'exit.delete' AND vereniging_id IS NOT NULL))"
+                ),
             );
             table.check(
                 "admin_audit_records_action_check",
