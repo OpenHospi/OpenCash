@@ -133,7 +133,7 @@ async fn a_read_stores_each_booked_line_once_from_the_first_day(app: Application
     let stored = lines(a).await?;
     let found: Vec<(String, i64)> = stored
         .iter()
-        .map(|line| (line.booked_on.to_string(), line.cents))
+        .map(|line| (line.booked_on.to_string(), line.cents.get()))
         .collect();
     // 23:30 UTC on 31 October is 00:30 on 1 November in Amsterdam; the line before the first day
     // stays out.
@@ -192,7 +192,7 @@ async fn a_refused_refresh_token_asks_for_a_renewed_consent(app: Application) ->
     assert!(connection(a).await?.expect("a connection").reauthorize);
     let page = as_user(app.get(SETTINGS), a, &pen).await;
     assert_eq!(
-        page.assert_inertia().prop("ponto").expect("the connection")["reauthorize"],
+        page.assert_inertia().prop("details").expect("the connection")["reauthorize"],
         true
     );
 

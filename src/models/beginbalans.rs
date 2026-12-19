@@ -47,7 +47,7 @@ pub struct BalansSaldo {
     /// The side the account stands on by nature: the D/C of its RGS code.
     pub side: Side,
     /// The saldo on `side`, negative on the other side.
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 #[derive(db::FromRow)]
@@ -59,7 +59,7 @@ struct SaldoRow {
     rgs_code: String,
     debit_credit: Option<String>,
     rubriek_debit_credit: Option<String>,
-    amount: i64,
+    amount: Cents,
 }
 
 /// Finds the vereniging's first boekjaar, the one without a boekjaar before it.
@@ -136,7 +136,11 @@ pub async fn saldi(boekjaar: &Boekjaar, entry: Option<&JournalEntry>) -> laravel
                 name,
                 name_en,
                 side,
-                cents: if side == Side::Credit { -row.amount } else { row.amount },
+                cents: if side == Side::Credit {
+                    row.amount.negated()
+                } else {
+                    row.amount
+                },
             }
         });
     }
@@ -187,6 +191,7 @@ impl Beginbalans {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: None,
+                relatie: None,
             });
         }
         if lines.is_empty() {

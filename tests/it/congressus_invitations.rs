@@ -7,7 +7,8 @@
 //! that may not.
 
 use app::config::services::OpenBao;
-use app::models::{Invitation, InvitationMail, SendInvitation, User, VerenigingId, VerenigingStatus};
+use app::mail::{InvitationMail, SendInvitation};
+use app::models::{Invitation, User, VerenigingId, VerenigingStatus};
 use laravel::http::client::{self, Request};
 use laravel::mail;
 use laravel::model::update;
@@ -64,7 +65,7 @@ async fn connect(app: &Application, vereniging: VerenigingId, pen: &User) {
         pen,
     )
     .await
-    .assert_redirect_to("/settings/koppelingen");
+    .assert_redirect_to("/settings/koppelingen/congressus");
 }
 
 async fn invite(app: &Application, vereniging: VerenigingId, actor: &User, members: &[i64]) -> TestResponse {
@@ -150,22 +151,26 @@ async fn inviting_stores_only_the_chosen_new_members(app: Application) -> larave
     Ok(())
 }
 
-// NOTE: Congressus API v30 OpenAPI, schema `Member`: a nobility title stands directly before the
-// last name it belongs to, with that last name's prefix.
+// NOTE: Congressus API v30 OpenAPI, schema `Member`: the name is the primary and the additional
+// last name, as Congressus's own `last_name` joins them, each after its nobility title; the
+// secondary last name is no part of it.
 #[laravel::test]
-async fn a_name_places_each_nobility_title_before_its_own_last_name(app: Application) -> laravel::Result<()> {
+async fn a_name_joins_the_primary_and_additional_last_name_each_after_its_title(
+    app: Application,
+) -> laravel::Result<()> {
     let _http = congressus_with(page(json!([
         {
             "id": 21, "first_name": "Anna", "primary_last_name_prefix": "van", "primary_last_name_main": "Dijk",
-            "secondary_nobility_title": "jkvr.", "secondary_last_name_prefix": "de", "secondary_last_name_main": "Graaf",
+            "additional_nobility_title": "jkvr.", "additional_last_name_prefix": "de", "additional_last_name_main": "Graaf",
+            "secondary_last_name_prefix": "ter", "secondary_last_name_main": "Partner",
             "email": "anna@example.test",
         },
         {
             "id": 22, "first_name": "Bram", "nobility_title": "jhr.", "primary_last_name_main": "Stoop",
-            "secondary_nobility_title": null, "secondary_last_name_prefix": null, "secondary_last_name_main": null,
+            "additional_nobility_title": null, "additional_last_name_prefix": null, "additional_last_name_main": null,
             "email": "bram@example.test",
         },
-        { "id": 23, "first_name": "Cas", "primary_last_name_main": "Smit", "secondary_last_name_main": "Kok", "email": null },
+        { "id": 23, "first_name": "Cas", "primary_last_name_main": "Smit", "additional_last_name_main": "Kok", "email": null },
     ])));
     let (a, pen) = vereniging(&app, "A").await?;
     connect(&app, a, &pen).await;

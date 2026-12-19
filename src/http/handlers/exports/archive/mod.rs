@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::http::Sender;
-use opencash_money::decimal;
+use opencash_money::Cents;
 use opencash_xaf::FiscalYear;
 use zip::CompressionMethod;
 use zip::write::{SimpleFileOptions, StreamWriter, ZipWriter};
@@ -224,14 +224,14 @@ pub async fn write(boekjaar: &Boekjaar, locale: Locale, sender: Sender) -> larav
             &["rekening", "debet", "credit"],
             &opening
                 .iter()
-                .map(|saldo| {
-                    vec![
+                .map(|saldo| -> laravel::Result<Vec<String>> {
+                    Ok(vec![
                         saldo.number.clone(),
-                        decimal(saldo.cents.max(0)),
-                        decimal((-saldo.cents).max(0)),
-                    ]
+                        saldo.cents.max(Cents::ZERO).decimal(),
+                        saldo.cents.negated().max(Cents::ZERO).decimal(),
+                    ])
                 })
-                .collect::<Vec<_>>(),
+                .collect::<laravel::Result<Vec<_>>>()?,
         )
         .await?;
     let doc_refs = documents(&mut archive, boekjaar).await?;

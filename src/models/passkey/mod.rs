@@ -11,9 +11,9 @@ pub mod notice;
 mod recovery;
 mod reset;
 
-pub use hardware_key::{HardwareKeyMail, HardwareKeyNotice, device_bound};
+pub use hardware_key::device_bound;
 pub(crate) use recovery::six_digits;
-pub use recovery::{Check, Recovered, Recovery, RecoveryCodeMail};
+pub use recovery::{Check, RECOVERY_CODE_LIFETIME, Recovered, Recovery};
 pub use reset::{PasskeyReset, ResetError};
 
 use aws_lc_rs::digest::{SHA256, digest};

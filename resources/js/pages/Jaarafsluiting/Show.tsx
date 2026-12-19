@@ -6,7 +6,6 @@ import { CalendarClockIcon, ChevronRightIcon, PencilIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { fieldsOf } from '@/components/make-asset-dialog';
@@ -27,7 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -53,7 +52,6 @@ const LABELS: Record<Item, keyof Messages['jaarstukken']['checks']> = {
 };
 
 interface Props {
-    boekjaren: Boekjaren;
     boekjaar: { id: number; label: string; end: string; state: 'open' | 'afgesloten' | 'vastgesteld' };
     checklist: {
         items: { item: Item; ticked: boolean }[];
@@ -65,6 +63,8 @@ interface Props {
     /** The points nobody ticked. */
     open: number;
     term: { months: number; due: string; extension: { until: string; alvOn: string } | null };
+    /** The grondslagen of the toelichting: the penningmeester's text or OpenCash's sentence. */
+    grondslagen: string;
     bestemming: Bestemming;
     canEdit: boolean;
     errors: Record<string, string>;
@@ -83,7 +83,7 @@ interface Bestemming {
 const PAGE = '/jaarafsluiting';
 
 /** Walks the year end of a boekjaar: the checklist people tick, the term of the jaarstukken and the closing. */
-export default function Show({ boekjaren, boekjaar, checklist, open, term, bestemming, canEdit, errors }: Props) {
+export default function Show({ boekjaar, checklist, open, term, grondslagen, bestemming, canEdit, errors }: Props) {
     const t = useMessages();
     const j = t.jaarafsluiting;
     const s = t.jaarstukken;
@@ -98,7 +98,6 @@ export default function Show({ boekjaren, boekjaar, checklist, open, term, beste
     return (
         <Page
             title={j.title(boekjaar.label)}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href={PAGE} />}
             action={editable && <CloseYear boekjaar={boekjaar} open={open} errors={errors} />}
         >
             {errors.boekjaar && (
@@ -195,6 +194,13 @@ export default function Show({ boekjaren, boekjaar, checklist, open, term, beste
                         <ExportMenu href={`/jaarafsluiting/jaarstukken?boekjaar=${boekjaar.id}`} />
                     </CardAction>
                 </CardHeader>
+                <CardContent className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-3">
+                        <h3 className="text-sm font-medium">{j.grondslagen}</h3>
+                        {canEdit && <GrondslagenDialog grondslagen={grondslagen} errors={errors} />}
+                    </div>
+                    <p className="text-sm whitespace-pre-line text-muted-foreground">{grondslagen}</p>
+                </CardContent>
             </Card>
         </Page>
     );
@@ -366,6 +372,44 @@ function CloseYear({
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
+    );
+}
+
+/** Rewrites the grondslagen of the toelichting; an empty text brings OpenCash's sentence back. */
+function GrondslagenDialog({ grondslagen, errors }: { grondslagen: string; errors: Record<string, string> }) {
+    const t = useMessages();
+    const j = t.jaarafsluiting;
+    const [open, setOpen] = useState(false);
+    const fields = useRef<HTMLDivElement>(null);
+
+    return (
+        <FormDialog
+            trigger={
+                <Button variant="ghost" size="icon-sm" aria-label={j.grondslagenEdit}>
+                    <PencilIcon />
+                </Button>
+            }
+            open={open}
+            onOpenChange={setOpen}
+            title={j.grondslagenEdit}
+            submit={t.common.save}
+            onSubmit={() =>
+                router.put(
+                    `${PAGE}/grondslagen`,
+                    { text: fieldsOf(fields).text },
+                    { preserveScroll: true, onSuccess: () => setOpen(false) },
+                )
+            }
+        >
+            <div ref={fields}>
+                <Field data-invalid={errors.text ? true : undefined}>
+                    <FieldLabel htmlFor="grondslagen">{j.grondslagen}</FieldLabel>
+                    <Textarea id="grondslagen" name="text" rows={5} defaultValue={grondslagen} />
+                    <FieldDescription>{j.grondslagenEmpty}</FieldDescription>
+                    <FieldError>{errors.text && validationMessage(t, errors.text)}</FieldError>
+                </Field>
+            </div>
+        </FormDialog>
     );
 }
 

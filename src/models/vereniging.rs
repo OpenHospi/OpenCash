@@ -63,6 +63,8 @@ pub enum MailKind {
     DeletionConfirmed,
     DeclaratieSubmitted(VerenigingId),
     BoekjaarReopened(VerenigingId),
+    CongressusRoleEnded(VerenigingId),
+    PontoConsent(VerenigingId),
 }
 
 impl MailKind {
@@ -93,7 +95,10 @@ impl MailKind {
             | Self::RetentionNotice
             | Self::LeavingSet
             | Self::DeletionConfirmed => None,
-            Self::DeclaratieSubmitted(vereniging) | Self::BoekjaarReopened(vereniging) => Some(vereniging),
+            Self::DeclaratieSubmitted(vereniging)
+            | Self::BoekjaarReopened(vereniging)
+            | Self::CongressusRoleEnded(vereniging)
+            | Self::PontoConsent(vereniging) => Some(vereniging),
         }
     }
 
@@ -155,6 +160,10 @@ pub struct Vereniging {
     /// The btw-id, encrypted under the vereniging's key as record `verenigingen/<id>/btw_id`.
     #[default]
     pub btw_id: Option<Vec<u8>>,
+    /// The grondslagen of the toelichting the penningmeester wrote, encrypted under the
+    /// vereniging's key as record `verenigingen/<id>/grondslagen`.
+    #[default]
+    pub grondslagen: Option<Vec<u8>>,
     /// The omzetbelastingnummer, encrypted under the vereniging's key as record
     /// `verenigingen/<id>/omzetbelastingnummer`.
     #[default]

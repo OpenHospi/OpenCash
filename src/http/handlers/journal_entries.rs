@@ -9,6 +9,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
 use crate::http::handlers::documents;
@@ -17,10 +18,11 @@ use crate::models::report;
 use crate::models::{
     Account, AccountId, Asset, Boekjaar, BoekjaarId, Boekjaren, Booking, BtwStatus, BudgetWarning, BudgetWarnings,
     Categories, Concept, ConceptId, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, Kostenplaats,
-    KostenplaatsId, LedgerPolicy, RecurringBooking, RecurringBookingId, Redaction, Subkostenplaats, SubkostenplaatsId,
-    User, Vereniging, VerenigingId, today,
+    KostenplaatsId, LedgerPolicy, RecurringBooking, RecurringBookingId, Redaction, Relatie, Subkostenplaats,
+    SubkostenplaatsId, User, Vereniging, VerenigingId, relatie, today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
+use opencash_money::Cents;
 
 const PER_PAGE: u64 = 25;
 
@@ -39,7 +41,7 @@ pub struct CreateQuery {
     document: Option<DocumentId>,
     /// A recurring booking whose due booking the form books.
     recurring: Option<RecurringBookingId>,
-    /// An entry the form starts as a copy of, dated today.
+    /// An entry the form starts as a copy of, dated as a new booking.
     copy: Option<JournalEntryId>,
 }
 
@@ -108,12 +110,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
             canBook => user.can(LedgerPolicy::book, ()).await?,
             // The beginbalans belongs to the first boekjaar only; later ones carry the saldi over.
             beginbalans => current.follows.is_none(),
-            boekjaren => boekjaren
-                .all
-                .iter()
-                .map(|boekjaar| json!({ "id": boekjaar.id, "label": boekjaar.label() }))
-                .collect::<Vec<_>>(),
-            boekjaar => current.id,
             entries,
             search,
             page => json!({ "current": page.current_page(), "last": page.last_page(), "total": page.total() }),
@@ -184,12 +180,12 @@ pub async fn show(
         .filter(Asset::journal_line_id.is_in(lines.iter().map(|line| line.id).collect::<Vec<_>>()))
         .get()
         .await?;
-    let mut total = 0_i64;
+    let mut total = Cents::ZERO;
     let mut shown = Vec::with_capacity(lines.len());
     for line in &lines {
         let account = accounts.get(&line.account_id).or_abort(500)?;
-        if line.amount > 0 {
-            total = total.checked_add(line.amount).or_abort(500)?;
+        if line.amount > Cents::ZERO {
+            total = total.checked_add(line.amount)?;
         }
         let (name, name_en) = account.names().await?;
         shown.push(json!({
@@ -199,9 +195,9 @@ pub async fn show(
             "name": if english { name_en } else { name },
             "kostenplaats": line.kostenplaats_id.and_then(|id| names.get(&id)),
             "subkostenplaats": line.subkostenplaats_id.and_then(|id| subs.get(&id)),
-            "debit": line.amount.max(0),
-            "credit": line.amount.min(0).checked_neg().or_abort(500)?,
-            "asset": (standing && line.amount > 0 && Asset::on_asset_account(&account.rgs_code)).then(|| json!({
+            "debit": line.amount.max(Cents::ZERO),
+            "credit": line.amount.min(Cents::ZERO).negated(),
+            "asset": (standing && line.amount > Cents::ZERO && Asset::on_asset_account(&account.rgs_code)).then(|| json!({
                 "id": assets.iter().find(|asset| asset.journal_line_id == line.id).map(|asset| asset.id),
                 "date": entry.booked_on,
                 "cost": line.amount,
@@ -322,7 +318,10 @@ pub async fn create(
         Some(id) => {
             let document = Document::of(&user, id).await?;
             (document.journal_entry_id.is_none()).then_some(()).or_abort(404)?;
-            document.shown().await?
+            let mut shown = document.shown().await?;
+            shown["date"] = json!(document.dated_on);
+            shown["cents"] = json!(document.cents);
+            shown
         }
         None => Value::Null,
     };
@@ -340,7 +339,8 @@ pub async fn create(
                 .filter(JournalEntry::vereniging_id.eq(user.vereniging_id) & JournalEntry::id.eq(id))
                 .first_or_fail()
                 .await?;
-            json!(entry.draft(today()?).await?)
+            let boekjaar = Boekjaren::of(user.vereniging_id, None).await?.into_shown();
+            json!(entry.draft(proposed_date(&boekjaar)?).await?)
         }
         None => Value::Null,
     };
@@ -371,9 +371,10 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
     let names = Kostenplaats::labels(vereniging).await?;
     let mut accounts = Vec::new();
     let mut money = Vec::new();
-    let today = today()?;
-    let percent = |kind| BtwTarief::on(kind, today).map(|tarief| tarief.percent);
-    for account in Account::bookable(vereniging, today).await? {
+    let boekjaar = Boekjaren::of(vereniging, None).await?.into_shown();
+    let date = proposed_date(&boekjaar)?;
+    let percent = |kind| BtwTarief::on(kind, date).map(|tarief| tarief.percent);
+    for account in Account::bookable(vereniging, date).await? {
         let name = if english { account.name_en } else { account.name };
         if account.money {
             money.push(json!({ "value": account.id, "number": account.number, "name": name }));
@@ -384,8 +385,15 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             "name": name,
             "kind": account.kind,
             "kostenplaats": account.kostenplaats_id.and_then(|id| names.get(&id)),
+            "openItems": relatie::holds_open_items(&account.rgs_code),
         }));
     }
+    let mut relaties: Vec<Value> = Relatie::names(vereniging)
+        .await?
+        .into_iter()
+        .map(|(id, name)| json!({ "value": id.to_string(), "number": "", "name": name }))
+        .collect();
+    relaties.sort_by_cached_key(|relatie| relatie["name"].as_str().map(str::to_lowercase));
 
     Ok(inertia::render(
         "Boekingen/Create",
@@ -394,10 +402,12 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             moneyAccounts => money,
             kostenplaatsen => kostenplaatsen(vereniging).await?,
             subkostenplaatsen => subkostenplaatsen(vereniging).await?,
-            btw => BtwStatus::plichtig_on(vereniging, today).await?,
+            btw => BtwStatus::plichtig_on(vereniging, date).await?,
             tarieven => json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }),
-            budgets => budgets(Boekjaren::of(vereniging, None).await?.shown()).await?,
-            today,
+            budgets => budgets(&boekjaar).await?,
+            relaties,
+            lastRelaties => relatie::last_relaties(vereniging).await?,
+            date,
             concept => start.concept,
             correction => start.correction,
             document => start.document,
@@ -405,6 +415,16 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             copy => start.copy,
         },
     ))
+}
+
+/// Returns the date a new booking proposes: today, or the nearest day of the boekjaar the user
+/// chose when today lies outside it. The server still refuses a date outside an open boekjaar.
+///
+/// # Errors
+///
+/// Returns an error when the time zone database lacks Europe/Amsterdam.
+fn proposed_date(boekjaar: &Boekjaar) -> laravel::Result<Date> {
+    Ok(today()?.clamp(boekjaar.starts_on, boekjaar.ends_on))
 }
 
 /// What a booking may still add to the lasten of each kostenplaats of `boekjaar` before it reaches
@@ -420,7 +440,7 @@ pub(crate) async fn budgets(boekjaar: &Boekjaar) -> laravel::Result<Value> {
         .lasten
         .iter()
         .filter_map(|(id, &(begroot, booked))| {
-            let (near, over) = BudgetWarning::room(begroot, booked, warnings.percent)?;
+            let (near, over) = BudgetWarning::room(begroot.get(), booked.get(), warnings.percent)?;
             Some((id.to_string(), json!({ "near": near, "over": over })))
         })
         .collect();

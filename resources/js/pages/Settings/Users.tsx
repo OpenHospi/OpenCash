@@ -16,7 +16,6 @@ import {
     UserStarIcon,
     UserXIcon,
     UsersIcon,
-    UsersRoundIcon,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -70,6 +69,8 @@ interface Person {
     resetProposedBy: number | null;
     /** The new person's name when that proposal hands the account over. */
     handoverTo: string | null;
+    /** Whether the server would let the signed-in user change or revoke this role. */
+    canRevoke: boolean;
 }
 
 type Props = {
@@ -84,8 +85,6 @@ type Props = {
     startSkipped: boolean;
     /** Whether the user may invite members from the Congressus member list. */
     congressus: boolean;
-    /** The date of the ALV of the latest bestuurswissel. */
-    wissel: string | null;
     /** Fewer than two people hold the penningmeester or a bestuur role. */
     tooFew: boolean;
     errors: Partial<Record<'role' | 'kind' | 'appointed_on', string>>;
@@ -115,12 +114,10 @@ export default function Users({
     hardwareKey,
     startSkipped,
     congressus,
-    wissel,
     tooFew,
     errors,
 }: Props) {
     const t = useMessages();
-    const page = usePage();
     const sections = useVerenigingSections();
     const format = useFormat();
     const options = { preserveScroll: true };
@@ -199,7 +196,7 @@ export default function Users({
                 });
             }
         }
-        if (can.change && person.role !== 'declaratieIndiener') {
+        if (person.canRevoke) {
             list.push(
                 {
                     label: t.leden.changeRole,
@@ -223,9 +220,8 @@ export default function Users({
             sections={sections}
             current={users}
             action={
-                (invites.length > 0 || congressus || can.change) && (
+                (invites.length > 0 || congressus) && (
                     <div className="flex flex-wrap gap-2">
-                        {can.change && <Wissel />}
                         {congressus && (
                             <Link href={`${users}/congressus`} className={buttonVariants({ variant: 'outline' })}>
                                 <UsersIcon data-icon="inline-start" />
@@ -243,12 +239,6 @@ export default function Users({
                 )
             }
         >
-            {page.flash.wissel === true && wissel && (
-                <Alert>
-                    <UsersRoundIcon />
-                    <AlertDescription>{t.leden.wisselDone(format.date(wissel))}</AlertDescription>
-                </Alert>
-            )}
             {tooFew && (
                 <Alert>
                     <CircleAlertIcon />
@@ -649,43 +639,6 @@ function Handover({
                 />
                 <FieldError>{error && validationMessage(t, error)}</FieldError>
             </Field>
-        </FormDialog>
-    );
-}
-
-function Wissel() {
-    const t = useMessages();
-    const [open, setOpen] = useState(false);
-    const fields = useRef<HTMLDivElement>(null);
-    const [error, setError] = useState<string>();
-
-    return (
-        <FormDialog
-            open={open}
-            onOpenChange={(opening) => {
-                setError(undefined);
-                setOpen(opening);
-            }}
-            trigger={
-                <Button variant="outline">
-                    <UsersRoundIcon data-icon="inline-start" />
-                    {t.leden.wissel}
-                </Button>
-            }
-            title={t.leden.wisselTitle}
-            submit={t.leden.wisselSubmit}
-            onSubmit={() => {
-                const alv = fields.current?.querySelector<HTMLInputElement>('input[name="alv_on"]')?.value;
-                router.post('/settings/bestuurswissel', alv ? { alv_on: alv } : {}, {
-                    preserveScroll: true,
-                    onSuccess: () => setOpen(false),
-                    onError: (errors) => setError(errors.alv_on),
-                });
-            }}
-        >
-            <div ref={fields} className="contents">
-                <DatePicker name="alv_on" label={t.leden.wisselDate} error={error && validationMessage(t, error)} />
-            </div>
         </FormDialog>
     );
 }

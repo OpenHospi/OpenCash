@@ -701,21 +701,15 @@ async fn the_age_holds_per_person_per_year(app: Application) -> laravel::Result<
 async fn the_register_and_the_year_overview_export(app: Application) -> laravel::Result<()> {
     let cast = Cast::new(&app, "A").await?;
     let a = cast.id;
-    post(
-        &app,
-        a,
-        &cast.pen,
-        REGISTER,
-        payment(
-            "=Synthetisch",
-            22_050,
-            "vrijwilligersvergoeding",
-            "2026-09-01",
-            "2026-09-01",
-        ),
-    )
-    .await
-    .assert_redirect();
+    let mut paid = payment(
+        "=Synthetisch",
+        22_050,
+        "vrijwilligersvergoeding",
+        "2026-09-01",
+        "2026-09-01",
+    );
+    paid["minutes"] = json!(3_850);
+    post(&app, a, &cast.pen, REGISTER, paid).await.assert_redirect();
 
     let csv = get(
         &app,
@@ -727,7 +721,7 @@ async fn the_register_and_the_year_overview_export(app: Application) -> laravel:
     csv.assert_ok();
     let text = csv.text();
     assert!(
-        text.contains("'=Synthetisch,2026-10-01,Vrijwilligersvergoeding,2026-09,,220.50"),
+        text.contains("'=Synthetisch,2026-10-01,Vrijwilligersvergoeding,2026-09,64:10,220.50"),
         "{text}"
     );
     let year = get(

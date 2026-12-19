@@ -10,12 +10,12 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use crate::congressus::CongressusError;
-use crate::congressus::groups::Source;
+use crate::congressus::groups::{self, Source};
+use crate::congressus::{Congressus, CongressusError};
 use crate::http::handlers::{congressus_invitations, home};
 use crate::models::{
     CongressusKey, CongressusRoleMapping, CongressusRoleProposal, MappedRole, MappedSource, ProposedRole, RolePolicy,
-    User,
+    User, today,
 };
 
 /// A mapping as the page lists it.
@@ -26,7 +26,12 @@ struct MappingRow {
     label: String,
     kind: MappedRole,
     folder: bool,
-    function: Option<String>,
+    /// The functions that propose the penningmeester.
+    functions: Vec<String>,
+    /// For the penningmeester, the functions of a bestuur mapping's current memberships to pick from.
+    choices: Option<Vec<String>>,
+    /// For the penningmeester, the group of a new year that takes over from a mapped group.
+    suggestion: Option<Source>,
 }
 
 /// An open proposal as the page lists it.
@@ -40,6 +45,16 @@ struct ProposalRow {
     /// Whether OpenCash knows the member as a user; otherwise confirming sends an invitation.
     known: bool,
     by_email: bool,
+}
+
+/// A confirmed role whose membership in Congressus ended, as the page lists it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct EndedRow {
+    id: i64,
+    name: String,
+    kind: ProposedRole,
+    ended_on: Option<Date>,
 }
 
 /// The groups and folders the penningmeester can map.
@@ -56,6 +71,22 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
     let can_map = user.can(RolePolicy::change, ()).await?;
     let can_appoint = user.can(RolePolicy::appoint, ()).await?;
     let key = CongressusKey::of(vereniging).await?;
+    let today = today()?;
+    let congressus = match (&key, can_map) {
+        (Some(key), true) => Some(key.api().await?),
+        _ => None,
+    };
+    let mut error = None;
+    let sources = match &congressus {
+        Some(congressus) => match sources_of(congressus).await {
+            Ok(sources) => Some(sources),
+            Err(refused) => {
+                error = Some(congressus_invitations::reason(&refused));
+                None
+            }
+        },
+        None => None,
+    };
     let mut mappings = Vec::new();
     for mapping in CongressusRoleMapping::query()
         .filter(CongressusRoleMapping::vereniging_id.eq(vereniging))
@@ -63,12 +94,49 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .get()
         .await?
     {
+        let functions = mapping.decrypt_functions().await?;
+        let choices = match (&congressus, &sources, mapping.kind) {
+            (Some(congressus), Some(_), MappedRole::Bestuur) => match mapping.memberships(congressus, today).await {
+                Ok(memberships) => {
+                    // The picked spelling comes first, so it stays when a member's differs in case only.
+                    let mut choices: Vec<String> = functions
+                        .iter()
+                        .cloned()
+                        .chain(
+                            memberships
+                                .into_iter()
+                                .filter(|membership| membership.runs_on(today))
+                                .filter_map(|membership| membership.function)
+                                .map(|function| function.trim().to_owned())
+                                .filter(|function| !function.is_empty()),
+                        )
+                        .collect();
+                    choices.sort_by_cached_key(|function| function.to_lowercase());
+                    choices.dedup_by(|one, other| one.to_lowercase() == other.to_lowercase());
+                    Some(choices)
+                }
+                Err(failed) => match failed.downcast_ref::<CongressusError>() {
+                    Some(refused) => {
+                        error.get_or_insert_with(|| congressus_invitations::reason(refused));
+                        None
+                    }
+                    None => return Err(failed),
+                },
+            },
+            _ => None,
+        };
+        let suggestion = match (&sources, mapping.group_id) {
+            (Some(sources), Some(group)) => groups::successor(&sources.groups, group, today).cloned(),
+            _ => None,
+        };
         mappings.push(MappingRow {
             id: mapping.id,
             label: mapping.decrypt_label().await?,
             kind: mapping.kind,
             folder: mapping.folder_id.is_some(),
-            function: mapping.decrypt_function().await?,
+            functions,
+            choices,
+            suggestion,
         });
     }
     let mut proposals = Vec::new();
@@ -82,24 +150,15 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             by_email: proposal.by_email,
         });
     }
-    let (sources, error) = match (&key, can_map) {
-        (Some(key), true) => {
-            let congressus = key.api().await?;
-            let listed = async {
-                Ok::<_, CongressusError>(Sources {
-                    groups: congressus.groups(None).await?.items,
-                    folders: congressus.group_folders().await?.items,
-                })
-            }
-            .await;
-            match listed {
-                Ok(sources) => (Some(sources), None),
-                Err(error) => (None, Some(congressus_invitations::reason(&error))),
-            }
-        }
-        _ => (None, None),
-    };
-
+    let mut ended = Vec::new();
+    for proposal in CongressusRoleProposal::ended_of(vereniging).await? {
+        ended.push(EndedRow {
+            id: proposal.id,
+            name: proposal.decrypt_name().await?,
+            kind: proposal.kind,
+            ended_on: proposal.ended_on,
+        });
+    }
     Ok(inertia::render(
         "Settings/CongressusRoles",
         props! {
@@ -109,6 +168,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             canAppoint => can_appoint,
             mappings,
             proposals,
+            ended,
             sources,
             error,
         },
@@ -123,9 +183,6 @@ pub struct NewMapping {
     group_id: Option<i64>,
     folder_id: Option<i64>,
     kind: MappedRole,
-    // NOTE: decision 2 on #56 (2026-12-19): only a bestuur mapping names the penningmeester's function.
-    #[validate(max_length(255).message("function"), prohibited_unless(kind, "bestuur").message("function"))]
-    function: Option<String>,
 }
 
 /// Maps a group or folder, with the name Congressus gives it now.
@@ -140,7 +197,7 @@ pub async fn store(
         .await?;
     let (source, listed) = match (input.group_id, input.folder_id) {
         (Some(_), Some(_)) | (None, None) => invalid!(source => "source"),
-        (Some(group), None) => (MappedSource::Group(group), congressus.groups(None).await),
+        (Some(group), None) => (MappedSource::Group(group), congressus.groups(&[]).await),
         (None, Some(folder)) => (MappedSource::Folder(folder), congressus.group_folders().await),
     };
     let listed = match listed {
@@ -164,7 +221,63 @@ pub async fn store(
     if mapped {
         invalid!(source => "mapped");
     }
-    CongressusRoleMapping::add(&actor, source, input.kind, &found.name, input.function.as_deref()).await?;
+    CongressusRoleMapping::add(&actor, source, input.kind, &found.name).await?;
+
+    Ok(redirect!(index))
+}
+
+/// A change to a mapping: the group of a new year it moves to, or the functions that propose the
+/// penningmeester.
+#[laravel::input]
+#[validate(authorize(RolePolicy::change))]
+pub struct MappingChange {
+    group_id: Option<i64>,
+    #[validate(bail, max_items(50).message("function"), each(max_length(255).message("function")))]
+    functions: Option<Vec<String>>,
+}
+
+/// Moves a group mapping to the group the page suggested, or picks a bestuur mapping's
+/// penningmeester functions.
+pub async fn update(
+    Authenticated(actor): Authenticated<User>,
+    Params(id): Params<i64>,
+    Valid(input): Valid<MappingChange>,
+) -> laravel::Result<Redirect> {
+    let mapping = CongressusRoleMapping::of(&actor, id).await?;
+    if let Some(functions) = &input.functions {
+        if mapping.kind != MappedRole::Bestuur {
+            invalid!(function => "function");
+        }
+        CongressusRoleMapping::pick_functions(&actor, id, functions).await?;
+    }
+    if let Some(group) = input.group_id {
+        let Some(current) = mapping.group_id else {
+            invalid!(source => "source");
+        };
+        let congressus = CongressusKey::of(actor.vereniging_id)
+            .await?
+            .or_abort(404)?
+            .api()
+            .await?;
+        let listed = match congressus.groups(&[]).await {
+            Ok(listed) => listed.items,
+            Err(error) => invalid!(source => congressus_invitations::reason(&error)),
+        };
+        // NOTE: #1013: OpenCash only suggests the group of a new year; the penningmeester moves the
+        // mapping, and only to that group.
+        let Some(successor) = groups::successor(&listed, current, today()?).filter(|found| found.id == group) else {
+            invalid!(source => "source");
+        };
+        let mapped = CongressusRoleMapping::query()
+            .filter(CongressusRoleMapping::vereniging_id.eq(actor.vereniging_id))
+            .filter(CongressusRoleMapping::group_id.eq(group))
+            .exists()
+            .await?;
+        if mapped {
+            invalid!(source => "mapped");
+        }
+        CongressusRoleMapping::move_to(&actor, id, successor).await?;
+    }
 
     Ok(redirect!(index))
 }
@@ -177,4 +290,12 @@ pub async fn destroy(
     CongressusRoleMapping::remove(&actor, mapping).await?;
 
     Ok(redirect!(index))
+}
+
+/// Lists every group, with its folder and dates, and every folder.
+async fn sources_of(congressus: &Congressus) -> Result<Sources, CongressusError> {
+    Ok(Sources {
+        groups: congressus.groups(&[]).await?.items,
+        folders: congressus.group_folders().await?.items,
+    })
 }

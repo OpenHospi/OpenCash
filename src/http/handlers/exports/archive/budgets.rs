@@ -4,7 +4,7 @@
 //! The kostenplaatsen, their subkostenplaatsen, groups and budgets.
 
 use laravel::db;
-use opencash_money::decimal;
+use opencash_money::Cents;
 
 use super::Archive;
 use crate::encryption;
@@ -41,15 +41,15 @@ struct BegrotingRow {
     version: i16,
     name: Vec<u8>,
     adopted_on: Option<String>,
-    onvoorzien: i64,
+    onvoorzien: Cents,
 }
 
 #[derive(db::FromRow)]
 struct BudgetRow {
     version: i16,
     kostenplaats: i32,
-    baten: i64,
-    lasten: i64,
+    baten: Cents,
+    lasten: Cents,
 }
 
 /// Writes the kostenplaatsen, their groups and subkostenplaatsen, and every version of the
@@ -143,7 +143,7 @@ pub(super) async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: 
             )
             .await?,
             version.adopted_on.unwrap_or_default(),
-            decimal(version.onvoorzien),
+            version.onvoorzien.decimal(),
         ]);
     }
     archive
@@ -165,15 +165,15 @@ pub(super) async fn kostenplaatsen_and_budgets(archive: &mut Archive, boekjaar: 
     .await?;
     let table: Vec<_> = budgets
         .into_iter()
-        .map(|row| {
-            vec![
+        .map(|row| -> laravel::Result<Vec<String>> {
+            Ok(vec![
                 row.version.to_string(),
                 format!("{:03}", row.kostenplaats),
-                decimal(row.baten),
-                decimal(row.lasten),
-            ]
+                row.baten.decimal(),
+                row.lasten.decimal(),
+            ])
         })
-        .collect();
+        .collect::<laravel::Result<_>>()?;
 
     archive
         .csv(

@@ -8,6 +8,7 @@ use laravel::http::RequestId;
 use laravel::prelude::*;
 
 use crate::http::handlers::integrations;
+use crate::integrations::Integration;
 use crate::models::{PontoAccount, PontoStart, User};
 
 /// Moves the first day of the account.
@@ -19,5 +20,5 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     PontoAccount::change_start(&user, account, form, &request_id.to_string()).await?;
 
-    Ok(redirect!(integrations::index))
+    Ok(redirect!(integrations::show, Integration::Ponto.slug()))
 }

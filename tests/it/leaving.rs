@@ -8,10 +8,11 @@ use std::collections::BTreeSet;
 
 use app::config::database::ADMIN_CONNECTION;
 use app::encryption;
+use app::mail::{DeletionConfirmedMail, LeavingMail, LeavingNotice};
 use app::models::Locale;
 use app::models::{
-    AuditAction, AuditRecord, DeletionConfirmedMail, Grant, Kostenplaats, LeaveError, LeavingMail, LeavingNotice,
-    Person, TENANT_TABLES, User, UserId, Vereniging, VerenigingId, today,
+    AuditAction, AuditRecord, Grant, Kostenplaats, LeaveError, Person, TENANT_TABLES, User, UserId, Vereniging,
+    VerenigingId, today,
 };
 use laravel::db::{self, col};
 use laravel::http::client;
@@ -650,6 +651,8 @@ async fn no_route_deletes_posted_bookkeeping_or_its_documents(app: Application) 
         // The Ponto link, whose token and account list are no bookkeeping.
         "/integrations/ponto",
         "/kostenplaatsen/{kostenplaats}",
+        // Erases the personal data of a relatie; the relatie and its lines stay.
+        "/relaties/{relatie}",
         "/sessions",
         "/sessions/others",
         "/settings/btw/aangiften/{aangifte}",

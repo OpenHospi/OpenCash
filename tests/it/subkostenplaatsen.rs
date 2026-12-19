@@ -15,6 +15,7 @@ use opencash_money::{Amount, Side, Signed};
 use serde_json::json;
 
 use super::verenigingen::{assert_forbidden, give_role, member, vereniging};
+use opencash_money::Cents;
 
 const ON: Date = date(2026, 10, 1);
 const SOURCE: &str = "subkostenplaatsen-test";
@@ -41,6 +42,7 @@ fn line(
         subkostenplaats: subkostenplaats.map(|sub| sub.id),
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     }
 }
 
@@ -348,31 +350,32 @@ async fn the_figures_per_subkostenplaats_add_up_to_the_kostenplaats(app: Applica
 
         let boekjaar = Boekjaar::query().first_or_fail().await?.id;
         let mut figures = Subkostenplaats::figures(a, borrel, boekjaar).await?;
+        let cents = |cents| Cents::new(cents).expect("cents");
         figures.sort_by_key(|row| row.subkostenplaats_id.map(i64::from));
         assert_eq!(
             figures,
             vec![
                 Figures {
                     subkostenplaats_id: None,
-                    baten: 0,
-                    lasten: 3_000,
-                    saldo: -3_000
+                    baten: cents(0),
+                    lasten: cents(3_000),
+                    saldo: cents(-3_000)
                 },
                 Figures {
                     subkostenplaats_id: Some(november.id),
-                    baten: 12_000,
-                    lasten: 27_000,
-                    saldo: -15_000
+                    baten: cents(12_000),
+                    lasten: cents(27_000),
+                    saldo: cents(-15_000)
                 },
                 Figures {
                     subkostenplaats_id: Some(december.id),
-                    baten: 9_500,
-                    lasten: 0,
-                    saldo: 9_500
+                    baten: cents(9_500),
+                    lasten: cents(0),
+                    saldo: cents(9_500)
                 },
             ]
         );
-        let total: i64 = figures.iter().map(|row| row.saldo).sum();
+        let total: i64 = figures.iter().map(|row| row.saldo.get()).sum();
         assert_eq!(total, 12_000 - 28_000 + 1_000 + 9_500 - 3_000);
 
         Ok(())

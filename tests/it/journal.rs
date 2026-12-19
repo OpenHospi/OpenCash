@@ -29,6 +29,7 @@ pub(crate) fn line(account: AccountId, side: Side, cents: i64) -> NewLine {
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     }
 }
 
@@ -130,7 +131,7 @@ async fn posts_a_balanced_entry_with_its_lines(app: Application) -> laravel::Res
         let stored: Vec<_> = lines_of(posted.id)
             .await?
             .into_iter()
-            .map(|l| (l.account_id, l.amount, l.kostenplaats_id, l.btw_code))
+            .map(|l| (l.account_id, l.amount.get(), l.kostenplaats_id, l.btw_code))
             .collect();
         assert_eq!(
             stored,
@@ -402,7 +403,7 @@ async fn a_reversal_mirrors_the_original_and_names_it(app: Application) -> larav
         let mirrored: Vec<_> = lines_of(original.id)
             .await?
             .into_iter()
-            .map(|l| (l.account_id, -l.amount, l.kostenplaats_id, l.btw_code))
+            .map(|l| (l.account_id, l.amount.negated(), l.kostenplaats_id, l.btw_code))
             .collect();
         let reversed: Vec<_> = lines_of(reversal.id)
             .await?

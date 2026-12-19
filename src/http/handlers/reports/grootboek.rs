@@ -10,6 +10,7 @@ use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
+use opencash_money::Cents;
 use serde_json::{Value, json};
 
 use super::export::{Cell, Format, Table};
@@ -45,7 +46,7 @@ pub async fn index(
     }
     let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
     let (prior, previous) = previous_saldi(&boekjaren).await?;
-    let side = |kind: AccountKind, cents: i64| if kind.debit_side() { cents } else { -cents };
+    let side = |kind: AccountKind, cents: Cents| if kind.debit_side() { cents } else { cents.negated() };
     let groups: Vec<_> = KINDS
         .iter()
         .map(|&kind| {
@@ -67,11 +68,7 @@ pub async fn index(
         .filter(|group| group["lines"].as_array().is_some_and(|lines| !lines.is_empty()))
         .collect();
 
-    Ok(inertia::render(
-        "Rapporten/Grootboek",
-        props! { boekjaren => boekjaren.props(), groups, prior },
-    )
-    .into_response())
+    Ok(inertia::render("Rapporten/Grootboek", props! { groups, prior }).into_response())
 }
 
 /// Picks the boekjaar, the file to export to, and the lines an account page shows: a month of the
@@ -131,8 +128,8 @@ pub async fn show(
                 "date": line.booked_on,
                 "description": descriptions.get(&line.source)?,
                 "kostenplaats": line.kostenplaats_id.and_then(|id| names.get(&id)),
-                "debit": line.amount.max(0),
-                "credit": (-line.amount).max(0),
+                "debit": line.amount.max(Cents::ZERO),
+                "credit": line.amount.negated().max(Cents::ZERO),
                 "saldo": line.saldo,
                 "corrected": line.corrected,
             }))
@@ -153,7 +150,7 @@ pub async fn show(
         ])?;
         table.title = format!("{} {name}", table.title);
         let edge =
-            |table: &Table, key: &str, date: laravel::time::civil::Date, saldo: i64| -> laravel::Result<Vec<Cell>> {
+            |table: &Table, key: &str, date: laravel::time::civil::Date, saldo: Cents| -> laravel::Result<Vec<Cell>> {
                 Ok(vec![
                     Cell::Text(table.text(key)?),
                     Cell::Text(date.to_string()),
@@ -174,13 +171,13 @@ pub async fn show(
                 line.kostenplaats_id
                     .and_then(|id| names.get(&id))
                     .map_or(Cell::Empty, |name| Cell::Text(name.clone())),
-                if line.amount > 0 {
+                if line.amount > Cents::ZERO {
                     Cell::Cents(line.amount)
                 } else {
                     Cell::Empty
                 },
-                if line.amount < 0 {
-                    Cell::Cents(-line.amount)
+                if line.amount < Cents::ZERO {
+                    Cell::Cents(line.amount.negated())
                 } else {
                     Cell::Empty
                 },
@@ -201,7 +198,6 @@ pub async fn show(
                 "name": account_name(locale, &name, &name_en),
                 "kind": kind,
             }),
-            boekjaren => boekjaren.props(),
             begin => json!({ "date": selection.from, "saldo": begin }),
             end => json!({ "date": selection.to, "saldo": end }),
             lines => rows,
@@ -258,6 +254,7 @@ pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Resul
     for kind in KINDS {
         let word = table.kind(kind)?;
         for saldo in saldi.iter().filter(|saldo| saldo.kind() == kind) {
+            let cents = saldo.cents;
             table.rows.push(vec![
                 Cell::Text(format!(
                     "{} {}",
@@ -265,7 +262,7 @@ pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Resul
                     account_name(locale, &saldo.name, &saldo.name_en)
                 )),
                 Cell::Text(word.clone()),
-                Cell::Cents(if kind.debit_side() { saldo.cents } else { -saldo.cents }),
+                Cell::Cents(if kind.debit_side() { cents } else { cents.negated() }),
             ]);
         }
     }

@@ -3,7 +3,8 @@
 
 //! Linking the issuer's account to an account that signs in with a passkey, from Mijn account.
 
-use app::models::{PasskeyChange, PasskeyNotice};
+use app::mail::PasskeyNotice;
+use app::models::PasskeyChange;
 
 use super::*;
 use crate::sign_in::{enrolled, invited};

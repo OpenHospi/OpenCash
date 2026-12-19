@@ -8,6 +8,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -57,8 +58,8 @@ pub async fn show(
         Some(Rekeningen::Debiteuren) => {
             saldi.retain(report::AccountSaldo::receivable);
             json!({
-                "debit": saldi.iter().map(|saldo| saldo.cents.max(0)).sum::<i64>(),
-                "credit": saldi.iter().map(|saldo| (-saldo.cents).max(0)).sum::<i64>(),
+                "debit": saldi.iter().try_fold(Cents::ZERO, |sum, saldo| sum.checked_add(saldo.cents.max(Cents::ZERO)))?,
+                "credit": saldi.iter().try_fold(Cents::ZERO, |sum, saldo| sum.checked_add(saldo.cents.negated().max(Cents::ZERO)))?,
             })
         }
         None => {
@@ -75,8 +76,8 @@ pub async fn show(
                 "number": saldo.number,
                 "name": account_name(locale, &saldo.name, &saldo.name_en),
                 "kind": saldo.kind(),
-                "debit": saldo.cents.max(0),
-                "credit": (-saldo.cents).max(0),
+                "debit": saldo.cents.max(Cents::ZERO),
+                "credit": saldo.cents.negated().max(Cents::ZERO),
                 "unappropriated": unappropriated(saldo, earlier, carrier),
                 "previous": previous.get(&saldo.account_id),
             })
@@ -86,7 +87,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Saldibalans",
         props! {
-            boekjaren => boekjaren.props(),
             rows,
             total,
             filter => narrow.rekeningen,
@@ -111,13 +111,17 @@ pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Resul
     for saldo in &saldi {
         let mut name = format!("{} {}", saldo.number, account_name(locale, &saldo.name, &saldo.name_en));
         if let Some(cents) = unappropriated(saldo, earlier, carrier) {
-            name = format!("{name} ({} {})", table.text("unappropriated")?, locale.money(cents));
+            name = format!(
+                "{name} ({} {})",
+                table.text("unappropriated")?,
+                locale.money(Cents::new(cents)?)
+            );
         }
         let row = vec![
             Cell::Text(name),
             Cell::Text(table.kind(saldo.kind())?),
-            Cell::Cents(saldo.cents.max(0)),
-            Cell::Cents((-saldo.cents).max(0)),
+            Cell::Cents(saldo.cents.max(Cents::ZERO)),
+            Cell::Cents(saldo.cents.negated().max(Cents::ZERO)),
         ];
         table.rows.push(row);
     }

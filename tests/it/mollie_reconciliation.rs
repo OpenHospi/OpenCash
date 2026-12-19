@@ -21,8 +21,9 @@ use crate::beginbalans::opening;
 use crate::mollie::{GRANTED, connect, mollie, tokens, with_mollie};
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
+use opencash_money::Cents;
 
-const SETTINGS: &str = "/settings/koppelingen";
+const SETTINGS: &str = "/settings/koppelingen/mollie";
 
 fn amount(value: &str) -> Value {
     json!({ "currency": "EUR", "value": value })
@@ -102,7 +103,7 @@ async fn connected(app: &Application, vereniging: VerenigingId, pen: &app::model
 
 fn balance(page: &TestResponse) -> Value {
     page.assert_inertia()
-        .prop("mollie")
+        .prop("details")
         .and_then(|mollie| mollie.get("balance"))
         .cloned()
         .unwrap_or_default()
@@ -198,7 +199,7 @@ async fn another_vereniging_never_sees_the_balance(app: Application) -> laravel:
     let http = holding("15.00", "0.00", "0.00");
 
     let page = as_user(app.get(SETTINGS), b, &pen_b).await;
-    assert_eq!(page.assert_inertia().prop("mollie"), Some(&Value::Null));
+    assert_eq!(page.assert_inertia().prop("details"), Some(&Value::Null));
     http.assert_not_sent(|request: &Request| request.url().contains("/v2/balances"));
 
     // B, without Mollie, closes its boekjaar without a word about A's difference.
@@ -250,7 +251,11 @@ async fn a_difference_at_the_end_closes_only_with_a_reason(app: Application) -> 
     let kept = reasons(a).await?;
     assert_eq!(kept.len(), 1);
     assert_eq!(
-        (kept[0].boekjaar_id, kept[0].closed_by, kept[0].mollie_difference),
+        (
+            kept[0].boekjaar_id,
+            kept[0].closed_by,
+            kept[0].mollie_difference.map(Cents::get)
+        ),
         (boekjaar.id, pen.id, Some(-50))
     );
     let plain = b"Synthetisch: een terugbetaling";

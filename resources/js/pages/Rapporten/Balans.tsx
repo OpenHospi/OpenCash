@@ -4,14 +4,13 @@
 import { TriangleAlertIcon } from 'lucide-react';
 
 import { ExportMenu } from '@/components/export-menu';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
 import { type Prior, type ReportGroup, ReportGroups } from '@/components/report-groups';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { useFormat, useMessages } from '@/lang';
 
 interface Props {
-    boekjaren: Boekjaren;
     activa: ReportGroup[];
     passiva: ReportGroup[];
     totals: { activa: number; passiva: number; previous: { activa: number; passiva: number } | null };
@@ -21,17 +20,17 @@ interface Props {
 }
 
 /** The activa and the passiva at the end of the boekjaar per RGS category, as the server computed them. */
-export default function Balans({ boekjaren, activa, passiva, totals, prior, floor }: Props) {
+export default function Balans({ activa, passiva, totals, prior, floor }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
     const { money } = useFormat();
-    const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
+    const year = chosen.label;
 
     return (
         <Page
             title={t.navigation.balans}
             crumbs={[{ label: t.navigation.rapporten }]}
-            action={<ExportMenu href={`/rapporten/balans?boekjaar=${boekjaren.shown}`} />}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/balans" />}
+            action={<ExportMenu href={`/rapporten/balans?boekjaar=${chosen.id}`} />}
         >
             {floor?.below && (
                 <Alert>
@@ -43,7 +42,7 @@ export default function Balans({ boekjaren, activa, passiva, totals, prior, floo
                 <ReportGroups
                     title={t.rapporten.activa}
                     year={year}
-                    boekjaar={boekjaren.shown}
+                    boekjaar={chosen.id}
                     groups={activa}
                     total={totals.activa}
                     prior={prior}
@@ -52,7 +51,7 @@ export default function Balans({ boekjaren, activa, passiva, totals, prior, floo
                 <ReportGroups
                     title={t.rapporten.passiva}
                     year={year}
-                    boekjaar={boekjaren.shown}
+                    boekjaar={chosen.id}
                     groups={passiva}
                     total={totals.passiva}
                     prior={prior}

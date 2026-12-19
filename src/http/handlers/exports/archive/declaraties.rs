@@ -4,7 +4,7 @@
 //! The declaraties of the boekjaar with their decisions.
 
 use laravel::db;
-use opencash_money::decimal;
+use opencash_money::Cents;
 
 use super::Archive;
 use crate::encryption;
@@ -16,7 +16,7 @@ struct DeclaratieRow {
     submitted_by: i64,
     submitted_at: String,
     spent_on: String,
-    cents: i64,
+    cents: Cents,
     description: Vec<u8>,
     iban: Option<Vec<u8>>,
     holder: Option<Vec<u8>>,
@@ -83,7 +83,7 @@ pub(super) async fn declaraties(archive: &mut Archive, boekjaar: &Boekjaar) -> l
             row.submitted_at,
             row.spent_on,
             encryption::decrypt_text(vereniging, &record("description"), &row.description).await?,
-            decimal(row.cents),
+            row.cents.decimal(),
             iban,
             holder,
             row.new_iban.to_string(),

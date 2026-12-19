@@ -10,12 +10,13 @@ use laravel::time::civil::Date;
 use super::saldi::carrier;
 use crate::models::account::decrypt_names;
 use crate::models::{AccountId, Boekjaar, JournalEntryId, KostenplaatsId, VerenigingId};
+use opencash_money::Cents;
 
 /// The two sides of the saldibalans, each a sum of positive cents.
 #[derive(Debug, db::FromRow)]
 pub struct Sides {
-    pub debit: i64,
-    pub credit: i64,
+    pub debit: Cents,
+    pub credit: Cents,
 }
 
 /// Sums the debit and the credit side of the saldibalans of `boekjaar`: every account's saldo as
@@ -50,9 +51,9 @@ pub async fn saldibalans_totals(boekjaar: &Boekjaar) -> laravel::Result<Sides> {
 /// The baten, the lasten and their saldo, in positive cents for baten and lasten.
 #[derive(Clone, Copy, Debug, db::FromRow)]
 pub struct Resultaat {
-    pub baten: i64,
-    pub lasten: i64,
-    pub saldo: i64,
+    pub baten: Cents,
+    pub lasten: Cents,
+    pub saldo: Cents,
 }
 
 /// Sums the baten, the lasten and the result of `boekjaar` over the result accounts.
@@ -112,7 +113,7 @@ pub struct EntrySummary {
     pub number: i64,
     pub booked_on: Date,
     pub kostenplaats_id: Option<KostenplaatsId>,
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 /// Summarises the entries `ids` of the vereniging, the highest number first.
@@ -176,7 +177,7 @@ pub async fn receivable(boekjaar: &Boekjaar, on: Date) -> laravel::Result<i64> {
 #[derive(Debug, db::FromRow)]
 pub struct Contributie {
     pub account_id: AccountId,
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 /// Sums the contributie booked in `boekjaar` over the accounts for the bijdragen van leden, and
@@ -306,7 +307,7 @@ pub struct Bestemming {
     pub number: String,
     pub name: String,
     pub name_en: String,
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 #[derive(db::FromRow)]
@@ -315,7 +316,7 @@ struct BestemmingRow {
     number: String,
     name: Vec<u8>,
     name_en: Vec<u8>,
-    cents: i64,
+    cents: Cents,
 }
 
 /// Lists the resultaatbestemming booked in `boekjaar`: per equity account, what the entries with a

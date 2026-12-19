@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from './axe';
+import { euroCents, euroInput } from './money';
 import { screenshot, signInAsPenningmeester } from './session';
 
 test('the penningmeester makes an asset of the beginbalans and sees its depreciation', async ({ page }, testInfo) => {
@@ -41,16 +42,38 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     await screenshot(page, testInfo, 'vaste-activa');
 
     // Afgeschreven and Boekwaarde open the account each comes from, in the boekjaar shown.
-    const boekjaar = (await page.getByRole('combobox', { name: 'Boekjaar' }).textContent()) ?? '';
+    const boekjaar =
+        (await page
+            .locator('header')
+            .getByRole('button', { name: /^Boekjaar \d{4}-\d{4}$/ })
+            .getAttribute('aria-label')) ?? '';
     for (const number of ['0110', '0100']) {
         await page.getByRole('link', { name: new RegExp(`Rekening ${number} openen$`) }).click();
         await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${number} `) })).toBeVisible();
-        await expect(page.getByRole('combobox', { name: 'Boekjaar' })).toHaveText(boekjaar);
+        await expect(page.locator('header').getByRole('button', { name: boekjaar })).toBeVisible();
         await page.goBack();
         await expect(page.getByRole('heading', { level: 1, name: 'Vaste activa' })).toBeVisible();
     }
 
     await page.getByRole('button', { name: 'Afschrijving boeken' }).click();
     await expect(page.getByText(/^Geboekt als \d{4}-0002\.$/)).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // The server computes the difference of a disposal before it is booked: without proceeds the
+    // book value is lost, and proceeds of the book value plus € 100,00 are a gain of € 100,00. The
+    // book value depends on today's date, so the gain is checked against the loss.
+    await page.getByRole('button', { name: 'Acties voor Tapinstallatie' }).click();
+    await page.getByRole('menuitem', { name: 'Afvoeren of verkopen' }).click();
+    const disposal = page.getByRole('dialog', { name: /^Tapinstallatie afvoeren/ });
+    await disposal.getByRole('button', { name: 'Datum', exact: true }).click();
+    await page.locator('[data-today] button').click();
+    await disposal.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await expect(disposal.getByRole('status')).toHaveText(/^Boekverlies €\s[\d.]+,\d{2}$/);
+    const loss = euroCents((await disposal.getByRole('status').textContent()) ?? '');
+    expect(loss).toBeGreaterThan(0);
+    expect(loss).toBeLessThanOrEqual(150_000);
+    await disposal.getByLabel('Opbrengst').fill(euroInput(loss + 10_000));
+    await disposal.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await expect(disposal.getByRole('status')).toHaveText('Boekwinst € 100,00');
     await expectNoAxeViolations(page);
 });

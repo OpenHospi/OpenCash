@@ -5,7 +5,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 
 import { KindBadge, type AccountKind } from '@/components/account-link';
 import { ExportMenu } from '@/components/export-menu';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
 import type { Numbered } from '@/components/numbered-select';
 import { Badge } from '@/components/ui/badge';
@@ -40,7 +40,6 @@ interface Line {
 
 interface Props {
     account: { id: number; number: string; name: string; kind: AccountKind };
-    boekjaren: Boekjaren;
     begin: { date: string; saldo: number };
     end: { date: string; saldo: number };
     lines: Line[];
@@ -54,7 +53,8 @@ interface Props {
 const ALL = 'all';
 
 /** Shows one account in the boekjaar: beginsaldo, every line with the saldo the server computed, and eindsaldo. */
-export default function Rekening({ account, boekjaren, begin, end, lines, periods, kostenplaatsen, filters }: Props) {
+export default function Rekening({ account, begin, end, lines, periods, kostenplaatsen, filters }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
     const r = t.rekening;
     const { date, money } = useFormat();
@@ -62,7 +62,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, period
     const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
     const href = `/rapporten/grootboek/${account.id}`;
     const query = {
-        boekjaar: boekjaren.shown,
+        boekjaar: chosen.id,
         ...(filters.period ? { periode: filters.period } : {}),
         ...(filters.kostenplaats ? { kostenplaats: filters.kostenplaats } : {}),
         ...(filters.hideCorrected ? { verberg: true } : {}),
@@ -106,7 +106,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, period
             </Select>
         </Field>
     );
-    const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
+    const year = chosen.label;
     const title = `${account.number} ${account.name}`;
     const entry = (line: Line) =>
         line.id === null ? (
@@ -126,7 +126,7 @@ export default function Rekening({ account, boekjaren, begin, end, lines, period
             title={title}
             crumbs={[
                 { label: t.navigation.rapporten },
-                { label: t.navigation.grootboek, href: `/rapporten/grootboek?boekjaar=${boekjaren.shown}` },
+                { label: t.navigation.grootboek, href: `/rapporten/grootboek?boekjaar=${chosen.id}` },
             ]}
             line={<KindBadge kind={account.kind} />}
             action={
@@ -134,7 +134,6 @@ export default function Rekening({ account, boekjaren, begin, end, lines, period
                     href={`${href}?${new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]))}`}
                 />
             }
-            filters={<BoekjaarSelect boekjaren={boekjaren} href={href} />}
         >
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                 {filter(r.period, 'period', filters.period ?? ALL, periodItems, (periode) => narrow({ periode }))}

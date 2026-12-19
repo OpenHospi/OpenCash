@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 use app::http::middleware::SignedIn;
+use app::mail::{ReopenedMail, ReopenedNotice};
 use app::models::{
     Aangifteperiode, Aangifteschema, Account, AccountChange, AuditAction, AuditRecord, Boekjaar, BoekjaarId,
-    BoekjaarState, Grant, JournalEntry, Length, NewEntry, NewLine, ReopenedMail, ReopenedNotice, Reopening, User,
-    Vereniging, VerenigingId,
+    BoekjaarState, Grant, JournalEntry, Length, NewEntry, NewLine, Reopening, User, Vereniging, VerenigingId,
 };
 use laravel::testing::{TestRequest, TestResponse};
 use opencash_money::{Amount, Side, Signed};
@@ -830,6 +830,7 @@ async fn transfer(pen: &User, on: Date) -> laravel::Result<JournalEntry> {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: None,
+                relatie: None,
             };
             let lines = vec![
                 line(id("1000").await?, Side::Debit),

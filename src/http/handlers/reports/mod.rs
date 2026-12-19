@@ -9,6 +9,7 @@ pub mod export;
 pub mod grootboek;
 pub mod herziening;
 pub mod kostenplaatsen;
+pub mod openstaande_posten;
 pub mod reserves;
 pub mod saldibalans;
 pub mod staat_van_baten_en_lasten;
@@ -20,6 +21,7 @@ use laravel::prelude::*;
 use crate::models::Locale;
 use crate::models::report::{self, AccountSaldo};
 use crate::models::{AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, VerenigingId};
+use opencash_money::Cents;
 
 /// Picks the boekjaar a report shows, without one the boekjaar that holds today, and the file to
 /// export it to.
@@ -57,8 +59,8 @@ struct Line {
     id: Option<AccountId>,
     number: String,
     name: String,
-    cents: i64,
-    previous: Option<i64>,
+    cents: Cents,
+    previous: Option<Cents>,
 }
 
 /// The accounts of one RGS category under its heading.
@@ -106,7 +108,7 @@ fn prior_boekjaar(boekjaren: &Boekjaren) -> Option<&Boekjaar> {
 
 /// The saldo of each account at the end of the boekjaar before the one `boekjaren` shows, debit
 /// positive, with the column that names that boekjaar; none when no boekjaar before holds a saldo.
-async fn previous_saldi(boekjaren: &Boekjaren) -> laravel::Result<(serde_json::Value, HashMap<AccountId, i64>)> {
+async fn previous_saldi(boekjaren: &Boekjaren) -> laravel::Result<(serde_json::Value, HashMap<AccountId, Cents>)> {
     let Some(prior) = prior_boekjaar(boekjaren) else {
         return Ok((serde_json::Value::Null, HashMap::new()));
     };
@@ -140,7 +142,7 @@ fn groups(
         .chain(previous.into_iter().flatten().map(|saldo| (saldo, true)));
     for (saldo, prior) in years {
         let (code, kind) = saldo.shown();
-        if !kinds.contains(&kind) || saldo.cents == 0 {
+        if !kinds.contains(&kind) || saldo.cents == Cents::ZERO {
             continue;
         }
         let place = crate::models::report::category(categories, code);
@@ -151,7 +153,11 @@ fn groups(
                 account_name(locale, nl, en).to_owned()
             },
         );
-        let cents = if kind.debit_side() { saldo.cents } else { -saldo.cents };
+        let cents = if kind.debit_side() {
+            saldo.cents
+        } else {
+            saldo.cents.negated()
+        };
         let at = match groups.iter().position(|group| group.heading == heading) {
             Some(at) => at,
             None => {
@@ -171,7 +177,7 @@ fn groups(
                 id: Some(saldo.account_id),
                 number: saldo.number.clone(),
                 name: account_name(locale, &saldo.name, &saldo.name_en).to_owned(),
-                cents: if prior { 0 } else { cents },
+                cents: if prior { Cents::ZERO } else { cents },
                 previous: prior.then_some(cents),
             }),
         }
@@ -179,7 +185,7 @@ fn groups(
     for group in &mut groups {
         if previous.is_some() {
             for line in &mut group.lines {
-                line.previous.get_or_insert(0);
+                line.previous.get_or_insert(Cents::ZERO);
             }
         }
         group.lines.sort_by(|a, b| a.number.cmp(&b.number));
@@ -189,13 +195,24 @@ fn groups(
 }
 
 /// Sums the lines of the groups, this year and the prior year when the groups have one.
-fn total(groups: &[Group]) -> (i64, Option<i64>) {
+///
+/// # Errors
+///
+/// Returns an overflow when the lines do not add up.
+fn total(groups: &[Group]) -> laravel::Result<(Cents, Option<Cents>)> {
     let lines = || groups.iter().flat_map(|group| &group.lines);
-    let previous = lines().any(|line| line.previous.is_some());
-    (
-        lines().map(|line| line.cents).sum(),
-        previous.then(|| lines().filter_map(|line| line.previous).sum()),
-    )
+    let current = lines().try_fold(Cents::ZERO, |sum, line| sum.checked_add(line.cents))?;
+    let previous = if lines().any(|line| line.previous.is_some()) {
+        Some(
+            lines()
+                .filter_map(|line| line.previous)
+                .try_fold(Cents::ZERO, Cents::checked_add)?,
+        )
+    } else {
+        None
+    };
+
+    Ok((current, previous))
 }
 
 /// Lists the names of the bestuurders in force, who sign the balans and the staat, by name.

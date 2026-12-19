@@ -28,6 +28,7 @@ async fn line(number: &str, side: Side, cents: i64, kostenplaats: Option<Kostenp
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     })
 }
 
@@ -150,8 +151,10 @@ async fn the_overview_shows_the_hand_computed_figures_of_the_boekjaar(app: Appli
     let response = home(&app, a, &pen).await;
     let shown = ledger(&response);
     assert_eq!(
-        response.assert_inertia().prop("boekjaren"),
-        Some(&json!({ "list": [{ "id": year, "label": "2026-2027" }], "shown": year }))
+        response.assert_inertia().prop("shell").map(|shell| &shell["boekjaar"]),
+        Some(
+            &json!({ "list": [{ "id": year, "label": "2026-2027", "closed": false }], "shown": year, "current": year })
+        )
     );
     assert_eq!(shown["canBook"], json!(true));
     // Bank 100000 + 50000 - 12000 and kas 5000; contributie 55000 less lasten 12000.
@@ -244,7 +247,10 @@ async fn the_read_roles_read_without_actions_and_a_member_without_a_role_reads_n
     }
     let nothing = home(&app, a, &lid).await;
     assert_eq!(ledger(&nothing), Value::Null);
-    assert_eq!(nothing.assert_inertia().prop("boekjaren"), Some(&Value::Null));
+    assert_eq!(
+        nothing.assert_inertia().prop("shell").map(|shell| &shell["boekjaar"]),
+        Some(&Value::Null)
+    );
 
     Ok(())
 }
@@ -320,7 +326,7 @@ async fn the_kascommissie_reads_the_saldibalans_beside_the_boekjaar_before_and_t
     );
     let view = page.prop("kascommissie").cloned().unwrap_or(Value::Null);
     assert_eq!(
-        page.prop("boekjaren").map(|boekjaren| &boekjaren["shown"]),
+        page.prop("shell").map(|shell| &shell["boekjaar"]["shown"]),
         Some(&json!(second))
     );
     assert_eq!(view["previous"], json!("2026-2027"));
@@ -429,8 +435,8 @@ async fn the_overview_follows_the_chosen_boekjaar_of_its_own_vereniging(app: App
     assert_eq!(
         today
             .assert_inertia()
-            .prop("boekjaren")
-            .map(|boekjaren| &boekjaren["shown"]),
+            .prop("shell")
+            .map(|shell| &shell["boekjaar"]["shown"]),
         Some(&json!(second))
     );
     assert_eq!(ledger(&today)["figures"]["result"], json!(20_000));
@@ -439,8 +445,8 @@ async fn the_overview_follows_the_chosen_boekjaar_of_its_own_vereniging(app: App
     assert_eq!(
         chosen
             .assert_inertia()
-            .prop("boekjaren")
-            .map(|boekjaren| &boekjaren["shown"]),
+            .prop("shell")
+            .map(|shell| &shell["boekjaar"]["shown"]),
         Some(&json!(first))
     );
     let shown = ledger(&chosen);
@@ -451,6 +457,77 @@ async fn the_overview_follows_the_chosen_boekjaar_of_its_own_vereniging(app: App
     home_at(&app, b, &other, &format!("/home?boekjaar={first}"))
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_chosen_boekjaar_holds_for_the_session_on_every_page(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    let (first, second) = a
+        .scope(async || {
+            let first = Boekjaar::query().first_or_fail().await?.id;
+            Ok((first, Boekjaar::open_next(&pen, Length::TwelveMonths).await?.id))
+        })
+        .await?;
+    app.travel_to(date(2027, 10, 15).at(12, 0, 0, 0).in_tz("Europe/Amsterdam")?);
+    let now = laravel::now().timestamp();
+    let session =
+        |boekjaar: Value| json!({ "signed_in": SignedIn { vereniging: a, at: now, seen: now }, "boekjaar": boekjaar });
+
+    // A link that opens a boekjaar keeps it as the session's choice.
+    home_at(&app, a, &pen, &format!("/home?boekjaar={first}"))
+        .await
+        .assert_ok()
+        .assert_session_has("boekjaar", first);
+
+    // Every later page shows the choice, beside the current boekjaar the top bar returns to.
+    let held = app
+        .get("/home")
+        .acting_as(&pen)
+        .with_session(session(json!(first)))
+        .await;
+    let shell = held
+        .assert_ok()
+        .assert_inertia()
+        .prop("shell")
+        .cloned()
+        .unwrap_or(Value::Null);
+    assert_eq!(
+        (&shell["boekjaar"]["shown"], &shell["boekjaar"]["current"]),
+        (&json!(first), &json!(second))
+    );
+    assert_eq!(ledger(&held)["figures"]["result"], json!(43_000));
+
+    // NOTE: #910: a new booking proposes a date in the chosen boekjaar, its last day here.
+    for (choice, proposed) in [(json!(first), "2027-08-31"), (Value::Null, "2027-10-15")] {
+        app.get("/boekingen/nieuw")
+            .acting_as(&pen)
+            .with_session(session(choice))
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("date", proposed);
+    }
+
+    // A choice that names no boekjaar of the vereniging shows the current one.
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let foreign = b.scope(async || Boekjaar::query().first_or_fail().await).await?.id;
+    let fallback = app
+        .get("/home")
+        .acting_as(&pen)
+        .with_session(session(json!(foreign)))
+        .await;
+    assert_eq!(
+        fallback
+            .assert_ok()
+            .assert_inertia()
+            .prop("shell")
+            .map(|shell| &shell["boekjaar"]["shown"]),
+        Some(&json!(second))
+    );
+    drop(pen_b);
 
     Ok(())
 }

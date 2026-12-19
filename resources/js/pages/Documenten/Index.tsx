@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { type InertiaFormProps, Link, router } from '@inertiajs/react';
+import { type InertiaFormProps, Link } from '@inertiajs/react';
 import { FileTextIcon, LinkIcon, NotebookPenIcon, PencilIcon, SearchIcon, UploadIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
 import { type BankChoices, type BankLine, BankLineDialog, useBankLineLabel } from '@/components/bank-line-dialog';
 import { FormDialog } from '@/components/form-dialog';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
 import { RowActions, type RowDialog } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +31,9 @@ interface Unlinked {
     name: string;
     /** The day it was uploaded. */
     date: string;
-    pages: number;
+    /** The address of its first preview page and of its file. */
+    preview: string;
+    file: string;
     /** What the uploader typed: the amount in cents, the date and the counterparty. */
     cents: number | null;
     datedOn: string | null;
@@ -43,6 +46,8 @@ interface Unlinked {
 interface Archived {
     id: number;
     name: string;
+    /** The address that downloads its file. */
+    file: string;
     /** The date of its entry, or the day it was uploaded. */
     date: string;
     /** The total of its entry, in cents. */
@@ -69,8 +74,6 @@ interface Filters {
 
 interface Props {
     canBook: boolean;
-    boekjaren: { id: number; label: string }[];
-    boekjaar: number;
     kostenplaatsen: { value: string; label: string }[];
     filters: Filters;
     inbox: Unlinked[];
@@ -83,14 +86,14 @@ const DOCUMENTEN = '/documenten';
 const ALL = 'alle';
 
 /** The documents still to link and the archive of every document (docs/ARCHITECTURE.md 4.10). */
-export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, filters, inbox, archive, bank }: Props) {
+export default function Index({ canBook, kostenplaatsen, filters, inbox, archive, bank }: Props) {
     const t = useMessages();
     const d = t.documenten;
     const { date, money } = useFormat();
     const label = useBankLineLabel();
     const proposed = (document: Unlinked) => bank?.lines.find((line) => line.id === document.proposal);
     const filtered = Object.values(filters).some((value) => value !== null);
-    const years = boekjaren.map((item) => ({ value: String(item.id), label: item.label }));
+    const boekjaar = useBoekjaar().id;
     const statuses = [
         { value: ALL, label: d.all },
         { value: 'gekoppeld', label: d.linked },
@@ -126,7 +129,7 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                 <Item key={document.id} variant="outline" className="flex-wrap">
                                     <ItemMedia variant="image" className="size-16">
                                         <img
-                                            src={`${DOCUMENTEN}/${document.id}/pagina/1`}
+                                            src={document.preview}
                                             alt={d.preview(document.name)}
                                             loading="lazy"
                                             className="bg-white object-cover object-top"
@@ -190,8 +193,7 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                                 {
                                                     label: d.download,
                                                     icon: FileTextIcon,
-                                                    onSelect: () =>
-                                                        window.location.assign(`${DOCUMENTEN}/${document.id}/bestand`),
+                                                    onSelect: () => window.location.assign(document.file),
                                                 },
                                             ]}
                                         />
@@ -213,28 +215,7 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                             )
                         }
                     >
-                        <Field>
-                            <FieldLabel htmlFor="boekjaar">{t.common.boekjaar}</FieldLabel>
-                            <Select
-                                name="boekjaar"
-                                items={years}
-                                value={String(boekjaar)}
-                                onValueChange={(value: string | null) =>
-                                    value && router.get(DOCUMENTEN, { boekjaar: value })
-                                }
-                            >
-                                <SelectTrigger id="boekjaar">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {years.map((item) => (
-                                        <SelectItem key={item.value} value={item.value}>
-                                            {item.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </Field>
+                        <input type="hidden" name="boekjaar" value={boekjaar} />
                         <Field>
                             <FieldLabel htmlFor="status">{d.status}</FieldLabel>
                             <Select name="status" items={statuses} defaultValue={filters.status ?? ALL}>
@@ -323,10 +304,7 @@ export default function Index({ canBook, boekjaren, boekjaar, kostenplaatsen, fi
                                     {archive.map((document) => (
                                         <TableRow key={document.id}>
                                             <TableCell className="max-w-48 truncate">
-                                                <a
-                                                    href={`${DOCUMENTEN}/${document.id}/bestand`}
-                                                    className="underline-offset-4 hover:underline"
-                                                >
+                                                <a href={document.file} className="underline-offset-4 hover:underline">
                                                     {document.name}
                                                 </a>
                                                 {document.counterparty && (

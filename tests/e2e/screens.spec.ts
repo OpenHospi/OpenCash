@@ -387,32 +387,31 @@ test('the fixed asset register meets the balance and the server computes a dispo
     await expect(page.getByRole('button', { name: /^Acties voor/ })).toHaveCount(0);
 });
 
-test('the year end proposes the depreciation and the resultaatbestemming and prints the equity movement', async ({
-    page,
-}) => {
+// The movement of the vaste activa (BW 2:368) and of the eigen vermogen are in the jaarstukken this
+// page downloads; tests/it/assets.rs and tests/it/jaarstukken.rs check their figures.
+test('the year end proposes the resultaatbestemming beside the download of the jaarstukken', async ({ page }) => {
     await page.goto('/_fixtures/jaarafsluiting');
-    await expect(page.getByRole('table', { name: 'Afschrijvingen' })).toContainText('€ 576,67');
-    const bestemming = page.getByRole('table', { name: 'Resultaatbestemming' });
-    await expect(bestemming.getByRole('row', { name: /Onttrekking aan Bestemmingsreserve lustrum/ })).toContainText(
-        '+€ 1.840,00',
-    );
-    await expect(bestemming.getByRole('row', { name: /Rest naar Algemene reserve/ })).toContainText('+€ 1.290,00');
+    await expect(page.getByRole('heading', { name: 'Jaarstukken' })).toBeVisible();
+    await expect(page.getByLabel('Toevoeging aan 0510 Bestemmingsreserve lustrum')).toHaveValue('1.500,00');
+    await expect(page.getByLabel('Onttrekking aan 0510 Bestemmingsreserve lustrum')).toHaveValue('1.840,00');
+    await expect(page.getByText('Rest naar 0500 Algemene reserve')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Resultaatbestemming boeken' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Verloop eigen vermogen' })).toBeVisible();
-    await expect(page.getByRole('row', { name: /^Algemene reserve/ })).toContainText('€ 6.290,00');
-    await expect(page.getByRole('row', { name: /^Bestemmingsreserve lustrum/ })).toContainText('+€ 2.500,00');
     await page.goto('/_fixtures/jaarafsluiting?role=kascommissie');
+    await expect(
+        page.getByRole('listitem').filter({ hasText: 'Onttrekking aan 0510 Bestemmingsreserve lustrum' }),
+    ).toContainText('€ 1.840,00');
     await expect(page.getByRole('button', { name: /boeken$/ })).toHaveCount(0);
 });
 
 test('the reserves show their ALV decision, their movement and a herbestemming', async ({ page }) => {
     await page.goto('/_fixtures/rapporten/reserves');
-    const tap = page.getByRole('row', { name: /0520 Reserve nieuwe tap/ });
-    await expect(tap).toContainText('2025-2026');
+    await page.getByRole('button', { name: 'Verloop Reserve nieuwe tap' }).click();
+    const tap = page.getByRole('table', { name: 'Verloop Reserve nieuwe tap' });
+    await expect(tap.getByRole('row', { name: /2025-2026/ })).toContainText('-€ 2.500,00');
     await expect(page.getByText('Niet gebruikt sinds 2021')).toBeVisible();
     await expect(page.getByText('Onder de ondergrens van € 6.000,00')).toBeVisible();
     await expect(page.getByText(/Besloten door ALV op 12 mrt 2024/)).toBeVisible();
-    const moves = page.getByRole('table', { name: /^Herbestemmingen/ });
+    const moves = page.getByRole('table', { name: 'Vrijval en herbestemmingen' });
     await expect(moves.getByRole('row', { name: /Reserve nieuwe tap/ })).toContainText('Bestemmingsreserve lustrum');
     await expect(moves.getByRole('row', { name: /Reserve nieuwe tap/ })).toContainText('€ 2.500,00');
     await page.getByRole('button', { name: 'Verloop Bestemmingsreserve lustrum' }).click();
@@ -483,9 +482,9 @@ test('the staat van baten en lasten has no budget per account', async ({ page })
     await expect(page.getByRole('columnheader', { name: '2025-2026' }).first()).toBeVisible();
 });
 
-test('the penningmeester edits the current budget version on its own page', async ({ page }) => {
+test('the penningmeester edits the voorlopige budget version on its own page', async ({ page }) => {
     await page.goto('/_fixtures/instellingen/begroting');
-    await expect(page.getByRole('combobox', { name: 'Versie' })).toContainText('Herbegroting, ALV 11 feb 2027');
+    await expect(page.getByRole('combobox', { name: 'Versie' })).toContainText('Herbegroting (voorlopig)');
     await expect(page.getByLabel('Begrote baten Borrel')).toHaveValue('240,00');
     await expect(page.getByLabel('Begrote lasten Borrel')).toHaveValue('560,00');
     await expect(page.getByLabel('Begrote baten Algemeen')).toHaveValue('14.500,00');
@@ -493,12 +492,16 @@ test('the penningmeester edits the current budget version on its own page', asyn
     expect(await input.evaluate((element: HTMLInputElement) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await expect(page.getByRole('row', { name: /Borrel/ }).first()).toContainText('320,00');
     await expect(page.getByLabel('Begrote lasten Onvoorzien')).toHaveValue('300,00');
+    // A new version starts once the ALV adopted the latest one.
+    await page.goto('/_fixtures/instellingen/begroting?state=vastgesteld');
+    await expect(page.getByText('Vastgesteld door de ALV op 11 feb 2027')).toBeVisible();
     await page.getByRole('button', { name: 'Nieuwe versie' }).click();
     await expect(page.getByRole('dialog', { name: 'Nieuwe versie' })).toContainText('Begint als kopie');
     await page.keyboard.press('Escape');
-    await page.getByRole('combobox', { name: 'Versie' }).click();
-    await page.getByRole('option', { name: /^Begroting, ALV/ }).click();
-    await expect(page).toHaveURL(/versie=begroting/);
+    // An earlier version shows its own figures and no longer changes; begroting.spec.ts picks it
+    // in the version select on a seeded vereniging.
+    await page.goto('/_fixtures/instellingen/begroting?versie=1');
+    await expect(page.getByRole('combobox', { name: 'Versie' })).toContainText('Begroting');
     await expect(page.getByLabel('Begrote baten Borrel')).toHaveCount(0);
     await expect(page.getByRole('row', { name: /Borrel/ }).first()).toContainText('€ 200,00');
     await page.goto('/_fixtures/instellingen/begroting?role=bestuur');
@@ -526,7 +529,6 @@ for (const [path, row, name] of [
     ['/_fixtures/instellingen/kostenplaatsen', 'Acties voor Kerstdiner', 'Verwijderen'],
     ['/_fixtures/account/passkeys', /^Acties voor/, 'Verwijderen'],
     ['/_fixtures/account/sessies', null, 'Overal uitloggen'],
-    ['/_fixtures/instellingen/bestuur', 'Acties voor Toegang oud-bestuur: Bestuur 2025-2026', 'Toegang intrekken'],
     ['/_fixtures/instellingen/export', null, 'Opzeggen'],
     ['/_fixtures/vaste-activa', /^Acties voor/, 'Verwijderen'],
 ] as const) {
@@ -603,17 +605,17 @@ for (const width of [1280, 375]) {
     });
 }
 
-test('the boekjaar select sits in the filter row under the title, never in the top bar', async ({ page }) => {
+test('the boekjaar sits once at the right of the top bar, and no page repeats it as a filter', async ({ page }) => {
     for (const path of [
         '/_fixtures/rekening?nummer=1100',
         '/_fixtures/rapporten/balans',
         '/_fixtures/rapporten/kostenplaatsen',
     ]) {
         await page.goto(path);
-        await expect(page.locator('header').getByRole('combobox')).toHaveCount(0);
-        const title = await page.getByRole('heading', { level: 1 }).boundingBox();
-        const select = await page.getByRole('combobox', { name: 'Boekjaar' }).boundingBox();
-        expect(title && select && select.y > title.y + title.height).toBe(true);
+        await expect(page.getByRole('combobox', { name: 'Boekjaar' })).toHaveCount(0);
+        const bar = await page.locator('header').boundingBox();
+        const menu = await page.locator('header').getByRole('button', { name: 'Boekjaar 2026-2027' }).boundingBox();
+        expect(bar && menu && menu.x + menu.width > bar.x + bar.width - 80).toBe(true);
     }
 });
 
@@ -645,6 +647,21 @@ test('a suspended vereniging sees the reason and the way to its export', async (
         'href',
         '/settings/export',
     );
+});
+
+test('the bank consent for Ponto shows its end and the button that renews it', async ({ page }) => {
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto');
+    await expect(page.getByText('Toestemming van de bank loopt af')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
+    await page.goto('/_fixtures/instellingen/rekeningen?banner=ponto-verlopen');
+    await expect(page.getByText('Inlezen via Ponto gestopt')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
+    await page.goto('/_fixtures/instellingen/rekeningen');
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toHaveCount(0);
+    await page.goto('/_fixtures/instellingen/ponto?state=bijna');
+    await expect(page.getByText('Toestemming van de bank loopt af')).toBeVisible();
+    await page.goto('/_fixtures/instellingen/ponto');
+    await expect(page.getByText('Toestemming van de bank loopt af')).toHaveCount(0);
 });
 
 test('the Congressus invoices wait as proposals to book, write off or skip', async ({ page }) => {
@@ -769,14 +786,14 @@ for (const width of [320, 390]) {
 }
 
 for (const width of [320, 390]) {
-    test(`the Congressus buttons stay inside their card at ${width} px`, async ({ page }) => {
+    test(`the Congressus buttons stay inside their page at ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
-        await page.goto('/_fixtures/instellingen/mollie?state=geboekt');
-        const card = page.locator('[data-slot=card]').filter({ has: page.getByLabel('API-sleutel') });
-        const outer = await card.boundingBox();
+        await page.goto('/_fixtures/instellingen/congressus');
+        const main = page.getByRole('main');
+        const outer = await main.boundingBox();
         expect(outer).not.toBeNull();
-        for (const name of ['Vervangen', 'Nu ophalen', 'Sleutel verwijderen']) {
-            const box = await card.getByRole('button', { name }).boundingBox();
+        for (const name of ['Nu ophalen', 'Vervangen', 'Ontkoppelen']) {
+            const box = await main.getByRole('button', { name, exact: true }).boundingBox();
             expect(box).not.toBeNull();
             if (box && outer) {
                 expect(box.x).toBeGreaterThanOrEqual(outer.x);

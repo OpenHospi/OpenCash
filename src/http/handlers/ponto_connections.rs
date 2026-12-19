@@ -10,6 +10,7 @@ use laravel::prelude::*;
 use laravel::url;
 
 use crate::http::handlers::{integrations, ponto_authorizations};
+use crate::integrations::Integration;
 use crate::models::Locale;
 use crate::models::{IntegrationPolicy, PontoConnection, PontoConnectionError, User};
 use crate::ponto::{Pkce, PontoClient, PontoError};
@@ -67,5 +68,5 @@ pub async fn destroy(
         result => result?,
     }
 
-    Ok(redirect!(integrations::index))
+    Ok(redirect!(integrations::show, Integration::Ponto.slug()))
 }

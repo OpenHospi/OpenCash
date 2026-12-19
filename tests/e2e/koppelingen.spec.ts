@@ -6,18 +6,21 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations } from './axe';
 import { screenshot, signInAsPenningmeester } from './session';
 
-test('the penningmeester starts connecting Mollie and lands at Mollie with the scopes', async ({ page }, testInfo) => {
+test('the penningmeester starts connecting Mollie from its card and lands at Mollie with the scopes', async ({
+    page,
+}, testInfo) => {
     test.setTimeout(120_000);
     await signInAsPenningmeester(page, testInfo);
     await page.getByRole('link', { name: 'Instellingen' }).click();
     await page.getByRole('link', { name: 'Koppelingen' }).click();
 
-    await expect(page.getByText('Betalingen en uitbetalingen van jullie Mollie-account.')).toBeVisible();
+    const mollie = page.locator('[data-slot="card"]', { has: page.getByRole('link', { name: 'Mollie' }) });
+    await expect(mollie.getByText('Betalingen en uitbetalingen van jullie Mollie-account.')).toBeVisible();
     // The journeys run without a Ponto client certificate, so the bank link is not offered.
-    await expect(page.getByText('Ponto is op deze server niet ingesteld.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Koppelen met Ponto' })).toHaveCount(0);
+    const ponto = page.locator('[data-slot="card"]', { has: page.getByRole('link', { name: 'Ponto' }) });
+    await expect(ponto.getByText('Niet ingesteld op deze server.')).toBeVisible();
+    await expect(ponto.getByRole('button', { name: 'Koppelen' })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'koppelingen');
 
     // Mollie's own page is out of reach of the journey: the browser stops at its address.
     let authorize: URL | undefined;
@@ -25,29 +28,103 @@ test('the penningmeester starts connecting Mollie and lands at Mollie with the s
         authorize = new URL(route.request().url());
         await route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Mollie</title>' });
     });
-    await page.getByRole('button', { name: 'Koppelen met Mollie' }).click();
+    await mollie.getByRole('button', { name: 'Koppelen' }).click();
     await expect(page).toHaveTitle('Mollie');
     expect(authorize?.pathname).toBe('/oauth2/authorize');
     expect(authorize?.searchParams.get('client_id')).toBe('app_SyntheticE2e');
     expect(authorize?.searchParams.get('redirect_uri')).toMatch(/\/integrations\/mollie\/callback$/);
     expect(authorize?.searchParams.get('scope')).toContain('settlements.read');
 
-    // Back without an answer this session started, nothing is connected.
+    // Back without an answer this session started, nothing is connected and Mollie's page says so.
     await page.goto('/integrations/mollie/callback?code=auth_Synthetic&state=forged');
+    await expect(page).toHaveURL(/\/settings\/koppelingen\/mollie$/);
     await expect(page.getByText('Dit antwoord van Mollie hoort bij geen koppeling van deze sessie.')).toBeVisible();
+    await expect(page.getByText('Niet gekoppeld')).toBeVisible();
     await expectNoAxeViolations(page);
 });
 
-test('a Congressus key with a space is refused before Congressus is asked', async ({ page }, testInfo) => {
+test('Congressus connects through a dialog that refuses a key with a space before Congressus is asked', async ({
+    page,
+}, testInfo) => {
     test.setTimeout(120_000);
     await signInAsPenningmeester(page, testInfo);
     await page.goto('/settings/koppelingen');
 
-    const key = page.getByLabel('API-sleutel');
+    const congressus = page.locator('[data-slot="card"]', { has: page.getByRole('link', { name: 'Congressus' }) });
+    await expect(congressus.getByLabel('API-sleutel')).toHaveCount(0);
+    await congressus.getByRole('button', { name: 'Koppelen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Koppelen met Congressus' });
+    const key = dialog.getByLabel('API-sleutel');
     await expect(key).toHaveAttribute('type', 'password');
+    await expect(dialog.getByRole('link', { name: 'Waar maak ik de sleutel?' })).toHaveAttribute(
+        'href',
+        /support\.congressus\.nl/,
+    );
     await key.fill('two parts');
-    await page.getByRole('button', { name: 'Opslaan' }).click();
-    await expect(page.getByText('Plak de API-sleutel uit Congressus Manager, zonder spaties.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(dialog.getByText('Plak de API-sleutel uit Congressus Manager, zonder spaties.')).toBeVisible();
     await expect(key).toHaveAttribute('aria-invalid', 'true');
     await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'koppelingen-congressus-dialog');
+});
+
+test('the catalogue shows one card per integration with its status, and each card opens its page', async ({
+    page,
+}, testInfo) => {
+    await page.goto('/_fixtures/instellingen/koppelingen');
+    for (const group of ['Betalingen', 'Bank', 'Leden']) {
+        await expect(page.getByRole('heading', { name: group })).toBeVisible();
+    }
+    const card = (name: string) => page.locator('[data-slot="card"]', { has: page.getByRole('link', { name }) });
+    await expect(card('Mollie').getByText('Gekoppeld')).toBeVisible();
+    await expect(card('Ponto').getByText('Actie nodig')).toBeVisible();
+    await expect(card('Congressus').getByRole('button', { name: 'Koppelen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'koppelingen-catalogus');
+
+    await card('Ponto').getByRole('link', { name: 'Ponto' }).click();
+    await expect(page).toHaveURL(/\/_fixtures\/instellingen\/ponto$/);
+    await expect(page.getByRole('list', { name: 'Rekeningen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ontkoppelen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'koppelingen-ponto');
+});
+
+test('each integration page shows its status and actions', async ({ page }, testInfo) => {
+    await page.goto('/_fixtures/instellingen/ponto?state=vernieuwen');
+    await expect(page.getByText('Actie nodig')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Toestemming vernieuwen' })).toBeVisible();
+
+    await page.goto('/_fixtures/instellingen/congressus');
+    await expect(page.getByText('42 facturen gelezen', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nu ophalen' })).toBeVisible();
+    await page.getByRole('button', { name: 'Vervangen' }).click();
+    await expect(page.getByRole('dialog', { name: 'Koppelen met Congressus' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
+    await screenshot(page, testInfo, 'koppelingen-congressus');
+
+    await page.goto('/_fixtures/instellingen/congressus?state=leeg');
+    await expect(page.getByText('Niet gekoppeld')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Koppelen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ontkoppelen' })).toHaveCount(0);
+
+    await page.goto('/_fixtures/instellingen/mollie?role=aspirant');
+    await expect(page.getByRole('button', { name: 'Ontkoppelen' })).toHaveCount(0);
+    await screenshot(page, testInfo, 'koppelingen-mollie');
+});
+
+test('a webhook Mollie refused shows a notice, and only the penningmeester retries it', async ({ page }, testInfo) => {
+    await page.goto('/_fixtures/instellingen/mollie');
+    await expect(page.getByText('Mollie meldt nieuwe betalingen niet direct', { exact: false })).toHaveCount(0);
+
+    await page.goto('/_fixtures/instellingen/mollie?state=zonder-webhook');
+    await expect(page.getByText('Mollie meldt nieuwe betalingen niet direct', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'koppelingen-mollie-webhook');
+
+    await page.goto('/_fixtures/instellingen/mollie?state=zonder-webhook&role=aspirant');
+    await expect(page.getByText('Mollie meldt nieuwe betalingen niet direct', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Opnieuw proberen' })).toHaveCount(0);
 });

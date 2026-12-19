@@ -20,6 +20,7 @@ pub fn routes(route: &mut Router) {
         "/rapporten/staat-van-baten-en-lasten",
         reports::staat_van_baten_en_lasten::show,
     );
+    route.get("/rapporten/openstaande-posten", reports::openstaande_posten::show);
     route.get("/rapporten/reserves", reports::reserves::index);
     route.put("/rapporten/reserves/{account}", reserves::update);
     route.post("/rapporten/reserves/{account}/overboeking", reserves::store);

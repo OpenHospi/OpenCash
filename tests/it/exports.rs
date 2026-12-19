@@ -29,6 +29,7 @@ use super::declaraties::{account, last, post as declaratie_post, submit};
 use super::documents::{pdf, session};
 use super::roles::Cast;
 use super::verenigingen::{give_role, member, vereniging};
+use opencash_money::Cents;
 
 async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> {
     Ok(NewLine {
@@ -42,6 +43,7 @@ async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> 
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     })
 }
 
@@ -156,8 +158,8 @@ async fn the_csv_tables_read_back_give_the_saldibalans_of_each_boekjaar(app: App
             })
             .await?
             .into_iter()
-            .filter(|saldo| saldo.cents != 0)
-            .map(|saldo| (saldo.number, saldo.cents))
+            .filter(|saldo| saldo.cents != Cents::ZERO)
+            .map(|saldo| (saldo.number, saldo.cents.get()))
             .collect();
         assert_eq!(trial_balance(&files), expected);
     }

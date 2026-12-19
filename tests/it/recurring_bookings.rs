@@ -16,6 +16,7 @@ use super::bank_import::{iban, imported, lines, number};
 use super::database::check_now;
 use super::documents::session;
 use super::verenigingen::{give_role, member, vereniging};
+use opencash_money::Cents;
 
 /// Sets the clock to noon on `day` in Amsterdam, where the boekjaar's dates are local.
 fn on(app: &Application, day: Date) -> laravel::Result<()> {
@@ -72,7 +73,7 @@ async fn last_lines(vereniging: VerenigingId) -> laravel::Result<(String, Vec<(A
                 .get()
                 .await?
                 .into_iter()
-                .map(|line| (line.account_id, line.amount))
+                .map(|line| (line.account_id, line.amount.get()))
                 .collect();
             Ok((entry.booked_on.to_string(), lines))
         })
@@ -101,7 +102,10 @@ async fn a_recurring_booking_waits_until_it_is_booked_and_then_moves_a_month_on(
         !String::from_utf8_lossy(&saved.form).contains("Huur"),
         "the form is encrypted"
     );
-    assert_eq!((saved.account_id, saved.cents), (Some(bank), Some(-25_000)));
+    assert_eq!(
+        (saved.account_id, saved.cents.map(Cents::get)),
+        (Some(bank), Some(-25_000))
+    );
     assert_eq!(entries(a).await?, 0, "saving posts nothing");
     assert_eq!(audited(a, AuditAction::RecurringBookingCreated).await?, 1);
     app.get("/boekingen/terugkerend")

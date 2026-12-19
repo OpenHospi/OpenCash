@@ -83,8 +83,8 @@ pub struct RateProposal {
     /// Ten-thousandths of a percent, the key the form sends the account under.
     pub percentage: Euros,
     pub tarief: Option<BtwTariefKind>,
-    pub btw: i64,
-    pub revenue: i64,
+    pub btw: Cents,
+    pub revenue: Cents,
     /// The remembered or default account; `None` waits for the penningmeester.
     pub account: Option<AccountId>,
 }
@@ -100,12 +100,12 @@ pub struct InvoiceProposal {
     pub invoice_type: Option<InvoiceType>,
     pub status: InvoiceStatus,
     pub date: Option<Date>,
-    pub receivable: i64,
+    pub receivable: Cents,
     pub receivable_account: Option<AccountId>,
     pub rates: Vec<RateProposal>,
     pub blocked: Option<Blocked>,
     /// What an uncollectible invoice that is booked still has open, to write off.
-    pub write_off: Option<i64>,
+    pub write_off: Option<Cents>,
 }
 
 /// How the penningmeester confirms an invoice: an account per btw percentage where it differs
@@ -256,14 +256,14 @@ impl InvoiceProposal {
             invoice_type: details.invoice_type,
             status: invoice.status,
             date: invoice.invoice_date,
-            receivable: Cents::from_ten_thousandths(invoice.price_inclusive_vat).get(),
+            receivable: Cents::from_ten_thousandths(invoice.price_inclusive_vat),
             receivable_account: ledger.receivable(&details),
             rates: Vec::new(),
             blocked: None,
             write_off: None,
         };
         if invoice.journal_entry_id.is_some() {
-            proposal.write_off = Some(Cents::from_ten_thousandths(invoice.price_unpaid).get());
+            proposal.write_off = Some(Cents::from_ten_thousandths(invoice.price_unpaid));
             return Ok(proposal);
         }
         let Some(day) = invoice.invoice_date else {
@@ -299,8 +299,8 @@ impl InvoiceProposal {
             proposal.rates.push(RateProposal {
                 percentage: rate.percentage,
                 tarief,
-                btw: rate.btw,
-                revenue: rate.revenue,
+                btw: Cents::new(rate.btw)?,
+                revenue: Cents::new(rate.revenue)?,
                 account: ledger.revenue(details.invoice_type, rate.percentage),
             });
         }
@@ -383,7 +383,7 @@ impl CongressusInvoice {
             invalid!(invoice => "congressusNoReceivableAccount");
         };
         let mut lines = Vec::with_capacity(proposal.rates.len() * 2 + 1);
-        let (debit, credit) = sides(Cents::new(proposal.receivable)?, Side::Debit);
+        let (debit, credit) = sides(proposal.receivable, Side::Debit);
         lines.push(line(receivable, debit, credit, None, None, None));
         let mut chosen = Vec::with_capacity(proposal.rates.len());
         for rate in &proposal.rates {
@@ -397,8 +397,8 @@ impl CongressusInvoice {
             };
             chosen.push((rate.percentage, account));
             let code = rate.tarief.map(rubriek);
-            if rate.revenue != 0 {
-                let (debit, credit) = sides(Cents::new(rate.revenue)?, Side::Credit);
+            if rate.revenue != Cents::ZERO {
+                let (debit, credit) = sides(rate.revenue, Side::Credit);
                 lines.push(line(
                     account,
                     debit,
@@ -408,9 +408,9 @@ impl CongressusInvoice {
                     code,
                 ));
             }
-            if rate.btw != 0 {
+            if rate.btw != Cents::ZERO {
                 let btw = ledger.code(BTW).or_abort(500)?;
-                let (debit, credit) = sides(Cents::new(rate.btw)?, Side::Credit);
+                let (debit, credit) = sides(rate.btw, Side::Credit);
                 lines.push(line(btw, debit, credit, None, None, code));
             }
         }
@@ -568,8 +568,8 @@ pub async fn receivables(vereniging: VerenigingId) -> laravel::Result<Option<Rec
 /// The figures of [`receivables`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, db::FromRow)]
 pub struct Receivables {
-    pub ledger: i64,
-    pub congressus: i64,
+    pub ledger: Cents,
+    pub congressus: Cents,
 }
 
 /// The validation message of a blocked invoice.
@@ -622,6 +622,7 @@ pub(super) fn line(
         btw_cents: None,
         rubriek: rubriek.map(str::to_owned),
         rgs_mutatie: None,
+        relatie: None,
     }
 }
 

@@ -42,7 +42,7 @@ async function inviteNoorAs(page: Page, vereniging: string, role: string) {
     return queuedInvitation(vereniging, since);
 }
 
-test('the penningmeester sees users and roles and cannot leave the vereniging without one', async ({
+test('the penningmeester sees users and roles and is offered no revoke of their own role', async ({
     page,
 }, testInfo) => {
     test.setTimeout(120_000);
@@ -62,15 +62,14 @@ test('the penningmeester sees users and roles and cannot leave the vereniging wi
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'gebruikers-en-rollen');
 
+    // The only penningmeester hands the account over; revoking the role is never offered.
     await row.getByRole('button', { name: 'Acties voor Sam Proef' }).click();
-    await page.getByRole('menuitem', { name: 'Rol intrekken' }).click();
-    await expect(page.getByRole('alertdialog')).toBeVisible();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem').first()).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Rol intrekken' })).toHaveCount(0);
+    await expect(menu.getByRole('menuitem', { name: 'Rol wijzigen' })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Rol intrekken' }).click();
-    await expect(page.getByText('De vereniging houdt altijd minstens één penningmeester.')).toBeVisible();
-    await expect(row.getByText('Penningmeester').filter({ visible: true })).toBeVisible();
-    await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'gebruikers-en-rollen-laatste-penningmeester');
+    await screenshot(page, testInfo, 'gebruikers-en-rollen-eigen-acties');
 });
 
 test('the penningmeester invites the kascommissie with the date of the ALV and sends it again', async ({
@@ -320,10 +319,7 @@ test('the penningmeester requires a hardware security key for every role', async
     await screenshot(page, testInfo, 'passkeys-zonder-back-up');
 });
 
-test('the penningmeester records a bestuurswissel and hands a role account over to a new person', async ({
-    page,
-    browser,
-}, testInfo) => {
+test('a new bestuurslid takes over a role account in a bestuurswissel', async ({ page, browser }, testInfo) => {
     test.setTimeout(180_000);
     const { vereniging, link } = invite(testInfo);
     await authenticator(page, { transport: 'internal' });
@@ -338,20 +334,9 @@ test('the penningmeester records a bestuurswissel and hands a role account over 
         'Geef minstens twee mensen toegang, bijvoorbeeld de penningmeester en de voorzitter.',
     );
     await expect(warning).toBeVisible();
-    await page.getByRole('button', { name: 'Bestuurswissel' }).click();
-    const wissel = page.getByRole('dialog', { name: 'Bestuurswissel vastleggen' });
     await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'bestuurswissel-vastleggen');
-    await wissel.getByRole('button', { name: 'Vastleggen' }).click();
-    await expect(wissel.getByText('Vul een geldige datum in.')).toBeVisible();
-    await wissel.getByRole('button', { name: 'Datum van de ALV' }).click();
-    await page.locator('[data-today]').getByRole('button').click();
-    await wissel.getByRole('button', { name: 'Vastleggen' }).click();
-    await expect(wissel).toBeHidden();
-    await expect(page.getByText(/Bestuurswissel van de ALV van .* vastgelegd\./)).toBeVisible();
-    await expect(warning).toBeVisible();
-    await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, 'bestuurswissel-vastgelegd');
+    // A bestuurswissel is no record of its own: Overdragen and the roles carry it.
+    await expect(page.getByRole('button', { name: 'Bestuurswissel' })).toHaveCount(0);
 
     const noorsInvitation = await inviteNoorAs(page, vereniging, 'Bestuur');
 

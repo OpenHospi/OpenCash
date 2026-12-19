@@ -1,0 +1,447 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The relaties of a vereniging: the members, suppliers and sponsors its debiteuren and
+//! crediteuren name, so the open items add up per relatie.
+
+use std::collections::HashMap;
+
+use laravel::auth::Authorizable;
+use laravel::db;
+use laravel::model::{create, model, update};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+use laravel::validation::invalid;
+use opencash_bank::Iban;
+use serde::{Deserialize, Serialize};
+
+use crate::encryption;
+use crate::models::declaratie::TE_BETALEN_DECLARATIES;
+use crate::models::report::RECEIVABLE;
+use crate::models::{
+    AccountId, AuditAction, AuditRecord, BankLine, JournalEntryId, LedgerPolicy, REDACTED, User, UserId, VerenigingId,
+};
+
+super::id! {
+    /// Identifies a relatie of a vereniging.
+    RelatieId
+}
+
+/// The RGS code of the crediteuren.
+// NOTE: RGS 3.9: BSchCre holds the crediteuren (schulden aan leveranciers en handelskredieten).
+const CREDITEUREN: &str = "BSchCre";
+
+/// The RGS codes of the accounts whose lines name a relatie: the debiteuren, the receivables from
+/// leden, the crediteuren and the declaraties still to pay to leden.
+// NOTE: #973 (owner, 2026-12-19): the open items of an ALV are these accounts per relatie; a
+// declaratie, a Congressus invoice and a bank or Mollie match book on no other.
+pub const OPEN_ITEMS: [&str; 4] = [RECEIVABLE[0], RECEIVABLE[1], CREDITEUREN, TE_BETALEN_DECLARATIES];
+
+/// Whether a line on an account with `rgs_code` may name a relatie.
+pub fn holds_open_items(rgs_code: &str) -> bool {
+    OPEN_ITEMS.iter().any(|code| rgs_code.starts_with(code))
+}
+
+/// What a relatie is to the vereniging. Only a label: no kind changes what a relatie may do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+pub enum RelatieKind {
+    Lid,
+    Leverancier,
+    Sponsor,
+    Overig,
+}
+
+/// A member, supplier or sponsor of a vereniging.
+#[model(table = "relaties")]
+pub struct Relatie {
+    pub id: RelatieId,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub kind: RelatieKind,
+    /// Encrypted as record `relaties/<id>/name`.
+    pub name: Vec<u8>,
+    /// Encrypted as record `relaties/<id>/iban`.
+    pub iban: Option<Vec<u8>>,
+    /// The blind index of `iban`, under the field of a bank line's counterparty IBAN.
+    pub iban_index: Option<Vec<u8>>,
+    /// The Congressus member id, encrypted as record `relaties/<id>/congressus_member`.
+    pub congressus_member: Option<Vec<u8>>,
+    /// The blind index of `congressus_member`, under the field of a user's member id.
+    pub congressus_member_index: Option<Vec<u8>>,
+    /// The member's account in OpenCash, if they have one.
+    pub user_id: Option<UserId>,
+    /// A member who left Congressus.
+    pub inactive: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// A relatie's name, kind and IBAN, as the penningmeester types them.
+#[derive(Debug, Clone)]
+pub struct RelatieForm<'a> {
+    pub name: &'a str,
+    pub kind: RelatieKind,
+    pub iban: Option<&'a Iban>,
+}
+
+/// The open items of one relatie at a date, or of the lines without one when `relatie` is `None`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Open {
+    /// Cents the relatie owes the vereniging: the debit saldo of the debiteuren and the receivables
+    /// from leden.
+    pub receivable: i64,
+    /// Cents the vereniging owes the relatie: the credit saldo of the crediteuren and the
+    /// declaraties still to pay.
+    pub payable: i64,
+}
+
+impl Open {
+    /// Whether nothing is open.
+    pub fn settled(self) -> bool {
+        self.receivable == 0 && self.payable == 0
+    }
+}
+
+/// A line of a relatie's history.
+#[derive(Debug, Serialize)]
+pub struct HistoryLine {
+    pub entry: JournalEntryId,
+    pub number: i64,
+    pub booked_on: Date,
+    pub description: String,
+    pub account: AccountId,
+    /// Cents, debit positive and credit negative.
+    pub cents: i64,
+}
+
+#[derive(db::FromRow)]
+struct OpenRow {
+    relatie_id: Option<RelatieId>,
+    receivable: i64,
+    payable: i64,
+}
+
+#[derive(db::FromRow)]
+struct HistoryRow {
+    entry: JournalEntryId,
+    number: i64,
+    booked_on: Date,
+    description: Vec<u8>,
+    account: AccountId,
+    cents: i64,
+}
+
+impl Relatie {
+    /// Adds a relatie to the actor's vereniging.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a validation error on `name` when it
+    /// is blank, and a [`KeyError`](encryption::KeyError).
+    pub async fn add(actor: &User, form: RelatieForm<'_>) -> laravel::Result<Self> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let name = required(form.name)?;
+        // The id comes first, because it is bound into the ciphertexts.
+        let id = db::query!("SELECT nextval('relaties_id_seq')")
+            .scalar::<RelatieId>()
+            .await?
+            .or_abort(500)?;
+        let (iban, iban_index) = sealed_iban(vereniging, id, form.iban).await?;
+        let added = create!(Self {
+            id,
+            vereniging_id: vereniging,
+            kind: form.kind,
+            name: encryption::encrypt(vereniging, &encryption::record("relaties", id, "name"), name.as_bytes()).await?,
+            iban,
+            iban_index,
+            congressus_member: None,
+            congressus_member_index: None,
+            user_id: None,
+            inactive: false,
+        })
+        .await?;
+        AuditRecord::write(Some(actor.id), AuditAction::RelatieAdded, id.into(), None).await?;
+
+        Ok(added)
+    }
+
+    /// Finds a relatie of the actor's vereniging and locks it for the change.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` when the vereniging has none with the id.
+    pub async fn of(actor: &User, id: RelatieId) -> laravel::Result<Self> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id))
+            .lock_for_update()
+            .first_or_fail()
+            .await
+    }
+
+    /// Renames the relatie and sets its kind and IBAN.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a validation error on `name` when it
+    /// is blank, and a [`KeyError`](encryption::KeyError).
+    pub async fn change(&mut self, actor: &User, form: RelatieForm<'_>) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let name = required(form.name)?;
+        let vereniging = self.vereniging_id;
+        let name = encryption::encrypt(
+            vereniging,
+            &encryption::record("relaties", self.id, "name"),
+            name.as_bytes(),
+        )
+        .await?;
+        let (iban, iban_index) = sealed_iban(vereniging, self.id, form.iban).await?;
+        let kind = form.kind;
+        update!(self {
+            name,
+            kind,
+            iban,
+            iban_index,
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::RelatieChanged, self.id.into(), None).await
+    }
+
+    /// Erases the relatie's name, IBAN and member id and unlinks its user; its lines keep their
+    /// amounts under the name [`REDACTED`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, and a [`KeyError`](encryption::KeyError).
+    // NOTE: AVG art. 17 lid 1 onder a: a name no longer needed is erased; the bookkeeping keeps the
+    // amounts under BW 2:10 lid 3, which needs no name of a person.
+    pub async fn forget(&mut self, actor: &User) -> laravel::Result<()> {
+        actor.authorize(LedgerPolicy::configure, ()).await?;
+        let name = encryption::encrypt(
+            self.vereniging_id,
+            &encryption::record("relaties", self.id, "name"),
+            REDACTED.as_bytes(),
+        )
+        .await?;
+        update!(self {
+            name,
+            iban: None,
+            iban_index: None,
+            congressus_member: None,
+            congressus_member_index: None,
+            user_id: None,
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::RelatieForgotten, self.id.into(), None).await
+    }
+
+    /// Decrypts the relatie's name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt for this relatie.
+    pub async fn decrypt_name(&self) -> laravel::Result<String> {
+        let record = encryption::record("relaties", self.id, "name");
+        encryption::decrypt_text(self.vereniging_id, &record, &self.name).await
+    }
+
+    /// Decrypts the relatie's IBAN, if it has one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](encryption::KeyError) when the IBAN does not decrypt for this relatie.
+    pub async fn decrypt_iban(&self) -> laravel::Result<Option<String>> {
+        let Some(iban) = &self.iban else { return Ok(None) };
+        let record = encryption::record("relaties", self.id, "iban");
+        encryption::decrypt_text(self.vereniging_id, &record, iban)
+            .await
+            .map(Some)
+    }
+
+    /// Names every relatie of the vereniging, by id.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error and a [`KeyError`](encryption::KeyError).
+    pub async fn names(vereniging: VerenigingId) -> laravel::Result<HashMap<RelatieId, String>> {
+        let relaties = Self::query().filter(Self::vereniging_id.eq(vereniging)).get().await?;
+        let mut names = HashMap::with_capacity(relaties.len());
+        for relatie in relaties {
+            names.insert(relatie.id, relatie.decrypt_name().await?);
+        }
+
+        Ok(names)
+    }
+
+    /// Lists the lines of the relatie, the oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error and a [`KeyError`](encryption::KeyError).
+    pub async fn history(&self) -> laravel::Result<Vec<HistoryLine>> {
+        let (vereniging, id) = (self.vereniging_id, self.id);
+        let rows = db::query!(
+            "SELECT e.id AS entry, e.number, e.booked_on, e.description, l.account_id AS account, l.amount AS cents
+               FROM journal_lines l
+               JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
+              WHERE l.vereniging_id = {vereniging} AND l.relatie_id = {id}
+              ORDER BY e.booked_on, e.number, l.id"
+        )
+        .select_as::<HistoryRow>()
+        .await?;
+        let mut lines = Vec::with_capacity(rows.len());
+        for row in rows {
+            let record = encryption::record("journal_entries", row.entry, "description");
+            lines.push(HistoryLine {
+                entry: row.entry,
+                number: row.number,
+                booked_on: row.booked_on,
+                description: encryption::decrypt_text(vereniging, &record, &row.description).await?,
+                account: row.account,
+                cents: row.cents,
+            });
+        }
+
+        Ok(lines)
+    }
+}
+
+/// Sums the open items of `vereniging` on `on` per relatie: every line up to that day on an account
+/// of [`OPEN_ITEMS`], under the RGS code the boekjaar that holds `on` gives it, as the balans of that
+/// boekjaar does. The lines without a relatie sum under `None`, so the sums add up to the balans
+/// saldo of those accounts.
+///
+/// # Errors
+///
+/// Returns the database's error.
+// NOTE: #973 (owner, 2026-12-19): a relatie's open items are the saldo of its lines, so a
+// settlement that names the same relatie nets them out.
+pub async fn open_items(vereniging: VerenigingId, on: Date) -> laravel::Result<HashMap<Option<RelatieId>, Open>> {
+    let [debiteuren, leden, crediteuren, declaraties] = OPEN_ITEMS.map(|code| format!("{code}%"));
+    let rows = db::query!(
+        "WITH open AS (
+             SELECT j.relatie_id, l.amount, coalesce(s.rgs_code, a.rgs_code) AS code
+               FROM ledger_lines l
+               JOIN accounts a ON a.vereniging_id = l.vereniging_id AND a.id = l.account_id
+               LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id
+                                            AND s.account_id = l.account_id
+                                            AND s.boekjaar_id = (SELECT y.id FROM boekjaren y
+                                                                  WHERE y.vereniging_id = l.vereniging_id
+                                                                    AND {on} BETWEEN y.starts_on AND y.ends_on)
+               LEFT JOIN journal_lines j ON l.journal_entry_id IS NOT NULL AND j.vereniging_id = l.vereniging_id AND j.id = l.id
+              WHERE l.vereniging_id = {vereniging} AND l.booked_on <= {on})
+         SELECT relatie_id,
+                coalesce(sum(amount) FILTER (WHERE code LIKE {debiteuren} OR code LIKE {leden}), 0)::bigint AS receivable,
+                coalesce(-sum(amount) FILTER (WHERE code LIKE {crediteuren} OR code LIKE {declaraties}), 0)::bigint
+                    AS payable
+           FROM open
+          WHERE code LIKE {debiteuren} OR code LIKE {leden} OR code LIKE {crediteuren} OR code LIKE {declaraties}
+          GROUP BY relatie_id"
+    )
+    .select_as::<OpenRow>()
+    .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let open = Open {
+                receivable: row.receivable,
+                payable: row.payable,
+            };
+            (row.relatie_id, open)
+        })
+        .collect())
+}
+
+/// A relatie with something open on a date, or the lines without a relatie.
+#[derive(Debug, Serialize)]
+pub struct OpenLine {
+    /// `None` for the lines without a relatie, which show as Overig.
+    pub relatie: Option<RelatieId>,
+    pub name: Option<String>,
+    #[serde(flatten)]
+    pub open: Open,
+}
+
+/// Lists what is open on `on` per relatie by name, a settled relatie left out and the lines without
+/// a relatie last.
+///
+/// # Errors
+///
+/// Returns the database's error and a [`KeyError`](encryption::KeyError).
+// NOTE: #963 (owner, 2026-12-19): an ALV reads who still owes the vereniging and whom it owes;
+// Overig comes last so the list adds up to the balans.
+pub async fn open_lines(vereniging: VerenigingId, on: Date) -> laravel::Result<Vec<OpenLine>> {
+    let mut open = open_items(vereniging, on).await?;
+    open.retain(|_, open| !open.settled());
+    let overig = open.remove(&None);
+    let ids: Vec<RelatieId> = open.keys().flatten().copied().collect();
+    let relaties = Relatie::query()
+        .filter(Relatie::vereniging_id.eq(vereniging) & Relatie::id.is_in(&ids))
+        .get()
+        .await?;
+    let mut lines = Vec::with_capacity(relaties.len() + 1);
+    for relatie in relaties {
+        lines.push(OpenLine {
+            relatie: Some(relatie.id),
+            name: Some(relatie.decrypt_name().await?),
+            open: open.remove(&Some(relatie.id)).or_abort(500)?,
+        });
+    }
+    lines.sort_by_cached_key(|line| line.name.as_deref().map(str::to_lowercase));
+    lines.extend(overig.map(|open| OpenLine {
+        relatie: None,
+        name: None,
+        open,
+    }));
+
+    Ok(lines)
+}
+
+/// Names the relatie of the last line that names one on each account of the vereniging, which a
+/// manual booking on that account proposes.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn last_relaties(vereniging: VerenigingId) -> laravel::Result<HashMap<AccountId, RelatieId>> {
+    let rows = db::query!(
+        "SELECT DISTINCT ON (account_id) account_id, relatie_id
+           FROM journal_lines
+          WHERE vereniging_id = {vereniging} AND relatie_id IS NOT NULL
+          ORDER BY account_id, id DESC"
+    )
+    .select_as::<(AccountId, RelatieId)>()
+    .await?;
+
+    Ok(rows.into_iter().collect())
+}
+
+/// Trims a name and refuses an empty one.
+fn required(name: &str) -> laravel::Result<&str> {
+    let name = name.trim();
+    if name.is_empty() {
+        invalid!(name => "required");
+    }
+
+    Ok(name)
+}
+
+/// Encrypts an IBAN of relatie `id` with its blind index, or neither for none.
+async fn sealed_iban(
+    vereniging: VerenigingId,
+    id: RelatieId,
+    iban: Option<&Iban>,
+) -> laravel::Result<(Option<Vec<u8>>, Option<Vec<u8>>)> {
+    let Some(iban) = iban else { return Ok((None, None)) };
+    let record = encryption::record("relaties", id, "iban");
+
+    Ok((
+        Some(encryption::encrypt(vereniging, &record, iban.as_str().as_bytes()).await?),
+        Some(BankLine::index_of_counterparty(vereniging, iban.as_str()).await?),
+    ))
+}

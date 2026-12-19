@@ -83,6 +83,30 @@ pub enum RoleError {
 }
 
 impl Role {
+    /// The fewest people OpenCash asks to hold the penningmeester or a bestuur role, so the books
+    /// never depend on one person.
+    // NOTE: owner decision on #853 (2026-12-19): a warning, never a block; the penningmeester and,
+    // for example, the voorzitter.
+    pub const ACTING_PEOPLE: usize = 2;
+
+    /// Tells whether fewer than [`Self::ACTING_PEOPLE`] people hold the penningmeester or a bestuur
+    /// role, the roles that act on the books and on the other roles.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn too_few(vereniging: VerenigingId) -> laravel::Result<bool> {
+        let acting = Self::current()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .get()
+            .await?
+            .into_iter()
+            .filter(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur))
+            .count();
+
+        Ok(acting < Self::ACTING_PEOPLE)
+    }
+
     /// The roles in force, without the revoked and changed ones.
     pub fn current() -> Builder<Self> {
         Self::query().filter(Role::ended_at.is_null())
@@ -249,7 +273,7 @@ impl Role {
                 .lock_for_update()
                 .get()
                 .await?;
-            if others.len() < 2 {
+            if !Self::may_end(role.kind, others.len()) {
                 return Err(RoleError::LastPenningmeester.into());
             }
         }
@@ -262,6 +286,12 @@ impl Role {
         User::end_sessions(actor, user).await?;
 
         Ok(role)
+    }
+
+    /// Whether a role of `kind` may end while the vereniging has `penningmeesters`: never the
+    /// last penningmeester.
+    pub const fn may_end(kind: RoleKind, penningmeesters: usize) -> bool {
+        !matches!(kind, RoleKind::Penningmeester) || penningmeesters > 1
     }
 
     /// The current roles that may be proposed as penningmeester.

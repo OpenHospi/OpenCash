@@ -1,0 +1,1 @@
+- From two weeks before the bank's consent for Ponto ends, the overview and Bankrekeningen show a banner with "Toestemming vernieuwen", which renews the consent at Ponto in one step. The penningmeester also gets one e-mail a week before it ends. Once the consent has lapsed, the banner says reading stopped and offers the same button.

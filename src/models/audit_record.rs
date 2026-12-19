@@ -50,6 +50,9 @@ pub enum AuditAction {
     /// The penningmeester recorded that the ALV extended the term of the jaarstukken; the subject
     /// is the boekjaar.
     JaarstukkenTermExtended,
+    /// The penningmeester wrote the grondslagen of the toelichting, or went back to OpenCash's
+    /// sentence; the subject is the vereniging.
+    GrondslagenSet,
     /// The penningmeester recorded or changed the purpose and decision of a reserve; the subject
     /// is its account.
     ReserveSet,
@@ -204,9 +207,6 @@ pub enum AuditAction {
     /// An account went to a new person: its name changed, its passkeys, recovery codes, sessions
     /// and issuer link went, and a new invitation left; the subject is the reset.
     AccountHandedOver,
-    /// The penningmeester recorded a bestuurswissel with the date of the ALV; the subject is the
-    /// wissel.
-    BestuurswisselRecorded,
     /// A user signed in; the subject is the user.
     SignedIn,
     /// A user signed in through the vereniging's issuer with one factor (its `amr` proved no more);
@@ -324,6 +324,9 @@ pub enum AuditAction {
     CongressusKeyRemoved,
     /// The penningmeester mapped a Congressus group or folder to a role; the subject is the mapping.
     CongressusMappingAdded,
+    /// The penningmeester picked the functions of a bestuur mapping that propose the penningmeester,
+    /// or moved a group mapping to the group of a new year; the subject is the mapping.
+    CongressusMappingChanged,
     /// The penningmeester removed a mapping and the proposals it made; the subject is the mapping.
     CongressusMappingRemoved,
     /// A person confirmed a role a Congressus group proposed; the subject is the proposal.
@@ -387,6 +390,13 @@ pub enum AuditAction {
     RecurringBookingSkipped,
     /// The penningmeester stopped a recurring booking.
     RecurringBookingStopped,
+    /// A relatie was added; the subject is the relatie.
+    RelatieAdded,
+    /// A relatie was renamed, given another kind or IBAN, or marked inactive; the subject is the
+    /// relatie.
+    RelatieChanged,
+    /// The name, IBAN and member id of a relatie were erased; the subject is the relatie.
+    RelatieForgotten,
     /// The penningmeester took a personal-data item out of a posted entry or its document; the
     /// subject is the redaction.
     PersonalDataRedacted,

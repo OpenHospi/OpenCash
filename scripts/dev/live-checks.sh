@@ -23,10 +23,7 @@ cd "$root"
 case "$provider" in
 mollie) filter="mollie_live" ;;
 congressus) filter="congressus_live" ;;
-ponto)
-  echo "live-checks: $provider has no live checks yet; it waits for a test environment (#847)."
-  exit 0
-  ;;
+ponto) filter="ponto_live" ;;
 *)
   echo "usage: scripts/dev/live-checks.sh mollie|congressus|ponto" >&2
   exit 2

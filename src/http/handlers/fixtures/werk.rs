@@ -8,28 +8,74 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Variant, kostenplaatsen, numbered, shell, writes};
+use crate::http::handlers::reports::export::Table;
+use crate::models::Locale;
 
-/// Shows the inbox of documents without an entry, with a suggested bank line, and the archive of
-/// every document (docs/ARCHITECTURE.md 4.10).
+use super::{
+    KOSTENPLAATSEN, Variant, accounts, bank_lines, kostenplaats_ids, kostenplaatsen, numbered, shell,
+    subkostenplaats_ids, writes,
+};
+
+/// Shows the inbox of documents without an entry, one with a proposed bank line, and the archive
+/// of the boekjaar (docs/ARCHITECTURE.md 4.10).
 pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page> {
+    let receipt = |name: &str| format!("/_fixtures/bon/{name}");
+    let archived = |id: u32,
+                    name: &str,
+                    date: &str,
+                    cents: Option<i64>,
+                    counterparty: &str,
+                    kostenplaats: Option<&str>,
+                    entry: &str| {
+        json!({
+            "id": id, "name": name, "file": receipt("papierhandel"), "date": date, "cents": cents,
+            "counterparty": counterparty, "kostenplaats": kostenplaats.map(numbered),
+            "entry": { "id": entry[5..].parse::<u32>().ok(), "number": entry },
+            "kept": { "until": "2034-08-31", "by": "boekjaar" }, "current": { "until": null, "open": false },
+        })
+    };
+    let penningmeester = writes(&variant.role);
+    let bank = if penningmeester {
+        let ledger: Vec<Value> = accounts(4)?
+            .into_iter()
+            .map(|mut account| {
+                account["parked"] = json!(false);
+                account
+            })
+            .collect();
+        let mut lines = bank_lines(&ledger, &variant);
+        lines.push(json!({
+            "id": 8, "account": "Bank", "date": "2026-10-05", "counterparty": "Supermarkt Fictief", "iban": null,
+            "description": "Supermarkt Fictief 1234", "code": null, "cents": -3495, "proposal": null, "recurring": null,
+            "congressus": null, "tarieven": { "hoog": 21, "laag": 9 }, "possibleDuplicate": false,
+        }));
+        json!({
+            "lines": lines,
+            "ledgerAccounts": ledger,
+            "kostenplaatsen": kostenplaats_ids(),
+            "subkostenplaatsen": subkostenplaats_ids(&variant),
+        })
+    } else {
+        Value::Null
+    };
     Ok(inertia::render(
-        "Fixtures/Documenten",
+        "Documenten/Index",
         props! {
             shell => shell(&variant),
-            "canBook" => writes(&variant.role),
-            boekjaren => ["2026-2027", "2025-2026"],
+            "canBook" => penningmeester,
+            kostenplaatsen => KOSTENPLAATSEN.map(|(number, name)| json!({ "value": number, "label": format!("{number} {name}") })),
+            filters => json!({ "status": null, "kostenplaats": null, "van": null, "tot": null, "bedrag": null, "zoek": null, "tegenpartij": null }),
             inbox => json!([
-                { "id": "d1", "name": "bon-supermarkt.jpg", "date": "2026-10-04", "cents": 3495, "counterparty": "Supermarkt Fictief",
-                  "suggestion": { "date": "2026-10-05", "description": "Supermarkt Fictief 1234", "cents": -3495 } },
-                { "id": "d2", "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "cents": 60000, "counterparty": "Zaalverhuur Voorbeeld",
-                  "suggestion": null },
+                { "id": 4, "name": "bon-supermarkt.jpg", "date": "2026-10-04", "preview": receipt("supermarkt"), "file": receipt("supermarkt"),
+                  "cents": 3495, "datedOn": "2026-10-04", "counterparty": "Supermarkt Fictief", "proposal": if penningmeester { json!(8) } else { Value::Null } },
+                { "id": 5, "name": "factuur-zaalverhuur-2026-77.pdf", "date": "2026-09-29", "preview": receipt("papierhandel"), "file": receipt("papierhandel"),
+                  "cents": 60000, "datedOn": null, "counterparty": "Zaalverhuur Voorbeeld", "proposal": null },
             ]),
             archive => json!([
-                { "id": "d3", "name": "factuur-2026-118.pdf", "date": "2026-10-03", "cents": 25400, "counterparty": "Drukkerij Voorbeeld", "kostenplaats": numbered("Almanakcommissie"), "entry": "2026-0025" },
-                { "id": "d4", "name": "afschrift-2026-10-02.xml", "date": "2026-10-02", "cents": null, "counterparty": "Bank", "kostenplaats": null, "entry": "2026-0023" },
-                { "id": "d5", "name": "bon-busreis-gent.pdf", "date": "2026-09-28", "cents": 145000, "counterparty": "Touringcar Voorbeeld", "kostenplaats": numbered("Reiscommissie"), "entry": "2026-0020" },
+                archived(1, "factuur-2026-118.pdf", "2026-10-03", Some(25400), "Drukkerij Voorbeeld", Some("Almanakcommissie"), "2026-0025"),
+                archived(3, "bon-busreis-gent.pdf", "2026-09-28", Some(145000), "Touringcar Voorbeeld", Some("Reiscommissie"), "2026-0020"),
             ]),
+            bank,
         },
     ))
 }
@@ -99,7 +145,6 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
             assets => rows,
             groups => json!([{ "group": "BMva", "accounts": ["0100 Inventaris"], "register": book_value, "ledger": book_value, "matches": true }]),
             pending => json!([{ "entry": 26, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "cents": 120000 }]),
-            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 }),
             depreciation => json!({
                 "boekjaar": 3, "label": "2026-2027", "date": "2027-08-31", "open": true,
                 "lines": [
@@ -176,6 +221,8 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
             xaf => Value::Null,
             canAddDocument => posted && writes(&variant.role),
             documents => json!([]),
+            // The debit total of the posted saldi below, which equals their credit total.
+            total => posted.then_some(1_103_617),
             saldi => json!([
                 saldo(1, "0100", "Inventaris", "bezitting", 150000),
                 saldo(10, "1000", "Kas", "bezitting", 18000),
@@ -198,37 +245,38 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
     ))
 }
 
-/// Shows the year end of the boekjaar as one piece of work: the checklist, the kasopname, the
-/// entries for nog te ontvangen and nog te betalen, and the jaarstukken (docs/ARCHITECTURE.md 4.9, 4.12).
+/// The real Jaarafsluiting of 2025-2026: the cash count ticked, five bank lines waiting, and the
+/// proposed resultaatbestemming with an addition to and a withdrawal from the lustrum reserve.
 pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<Page> {
-    let (bestemming, equity) = super::rapporten::resultaatbestemming();
+    let items = [
+        ("kasopname", true),
+        ("voorraadtelling", false),
+        ("debiteuren", false),
+        ("overlopende_posten", false),
+        ("afschrijvingen", false),
+        ("resultaatbestemming", false),
+    ];
+    let open = items.iter().filter(|item| !item.1).count();
     Ok(inertia::render(
-        "Fixtures/Jaarafsluiting",
+        "Jaarafsluiting/Show",
         props! {
             shell => shell(&variant),
-            "canBook" => writes(&variant.role),
-            boekjaar => json!({ "year": "2025-2026", "end": "2026-08-31", "deadline": "2027-02-28" }),
-            checks => json!([
-                { "key": "teVerwerken", "done": false, "count": 5, "href": "/_fixtures/te-verwerken" },
-                { "key": "kas", "done": true, "href": "/_fixtures/kas" },
-                { "key": "voorraad", "done": false, "href": null },
-                { "key": "debiteuren", "done": false, "count": 2, "href": "/_fixtures/rekening?nummer=1200" },
-                { "key": "overlopend", "done": false, "href": null },
-                { "key": "afschrijvingen", "done": false, "href": "/_fixtures/vaste-activa" },
-                { "key": "resultaatbestemming", "done": false, "href": "/_fixtures/rapporten/reserves" },
-            ]),
-            // NOTE: no specification governs this: our own design (docs/ARCHITECTURE.md 4.9). One
-            // proposed straight-line depreciation entry for every asset, which the penningmeester confirms.
-            depreciation => json!({ "date": "2026-08-31", "total": 57667, "lines": [
-                { "asset": "Tap-installatie", "kostenplaats": "100 Algemeen", "cents": 36000 },
-                { "asset": "Beamer", "kostenplaats": "310 Activiteitencommissie", "cents": 21667 },
-            ], "debit": "4700 Afschrijvingen", "credit": "0100 Inventaris", "entry": null }),
-            bestemming,
-            equity,
-            accruals => json!([
-                { "kind": "ontvangen", "description": "Subsidie faculteit 2025-2026", "account": "1230 Nog te ontvangen bedragen", "cents": 75000, "entry": null },
-                { "kind": "betalen", "description": "Factuur drukwerk augustus", "account": "1440 Nog te betalen kosten", "cents": 12100, "entry": "2026-0002" },
-            ]),
+            boekjaar => json!({ "id": 2, "label": "2025-2026", "end": "2026-08-31", "state": "open" }),
+            checklist => json!({
+                "items": items.map(|(item, ticked)| json!({ "item": item, "ticked": ticked })),
+                "teVerwerken": 5,
+                "debiteuren": 13210,
+            }),
+            open,
+            term => json!({ "months": 6, "due": "2027-02-28", "extension": null }),
+            grondslagen => Table::new(Locale::Nl, "grondslagen", String::new())?.text("grondslagenDefault")?,
+            bestemming => json!({
+                "result": 95000,
+                "lines": [{ "account": 4, "name": "0510 Bestemmingsreserve lustrum", "added": 150000, "withdrawn": 184000 }],
+                "restTo": "0500 Algemene reserve",
+                "entry": null,
+            }),
+            canEdit => writes(&variant.role),
         },
     ))
 }

@@ -49,6 +49,8 @@
     "afschrijvingen": "Afschrijvingen",
     "boekwaardeEind": "Boekwaarde einde",
     "cumulatief": "Cumulatieve afschrijvingen",
+    "grondslagen": "Grondslagen",
+    "grondslagenDefault": "Activa en passiva zijn gewaardeerd tegen de verkrijgingsprijs, de vaste activa onder aftrek van de afschrijvingen. Vorderingen en schulden zijn gewaardeerd tegen de nominale waarde.",
     "kinds": {
         "bezitting": "Bezitting",
         "schuld": "Schuld",
@@ -109,5 +111,10 @@
         "10": "oktober",
         "11": "november",
         "12": "december"
-    }
+    },
+    "openstaandePosten": "Openstaande posten",
+    "relatie": "Relatie",
+    "teOntvangen": "Te ontvangen",
+    "teBetalen": "Te betalen",
+    "overig": "Overig"
 }

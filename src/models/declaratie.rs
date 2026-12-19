@@ -20,16 +20,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::declaraties::DeclaratieLimits;
 use crate::encryption;
+use crate::mail::DeclaratieNotice;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, BoekjaarState, Booking, BookingKind, BookingLine,
     Categories, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy,
     RoleKind, SubkostenplaatsId, User, UserId, VerenigingId, today, typed_iban,
 };
 use crate::rules::BtwTariefKind;
-
-mod notice;
-
-pub use notice::{DeclaratieMail, DeclaratieNotice};
+use opencash_money::Cents;
 
 super::id! {
     /// Identifies a declaratie.
@@ -89,7 +87,7 @@ pub struct Declaratie {
     pub document_id: Option<DocumentId>,
     /// The date of the expense.
     pub spent_on: Date,
-    pub cents: i64,
+    pub cents: Cents,
     /// Encrypted as record `declaraties/<id>/description`.
     pub description: Vec<u8>,
     /// Encrypted as record `declaraties/<id>/iban`.
@@ -183,7 +181,7 @@ pub struct Payee {
 struct Payable {
     id: DeclaratieId,
     iban_index: Vec<u8>,
-    cents: i64,
+    cents: Cents,
     account_id: AccountId,
 }
 
@@ -294,7 +292,7 @@ impl Declaratie {
             submitted_by: actor.id,
             document_id: Some(document.id),
             spent_on: form.date,
-            cents: form.cents,
+            cents: Cents::new(form.cents)?,
             description: seal("description", description).await?,
             iban: Some(seal("iban", &payee.iban).await?),
             holder: Some(seal("holder", &payee.holder).await?),
@@ -488,13 +486,14 @@ impl Declaratie {
                 account: form.account,
                 kostenplaats: form.kostenplaats,
                 subkostenplaats: form.subkostenplaats,
-                cents: Some(declaratie.cents),
+                cents: Some(declaratie.cents.get()),
                 debit: None,
                 credit: None,
                 btw,
                 btw_cents: btw.and(form.btw_cents),
                 rubriek: None,
                 rgs_mutatie: None,
+                relatie: None,
             }],
             concept: None,
             recurring: None,
@@ -564,7 +563,7 @@ impl Declaratie {
     pub(crate) async fn pay(
         actor: &User,
         id: DeclaratieId,
-        line_cents: i64,
+        line_cents: Cents,
         account: AccountId,
         entry: JournalEntryId,
     ) -> laravel::Result<()> {
@@ -578,14 +577,14 @@ impl Declaratie {
             Some(declaratie) if declaratie.status == DeclaratieStatus::Goedgekeurd => declaratie,
             _ => invalid!(declaratie => "declaratiePaid"),
         };
-        if line_cents.checked_neg() != Some(declaratie.cents) {
+        if line_cents.negated() != declaratie.cents {
             invalid!(declaratie => "declaratieAmount");
         }
         let credited = JournalLine::query()
             .filter(
                 JournalLine::vereniging_id.eq(vereniging)
                     & JournalLine::journal_entry_id.eq(declaratie.journal_entry_id.or_abort(500)?)
-                    & JournalLine::amount.lt(0),
+                    & JournalLine::amount.lt(Cents::ZERO),
             )
             .first_or_fail()
             .await?;
@@ -607,7 +606,7 @@ impl Declaratie {
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn repayments(vereniging: VerenigingId) -> laravel::Result<HashMap<Vec<u8>, HashMap<i64, Repayment>>> {
+    pub async fn repayments(vereniging: VerenigingId) -> laravel::Result<HashMap<Vec<u8>, HashMap<Cents, Repayment>>> {
         let rows = db::query!(
             "SELECT d.id, d.iban_index, d.cents, l.account_id
                FROM declaraties d
@@ -620,7 +619,7 @@ impl Declaratie {
         .await?;
 
         // The oldest approved declaratie wins when two have the same IBAN and amount.
-        let mut found: HashMap<Vec<u8>, HashMap<i64, Repayment>> = HashMap::new();
+        let mut found: HashMap<Vec<u8>, HashMap<Cents, Repayment>> = HashMap::new();
         for row in rows {
             found.entry(row.iban_index).or_default().insert(
                 row.cents,

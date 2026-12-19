@@ -12,7 +12,7 @@ use laravel::validation::{Sometimes, invalid};
 use serde::{Deserialize, Serialize};
 
 use crate::encryption;
-use crate::models::{AuditAction, AuditRecord, KostenplaatsId, LedgerPolicy, User, Vereniging, VerenigingId};
+use crate::models::{AuditAction, AuditRecord, KostenplaatsId, LedgerPolicy, User, UserId, Vereniging, VerenigingId};
 
 super::id! {
     /// Identifies a grootboekrekening.
@@ -216,12 +216,29 @@ impl Account {
     /// number or an RGS code an account may not carry.
     pub async fn add(actor: &User, account: NewAccount) -> laravel::Result<Self> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
-        let (vereniging, id) = (actor.vereniging_id, next_id().await?);
+        Self::insert_new(actor.vereniging_id, actor.id, account, None).await
+    }
+
+    /// Adds an account to `vereniging` on behalf of `actor`, from `source` when no request made it;
+    /// it shows always and starts enabled.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's refusal of a number or an RGS code an account may not carry, and a
+    /// [`KeyError`](encryption::KeyError).
+    pub async fn insert_new(
+        vereniging: VerenigingId,
+        actor: UserId,
+        account: NewAccount,
+        source: Option<&str>,
+    ) -> laravel::Result<Self> {
+        let id = next_id().await?;
         let name = encrypt_name(vereniging, id, "name", &account.name).await?;
         let name_en = encrypt_name(vereniging, id, "name_en", &account.name_en).await?;
 
         let account = create!(Account {
             id,
+            vereniging_id: vereniging,
             name,
             name_en,
             show_when: ShowWhen::Always,
@@ -229,9 +246,30 @@ impl Account {
             ..account
         })
         .await?;
-        AuditRecord::write(Some(actor.id), AuditAction::AccountAdded, account.id.into(), None).await?;
+        AuditRecord::write(Some(actor), AuditAction::AccountAdded, account.id.into(), source).await?;
 
         Ok(account)
+    }
+
+    /// Returns the next free number after the highest bank account of the ledger (RGS 3.9
+    /// `BLimBan`), at the vereniging's number length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `409` when the hundred numbers after it are taken or longer, and the database's
+    /// error.
+    pub async fn next_bank_number(vereniging: VerenigingId) -> laravel::Result<String> {
+        db::query!(
+            "WITH bank AS (SELECT max(number::bigint) AS top, max(number_length) AS len FROM accounts
+                            WHERE vereniging_id = {vereniging} AND rgs_code LIKE 'BLimBan%')
+             SELECT n::text FROM bank, generate_series(bank.top + 1, bank.top + 100) n
+              WHERE length(n::text) = bank.len
+                AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.vereniging_id = {vereniging} AND a.number = n::text)
+              ORDER BY n LIMIT 1"
+        )
+        .scalar::<String>()
+        .await?
+        .or_abort(409)
     }
 
     /// Renames, translates, renumbers, moves to another RGS code, links, enables or disables

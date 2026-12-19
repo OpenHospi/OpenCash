@@ -27,8 +27,10 @@ use crate::config::ponto::{Ponto, Settings};
 use crate::outbound::{Answer, Api, Unanswered};
 
 mod transaction;
+mod webhook;
 
 pub use transaction::{Transaction, TransactionAttributes, cents};
+pub use webhook::{Webhook, WebhookKeys};
 
 /// The scopes OpenCash asks: account information, the organisation's name at user info, and a
 /// refresh token. Never `pi`: OpenCash initiates no payment.
@@ -61,6 +63,9 @@ pub enum PontoError {
     /// Ponto's answer is not the document the call expects; the field names it, never a value.
     #[error("Ponto's answer has no valid {0}")]
     Unreadable(&'static str),
+    /// A webhook call fails a check of its signature; the field names the check.
+    #[error("the webhook call fails the check of its {0}")]
+    Unsigned(&'static str),
 }
 
 impl From<Unanswered> for PontoError {
@@ -120,6 +125,12 @@ pub struct AccountAttributes {
     pub reference: String,
     pub reference_type: String,
     pub currency: String,
+    /// `checking`, `savings`, `securities`, `card` or `psp`.
+    #[serde(default)]
+    pub subtype: Option<String>,
+    /// The bank's description of the account.
+    #[serde(default)]
+    pub description: Option<String>,
     /// When the bank's consent ends, as Ponto expects it.
     #[serde(default)]
     pub authorization_expiration_expected_at: Option<String>,
@@ -147,6 +158,16 @@ pub enum SynchronizationStatus {
 #[derive(Deserialize)]
 struct Document<T> {
     data: T,
+}
+
+#[derive(Deserialize)]
+struct Reauthorization {
+    links: ReauthorizationLinks,
+}
+
+#[derive(Deserialize)]
+struct ReauthorizationLinks {
+    redirect: String,
 }
 
 #[derive(Deserialize)]
@@ -266,7 +287,10 @@ struct Link {
     api: Api,
     client_id: String,
     client_secret: String,
+    application_id: String,
     authorization_url: String,
+    /// The Isabel API Hub's keys that sign webhook calls, outside the Ponto Connect base.
+    webhook_keys: String,
 }
 
 /// Why the Ponto application could not be set up; the server does not start then.
@@ -342,7 +366,9 @@ impl Link {
             },
             client_id: settings.client_id.to_owned(),
             client_secret: settings.client_secret.to_owned(),
+            application_id: settings.application_id.to_owned(),
             authorization_url: settings.authorization_url.to_owned(),
+            webhook_keys: format!("{}/webhooks/keys", settings.api_url),
         })
     }
 }
@@ -581,6 +607,36 @@ impl PontoClient {
         let created: Document<Synchronization> = json(link, request, "synchronization").await?;
 
         Ok(created.data.id)
+    }
+
+    /// Asks Ponto for the page where the customer renews the bank's consent for account `account`
+    /// and returns its address; the bank sends the customer back to `redirect_uri`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PontoError`] when Ponto refuses or does not answer, or the answer holds no link.
+    // NOTE: Ponto Connect v2 services, "Account Reauthorization", and API reference, "Request Account
+    // Reauthorization": one account per request, the customer may renew more at the bank.
+    pub async fn reauthorization(
+        &self,
+        access: &Access,
+        account: &str,
+        redirect_uri: &str,
+    ) -> Result<String, PontoError> {
+        let link = self.link()?;
+        let request = api(link, access)
+            .post("/accounts/{account}/reauthorization-requests")
+            .url_parameters([("account", account)])
+            .body(
+                serde_json::json!({
+                    "data": { "type": "reauthorizationRequest", "attributes": { "redirectUri": redirect_uri } },
+                })
+                .to_string(),
+                JSON_API,
+            );
+        let created: Document<Reauthorization> = json(link, request, "reauthorization request").await?;
+
+        Ok(created.data.links.redirect)
     }
 
     /// Reads the state of synchronization `id`.

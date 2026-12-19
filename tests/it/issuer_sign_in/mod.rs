@@ -12,9 +12,10 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use app::config::services::OpenBao;
+use app::mail::{InvitationMail, SendInvitation, UnknownDeviceNotice};
 use app::models::{
-    AuditAction, AuditRecord, DEVICE_COOKIE, Dns, Grant, Invitation, InvitationMail, Issuer, IssuerKind, Offer,
-    Passkey, Role, RoleKind, SendInvitation, SignInDomain, UnknownDeviceNotice, User, Vereniging, VerenigingId,
+    AuditAction, AuditRecord, DEVICE_COOKIE, Dns, Grant, Invitation, Issuer, IssuerKind, Offer, Passkey, Role,
+    RoleKind, SignInDomain, User, Vereniging, VerenigingId,
 };
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test issuer signs with RS256, the algorithm OIDC Core 1.0 section 15.1 requires and Congressus offers (ARCHITECTURE 4.4, #80).
@@ -38,6 +39,7 @@ use crate::verenigingen::{give_role, vereniging};
 mod connection;
 mod domains;
 pub(crate) mod link;
+mod picker;
 mod reauthentication;
 mod sign_in;
 
@@ -157,7 +159,7 @@ impl Idp {
 }
 
 /// Reads the modulus and exponent of a PKCS #1 RSAPublicKey (RFC 8017 appendix A.1.1) in DER.
-fn components(der: &[u8]) -> (&[u8], &[u8]) {
+pub(crate) fn components(der: &[u8]) -> (&[u8], &[u8]) {
     // A DER length: short form, or 0x81 / 0x82 and one or two bytes.
     fn length(bytes: &[u8]) -> (usize, usize) {
         match bytes[0] {
@@ -250,10 +252,21 @@ pub(crate) async fn callback(app: &Application, start: &TestResponse, query: &st
         .await
 }
 
-/// Starts a sign-in on the sign-in page with the address of an account that signs in through the
-/// issuer, which sends the browser there.
+/// Starts a sign-in at the issuer: by "Inloggen via je vereniging" with the vereniging of the
+/// address's account, or by the e-mail page for an address at a verified domain without one.
 pub(crate) async fn start(app: &Application, email: &str) -> TestResponse {
-    app.post("/sign-in").form([("email", email)]).await
+    let accounts = User::signing_in(email).await.expect("the lookup");
+    match accounts.first() {
+        Some(user) => pick(app, user.vereniging_id).await,
+        None => app.post("/sign-in").form([("email", email)]).await,
+    }
+}
+
+/// Picks a vereniging in "Inloggen via je vereniging".
+pub(crate) async fn pick(app: &Application, vereniging: VerenigingId) -> TestResponse {
+    app.post("/sign-in/verenigingen")
+        .json(json!({ "vereniging": i64::from(vereniging) }))
+        .await
 }
 
 /// Signs in with `email` on the sign-in page and comes back from the issuer as `sub`.

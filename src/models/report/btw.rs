@@ -9,13 +9,14 @@ use laravel::time::civil::Date;
 use super::{Source, source};
 use crate::models::account::decrypt_names;
 use crate::models::{AccountId, JournalEntryId, VerenigingId, XafLineId};
+use opencash_money::Cents;
 
 /// The omzet and the btw of one rubriek of the aangifte in a tijdvak, in cents.
 #[derive(Debug, db::FromRow)]
 pub struct BtwFigure {
     pub rubriek: String,
-    pub omzet: i64,
-    pub btw: i64,
+    pub omzet: Cents,
+    pub btw: Cents,
 }
 
 /// Sums the lines with a btw-code dated from `from` to `to` per rubriek. A line on the account of
@@ -58,8 +59,8 @@ pub struct BtwLine {
     pub account_number: String,
     pub account_name: String,
     pub account_name_en: String,
-    pub omzet: i64,
-    pub btw: i64,
+    pub omzet: Cents,
+    pub btw: Cents,
 }
 
 #[derive(db::FromRow)]
@@ -73,8 +74,8 @@ struct BtwLineRow {
     account_number: String,
     account_name: Vec<u8>,
     account_name_en: Vec<u8>,
-    omzet: i64,
-    btw: i64,
+    omzet: Cents,
+    btw: Cents,
 }
 
 /// Lists the lines of one rubriek dated from `from` to `to`, by date and entry number.

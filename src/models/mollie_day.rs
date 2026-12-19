@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::{InvalidInput, invalid};
-use opencash_money::Side;
+use opencash_money::{Cents, Side};
 use serde::Serialize;
 
 use super::congressus_proposal::{DEBITEUREN, DEBITEUREN_LEDEN};
@@ -129,7 +129,7 @@ pub struct WaitingDay {
     pub on: Date,
     pub count: usize,
     /// What the day adds to the Mollie-saldo, before Mollie's deductions.
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 /// A movement of a day's proposal with the coding OpenCash proposes for it.
@@ -137,7 +137,7 @@ pub struct WaitingDay {
 pub struct ProposedRow {
     pub id: MollieTransactionId,
     pub kind: String,
-    pub cents: i64,
+    pub cents: Cents,
     pub description: Option<String>,
     pub coding: Option<Coding>,
     pub origin: Option<Origin>,
@@ -197,11 +197,11 @@ impl MollieTransaction {
     ///
     /// Returns the database's error, and an overflow when a day's amounts do not add up.
     pub async fn waiting_days(vereniging: VerenigingId) -> laravel::Result<Vec<WaitingDay>> {
-        let mut days: BTreeMap<Date, (usize, i64)> = BTreeMap::new();
+        let mut days: BTreeMap<Date, (usize, Cents)> = BTreeMap::new();
         for movement in waiting(vereniging).await? {
             let day = days.entry(movement.occurred_on).or_default();
             day.0 += 1;
-            day.1 = day.1.checked_add(movement.cents).or_abort(500)?;
+            day.1 = day.1.checked_add(movement.cents)?;
         }
 
         Ok(days
@@ -328,10 +328,10 @@ impl MollieTransaction {
 
         // One group per coding and direction, with the first row that has it for its errors.
         let mut groups: Vec<(Coding, bool, i64, usize)> = Vec::new();
-        for movement in movements.iter().filter(|movement| movement.cents != 0) {
+        for movement in movements.iter().filter(|movement| movement.cents != Cents::ZERO) {
             let coding = codings[&movement.id];
-            let incoming = movement.cents > 0;
-            let cents = movement.cents.checked_abs().or_abort(500)?;
+            let incoming = movement.cents > Cents::ZERO;
+            let cents = movement.cents.magnitude().get();
             match groups.iter_mut().find(|group| group.0 == coding && group.1 == incoming) {
                 Some(group) => group.2 = group.2.checked_add(cents).or_abort(500)?,
                 None => groups.push((coding, incoming, cents, index[&movement.id])),
@@ -496,6 +496,7 @@ fn group_booking(
         btw_cents: None,
         rubriek: None,
         rgs_mutatie: None,
+        relatie: None,
     };
     let (kind, lines) = match coding.btw {
         Some(btw) => (

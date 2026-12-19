@@ -3,23 +3,19 @@
 
 use laravel::auth::{Authorizable, policy};
 use laravel::db;
-use laravel::mail::Mailable;
 use laravel::model::{create, model, row, update};
 use laravel::prelude::*;
-use laravel::queue::{Queueable, job};
 use laravel::time::civil::Date;
-use laravel::url;
+use laravel::validation::invalid;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::encryption;
-use crate::http::handlers::boekjaren;
-use crate::models::Locale;
+use crate::mail::ReopenedNotice;
 use crate::models::{
-    Account, AuditAction, AuditRecord, BankError, BankLine, Checklist, ClosingReason, MailKind, MollieCheck,
-    MollieConnection, Role, RoleKind, User, UserId, Vereniging, VerenigingId,
+    Account, AuditAction, AuditRecord, BankError, BankLine, Checklist, ClosingReason, MollieCheck, MollieConnection,
+    RoleKind, User, UserId, VerenigingId,
 };
-use laravel::validation::invalid;
 
 super::id! {
     /// Identifies a boekjaar.
@@ -292,6 +288,9 @@ impl Boekjaar {
     }
 }
 
+/// The session key, and the request's context key, of the boekjaar the user chose in the top bar.
+pub const CHOSEN_BOEKJAAR: &str = "boekjaar";
+
 /// The boekjaren of a vereniging, the newest first, and the one a page shows.
 #[derive(Debug)]
 pub struct Boekjaren {
@@ -300,14 +299,28 @@ pub struct Boekjaren {
 }
 
 impl Boekjaren {
-    /// Loads the boekjaren of `vereniging` that are not deleted, and picks `asked`, else the one that
-    /// holds today in the Netherlands, else the newest.
+    /// Loads the boekjaren of `vereniging` that are not deleted, and picks `asked`, else the one the
+    /// user chose in the top bar, else the current one.
     ///
     /// # Errors
     ///
-    /// Returns a `404` for a boekjaar of another vereniging or a vereniging without boekjaren.
+    /// Returns a `404` when `asked` is a boekjaar of another vereniging, and when the vereniging has
+    /// no boekjaren.
     pub async fn of(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
-        Self::pick(Self::all(vereniging).await?, asked, today()?)
+        let all = Self::all(vereniging).await?;
+        // A choice the session kept may name a boekjaar deleted since; the current one shows then.
+        let chosen =
+            laravel::context::get_hidden::<BoekjaarId>(CHOSEN_BOEKJAAR).filter(|id| all.iter().any(|b| b.id == *id));
+        Self::pick(all, asked.or(chosen), today()?)
+    }
+
+    /// Loads the boekjaren of `vereniging` and picks the current one, whatever the user chose.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for a vereniging without boekjaren.
+    pub async fn current(vereniging: VerenigingId) -> laravel::Result<Self> {
+        Self::pick(Self::all(vereniging).await?, None, today()?)
     }
 
     async fn all(vereniging: VerenigingId) -> laravel::Result<Vec<Boekjaar>> {
@@ -322,14 +335,18 @@ impl Boekjaren {
     fn pick(all: Vec<Boekjaar>, asked: Option<BoekjaarId>, today: Date) -> laravel::Result<Self> {
         let shown = match asked {
             Some(id) => all.iter().position(|boekjaar| boekjaar.id == id),
-            None => all
-                .iter()
-                .position(|boekjaar| boekjaar.starts_on <= today && today <= boekjaar.ends_on)
-                .or((!all.is_empty()).then_some(0)),
+            None => Self::current_of(&all, today),
         }
         .or_abort(404)?;
 
         Ok(Self { all, shown })
+    }
+
+    /// The place of the boekjaar that holds `today`, else of the newest.
+    fn current_of(all: &[Boekjaar], today: Date) -> Option<usize> {
+        all.iter()
+            .position(|boekjaar| boekjaar.starts_on <= today && today <= boekjaar.ends_on)
+            .or((!all.is_empty()).then_some(0))
     }
 
     /// Returns the boekjaar the page shows.
@@ -342,12 +359,25 @@ impl Boekjaren {
         self.all.swap_remove(self.shown)
     }
 
-    /// The props of the boekjaar select: every boekjaar by id and label, and the one shown.
-    pub fn props(&self) -> Value {
-        serde_json::json!({
-            "list": self.all.iter().map(|boekjaar| serde_json::json!({ "id": boekjaar.id, "label": boekjaar.label() })).collect::<Vec<_>>(),
+    /// The props of the boekjaar menu in the top bar: every boekjaar by id and label, whether it is
+    /// closed, the one shown and the current one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the time zone database lacks Europe/Amsterdam.
+    pub fn props(&self) -> laravel::Result<Value> {
+        let current = Self::current_of(&self.all, today()?)
+            .and_then(|place| self.all.get(place))
+            .map(|boekjaar| boekjaar.id);
+        Ok(serde_json::json!({
+            "list": self.all.iter().map(|boekjaar| serde_json::json!({
+                "id": boekjaar.id,
+                "label": boekjaar.label(),
+                "closed": boekjaar.state != BoekjaarState::Open,
+            })).collect::<Vec<_>>(),
             "shown": self.shown().id,
-        })
+            "current": current,
+        }))
     }
 }
 
@@ -437,116 +467,6 @@ impl Aangifteschema {
             None,
         )
         .await
-    }
-}
-
-/// The e-mail that tells the bestuur who reopened a boekjaar, and why, with a link to the boekjaren.
-#[derive(Debug, Mailable)]
-#[mail(subject = "{subject}", view = "mail.boekjaar-reopened")]
-pub struct ReopenedMail {
-    subject: String,
-    t: Value,
-    why: String,
-    locale: Locale,
-    starts_on: String,
-    ends_on: String,
-    actor: String,
-    reason: String,
-    link: String,
-}
-
-/// What a [`ReopenedMail`] says: in which vereniging, which boekjaar, by whom and why.
-pub struct Reopened<'a> {
-    pub vereniging: &'a str,
-    pub starts_on: Date,
-    pub ends_on: Date,
-    pub actor: &'a str,
-    pub reason: String,
-}
-
-impl ReopenedMail {
-    /// Writes the notice of `reopened`, shown at `link`, in `locale`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the strings of `locale` cannot be read.
-    pub fn new(locale: Locale, reopened: Reopened<'_>, link: String) -> laravel::Result<Self> {
-        let (t, subject) = crate::mail::strings(locale, "boekjaar_reopened")?;
-        let why = crate::mail::why(&t, "boekjaar_reopened")?.replace(":vereniging", reopened.vereniging);
-        let (starts_on, ends_on) = (reopened.starts_on.to_string(), reopened.ends_on.to_string());
-        Ok(Self {
-            subject: subject.replace(":from", &starts_on).replace(":to", &ends_on),
-            t,
-            why,
-            locale,
-            starts_on,
-            ends_on,
-            actor: reopened.actor.to_owned(),
-            reason: reopened.reason,
-            link,
-        })
-    }
-}
-
-/// The job that sends [`ReopenedMail`] to the bestuur.
-///
-/// It waits on the queue with ids only; the reason and the recipients are read and decrypted when
-/// it runs, inside the vereniging.
-#[derive(Debug, Queueable)]
-pub struct ReopenedNotice {
-    pub vereniging: VerenigingId,
-    pub reopening: ReopeningId,
-}
-
-// NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
-// retry reads again and sends once more, and writes nothing.
-#[job(name = "boekjaar.reopened_notice", tries = 3, backoff = [10.seconds(), 1.minutes()])]
-impl ReopenedNotice {
-    async fn handle(self) -> laravel::Result<()> {
-        let vereniging = self.vereniging;
-        let (people, notice) = vereniging
-            .scope(async || {
-                let reopening = Reopening::query()
-                    .filter(Reopening::vereniging_id.eq(vereniging))
-                    .filter(Reopening::id.eq(self.reopening))
-                    .first_or_fail()
-                    .await?;
-                let boekjaar = Boekjaar::query()
-                    .filter(Boekjaar::vereniging_id.eq(vereniging))
-                    .filter(Boekjaar::id.eq(reopening.boekjaar_id))
-                    .first_or_fail()
-                    .await?;
-                let actor = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.eq(reopening.reopened_by))
-                    .first_or_fail()
-                    .await?;
-                let reason = reopening.decrypt_reason().await?;
-                let bestuur = Role::holders(vereniging, &RoleKind::BESTUUR).await?;
-                let mut people = Vec::with_capacity(bestuur.len());
-                for user in &bestuur {
-                    people.push(user.person().await?);
-                }
-                let notice = ReopenedMail::new(
-                    Locale::default(),
-                    Reopened {
-                        vereniging: &Vereniging::find_or_fail(vereniging).await?.name,
-                        starts_on: boekjaar.starts_on,
-                        ends_on: boekjaar.ends_on,
-                        actor: &actor.person().await?.name,
-                        reason,
-                    },
-                    url::route(boekjaren::index, ())?,
-                )?;
-
-                Ok((people, notice))
-            })
-            .await?;
-
-        match MailKind::BoekjaarReopened(vereniging).to(&people).await? {
-            Some(mail) => mail.send(notice).await.map(drop),
-            None => Ok(()),
-        }
     }
 }
 

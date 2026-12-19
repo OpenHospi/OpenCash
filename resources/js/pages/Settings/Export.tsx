@@ -5,7 +5,7 @@ import { router } from '@inertiajs/react';
 import { DownloadIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { DatePicker } from '@/components/DatePicker';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -16,7 +16,6 @@ import { useFormat, useMessages, validationMessage } from '@/lang';
 import { useVerenigingSections } from '@/lib/settings-sections';
 
 type Props = {
-    boekjaren: Boekjaren;
     canExport: boolean;
     /** The last day everything works, and the last day the vereniging reads only once it passed. */
     leaving: {
@@ -31,7 +30,8 @@ const exportSection = '/settings/export';
 
 // The settings section Export en opzeggen: the full export of one boekjaar as a ZIP, and the end
 // date to leave OpenCash, which one bestuurslid sets and any bestuurslid withdraws.
-export default function Export({ boekjaren, canExport, leaving, canLeave, errors }: Props) {
+export default function Export({ canExport, leaving, canLeave, errors }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
     const x = t.exportExtra;
     const { date } = useFormat();
@@ -49,11 +49,13 @@ export default function Export({ boekjaren, canExport, leaving, canLeave, errors
                         <CardDescription>{t.exportAndLeave.exportLine}</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <BoekjaarSelect boekjaren={boekjaren} href={exportSection} />
+                        <p>
+                            {t.common.boekjaar} {chosen.label}
+                        </p>
                     </CardContent>
                     {canExport && (
                         <CardFooter>
-                            <a href={`/exports/${boekjaren.shown}`} download className={buttonVariants()}>
+                            <a href={`/exports/${chosen.id}`} download className={buttonVariants()}>
                                 <DownloadIcon data-icon="inline-start" />
                                 {x.download}
                             </a>

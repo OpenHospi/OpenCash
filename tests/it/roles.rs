@@ -268,6 +268,47 @@ async fn the_last_penningmeester_is_never_revoked_or_changed_away(app: Applicati
     Ok(())
 }
 
+// NOTE: owner, 2026-12-19 (#989): the page offers no revoke the server would refuse, so the only
+// penningmeester's row has none; the server's refusal stays for a forged request.
+#[laravel::test]
+async fn the_page_offers_a_revoke_only_where_the_server_accepts_it(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    let revocable = |people: Vec<serde_json::Value>| -> Vec<(String, bool)> {
+        people
+            .iter()
+            .map(|person| {
+                (
+                    person["email"].as_str().unwrap_or_default().to_owned(),
+                    person["canRevoke"] == json!(true),
+                )
+            })
+            .collect()
+    };
+
+    let page = as_user(app.get(USERS), cast.id, &cast.pen).await;
+    page.assert_inertia()
+        .satisfies("people", |people: Vec<serde_json::Value>| {
+            revocable(people).iter().all(|(email, can)| {
+                let holder = email != "pen@example.test" && email != "lid@example.test";
+                *can == holder
+            })
+        });
+    page.assert_inertia().equals("people.0.canRevoke", false);
+    as_user(app.get(USERS), cast.id, &cast.aspirant)
+        .await
+        .assert_inertia()
+        .satisfies("people", |people: Vec<serde_json::Value>| {
+            revocable(people).iter().all(|(_, can)| !can)
+        });
+
+    as_user(app.delete(role_of(cast.pen.id)), cast.id, &cast.pen)
+        .await
+        .assert_redirect_back_with_errors(&["role"]);
+    assert_eq!(cast.kind(&cast.pen).await?, Some(RoleKind::Penningmeester));
+
+    Ok(())
+}
+
 // NOTE: docs/ARCHITECTURE.md 4.5: the vereniging always has a penningmeester; the database refuses
 // a write that ends or removes the last one, whatever path it takes.
 #[laravel::test]

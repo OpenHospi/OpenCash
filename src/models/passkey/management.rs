@@ -10,9 +10,10 @@ use webauthn_rs::prelude::{
     CreationChallengeResponse, Passkey as Credential, PasskeyRegistration, RegisterPublicKeyCredential, Webauthn,
 };
 
-use super::notice::{PasskeyChange, PasskeyNotice};
+use super::notice::PasskeyChange;
 use super::{Passkey, PasskeyError, lock, registration};
 use crate::encryption;
+use crate::mail::PasskeyNotice;
 use crate::models::{AuditAction, AuditRecord, Role, RoleKind, User};
 
 impl Passkey {

@@ -14,6 +14,7 @@ use crate::models::Locale;
 use crate::models::{
     AccountId, Bestemming, BestemmingError, BestemmingLine, BoekjaarId, LedgerPolicy, Resultaatbestemming, User,
 };
+use opencash_money::Cents;
 
 /// The additions and withdrawals per bestemmingsreserve, by account id, in cents.
 #[laravel::input]
@@ -45,16 +46,16 @@ pub async fn store(
             None => {
                 lines.push(BestemmingLine {
                     account,
-                    added: 0,
-                    withdrawn: 0,
+                    added: Cents::ZERO,
+                    withdrawn: Cents::ZERO,
                 });
                 lines.last_mut().or_abort(500)?
             }
         };
         if added {
-            line.added = cents;
+            line.added = Cents::new(cents)?;
         } else {
-            line.withdrawn = cents;
+            line.withdrawn = Cents::new(cents)?;
         }
     }
     lines.sort_by_key(|line| i64::from(line.account));

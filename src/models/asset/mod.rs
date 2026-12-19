@@ -27,6 +27,7 @@ use crate::models::{
 
 pub use booking::{DepreciationProposal, Disposal, ProposedLine};
 pub use herziening::HerzieningRow;
+use opencash_money::Cents;
 pub use overview::GroupMovement;
 pub use pro_rata::{HerzieningRatio, HerzieningRatioId, ProRata, RatioBasis, RatioError, Ratios};
 pub use register::{Pending, Reconciled, Registered};
@@ -84,17 +85,17 @@ pub struct Asset {
     /// The date of its line's entry, from which it is depreciated.
     #[default]
     pub booked_on: Date,
-    pub cost: i64,
-    pub residual: i64,
+    pub cost: Cents,
+    pub residual: Cents,
     pub life_years: i16,
     /// What the vereniging wrote off before its beginbalans in OpenCash.
-    pub depreciated_before: i64,
+    pub depreciated_before: Cents,
     /// The voorbelasting on the purchase, and the part of it deducted.
-    pub btw: i64,
-    pub btw_deducted: i64,
+    pub btw: Cents,
+    pub btw_deducted: Cents,
     pub made_by: UserId,
     pub disposed_on: Option<Date>,
-    pub proceeds: Option<i64>,
+    pub proceeds: Option<Cents>,
     pub sale_taxed: bool,
     pub disposal_entry_id: Option<JournalEntryId>,
 }
@@ -108,7 +109,7 @@ pub struct AssetDepreciation {
     pub asset_id: AssetId,
     pub boekjaar_id: BoekjaarId,
     pub journal_entry_id: JournalEntryId,
-    pub amount: i64,
+    pub amount: Cents,
 }
 
 /// An asset still to make from a line.
@@ -137,7 +138,7 @@ pub struct Opening {
 #[derive(Clone, Copy, Debug, Default, Serialize, db::FromRow)]
 pub struct AssetSettings {
     /// Purchases from this amount in cents on are activated.
-    pub activeringsgrens: Option<i64>,
+    pub activeringsgrens: Option<Cents>,
     /// The useful life a new asset proposes, in years.
     pub afschrijvingstermijn: Option<i16>,
 }
@@ -171,7 +172,7 @@ impl Asset {
                 actor.authorize(LedgerPolicy::configure, ()).await?;
                 (opening.in_use_on, opening.cost, opening.depreciated_before)
             }
-            (false, None) => (booked_on, amount, 0),
+            (false, None) => (booked_on, amount.get(), 0),
             (true, None) => return Err(AssetError::OpeningExceeded.into()),
             (false, Some(_)) => return Err(AssetError::NotAnAssetLine.into()),
         };
@@ -194,12 +195,12 @@ impl Asset {
             kind: asset.kind,
             kostenplaats_id: asset.kostenplaats,
             in_use_on,
-            cost,
-            residual: asset.residual,
+            cost: Cents::new(cost)?,
+            residual: Cents::new(asset.residual)?,
             life_years: asset.life_years,
-            depreciated_before,
-            btw: asset.btw,
-            btw_deducted: asset.btw_deducted,
+            depreciated_before: Cents::new(depreciated_before)?,
+            btw: Cents::new(asset.btw)?,
+            btw_deducted: Cents::new(asset.btw_deducted)?,
             made_by: actor.id,
             disposed_on: None,
             proceeds: None,
@@ -278,11 +279,11 @@ impl Asset {
     ///
     /// Returns an overflow for a life too long to count in months.
     pub fn straight(&self) -> laravel::Result<Straight> {
-        let depreciable = self.cost.checked_sub(self.residual).or_abort(500)?;
+        let depreciable = self.cost.checked_sub(self.residual)?;
 
         Ok(Straight::new(
-            depreciable,
-            self.depreciated_before,
+            depreciable.get(),
+            self.depreciated_before.get(),
             self.in_use_on,
             self.booked_on,
             self.life_years,
@@ -329,7 +330,7 @@ impl Asset {
 
 #[derive(Clone, Copy, db::FromRow)]
 struct LineFacts {
-    amount: i64,
+    amount: Cents,
     booked_on: Date,
     opening: bool,
 }

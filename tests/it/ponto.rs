@@ -33,7 +33,7 @@ use crate::verenigingen::vereniging;
 
 const CLIENT_ID: &str = "00000000-0000-4000-8000-00000000c11d";
 const CLIENT_SECRET: &str = "synthetic-client-secret";
-const APPLICATION_ID: &str = "00000000-0000-4000-8000-0000000a9901";
+pub(crate) const APPLICATION_ID: &str = "00000000-0000-4000-8000-0000000a9901";
 pub(crate) const ORGANIZATION: &str = "00000000-0000-4000-8000-000000000a01";
 pub(crate) const OTHER_ORGANIZATION: &str = "00000000-0000-4000-8000-000000000b02";
 pub(crate) const ACCOUNT: &str = "00000000-0000-4000-8000-0000000acc01";
@@ -41,7 +41,7 @@ pub(crate) const REFRESH: &str = "SyntheticPontoRefreshToken01.signature";
 const ACCESS: &str = "SyntheticPontoAccessToken01.signature";
 pub(crate) const API: &str = "api.ponto.example.test/ponto-connect";
 const AUTHORIZE: &str = "https://authorize.ponto.example.test/oauth2/auth";
-pub(crate) const SETTINGS: &str = "/settings/koppelingen";
+pub(crate) const SETTINGS: &str = "/settings/koppelingen/ponto";
 pub(crate) const PONTO: &str = "/integrations/ponto";
 const PASSPHRASE: &str = "synthetic-passphrase";
 
@@ -126,6 +126,13 @@ pub(crate) fn tokens(scope: &str) -> Value {
 /// An account of the integration's scope, shaped as "List Accounts" of the v2 API reference.
 pub(crate) fn account(id: &str, reference: &str) -> Value {
     account_in(id, reference, "IBAN", "EUR")
+}
+
+/// A card account on IBAN `reference`.
+fn card(id: &str, reference: &str) -> Value {
+    let mut card = account(id, reference);
+    card["attributes"]["subtype"] = json!("card");
+    card
 }
 
 /// An account with a reference of `reference_type` held in `currency`.
@@ -276,7 +283,8 @@ async fn the_penningmeester_links_ponto_and_the_token_stays_encrypted(app: Appli
         ORGANIZATION,
         vec![
             account(ACCOUNT, &iban(1)),
-            account("00000000-0000-4000-8000-0000000acc02", &iban(2)),
+            // A card account OpenCash does not register by itself.
+            card("00000000-0000-4000-8000-0000000acc02", &iban(2)),
             // The same IBAN's pocket in another currency, as the sandbox bank offers one.
             account_in("00000000-0000-4000-8000-0000000acc03", &iban(1), "IBAN", "GBP"),
             account_in(
@@ -343,7 +351,7 @@ async fn the_penningmeester_links_ponto_and_the_token_stays_encrypted(app: Appli
     assert!(linked[0].bank_account_id.is_some(), "the registered IBAN links");
     assert!(
         linked[1].bank_account_id.is_none(),
-        "an IBAN the vereniging did not register links to nothing"
+        "a card account the vereniging did not register links to nothing"
     );
     assert!(
         linked[2].bank_account_id.is_none(),
@@ -355,7 +363,7 @@ async fn the_penningmeester_links_ponto_and_the_token_stays_encrypted(app: Appli
     assert!(!sealed.windows(iban(1).len()).any(|part| part == iban(1).as_bytes()));
 
     let page = as_user(app.get(SETTINGS), a, &pen).await;
-    let props = page.assert_inertia().prop("ponto").cloned().expect("the connection");
+    let props = page.assert_inertia().prop("details").cloned().expect("the connection");
     assert_eq!(props["organization"], "Synthetische Studievereniging");
     let statuses: Vec<&Value> = (0..4).map(|n| &props["accounts"][n]["status"]).collect();
     assert_eq!(
@@ -503,7 +511,7 @@ async fn another_vereniging_never_sees_ends_or_takes_the_integration(app: Applic
     connect(&app, a, &pen_a).await;
 
     let page = as_user(app.get(SETTINGS), b, &pen_b).await;
-    assert_eq!(page.assert_inertia().prop("ponto"), Some(&Value::Null));
+    assert_eq!(page.assert_inertia().prop("details"), Some(&Value::Null));
     as_user(app.delete(PONTO), b, &pen_b).await.assert_not_found();
     assert!(accounts(b).await?.is_empty());
     // One organisation of Ponto serves one vereniging.
@@ -586,7 +594,12 @@ async fn a_server_without_ponto_offers_no_link(app: Application) -> laravel::Res
     let (a, pen) = vereniging(&app, "A").await?;
 
     let page = as_user(app.get(SETTINGS), a, &pen).await;
-    assert_eq!(page.assert_inertia().prop("pontoAvailable"), Some(&json!(false)));
+    assert_eq!(
+        page.assert_inertia()
+            .prop("integration")
+            .map(|integration| &integration["available"]),
+        Some(&json!(false))
+    );
     as_user(app.post(PONTO), a, &pen).await.assert_status(503);
     http.assert_not_sent(|request: &Request| request.url().contains("ponto"));
 

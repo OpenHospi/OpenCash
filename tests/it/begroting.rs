@@ -56,6 +56,7 @@ async fn line(number: &str, side: Side, amount: i64, kostenplaats: KostenplaatsI
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     })
 }
 
@@ -221,8 +222,8 @@ async fn a_herbegroting_follows_the_adopted_begroting_and_shows_beside_it(app: A
             assert_eq!(versions[0].adopted_on, Some(date(2026, 10, 15)));
             let copy = &versions[1];
             assert_eq!(copy.adopted_on, None);
-            assert_eq!(copy.onvoorzien, 5_000, "a herbegroting starts as a copy");
-            assert_eq!(copy.lines().await?[&books.borrel].lasten, 12_000);
+            assert_eq!(copy.onvoorzien.get(), 5_000, "a herbegroting starts as a copy");
+            assert_eq!(copy.lines().await?[&books.borrel].lasten.get(), 12_000);
             Ok(copy.id)
         })
         .await?;
@@ -514,6 +515,7 @@ async fn equity(number: &str, side: Side, amount: i64, mutatie: Option<&str>) ->
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: mutatie.map(str::to_owned),
+        relatie: None,
     })
 }
 
@@ -685,7 +687,7 @@ async fn the_budget_report_sets_planned_reserves_against_the_resultaatbestemming
         .scope(async || Ok(Begroting::add(&pen, boekjaar, "Herbegroting", None).await?))
         .await?;
     let copied = a.scope(async || herbegroting.reserve_lines().await).await?;
-    assert_eq!(copied[&lustrum].toevoeging, 150_000);
+    assert_eq!(copied[&lustrum].toevoeging.get(), 150_000);
 
     // The database refuses a plan on the algemene reserve however it comes.
     let (version, account) = (herbegroting.id, algemeen);

@@ -1,13 +1,16 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The jaarstukken as one download: the balans, the staat van baten en lasten and the movement of
-//! the eigen vermogen, and of the vaste activa when the vereniging has any.
+//! The jaarstukken as one download: the balans, the staat van baten en lasten, the grondslagen and
+//! the movement of the eigen vermogen, and of the vaste activa when the vereniging has any.
 
 use std::io::{Cursor, Read};
 
 use app::http::middleware::SignedIn;
-use app::models::{Account, Boekjaar, BoekjaarId, Grant, JournalEntry, NewEntry, NewLine, User, VerenigingId};
+use app::models::{
+    Account, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Grant, JournalEntry, NewEntry, NewLine, User, VerenigingId,
+};
+use laravel::db;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
@@ -16,6 +19,10 @@ use serde_json::{Value, json};
 use zip::ZipArchive;
 
 use super::verenigingen::{give_role, member, vereniging};
+
+/// OpenCash's sentence on the grondslagen, in Dutch.
+const DEFAULT: &str = "Activa en passiva zijn gewaardeerd tegen de verkrijgingsprijs, de vaste activa onder aftrek \
+                       van de afschrijvingen. Vorderingen en schulden zijn gewaardeerd tegen de nominale waarde.";
 
 fn session(vereniging: VerenigingId) -> Value {
     let now = laravel::now().timestamp();
@@ -41,6 +48,7 @@ async fn line(number: &str, side: Side, cents: i64) -> laravel::Result<NewLine> 
         subkostenplaats: None,
         btw_code: None,
         rgs_mutatie: None,
+        relatie: None,
     })
 }
 
@@ -98,11 +106,13 @@ async fn the_jaarstukken_hold_the_balans_the_staat_and_the_movement_of_equity(ap
         [
             "Balans 2026-2027.csv",
             "Staat van baten en lasten 2026-2027.csv",
+            "Grondslagen 2026-2027.txt",
             "Verloop eigen vermogen 2026-2027.csv",
         ]
     );
+    assert_eq!(files[2].1, format!("{DEFAULT}\n"));
     assert_eq!(
-        files[2].1,
+        files[3].1,
         "Rekening,Beginsaldo,Toevoegingen,Onttrekkingen,Overboekingen tussen reserves,Eindsaldo\n\
          0510 Bestemmingsreserve lustrum,0.00,1000.00,0.00,0.00,1000.00\n\
          Resultaat boekjaar,0.00,350.00,0.00,0.00,350.00\n\
@@ -116,7 +126,7 @@ async fn the_jaarstukken_hold_the_balans_the_staat_and_the_movement_of_equity(ap
         .into_iter()
         .filter(|(name, _)| name.starts_with("xl/worksheets/sheet"))
         .count();
-    assert_eq!(sheets, 3, "one sheet per report");
+    assert_eq!(sheets, 4, "one sheet per part");
     let pdf = get(&app, a, &pen, &format!("boekjaar={year}&formaat=pdf")).await;
     pdf.assert_ok().assert_download("Jaarstukken 2026-2027.pdf");
     assert!(pdf.bytes().starts_with(b"%PDF"));
@@ -194,6 +204,121 @@ async fn another_vereniging_reaches_no_jaarstukken(app: Application) -> laravel:
         "Rekening,Beginsaldo,Toevoegingen,Onttrekkingen,Overboekingen tussen reserves,Eindsaldo\n\
          Totaal,0.00,0.00,0.00,0.00,0.00\n"
     );
+
+    Ok(())
+}
+
+/// Reads the grondslagen in the CSV download of the jaarstukken.
+async fn grondslagen(app: &Application, vereniging: VerenigingId, user: &User) -> String {
+    let download = get(app, vereniging, user, "formaat=csv").await;
+    download.assert_ok();
+    unzipped(&download)
+        .into_iter()
+        .find(|(name, _)| name.starts_with("Grondslagen"))
+        .map(|(_, text)| text)
+        .expect("the grondslagen")
+}
+
+async fn put_grondslagen(app: &Application, vereniging: VerenigingId, user: &User, text: &str) -> TestResponse {
+    app.put("/jaarafsluiting/grondslagen")
+        .json(json!({ "text": text }))
+        .acting_as(user)
+        .with_session(session(vereniging))
+        .await
+}
+
+// NOTE: BW 2:384 lid 1 and the decision on #961 (2026-12-19): OpenCash proposes the grondslagen,
+// the penningmeester may rewrite them, encrypted under the vereniging's key and audited.
+#[laravel::test]
+async fn the_penningmeester_rewrites_the_grondslagen_and_empty_brings_the_default_back(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let own = "Synthetisch: voorraad tegen de laatste inkoopprijs.\nDe rest tegen nominale waarde.";
+
+    put_grondslagen(&app, a, &pen, own).await.assert_redirect();
+    assert_eq!(grondslagen(&app, a, &pen).await, format!("{own}\n"));
+    let page = app
+        .get("/jaarafsluiting")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    assert_eq!(page.assert_inertia().prop("grondslagen"), Some(&json!(own)));
+    let stored = a
+        .scope(async || {
+            db::query!("SELECT grondslagen FROM verenigingen WHERE id = {a}")
+                .scalar::<Vec<u8>>()
+                .await
+        })
+        .await?
+        .expect("a stored text");
+    let plain = b"Synthetisch: voorraad";
+    assert!(
+        !stored.windows(plain.len()).any(|part| part == plain),
+        "the text is encrypted"
+    );
+
+    put_grondslagen(&app, a, &pen, "   ").await.assert_redirect();
+    assert_eq!(grondslagen(&app, a, &pen).await, format!("{DEFAULT}\n"));
+    put_grondslagen(&app, a, &pen, &"x".repeat(2001))
+        .await
+        .assert_invalid_messages(&[("text", "grondslagenLength")]);
+    let set = a
+        .scope(async || {
+            Ok(AuditRecord::query()
+                .get()
+                .await?
+                .into_iter()
+                .filter(|record| record.action == AuditAction::GrondslagenSet)
+                .count())
+        })
+        .await?;
+    assert_eq!(set, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_penningmeester_rewrites_the_grondslagen_of_their_own_vereniging(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let others = a
+        .scope(async || {
+            let mut others = Vec::new();
+            for (name, grant) in [
+                ("bestuurslid", Some(Grant::Bestuur)),
+                (
+                    "kascommissie",
+                    Some(Grant::Kascommissie {
+                        appointed_on: date(2026, 10, 1),
+                    }),
+                ),
+                ("aspirant", Some(Grant::AspirantPenningmeester)),
+                ("lid", None),
+            ] {
+                let user = member(name).await?;
+                if let Some(grant) = grant {
+                    give_role(&pen, user.id, grant).await?;
+                }
+                others.push(user);
+            }
+            Ok(others)
+        })
+        .await?;
+
+    for other in &others {
+        put_grondslagen(&app, a, other, "Synthetisch: anders")
+            .await
+            .assert_forbidden();
+    }
+    put_grondslagen(&app, b, &pen_b, "Synthetisch: alleen B")
+        .await
+        .assert_redirect();
+    // B's text stays B's, and nobody of A changed A's.
+    assert_eq!(grondslagen(&app, a, &pen).await, format!("{DEFAULT}\n"));
+    assert_eq!(grondslagen(&app, b, &pen_b).await, "Synthetisch: alleen B\n");
 
     Ok(())
 }

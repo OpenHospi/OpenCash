@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 
-const SETTINGS: &str = "/settings/koppelingen";
+const SETTINGS: &str = "/settings/koppelingen/congressus";
 const SYNC: &str = "/integrations/congressus/sync";
 const INVOICES: &str = "https://api.congressus.nl/v30/sale-invoices";
 
@@ -221,7 +221,7 @@ async fn the_sync_reads_every_page_once_and_keeps_the_details_encrypted(app: App
     assert!(key.refused.0.is_empty());
 
     let page = as_user(app.get(SETTINGS), a, &pen).await;
-    let shown = page.assert_inertia().prop("congressus").cloned().expect("the key");
+    let shown = page.assert_inertia().prop("details").cloned().expect("the key");
     assert_eq!(shown["invoices"], 2);
     assert_eq!(shown["syncOutcome"], "synced");
     assert!(
@@ -254,6 +254,39 @@ async fn an_invoice_with_a_fifth_decimal_is_refused_and_the_others_are_kept(app:
     let refused = key(a).await?.refused.0;
     let refused: Vec<(Option<i64>, &str)> = refused.iter().map(|one| (one.id, one.field.as_str())).collect();
     assert_eq!(refused, [(Some(201), "price_unpaid"), (Some(202), "currency")]);
+
+    Ok(())
+}
+
+// NOTE: Congressus demo (#1015): an item of a product without a VAT category carries
+// `vat_percentage` null; it reads as 0 % only on an invoice whose `vat` is 0.
+#[laravel::test]
+async fn an_item_without_a_vat_category_reads_as_no_btw_only_on_an_invoice_without_btw(
+    app: Application,
+) -> laravel::Result<()> {
+    let untaxed = json!({
+        "items": [{ "name": "Contributie", "description": null, "quantity": 2, "price": 25.5, "vat_percentage": null }],
+        "price_inclusive_vat": 51.0,
+        "price_exclusive_vat": 51.0,
+        "vat": 0,
+        "price_unpaid": 51.0,
+    });
+    let taxed = json!({
+        "items": [{ "name": "Contributie", "description": null, "quantity": 1, "price": 10.0, "vat_percentage": null }],
+    });
+    let _http = congressus(page(vec![invoice(301, untaxed), invoice(302, taxed)], None));
+    let (a, pen) = vereniging(&app, "A").await?;
+    with_key(&app, a, &pen).await;
+
+    CongressusSync::run(a).await?;
+
+    assert_eq!(
+        kept(a).await?.iter().map(|row| row.congressus_id).collect::<Vec<_>>(),
+        [301]
+    );
+    let refused = key(a).await?.refused.0;
+    let refused: Vec<(Option<i64>, &str)> = refused.iter().map(|one| (one.id, one.field.as_str())).collect();
+    assert_eq!(refused, [(Some(302), "items.vat_percentage")]);
 
     Ok(())
 }
@@ -310,7 +343,7 @@ async fn an_expired_key_or_no_financial_module_is_shown_never_an_empty_list(app:
         assert_eq!(key(a).await?.sync_outcome, Some(outcome));
         assert!(key(a).await?.synced_at.is_none());
         let page = as_user(app.get(SETTINGS), a, &pen).await;
-        let shown = page.assert_inertia().prop("congressus").cloned().expect("the key");
+        let shown = page.assert_inertia().prop("details").cloned().expect("the key");
         assert_eq!(shown["syncOutcome"], json!(outcome));
     }
 
@@ -373,7 +406,7 @@ async fn another_vereniging_never_sees_or_starts_the_sync(app: Application) -> l
     CongressusSync::run(a).await?;
 
     let page = as_user(app.get(SETTINGS), b, &pen_b).await;
-    assert_eq!(page.assert_inertia().prop("congressus"), Some(&Value::Null));
+    assert_eq!(page.assert_inertia().prop("details"), Some(&Value::Null));
     as_user(app.post(SYNC), b, &pen_b).await.assert_not_found();
     assert!(kept(b).await?.is_empty());
     assert_eq!(kept(a).await?.len(), 1);

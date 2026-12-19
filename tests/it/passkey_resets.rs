@@ -7,9 +7,10 @@
 
 use std::cell::RefCell;
 
+use app::mail::{InvitationMail, PasskeyNotice, SendInvitation};
 use app::models::{
-    AuditAction, AuditRecord, Grant, Invitation, InvitationMail, Passkey, PasskeyChange, PasskeyNotice, PasskeyReset,
-    RoleKind, SendInvitation, User, UserId, VerenigingId,
+    AuditAction, AuditRecord, Grant, Invitation, Passkey, PasskeyChange, PasskeyReset, RoleKind, User, UserId,
+    VerenigingId,
 };
 use laravel::db;
 use laravel::mail;

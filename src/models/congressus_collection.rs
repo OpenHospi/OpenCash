@@ -37,7 +37,7 @@ pub struct CongressusCollection {
     pub vereniging_id: VerenigingId,
     pub congressus_invoice_id: CongressusInvoiceId,
     pub bank_line_id: BankLineId,
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 /// One invoice of a proposed collection or storno, by its number and the cents the line takes.
@@ -92,7 +92,7 @@ impl Collectable {
             .await?
         {
             let sum = collected.entry(row.congressus_invoice_id).or_default();
-            *sum = sum.checked_add(row.cents).or_abort(500)?;
+            *sum = sum.checked_add(row.cents.get()).or_abort(500)?;
         }
         let mut invoices = Vec::with_capacity(rows.len());
         let mut candidates = Vec::with_capacity(rows.len());
@@ -129,7 +129,7 @@ impl Collectable {
         texts.extend(details.references.iter().map(String::as_str));
         collection::match_line(
             &collection::Line {
-                cents: line.cents,
+                cents: line.cents.get(),
                 booked_on: line.booked_on,
                 texts: &texts,
                 returned: details.reversal || details.return_reason.is_some(),
@@ -210,10 +210,15 @@ impl CongressusCollection {
                 Some((_, sum)) => *sum = sum.checked_add(part).or_abort(500)?,
                 None => per_account.push((account, part)),
             }
-            taken.push((invoice.id, if storno { -part } else { part }, number(details, invoice)));
+            let part = Cents::new(part)?;
+            taken.push((
+                invoice.id,
+                if storno { part.negated() } else { part },
+                number(details, invoice),
+            ));
         }
         // Money in is a debit on the bank; the receivable takes the other side.
-        let (debit, credit) = sides(Cents::new(bank_line.cents)?, Side::Debit);
+        let (debit, credit) = sides(bank_line.cents, Side::Debit);
         let mut lines = vec![line(bank.account_id, debit, credit, None, None, None)];
         for (account, part) in per_account {
             let part = Cents::new(part)?;

@@ -6,7 +6,8 @@
 
 use std::cell::RefCell;
 
-use app::models::{AuditAction, AuditRecord, InvitationMail, Passkey, SendInvitation, User, VerenigingId};
+use app::mail::{InvitationMail, SendInvitation};
+use app::models::{AuditAction, AuditRecord, Passkey, User, VerenigingId};
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
@@ -403,8 +404,8 @@ async fn enrolment_asks_a_discoverable_passkey_with_user_verification_and_es384_
     Ok(())
 }
 
-// NOTE: owner, 2026-12-18 (#707): the e-mail page looks the address up and asks for the passkey of
-// its vereniging; a passkey with user verification signs in on its own.
+// NOTE: owner, 2026-12-19 (#812): after the e-mail page every address gets the passkey or the
+// vereniging's own sign-in; a discoverable passkey with user verification signs in on its own.
 #[laravel::test]
 async fn a_passkey_signs_in_from_the_prompt_and_through_the_e_mail_page(app: Application) -> laravel::Result<()> {
     let (vereniging, link) = invited(&app, "Synthetica").await?;
@@ -420,12 +421,12 @@ async fn a_passkey_signs_in_from_the_prompt_and_through_the_e_mail_page(app: App
         .equals("shell.vereniging", "Synthetica");
 
     let email = follow(&app, &app.post("/sign-in").form([("email", "PEN@example.test")]).await).await;
-    email
+    let options = email
         .assert_inertia()
-        .component("Auth/Passkey")
-        .equals("vereniging", "Synthetica")
-        .equals("recovery", "/recovery");
-    let options = email.assert_inertia().prop("options").cloned().expect("options");
+        .component("Auth/SignInMethods")
+        .prop("options")
+        .cloned()
+        .expect("options");
     passkey.counter = 3;
     app.post("/sign-in/passkey")
         .with_cookies_from(&email)
@@ -470,103 +471,62 @@ async fn a_passkey_signs_in_from_the_autofill_of_the_e_mail_page(app: Applicatio
     Ok(())
 }
 
-// NOTE: owner, 2026-12-18 (#707): an address OpenCash does not know is told so, a recorded deviation
-// from ASVS 5.0 6.3.8 at level 3 whose mitigation is the rate limit of 6.3.1.
-#[laravel::test]
-async fn the_e_mail_page_refuses_an_address_without_an_account(app: Application) -> laravel::Result<()> {
-    let (_, link) = invited(&app, "Synthetica").await?;
-    enrolled(&app, &link).await.0.assert_authenticated();
+/// Posts an address on the e-mail page and returns the answer and the page the browser lands on.
+async fn e_mail_step(app: &Application, email: &str) -> (TestResponse, TestResponse) {
+    let posted = app.post("/sign-in").from("/sign-in").form([("email", email)]).await;
+    let landed = follow(app, &posted).await;
 
-    app.post("/sign-in")
-        .from("/sign-in")
-        .form([("email", "unknown@example.test")])
-        .await
-        .assert_invalid_messages(&[("email", "noAccount")])
-        .assert_guest();
+    (posted, landed)
+}
+
+// NOTE: ASVS 5.0 6.3.8 (owner, 2026-12-19; #812): outside a verified domain the e-mail page answers an
+// unknown address, an address at one vereniging and one at two alike, so it tells no one which.
+#[laravel::test]
+async fn the_e_mail_page_answers_every_address_outside_a_verified_domain_alike(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, link) = invited(&app, "A").await?;
+    enrolled(&app, &link).await.0.assert_authenticated();
+    invited(&app, "B").await?;
+    a.scope(async || User::register(a, "Een", "een@example.test").await.map(drop))
+        .await?;
+
+    let mut answers = Vec::new();
+    for email in ["niemand@example.test", "een@example.test", "pen@example.test"] {
+        let (posted, landed) = e_mail_step(&app, email).await;
+        posted.assert_redirect_to("/sign-in/methods").assert_guest();
+        let mut cookies: Vec<&str> = posted
+            .headers()
+            .get_all("set-cookie")
+            .iter()
+            .filter_map(|value| value.to_str().ok()?.split('=').next())
+            .collect();
+        cookies.sort_unstable();
+        let mut props = json!(
+            landed
+                .assert_inertia()
+                .component("Auth/SignInMethods")
+                .page()
+                .props
+                .clone()
+        );
+        // The passkey challenge is new on every page; the rest must not differ.
+        props.as_object_mut().expect("props").remove("options");
+        answers.push((
+            posted.status(),
+            posted.header("location").map(str::to_owned),
+            cookies.join(","),
+            props,
+        ));
+    }
+    assert_eq!(answers[0], answers[1]);
+    assert_eq!(answers[0], answers[2]);
+
     app.post("/sign-in")
         .from("/sign-in")
         .form([("email", "no address")])
         .await
         .assert_redirect_back_with_errors(&["email"]);
-
-    Ok(())
-}
-
-// NOTE: owner, 2026-12-18 (#707): an address with accounts at two verenigingen picks one of them, and
-// only one of them; the prompt then refuses a passkey of the other.
-#[laravel::test]
-async fn an_address_at_two_verenigingen_chooses_one(app: Application) -> laravel::Result<()> {
-    let (a, link_a) = invited(&app, "A").await?;
-    let (b, _) = invited(&app, "B").await?;
-    let (_, mut passkey) = enrolled(&app, &link_a).await;
-
-    let posted = app.post("/sign-in").form([("email", "pen@example.test")]).await;
-    posted.assert_redirect_to("/sign-in/vereniging");
-    let choice = follow(&app, &posted).await;
-    let verenigingen = choice
-        .assert_inertia()
-        .component("Auth/ChooseVereniging")
-        .prop("verenigingen")
-        .cloned()
-        .expect("verenigingen");
-    assert_eq!(
-        verenigingen,
-        json!([{ "id": i64::from(a), "name": "A" }, { "id": i64::from(b), "name": "B" }])
-    );
-
-    app.post("/sign-in/vereniging")
-        .with_cookies_from(&choice)
-        .from("/sign-in/vereniging")
-        .json(json!({ "vereniging": i64::from(b) + 1000 }))
-        .await
-        .assert_invalid_messages(&[("vereniging", "noAccount")]);
-
-    let to_b = app
-        .post("/sign-in/vereniging")
-        .with_cookies_from(&choice)
-        .json(json!({ "vereniging": i64::from(b) }))
-        .await;
-    to_b.assert_redirect_to("/sign-in/passkey");
-    let prompt = follow(&app, &to_b).await;
-    prompt.assert_inertia().equals("vereniging", "B");
-    let options = prompt.assert_inertia().prop("options").cloned().expect("options");
-    passkey.counter = 2;
-    assert_refused(
-        &app.post("/sign-in/passkey")
-            .with_cookies_from(&prompt)
-            .json(passkey.get(&options, UP | UV))
-            .await,
-    );
-
-    // The choice is used: it opens the other vereniging no more, so the address is taken again.
-    app.post("/sign-in/vereniging")
-        .with_cookies_from(&prompt)
-        .json(json!({ "vereniging": i64::from(a) }))
-        .await
-        .assert_status(422);
-    let again = app
-        .post("/sign-in")
-        .with_cookies_from(&prompt)
-        .form([("email", "pen@example.test")])
-        .await;
-    let to_a = app
-        .post("/sign-in/vereniging")
-        .with_cookies_from(&again)
-        .json(json!({ "vereniging": i64::from(a) }))
-        .await;
-    let prompt = follow(&app, &to_a).await;
-    prompt.assert_inertia().equals("vereniging", "A");
-    let options = prompt.assert_inertia().prop("options").cloned().expect("options");
-    passkey.counter = 3;
-    app.post("/sign-in/passkey")
-        .with_cookies_from(&prompt)
-        .json(passkey.get(&options, UP | UV))
-        .await
-        .assert_redirect_to("/home")
-        .assert_authenticated();
-
-    // Without an address taken, the choice is the e-mail page again.
-    app.get("/sign-in/vereniging").await.assert_redirect_to("/sign-in");
 
     Ok(())
 }
@@ -1024,7 +984,7 @@ async fn a_normal_sign_in_stays_within_the_limits(app: Application) -> laravel::
 
     passkey.counter = 2;
     let email = app.post("/sign-in").form([("email", "pen@example.test")]).await;
-    email.assert_redirect_to("/sign-in/passkey");
+    email.assert_redirect_to("/sign-in/methods");
     let page = follow(&app, &email).await;
     let options = page.assert_inertia().prop("options").cloned().expect("options");
     app.post("/sign-in/passkey")
@@ -1191,18 +1151,16 @@ async fn the_index_command_finds_an_account_made_before_the_index(app: Applicati
     vereniging
         .scope(async || update!(User::query() { sign_in_index: None }).await.map(drop))
         .await?;
-    app.post("/sign-in")
-        .form([("email", "pen@example.test")])
-        .await
-        .assert_invalid_messages(&[("email", "noAccount")]);
+    assert!(User::signing_in("pen@example.test").await?.is_empty());
 
     app.command_args(["users:index-sign-in", &i64::from(vereniging).to_string()])
         .await
         .assert_successful();
-    app.post("/sign-in")
-        .form([("email", "pen@example.test")])
-        .await
-        .assert_redirect_to("/sign-in/passkey");
+    let found = User::signing_in("pen@example.test").await?;
+    assert_eq!(
+        found.iter().map(|user| user.vereniging_id).collect::<Vec<_>>(),
+        [vereniging]
+    );
 
     Ok(())
 }

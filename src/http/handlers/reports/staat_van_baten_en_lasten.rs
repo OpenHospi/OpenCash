@@ -8,6 +8,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde_json::json;
 
 use super::export::{Cell, Table};
@@ -67,7 +68,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/StaatVanBatenEnLasten",
         props! {
-            boekjaren => boekjaren.props(),
             baten,
             lasten,
             totals,
@@ -120,7 +120,7 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
     let (baten, lasten) = (side(AccountKind::Baten), side(AccountKind::Lasten));
     let mut table = Table::new(locale, "staatVanBatenEnLasten", boekjaren.shown().label())?
         .columns(&["account", "kind", "amount", "previous"])?;
-    let previous_cell = |cents: Option<i64>| cents.map_or(Cell::Empty, Cell::Cents);
+    let previous_cell = |cents: Option<Cents>| cents.map_or(Cell::Empty, Cell::Cents);
     let heading = |text: String| vec![Cell::Text(text), Cell::Empty, Cell::Empty, Cell::Empty];
     for (kind, side) in [(AccountKind::Baten, &baten), (AccountKind::Lasten, &lasten)] {
         let word = table.kind(kind)?;

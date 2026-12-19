@@ -1,6 +1,6 @@
 ---
 name: financial-year-and-board-periods
-description: Each vereniging sets its own 12-month boekjaar start, asked at signup with no default (37 of 39 known boekjaren are not the calendar year); a bestuurswissel is one audited record with the ALV date, role accounts go to a new person through Overdragen, and a warning below two people; no bestuursperiode, checklist or old-board access (owner 2026-12-14, 2026-12-15, 2026-12-19)
+description: Each vereniging sets its own 12-month boekjaar start, asked at signup with no default (37 of 39 known boekjaren are not the calendar year); a bestuurswissel has no record of its own, it is Overdragen of the role accounts plus role changes, and a warning below two people; no bestuursperiode, checklist or old-board access (owner 2026-12-14, 2026-12-15, 2026-12-19)
 metadata:
   type: project
 ---
@@ -14,10 +14,12 @@ date is allowed, and the field starts empty with a hint. A boekjaar is
 twelve months, with a shorter or longer first year or a transition year
 when the statuten change. The bestuur does not change the boekjaar.
 
-A bestuurswissel is kept as small as possible (owner, 2026-12-19, #853):
-the penningmeester records it with the date of the ALV, one audited
-action. Boards often pass on role accounts such as
-penningmeester@<vereniging>.nl, so Gebruikers en rollen offers
+A bestuurswissel is kept as small as possible (owner, 2026-12-19, #853,
+#1009): it has no record and no ALV date of its own. A new board mostly
+takes over the same role accounts such as penningmeester@<vereniging>.nl,
+so a wissel is Overdragen plus giving or ending roles, each in the audit
+log; with Congressus a mapped group proposes the roles. Gebruikers en
+rollen offers
 "Overdragen aan een nieuwe persoon": a new name, the passkeys, recovery
 codes, sessions and issuer link gone, and a fresh invitation to the same
 address; the role stays. Below two people with the penningmeester or a

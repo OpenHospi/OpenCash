@@ -55,6 +55,8 @@ interface DraftLine {
     rubriek?: Rubriek | null;
     /** The RGS mutatie code of a memoriaal line on a balans account, kept from the line it corrects. */
     rgs_mutatie?: string | null;
+    /** Who owes or is owed the amount of a line on a debiteuren or crediteuren account. */
+    relatie?: number | null;
 }
 
 /** The form a concept saved, as the server decrypted it. */
@@ -77,21 +79,29 @@ interface Props {
     /** The active kostenplaatsen by number; the value is the id. */
     kostenplaatsen: Numbered[];
     subkostenplaatsen: Subkostenplaatsen;
-    today: string;
-    /** Whether the vereniging is btw-plichtig today, which shows the btw of each line. */
+    /** The relaties by name; the value is the id. */
+    relaties: Numbered[];
+    /** The relatie of the last line on each debiteuren or crediteuren account, which a new line proposes. */
+    lastRelaties: Record<string, number>;
+    /** The date a new booking proposes: today, or the nearest day of the boekjaar shown. */
+    date: string;
+    /** Whether the vereniging is btw-plichtig on that date, which shows the btw of each line. */
     btw: boolean;
-    /** The percent of each tariff today, which the form proposes the btw of a line from. */
+    /** The percent of each tariff on that date, which the form proposes the btw of a line from. */
     tarieven: { hoog: number | null; laag: number | null };
     budgets: Budgets;
     /** The own concept the form goes on with. */
     concept: { id: number; form: Draft } | null;
     /** The entry being corrected, with its lines as a memoriaal. */
     correction: { id: number; number: string; form: Draft } | null;
-    /** The document still to link that the booking is made from, shown beside the form. */
-    document: DocumentFile | null;
+    /**
+     * The document still to link that the booking is made from, shown beside the form, with the date
+     * and the amount in cents its uploader typed.
+     */
+    document: (DocumentFile & { date: string | null; cents: number | null }) | null;
     /** The recurring booking whose due booking the form books, dated on its due date. */
     recurring: { id: number; form: Draft } | null;
-    /** The form of an entry to copy, as a memoriaal dated today. */
+    /** The form of an entry to copy, as a memoriaal on the proposed date. */
     copy: Draft | null;
 }
 
@@ -100,6 +110,30 @@ const CONCEPTEN = '/boekingen/concepten';
 
 /** Turns an id of the server into the value a select submits. */
 const field = (id: number | null | undefined) => (id === null || id === undefined ? undefined : String(id));
+
+/** Starts a booking of `kind` from a document on its typed date, with one line of its typed amount. */
+const fromDocument = (document: Props['document'], kind: Kind): Draft | null =>
+    document && {
+        kind,
+        date: document.date,
+        description: null,
+        from: null,
+        to: null,
+        cents: document.cents,
+        lines:
+            document.cents === null || kind === 'memoriaal' || kind === 'overboeking'
+                ? []
+                : [
+                      {
+                          account: null,
+                          kostenplaats: null,
+                          subkostenplaats: null,
+                          cents: document.cents,
+                          debit: null,
+                          credit: null,
+                      },
+                  ],
+    };
 
 /** Books money out, money in, a transfer between own accounts, or a memoriaal (docs/ARCHITECTURE.md 4.12). */
 export default function Create(props: Props) {
@@ -111,7 +145,8 @@ export default function Create(props: Props) {
     const [adding, setAdding] = useState<string | null>(null);
     const kinds = Object.keys(n.kinds) as Kind[];
     const withNew = { ...props, onNewSubkostenplaats: setAdding };
-    const startOf = (option: Kind) => (start?.kind === option ? start : null);
+    const startOf = (option: Kind) =>
+        start ? (start.kind === option ? start : null) : fromDocument(props.document, option);
     const { correction } = props;
 
     if (correction) {
@@ -492,7 +527,8 @@ function Money({
     btw,
     tarieven,
     budgets,
-    today,
+    date,
+    document,
     start,
     errors,
     onNewSubkostenplaats,
@@ -524,9 +560,12 @@ function Money({
             : [{ ...untyped, key: 0, account: '', kostenplaats: first, cents: null, btw: initialBtw }],
     );
     const next = useRef(rows.length);
-    // NOTE: no specification governs this: our own design. The total only guides the form in whole
-    // cents; the server adds the lines again before it posts (docs/ARCHITECTURE.md 4.12).
+    // NOTE: no specification governs this: our own design. The total and what it misses of the
+    // document only guide the form in whole cents; the server adds the lines again before it posts
+    // (docs/ARCHITECTURE.md 4.12).
     const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
+    const documentCents = document?.cents ?? null;
+    const missing = documentCents === null ? null : documentCents - total;
     const update = (key: number, change: Partial<MoneyRow>) =>
         setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)));
     // A new amount or tariff shows a new proposal, unless the line keeps an amount typed from the invoice.
@@ -561,7 +600,7 @@ function Money({
                 key,
                 account: '',
                 kostenplaats: current.at(-1)?.kostenplaats ?? first,
-                cents: null,
+                cents: missing !== null && missing > 0 ? missing : null,
                 btw: current.at(-1)?.btw ?? initialBtw,
             },
         ]);
@@ -584,7 +623,7 @@ function Money({
                 <DatePicker
                     name="date"
                     label={t.common.date}
-                    defaultValue={start?.date ?? today}
+                    defaultValue={start?.date ?? date}
                     error={error('date')}
                 />
                 <SimpleSelect
@@ -718,7 +757,28 @@ function Money({
                     <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right tabular-nums">
                         <dt className="text-muted-foreground">{n.total}</dt>
                         <dd className="font-semibold">{money(total)}</dd>
+                        {documentCents !== null && (
+                            <>
+                                <dt className="text-muted-foreground">{n.documentTotal}</dt>
+                                <dd>{money(documentCents)}</dd>
+                            </>
+                        )}
                     </dl>
+                    {missing !== null && (
+                        <p aria-live="polite" className="flex items-center gap-1.5 text-sm">
+                            {missing === 0 ? (
+                                <>
+                                    <CircleCheckIcon className="size-4" aria-hidden />
+                                    {n.documentMatches}
+                                </>
+                            ) : (
+                                <>
+                                    <CircleAlertIcon className="size-4 text-destructive" aria-hidden />
+                                    {n.documentDiffers(money(Math.abs(missing)))}
+                                </>
+                            )}
+                        </p>
+                    )}
                     {error('lines') && <p className="text-sm text-destructive">{error('lines')}</p>}
                 </LineFooter>
             </fieldset>
@@ -763,7 +823,7 @@ function Money({
     );
 }
 
-function Overboeking({ moneyAccounts, today, start, errors }: Props & { start: Draft | null; errors: Errors }) {
+function Overboeking({ moneyAccounts, date, start, errors }: Props & { start: Draft | null; errors: Errors }) {
     const t = useMessages();
     const n = t.newBooking;
     const error = useError(errors);
@@ -793,7 +853,7 @@ function Overboeking({ moneyAccounts, today, start, errors }: Props & { start: D
                 <DatePicker
                     name="date"
                     label={t.common.date}
-                    defaultValue={start?.date ?? today}
+                    defaultValue={start?.date ?? date}
                     error={error('date')}
                 />
                 <AmountInput
@@ -819,6 +879,8 @@ interface Row {
     rubriek?: Rubriek;
     /** The mutatie code with the account it belongs to; it goes when the account changes. */
     mutatie?: { account: string; code: string };
+    openItems?: boolean;
+    relatie?: string;
 }
 
 function Memoriaal({
@@ -826,7 +888,9 @@ function Memoriaal({
     budgets,
     kostenplaatsen,
     subkostenplaatsen,
-    today,
+    relaties,
+    lastRelaties,
+    date,
     start,
     concept,
     recurring,
@@ -849,6 +913,8 @@ function Memoriaal({
                       key,
                       account: account?.number ?? '',
                       kind: account?.kind,
+                      openItems: account?.openItems,
+                      relatie: field(line.relatie),
                       kostenplaats: field(line.kostenplaats) ?? first,
                       subkostenplaats: field(line.subkostenplaats),
                       debit: line.debit ?? 0,
@@ -895,7 +961,7 @@ function Memoriaal({
                     <DatePicker
                         name="date"
                         label={t.common.date}
-                        defaultValue={start?.date ?? today}
+                        defaultValue={start?.date ?? date}
                         error={error('date')}
                     />
                     <Description error={error('description')} defaultValue={start?.description} />
@@ -908,7 +974,10 @@ function Memoriaal({
                     columns={columns}
                     headers={[
                         { key: 'account', label: n.account },
-                        { key: 'kostenplaats', label: t.common.kostenplaats },
+                        {
+                            key: 'kostenplaats',
+                            label: rows.some((row) => row.openItems) ? n.kostenplaatsOrRelatie : t.common.kostenplaats,
+                        },
                         ...(subkostenplaatsen ? [{ key: 'subkostenplaats', label: t.subkostenplaatsen.label }] : []),
                         { key: 'debit', label: n.debit, end: true },
                         { key: 'credit', label: n.credit, end: true },
@@ -940,7 +1009,12 @@ function Memoriaal({
                                 defaultNumber={row.account || undefined}
                                 error={error(path('account'))}
                                 onAccount={(account) =>
-                                    update(row.key, { account: account?.number ?? '', kind: account?.kind })
+                                    update(row.key, {
+                                        account: account?.number ?? '',
+                                        kind: account?.kind,
+                                        openItems: account?.openItems,
+                                        relatie: account ? field(lastRelaties[account.value]) : undefined,
+                                    })
                                 }
                             />
                             {result ? (
@@ -971,7 +1045,22 @@ function Memoriaal({
                                 </>
                             ) : (
                                 <>
-                                    <span className="hidden @3xl:block" />
+                                    {row.openItems ? (
+                                        <NumberedSelect
+                                            key={row.account}
+                                            id={`${tableId}-relatie-${row.key}`}
+                                            name={`lines[${index}][relatie]`}
+                                            label={n.relatie}
+                                            labelClassName="@3xl:sr-only"
+                                            items={relaties}
+                                            defaultValue={row.relatie}
+                                            optional
+                                            placeholder={n.relatieNone}
+                                            onValue={(relatie) => update(row.key, { relatie })}
+                                        />
+                                    ) : (
+                                        <span className="hidden @3xl:block" />
+                                    )}
                                     {subkostenplaatsen && <span className="hidden @3xl:block" />}
                                 </>
                             )}
@@ -987,7 +1076,8 @@ function Memoriaal({
                                     error(path('kostenplaats')) ??
                                     error(path('subkostenplaats')) ??
                                     error(path('rubriek')) ??
-                                    error(path('rgs_mutatie'))
+                                    error(path('rgs_mutatie')) ??
+                                    error(path('relatie'))
                                 }
                                 onCents={(cents) => update(row.key, { debit: cents ?? 0 })}
                             />

@@ -11,6 +11,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -308,7 +309,7 @@ fn year_table(register: &Register, locale: Locale) -> laravel::Result<Table> {
             Cell::Text(person.name.clone()),
             Cell::Text(table.text(if person.adult { "yes" } else { "no" })?),
             Cell::Text(table.text(&format!("statuses.{}", status(&overview)))?),
-            Cell::Cents(overview.total),
+            Cell::Cents(Cents::new(overview.total)?),
         ]);
     }
     Ok(table)
@@ -328,7 +329,7 @@ async fn ubd_table(register: &Register, locale: Locale) -> laravel::Result<Table
             Cell::Text(person.name.clone()),
             text(address),
             text(birth_date),
-            Cell::Cents(cents),
+            Cell::Cents(Cents::new(cents)?),
         ]);
     }
     Ok(table)
@@ -348,8 +349,7 @@ fn months(first: laravel::time::civil::Date, last: laravel::time::civil::Date) -
     }
 }
 
-/// Writes minutes as hours with two decimals and a point: "12.50".
+/// Writes minutes as hours and minutes, "12:30", exact to what was entered.
 fn hours(minutes: i32) -> String {
-    let hundredths = i64::from(minutes) * 100 / 60;
-    format!("{}.{:02}", hundredths / 100, hundredths % 100)
+    format!("{}:{:02}", minutes / 60, minutes % 60)
 }

@@ -8,6 +8,7 @@ use laravel::db;
 use super::{Nature, ReportError};
 use crate::models::account::decrypt_names;
 use crate::models::{AccountId, AccountKind, Boekjaar, VerenigingId};
+use opencash_money::Cents;
 
 /// The saldo of one account at the end of a boekjaar, in cents, debit positive.
 #[derive(Debug)]
@@ -21,7 +22,7 @@ pub struct AccountSaldo {
     pub rubriek_debit_credit: Option<String>,
     /// Where the account shows when its saldo lies on the other side of its RGS code.
     pub omslag: Option<Nature>,
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 #[derive(db::FromRow)]
@@ -36,7 +37,7 @@ pub(crate) struct SaldoRow {
     omslagcode: Option<String>,
     omslag_debit_credit: Option<String>,
     omslag_rubriek_debit_credit: Option<String>,
-    cents: i64,
+    cents: Cents,
 }
 
 impl AccountSaldo {
@@ -63,8 +64,8 @@ impl AccountSaldo {
     // forbids netting it against the activa.
     pub fn shown(&self) -> (&str, AccountKind) {
         let flipped = match self.debit_credit.as_deref() {
-            Some("D") => self.cents < 0,
-            Some("C") => self.cents > 0,
+            Some("D") => self.cents < Cents::ZERO,
+            Some("C") => self.cents > Cents::ZERO,
             _ => false,
         };
         match &self.omslag {
@@ -242,7 +243,7 @@ pub async fn earlier_result(boekjaar: &Boekjaar) -> laravel::Result<i64> {
 #[derive(Debug, db::FromRow)]
 pub struct OpeningSaldo {
     pub number: String,
-    pub cents: i64,
+    pub cents: Cents,
 }
 
 /// Returns the beginbalans of `boekjaar` per account: the saldi carried from the boekjaren before

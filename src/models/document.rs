@@ -22,6 +22,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
+use opencash_money::Cents;
 
 pub mod preview;
 
@@ -138,7 +139,7 @@ pub struct Document {
     /// The posted entry the document belongs to, once linked.
     pub journal_entry_id: Option<JournalEntryId>,
     /// The amount the uploader typed, in cents.
-    pub cents: Option<i64>,
+    pub cents: Option<Cents>,
     /// The date the uploader typed.
     pub dated_on: Option<Date>,
     /// The counterparty the uploader typed, encrypted as record `documents/<id>/counterparty`.
@@ -466,7 +467,7 @@ impl Document {
             None => None,
         };
         update!(document {
-            cents: typed.cents,
+            cents: typed.cents.map(Cents::new).transpose()?,
             dated_on: typed.date,
             counterparty
         })
@@ -543,13 +544,22 @@ impl Document {
     ///
     /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt.
     pub async fn shown(&self) -> laravel::Result<serde_json::Value> {
-        let id = self.id;
         Ok(serde_json::json!({
-            "id": id,
+            "id": self.id,
             "name": self.decrypt_name().await?,
-            "pages": (1..=self.pages).map(|page| format!("/documenten/{id}/pagina/{page}")).collect::<Vec<_>>(),
-            "file": format!("/documenten/{id}/bestand"),
+            "pages": (1..=self.pages).map(|page| self.page_address(page)).collect::<Vec<_>>(),
+            "file": self.file(),
         }))
+    }
+
+    /// The address of preview page `page`, counted from 1.
+    pub fn page_address(&self, page: i16) -> String {
+        format!("/documenten/{}/pagina/{page}", self.id)
+    }
+
+    /// The address that downloads the file as it is kept.
+    pub fn file(&self) -> String {
+        format!("/documenten/{}/bestand", self.id)
     }
 
     /// Decrypts preview page `number`, a JPEG, counted from 1.

@@ -211,7 +211,9 @@ impl Reserve {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
         let from = reserve_account(vereniging, transfer.from).await?;
-        let balance = movement::balance_on(vereniging, from.id, transfer.decided_on).await?;
+        let balance = movement::balance_on(vereniging, from.id, transfer.decided_on)
+            .await?
+            .get();
         if transfer.cents < 1 || transfer.cents > balance {
             return Err(TransferError::Amount(balance).into());
         }
@@ -263,6 +265,7 @@ impl Reserve {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: mutatie(&from.rgs_code, Flow::Out, Via::Transfer),
+                relatie: None,
             },
             NewLine {
                 account: to.id,
@@ -271,6 +274,7 @@ impl Reserve {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: mutatie(&to.rgs_code, Flow::In, Via::Transfer),
+                relatie: None,
             },
         ];
         let reason = transfer.reason.trim();

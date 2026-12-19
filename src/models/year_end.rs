@@ -1,21 +1,24 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The year end of a boekjaar: the checklist people tick and the term of the jaarstukken.
+//! The year end of a boekjaar: the checklist people tick, the term of the jaarstukken and the
+//! grondslagen of their toelichting.
 
 use laravel::auth::Authorizable;
 use laravel::db;
 use laravel::errors::Status;
-use laravel::model::{create, model};
+use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, BankLine, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, User, UserId, Vereniging,
     VerenigingId,
 };
+use opencash_money::Cents;
 
 /// A point of the year-end checklist that a person ticks.
 // NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-15): the checklist only warns; "Te verwerken is
@@ -71,7 +74,7 @@ pub struct Checklist {
     /// The bank lines up to the last day that wait in Te verwerken.
     pub te_verwerken: u64,
     /// The saldo of the debiteuren accounts at the end of the boekjaar, debit positive.
-    pub debiteuren: i64,
+    pub debiteuren: Cents,
 }
 
 impl Checklist {
@@ -110,7 +113,7 @@ impl Checklist {
 }
 
 // NOTE: RGS 3.9: BVorDeb holds the debiteuren (vorderingen op handelsdebiteuren).
-async fn debiteuren(boekjaar: &Boekjaar) -> laravel::Result<i64> {
+async fn debiteuren(boekjaar: &Boekjaar) -> laravel::Result<Cents> {
     let (vereniging, id, starts_on) = (boekjaar.vereniging_id, boekjaar.id, boekjaar.starts_on);
     db::query!(
         "SELECT coalesce(sum(l.amount), 0)::bigint
@@ -122,7 +125,7 @@ async fn debiteuren(boekjaar: &Boekjaar) -> laravel::Result<i64> {
           WHERE l.vereniging_id = {vereniging} AND (y.id = {id} OR y.starts_on < {starts_on})
             AND coalesce(s.rgs_code, a.rgs_code) LIKE 'BVorDeb%'"
     )
-    .scalar::<i64>()
+    .scalar::<Cents>()
     .await
     .map(Option::unwrap_or_default)
 }
@@ -288,6 +291,60 @@ impl JaarstukkenTerm {
             None,
         )
         .await
+    }
+}
+
+impl Vereniging {
+    /// Sets the grondslagen of the toelichting of the actor's vereniging, or with `None` goes back
+    /// to OpenCash's sentence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` is not the penningmeester, a
+    /// [`KeyError`](crate::encryption::KeyError) when the data key cannot be unwrapped, and the
+    /// database's error.
+    // NOTE: BW 2:384 lid 1: the rechtspersoon picks its grondslagen, the verkrijgings- of
+    // vervaardigingsprijs or the actuele waarde; decision on #961 (2026-12-19): OpenCash proposes a
+    // sentence the penningmeester may rewrite.
+    pub async fn set_grondslagen(actor: &User, text: Option<&str>) -> laravel::Result<()> {
+        actor.authorize(BoekjaarPolicy::manage, ()).await?;
+        let id = actor.vereniging_id;
+        let grondslagen = match text {
+            Some(text) => Some(
+                encryption::encrypt(
+                    id,
+                    &encryption::record("verenigingen", id, "grondslagen"),
+                    text.as_bytes(),
+                )
+                .await?,
+            ),
+            None => None,
+        };
+        let vereniging = Self::query().filter(Self::id.eq(id));
+        update!(vereniging { grondslagen }).await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::GrondslagenSet, id.into(), None).await
+    }
+
+    /// Decrypts the grondslagen the penningmeester wrote for `vereniging`; none while OpenCash's
+    /// sentence holds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `404` for another vereniging, a [`KeyError`](crate::encryption::KeyError) when
+    /// the text does not decrypt, and the database's error.
+    pub async fn own_grondslagen(vereniging: VerenigingId) -> laravel::Result<Option<String>> {
+        let row = Self::query().filter(Self::id.eq(vereniging)).first_or_fail().await?;
+        let Some(ciphertext) = row.grondslagen else {
+            return Ok(None);
+        };
+        encryption::decrypt_text(
+            vereniging,
+            &encryption::record("verenigingen", vereniging, "grondslagen"),
+            &ciphertext,
+        )
+        .await
+        .map(Some)
     }
 }
 

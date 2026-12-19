@@ -15,9 +15,10 @@ use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
-    KvkExtractPolicy, LedgerPolicy, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy, TakeoverPolicy,
-    TakeoverRequest, User, Vereniging, VerenigingStatus, today,
+    KvkExtractPolicy, LedgerPolicy, PontoConsent, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy,
+    TakeoverPolicy, TakeoverRequest, User, Vereniging, VerenigingStatus, today,
 };
+use opencash_money::Cents;
 
 /// How many of the last entries the overview lists.
 const LATEST: u64 = 5;
@@ -42,7 +43,7 @@ pub async fn show(
         .role()
         .await?
         .is_some_and(|role| role.kind == RoleKind::Kascommissie);
-    let (mut boekjaren, mut ledger, mut kascommissie, mut declaraties) = (None, None, None, None);
+    let (mut ledger, mut kascommissie, mut declaraties) = (None, None, None);
     if auditor || user.can(LedgerPolicy::view, ()).await? {
         let years = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
         if auditor {
@@ -50,7 +51,6 @@ pub async fn show(
         } else {
             ledger = Some(self::ledger(&user, years.shown()).await?);
         }
-        boekjaren = Some(years.props());
     } else {
         // A member without a role sees the own declaraties that are not paid or rejected yet.
         let open = Declaratie::own(&user)
@@ -72,7 +72,7 @@ pub async fn show(
             aanDeSlag => start(&user).await?,
             kvkUittreksel => kvk_extract(&user).await?,
             overname => takeover(&user).await?,
-            boekjaren,
+            pontoConsent => PontoConsent::banner(&user).await?,
             ledger,
             kascommissie,
             declaraties,
@@ -138,7 +138,7 @@ async fn start(user: &User) -> laravel::Result<Option<Value>> {
             let href = match step.item {
                 StartItem::Beginbalans => "/beginbalans",
                 StartItem::Congressus => "/settings/sign-in",
-                StartItem::Mollie => "/settings/koppelingen",
+                StartItem::Mollie => "/settings/koppelingen/mollie",
                 StartItem::Bank => "/te-verwerken",
                 StartItem::Bestuur => "/settings/users",
             };
@@ -168,11 +168,11 @@ async fn audit(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Value> {
     // Every account with a saldo in either boekjaar, by number: its saldo now and the one before.
     let mut saldi: BTreeMap<&str, (&report::AccountSaldo, i64, i64)> = BTreeMap::new();
     for saldo in &earlier {
-        saldi.insert(&saldo.number, (saldo, 0, saldo.cents));
+        saldi.insert(&saldo.number, (saldo, 0, saldo.cents.get()));
     }
     for saldo in &current {
         let row = saldi.entry(&saldo.number).or_insert((saldo, 0, 0));
-        (row.0, row.1) = (saldo, saldo.cents);
+        (row.0, row.1) = (saldo, saldo.cents.get());
     }
     let rows: Vec<_> = saldi
         .into_values()
@@ -255,9 +255,9 @@ async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
             "number": format!("{:03}", place.number),
             "name": place.decrypt_name().await?,
             "href": format!("/rapporten/kostenplaatsen/{}?boekjaar={}", place.id, boekjaar.id),
-            "baten": saldo.map_or(0, |saldo| saldo.baten),
-            "lasten": saldo.map_or(0, |saldo| saldo.lasten),
-            "saldo": saldo.map_or(0, |saldo| saldo.saldo),
+            "baten": saldo.map_or(Cents::ZERO, |saldo| saldo.baten),
+            "lasten": saldo.map_or(Cents::ZERO, |saldo| saldo.lasten),
+            "saldo": saldo.map_or(Cents::ZERO, |saldo| saldo.saldo),
         }));
     }
 
@@ -296,12 +296,11 @@ async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
                 .lines()
                 .await?
                 .values()
-                .try_fold(version.onvoorzien, |sum, line| sum.checked_add(line.lasten))
-                .or_abort(500)?;
+                .try_fold(version.onvoorzien, |sum, line| sum.checked_add(line.lasten))?;
             // NOTE: no specification governs this: our own design; the share rounds down to a whole
             // percent, so the bar never shows a budget as used before it is.
-            let percent = if total > 0 {
-                result.lasten.max(0).checked_mul(100).or_abort(500)? / total
+            let percent = if total > Cents::ZERO {
+                result.lasten.max(Cents::ZERO).get().checked_mul(100).or_abort(500)? / total.get()
             } else {
                 0
             };
@@ -379,6 +378,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         }
         items.push(documenten);
         items.push(json!({ "href": "/vaste-activa", "page": "vasteActiva" }));
+        items.push(json!({ "href": "/relaties", "page": "relaties" }));
     }
     // Every member hands in declaraties; whoever reads them all sees the queue as well.
     let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });
@@ -405,6 +405,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             json!({ "href": "/rapporten/grootboek", "page": "grootboek" }),
             json!({ "href": "/rapporten/saldibalans", "page": "saldibalans" }),
             json!({ "href": "/rapporten/balans", "page": "balans" }),
+            json!({ "href": "/rapporten/openstaande-posten", "page": "openstaandePosten" }),
             json!({ "href": "/rapporten/reserves", "page": "reserves" }),
             json!({ "href": "/rapporten/staat-van-baten-en-lasten", "page": "resultaat" }),
             json!({ "href": "/rapporten/kostenplaatsen", "page": "kostenplaatsRapport" }),
@@ -463,6 +464,15 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     } else {
         vereniging.leaves_on.map(|on| json!({ "kind": "leaving", "date": on }))
     };
+    // The boekjaar is the app's context for whoever reads the books or every declaratie.
+    let boekjaar = if role == Some(RoleKind::Kascommissie)
+        || user.can(LedgerPolicy::view, ()).await?
+        || user.can(DeclaratiePolicy::view_any, ()).await?
+    {
+        Some(Boekjaren::of(vereniging.id, None).await?.props()?)
+    } else {
+        None
+    };
     let read_only = match role {
         Some(RoleKind::Kascommissie) => Some("kascommissie"),
         Some(RoleKind::AspirantPenningmeester) => Some("aspirant"),
@@ -476,5 +486,6 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         "banner": banner,
         "readOnly": read_only,
         "navigation": navigation,
+        "boekjaar": boekjaar,
     }))
 }

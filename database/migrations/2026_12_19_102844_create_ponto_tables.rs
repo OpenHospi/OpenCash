@@ -26,6 +26,19 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION verenigingen_with_ponto(date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION verenigingen_with_ponto(date) TO opencash;
+-- A webhook call names the Ponto organisation only; its vereniging is read here, under the same
+-- rule as the scheduled read.
+CREATE FUNCTION ponto_webhook_vereniging(organization uuid, today date) RETURNS SETOF bigint
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+    PERFORM set_config('opencash.ponto_read', 'on', true);
+    RETURN QUERY SELECT c.vereniging_id FROM ponto_connections c JOIN verenigingen v ON v.id = c.vereniging_id
+        WHERE c.organization_id = organization AND v.status = 'active'
+            AND NOT coalesce(least(v.leaves_on, v.liquidation_ended_on) < today, false);
+    PERFORM set_config('opencash.ponto_read', '', true);
+END $$;
+REVOKE ALL ON FUNCTION ponto_webhook_vereniging(uuid, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION ponto_webhook_vereniging(uuid, date) TO opencash;
 
 -- The schema builder sets every column of a composite key to NULL; an account that leaves the
 -- register of the vereniging leaves only its link.
@@ -57,6 +70,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // token so the penningmeester renews the consent at Ponto.
             table.timestamp_tz("read_at").nullable();
             table.boolean("reauthorize").default(false);
+            table.timestamp_tz("consent_mailed_for").nullable();
             table.unique(["vereniging_id"]);
             table.unique(["organization_id"]);
         })

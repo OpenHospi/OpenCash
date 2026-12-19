@@ -4,11 +4,11 @@
 //! The movement of the fixed assets per asset group in a boekjaar, read from the ledger lines.
 
 use laravel::db;
-use laravel::prelude::*;
 
 use super::Asset;
 use crate::models::account::decrypt_names;
 use crate::models::{AccountId, Boekjaar};
+use opencash_money::Cents;
 
 /// The movement of one asset group in a boekjaar, each amount positive: the book value at the
 /// start, what was bought, the book value of what was disposed of, the depreciation, the book value
@@ -21,12 +21,12 @@ pub struct GroupMovement {
     pub number: String,
     pub name: String,
     pub name_en: String,
-    pub begin: i64,
-    pub bought: i64,
-    pub disposed: i64,
-    pub depreciated: i64,
-    pub end: i64,
-    pub cumulative: i64,
+    pub begin: Cents,
+    pub bought: Cents,
+    pub disposed: Cents,
+    pub depreciated: Cents,
+    pub end: Cents,
+    pub cumulative: Cents,
 }
 
 #[derive(db::FromRow)]
@@ -36,12 +36,12 @@ struct GroupRow {
     number: String,
     name: Vec<u8>,
     name_en: Vec<u8>,
-    cost_before: i64,
-    bought: i64,
-    cost_disposed: i64,
-    depreciation_before: i64,
-    depreciated: i64,
-    depreciation_disposed: i64,
+    cost_before: Cents,
+    bought: Cents,
+    cost_disposed: Cents,
+    depreciation_before: Cents,
+    depreciated: Cents,
+    depreciation_disposed: Cents,
 }
 
 impl Asset {
@@ -98,20 +98,20 @@ impl Asset {
         let mut groups = Vec::with_capacity(rows.len());
         for row in rows {
             let (name, name_en) = decrypt_names(vereniging, row.account, &row.name, &row.name_en).await?;
-            let begin = row.cost_before.checked_sub(row.depreciation_before).or_abort(500)?;
-            let disposed = row.cost_disposed.checked_sub(row.depreciation_disposed).or_abort(500)?;
+            let begin = row.cost_before.checked_sub(row.depreciation_before)?;
+            let disposed = row.cost_disposed.checked_sub(row.depreciation_disposed)?;
             let end = begin
                 .checked_add(row.bought)
                 .and_then(|end| end.checked_sub(disposed))
-                .and_then(|end| end.checked_sub(row.depreciated))
-                .or_abort(500)?;
+                .and_then(|end| end.checked_sub(row.depreciated))?;
             let cumulative = row
                 .depreciation_before
                 .checked_add(row.depreciated)
-                .and_then(|sum| sum.checked_sub(row.depreciation_disposed))
-                .or_abort(500)?;
-            let quiet = begin == 0 && row.bought == 0 && disposed == 0 && row.depreciated == 0 && end == 0;
-            if !quiet || cumulative != 0 {
+                .and_then(|sum| sum.checked_sub(row.depreciation_disposed))?;
+            let quiet = [begin, row.bought, disposed, row.depreciated, end]
+                .iter()
+                .all(|cents| *cents == Cents::ZERO);
+            if !quiet || cumulative != Cents::ZERO {
                 groups.push(GroupMovement {
                     group: row.group_code,
                     number: row.number,

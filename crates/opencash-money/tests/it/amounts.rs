@@ -3,7 +3,7 @@
 
 use std::num::{NonZeroI64, NonZeroU32};
 
-use opencash_money::{Amount, Balance, Cents, NegativeAmount, Overflow, Side, Signed, decimal, grouped};
+use opencash_money::{Amount, Balance, Cents, NegativeAmount, Overflow, Side, Signed};
 
 fn cents(value: i64) -> Cents {
     Cents::new(value).unwrap()
@@ -126,19 +126,20 @@ fn refuses_a_balance_beyond_the_range() {
 
 #[test]
 fn cents_become_exact_decimal_euros() {
-    assert_eq!(decimal(0), "0.00");
-    assert_eq!(decimal(5), "0.05");
-    assert_eq!(decimal(-5), "-0.05");
-    assert_eq!(decimal(123_456), "1234.56");
-    assert_eq!(decimal(i64::MIN), "-92233720368547758.08");
+    assert_eq!(cents(0).decimal(), "0.00");
+    assert_eq!(cents(5).decimal(), "0.05");
+    assert_eq!(cents(-5).decimal(), "-0.05");
+    assert_eq!(cents(123_456).decimal(), "1234.56");
+    assert_eq!(Cents::MIN.decimal(), "-92233720368547758.07");
+    assert_eq!(Cents::MAX.decimal(), "92233720368547758.07");
 }
 
 #[test]
 fn groups_the_euro_digits_by_three() {
-    assert_eq!(grouped(123_456_789, Some('.'), ','), "1.234.567,89");
-    assert_eq!(grouped(-5, Some('.'), ','), "-0,05");
-    assert_eq!(grouped(100_000, Some(','), '.'), "1,000.00");
-    assert_eq!(grouped(99_900, Some(','), '.'), "999.00");
+    assert_eq!(cents(123_456_789).grouped(Some('.'), ','), "1.234.567,89");
+    assert_eq!(cents(-5).grouped(Some('.'), ','), "-0,05");
+    assert_eq!(cents(100_000).grouped(Some(','), '.'), "1,000.00");
+    assert_eq!(cents(99_900).grouped(Some(','), '.'), "999.00");
 }
 
 // NOTE: docs/ARCHITECTURE.md 5.1 "Afronden en aftrekbare btw": half a cent away from zero. The

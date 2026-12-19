@@ -12,10 +12,9 @@ use laravel::url;
 use serde_json::json;
 
 use crate::kvk::KvkCheck;
+use crate::mail::{InvitationMail, Reopened, ReopenedMail, SignupCodeMail, TeamKvkExtractMail, TeamSignupMail};
 use crate::models::Locale;
-use crate::models::{
-    InvitationMail, Reopened, ReopenedMail, SignupCodeMail, TeamKvkExtractMail, TeamSignupMail, VerenigingKind,
-};
+use crate::models::VerenigingKind;
 
 /// Picks the step of the signup (`?stap=2`), a vereniging without KvK number (`?kvk=geen`) and a
 /// refused code (`?code=fout`, `verlopen` or `geblokkeerd`).

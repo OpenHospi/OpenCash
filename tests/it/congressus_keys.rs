@@ -17,7 +17,7 @@ use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 
 const KEY: &str = "SyntheticCongressusKey01";
-const SETTINGS: &str = "/settings/koppelingen";
+const SETTINGS: &str = "/settings/koppelingen/congressus";
 const CONGRESSUS: &str = "/integrations/congressus";
 const CHECK: &str = "https://api.congressus.nl/v30/vat-categories";
 
@@ -74,7 +74,7 @@ async fn the_penningmeester_saves_the_key_and_it_stays_encrypted(app: Applicatio
     assert_eq!(actions(a, AuditAction::CongressusKeySaved).await?, 1);
 
     let page = as_user(app.get(SETTINGS), a, &pen).await;
-    assert!(page.assert_inertia().prop("congressus").is_some_and(Value::is_object));
+    assert!(page.assert_inertia().prop("details").is_some_and(Value::is_object));
     assert!(!page.text().contains(KEY), "the key never reaches the page");
 
     Ok(())
@@ -224,7 +224,7 @@ async fn another_vereniging_never_sees_replaces_or_removes_the_key(app: Applicat
     let before = stored(a).await?.expect("a key");
 
     let page = as_user(app.get(SETTINGS), b, &pen_b).await;
-    assert_eq!(page.assert_inertia().prop("congressus"), Some(&Value::Null));
+    assert_eq!(page.assert_inertia().prop("details"), Some(&Value::Null));
     as_user(app.delete(CONGRESSUS), b, &pen_b).await.assert_not_found();
     save(&app, b, &pen_b, "SyntheticCongressusKey02")
         .await

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use laravel::db;
 use laravel::prelude::*;
-use opencash_money::{Cents, decimal};
+use opencash_money::Cents;
 use opencash_xaf::{AccountKind, Auditfile, FiscalYear, LedgerAccount, OpeningLine, Transaction, TransactionLine};
 
 use super::Archive;
@@ -119,7 +119,7 @@ struct LineRow {
     account: String,
     kostenplaats: Option<i32>,
     subkostenplaats: Option<i16>,
-    amount: i64,
+    amount: Cents,
     btw_code: Option<String>,
     rgs_mutatie: Option<String>,
 }
@@ -175,7 +175,7 @@ pub(super) async fn lines(
         }
         transactions.last_mut().or_abort(500)?.lines.push(TransactionLine {
             account: line.account.clone(),
-            cents: Cents::new(line.amount)?,
+            cents: line.amount,
             cost: kostenplaats.clone(),
             project: subkostenplaats.clone(),
         });
@@ -186,8 +186,8 @@ pub(super) async fn lines(
             line.account,
             kostenplaats.unwrap_or_default(),
             subkostenplaats.unwrap_or_default(),
-            decimal(line.amount.max(0)),
-            decimal((-line.amount).max(0)),
+            line.amount.max(Cents::ZERO).decimal(),
+            line.amount.negated().max(Cents::ZERO).decimal(),
             line.btw_code.unwrap_or_default(),
             String::new(),
             false.to_string(),
@@ -252,7 +252,7 @@ pub(super) async fn lines(
             }
             transactions.last_mut().or_abort(500)?.lines.push(TransactionLine {
                 account: row.account.clone(),
-                cents: Cents::new(row.amount)?,
+                cents: row.amount,
                 cost: (!kostenplaats.is_empty()).then(|| kostenplaats.clone()),
                 project: (!subkostenplaats.is_empty()).then(|| subkostenplaats.clone()),
             });
@@ -264,8 +264,8 @@ pub(super) async fn lines(
             row.account,
             kostenplaats,
             subkostenplaats,
-            decimal(row.amount.max(0)),
-            decimal((-row.amount).max(0)),
+            row.amount.max(Cents::ZERO).decimal(),
+            row.amount.negated().max(Cents::ZERO).decimal(),
             row.btw_code.unwrap_or_default(),
             row.rgs_mutatie.unwrap_or_default(),
             row.opening.to_string(),
@@ -337,7 +337,7 @@ pub(super) async fn auditfile(
             .map(|saldo| {
                 Ok(OpeningLine {
                     account: saldo.number,
-                    cents: Cents::new(saldo.cents)?,
+                    cents: saldo.cents,
                 })
             })
             .collect::<laravel::Result<_>>()?,
@@ -351,8 +351,8 @@ pub(super) async fn auditfile(
 struct TotalRow {
     account: String,
     kostenplaats: Option<i32>,
-    debit: i64,
-    credit: i64,
+    debit: Cents,
+    credit: Cents,
 }
 
 /// Writes the debit and credit totals of the boekjaar per account and kostenplaats, to compare
@@ -374,18 +374,18 @@ pub(super) async fn totals(archive: &mut Archive, boekjaar: &Boekjaar) -> larave
     .await?;
     let table: Vec<_> = rows
         .into_iter()
-        .map(|row| {
-            vec![
+        .map(|row| -> laravel::Result<Vec<String>> {
+            Ok(vec![
                 row.account,
                 row.kostenplaats
                     .map(|number| format!("{number:03}"))
                     .unwrap_or_default(),
-                decimal(row.debit),
-                decimal(row.credit),
-                decimal(row.debit - row.credit),
-            ]
+                row.debit.decimal(),
+                row.credit.decimal(),
+                row.debit.checked_sub(row.credit)?.decimal(),
+            ])
         })
-        .collect();
+        .collect::<laravel::Result<_>>()?;
 
     archive
         .csv(

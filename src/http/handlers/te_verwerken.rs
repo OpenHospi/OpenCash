@@ -87,7 +87,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
                     "statement": on,
                     "bank": cents,
                     "ledger": booked,
-                    "difference": cents.checked_sub(booked).or_abort(500)?,
+                    "difference": cents.checked_sub(booked)?,
                     "gap": gap,
                     "ponto": ponto,
                 })
@@ -201,7 +201,7 @@ pub async fn lines(
             .counterparty_index
             .as_ref()
             .and_then(|index| repayments.get(index))
-            .zip(line.cents.checked_neg())
+            .zip(Some(line.cents.negated()))
             .and_then(|(amounts, cents)| amounts.get(&cents));
         // NOTE: docs/ARCHITECTURE.md 5.1: the transfer of a settlement books against the
         // Mollie-saldo from its bank line.

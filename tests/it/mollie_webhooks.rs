@@ -320,3 +320,141 @@ async fn a_repeated_call_books_nothing_twice(app: Application) -> laravel::Resul
 
     Ok(())
 }
+
+// NOTE: ASVS 5.0 2.4.1: anti-automation. Each address gets 120 calls a minute, far above what
+// Mollie sends; past it the call is refused before the signature is checked, and another address
+// still gets through.
+#[laravel::test(app = with_mollie)]
+async fn one_address_past_its_allowance_is_refused(app: Application) -> laravel::Result<()> {
+    let (a, id_a) = subscribed(&app, "A").await?;
+    let signed = signature(&secret_for(&path(id_a)), BODY);
+    let queue = queue::fake();
+
+    // The window slides, so 120 calls that take longer than a minute would never reach the limit.
+    app.freeze_time();
+    for _ in 0..120 {
+        call(&app, id_a, None, BODY).await.assert_status(401);
+    }
+    call(&app, id_a, Some(&signed), BODY)
+        .await
+        .assert_status(429)
+        .assert_header("x-ratelimit-remaining", "0");
+    queue.assert_not_pushed::<MolliePull>();
+
+    app.post(path(id_a))
+        .header("content-type", "application/json")
+        .header("x-mollie-signature", &signed)
+        .body(BODY.to_owned())
+        .with_ip([203, 0, 113, 7])
+        .await
+        .assert_ok();
+    queue.assert_pushed_where::<MolliePull>(|job| job.job().vereniging == a);
+
+    app.travel(2.minutes());
+    call(&app, id_a, Some(&signed), BODY).await.assert_ok();
+
+    Ok(())
+}
+
+const MOLLIE_PAGE: &str = "/settings/koppelingen/mollie";
+const RETRY: &str = "/integrations/mollie/webhook";
+
+fn refusing() -> client::HttpFake {
+    mollie(tokens(GRANTED)).with(
+        "api.mollie.com/v2/webhooks*",
+        client::response()
+            .status(422)
+            .json(json!({ "status": 422, "title": "Unprocessable Entity", "detail": "Invalid URL provided" })),
+    )
+}
+
+async fn shown_webhook(app: &Application, vereniging: VerenigingId, user: &app::models::User) -> serde_json::Value {
+    let page = as_user(app.get(MOLLIE_PAGE), vereniging, user).await;
+    page.assert_inertia()
+        .prop("details")
+        .map(|details| details["webhook"].clone())
+        .unwrap_or_default()
+}
+
+async fn retry(app: &Application, vereniging: VerenigingId, user: &app::models::User) -> serde_json::Value {
+    let back = as_user(app.post(RETRY), vereniging, user).await;
+    back.assert_redirect_to(MOLLIE_PAGE);
+    let page = as_user(app.get(MOLLIE_PAGE).with_cookies_from(&back), vereniging, user).await;
+    page.assert_inertia().page().flash["mollie"].clone()
+}
+
+// The page shows a subscription Mollie refused, and the penningmeester tries it again: a refusal
+// keeps the notice and says so, a success removes it.
+#[laravel::test(app = with_mollie)]
+async fn the_penningmeester_retries_a_refused_subscription(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    {
+        let _http = refusing();
+        connect(&app, a, &pen).await;
+    }
+    assert_eq!(shown_webhook(&app, a, &pen).await, json!(false));
+
+    {
+        let _http = refusing();
+        assert_eq!(retry(&app, a, &pen).await, json!("webhookRefused"));
+    }
+    assert_eq!(shown_webhook(&app, a, &pen).await, json!(false));
+
+    let id = connection(a).await?.id;
+    let mine = laravel::url::route(app::http::handlers::mollie_webhooks::store, id)?;
+    let http = webhooks("https://elders.example.org/old");
+    assert_eq!(retry(&app, a, &pen).await, json!("webhook"));
+    http.assert_sent(|request: &Request| {
+        request.method() == Method::POST
+            && request.url().contains("/v2/webhooks")
+            && request.data()["url"] == json!(mine)
+    });
+    assert_eq!(shown_webhook(&app, a, &pen).await, json!(true));
+    assert_eq!(connection(a).await?.webhook_id.as_deref(), Some("hook_SyntheticNew"));
+
+    Ok(())
+}
+
+#[laravel::test(app = with_mollie)]
+async fn an_unreachable_mollie_keeps_the_notice(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    {
+        let _http = refusing();
+        connect(&app, a, &pen).await;
+    }
+    let _http = mollie(tokens(GRANTED)).with("api.mollie.com/v2/webhooks*", client::failed_connection());
+
+    assert_eq!(retry(&app, a, &pen).await, json!("unreachable"));
+    assert_eq!(shown_webhook(&app, a, &pen).await, json!(false));
+
+    Ok(())
+}
+
+// NOTE: docs/ARCHITECTURE.md 4.5: only the penningmeester changes an integration; the other roles
+// read the page and its notice.
+#[laravel::test(app = with_mollie)]
+async fn only_the_penningmeester_retries_and_only_for_the_own_vereniging(app: Application) -> laravel::Result<()> {
+    let cast = crate::roles::Cast::new(&app, "A").await?;
+    {
+        let _http = refusing();
+        connect(&app, cast.id, &cast.pen).await;
+    }
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let http = webhooks("https://elders.example.org/old");
+
+    for reader in [&cast.bestuurslid, &cast.aspirant] {
+        assert_eq!(shown_webhook(&app, cast.id, reader).await, json!(false));
+        as_user(app.post(RETRY), cast.id, reader).await.assert_forbidden();
+    }
+    for outsider in [&cast.kascommissie, &cast.lid] {
+        as_user(app.post(RETRY), cast.id, outsider).await.assert_forbidden();
+    }
+    // B has no Mollie connection of its own, so its penningmeester reaches nothing of A's.
+    as_user(app.post(RETRY), b, &pen_b).await.assert_not_found();
+    http.assert_not_sent(|request: &Request| {
+        request.method() == Method::POST && request.url().contains("/v2/webhooks")
+    });
+    assert_eq!(connection(cast.id).await?.webhook_id, None);
+
+    Ok(())
+}

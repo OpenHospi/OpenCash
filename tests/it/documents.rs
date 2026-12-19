@@ -238,6 +238,7 @@ async fn expense(a: VerenigingId, pen: &User) -> laravel::Result<JournalEntry> {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: None,
+                relatie: None,
             },
             NewLine {
                 account: bank,
@@ -246,6 +247,7 @@ async fn expense(a: VerenigingId, pen: &User) -> laravel::Result<JournalEntry> {
                 subkostenplaats: None,
                 btw_code: None,
                 rgs_mutatie: None,
+                relatie: None,
             },
         ],
     )?;
@@ -801,6 +803,32 @@ async fn a_refused_file_takes_the_files_kept_before_it_out_of_the_storage(app: A
 }
 
 #[laravel::test]
+async fn the_booking_form_gets_the_typed_date_and_amount_of_its_document(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (a, pen) = vereniging(&app, "A").await?;
+    app.post("/documenten")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .form([("cents", "3495"), ("date", "2026-10-04")])
+        .attach("files[]", Attachment::from_data(pdf(), "bon.pdf"))
+        .await
+        .assert_redirect();
+    let document = a
+        .scope(async || Ok(Document::query().first_or_fail().await?.id))
+        .await?;
+
+    app.get(format!("/boekingen/nieuw?document={document}"))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("document.name", "bon.pdf")
+        .equals("document.date", "2026-10-04")
+        .equals("document.cents", 3495);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_document_still_to_link_is_booked_with_the_entry_and_then_kept(app: Application) -> laravel::Result<()> {
     storage::fake("local")?;
     let (a, pen) = vereniging(&app, "A").await?;
@@ -840,7 +868,9 @@ async fn a_document_still_to_link_is_booked_with_the_entry_and_then_kept(app: Ap
         .with_session(session(a))
         .await
         .assert_inertia()
-        .equals("document.name", "factuur.pdf");
+        .equals("document.name", "factuur.pdf")
+        .equals("document.date", Value::Null)
+        .equals("document.cents", Value::Null);
 
     app.post("/boekingen")
         .acting_as(&pen)

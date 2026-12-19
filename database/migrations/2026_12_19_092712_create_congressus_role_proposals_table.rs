@@ -22,16 +22,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .foreign_id("vereniging_id")
                 .default(db::raw!("current_vereniging()"))
                 .references("verenigingen");
-            // The API id of a group, or of a folder whose groups of every year count.
+            // The API id of a group, or of a folder whose current groups count, sub-folders included.
             table.big_integer("group_id").nullable();
             table.big_integer("folder_id").nullable();
             table.text("kind");
             // The group's or folder's name when it was mapped, encrypted as record
             // `congressus_role_mappings/<id>/label`.
             table.binary("label");
-            // For a bestuur mapping, the membership function that proposes the penningmeester,
-            // encrypted as record `congressus_role_mappings/<id>/penningmeester_function`.
-            table.binary("penningmeester_function").nullable();
+            // For a bestuur mapping, the membership functions that propose the penningmeester, a
+            // JSON array encrypted as record `congressus_role_mappings/<id>/penningmeester_functions`.
+            table.binary("penningmeester_functions").nullable();
             table.foreign_id("mapped_by");
             table.timestamp_tz("mapped_at").use_current();
             table.unique(["vereniging_id", "id"]);
@@ -54,7 +54,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             );
             table.check(
                 "congressus_role_mappings_function_check",
-                db::raw!("penningmeester_function IS NULL OR (kind = 'bestuur' AND length(penningmeester_function) >= 29 AND get_byte(penningmeester_function, 0) = 1)"),
+                db::raw!("penningmeester_functions IS NULL OR (kind = 'bestuur' AND length(penningmeester_functions) >= 29 AND get_byte(penningmeester_functions, 0) = 1)"),
             );
         })
         .await?;
@@ -70,7 +70,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("membership_id");
             table.big_integer("member_id");
             table.text("kind");
-            // The membership's start, which a kascommissie role takes as the ALV date unless changed.
+            // The start of the membership's group, or else of the membership, which a kascommissie
+            // role takes as the ALV date unless changed.
             table.date("starts_on").nullable();
             // The member's name, encrypted as record `congressus_role_proposals/<id>/name`.
             table.binary("name");
@@ -82,6 +83,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("decided_by").nullable();
             table.timestamp_tz("decided_at").nullable();
             table.timestamp_tz("proposed_at").use_current();
+            // For a confirmed proposal, the day OpenCash found the membership behind it ended.
+            table.date("ended_on").nullable();
             table.unique(["vereniging_id", "membership_id", "kind"]);
             table
                 .foreign(["vereniging_id", "mapping_id"])
@@ -104,6 +107,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "congressus_role_proposals_decision_check",
                 db::raw!("(outcome IS NULL AND decided_by IS NULL AND decided_at IS NULL) OR (outcome IN ('confirmed', 'dismissed') AND decided_by IS NOT NULL AND decided_at IS NOT NULL)"),
+            );
+            table.check(
+                "congressus_role_proposals_ended_check",
+                db::raw!("ended_on IS NULL OR outcome = 'confirmed'"),
             );
             table.check(
                 "congressus_role_proposals_match_check",

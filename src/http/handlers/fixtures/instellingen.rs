@@ -9,105 +9,214 @@ use serde_json::{Value, json};
 
 use super::{Variant, chart, shell, writes};
 
-/// Picks the budget version shown under Begroting; empty is the current one.
+/// Picks the budget version shown under Begroting by its id; none is the latest.
 #[laravel::query]
 pub struct BudgetVersion {
-    #[default]
-    versie: String,
+    versie: Option<i64>,
 }
 
-/// The vereniging's settings, one section at a time.
+/// The vereniging's settings, one section at a time: the real page where one is built, the copy
+/// for the vereniging's own details.
 pub async fn vereniging(
     Params(section): Params<Option<String>>,
     Query(budget): Query<BudgetVersion>,
     Query(variant): Query<Variant>,
 ) -> laravel::Result<Page> {
     let section = section.unwrap_or_else(|| "vereniging".into());
-    let data = match section.as_str() {
-        "vereniging" => json!({
-            "name": "Studievereniging Voorbeeld", "kvk": "12345678", "notices": "bestuur@example.org",
-        }),
-        "gebruikers" => json!({
-            "people": [
-                { "name": "Sam de Penningmeester", "email": "penningmeester@example.org", "role": "penningmeester", "mayBook": true },
-                { "name": "Robin de Voorzitter", "email": "voorzitter@example.org", "role": "bestuur", "mayBook": false },
-                { "name": "Jip de Secretaris", "email": "secretaris@example.org", "role": "bestuur", "mayBook": true },
-                { "name": "Eva Visser", "email": "eva@example.org", "role": "declaratieIndiener" },
-                { "name": "Noa de Aspirant", "email": "aspirant@example.org", "role": "aspirant" },
-                { "name": "Kim van de Kascommissie", "email": "kascommissie@example.org", "role": "kascommissie" },
-            ],
-        }),
-        "kostenplaatsen" => return Ok(kostenplaatsen(&variant)),
-        "congressus-leden" => return Ok(congressus_leden(&variant)),
-        "congressus-rollen" => return Ok(congressus_rollen(&variant)),
-        "begroting" => {
-            let versions = super::kostenplaatsen::VERSIONS;
-            let current = versions[versions.len() - 1].0;
-            let version = versions.iter().find(|v| v.0 == budget.versie).map_or(current, |v| v.0);
-            let (rows, onvoorzien) = super::kostenplaatsen::budget_rows(version);
-            json!({
-                "boekjaar": "2026-2027", "kostenplaatsen": rows, "onvoorzien": onvoorzien, "version": version,
-                "versions": versions.iter().map(|&(key, name, decided)| json!({ "key": key, "name": name, "decided": decided, "current": key == current })).collect::<Vec<_>>(),
-                "editable": writes(&variant.role) && version == current,
-            })
-        }
-        "boekjaren" => json!({ "boekjaren": [
-            { "year": "2026-2027", "from": "2026-09-01", "to": "2027-08-31", "status": "open" },
-            { "year": "2025-2026", "from": "2025-09-01", "to": "2026-08-31", "status": "afgesloten" },
-            { "year": "2024-2025", "from": "2024-09-01", "to": "2025-08-31", "status": "vastgesteld", "alv": "2025-10-14" },
-        ] }),
-        "btw" => json!({ "liable": true, "period": "kwartaal" }),
-        "rekeningen" => return Ok(bankrekeningen(&variant)),
-        "mollie" => return Ok(mollie(&variant)),
-        "inloggen" => json!({
-            "issuer": "https://login.example.org", "domains": [{ "name": "sv-voorbeeld.example.org", "verified": true }, { "name": "example.org", "verified": false }],
-            "securityKey": true,
-        }),
-        "koppelingen" => json!({
-            "congressus": {
-                "issuer": true,
-                "apiKey": if variant.state == "geen-sleutel" { Value::Null } else { json!({ "stored": "2026-09-02", "expires": "2027-09-02" }) },
-                "groups": [
-                    { "group": "Bestuur 2026-2027", "role": "bestuur" },
-                    { "group": "Kascommissie 2026", "role": "kascommissie" },
-                ],
+    Ok(match section.as_str() {
+        "vereniging" => inertia::render(
+            "Fixtures/Instellingen",
+            props! {
+                shell => shell(&variant),
+                "canEdit" => matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur"),
+                section,
+                data => json!({ "name": "Studievereniging Voorbeeld", "kvk": "12345678", "notices": "bestuur@example.org" }),
             },
-            "mollie": { "connected": variant.state == "mollie" },
-        }),
-        "bestuur" => json!({
-            "periods": [
-                { "name": "Bestuur 2026-2027", "from": "2026-09-01", "to": null, "current": true },
-                { "name": "Bestuur 2025-2026", "from": "2025-09-01", "to": "2026-08-31", "current": false, "access": "2026-12-31" },
-            ],
-            "checks": [true, true, true, false, false, true, false, false, false],
-        }),
-        "export" => json!({
-            "export": match variant.state.as_str() {
-                "klaar" => json!({ "status": "ready", "date": "2026-12-16", "boekjaar": "2025-2026" }),
-                "bezig" => json!({ "status": "preparing", "boekjaar": "2025-2026" }),
-                _ => Value::Null,
-            },
-            "boekjaren": ["2026-2027", "2025-2026", "2024-2025"],
-        }),
+        ),
+        "gebruikers" => users(&variant),
+        "kostenplaatsen" => kostenplaatsen(&variant),
+        "congressus-leden" => congressus_leden(&variant),
+        "congressus-rollen" => congressus_rollen(&variant),
+        "begroting" => begroting(budget.versie, &variant),
+        "boekjaren" => boekjaren(&variant),
+        "btw" => btw(&variant),
+        "rekeningen" => bankrekeningen(&variant),
+        "mollie" => mollie(&variant),
+        "inloggen" => inloggen(&variant),
+        "koppelingen" => koppelingen(&variant),
+        "ponto" => ponto(&variant),
+        "congressus" => congressus(&variant),
+        "export" => export(&variant),
         _ => return Err(laravel::abort(404)),
-    };
-    Ok(inertia::render(
-        "Fixtures/Instellingen",
-        props! { shell => shell(&variant), "canEdit" => matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur"), section, data },
-    ))
+    })
 }
 
-/// The signed-in person's own settings, one section at a time.
+/// The real Gebruikers en rollen: the penningmeester changes roles and booking rights, the bestuur
+/// proposes, every other role reads.
+fn users(variant: &Variant) -> Page {
+    let books = writes(&variant.role);
+    // The only penningmeester, the signed-in user, has no revoke on their own row.
+    let person = |id: u32, name: &str, email: &str, role: &str, may_book: bool| {
+        json!({
+            "id": id, "name": name, "email": email, "role": role, "mayBook": may_book,
+            "appointedOn": (role != "declaratieIndiener").then_some("2026-06-24"), "proposedBy": null,
+            "invited": false, "resend": false, "passkey": true, "resetProposedBy": null, "handoverTo": null,
+            "canRevoke": books && role != "declaratieIndiener" && role != "penningmeester",
+        })
+    };
+    let people = [
+        person(
+            1,
+            "Sam de Penningmeester",
+            "penningmeester@example.org",
+            "penningmeester",
+            true,
+        ),
+        person(2, "Robin de Voorzitter", "voorzitter@example.org", "bestuur", false),
+        person(3, "Jip de Secretaris", "secretaris@example.org", "bestuur", true),
+        person(4, "Noa de Aspirant", "aspirant@example.org", "aspirant", false),
+        person(
+            5,
+            "Kim van de Kascommissie",
+            "kascommissie@example.org",
+            "kascommissie",
+            false,
+        ),
+        person(6, "Eva Visser", "eva@example.org", "declaratieIndiener", false),
+    ];
+    let bestuur = variant.role == "bestuur";
+    let invites: &[&str] = if books || bestuur {
+        &["bestuur", "aspirant", "kascommissie", "declaratieIndiener"]
+    } else {
+        &[]
+    };
+    inertia::render(
+        "Settings/Users",
+        props! {
+            shell => shell(variant),
+            people,
+            invites,
+            me => 1,
+            can => json!({ "change": books, "propose": books || bestuur, "book": books, "configure": books }),
+            hardwareKey => false,
+            startSkipped => false,
+            congressus => books,
+            tooFew => false,
+        },
+    )
+}
+
+/// The real Begroting: the adopted Begroting and the Herbegroting the penningmeester still edits, or
+/// adopted too with `?state=vastgesteld`, so a new version may start.
+fn begroting(versie: Option<i64>, variant: &Variant) -> Page {
+    let adopted = variant.state == "vastgesteld";
+    let versions = [
+        json!({ "id": 1, "name": "Begroting", "adoptedOn": "2026-06-10" }),
+        json!({ "id": 2, "name": "Herbegroting", "adoptedOn": adopted.then_some("2027-02-11") }),
+    ];
+    let shown = versie.filter(|id| (1..=2).contains(id)).unwrap_or(2);
+    let (kostenplaatsen, onvoorzien) =
+        super::kostenplaatsen::budget_rows(if shown == 1 { "begroting" } else { "herbegroting" });
+    let configures = writes(&variant.role);
+    inertia::render(
+        "Settings/Begroting",
+        props! {
+            shell => shell(variant),
+            canViewUsers => variant.role != "kascommissie",
+            versions,
+            shown,
+            kostenplaatsen,
+            reserves => [json!({ "id": 21, "number": "0510", "name": "Bestemmingsreserve lustrum", "toevoeging": 150000, "onttrekking": 0 })],
+            onvoorzien,
+            canConfigure => configures,
+            warningPercent => 80,
+            bufferFloor => 500000,
+            editable => configures && shown == 2 && !adopted,
+            canAdd => configures && adopted,
+        },
+    )
+}
+
+/// The real Boekjaren: the open boekjaar, one closed and one the ALV adopted.
+fn boekjaren(variant: &Variant) -> Page {
+    let boekjaar = |id: u32, label: &str, from: &str, to: &str, state: &str, alv: Option<&str>| json!({ "id": id, "label": label, "from": from, "to": to, "state": state, "alv": alv, "first": id == 1 });
+    inertia::render(
+        "Settings/Boekjaren",
+        props! {
+            shell => shell(variant),
+            boekjaren => [
+                boekjaar(3, "2026-2027", "2026-09-01", "2027-08-31", "open", None),
+                boekjaar(2, "2025-2026", "2025-09-01", "2026-08-31", "afgesloten", None),
+                boekjaar(1, "2024-2025", "2024-09-01", "2025-08-31", "vastgesteld", Some("2025-10-14")),
+            ],
+            next => json!({ "from": "2027-09-01", "to": "2028-08-31" }),
+            rgs => Value::Null,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Btw: btw-plichtig since the start, quarterly, the last quarter marked as aangegeven.
+fn btw(variant: &Variant) -> Page {
+    inertia::render(
+        "Settings/Btw",
+        props! {
+            shell => shell(variant),
+            statuses => [json!({ "ingangsdatum": "2024-09-01", "status": "btw_plichtig" })],
+            tijdvakken => [
+                json!({ "from": "2026-07-01", "to": "2026-09-30", "aangifte": { "id": 1, "on": "2026-10-28", "elsewhere": false } }),
+                json!({ "from": "2026-10-01", "to": "2026-12-31", "aangifte": null }),
+            ],
+            switches => json!({ "vpbPlichtig": false, "voorraad": false, "boekverkoop": false }),
+            btwId => "NL000099998B57",
+            omzetbelastingnummer => Value::Null,
+            ondernemer => true,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Inloggen: a generic issuer with one verified domain and one waiting for its DNS record.
+fn inloggen(variant: &Variant) -> Page {
+    inertia::render(
+        "Settings/Inloggen",
+        props! {
+            shell => shell(variant),
+            issuer => json!({
+                "kind": "generic", "issuer": "https://login.example.org", "clientId": "opencash-voorbeeld",
+                "prefillIban": false, "refreshTokens": true,
+            }),
+            domains => [
+                json!({ "id": 1, "domain": "sv-voorbeeld.example.org", "verified": true, "recordName": "_opencash.sv-voorbeeld.example.org", "recordValue": "opencash-verify=synthetic1" }),
+                json!({ "id": 2, "domain": "leden.example.org", "verified": false, "recordName": "_opencash.leden.example.org", "recordValue": "opencash-verify=synthetic2" }),
+            ],
+            redirectUri => "https://opencash.example.org/sign-in/issuer/callback",
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Export en opzeggen, before any end date is set.
+fn export(variant: &Variant) -> Page {
+    let bestuur = matches!(variant.role.as_str(), "" | "penningmeester" | "bestuur");
+    inertia::render(
+        "Settings/Export",
+        props! {
+            shell => shell(variant),
+            canExport => variant.role != "declaratieIndiener",
+            leaving => json!({ "leavesOn": null, "readOnlyUntil": null }),
+            canLeave => bestuur,
+        },
+    )
+}
+
+/// The signed-in person's own settings, one section at a time: the real Passkeys page, the copy for
+/// the sections without a page of their own.
 pub async fn account(Params(section): Params<Option<String>>, Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let section = section.unwrap_or_else(|| "profiel".into());
     let data = match section.as_str() {
+        "passkeys" => return Ok(passkeys(&variant)),
         "profiel" => json!({ "name": "Sam de Penningmeester", "email": "penningmeester@example.org" }),
-        "passkeys" => json!({ "passkeys": [
-            { "id": 1, "name": "iCloud-sleutelhanger", "created": "2026-09-02", "used": "2026-10-03", "backedUp": true, "deviceBound": false },
-            { "id": 2, "name": "Laptop", "created": "2026-10-01", "used": null, "backedUp": false, "deviceBound": false },
-            { "id": 3, "name": "YubiKey 5C", "created": "2026-09-02", "used": "2026-09-15", "backedUp": false, "deviceBound": true },
-            { "id": 4, "name": "Wachtwoordmanager op de laptop van het bestuur", "created": "2026-11-20", "used": "2026-12-01", "backedUp": false, "deviceBound": false },
-        ] }),
         "herstelcodes" => json!({ "left": 8, "total": 10 }),
         "weergave" | "sessies" => json!({}),
         _ => return Err(laravel::abort(404)),
@@ -116,6 +225,37 @@ pub async fn account(Params(section): Params<Option<String>>, Query(variant): Qu
         "Fixtures/Account",
         props! { shell => shell(&variant), section, data },
     ))
+}
+
+/// The real Passkeys: a synced passkey, an unused one, a security key and one with a long name.
+fn passkeys(variant: &Variant) -> Page {
+    let passkey = |id: u32, name: &str, created: &str, used: Option<&str>, backed_up: bool, device_bound: bool| json!({ "id": id, "name": name, "created": created, "used": used, "backedUp": backed_up, "deviceBound": device_bound });
+    inertia::render(
+        "Account/Passkeys",
+        props! {
+            shell => shell(variant),
+            passkeys => [
+                passkey(1, "iCloud-sleutelhanger", "2026-09-02", Some("2026-10-03"), true, false),
+                passkey(2, "Laptop", "2026-10-01", None, false, false),
+                passkey(3, "YubiKey 5C", "2026-09-02", Some("2026-09-15"), false, true),
+                passkey(4, "Wachtwoordmanager op de laptop van het bestuur", "2026-11-20", Some("2026-12-01"), false, false),
+            ],
+            confirm => json!({ "publicKey": { "challenge": "c3ludGhldGljLXNpZ24taW4", "rpId": "localhost", "userVerification": "required", "allowCredentials": [] } }),
+            issuer => Value::Null,
+            issuerLink => Value::Null,
+            add => json!({ "publicKey": {
+                "rp": { "id": "localhost", "name": "OpenCash" },
+                "user": { "id": "c3ludGhldGljLXVzZXI", "name": "penningmeester@example.org", "displayName": "Sam de Penningmeester" },
+                "challenge": "c3ludGhldGljLWVucm9s",
+                "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }],
+                "authenticatorSelection": { "userVerification": "required", "residentKey": "required" },
+            } }),
+            proposedName => "Mac",
+            hardwareKeyDue => false,
+            roleNeedsPasskey => false,
+            handover => writes(&variant.role) || variant.role == "bestuur",
+        },
+    )
 }
 
 /// The real Kostenplaatsen, with Almanakcommissie owning a bank account and the subkostenplaatsen
@@ -201,17 +341,28 @@ fn congressus_leden(variant: &Variant) -> Page {
     )
 }
 
-/// Rollen uit Congressus with a mapped folder and group and four open proposals; empty (`leeg`) or
-/// with Congressus unreachable (`fout`).
+/// Rollen uit Congressus with a mapped bestuur folder whose functions the penningmeester picks, the
+/// kascommissie of last year mapped with the new year's group suggested, four open proposals and a
+/// role whose membership ended; empty (`leeg`) or with Congressus unreachable (`fout`).
 fn congressus_rollen(variant: &Variant) -> Page {
     let empty = variant.state == "leeg";
     let pen = writes(&variant.role);
+    let live = pen && variant.state != "fout";
     let mappings = if empty {
         json!([])
     } else {
         json!([
-            { "id": 1, "label": "Bestuur", "kind": "bestuur", "folder": true, "function": "Penningmeester" },
-            { "id": 2, "label": "Kascommissie 26/27", "kind": "kascommissie", "folder": false, "function": null },
+            {
+                "id": 1, "label": "Bestuur", "kind": "bestuur", "folder": true,
+                "functions": ["Penningmeester Vereniging", "Penningmeester Societeit"],
+                "choices": live.then(|| json!(["Penningmeester Societeit", "Penningmeester Vereniging", "Secretaris", "Voorzitter"])),
+                "suggestion": null,
+            },
+            {
+                "id": 2, "label": "Commissies / Kascommissie 2025-2026", "kind": "kascommissie", "folder": false,
+                "functions": [], "choices": null,
+                "suggestion": live.then(|| json!({ "id": 61, "name": "Commissies / Kascommissie 2026-2027", "start": "2026-10-15", "end": null })),
+            },
         ])
     };
     let proposals = if empty {
@@ -221,13 +372,22 @@ fn congressus_rollen(variant: &Variant) -> Page {
             { "id": 1, "name": "Robin de Voorzitter", "kind": "bestuur", "startsOn": "2026-09-01", "known": true, "byEmail": false },
             { "id": 2, "name": "Jip de Secretaris", "kind": "penningmeester", "startsOn": "2026-09-01", "known": true, "byEmail": true },
             { "id": 3, "name": "Tess de Vries", "kind": "bestuur", "startsOn": "2026-09-01", "known": false, "byEmail": false },
-            { "id": 4, "name": "Kim van de Kascommissie", "kind": "kascommissie", "startsOn": "2026-10-01", "known": true, "byEmail": false },
+            { "id": 4, "name": "Kim van de Kascommissie", "kind": "kascommissie", "startsOn": "2026-10-15", "known": true, "byEmail": false },
         ])
     };
-    let sources = (pen && variant.state != "fout").then(|| {
+    let ended = if empty {
+        json!([])
+    } else {
+        json!([{ "id": 5, "name": "Sam Oudbestuur", "kind": "bestuur", "endedOn": "2026-12-01" }])
+    };
+    let sources = live.then(|| {
         json!({
-            "groups": [{ "id": 50, "name": "Bestuur 26/27" }, { "id": 60, "name": "Kascommissie 26/27" }],
-            "folders": [{ "id": 5, "name": "Bestuur" }],
+            "groups": [
+                { "id": 50, "name": "Bestuur / Bestuur 26/27", "start": "2026-09-01", "end": null },
+                { "id": 60, "name": "Commissies / Kascommissie 2025-2026", "start": "2025-10-01", "end": "2026-09-30" },
+                { "id": 61, "name": "Commissies / Kascommissie 2026-2027", "start": "2026-10-15", "end": null },
+            ],
+            "folders": [{ "id": 5, "name": "Bestuur" }, { "id": 9, "name": "Commissies" }],
         })
     });
 
@@ -240,6 +400,7 @@ fn congressus_rollen(variant: &Variant) -> Page {
             canAppoint => pen || variant.role == "bestuur",
             mappings,
             proposals,
+            ended,
             sources,
             error => (variant.state == "fout").then_some("congressusUnreachable"),
         },
@@ -247,7 +408,8 @@ fn congressus_rollen(variant: &Variant) -> Page {
 }
 
 /// The real Bankrekeningen, with Almanakcommissie owning a bank account and one bank account of the
-/// ledger not registered yet.
+/// ledger not registered yet; `?banner=ponto` with the bank's consent for Ponto ending in 10 days,
+/// `?banner=ponto-verlopen` with it ended.
 fn bankrekeningen(variant: &Variant) -> Page {
     let kostenplaatsen: Vec<Value> = super::kostenplaatsen::places()
         .into_iter()
@@ -267,16 +429,21 @@ fn bankrekeningen(variant: &Variant) -> Page {
             ledgerAccounts => json!([{ "value": "4", "number": "1110", "name": "Spaarrekening" }]),
             kostenplaatsen,
             canEdit => writes(&variant.role),
+            pontoConsent => match variant.banner.as_str() {
+                "ponto" => json!({ "endsAt": "2026-12-29T09:00:00Z", "account": 1, "lapsed": false }),
+                "ponto-verlopen" => json!({ "endsAt": "2026-12-18T09:00:00Z", "account": 1, "lapsed": true }),
+                _ => Value::Null,
+            },
         },
     )
 }
 
-/// The real Koppelingen with Mollie connected: reading from the proposed start, which changes
+/// The real Mollie page of Koppelingen: reading from the proposed start, which changes
 /// until something is booked, with no single Mollie-saldo account to take (`rekening`), the
 /// opening entry it proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening
 /// booked with the Congressus profile marked and automatic booking on (`geboekt`), or standing
 /// still because who turned it on is no penningmeester any more (`stilgezet`), each with the
-/// Mollie balance beside the books.
+/// Mollie balance beside the books; `zonder-webhook` shows a webhook subscription that failed.
 fn mollie(variant: &Variant) -> Page {
     let saldo = json!([
         { "value": "12", "number": "2010", "name": "Mollie-saldo" },
@@ -315,37 +482,123 @@ fn mollie(variant: &Variant) -> Page {
     };
 
     inertia::render(
-        "Settings/Koppelingen",
+        "Settings/Koppelingen/Mollie",
         props! {
             shell => shell(variant),
-            congressus => json!({
-                "savedAt": "2026-09-02T10:00:00Z", "syncOutcome": "synced", "syncedAt": "2026-12-01T04:00:00Z",
-                "syncAttemptedAt": "2026-12-01T04:00:00Z", "refused": [], "invoices": 42,
-            }),
-            mollie => json!({
+            integration => integration("mollie", "redirect", if account.is_some() { "connected" } else { "attention" }),
+            details => json!({
                 "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start,
+                "webhook": variant.state != "zonder-webhook",
                 "congressusProfile": (variant.state == "geboekt").then_some("pfl_Synthetic01"),
                 "balance": balance,
                 "automatic": matches!(variant.state.as_str(), "geboekt" | "stilgezet").then(|| json!({
                     "by": "Sam de Penningmeester", "at": "2026-12-02T09:00:00Z", "standsStill": variant.state == "stilgezet",
                 })),
+                "setup": setup,
             }),
-            setup,
-            mollieAvailable => true,
-            ponto => json!({
-                "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
-                "readAt": "2026-12-02T09:00:00Z", "reauthorize": false,
-                "accounts": [
-                    { "id": 1, "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": "2026-09-01" },
-                    { "id": 2, "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
-                    { "id": 3, "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
-                    { "id": 4, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
-                ],
-            }),
-            pontoAvailable => true,
             canEdit => writes(&variant.role),
         },
     )
+}
+
+/// The real catalogue of Koppelingen: Mollie connected, the bank consent through Ponto to renew and
+/// no Congressus key; with `?state=leeg` nothing is connected.
+fn koppelingen(variant: &Variant) -> Page {
+    let empty = variant.state == "leeg";
+    let card = |slug: &str, kind: &str, connect: &str, status: &str| {
+        let mut card = integration(slug, connect, if empty { "notConnected" } else { status });
+        card["kind"] = json!(kind);
+        card["href"] = json!(format!("/_fixtures/instellingen/{slug}"));
+        card
+    };
+
+    inertia::render(
+        "Settings/Koppelingen",
+        props! {
+            shell => shell(variant),
+            integrations => json!([
+                card("mollie", "betalingen", "redirect", "connected"),
+                card("ponto", "bank", "redirect", "attention"),
+                card("congressus", "leden", "apiKey", "notConnected"),
+            ]),
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Ponto page with four accounts, one of each status; `?state=bijna` with the bank's
+/// consent ending in 10 days, `?state=vernieuwen` after Ponto refused the refresh token and
+/// `?state=leeg` shows Ponto not connected.
+fn ponto(variant: &Variant) -> Page {
+    let renew = variant.state == "vernieuwen";
+    let consent = match variant.state.as_str() {
+        "bijna" => json!({ "endsAt": "2026-12-29T09:00:00Z", "account": 1, "lapsed": false }),
+        "vernieuwen" => json!({ "endsAt": null, "account": null, "lapsed": true }),
+        _ => Value::Null,
+    };
+    let attention = !consent.is_null();
+    let details = (variant.state != "leeg").then(|| json!({
+        "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
+        "readAt": "2026-12-02T09:00:00Z", "reauthorize": renew,
+        "accounts": [
+            { "id": 1, "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": "2026-09-01" },
+            { "id": 2, "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
+            { "id": 3, "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
+            { "id": 4, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
+        ],
+        "consent": consent,
+    }));
+    let status = match (&details, attention) {
+        (None, _) => "notConnected",
+        (Some(_), true) => "attention",
+        (Some(_), false) => "connected",
+    };
+
+    inertia::render(
+        "Settings/Koppelingen/Ponto",
+        props! {
+            shell => shell(variant),
+            integration => integration("ponto", "redirect", status),
+            details,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Congressus page with 42 invoices read and one refused; `?state=verlopen` with the key
+/// expired and `?state=leeg` without a key.
+fn congressus(variant: &Variant) -> Page {
+    let expired = variant.state == "verlopen";
+    let details = (variant.state != "leeg").then(|| {
+        json!({
+            "savedAt": "2026-09-02T10:00:00Z",
+            "syncOutcome": if expired { "expired" } else { "synced" },
+            "syncedAt": "2026-12-01T04:00:00Z", "syncAttemptedAt": "2026-12-02T04:00:00Z",
+            "refused": [{ "id": 1017, "field": "price_incl" }], "invoices": 42,
+        })
+    });
+    let status = match (&details, expired) {
+        (None, _) => "notConnected",
+        (Some(_), true) => "attention",
+        (Some(_), false) => "connected",
+    };
+
+    inertia::render(
+        "Settings/Koppelingen/Congressus",
+        props! {
+            shell => shell(variant),
+            integration => integration("congressus", "apiKey", status),
+            details,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// An integration as the handler states it, set up on this server.
+fn integration(slug: &str, connect: &str, status: &str) -> Value {
+    json!({
+        "slug": slug, "connect": connect, "action": format!("/integrations/{slug}"), "status": status, "available": true,
+    })
 }
 
 /// The real Rekeningschema with a move to a later RGS release waiting: a split code and a code

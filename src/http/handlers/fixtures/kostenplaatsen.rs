@@ -69,9 +69,9 @@ pub(super) fn budget_rows(version: &str) -> (Vec<Value>, i64) {
     let herbegroting = version == "herbegroting";
     let rows = PLACES
         .iter()
-        .map(|&((id, number, name, ..), figures)| {
+        .map(|&((id, number, name, _, active), figures)| {
             let (baten, lasten) = if herbegroting { (figures.2, figures.3) } else { (figures.0, figures.1) };
-            json!({ "id": id, "number": number, "name": name, "baten": baten, "lasten": lasten, "saldo": baten - lasten })
+            json!({ "id": id, "number": number, "name": name, "active": active, "baten": baten, "lasten": lasten, "saldo": baten - lasten })
         })
         .collect();
     (rows, if herbegroting { ONVOORZIEN.1 } else { ONVOORZIEN.0 })
@@ -465,7 +465,6 @@ pub async fn show(
         props! {
             shell => shell(&variant),
             kostenplaats => json!({ "id": id, "number": number, "name": name, "commissie": commissie, "active": active }),
-            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 }),
             totals => json!({ "baten": baten, "lasten": lasten, "saldo": baten - lasten }),
             budget => json!({ "saldo": figures.2 - figures.3, "left": current["verschil"], "warning": current["warning"] }),
             subkostenplaatsen,

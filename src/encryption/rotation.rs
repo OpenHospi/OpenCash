@@ -16,8 +16,8 @@ use super::{KeyError, Keys, StoredKeys, Wrapped, data, keys, new_data_key, trans
 use crate::config::database::REKEY_CONNECTION;
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, BankAccount, BankFile, BankLine, Document, LineDetails, MollieTransaction, User,
-    VerenigingId, recognition_key,
+    AuditAction, AuditRecord, BankAccount, BankFile, BankLine, CONGRESSUS_MEMBER_INDEX, COUNTERPARTY_INDEX, Document,
+    LineDetails, MollieTransaction, User, VerenigingId, recognition_key,
 };
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
@@ -29,8 +29,12 @@ use crate::models::{
 pub const ENCRYPTED: &[(&str, &str)] = &[
     ("recurring_bookings", "form"),
     ("recurring_bookings", "iban"),
+    ("relaties", "name"),
+    ("relaties", "iban"),
+    ("relaties", "congressus_member"),
     ("verenigingen", "btw_id"),
     ("verenigingen", "omzetbelastingnummer"),
+    ("verenigingen", "grondslagen"),
     ("verenigingen", "role_address"),
     ("users", "name"),
     ("users", "email"),
@@ -39,7 +43,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("users", "issuer_iban"),
     ("users", "congressus_member"),
     ("congressus_role_mappings", "label"),
-    ("congressus_role_mappings", "penningmeester_function"),
+    ("congressus_role_mappings", "penningmeester_functions"),
     ("congressus_role_proposals", "name"),
     ("issuers", "client_secret"),
     ("mollie_connections", "refresh_token"),
@@ -51,6 +55,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("ponto_accounts", "iban"),
     ("mollie_transactions", "description"),
     ("congressus_keys", "key"),
+    ("congressus_webhooks", "signing_secret"),
     ("congressus_invoices", "details"),
     ("issuer_grants", "refresh_token"),
     ("passkeys", "passkey"),
@@ -194,8 +199,13 @@ impl ReplaceDataKey {
         changed += reindex_users(vereniging, &keys, attempt).await?;
         changed += reindex_bank_accounts(vereniging, &keys, attempt).await?;
         changed += reindex_bank_lines(vereniging, &keys, attempt).await?;
-        for table in ["declaraties", "recurring_bookings"] {
-            changed += reindex_ibans(table, vereniging, &keys, attempt).await?;
+        for indexed in [
+            ("declaraties", "iban", COUNTERPARTY_INDEX),
+            ("recurring_bookings", "iban", COUNTERPARTY_INDEX),
+            ("relaties", "iban", COUNTERPARTY_INDEX),
+            ("relaties", "congressus_member", CONGRESSUS_MEMBER_INDEX),
+        ] {
+            changed += reindex(indexed, vereniging, &keys, attempt).await?;
         }
         changed += reindex_mollie_transactions(vereniging, &keys, attempt).await?;
         changed += reencrypt_documents(vereniging, attempt).await?;
@@ -391,7 +401,7 @@ async fn reindex_users(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt)
                     if let Some(sealed) = &user.congressus_member {
                         let record = format!("users/{}/congressus_member", user.id);
                         let member = keys.open(vereniging, &record, sealed)?;
-                        let index = encryption::blind_index(vereniging, "users.congressus_member", &member).await?;
+                        let index = encryption::blind_index(vereniging, CONGRESSUS_MEMBER_INDEX, &member).await?;
                         if user.congressus_member_index.as_ref() != Some(&index) {
                             db::query!(
                                 "UPDATE users SET congressus_member_index = {index}
@@ -530,10 +540,10 @@ async fn reindex_mollie_transactions(vereniging: VerenigingId, keys: &Keys, atte
     }
 }
 
-/// Rebuilds the blind index of every IBAN of `table` (the declaraties and the recurring bookings)
-/// under the current index key, a batch per transaction, and returns how many changed.
-async fn reindex_ibans(
-    table: &'static str,
+/// Rebuilds the blind index `<column>_index` of every value of `column` in `table` under the
+/// current index key of `field`, a batch per transaction, and returns how many changed.
+async fn reindex(
+    (table, column, field): (&'static str, &'static str, &str),
     vereniging: VerenigingId,
     keys: &Keys,
     attempt: &Attempt,
@@ -542,8 +552,9 @@ async fn reindex_ibans(
     let mut changed = 0;
     loop {
         let batch = vereniging.scope(async || {
+            let index_column = format!("{column}_index");
             let rows = db::table(table)
-                .select(["id", "iban", "iban_index"])
+                .select(["id", column, &index_column])
                 .filter(col("vereniging_id").eq(vereniging) & col("id").gt(after))
                 .order_by("id")
                 .limit(BATCH)
@@ -551,16 +562,14 @@ async fn reindex_ibans(
                 .get::<(i64, Option<Vec<u8>>, Option<Vec<u8>>)>()
                 .await?;
             let mut count = 0;
-            for (id, iban, index) in &rows {
-                let Some(iban) = iban else { continue };
-                let record = format!("{table}/{id}/iban");
-                let iban =
-                    String::from_utf8(keys.open(vereniging, &record, iban)?).map_err(|_| KeyError::Undecryptable)?;
-                let new_index = BankLine::index_of_counterparty(vereniging, &iban).await?;
+            for (id, sealed, index) in &rows {
+                let Some(sealed) = sealed else { continue };
+                let value = keys.open(vereniging, &encryption::record(table, id, column), sealed)?;
+                let new_index = encryption::blind_index(vereniging, field, &value).await?;
                 if index.as_ref() != Some(&new_index) {
                     db::table(table)
                         .filter(col("vereniging_id").eq(vereniging) & col("id").eq(*id))
-                        .update(Values::new().set("iban_index", new_index))
+                        .update(Values::new().set(index_column.as_str(), new_index))
                         .await?;
                     count += 1;
                 }

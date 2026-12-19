@@ -20,10 +20,9 @@ use crate::http::handlers::account_passkeys::proposed_name;
 use crate::http::handlers::passkey_sign_in::answer;
 use crate::http::handlers::recovery_codes::{self, RECOVERY_CODES};
 use crate::http::middleware::SignedIn;
-use crate::models::agreement::{self, AgreementMailing};
-use crate::models::{
-    Application, DEVICE_COOKIE, KnownDevice, Notice, Passkey, Signup, SignupSignIn, TeamSignupNotice, User, Vereniging,
-};
+use crate::mail::{AgreementMailing, TeamSignupNotice};
+use crate::models::agreement;
+use crate::models::{Application, DEVICE_COOKIE, KnownDevice, Notice, Passkey, Signup, SignupSignIn, User, Vereniging};
 
 /// Shows the passkey button, with a challenge for the ids taken for the vereniging and its
 /// penningmeester.

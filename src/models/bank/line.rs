@@ -17,8 +17,8 @@ use super::{BankAccount, BankAccountId, BankError};
 use crate::encryption::{self, KeyError};
 use crate::models::{
     AccountId, AuditAction, AuditRecord, BankPaid, Booking, BookingKind, BookingLine, Categories, Declaratie,
-    DeclaratieId, Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, PostingError,
-    RecurringBooking, RecurringBookingId, SubkostenplaatsId, User, VerenigingId,
+    DeclaratieId, Document, DocumentId, JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, RecurringBooking,
+    RecurringBookingId, SubkostenplaatsId, User, VerenigingId,
 };
 use crate::rules::BtwTariefKind;
 
@@ -30,7 +30,7 @@ super::super::id! {
 /// The field of the blind index on a line key.
 pub(super) const KEY_INDEX: &str = "bank_lines.line_key";
 /// The field of the blind index on a counterparty's IBAN.
-const COUNTERPARTY_INDEX: &str = "bank_lines.counterparty";
+pub const COUNTERPARTY_INDEX: &str = "bank_lines.counterparty";
 
 /// A line of an imported statement. It waits in Te verwerken until the penningmeester books it,
 /// which gives it its entry.
@@ -47,7 +47,7 @@ pub struct BankLine {
     pub line_key_version: i16,
     pub booked_on: Date,
     /// Cents, credit positive: money in on the bank account.
-    pub cents: i64,
+    pub cents: Cents,
     /// [`LineDetails`] as JSON, encrypted as record `bank_lines/<id>/details`.
     pub details: Vec<u8>,
     /// The blind index of the counterparty's IBAN.
@@ -331,7 +331,7 @@ impl BankLine {
             .filter(BankAccount::vereniging_id.eq(vereniging) & BankAccount::id.eq(line.bank_account_id))
             .first_or_fail()
             .await?;
-        let amount = Cents::new(line.cents).map_err(PostingError::from)?.magnitude().get();
+        let amount = line.cents.magnitude().get();
         let mut recurring = match form.recurring {
             Some(id) => Some(RecurringBooking::of(actor, id).await?),
             None => None,
@@ -357,7 +357,7 @@ impl BankLine {
                 // in split the amount incl. btw by tariff, so a bank line takes the same split. Art. 34f
                 // and 29 make a credit note or a refund lower the btw, so either result account goes.
                 Booking {
-                    kind: if line.cents > 0 {
+                    kind: if line.cents > Cents::ZERO {
                         BookingKind::In
                     } else {
                         BookingKind::Uit
@@ -378,6 +378,7 @@ impl BankLine {
                         btw_cents: form.btw_cents,
                         rubriek: None,
                         rgs_mutatie: None,
+                        relatie: None,
                     }],
                     concept: None,
                     recurring: None,
@@ -388,7 +389,7 @@ impl BankLine {
             }
             (None, Some(account)) => {
                 // Money in is a debit on the bank's ledger account.
-                let (debit, credit) = if line.cents > 0 {
+                let (debit, credit) = if line.cents > Cents::ZERO {
                     (Some(amount), None)
                 } else {
                     (None, Some(amount))
@@ -412,6 +413,7 @@ impl BankLine {
                             btw_cents: None,
                             rubriek: None,
                             rgs_mutatie: None,
+                            relatie: None,
                         },
                         BookingLine {
                             account: bank.account_id,
@@ -424,6 +426,7 @@ impl BankLine {
                             btw_cents: None,
                             rubriek: None,
                             rgs_mutatie: None,
+                            relatie: None,
                         },
                     ],
                     concept: None,
