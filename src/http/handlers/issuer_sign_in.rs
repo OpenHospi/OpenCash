@@ -22,13 +22,16 @@ const PENDING: &str = "issuer_sign_in";
 const REAUTHENTICATED: &str = "issuer_reauthenticated";
 
 /// A sign-in that waits for the issuer's answer: the vereniging, what the request bound, the
-/// invitation it accepts and, for a re-authentication, who asked it.
+/// invitation it accepts, for a re-authentication who asked it, and whether a signed-in user
+/// switches to the vereniging.
 #[derive(Serialize, Deserialize)]
 struct Pending {
     vereniging: VerenigingId,
     binding: Binding,
     invitation: Option<Invited>,
     reauthentication: Option<Asked>,
+    #[serde(default)]
+    switching: bool,
 }
 
 /// A re-authentication a signed-in user asked, when its request left, and whether its answer links
@@ -62,7 +65,25 @@ pub(crate) async fn leave(
         return Ok(None);
     };
 
-    send(&issuer, None, None, session, inertia).map(Some)
+    send(&issuer, None, None, false, session, inertia).map(Some)
+}
+
+/// Sends a signed-in user to the issuer of another vereniging, whose answer signs them in there as
+/// that vereniging's own account, or returns `None` when it has no issuer.
+///
+/// # Errors
+///
+/// Returns the database's error, and an [`OidcError`] when the stored endpoint no longer parses.
+pub(crate) async fn switch(
+    vereniging: VerenigingId,
+    session: &Session,
+    inertia: &Inertia,
+) -> laravel::Result<Option<HttpResponse>> {
+    let Some(issuer) = vereniging.scope(async || Issuer::of(vereniging).await).await? else {
+        return Ok(None);
+    };
+
+    send(&issuer, None, None, true, session, inertia).map(Some)
 }
 
 /// Sends the browser of an open invitation to the vereniging's issuer, whose account the answer
@@ -81,7 +102,7 @@ pub(crate) async fn accept(
         return Ok(None);
     };
 
-    send(&issuer, Some(invited), None, session, inertia).map(Some)
+    send(&issuer, Some(invited), None, false, session, inertia).map(Some)
 }
 
 /// Sends the signed-in user to their issuer to sign in again (ASVS 5.0 7.5.1), or returns `None`
@@ -107,7 +128,7 @@ pub(crate) async fn reauthenticate(
         link: false,
     };
 
-    send(&issuer, None, Some(asked), session, inertia).map(Some)
+    send(&issuer, None, Some(asked), false, session, inertia).map(Some)
 }
 
 /// Sends the signed-in user to sign in afresh at the vereniging's issuer, whose answer links the
@@ -130,7 +151,7 @@ pub(crate) async fn link(user: &User, session: &Session, inertia: &Inertia) -> l
         link: true,
     };
 
-    send(&issuer, None, Some(asked), session, inertia).map(Some)
+    send(&issuer, None, Some(asked), false, session, inertia).map(Some)
 }
 
 /// Tells whether the session holds a re-authentication of `user` through the issuer from the last
@@ -154,6 +175,7 @@ fn send(
     issuer: &Issuer,
     invitation: Option<Invited>,
     asked: Option<Asked>,
+    switching: bool,
     session: &Session,
     inertia: &Inertia,
 ) -> laravel::Result<HttpResponse> {
@@ -177,6 +199,7 @@ fn send(
             binding,
             invitation,
             reauthentication: asked,
+            switching,
         },
     );
 
@@ -209,8 +232,10 @@ pub async fn show(
         return confirm(&callback, pending, &auth, &session, &inertia, &request_id).await;
     }
     // A signed-in browser goes home, as from every page only a guest needs, unless it accepts an
-    // invitation.
-    let invited = pending.as_ref().is_some_and(|pending| pending.invitation.is_some());
+    // invitation or switches to another vereniging.
+    let invited = pending
+        .as_ref()
+        .is_some_and(|pending| pending.invitation.is_some() || pending.switching);
     if !invited && auth.check().await? {
         return Ok(redirect!(home::show));
     }

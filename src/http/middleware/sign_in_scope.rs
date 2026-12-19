@@ -29,6 +29,8 @@ struct Choice {
 
 const HARDWARE_KEY_DUE: &str = "hardware_key_due";
 
+const PROOFS: &str = "sign_in_proofs";
+
 /// The pages a user who must add a passkey that cannot be backed up can still reach.
 const OPEN_WHILE_DUE: [&str; 6] = [
     "account/passkeys",
@@ -40,7 +42,14 @@ const OPEN_WHILE_DUE: [&str; 6] = [
 ];
 
 /// What a user still changes in a vereniging that reads only: the own sessions and language.
-const STILL_WRITABLE: [&str; 4] = ["/sign-in", "/sessions", "/sessions/others", "/language"];
+const STILL_WRITABLE: [&str; 6] = [
+    "/sign-in",
+    "/vereniging-switches",
+    "/vereniging-switches/passkey",
+    "/sessions",
+    "/sessions/others",
+    "/language",
+];
 
 /// Returns why nothing changes any more in the vereniging: it is past its end date or its
 /// vereffening, or the stichting suspended it.
@@ -73,6 +82,7 @@ impl SignedIn {
     pub fn start(session: &Session, vereniging: VerenigingId) {
         let now = laravel::now().timestamp();
         session.forget(ONE_FACTOR);
+        session.forget(HARDWARE_KEY_DUE);
         session.put(
             SIGNED_IN,
             Self {
@@ -104,6 +114,54 @@ impl SignedIn {
         session.get::<bool>(HARDWARE_KEY_DUE) == Some(true)
     }
 
+    /// Keeps the session's sign-in of `user` while it switches to another vereniging, so switching
+    /// back asks no new sign-in.
+    pub fn keep(session: &Session, user: UserId) {
+        let Some(current) = session.get::<Self>(SIGNED_IN) else {
+            return;
+        };
+        let mut proofs = session.get::<Vec<Proof>>(PROOFS).unwrap_or_default();
+        proofs.retain(|proof| proof.vereniging != current.vereniging);
+        proofs.push(Proof {
+            vereniging: current.vereniging,
+            user,
+            at: current.at,
+            one_factor: session.get::<UserId>(ONE_FACTOR).is_some(),
+            hardware_key_due: Self::is_hardware_key_due(session),
+        });
+        session.put(PROOFS, proofs);
+    }
+
+    /// Takes the session back to the sign-in of `user` in `vereniging` it kept, with its start and
+    /// its strength, or returns `false` when it kept none.
+    // NOTE: ASVS 5.0 7.3.2: the kept start still counts, so the session's absolute timeout holds
+    // across switches; `holds` checks it and an ended session on the next request.
+    pub fn resume(session: &Session, vereniging: VerenigingId, user: UserId) -> bool {
+        let proofs = session.get::<Vec<Proof>>(PROOFS).unwrap_or_default();
+        let Some(proof) = proofs
+            .into_iter()
+            .find(|proof| proof.vereniging == vereniging && proof.user == user)
+        else {
+            return false;
+        };
+        session.put(
+            SIGNED_IN,
+            Self {
+                vereniging,
+                at: proof.at,
+                seen: laravel::now().timestamp(),
+            },
+        );
+        if proof.one_factor {
+            session.put(ONE_FACTOR, user);
+        } else {
+            session.forget(ONE_FACTOR);
+        }
+        Self::hardware_key_due(session, proof.hardware_key_due);
+
+        true
+    }
+
     /// Returns how long until this sign-in ends if its session stays idle from `now`.
     fn ends_in(&self, now: Timestamp) -> SignedDuration {
         (IDLE - now.duration_since(self.seen)).min(SESSION_LIFETIME - now.duration_since(self.at))
@@ -118,6 +176,16 @@ impl SignedIn {
                 .await?
                 .is_some_and(|user| user.sessions_ended_at.is_none_or(|ended| ended <= self.at)))
     }
+}
+
+/// A sign-in the session proved in a vereniging it switched away from.
+#[derive(Serialize, Deserialize)]
+struct Proof {
+    vereniging: VerenigingId,
+    user: UserId,
+    at: Timestamp,
+    one_factor: bool,
+    hardware_key_due: bool,
 }
 
 /// Returns how many seconds, rounded up, the session's sign-in has left while it stays idle, or

@@ -4,18 +4,20 @@
 
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
+use serde_json::json;
 
 use crate::http::handlers::home;
 use crate::http::middleware::sign_in_scope::SIGNED_IN;
 use crate::http::middleware::{SignedIn, session_ends_in};
 use crate::models::Locale;
-use crate::models::User;
+use crate::models::{SignInAccount, User};
 
 pub struct HandleInertiaRequests;
 
 impl inertia::Middleware for HandleInertiaRequests {
     /// Shares the locale and the session's time left with every page, and the frame of the app with
-    /// every page of a signed-in user, built when the page renders.
+    /// every page of a signed-in user with the verenigingen of the user's address, built when the page
+    /// renders.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let session = request.session()?;
         let mut shared = props! {
@@ -30,6 +32,24 @@ impl inertia::Middleware for HandleInertiaRequests {
             && let Some(user) = request.user::<User>().await?
             && user.vereniging_id == signed_in.vereniging
         {
+            if let Some(address) = user.sign_in_index.clone() {
+                let here = user.vereniging_id;
+                shared.insert(
+                    "memberships",
+                    inertia::lazy(async move || {
+                        Ok::<_, laravel::Error>(
+                            SignInAccount::of(&address)
+                                .await?
+                                .into_iter()
+                                .map(|account| {
+                                    let current = account.vereniging_id == here;
+                                    json!({ "id": account.vereniging_id, "name": account.name, "logo": account.logo, "current": current })
+                                })
+                                .collect::<Vec<_>>(),
+                        )
+                    }),
+                );
+            }
             shared.insert("shell", inertia::lazy(async move || home::shell(&user).await));
         }
 

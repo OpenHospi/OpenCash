@@ -1444,6 +1444,11 @@ const nl = {
         file: 'Bestand',
         page: (current: number, last: number) => `Pagina ${current} van ${last}`,
     },
+    switcher: {
+        title: 'Verenigingen',
+        switch: 'Vereniging wisselen',
+        current: 'Huidige vereniging',
+    },
     userMenu: {
         account: 'Mijn account',
     },

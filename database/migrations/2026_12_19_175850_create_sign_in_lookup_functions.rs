@@ -36,6 +36,38 @@ REVOKE ALL ON FUNCTION sign_in_verenigingen() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sign_in_verenigingen() TO opencash;
 ";
 
+// NOTE: docs/ARCHITECTURE.md 4.4 (owner, 2026-12-19; #812): the vereniging switcher lists the
+// accounts of the signed-in address in other verenigingen, by the platform-wide blind index of the
+// address the app already holds. It returns ids and the vereniging's name alone, and only accounts
+// that can sign in: with a passkey or an issuer account.
+const ACCOUNTS: &str = "
+CREATE POLICY sign_in_accounts ON users FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.sign_in_accounts', true) = 'on');
+CREATE POLICY sign_in_accounts ON verenigingen FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.sign_in_accounts', true) = 'on');
+CREATE POLICY sign_in_accounts ON passkeys FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.sign_in_accounts', true) = 'on');
+
+CREATE FUNCTION sign_in_accounts(address bytea) RETURNS TABLE (vereniging_id bigint, user_id bigint, name text)
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+    PERFORM set_config('opencash.sign_in_accounts', 'on', true);
+    RETURN QUERY
+        SELECT users.vereniging_id, users.id, verenigingen.name
+        FROM users
+        JOIN verenigingen ON verenigingen.id = users.vereniging_id
+        WHERE users.sign_in_index = address
+          AND (users.issuer_subject_index IS NOT NULL
+               OR EXISTS (SELECT FROM passkeys WHERE passkeys.user_id = users.id))
+        ORDER BY verenigingen.name, users.vereniging_id;
+    PERFORM set_config('opencash.sign_in_accounts', '', true);
+END $$;
+
+REVOKE ALL ON FUNCTION sign_in_accounts(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sign_in_accounts(bytea) TO opencash;
+";
+
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.query(LIST).unprepared().await.map(drop)
+    tx.query(LIST).unprepared().await?;
+    tx.query(ACCOUNTS).unprepared().await.map(drop)
 }

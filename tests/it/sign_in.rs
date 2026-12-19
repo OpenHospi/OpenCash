@@ -78,6 +78,11 @@ fn rp_id_hash() -> Vec<u8> {
 }
 
 impl Authenticator {
+    /// Returns the credential id in base64url, as the server's options carry it.
+    pub(crate) fn credential_id(&self) -> String {
+        b64(&self.id)
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).
