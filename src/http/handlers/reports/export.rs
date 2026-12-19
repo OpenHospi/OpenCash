@@ -224,11 +224,6 @@ impl Table {
     // NOTE: ISO 32000-1 9.6.2.2: the 14 standard fonts need no embedding; Courier's glyphs are all
     // 600 units wide, which right-aligns an amount without font metrics.
     fn pdf(&self, [signatures, signature, date]: [String; 3]) -> Vec<PdfPage> {
-        const SHORT: f32 = 210.0;
-        const LONG: f32 = 297.0;
-        const MARGIN: f32 = 15.0;
-        const SIZE: f32 = 9.0;
-        const LINE: f32 = 5.0;
         // A Courier glyph is 0.6 of the font size wide; one point is 0.3528 mm.
         const COURIER: f32 = 0.6 * SIZE * 0.3528;
         const AMOUNT: f32 = 30.0;
@@ -243,8 +238,6 @@ impl Table {
         // The first column (the account, the description) takes two shares of the room for text.
         let shares = self.text_columns() + 1;
         let share = (width - 2.0 * MARGIN - AMOUNT * amounts as f32) / shares as f32;
-        // Helvetica averages about half the font size per character; one stays free.
-        let fits = |width: f32| ((width / (0.5 * SIZE * 0.3528)) as usize).saturating_sub(1);
         let mut pages = Vec::new();
         let mut ops = Vec::new();
         let mut y = height - MARGIN;
@@ -403,18 +396,117 @@ fn write_sheet(sheet: &mut Worksheet, heading: &str, columns: &[String], rows: &
     Ok(())
 }
 
+/// The width and height of A4 in millimetres, the margin around a page, the font size in points
+/// and the height of a line in millimetres.
+const SHORT: f32 = 210.0;
+const LONG: f32 = 297.0;
+const MARGIN: f32 = 15.0;
+const SIZE: f32 = 9.0;
+const LINE: f32 = 5.0;
+
+/// How many characters of Helvetica fit in `width` millimetres: about half the font size per
+/// character, with one kept free.
+fn fits(width: f32) -> usize {
+    ((width / (0.5 * SIZE * 0.3528)) as usize).saturating_sub(1)
+}
+
 /// Cuts a sheet name to the 31 characters Excel allows (Excel, "Rename a worksheet").
 fn sheet_name(title: &str) -> String {
     title.chars().take(31).collect()
 }
 
-/// Several reports of one boekjaar as one download: one PDF, one workbook with a sheet per
-/// report, or a ZIP with a CSV per report.
+/// Several reports of one boekjaar as one download: one PDF, one workbook with a sheet per part,
+/// or a ZIP with a file per part.
 #[derive(Debug)]
 pub struct Bundle {
     pub title: String,
     pub boekjaar: String,
-    pub tables: Vec<Table>,
+    pub parts: Vec<Part>,
+}
+
+/// A part of a [`Bundle`]: a report, or a text such as the grondslagen of a toelichting.
+#[derive(Debug)]
+pub enum Part {
+    Table(Table),
+    Note(Note),
+}
+
+/// A text under a title, its paragraphs apart by line breaks.
+#[derive(Debug)]
+pub struct Note {
+    pub title: String,
+    pub text: String,
+}
+
+impl Note {
+    /// Lays the text out on portrait A4 pages in Helvetica, wrapped at the words.
+    fn pages(&self) -> Vec<PdfPage> {
+        let mut pages = Vec::new();
+        let mut ops = Vec::new();
+        let mut y = LONG - MARGIN;
+        let lines = std::iter::once((BuiltinFont::HelveticaBold, self.title.clone()))
+            .chain(std::iter::once((BuiltinFont::Helvetica, String::new())))
+            .chain(
+                wrapped(&self.text, fits(SHORT - 2.0 * MARGIN))
+                    .into_iter()
+                    .map(|line| (BuiltinFont::Helvetica, line)),
+            );
+        for (font, line) in lines {
+            if y < MARGIN {
+                pages.push(PdfPage::new(Mm(SHORT), Mm(LONG), std::mem::take(&mut ops)));
+                y = LONG - MARGIN;
+            }
+            ops.extend([
+                Op::StartTextSection,
+                Op::SetFont {
+                    font: PdfFontHandle::Builtin(font),
+                    size: Pt(SIZE),
+                },
+                Op::SetTextCursor {
+                    pos: Point::new(Mm(MARGIN), Mm(y)),
+                },
+                Op::ShowText {
+                    items: vec![TextItem::Text(line)],
+                },
+                Op::EndTextSection,
+            ]);
+            y -= LINE;
+        }
+        pages.push(PdfPage::new(Mm(SHORT), Mm(LONG), ops));
+
+        pages
+    }
+
+    /// Writes the title and the text on a sheet of their own, the text wrapped in one wide cell.
+    fn sheet(&self, workbook: &mut Workbook) -> laravel::Result<()> {
+        let sheet = workbook.add_worksheet().set_name(sheet_name(&self.title))?;
+        sheet.write_string_with_format(0, 0, neutralised(&self.title), &CellFormat::new().set_bold())?;
+        sheet.write_string_with_format(2, 0, neutralised(&self.text), &CellFormat::new().set_text_wrap())?;
+        sheet.set_column_width(0, 100)?;
+
+        Ok(())
+    }
+}
+
+/// Breaks `text` into lines of at most `fits` characters at the spaces, keeping its line breaks; a
+/// word longer than a line gets a line of its own.
+fn wrapped(text: &str, fits: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > fits {
+                lines.push(std::mem::take(&mut line));
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        lines.push(line);
+    }
+
+    lines
 }
 
 impl Bundle {
@@ -428,8 +520,11 @@ impl Bundle {
         let (extension, contents) = match format {
             Format::Pdf => {
                 let mut pages = Vec::new();
-                for table in &self.tables {
-                    pages.extend(table.pages()?);
+                for part in &self.parts {
+                    match part {
+                        Part::Table(table) => pages.extend(table.pages()?),
+                        Part::Note(note) => pages.extend(note.pages()),
+                    }
                 }
                 let pdf = PdfDocument::new(&heading)
                     .with_pages(pages)
@@ -438,18 +533,32 @@ impl Bundle {
             }
             Format::Xlsx => {
                 let mut workbook = Workbook::new();
-                for table in &self.tables {
-                    table.sheets(&mut workbook, Some(sheet_name(&table.title)))?;
+                for part in &self.parts {
+                    match part {
+                        Part::Table(table) => table.sheets(&mut workbook, Some(sheet_name(&table.title)))?,
+                        Part::Note(note) => note.sheet(&mut workbook)?,
+                    }
                 }
                 ("xlsx", workbook.save_to_buffer()?)
             }
             // NOTE: RFC 4180 section 2: every record of a file has the same fields, so each report
-            // is a file of its own.
+            // is a file of its own; a text is no table and goes in a plain text file.
             Format::Csv => {
                 let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-                for table in &self.tables {
-                    zip.start_file(format!("{}.csv", table.heading()), SimpleFileOptions::default())?;
-                    zip.write_all(&table.csv()?)?;
+                for part in &self.parts {
+                    match part {
+                        Part::Table(table) => {
+                            zip.start_file(format!("{}.csv", table.heading()), SimpleFileOptions::default())?;
+                            zip.write_all(&table.csv()?)?;
+                        }
+                        Part::Note(note) => {
+                            zip.start_file(
+                                format!("{} {}.txt", note.title, self.boekjaar),
+                                SimpleFileOptions::default(),
+                            )?;
+                            zip.write_all(format!("{}\n", note.text).as_bytes())?;
+                        }
+                    }
                 }
                 ("zip", zip.finish()?.into_inner())
             }

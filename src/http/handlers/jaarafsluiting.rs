@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The year end of a boekjaar as one page: the checklist, the term of the jaarstukken and the
-//! closing (docs/ARCHITECTURE.md 4.9 and 4.12).
+//! The year end of a boekjaar as one page: the checklist, the term of the jaarstukken, their
+//! grondslagen and the closing (docs/ARCHITECTURE.md 4.9 and 4.12).
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use crate::http::handlers::jaarstukken::grondslagen;
 use crate::http::handlers::reports::account_name;
 use crate::models::Locale;
 use crate::models::{
@@ -48,6 +49,7 @@ pub async fn show(
             checklist,
             open,
             term => JaarstukkenTerm::of(boekjaar).await?,
+            grondslagen => grondslagen(user.vereniging_id, Locale::of(&request)).await?,
             bestemming => bestemming(boekjaar, Locale::of(&request)).await?,
             canEdit => user.can(BoekjaarPolicy::manage, ()).await?,
         },

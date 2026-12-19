@@ -31,6 +31,15 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('Jaarstukken uiterlijk 31 dec 2027 op de ALV')).toBeVisible();
 
+    // The penningmeester rewrites the grondslagen OpenCash proposes.
+    await page.getByRole('button', { name: 'Grondslagen aanpassen' }).click();
+    const policies = page.getByRole('dialog');
+    await policies.getByRole('textbox', { name: 'Grondslagen' }).fill('Synthetisch: alles tegen verkrijgingsprijs.');
+    await expectNoAxeViolations(page);
+    await policies.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(policies).toHaveCount(0);
+    await expect(page.getByText('Synthetisch: alles tegen verkrijgingsprijs.')).toBeVisible();
+
     await page.getByRole('button', { name: 'Boekjaar afsluiten' }).click();
     const close = page.getByRole('alertdialog');
     await expect(close.getByRole('textbox', { name: '4 punten staan nog open. Waarom toch afsluiten?' })).toBeVisible();
