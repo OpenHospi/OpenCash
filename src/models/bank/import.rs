@@ -297,7 +297,8 @@ impl BankStatement {
 impl BankStatement {
     /// Stores the lines of bank account `account` read through Ponto from `from` on that it does
     /// not hold yet, as one statement without balances over their days, and returns how many it
-    /// stored. `source` names the run in the audit record.
+    /// stored; a line it holds takes the bank's changes ([`BankLine::take_bank_values`]). `source`
+    /// names the run in the audit record.
     ///
     /// # Errors
     ///
@@ -313,12 +314,16 @@ impl BankStatement {
     ) -> laravel::Result<u64> {
         let mut new = Vec::new();
         for line in lines {
-            if civil(line.booking_date)? >= from
-                && stored_under(vereniging, account, &line.key.to_stored(), None)
-                    .await?
-                    .is_none()
-            {
-                new.push(line);
+            let key = line.key.to_stored();
+            match stored_under(vereniging, account, &key, None).await? {
+                Some(stored) => {
+                    let details = LineDetails::of(key, line);
+                    stored
+                        .take_bank_values(civil(line.booking_date)?, line.amount.cents(), details, source)
+                        .await?;
+                }
+                None if civil(line.booking_date)? >= from => new.push(line),
+                None => {}
             }
         }
         let days = new.iter().map(|line| line.booking_date);
