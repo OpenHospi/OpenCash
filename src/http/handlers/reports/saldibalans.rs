@@ -8,6 +8,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -111,21 +112,25 @@ pub(crate) async fn table(boekjaar: &Boekjaar, locale: Locale) -> laravel::Resul
     for saldo in &saldi {
         let mut name = format!("{} {}", saldo.number, account_name(locale, &saldo.name, &saldo.name_en));
         if let Some(cents) = unappropriated(saldo, earlier, carrier) {
-            name = format!("{name} ({} {})", table.text("unappropriated")?, locale.money(cents));
+            name = format!(
+                "{name} ({} {})",
+                table.text("unappropriated")?,
+                locale.money(Cents::new(cents)?)
+            );
         }
         let row = vec![
             Cell::Text(name),
             Cell::Text(table.kind(saldo.kind())?),
-            Cell::Cents(saldo.cents.max(0)),
-            Cell::Cents((-saldo.cents).max(0)),
+            Cell::Cents(Cents::new(saldo.cents)?.max(Cents::ZERO)),
+            Cell::Cents(Cents::new(saldo.cents)?.negated().max(Cents::ZERO)),
         ];
         table.rows.push(row);
     }
     let total = vec![
         Cell::Text(table.text("total")?),
         Cell::Empty,
-        Cell::Cents(totals.debit),
-        Cell::Cents(totals.credit),
+        Cell::Cents(Cents::new(totals.debit)?),
+        Cell::Cents(Cents::new(totals.credit)?),
     ];
     table.rows.push(total);
 

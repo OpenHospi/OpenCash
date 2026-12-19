@@ -7,6 +7,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde_json::json;
 
 use super::export::{Cell, Table};
@@ -194,7 +195,12 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
     }
     let mut table =
         Table::new(locale, "balans", boekjaren.shown().label())?.columns(&["account", "amount", "previous"])?;
-    let previous_cell = |cents: Option<i64>| cents.map_or(Cell::Empty, Cell::Cents);
+    let previous_cell = |cents: Option<i64>| -> laravel::Result<Cell> {
+        Ok(match cents {
+            Some(cents) => Cell::Cents(Cents::new(cents)?),
+            None => Cell::Empty,
+        })
+    };
     for (key, side) in [("activa", &activa), ("passiva", &passiva)] {
         table
             .rows
@@ -211,16 +217,18 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
                 };
                 table.rows.push(vec![
                     Cell::Text(name),
-                    Cell::Cents(line.cents),
-                    previous_cell(line.previous),
+                    Cell::Cents(Cents::new(line.cents)?),
+                    previous_cell(line.previous)?,
                 ]);
             }
         }
         let label = format!("{} {}", table.text("total")?, table.text(key)?.to_lowercase());
         let (cents, previous) = total(side);
-        table
-            .rows
-            .push(vec![Cell::Text(label), Cell::Cents(cents), previous_cell(previous)]);
+        table.rows.push(vec![
+            Cell::Text(label),
+            Cell::Cents(Cents::new(cents)?),
+            previous_cell(previous)?,
+        ]);
     }
     table.signers = bestuurders(boekjaren.shown().vereniging_id).await?;
 

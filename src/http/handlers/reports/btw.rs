@@ -9,6 +9,7 @@ use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
+use opencash_money::Cents;
 use serde_json::{Value, json};
 
 use super::account_name;
@@ -206,14 +207,18 @@ pub(crate) async fn table(
         let (omzet, btw) = overview.amounts(rubriek.code);
         table.rows.push(vec![
             Cell::Text(format!("{} {}", rubriek.code, rubriek.label)),
-            rubriek.omzet.map_or(Cell::Empty, |_| Cell::Cents(omzet)),
-            rubriek.btw.map_or(Cell::Empty, |_| Cell::Cents(btw)),
+            rubriek
+                .omzet
+                .map_or(Ok(Cell::Empty), |_| Cents::new(omzet).map(Cell::Cents))?,
+            rubriek
+                .btw
+                .map_or(Ok(Cell::Empty), |_| Cents::new(btw).map(Cell::Cents))?,
         ]);
     }
     table.rows.push(vec![
         Cell::Text(table.text("totalBtw")?),
         Cell::Empty,
-        Cell::Cents(overview.total()),
+        Cell::Cents(Cents::new(overview.total())?),
     ]);
 
     Ok(table)

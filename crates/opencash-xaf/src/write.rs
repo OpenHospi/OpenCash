@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 
 use jiff::civil::Date;
-use opencash_money::{Balance, Cents, Side, Signed, decimal};
+use opencash_money::{Balance, Cents, Side, Signed};
 use quick_xml::escape::escape;
 
 use crate::error::{ErrorKind, Location, XafError};
@@ -130,8 +130,8 @@ impl Auditfile {
         let (debit, credit) = totals(lines.iter().map(|line| line.cents))?;
         out.push_str("\n<openingBalance>");
         text(out, "linesCount", &lines.len().to_string());
-        text(out, "totalDebit", &decimal(debit.get()));
-        text(out, "totalCredit", &decimal(credit.get()));
+        text(out, "totalDebit", &debit.decimal());
+        text(out, "totalCredit", &credit.decimal());
         for (nr, line) in (1_usize..).zip(lines) {
             out.push_str("\n<obLine>");
             text(out, "nr", &nr.to_string());
@@ -152,8 +152,8 @@ impl Auditfile {
         let (debit, credit) = totals(lines.map(|line| line.cents))?;
         out.push_str("\n<transactions>");
         text(out, "linesCount", &count.to_string());
-        text(out, "totalDebit", &decimal(debit.get()));
-        text(out, "totalCredit", &decimal(credit.get()));
+        text(out, "totalDebit", &debit.decimal());
+        text(out, "totalCredit", &credit.decimal());
         out.push_str("\n<journal>");
         text(out, "jrnID", "M");
         text(out, "desc", "Memoriaal");
@@ -204,7 +204,7 @@ fn text(out: &mut String, name: &str, value: &str) {
 // NOTE: XMLAuditfileFinancieelVersie_4.0_Toelichting section 3.6: an amount is a decimal with a
 // point as the decimal mark, without thousands separators or spaces, as the totals are too.
 fn amount(out: &mut String, cents: Cents) {
-    text(out, "amnt", &decimal(cents.magnitude().get()));
+    text(out, "amnt", &cents.magnitude().cents().decimal());
     text(out, "amntTp", if cents.get() < 0 { "C" } else { "D" });
 }
 

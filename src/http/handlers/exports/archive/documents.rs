@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use laravel::db;
-use opencash_money::decimal;
+use opencash_money::Cents;
 
 use super::Archive;
 use crate::models::{Boekjaar, Document, DocumentId};
@@ -67,7 +67,12 @@ pub(super) async fn documents(
             document.decrypt_name().await?,
             row.uploaded_by.to_string(),
             row.uploaded_at,
-            document.cents.map(decimal).unwrap_or_default(),
+            document
+                .cents
+                .map(Cents::new)
+                .transpose()?
+                .map(Cents::decimal)
+                .unwrap_or_default(),
             document.dated_on.map(|on| on.to_string()).unwrap_or_default(),
             document.decrypt_counterparty().await?.unwrap_or_default(),
         ]);

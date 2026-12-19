@@ -8,6 +8,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use opencash_money::Cents;
 use serde_json::json;
 
 use super::export::{Cell, Table};
@@ -120,7 +121,12 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
     let (baten, lasten) = (side(AccountKind::Baten), side(AccountKind::Lasten));
     let mut table = Table::new(locale, "staatVanBatenEnLasten", boekjaren.shown().label())?
         .columns(&["account", "kind", "amount", "previous"])?;
-    let previous_cell = |cents: Option<i64>| cents.map_or(Cell::Empty, Cell::Cents);
+    let previous_cell = |cents: Option<i64>| -> laravel::Result<Cell> {
+        Ok(match cents {
+            Some(cents) => Cell::Cents(Cents::new(cents)?),
+            None => Cell::Empty,
+        })
+    };
     let heading = |text: String| vec![Cell::Text(text), Cell::Empty, Cell::Empty, Cell::Empty];
     for (kind, side) in [(AccountKind::Baten, &baten), (AccountKind::Lasten, &lasten)] {
         let word = table.kind(kind)?;
@@ -130,8 +136,8 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
                 table.rows.push(vec![
                     Cell::Text(format!("{} {}", line.number, line.name)),
                     Cell::Text(word.clone()),
-                    Cell::Cents(line.cents),
-                    previous_cell(line.previous),
+                    Cell::Cents(Cents::new(line.cents)?),
+                    previous_cell(line.previous)?,
                 ]);
             }
         }
@@ -145,15 +151,15 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
         table.rows.push(vec![
             Cell::Text(label),
             Cell::Empty,
-            Cell::Cents(cents),
-            previous_cell(previous),
+            Cell::Cents(Cents::new(cents)?),
+            previous_cell(previous)?,
         ]);
     }
     table.rows.push(vec![
         Cell::Text(table.text("result")?),
         Cell::Empty,
-        Cell::Cents(result.saldo),
-        previous_cell(before.map(|result| result.saldo)),
+        Cell::Cents(Cents::new(result.saldo)?),
+        previous_cell(before.map(|result| result.saldo))?,
     ]);
     if !bestemming.is_empty() {
         table.rows.push(heading(table.text("resultaatbestemming")?));
@@ -165,7 +171,7 @@ pub(crate) async fn table(boekjaren: &Boekjaren, locale: Locale) -> laravel::Res
                     account_name(locale, &line.name, &line.name_en)
                 )),
                 Cell::Text(table.kind(AccountKind::EigenVermogen)?),
-                Cell::Cents(line.cents),
+                Cell::Cents(Cents::new(line.cents)?),
                 Cell::Empty,
             ]);
         }

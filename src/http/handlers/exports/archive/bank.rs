@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use laravel::db;
-use opencash_money::decimal;
+use opencash_money::Cents;
 
 use super::Archive;
 use crate::encryption::{self, KeyError};
@@ -81,21 +81,29 @@ pub(super) async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel:
     .await?;
     let table: Vec<_> = statements
         .into_iter()
-        .map(|row| {
-            vec![
+        .map(|row| -> laravel::Result<Vec<String>> {
+            Ok(vec![
                 row.id.to_string(),
                 ibans.get(&row.bank_account_id).cloned().unwrap_or_default(),
                 row.opening_on,
-                row.opening_cents.map(decimal).unwrap_or_default(),
+                row.opening_cents
+                    .map(Cents::new)
+                    .transpose()?
+                    .map(Cents::decimal)
+                    .unwrap_or_default(),
                 row.closing_on,
-                row.closing_cents.map(decimal).unwrap_or_default(),
+                row.closing_cents
+                    .map(Cents::new)
+                    .transpose()?
+                    .map(Cents::decimal)
+                    .unwrap_or_default(),
                 row.gap.to_string(),
                 row.imported_by.map(|user| user.to_string()).unwrap_or_default(),
                 row.imported_at,
                 row.source,
-            ]
+            ])
         })
-        .collect();
+        .collect::<laravel::Result<_>>()?;
     archive
         .csv(
             "bankafschriften.csv",
@@ -141,7 +149,7 @@ pub(super) async fn bank(archive: &mut Archive, boekjaar: &Boekjaar) -> laravel:
             line.bank_statement_id.to_string(),
             ibans.get(&line.bank_account_id).cloned().unwrap_or_default(),
             line.booked_on,
-            decimal(line.cents),
+            Cents::new(line.cents)?.decimal(),
             details.counterparty.unwrap_or_default(),
             details.iban.unwrap_or_default(),
             details.description,
