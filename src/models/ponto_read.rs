@@ -20,6 +20,10 @@ use crate::ponto::{Access, PontoClient, PontoError, SynchronizationStatus, Webho
 const SCHEDULE: &str = "ponto-read";
 /// How long a read the penningmeester asked for waits on Ponto's synchronization with the bank.
 const SYNCHRONIZATION_WAIT: Duration = Duration::from_secs(60);
+/// The cache key of the API Hub's webhook keys.
+const WEBHOOK_KEYS: &str = "ponto:webhook-keys";
+/// The cache key that marks a fetch of the webhook keys for an unknown `kid` in the last minute.
+const WEBHOOK_KEYS_FETCHED: &str = "ponto:webhook-keys:fetched";
 
 /// The read of one vereniging's bank accounts through Ponto Connect: on the schedule, or at the
 /// request of a penningmeester using OpenCash, whose IP address Ponto then asks for. It waits on
@@ -71,11 +75,22 @@ impl PontoConnection {
         if !ponto.enabled() {
             return None.or_abort(404);
         }
-        let keys: WebhookKeys = cache::remember("ponto:webhook-keys", 1.hour(), async || {
+        let keys: WebhookKeys = cache::remember(WEBHOOK_KEYS, 1.hour(), async || {
             Ok(ponto.webhook_keys().await.map_err(PontoConnectionError::Ponto)?)
         })
         .await?;
-        let webhook = match ponto.webhook(&keys, body, signature) {
+        let mut checked = ponto.webhook(&keys, body, signature);
+        // NOTE: Isabel API Hub webhooks, "Key Rotation": the keys rotate, so a `kid` the kept set
+        // lacks fetches them once more; at most once a minute, so forged calls cannot make OpenCash
+        // call the API Hub on every request.
+        if matches!(checked, Err(PontoError::Unsigned("kid")))
+            && cache::add(WEBHOOK_KEYS_FETCHED, true, 1.minute()).await?
+        {
+            let keys = ponto.webhook_keys().await.map_err(PontoConnectionError::Ponto)?;
+            checked = ponto.webhook(&keys, body, signature);
+            cache::put(WEBHOOK_KEYS, &keys, 1.hour()).await?;
+        }
+        let webhook = match checked {
             Err(PontoError::Unsigned(check)) => {
                 tracing::warn!(check, "a Ponto webhook call failed its signature check");
                 return None.or_abort(401);

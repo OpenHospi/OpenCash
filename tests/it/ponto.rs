@@ -112,6 +112,16 @@ fn without_ponto() -> Application {
     app::testing::configure().with_env("PONTO_CLIENT_ID", "").create()
 }
 
+/// The idempotency key of a request to the API Hub, when it carries a UUID v4 as one.
+// NOTE: Isabel API Hub API reference, "Idempotency": `Ibanity-Idempotency-Key`, a UUID v4.
+pub(crate) fn idempotency_key(request: &Request) -> Option<String> {
+    request
+        .header("ibanity-idempotency-key")
+        .and_then(|key| laravel::str::Uuid::parse_str(key).ok())
+        .filter(|key| key.get_version_num() == 4)
+        .map(|key| key.to_string())
+}
+
 /// Ponto's token answer with `scope`, the scopes Ponto granted.
 pub(crate) fn tokens(scope: &str) -> Value {
     json!({
@@ -328,6 +338,7 @@ async fn the_penningmeester_links_ponto_and_the_token_stays_encrypted(app: Appli
             && request.data()["grant_type"] == "authorization_code"
             && request.data()["code"] == "SyntheticCode01"
             && request.data()["client_id"] == CLIENT_ID
+            && idempotency_key(request).is_some()
             && URL_SAFE_NO_PAD.encode(digest(&SHA256, verifier.as_bytes())) == challenge
     });
     http.assert_sent(|request: &Request| {

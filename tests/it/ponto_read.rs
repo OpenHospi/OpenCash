@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use crate::bank_import::{Line, camt, iban, lines, register, upload};
 use crate::ponto::{
     ACCOUNT, API, ORGANIZATION, OTHER_ORGANIZATION, PONTO, REFRESH, SETTINGS, account, accounts, actions, connect,
-    connection, ponto, ponto_after, tokens, with_ponto,
+    connection, idempotency_key, ponto, ponto_after, tokens, with_ponto,
 };
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
@@ -228,8 +228,20 @@ async fn a_read_the_penningmeester_asks_for_synchronizes_first(app: Application)
                 && attributes["resourceId"] == ACCOUNT
                 && attributes["subtype"] == subtype
                 && attributes["customerIpAddress"] == "192.0.2.10"
+                && idempotency_key(request).is_some()
         });
     }
+    // Each POST carries a key of its own, so the API Hub keeps two requests apart.
+    let posts: Vec<Request> = http
+        .sent()
+        .into_iter()
+        .filter(|request| request.method() == Method::POST && request.url().contains(API))
+        .collect();
+    let keys: std::collections::HashSet<String> = posts
+        .iter()
+        .map(|request| idempotency_key(request).expect("an idempotency key"))
+        .collect();
+    assert_eq!(keys.len(), posts.len());
     http.assert_sent(|request: &Request| request.url() == format!("https://{API}/synchronizations/{SYNCHRONIZATION}"));
 
     Ok(())
@@ -354,6 +366,54 @@ async fn an_upload_leaves_the_days_ponto_reads_alone(app: Application) -> larave
         page.assert_inertia().page().flash["pontoSkipped"],
         json!({ "lines": 1, "from": "2026-09-01" })
     );
+
+    Ok(())
+}
+
+// NOTE: reliability.md, "Observability", and Ponto Connect v2 API reference, "Request ID": a
+// refused call reaches the log with Ponto's request id, the status and the code only, and Sentry
+// with the failure's type and status.
+#[laravel::test(app = with_ponto)]
+async fn a_refused_ponto_call_reaches_the_log_and_sentry_without_ledger_or_personal_data(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, _pen) = linked(&app, "A").await?;
+    let refused = client::response()
+        .status(403)
+        .header("ibanity-request-id", "00000000-0000-4000-8000-0000000e4401")
+        .json(json!({ "errors": [{
+            "code": "accountAccessForbidden",
+            "detail": format!("Account {ACCOUNT} with IBAN {} is not accessible", iban(1)),
+            "meta": { "resourceId": ACCOUNT },
+        }] }));
+    let _http = ponto_after(
+        client::fake().with(&format!("{API}/accounts*"), refused),
+        tokens(SCOPES),
+        ORGANIZATION,
+        vec![],
+    );
+
+    let (log, read) = crate::log::capture(PontoConnection::read(a, None)).await;
+    let error = read.expect_err("Ponto refused the read");
+    let events = sentry::test::with_captured_events(|| laravel::report(error));
+
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].exception[0].value.as_deref(), Some("502 Bad Gateway"));
+    let event = serde_json::to_string(&events[0]).expect("an event serialises");
+    for kept_out in [
+        ACCOUNT,
+        &iban(1),
+        REFRESH,
+        "SyntheticPontoAccessToken01",
+        "is not accessible",
+        "resourceId",
+    ] {
+        assert!(!event.contains(kept_out), "the event holds {kept_out}: {event}");
+        assert!(!log.contains(kept_out), "the log holds {kept_out}: {log}");
+    }
+    for kept in ["00000000-0000-4000-8000-0000000e4401", "403", "accountAccessForbidden"] {
+        assert!(log.contains(kept), "the log lacks {kept}: {log}");
+    }
 
     Ok(())
 }
