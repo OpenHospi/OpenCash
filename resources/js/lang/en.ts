@@ -1137,6 +1137,7 @@ const en: Messages = {
         },
         privacy: 'Stichting OpenHospi uses your name, e-mail address and role to check your signup.',
         privacyMore: 'Full privacy statement',
+        objection: 'You may object to this use of your data: e-mail',
         terms: 'Terms of use',
         agreement: 'Processing agreement',
         passkeyLine: 'You sign in with this passkey. Then your administration is ready.',

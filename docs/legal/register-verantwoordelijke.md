@@ -58,7 +58,7 @@ Voor de verwerkingen 2.1 tot en met 2.6 is de grondslag het gerechtvaardigd bela
 - **Betrokkenen:** bezoekers en gebruikers van OpenCash; het controleteam van de stichting.
 - **Gegevens:** het aantal inlogpogingen per IP-adres en per browser; het aantal aanmeldingen, codes en uploads per IP-adres; de logs van de webserver (IP-adres, tijd, opgevraagde pagina en verwijzende pagina zonder wat na het vraagteken staat, statuscode en browser); de overige logs van de servers; het logboek van de sleutelserver, waarin waarden onleesbaar gemaakt zijn; het logboek van de beslissingen van het controleteam, met alleen nummers.
 - **Ontvangers:** Hetzner (hoofdstuk 3).
-- **Wissen:** de tellers van inlogpogingen en uploads na 1 minuut, van codes na 1 uur, van aanmeldingen na 24 uur; de logs van de webserver na 14 dagen; het logboek van de sleutelserver na 90 dagen; de overige logs van de servers na hoogstens 1 jaar. Het logboek van beslissingen is een hash-keten die alleen aangevuld wordt; het bevat alleen nummers en blijft.
+- **Wissen:** de tellers van inlogpogingen na 1 minuut, van codes na 1 uur, van aanmeldingen en uploads per IP-adres na 24 uur; de logs van de webserver na 14 dagen; het logboek van de sleutelserver na 90 dagen; de overige logs van de servers na hoogstens 1 jaar. Het logboek van beslissingen is een hash-keten die alleen aangevuld wordt; het bevat alleen nummers en blijft.
 
 ### 2.5 Foutmeldingen en metingen
 
