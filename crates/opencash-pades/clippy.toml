@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: OpenHospi
+# SPDX-License-Identifier: MIT
+
+# Clippy reads the clippy.toml nearest to a crate's manifest and merges
+# nothing from a parent, so this file carries what the verifier needs of
+# the root one.
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+doc-valid-idents = ["OpenCash", "PAdES", "CAdES", ".."]

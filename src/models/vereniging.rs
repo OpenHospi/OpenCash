@@ -48,6 +48,7 @@ pub enum MailKind {
     PasskeyChanged,
     HardwareKeyRequired,
     TeamSignupNotice,
+    TeamKvkExtractNotice,
     AgreementConfirmed,
     AdminNotice,
     SuspensionNotice,
@@ -74,6 +75,7 @@ impl MailKind {
             | Self::PasskeyChanged
             | Self::HardwareKeyRequired
             | Self::TeamSignupNotice
+            | Self::TeamKvkExtractNotice
             | Self::AgreementConfirmed
             | Self::AdminNotice
             | Self::SuspensionNotice

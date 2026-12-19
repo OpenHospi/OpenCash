@@ -38,6 +38,7 @@ fn a_pending_vereniging_sends_only_the_allowed_kinds_of_mail() {
         MailKind::PasskeyChanged,
         MailKind::HardwareKeyRequired,
         MailKind::TeamSignupNotice,
+        MailKind::TeamKvkExtractNotice,
         MailKind::AgreementConfirmed,
         MailKind::AdminNotice,
         MailKind::SuspensionNotice,

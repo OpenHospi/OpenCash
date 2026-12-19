@@ -15,6 +15,9 @@
 #   processor-terms        the processing terms of Hetzner, Sentry and
 #                          Google that the verwerkersovereenkomst rests on
 #   case-law               the judgments docs/ARCHITECTURE.md cites
+#   signature-sources      the ETSI standards on PAdES, signature validation,
+#                          QC statements and trusted lists, and the KvK and
+#                          Logius pages the KvK extract check rests on
 #
 # Every file is pinned below by URL and sha256, and each tree by the digest
 # its row of docs/VERSIONS.md records. These sites put a fresh nonce or
@@ -50,7 +53,7 @@ cd "$root"
 # shellcheck disable=SC1091 # shellcheck is not run with -x; the library is checked on its own
 . "$root/scripts/vendor/lib/corpus.sh"
 
-trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law)
+trees=(fido-ctap privacy-guidance congressus-kennisbank processor-terms case-law signature-sources)
 
 # The docs/VERSIONS.md row that pins tree $1.
 row_of() {
@@ -60,6 +63,7 @@ row_of() {
     congressus-kennisbank) echo "Congressus kennisbank articles" ;;
     processor-terms) echo "Processor terms" ;;
     case-law) echo "Case law documents" ;;
+    signature-sources) echo "Signature sources" ;;
     *) die "no tree $1" ;;
   esac
 }
@@ -99,6 +103,14 @@ case-law rechtspraak/ECLI_NL_RBOVE_2017_417.xml c267f6dfc00ad365587ff86ec874cdef
 case-law curia/62020CJ0037.nl.xhtml d34a7e593912f2d513101967c1fd1374705329a9314f568b99c2f0dd3b468f34 https://publications.europa.eu/resource/cellar/a0a0b6de-6a48-11ed-b14f-01aa75ed71a1.0020.05/DOC_1
 case-law curia/62020CJ0184.nl.xhtml 47a046b9c8a94a77930338a3c235688ec20377823f1626690c9cb2472274c43e https://publications.europa.eu/resource/cellar/73030d0a-117c-11ed-8fa0-01aa75ed71a1.0018.05/DOC_1
 case-law curia/62021CJ0252.nl.xhtml 8c921c395dff9e486884be5024107d98aa4d0ff16c57e8607981cb1cc80a61c5 https://publications.europa.eu/resource/cellar/8e2539fb-1a3f-11ee-806b-01aa75ed71a1.0020.05/DOC_1
+signature-sources etsi/en_31914201v010201p.pdf 93e01407673ae22bdd0fadfc3a85df76411f1cfb1a3b53db47326a9d9658efb3 https://www.etsi.org/deliver/etsi_en/319100_319199/31914201/01.02.01_60/en_31914201v010201p.pdf
+signature-sources etsi/en_31914201v010301p.pdf 10c8ee4bd975013fa7d9a1434f56e48e7f2fe847472f0557704e633ff74d4b4c https://www.etsi.org/deliver/etsi_en/319100_319199/31914201/01.03.01_60/en_31914201v010301p.pdf
+signature-sources etsi/en_31910201v010401p.pdf 11168f0059997cb58915c83ec1347fc66fdbabcd827e5ca7c23ecaf3cf457b3d https://www.etsi.org/deliver/etsi_en/319100_319199/31910201/01.04.01_60/en_31910201v010401p.pdf
+signature-sources etsi/en_31941205v020401p.pdf 5ce35043d969b42eae8515b265a05fa94874e4251bf99a8586cd70422c527678 https://www.etsi.org/deliver/etsi_en/319400_319499/31941205/02.04.01_60/en_31941205v020401p.pdf
+signature-sources etsi/ts_119612v020401p.pdf 83285a1069e369d225cf16a0051a46b1f9d8961b6ad5d66bb7650351309a5196 https://www.etsi.org/deliver/etsi_ts/119600_119699/119612/02.04.01_60/ts_119612v020401p.pdf
+signature-sources kvk/uittreksel-handelsregister.html 98b6490ed898ffea401c8afcc0658277fa236e17c347ba8d74e963803e7bd4b2 https://www.kvk.nl/producten-bestellen/uittreksel-handelsregister-kamer-van-koophandel/ main
+signature-sources kvk/digitaal-gewaarmerkte-documenten.html 0e37b18ce49c625e6ae80aa1eae138316ca88806af543c13324e623e5b7a5cef https://www.kvk.nl/producten-bestellen/digitaal-gewaarmerkte-documenten/ main
+signature-sources logius/pkioverheid.html 65c1c4f0fc88465631996e21bdc012d70195f649e9de2ea70df51bdef70babae https://www.logius.nl/onze-dienstverlening/toegang/pkioverheid main
 FILES
 }
 
@@ -263,6 +275,23 @@ ABOUT
 - Licence: a Dutch judgment is free of copyright (Auteurswet art. 11,
   "rechterlijke uitspraken"); the Court's judgments state no terms in the
   file. All are kept in this cache with the other cited documents.
+ABOUT
+      ;;
+    signature-sources)
+      cat << 'ABOUT'
+# Provenance: the sources of the KvK extract check (cache only)
+
+- Sources: ETSI EN 319 142-1 V1.2.1 and V1.3.1 (PAdES), EN 319 102-1
+  V1.4.1 (signature validation), EN 319 412-5 V2.4.1 (QC statements) and
+  TS 119 612 V2.4.1 (trusted lists); the KvK pages on the extract and on
+  digitally certified documents; the Logius page on PKIoverheid
+- What it is read for: the PAdES verifier (`crates/opencash-pades`) and
+  the KvK extract check (`docs/ARCHITECTURE.md` 4.3)
+- Licence: ETSI reserves reproduction ("No part of this document may be
+  reproduced in any form, by any means and in any media, without the prior
+  written authorization of ETSI"), so the standards
+  are cache only; the KvK and Logius pages are kept in this cache with the
+  standards they are read with.
 ABOUT
       ;;
   esac

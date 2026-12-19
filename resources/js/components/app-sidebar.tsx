@@ -66,7 +66,8 @@ export interface Shell {
 /** Names a status of the vereniging that limits the app: suspended with the stichting's reason, in review, read-only before deletion, or leaving on a date. */
 export type Banner =
     | { kind: 'suspended'; reason: string | null }
-    | { kind: 'pending' }
+    /** `extract` says whether this user may upload the KvK extract that speeds the review up. */
+    | { kind: 'pending'; extract: boolean }
     | { kind: 'readonly'; date: string }
     | { kind: 'leaving'; date: string };
 

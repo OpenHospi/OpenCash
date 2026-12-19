@@ -158,6 +158,17 @@
             "in_use": "Al in gebruik (claim)",
             "none": "Geen KvK-nummer"
         },
+        "fast_lane": "Snelle route",
+        "yes": "Ja",
+        "no": "Nee",
+        "button": "Aanmelding bekijken",
+        "why": "Je krijgt deze e-mail omdat dit adres de aanmeldingen voor het OpenCash-team ontvangt."
+    },
+    "team_kvk_extract": {
+        "subject": "KvK-uittreksel gecontroleerd: :vereniging",
+        "title": "KvK-uittreksel gecontroleerd",
+        "body": ":vereniging uploadde een geldig KvK-uittreksel van een vereniging en staat nu vooraan in de wachtrij.",
+        "city": "Plaats",
         "button": "Aanmelding bekijken",
         "why": "Je krijgt deze e-mail omdat dit adres de aanmeldingen voor het OpenCash-team ontvangt."
     },

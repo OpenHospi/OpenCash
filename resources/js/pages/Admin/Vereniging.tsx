@@ -46,6 +46,7 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, dele
             [a.submitted, vereniging.submitted_at && date(vereniging.submitted_at)],
             [a.kvkNumber, vereniging.kvk_number],
             [a.kvkResult, vereniging.kvk_check && a.kvkChecks[vereniging.kvk_check]],
+            [a.kvkExtract, vereniging.kvk_extract && a.kvkExtracts[vereniging.kvk_extract]],
             [a.fast, vereniging.fast_lane === null ? null : vereniging.fast_lane ? a.yes : a.no],
             [a.city, vereniging.city],
             [a.login, vereniging.sign_in && a.signIns[vereniging.sign_in]],
