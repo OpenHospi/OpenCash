@@ -645,10 +645,11 @@ async fn the_budget_report_sets_planned_reserves_against_the_resultaatbestemming
     let text = csv.assert_ok().text();
     assert!(
         text.ends_with(
-            "\nReserveringen\n\
-             Omschrijving,Begroting,Realisatie\n\
-             Toevoeging aan Bestemmingsreserve lustrum,1500.00,1000.00\n\
-             Onttrekking aan Bestemmingsreserve overig,200.00,300.00\n"
+            "\n,,,,,\n\
+             Reserveringen,,,,,\n\
+             Omschrijving,Begroting,Realisatie,,,\n\
+             Toevoeging aan Bestemmingsreserve lustrum,1500.00,1000.00,,,\n\
+             Onttrekking aan Bestemmingsreserve overig,200.00,300.00,,,\n"
         ),
         "{text}"
     );

@@ -71,8 +71,8 @@ pub use admin::{
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
     Asset, AssetDepreciation, AssetError, AssetId, AssetKind, AssetSettings, DepreciationProposal, Disposal,
-    HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata, ProposedLine, RatioBasis,
-    RatioError, Ratios, Reconciled, Registered,
+    GroupMovement, HerzieningRatio, HerzieningRatioId, HerzieningRow, NewAsset, Opening, Pending, ProRata,
+    ProposedLine, RatioBasis, RatioError, Ratios, Reconciled, Registered,
 };
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
