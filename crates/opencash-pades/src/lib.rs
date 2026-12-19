@@ -19,8 +19,15 @@ pub use trusted_list::{TrustedList, TrustedListError};
 /// The most pages the verifier reads the text of.
 const MAX_PAGES: usize = 50;
 
-/// The most bytes the text of the pages may decompress to.
-const MAX_TEXT_BYTES: usize = 16 * 1024 * 1024;
+/// The most bytes the content of all pages may decompress to together, and the most one stream
+/// of the file may decompress to while it loads.
+// NOTE: OWASP ASVS 5.0 5.2.3: an upload is checked against a maximum uncompressed size before it
+// is expanded; a sealed extract of a few pages decodes to well under a megabyte.
+const MAX_DECOMPRESSED: usize = 16 * 1024 * 1024;
+
+/// The most bytes the certificates and CRLs of the document security store may decompress to
+/// together.
+const MAX_VALIDATION_BYTES: usize = 16 * 1024 * 1024;
 
 /// A PDF whose seal verified: the text of its signed revision, when it was sealed, and by whom.
 #[derive(Debug, Clone)]
