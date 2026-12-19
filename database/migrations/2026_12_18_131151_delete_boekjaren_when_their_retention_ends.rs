@@ -327,14 +327,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "admin_audit_records_action_check",
                 db::raw!(
                     "action IN ('signed_in', 'signed_out', 'vereniging_viewed', 'vereniging_suspended', 'suspension_lifted',
-                                'deletion_started', 'hold_started', 'hold_lifted')"
+                                'hold_started', 'hold_lifted')"
                 ),
             );
             // NOTE: docs/ARCHITECTURE.md 4.14: only the bestuur decides, a hold included.
             table.check(
                 "admin_audit_records_decision_check",
                 db::raw!(
-                    "action NOT IN ('vereniging_suspended', 'suspension_lifted', 'deletion_started', 'hold_started', 'hold_lifted')
+                    "action NOT IN ('vereniging_suspended', 'suspension_lifted', 'hold_started', 'hold_lifted')
                      OR (role = 'bestuur' AND vereniging_id IS NOT NULL)"
                 ),
             );

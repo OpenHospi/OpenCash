@@ -2,22 +2,26 @@
 // SPDX-License-Identifier: MIT
 
 //! A vereniging that leaves OpenCash: its own end date, the days it stays readable after it, and
-//! the day from which a person of the OpenCash team may delete it (docs/ARCHITECTURE.md 4.11).
+//! its deletion by the schedule once they passed (docs/ARCHITECTURE.md 4.11).
 
 use std::collections::BTreeSet;
 
 use laravel::auth::{Authorizable, policy};
-use laravel::db::{self, AssertSqlSafe, col};
+use laravel::db::{self, col};
 use laravel::errors::Status;
-use laravel::mail::Mailable;
+use laravel::mail::{self, Mailable};
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
+use laravel::storage;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{AuditAction, AuditRecord, Person, RoleKind, User, UserId, Vereniging, VerenigingId, today};
+use super::{
+    AuditAction, AuditRecord, MollieConnection, Person, RoleKind, User, UserId, Vereniging, VerenigingId, today,
+};
+use crate::encryption::{self, KeyError};
 use crate::http::handlers::language::Locale;
 
 /// The days after the end date that everything stays readable and the export downloads.
@@ -453,59 +457,101 @@ impl Vereniging {
         Ok(addresses)
     }
 
-    /// Deletes every row, session and queued or failed job of the current vereniging, as the owner
-    /// of the tables. Their triggers keep posted entries, bank lines and the audit chain; they are
-    /// off for this transaction only. A queued mail is found by the vereniging's `addresses`.
+    /// Deletes every vereniging whose read-only days have passed, unless an order to preserve its
+    /// data runs: its key first, then its documents, its queued jobs and its rows, then the
+    /// confirmation to its bestuur. The schedule runs it every day.
     ///
     /// # Errors
     ///
-    /// Returns the database's error, and the error of a queued mail that does not decrypt, either
-    /// of which rolls the whole deletion back.
-    // NOTE: PostgreSQL 18 documentation, ALTER TABLE ... DISABLE TRIGGER USER: only the owner may, it
-    // leaves the foreign keys on, and a rollback turns the triggers on again.
-    pub async fn erase(vereniging: VerenigingId, addresses: &BTreeSet<String>) -> laravel::Result<()> {
-        let triggers = |state: &str| -> String {
-            TENANT_TABLES
-                .iter()
-                .chain(&["verenigingen"])
-                .map(|table| format!("ALTER TABLE {table} {state} TRIGGER USER;"))
-                .collect()
-        };
-        db::default_connection()?
-            .query(AssertSqlSafe(triggers("DISABLE")))
-            .unprepared()
+    /// Returns [`ExitError::Capped`] when the daily cap kept a vereniging for the next run, which
+    /// fails the scheduled run so the team hears of it, and the first error of a deletion.
+    // NOTE: decision 4 on #759 (2026-12-18), docs/ARCHITECTURE.md 4.11 and 4.14; verwerkersovereenkomst
+    // art. 16: the key goes first, so whatever a later step leaves behind no longer decrypts.
+    pub async fn delete_departed() -> laravel::Result<()> {
+        let today = today()?;
+        let due = db::query!("SELECT verenigingen_to_delete({today})")
+            .select_as::<VerenigingId>()
             .await?;
-        // The sessions table of the framework knows the user, not the vereniging.
-        db::query!("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE vereniging_id = {vereniging})")
-            .statement()
-            .await?;
-        for &table in TENANT_TABLES {
-            db::table(table)
-                .filter(col("vereniging_id").eq(vereniging))
-                .delete()
-                .await?;
+        let mut capped = 0;
+        for vereniging in due {
+            if !delete_departed(vereniging, today).await? {
+                capped += 1;
+            }
         }
-        // NOTE: decision on #490 (2026-12-18): the reasons of its suspensions go with the vereniging;
-        // the chained records beside them hold ids only, so the admin chain stays whole.
-        db::query!(
-            "DELETE FROM admin_audit_reasons WHERE record_id IN
-               (SELECT id FROM admin_audit_records WHERE vereniging_id = {vereniging})"
-        )
-        .statement()
-        .await?;
-        erase_jobs(vereniging, addresses).await?;
-        db::query!("DELETE FROM verenigingen WHERE id = {vereniging}")
-            .statement()
-            .await?;
-        // The deferred foreign keys run now, as a table with pending trigger events stays as it is.
-        db::query!("SET CONSTRAINTS ALL IMMEDIATE").statement().await?;
-        db::default_connection()?
-            .query(AssertSqlSafe(triggers("ENABLE")))
-            .unprepared()
-            .await?;
+        if capped > 0 {
+            return Err(ExitError::Capped(capped).into());
+        }
 
         Ok(())
     }
+}
+
+/// Why the scheduled exit deletion stopped.
+#[derive(Debug, thiserror::Error)]
+pub enum ExitError {
+    /// More verenigingen were due than the three keys a day the database lets go.
+    #[error("{0} verenigingen wait for the next run: the daily cap of deleted keys is reached")]
+    Capped(usize),
+}
+
+/// Deletes one vereniging that left; tells false when the daily cap keeps it for the next run.
+async fn delete_departed(vereniging: VerenigingId, today: Date) -> laravel::Result<bool> {
+    // The checks, the admin record and the key's deletion share one transaction, so a key that
+    // OpenBao keeps leaves no record. A run after a restored backup finds the key gone already.
+    let started = vereniging
+        .scope(async || {
+            let outcome = db::query!("SELECT start_exit_deletion({today})")
+                .scalar::<String>()
+                .await?
+                .unwrap_or_default();
+            if !matches!(outcome.as_str(), "deleting" | "deleted_before") {
+                return Ok((outcome, Vec::new(), BTreeSet::new()));
+            }
+            let found = Vereniging::find(vereniging).await?.or_abort(404)?;
+            let read: laravel::Result<_> =
+                async { Ok((found.deletion_recipients().await?, found.addresses().await?)) }.await;
+            let (recipients, addresses) = match read {
+                Err(error) if error.is::<KeyError>() => Default::default(),
+                read => read?,
+            };
+            // NOTE: docs/ARCHITECTURE.md 5.1: OpenCash's access to the Mollie account ends with the
+            // vereniging; the refresh token decrypts only while the key exists.
+            match MollieConnection::end_unattended(vereniging, "exit.delete").await {
+                Err(error) if error.is::<KeyError>() => {}
+                ended => ended?,
+            }
+            encryption::delete_key(vereniging).await?;
+            Ok((outcome, recipients, addresses))
+        })
+        .await?;
+    let (outcome, recipients, addresses) = started;
+    match outcome.as_str() {
+        "deleting" | "deleted_before" => {}
+        "capped" => return Ok(false),
+        _ => return Ok(true),
+    }
+
+    // The documents go before the rows, so a failed storage leaves the vereniging for the next run.
+    for folder in ["documents", "bank_files"] {
+        storage::delete_directory(&format!("{folder}/{vereniging}")).await?;
+    }
+    erase_jobs(vereniging, &addresses).await?;
+    let tables = TENANT_TABLES.to_vec();
+    vereniging
+        .scope(async || {
+            db::query!("SELECT erase_vereniging(ARRAY(SELECT jsonb_array_elements_text({tables}::jsonb)))")
+                .statement()
+                .await
+                .map(drop)
+        })
+        .await?;
+    // NOTE: AVG art. 28 lid 3 onder g: the mail says the backups that still hold the vereniging
+    // expire within 35 days.
+    for (person, mail) in recipients {
+        mail::to(&person).queue(mail).await?;
+    }
+
+    Ok(true)
 }
 
 /// The recipients of a queued mail, as the framework seals it with the application key.
