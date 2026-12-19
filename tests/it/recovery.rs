@@ -3,8 +3,10 @@
 
 //! The recovery of an account with a recovery code and an e-mailed code (#442).
 
+use app::config::services::OpenBao;
 use app::mail::{PasskeyNotice, RecoveryCodeMail};
 use app::models::{AuditAction, AuditRecord, PasskeyChange, VerenigingId};
+use laravel::http::client;
 use laravel::mail;
 use laravel::queue;
 use laravel::testing::TestResponse;
@@ -279,6 +281,50 @@ async fn the_recovery_pages_are_for_guests_only(app: Application) -> laravel::Re
             .await
             .assert_redirect_to("/home");
     }
+
+    Ok(())
+}
+
+/// Returns the OpenBao calls `http` recorded after the first `from`, by method and path.
+fn bao_calls(http: &client::HttpFake, from: usize) -> Vec<String> {
+    http.sent()
+        .iter()
+        .skip(from)
+        .map(|request| {
+            let url = request.url();
+            let path = url.find("/v1/").map_or(url, |at| &url[at..]);
+            format!("{} {path}", request.method())
+        })
+        .collect()
+}
+
+// NOTE: ASVS 5.0 6.3.8: "different response times" must not tell which users exist. A known
+// address with a wrong code and an unknown address make the same OpenBao calls and the same query,
+// so they do the same work; only the right pair goes on to the account.
+#[laravel::test]
+async fn a_known_and_an_unknown_address_do_the_same_work(app: Application) -> laravel::Result<()> {
+    let (_, codes, _) = enrolled_with_codes(&app).await?;
+    let _mail = mail::fake();
+    let bao = laravel::config()
+        .section::<OpenBao>()
+        .address
+        .trim_end_matches('/')
+        .to_owned();
+    let http = client::fake().allow_stray_requests([format!("{bao}/*")]);
+
+    let before = http.sent().len();
+    start(&app, "nobody@example.test", codes[0].as_str())
+        .await
+        .assert_redirect_to(CODE);
+    let unknown = bao_calls(&http, before);
+    let before = http.sent().len();
+    start(&app, "pen@example.test", "000000000000000000000000000000")
+        .await
+        .assert_redirect_to(CODE);
+    let known = bao_calls(&http, before);
+
+    assert!(!unknown.is_empty(), "the address is looked up through OpenBao");
+    assert_eq!(known, unknown, "no vereniging key is touched for a known address");
 
     Ok(())
 }
