@@ -114,6 +114,8 @@ pub mod site;
 pub mod skipped_start_items;
 pub mod subkostenplaatsen;
 pub mod subkostenplaatsen_layer;
+pub mod takeover;
+pub mod takeover_objections;
 pub mod te_verwerken;
 pub mod user_invitations;
 pub mod users;

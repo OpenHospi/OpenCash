@@ -49,11 +49,11 @@ pub async fn aanmelden(Query(query): Query<StepQuery>) -> laravel::Result<Page> 
     ))
 }
 
-/// Shows how a new board claims the administration (docs/ARCHITECTURE.md 4.3).
+/// Shows the first page of a new board's takeover request (docs/ARCHITECTURE.md 4.3).
 pub async fn overnemen() -> laravel::Result<Page> {
     Ok(inertia::render(
-        "Fixtures/Public/Overnemen",
-        props! { vereniging => "Studievereniging Voorbeeld" },
+        "Auth/Takeover",
+        props! { page => "applicant", applicant => None::<()> },
     ))
 }
 

@@ -51,6 +51,7 @@ mod second_factor;
 mod sign_in_domain;
 mod signup;
 mod subkostenplaats;
+mod takeover;
 mod user;
 mod vereniging;
 pub mod xaf_switch;
@@ -58,8 +59,8 @@ pub mod xaf_switch;
 pub use aan_de_slag::{StartItem, StartPolicy, StartStep};
 pub use account::{Account, AccountChange, AccountId, AccountKind, Bookable, NewAccount, RgsChoice, RgsMove, ShowWhen};
 pub use admin::{
-    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminQuestion, AdminRole, AdminVereniging,
-    RejectionReason,
+    Admin, AdminAction, AdminAuditReason, AdminAuditRecord, AdminNotice, AdminQuestion, AdminRole,
+    AdminTakeoverRequest, AdminVereniging, RejectionReason,
 };
 pub use agreement::{AgreementAcceptance, AgreementError, LegalText};
 pub use asset::{
@@ -149,6 +150,10 @@ pub use signup::{
     SignupVereniging, TeamSignupMail, TeamSignupNotice, VerenigingKind,
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
+pub use takeover::{
+    NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverMailing, TakeoverObjectedMail, TakeoverPolicy,
+    TakeoverRequest, TakeoverRequestedMail, TeamTakeoverMail, TeamTakeoverNotice,
+};
 pub use user::{Person, User, UserId, Users};
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, Vereniging, VerenigingId, VerenigingStatus,

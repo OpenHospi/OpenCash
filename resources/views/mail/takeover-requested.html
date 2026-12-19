@@ -1,0 +1,16 @@
+{#-
+    SPDX-FileCopyrightText: OpenHospi
+    SPDX-License-Identifier: MIT
+
+    The notice to a role holder of a request to take the administration over.
+-#}
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+{%- set m = t.takeover_requested -%}
+<h1>{{ m.title }}</h1>
+<p>{{ m.body|replace(":applicant", applicant)|replace(":vereniging", vereniging)|replace(":role", m.roles[board_role]) }}</p>
+<p>{{ m.object|replace(":until", until)|replace(":applicant", applicant) }}</p>
+{{ mail.button(t.open, link) }}
+{% endblock %}
