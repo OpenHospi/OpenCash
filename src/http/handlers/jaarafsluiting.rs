@@ -7,9 +7,14 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::models::{BoekjaarId, BoekjaarPolicy, Boekjaren, Checklist, JaarstukkenTerm, LedgerPolicy, User};
+use crate::http::handlers::language::Locale;
+use crate::http::handlers::reports::account_name;
+use crate::models::{
+    Boekjaar, BoekjaarId, BoekjaarPolicy, Boekjaren, Checklist, JaarstukkenTerm, LedgerPolicy, Resultaatbestemming,
+    User, reserve_accounts,
+};
 
 /// Picks the boekjaar.
 #[laravel::query]
@@ -22,6 +27,7 @@ pub struct JaarafsluitingQuery {
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<JaarafsluitingQuery>,
+    request: Request,
 ) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let boekjaren = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
@@ -42,7 +48,36 @@ pub async fn show(
             checklist,
             open,
             term => JaarstukkenTerm::of(boekjaar).await?,
+            bestemming => bestemming(boekjaar, Locale::of(&request)).await?,
             canEdit => user.can(BoekjaarPolicy::manage, ()).await?,
         },
     ))
+}
+
+/// The resultaatbestemming of the boekjaar: OpenCash's proposal per bestemmingsreserve with its
+/// name, the reserve that takes the rest, and the entry once it is booked.
+async fn bestemming(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Value> {
+    let proposal = Resultaatbestemming::propose(boekjaar).await?;
+    let reserves = reserve_accounts(boekjaar.vereniging_id).await?;
+    let name = |id| {
+        reserves.iter().find(|reserve| reserve.id == id).map(|reserve| {
+            format!(
+                "{} {}",
+                reserve.number,
+                account_name(locale, &reserve.name, &reserve.name_en)
+            )
+        })
+    };
+
+    Ok(json!({
+        "result": proposal.result,
+        "lines": proposal.lines.iter().map(|line| json!({
+            "account": line.account,
+            "name": name(line.account),
+            "added": line.added,
+            "withdrawn": line.withdrawn,
+        })).collect::<Vec<_>>(),
+        "restTo": proposal.rest_to.and_then(name),
+        "entry": proposal.entry,
+    }))
 }

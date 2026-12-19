@@ -15,7 +15,7 @@ use crate::config::signup::KvkExtractTrust;
 use crate::http::handlers::language::Locale;
 use crate::kvk::extract::{self, Extract, Outcome};
 use crate::models::{
-    AuditAction, AuditRecord, MailKind, RoleKind, Signup, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
+    AuditAction, AuditRecord, MailKind, Signup, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
 };
 
 /// What the check of the KvK extract a bestuurslid uploaded found (`docs/ARCHITECTURE.md` 4.3).
@@ -51,7 +51,7 @@ impl KvkExtractPolicy {
     /// Allows a bestuurslid while the extract can still move the application up.
     pub async fn upload(user: &User) -> laravel::Result<bool> {
         let role = user.role().await?;
-        if !role.is_some_and(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur)) {
+        if !role.is_some_and(|role| role.kind.is_bestuur()) {
             return Ok(false);
         }
         let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
