@@ -58,14 +58,15 @@ BEGIN
     RAISE EXCEPTION 'asset % is booked and kept', OLD.id
         USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'assets_kept';
 END $$;
-CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON assets FOR EACH ROW EXECUTE FUNCTION assets_kept();
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON assets
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION assets_kept();
 
 CREATE FUNCTION asset_depreciations_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION 'a booked depreciation is kept' USING ERRCODE = 'integrity_constraint_violation';
 END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON asset_depreciations
-    FOR EACH ROW EXECUTE FUNCTION asset_depreciations_kept();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION asset_depreciations_kept();
 
 ALTER TABLE assets ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON assets USING (vereniging_id = current_vereniging());
@@ -76,23 +77,6 @@ GRANT SELECT (id, vereniging_id, name), UPDATE (name) ON assets TO opencash_reke
 ";
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    // The activeringsgrens and the default afschrijvingstermijn of a new asset, none until set.
-    tx.schema()
-        .alter("verenigingen", |table| {
-            table.big_integer("activeringsgrens").nullable();
-            table.small_integer("afschrijvingstermijn").nullable();
-            table.check("verenigingen_activeringsgrens_check", db::raw!("activeringsgrens > 0"));
-            table.check(
-                "verenigingen_afschrijvingstermijn_check",
-                db::raw!("afschrijvingstermijn BETWEEN 1 AND 50"),
-            );
-        })
-        .await?;
-    tx.schema()
-        .alter("journal_lines", |table| {
-            table.unique(["vereniging_id", "id"]);
-        })
-        .await?;
     tx.schema()
         .create("assets", |table| {
             table.id();

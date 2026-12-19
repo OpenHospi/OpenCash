@@ -34,6 +34,12 @@ CREATE TRIGGER postings_kept BEFORE UPDATE OR DELETE ON accounts
 
 ALTER TABLE accounts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON accounts USING (vereniging_id = current_vereniging());
+
+-- A vereniging's accounts share one RGS version, so a new account or boekjaar takes theirs; a
+-- vereniging without accounts starts on the version of the default chart of accounts.
+CREATE FUNCTION current_rgs_version() RETURNS text LANGUAGE sql STABLE
+    RETURN coalesce((SELECT rgs_version FROM accounts WHERE vereniging_id = current_vereniging() LIMIT 1), '3.9');
+ALTER TABLE accounts ALTER COLUMN rgs_version SET DEFAULT current_rgs_version();
 ";
 
 // An account number has the vereniging's length, checked at commit so the penningmeester can
@@ -61,12 +67,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // `accounts/<id>/name_en`.
             table.binary("name");
             table.binary("name_en");
-            table.text("rgs_version").default("3.9");
+            table.text("rgs_version");
             table.text("rgs_code");
             table.boolean("rgs_bookable").default(true);
             table.text("show_when");
             table.boolean("enabled");
             table.foreign_id("kostenplaats_id").nullable();
+            // NOTE: Wet OB 1968 art. 11 lid 1 names the exempt handelingen; the penningmeester marks
+            // the accounts their omzet goes to, so the pro rata counts it (UB OB 1968 art. 11 lid 1
+            // onder c).
+            table.boolean("vrijgesteld").default(false);
             table.unique(["vereniging_id", "id"]);
             table.unique(["vereniging_id", "number"]);
             table

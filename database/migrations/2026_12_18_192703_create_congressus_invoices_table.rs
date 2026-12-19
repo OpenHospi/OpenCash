@@ -3,8 +3,11 @@
 
 use laravel::db::{self, Transaction};
 
-// The schema builder has no row-level security, no NULLS NOT DISTINCT and no triggers.
+// The schema builder has no row-level security, NULLS NOT DISTINCT, triggers or grants.
 const RULES: &str = "
+ALTER TABLE congressus_invoices ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY vereniging ON congressus_invoices USING (vereniging_id = current_vereniging());
+
 ALTER TABLE congressus_revenue_accounts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON congressus_revenue_accounts USING (vereniging_id = current_vereniging());
 -- One account per invoice type, a type Congressus leaves empty included, and percentage.
@@ -45,18 +48,56 @@ END $$;
 CREATE TRIGGER redacted BEFORE UPDATE ON congressus_invoices
     FOR EACH ROW EXECUTE FUNCTION congressus_invoice_redacted();
 GRANT SELECT (id, vereniging_id, details), UPDATE (details) ON congressus_invoices TO opencash_rekey;
+
+-- The daily run finds the approved verenigingen with a Congressus key, up to their end date and the
+-- end of their vereffening, when they read only. It answers ids alone.
+CREATE POLICY congressus_sync ON congressus_keys FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.congressus_sync', true) = 'on');
+CREATE POLICY congressus_sync ON verenigingen FOR SELECT TO opencash_owner
+    USING (current_setting('opencash.congressus_sync', true) = 'on');
+CREATE FUNCTION verenigingen_with_congressus_key(today date) RETURNS SETOF bigint
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+    PERFORM set_config('opencash.congressus_sync', 'on', true);
+    RETURN QUERY SELECT k.vereniging_id FROM congressus_keys k
+        JOIN verenigingen v ON v.id = k.vereniging_id
+        WHERE v.status = 'active' AND NOT coalesce(least(v.leaves_on, v.liquidation_ended_on) < today, false);
+    PERFORM set_config('opencash.congressus_sync', '', true);
+END $$;
+REVOKE EXECUTE ON FUNCTION verenigingen_with_congressus_key(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION verenigingen_with_congressus_key(date) TO opencash;
 ";
 
-// What became of each Congressus sale invoice in Te verwerken, and the revenue account the
-// penningmeester remembered per invoice type and btw percentage (docs/ARCHITECTURE.md 4.4, #58).
+// The Congressus sale invoices of a vereniging, once each on their Congressus id
+// (docs/ARCHITECTURE.md 4.4, #697), and what Te verwerken made of them (#58).
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
-        .alter("congressus_invoices", |table| {
+        .create("congressus_invoices", |table| {
+            table.id();
+            table
+                .foreign_id("vereniging_id")
+                .default(db::raw!("current_vereniging()"))
+                .references("verenigingen");
+            table.big_integer("congressus_id");
+            table.date("invoice_date").nullable();
+            table.text("status");
+            // Ten-thousandths of a euro, the scale Congressus states amounts in.
+            table.big_integer("price_inclusive_vat");
+            table.big_integer("price_exclusive_vat");
+            table.big_integer("vat");
+            table.big_integer("price_paid");
+            table.big_integer("price_unpaid");
+            // Encrypted as record `congressus_invoices/<id>/details`.
+            table.binary("details");
+            table.timestamp_tz("synced_at").use_current();
+            // What became of the invoice in Te verwerken (docs/ARCHITECTURE.md 4.4, #58).
             table.foreign_id("journal_entry_id").nullable();
             table.foreign_id("write_off_entry_id").nullable();
             table.timestamp_tz("skipped_at").nullable();
             // When a redaction took the personal data out of the details.
             table.timestamp_tz("redacted_at").nullable();
+            table.unique(["vereniging_id", "id"]);
+            table.unique(["vereniging_id", "congressus_id"]);
             table.unique(["vereniging_id", "journal_entry_id"]);
             table.unique(["vereniging_id", "write_off_entry_id"]);
             table
@@ -79,8 +120,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "congressus_invoices_redacted_check",
                 db::raw!("redacted_at IS NULL OR journal_entry_id IS NOT NULL"),
             );
+
+            table.check(
+                "congressus_invoices_status_check",
+                db::raw!("status IN ('open', 'pending_payment', 'late', 'reminded', 'paid', 'uncollectible')"),
+            );
         })
         .await?;
+    // The revenue account the penningmeester remembered per invoice type and btw percentage.
     tx.schema()
         .create("congressus_revenue_accounts", |table| {
             table.id();

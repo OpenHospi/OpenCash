@@ -37,13 +37,6 @@ GRANT EXECUTE ON FUNCTION verenigingen_with_dormancy_due(date) TO opencash;
 // one notice at 24 months; a day holds no more than the date.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
-        .alter("verenigingen", |table| {
-            table
-                .date("role_signed_in_on")
-                .default(db::raw!("(now() AT TIME ZONE 'Europe/Amsterdam')::date"));
-        })
-        .await?;
-    tx.schema()
         .create("dormancy_notices", |table| {
             table.id();
             table

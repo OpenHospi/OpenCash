@@ -14,7 +14,7 @@ BEGIN
         CONSTRAINT = 'bank_files_kept';
 END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON bank_files
-    FOR EACH ROW EXECUTE FUNCTION bank_files_kept();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION bank_files_kept();
 CREATE TRIGGER kept_whole BEFORE TRUNCATE ON bank_files
     FOR EACH STATEMENT EXECUTE FUNCTION bank_files_kept();
 

@@ -6,19 +6,6 @@ use laravel::db::{self, Transaction};
 // The tables of the first XAF import kept saldi per account only; a switch in the middle of a
 // boekjaar needs every line. They take no row before this release, so they are replaced, and the
 // migration stops if one holds a row anyway rather than lose it.
-const REPLACE: &str = "
-DO $$
-BEGIN
-    IF EXISTS (SELECT FROM xaf_imports) THEN
-        RAISE EXCEPTION 'xaf_imports holds rows; move them to xaf_switches before this migration';
-    END IF;
-END $$;
-DROP TABLE xaf_import_accounts;
-DROP TABLE xaf_imports;
-DROP FUNCTION xaf_import_kept();
-DROP FUNCTION xaf_import_account_kept();
-";
-
 // Once its opening entry is posted, a switch is the history of the vereniging before OpenCash:
 // nothing changes it but a new data key on its encrypted fields, and the deletion of the
 // vereniging turns these triggers off. Before that, the penningmeester maps and may drop it.
@@ -50,7 +37,7 @@ BEGIN
     RETURN coalesce(NEW, OLD);
 END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_switches
-    FOR EACH ROW EXECUTE FUNCTION xaf_switch_kept();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_switch_kept();
 
 -- The encrypted columns of each table, which a new data key rewrites as the rekey user.
 CREATE FUNCTION xaf_part_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
@@ -72,10 +59,14 @@ BEGIN
 
     RETURN coalesce(NEW, OLD);
 END $$;
-CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_files FOR EACH ROW EXECUTE FUNCTION xaf_part_kept();
-CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_accounts FOR EACH ROW EXECUTE FUNCTION xaf_part_kept();
-CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_codes FOR EACH ROW EXECUTE FUNCTION xaf_part_kept();
-CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_lines FOR EACH ROW EXECUTE FUNCTION xaf_part_kept();
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_files
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_part_kept();
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_accounts
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_part_kept();
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_codes
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_part_kept();
+CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON xaf_lines
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION xaf_part_kept();
 -- The rekey user rewrites the encrypted columns of a confirmed switch, and reads what the trigger
 -- above needs to find the switch.
 GRANT SELECT (id, vereniging_id, journal_entry_id) ON xaf_switches TO opencash_rekey;
@@ -119,25 +110,6 @@ BEGIN
 END $$;
 CREATE TRIGGER xaf_switch BEFORE INSERT ON journal_entries
     FOR EACH ROW EXECUTE FUNCTION xaf_switch_before();
-
--- Every report reads the posted lines and the history of a confirmed switch together: the lines of
--- the current file up to the switch date, each transaction of it one entry. `corrected` marks an
--- entry that reverses another or that another reverses.
-CREATE VIEW ledger_lines WITH (security_invoker = true) AS
-SELECT l.vereniging_id, l.id, l.journal_entry_id, NULL::bigint AS xaf_line_id, 'j' || e.id AS entry_key,
-       e.boekjaar_id, e.booked_on, e.number, NULL::text AS transaction, e.opening, opens(e) AS opens,
-       e.reverses IS NOT NULL OR EXISTS (SELECT FROM journal_entries c
-                                          WHERE c.vereniging_id = e.vereniging_id AND c.reverses = e.id) AS corrected,
-       l.account_id, l.kostenplaats_id, l.subkostenplaats_id, l.amount, l.btw_code, l.rgs_mutatie
-  FROM journal_lines l
-  JOIN journal_entries e ON e.vereniging_id = l.vereniging_id AND e.id = l.journal_entry_id
-UNION ALL
-SELECT x.vereniging_id, x.id, NULL, x.id, 'x' || f.id || '/' || x.journal || '/' || x.transaction,
-       s.boekjaar_id, x.booked_on, NULL, x.transaction, false, false, false, x.account_id, x.kostenplaats_id, x.subkostenplaats_id, x.amount, x.btw_code, NULL
-  FROM xaf_lines x
-  JOIN xaf_files f ON f.vereniging_id = x.vereniging_id AND f.id = x.xaf_file_id AND f.kind = 'lopend'
-  JOIN xaf_switches s ON s.vereniging_id = f.vereniging_id AND s.id = f.xaf_switch_id
- WHERE s.journal_entry_id IS NOT NULL AND NOT x.opening;
 ";
 
 // NOTE: docs/ARCHITECTURE.md 4.12 (owner, 2026-12-18 on #107 and #599): a vereniging switches on
@@ -145,7 +117,6 @@ SELECT x.vereniging_id, x.id, NULL, x.id, 'x' || f.id || '/' || x.journal || '/'
 // closed elsewhere. Each file stays as it came, encrypted as record `xaf_files/<id>/file`; each
 // transaction line becomes a history line that the reports read beside the posted lines.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.query(REPLACE).unprepared().await?;
     tx.schema()
         .create("xaf_switches", |table| {
             table.id();

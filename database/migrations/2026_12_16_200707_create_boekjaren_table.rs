@@ -8,7 +8,8 @@ const RULES: &str = "
 ALTER TABLE boekjaren ADD CONSTRAINT boekjaren_vereniging_id_follows_unique
     UNIQUE NULLS NOT DISTINCT (vereniging_id, follows);
 
--- Only the state moves, and a vastgesteld boekjaar never changes again.
+-- A boekjaar keeps the RGS version it opened with, and only the state moves; a vastgesteld boekjaar
+-- never changes again.
 CREATE FUNCTION boekjaar_final() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF TG_OP = 'DELETE' OR OLD.state = 'vastgesteld'
@@ -18,17 +19,23 @@ BEGIN
 
     RETURN NEW;
 END $$;
-CREATE TRIGGER final BEFORE UPDATE OR DELETE ON boekjaren FOR EACH ROW EXECUTE FUNCTION boekjaar_final();
+CREATE TRIGGER final BEFORE UPDATE OR DELETE ON boekjaren
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION boekjaar_final();
 
--- A closed boekjaar keeps the RGS code each account had when it closed; an open one follows the
--- account, so a new code applies to open boekjaren only. Reopening lets it follow again.
+-- A closed boekjaar keeps the RGS code each account had when it closed. An open boekjaar follows its
+-- accounts while they are on its RGS version; once they moved to a later one, it keeps the codes
+-- of its own version (Account::move_to_rgs), open or closed, reopened or not.
 CREATE FUNCTION boekjaar_rgs_codes() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     IF OLD.state = 'open' THEN
         INSERT INTO boekjaar_accounts (vereniging_id, boekjaar_id, account_id, rgs_version, rgs_code)
-        SELECT vereniging_id, NEW.id, id, rgs_version, rgs_code FROM accounts WHERE vereniging_id = NEW.vereniging_id;
+        SELECT vereniging_id, NEW.id, id, rgs_version, rgs_code FROM accounts
+         WHERE vereniging_id = NEW.vereniging_id AND rgs_version = NEW.rgs_version
+        ON CONFLICT DO NOTHING;
     ELSIF NEW.state = 'open' THEN
-        DELETE FROM boekjaar_accounts WHERE vereniging_id = NEW.vereniging_id AND boekjaar_id = NEW.id;
+        DELETE FROM boekjaar_accounts k USING accounts a
+         WHERE k.vereniging_id = NEW.vereniging_id AND k.boekjaar_id = NEW.id
+           AND a.vereniging_id = k.vereniging_id AND a.id = k.account_id AND a.rgs_version = NEW.rgs_version;
     END IF;
 
     RETURN NULL;
@@ -46,7 +53,7 @@ BEGIN
         USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'boekjaar_accounts_closed';
 END $$;
 CREATE TRIGGER closed BEFORE UPDATE OR DELETE ON boekjaar_accounts
-    FOR EACH ROW EXECUTE FUNCTION boekjaar_account_closed();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION boekjaar_account_closed();
 
 ALTER TABLE boekjaren ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 ALTER TABLE boekjaar_accounts ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
@@ -71,7 +78,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.text("state").default("open");
             table.date("vastgesteld_on").nullable();
             // The RGS version its accounts use.
-            table.text("rgs_version").default("3.9");
+            table.text("rgs_version").default(db::raw!("current_rgs_version()"));
+            // The day the retention schedule deleted the boekjaar; its row stays for the boekjaren after it.
+            table.date("erased_on").nullable();
             table.unique(["vereniging_id", "id"]);
             table.unique(["vereniging_id", "id", "rgs_version"]);
             table.unique(["vereniging_id", "ends_on"]);

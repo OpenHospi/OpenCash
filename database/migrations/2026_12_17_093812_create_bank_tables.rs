@@ -4,30 +4,49 @@
 use laravel::db::{self, Transaction};
 
 // NOTE: BW 2:10 lid 1 and AWR art. 52 lid 1: a bank line is a source record of the administratie,
-// so it is never deleted and only gets its entry once; a data key replacement rewrites its
-// ciphertext and blind indexes as the rekey user only (docs/ARCHITECTURE.md 4.1).
+// so it is never deleted and changes only by the four updates below, each of which leaves its
+// account, statement, date and amount as they came (docs/ARCHITECTURE.md 4.1 and 5).
 const RULES: &str = "
 CREATE FUNCTION bank_lines_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
-    IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
-        AND (NEW.id, NEW.vereniging_id, NEW.bank_account_id, NEW.bank_statement_id, NEW.line_key, NEW.booked_on,
-             NEW.cents, NEW.details, NEW.counterparty_index)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.bank_account_id, OLD.bank_statement_id, OLD.line_key,
-             OLD.booked_on, OLD.cents, OLD.details, OLD.counterparty_index) THEN
-        RETURN NEW;
-    END IF;
-    IF TG_OP = 'UPDATE' AND current_user = 'opencash_rekey'
+    IF TG_OP = 'UPDATE'
         AND (NEW.id, NEW.vereniging_id, NEW.bank_account_id, NEW.bank_statement_id, NEW.booked_on, NEW.cents,
-             NEW.journal_entry_id)
+             NEW.possible_duplicate_of)
             IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.bank_account_id, OLD.bank_statement_id,
-             OLD.booked_on, OLD.cents, OLD.journal_entry_id) THEN
-        RETURN NEW;
+             OLD.booked_on, OLD.cents, OLD.possible_duplicate_of) THEN
+        -- The booking: the line gets its entry once.
+        IF OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
+            AND (NEW.line_key, NEW.line_key_version, NEW.details, NEW.counterparty_index, NEW.duplicate)
+                IS NOT DISTINCT FROM (OLD.line_key, OLD.line_key_version, OLD.details, OLD.counterparty_index,
+                 OLD.duplicate) THEN
+            RETURN NEW;
+        END IF;
+        -- The penningmeester decides once on a possible duplicate that waits.
+        IF OLD.possible_duplicate_of IS NOT NULL AND OLD.duplicate IS NULL AND NEW.duplicate IS NOT NULL
+            AND OLD.journal_entry_id IS NULL
+            AND (NEW.line_key, NEW.line_key_version, NEW.details, NEW.counterparty_index, NEW.journal_entry_id)
+                IS NOT DISTINCT FROM (OLD.line_key, OLD.line_key_version, OLD.details, OLD.counterparty_index,
+                 OLD.journal_entry_id) THEN
+            RETURN NEW;
+        END IF;
+        -- A line stored under key version 1 moves to version 2, with the key in its details.
+        IF OLD.line_key_version = 1 AND NEW.line_key_version = 2
+            AND (NEW.counterparty_index, NEW.journal_entry_id, NEW.duplicate)
+                IS NOT DISTINCT FROM (OLD.counterparty_index, OLD.journal_entry_id, OLD.duplicate) THEN
+            RETURN NEW;
+        END IF;
+        -- The rekey user rewrites the ciphertext and the blind indexes only.
+        IF current_user = 'opencash_rekey'
+            AND (NEW.line_key_version, NEW.journal_entry_id, NEW.duplicate)
+                IS NOT DISTINCT FROM (OLD.line_key_version, OLD.journal_entry_id, OLD.duplicate) THEN
+            RETURN NEW;
+        END IF;
     END IF;
     RAISE EXCEPTION 'a bank line is kept, and gets its entry once'
         USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'bank_lines_kept';
 END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON bank_lines
-    FOR EACH ROW EXECUTE FUNCTION bank_lines_kept();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION bank_lines_kept();
 CREATE FUNCTION bank_lines_not_truncated() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION 'bank lines are kept' USING ERRCODE = 'integrity_constraint_violation';
@@ -132,6 +151,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("bank_statement_id");
             // The blind index of the line key, which also stays in `details`.
             table.binary("line_key");
+            // The version of the derived line key it was stored under (`opencash_bank::LINE_KEY_VERSION`);
+            // version 1 left a payment's additional text out of the key.
+            table.small_integer("line_key_version");
             table.date("booked_on");
             // Credit positive: money in on the bank account.
             table.big_integer("cents");
@@ -140,6 +162,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The blind index of the counterparty's IBAN.
             table.binary("counterparty_index").nullable();
             table.foreign_id("journal_entry_id").nullable();
+            // A line read again whose key version 1 matches more than one line of its day is stored
+            // as a possible duplicate of the stored line; the penningmeester confirms it as a
+            // duplicate, which takes it out of Te verwerken without an entry, or keeps it
+            // (docs/ARCHITECTURE.md 5, #564).
+            table.foreign_id("possible_duplicate_of").nullable();
+            table.text("duplicate").nullable();
             table.unique(["vereniging_id", "id"]);
             table.unique(["vereniging_id", "bank_account_id", "line_key"]);
             table.unique(["vereniging_id", "journal_entry_id"]);
@@ -158,6 +186,28 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("length(details) > 29 AND get_byte(details, 0) = 1"),
             );
             table.check("bank_lines_cents_check", db::raw!("cents <> 0"));
+            table.check(
+                "bank_lines_line_key_version_check",
+                db::raw!("line_key_version IN (1, 2)"),
+            );
+            table.check(
+                "bank_lines_duplicate_check",
+                db::raw!(
+                    "duplicate IS NULL OR (duplicate IN ('confirmed', 'kept') AND possible_duplicate_of IS NOT NULL)"
+                ),
+            );
+            table.check(
+                "bank_lines_duplicate_unbooked_check",
+                db::raw!("duplicate IS DISTINCT FROM 'confirmed' OR journal_entry_id IS NULL"),
+            );
+        })
+        .await?;
+    // The builder adds the unique key after the table, so the key to a line of the same table follows.
+    tx.schema()
+        .alter("bank_lines", |table| {
+            table
+                .foreign(["vereniging_id", "possible_duplicate_of"])
+                .references("bank_lines", ["vereniging_id", "id"]);
         })
         .await?;
     // The schema builder has no trigger, row-level security or grant.
