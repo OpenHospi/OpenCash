@@ -289,7 +289,7 @@ pub async fn show(
             },
         ),
         "kostenplaatsen" => {
-            let mut data = kostenplaatsen::report(&variant, &query.versie);
+            let mut data = kostenplaatsen::report(&variant, &query.versie)?;
             inertia::render(
                 "Rapporten/Kostenplaatsen",
                 props! {

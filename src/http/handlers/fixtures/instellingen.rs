@@ -37,7 +37,7 @@ pub async fn vereniging(
         "kostenplaatsen" => kostenplaatsen(&variant),
         "congressus-leden" => congressus_leden(&variant),
         "congressus-rollen" => congressus_rollen(&variant),
-        "begroting" => begroting(budget.versie, &variant),
+        "begroting" => begroting(budget.versie, &variant)?,
         "boekjaren" => boekjaren(&variant),
         "btw" => btw(&variant),
         "rekeningen" => bankrekeningen(&variant),
@@ -108,7 +108,7 @@ fn users(variant: &Variant) -> Page {
 
 /// The real Begroting: the adopted Begroting and the Herbegroting the penningmeester still edits, or
 /// adopted too with `?state=vastgesteld`, so a new version may start.
-fn begroting(versie: Option<i64>, variant: &Variant) -> Page {
+fn begroting(versie: Option<i64>, variant: &Variant) -> laravel::Result<Page> {
     let adopted = variant.state == "vastgesteld";
     let versions = [
         json!({ "id": 1, "name": "Begroting", "adoptedOn": "2026-06-10" }),
@@ -116,9 +116,9 @@ fn begroting(versie: Option<i64>, variant: &Variant) -> Page {
     ];
     let shown = versie.filter(|id| (1..=2).contains(id)).unwrap_or(2);
     let (kostenplaatsen, onvoorzien) =
-        super::kostenplaatsen::budget_rows(if shown == 1 { "begroting" } else { "herbegroting" });
+        super::kostenplaatsen::budget_rows(if shown == 1 { "begroting" } else { "herbegroting" })?;
     let configures = writes(&variant.role);
-    inertia::render(
+    Ok(inertia::render(
         "Settings/Begroting",
         props! {
             shell => shell(variant),
@@ -134,7 +134,7 @@ fn begroting(versie: Option<i64>, variant: &Variant) -> Page {
             editable => configures && shown == 2 && !adopted,
             canAdd => configures && adopted,
         },
-    )
+    ))
 }
 
 /// The real Boekjaren: the open boekjaar, one closed and one the ALV adopted.
