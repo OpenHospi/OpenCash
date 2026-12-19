@@ -224,6 +224,8 @@ pub async fn beginbalans(Query(variant): Query<Variant>) -> laravel::Result<Page
             xaf => Value::Null,
             canAddDocument => posted && writes(&variant.role),
             documents => json!([]),
+            // The debit total of the posted saldi below, which equals their credit total.
+            total => posted.then_some(1_103_617),
             saldi => json!([
                 saldo(1, "0100", "Inventaris", "bezitting", 150000),
                 saldo(10, "1000", "Kas", "bezitting", 18000),
