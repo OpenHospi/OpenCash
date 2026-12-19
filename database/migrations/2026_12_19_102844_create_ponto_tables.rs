@@ -51,14 +51,26 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .references("ponto_connections")
                 .cascade_on_delete();
             table.uuid("ponto_account_id");
-            // Encrypted as record `ponto_accounts/<id>/iban`.
-            table.binary("iban");
+            // `IBAN`, or another kind of reference such as a card number or an e-mail address.
+            table.text("reference_type");
+            // Encrypted as record `ponto_accounts/<id>/iban`; only an account whose reference is an
+            // IBAN has one, and no other reference is kept.
+            table.binary("iban").nullable();
             table.text("currency");
             table.foreign_id("bank_account_id").nullable();
             table.timestamp_tz("authorization_expires_at").nullable();
             table.boolean("deprecated").default(false);
             table.unique(["vereniging_id", "ponto_account_id"]);
             table.check("ponto_accounts_currency_check", db::raw!("currency ~ '^[A-Z][A-Z][A-Z]$'"));
+            table.check(
+                "ponto_accounts_reference_type_check",
+                db::raw!("reference_type ~ '^[A-Za-z]+$' AND length(reference_type) <= 32"),
+            );
+            // Only a euro account with an IBAN takes the place of a registered bank account.
+            table.check(
+                "ponto_accounts_bank_account_check",
+                db::raw!("bank_account_id IS NULL OR (currency = 'EUR' AND iban IS NOT NULL)"),
+            );
         })
         .await?;
     // The schema builder has no row-level security, and sets every column of a composite key to

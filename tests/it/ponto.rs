@@ -125,13 +125,18 @@ fn tokens(scope: &str) -> Value {
 
 /// An account of the integration's scope, shaped as "List Accounts" of the v2 API reference.
 fn account(id: &str, reference: &str) -> Value {
+    account_in(id, reference, "IBAN", "EUR")
+}
+
+/// An account with a reference of `reference_type` held in `currency`.
+fn account_in(id: &str, reference: &str, reference_type: &str, currency: &str) -> Value {
     json!({
         "type": "account",
         "id": id,
         "attributes": {
             "reference": reference,
-            "referenceType": "IBAN",
-            "currency": "EUR",
+            "referenceType": reference_type,
+            "currency": currency,
             "description": "Synthetische rekening",
             "product": "Current account",
             "subtype": "checking",
@@ -263,6 +268,14 @@ async fn the_penningmeester_links_ponto_and_the_token_stays_encrypted(app: Appli
         vec![
             account(ACCOUNT, &iban(1)),
             account("00000000-0000-4000-8000-0000000acc02", &iban(2)),
+            // The same IBAN's pocket in another currency, as the sandbox bank offers one.
+            account_in("00000000-0000-4000-8000-0000000acc03", &iban(1), "IBAN", "GBP"),
+            account_in(
+                "00000000-0000-4000-8000-0000000acc04",
+                "lid@example.test",
+                "Email",
+                "EUR",
+            ),
         ],
     );
 
@@ -317,26 +330,37 @@ async fn the_penningmeester_links_ponto_and_the_token_stays_encrypted(app: Appli
     assert_eq!(stored.connected_by, pen.id);
     assert_eq!(actions(a, AuditAction::PontoConnected).await?, 1);
     let linked = accounts(a).await?;
-    assert_eq!(linked.len(), 2);
+    assert_eq!(linked.len(), 4);
     assert!(linked[0].bank_account_id.is_some(), "the registered IBAN links");
     assert!(
         linked[1].bank_account_id.is_none(),
         "an IBAN the vereniging did not register links to nothing"
     );
     assert!(
-        !linked[0]
-            .iban
-            .windows(iban(1).len())
-            .any(|part| part == iban(1).as_bytes())
+        linked[2].bank_account_id.is_none(),
+        "a pocket in another currency never links to the euro bank account"
     );
+    assert!(linked[3].iban.is_none(), "a reference that is no IBAN is not kept");
+    assert_eq!(linked[3].reference_type, "Email");
+    let sealed = linked[0].iban.as_deref().expect("an IBAN");
+    assert!(!sealed.windows(iban(1).len()).any(|part| part == iban(1).as_bytes()));
 
     let page = as_user(app.get(SETTINGS), a, &pen).await;
     let props = page.assert_inertia().prop("ponto").cloned().expect("the connection");
     assert_eq!(props["organization"], "Synthetische Studievereniging");
-    assert_eq!(props["accounts"][0]["registered"], json!(true));
-    assert_eq!(props["accounts"][1]["registered"], json!(false));
+    let statuses: Vec<&Value> = (0..4).map(|n| &props["accounts"][n]["status"]).collect();
+    assert_eq!(
+        statuses,
+        [
+            &json!("registered"),
+            &json!("unregistered"),
+            &json!("notEuro"),
+            &json!("noIban")
+        ]
+    );
+    assert_eq!(props["accounts"][3]["label"], "Email");
     let text = page.text();
-    for kept_out in [REFRESH, ACCESS, iban(1).as_str(), iban(2).as_str()] {
+    for kept_out in [REFRESH, ACCESS, iban(1).as_str(), iban(2).as_str(), "lid@example.test"] {
         assert!(!text.contains(kept_out), "the page holds a value it must not show");
     }
 

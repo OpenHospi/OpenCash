@@ -199,14 +199,23 @@ async fn profiles(connection: &mut MollieConnection) -> laravel::Result<Value> {
     }
 }
 
-/// The Ponto organisation and its accounts, each with its masked IBAN and whether the vereniging
-/// registered it.
+/// The Ponto organisation and its accounts, each with its masked IBAN or the kind of its reference,
+/// and whether OpenCash reads it: a euro account with an IBAN once the vereniging registered it.
 async fn ponto(connection: &PontoConnection) -> laravel::Result<Value> {
     let mut accounts = Vec::new();
     for account in PontoAccount::of(connection.vereniging_id).await? {
+        let iban = account.decrypt_iban().await?;
+        let status = match (&iban, account.currency.as_str(), account.bank_account_id) {
+            (None, _, _) => "noIban",
+            (Some(_), "EUR", Some(_)) => "registered",
+            (Some(_), "EUR", None) => "unregistered",
+            (Some(_), _, _) => "notEuro",
+        };
         accounts.push(json!({
-            "iban": MaskedIban::of(&account.decrypt_iban().await?).to_string(),
-            "registered": account.bank_account_id.is_some(),
+            "id": account.id,
+            "label": iban.map_or_else(|| account.reference_type.clone(), |iban| MaskedIban::of(&iban).to_string()),
+            "currency": account.currency,
+            "status": status,
             "consentEndsAt": account.authorization_expires_at,
             "deprecated": account.deprecated,
         }));

@@ -42,10 +42,13 @@ pub struct PontoAccount {
     pub vereniging_id: VerenigingId,
     pub ponto_connection_id: i64,
     pub ponto_account_id: Uuid,
-    /// Encrypted as record `ponto_accounts/<id>/iban`.
-    pub iban: Vec<u8>,
+    /// `IBAN`, or Ponto's name for another kind of reference.
+    pub reference_type: String,
+    /// The IBAN of an IBAN account, encrypted as record `ponto_accounts/<id>/iban`.
+    #[default]
+    pub iban: Option<Vec<u8>>,
     pub currency: String,
-    /// The registered bank account with the same IBAN, if the vereniging registered it.
+    /// The registered bank account with the same IBAN, for a euro account the vereniging registered.
     #[default]
     pub bank_account_id: Option<BankAccountId>,
     /// When the bank's consent ends, as Ponto expects it.
@@ -278,13 +281,22 @@ impl PontoAccount {
         let attributes = &account.attributes;
         let ponto_account_id = Uuid::parse_str(&account.id).map_err(|_| PontoError::Unreadable("account id"))?;
         // NOTE: Ponto Connect v2 API reference, "Account": `reference` is the IBAN when
-        // `referenceType` is `IBAN`; an account with another reference links to no bank account.
+        // `referenceType` is `IBAN`; another reference (a card, an e-mail address) is not kept.
         let iban = (attributes.reference_type == "IBAN")
             .then(|| typed_iban(&attributes.reference))
             .flatten();
-        let bank_account_id = match &iban {
-            Some(iban) => BankAccount::by_iban(vereniging, iban).await?.map(|found| found.id),
-            None => None,
+        let reference_type = &attributes.reference_type;
+        if reference_type.is_empty()
+            || reference_type.len() > 32
+            || !reference_type.bytes().all(|byte| byte.is_ascii_alphabetic())
+        {
+            return Err(PontoConnectionError::Ponto(PontoError::Unreadable("referenceType")).into());
+        }
+        // One IBAN may hold a pocket per currency at the bank; only the euro one is the bank account
+        // the vereniging registered, so no other currency reaches a euro ledger.
+        let bank_account_id = match (&iban, attributes.currency.as_str()) {
+            (Some(iban), "EUR") => BankAccount::by_iban(vereniging, iban).await?.map(|found| found.id),
+            _ => None,
         };
         let authorization_expires_at = match &attributes.authorization_expiration_expected_at {
             Some(at) => Some(
@@ -301,18 +313,24 @@ impl PontoAccount {
             .scalar::<i64>()
             .await?
             .or_abort(500)?;
-        let sealed = encryption::encrypt(
-            vereniging,
-            &encryption::record("ponto_accounts", id, "iban"),
-            attributes.reference.as_bytes(),
-        )
-        .await?;
+        let sealed = match &iban {
+            Some(iban) => Some(
+                encryption::encrypt(
+                    vereniging,
+                    &encryption::record("ponto_accounts", id, "iban"),
+                    iban.as_str().as_bytes(),
+                )
+                .await?,
+            ),
+            None => None,
+        };
 
         create!(PontoAccount {
             id,
             vereniging_id: vereniging,
             ponto_connection_id: connection.id,
             ponto_account_id,
+            reference_type: reference_type.clone(),
             iban: sealed,
             currency: attributes.currency.clone(),
             bank_account_id,
@@ -322,17 +340,22 @@ impl PontoAccount {
         .await
     }
 
-    /// Decrypts the account's reference, its IBAN for an IBAN account.
+    /// Decrypts the IBAN of an IBAN account; `None` for an account with another reference.
     ///
     /// # Errors
     ///
     /// Returns a [`encryption::KeyError`] when it does not decrypt for this account.
-    pub async fn decrypt_iban(&self) -> laravel::Result<String> {
+    pub async fn decrypt_iban(&self) -> laravel::Result<Option<String>> {
+        let Some(sealed) = &self.iban else {
+            return Ok(None);
+        };
+
         encryption::decrypt_text(
             self.vereniging_id,
             &encryption::record("ponto_accounts", self.id, "iban"),
-            &self.iban,
+            sealed,
         )
         .await
+        .map(Some)
     }
 }

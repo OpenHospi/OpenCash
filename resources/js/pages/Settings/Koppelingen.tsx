@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { CheckIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -89,13 +89,21 @@ interface Props {
 interface Ponto {
     organization: string;
     connectedAt: string;
-    accounts: { iban: string; registered: boolean; consentEndsAt: string | null; deprecated: boolean }[];
+    accounts: {
+        id: number;
+        label: string;
+        currency: string;
+        status: 'registered' | 'unregistered' | 'notEuro' | 'noIban';
+        consentEndsAt: string | null;
+        deprecated: boolean;
+    }[];
 }
 
 const SETTINGS = '/settings/koppelingen';
 const MOLLIE = '/integrations/mollie';
 const CONGRESSUS = '/integrations/congressus';
 const PONTO = '/integrations/ponto';
+const BANK_ACCOUNTS = '/settings/bankrekeningen';
 const PONTO_PRICING = 'https://www.myponto.com/en/pricing';
 
 type SyncOutcome = 'synced' | 'expired' | 'refused' | 'no_financial_module' | 'unreachable';
@@ -297,14 +305,27 @@ function PontoCard({ ponto, available, canEdit }: { ponto: Ponto | null; availab
                     ) : (
                         <ul aria-label={p.accounts} className="flex flex-col gap-2 text-sm">
                             {ponto.accounts.map((account) => (
-                                <li key={account.iban} className="flex flex-wrap items-center gap-2">
-                                    <span className="font-mono tabular-nums">{account.iban}</span>
-                                    {!account.registered && (
+                                <li key={account.id} className="flex flex-wrap items-center gap-2">
+                                    <span className="font-mono tabular-nums">
+                                        {p.referenceTypes[account.label] ?? account.label}
+                                    </span>
+                                    {account.status === 'unregistered' &&
+                                        (canEdit ? (
+                                            <Link className="underline underline-offset-4" href={BANK_ACCOUNTS}>
+                                                {p.addAtBankAccounts}
+                                            </Link>
+                                        ) : (
+                                            <span className="text-muted-foreground">{p.notAtBankAccounts}</span>
+                                        ))}
+                                    {account.status === 'notEuro' && (
                                         <HintBadge
                                             icon={TriangleAlertIcon}
-                                            label={p.notRegistered}
-                                            text={p.notRegisteredWhy}
+                                            label={`${p.notEuro} (${account.currency})`}
+                                            text={p.notEuroWhy}
                                         />
+                                    )}
+                                    {account.status === 'noIban' && (
+                                        <HintBadge icon={TriangleAlertIcon} label={p.noIban} text={p.noIbanWhy} />
                                     )}
                                     {account.deprecated && <Badge variant="destructive">{p.deprecated}</Badge>}
                                     {account.consentEndsAt && (
