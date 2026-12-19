@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     CircleAlertIcon,
     CircleCheckIcon,
@@ -35,6 +35,7 @@ import { type Messages } from '@/lang/nl';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import { btwIn } from '@/money';
 import { cn } from 'cn';
+import { Form, useForm } from '@/lib/form';
 
 type Kind = keyof Messages['newBooking']['kinds'];
 type Errors = Partial<Record<string, string>>;
