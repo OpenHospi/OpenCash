@@ -139,17 +139,21 @@ pub async fn entry_summaries(vereniging: VerenigingId, ids: &[JournalEntryId]) -
     .await
 }
 
+/// The RGS codes of the accounts that make up Te ontvangen.
+// NOTE: RGS 3.9: BVorDeb holds the handelsdebiteuren and BVorOvrLek ("Ledenrekeningen") the
+// receivables from leden, 1200 and 1210 of the default chart.
+pub const RECEIVABLE: [&str; 2] = ["BVorDeb", "BVorOvrLek"];
+
 /// Sums the open debit saldi of the debiteuren on `on`, counting every boekjaar up to `boekjaar`:
 /// each account's saldo, and only an account that is owed money.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-// NOTE: RGS 3.9: BVorDeb holds the handelsdebiteuren and BVorOvrLek ("Ledenrekeningen") the
-// receivables from leden, 1200 and 1210 of the default chart; a voorziening on BVorDeb is credit
-// and stays out.
+// NOTE: a voorziening on BVorDeb is credit and stays out.
 pub async fn receivable(boekjaar: &Boekjaar, on: Date) -> laravel::Result<i64> {
     let (vereniging, starts_on) = (boekjaar.vereniging_id, boekjaar.starts_on);
+    let [debiteuren, leden] = RECEIVABLE.map(|code| format!("{code}%"));
     db::query!(
         "SELECT coalesce(sum(greatest(cents, 0)), 0)::bigint
            FROM (SELECT sum(l.amount) AS cents
@@ -159,8 +163,8 @@ pub async fn receivable(boekjaar: &Boekjaar, on: Date) -> laravel::Result<i64> {
                    LEFT JOIN boekjaar_accounts s ON s.vereniging_id = l.vereniging_id AND s.boekjaar_id = l.boekjaar_id
                                                 AND s.account_id = l.account_id
                   WHERE l.vereniging_id = {vereniging} AND y.starts_on <= {starts_on} AND l.booked_on <= {on}
-                    AND (coalesce(s.rgs_code, a.rgs_code) LIKE 'BVorDeb%'
-                         OR coalesce(s.rgs_code, a.rgs_code) LIKE 'BVorOvrLek%')
+                    AND (coalesce(s.rgs_code, a.rgs_code) LIKE {debiteuren}
+                         OR coalesce(s.rgs_code, a.rgs_code) LIKE {leden})
                   GROUP BY a.id) saldi"
     )
     .scalar::<i64>()

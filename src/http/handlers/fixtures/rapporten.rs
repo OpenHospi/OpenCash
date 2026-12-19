@@ -256,7 +256,7 @@ pub async fn show(
                 .collect();
             inertia::render(
                 "Rapporten/Saldibalans",
-                props! { shell, boekjaren => boekjaren(), rows, total => balance["total"].take(), prior },
+                props! { shell, boekjaren => boekjaren(), rows, total => balance["total"].take(), prior, filter => Value::Null },
             )
         }
         "balans" => inertia::render(
