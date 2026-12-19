@@ -9,6 +9,7 @@
 //! [`rotation`] rotate the Transit key and replace the data key while the app keeps working.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use aws_lc_rs::aead::{AES_256_GCM, Aad, NONCE_LEN, Nonce, RandomizedNonceKey};
 use aws_lc_rs::hmac;
@@ -25,6 +26,7 @@ use serde_json::json;
 
 use crate::config::services::OpenBao;
 use crate::models::VerenigingId;
+use crate::outbound::{self, Answer, Unanswered};
 
 pub mod rotation;
 
@@ -33,12 +35,17 @@ pub mod rotation;
 // above what one vereniging writes.
 const AES_256_GCM_V1: u8 = 1;
 
+/// The most an answer of OpenBao may hold; a Transit or token answer is under a kilobyte.
+const MAX_BYTES: usize = 64 * 1024;
+/// How long OpenCash waits for a whole answer of OpenBao.
+const ANSWER_TIME: Duration = Duration::from_secs(5);
+
 /// Why a value could not be encrypted or decrypted.
 #[derive(Debug, thiserror::Error, Status)]
 pub enum KeyError {
     #[error("the key service cannot be reached")]
     #[status(503)]
-    Unreachable(#[from] client::Error),
+    Unreachable(#[from] Unanswered),
     #[error("the key service refused the request with status {0}")]
     Refused(u16),
     #[error("the key service sent a reply that is no data key")]
@@ -357,28 +364,29 @@ pub async fn delete_key(vereniging: VerenigingId) -> laravel::Result<()> {
     let bao = config.section::<OpenBao>();
     let token = bao.deletion_token.as_deref().ok_or(KeyError::NoDeletionToken)?;
     let key = format!("{}/v1/transit/keys/vereniging-{vereniging}", bao.address);
-    let allowed = client::post(format!("{key}/config"))
-        .token(token)
-        .timeout(5.seconds())
-        .json(json!({ "deletion_allowed": "true" }))
-        .await
-        .map_err(KeyError::from)?;
+    let allowed = outbound::read(
+        client::post(format!("{key}/config"))
+            .token(token)
+            .json(json!({ "deletion_allowed": "true" })),
+        MAX_BYTES,
+        ANSWER_TIME,
+    )
+    .await
+    .map_err(KeyError::from)?;
     if !allowed.successful() && allowed.text().contains("no existing key") {
         return Ok(());
     }
     if !allowed.successful() {
-        return Err(KeyError::Refused(allowed.status().as_u16()).into());
+        return Err(KeyError::Refused(allowed.status.as_u16()).into());
     }
-    let deleted = client::delete(key)
-        .token(token)
-        .timeout(5.seconds())
+    let deleted = outbound::read(client::delete(key).token(token), MAX_BYTES, ANSWER_TIME)
         .await
         .map_err(KeyError::from)?;
 
     if deleted.successful() {
         Ok(())
     } else {
-        Err(KeyError::Refused(deleted.status().as_u16()).into())
+        Err(KeyError::Refused(deleted.status.as_u16()).into())
     }
 }
 
@@ -392,39 +400,40 @@ pub async fn delete_key(vereniging: VerenigingId) -> laravel::Result<()> {
 // NOTE: OpenBao 2.7 Token auth API, POST /auth/token/renew-self: each renewal resets a periodic
 // token's TTL to its period.
 pub async fn renew_token(address: &str, token: &str) -> laravel::Result<()> {
-    let response = client::post(format!("{address}/v1/auth/token/renew-self"))
-        .token(token)
-        .timeout(5.seconds())
-        .await
-        .map_err(KeyError::from)?;
+    let response = outbound::read(
+        client::post(format!("{address}/v1/auth/token/renew-self")).token(token),
+        MAX_BYTES,
+        ANSWER_TIME,
+    )
+    .await
+    .map_err(KeyError::from)?;
 
     if response.successful() {
         Ok(())
     } else {
-        Err(KeyError::Refused(response.status().as_u16()).into())
+        Err(KeyError::Refused(response.status.as_u16()).into())
     }
 }
 
 // NOTE: OpenBao 2.7 Transit API: POST /transit/keys/:name, /transit/keys/:name/rotate,
 // /transit/datakey/wrapped/:name, /transit/decrypt/:name and /transit/rewrap/:name. The reply is
 // never logged: a decrypt reply holds the data key.
-async fn transit(path: &str, body: serde_json::Value) -> Result<client::Response, KeyError> {
+async fn transit(path: &str, body: serde_json::Value) -> Result<Answer, KeyError> {
     let config = laravel::config();
     let bao = config.section::<OpenBao>();
-    let response = client::post(format!("{}/v1/transit/{path}", bao.address))
+    let request = client::post(format!("{}/v1/transit/{path}", bao.address))
         .token(&bao.token)
-        .timeout(5.seconds())
-        .json(body)
-        .await?;
+        .json(body);
+    let response = outbound::read(request, MAX_BYTES, ANSWER_TIME).await?;
 
     if response.successful() {
         Ok(response)
     } else {
-        Err(KeyError::Refused(response.status().as_u16()))
+        Err(KeyError::Refused(response.status.as_u16()))
     }
 }
 
-fn data<T: DeserializeOwned>(response: &client::Response) -> Result<T, KeyError> {
+fn data<T: DeserializeOwned>(response: &Answer) -> Result<T, KeyError> {
     response
         .json::<Reply<T>>()
         .map(|reply| reply.data)
