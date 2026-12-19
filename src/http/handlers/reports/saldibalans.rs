@@ -11,7 +11,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use super::export::{Cell, Table};
-use super::{ReportQuery, account_name};
+use super::{ReportQuery, account_name, previous_saldi};
 use crate::models::Locale;
 use crate::models::report;
 use crate::models::{AccountId, Boekjaar, Boekjaren};
@@ -38,6 +38,7 @@ pub async fn show(
     let earlier = report::earlier_result(boekjaren.shown()).await?;
     let carrier = report::result_account(boekjaren.shown()).await?;
     let totals = report::saldibalans_totals(boekjaren.shown()).await?;
+    let (prior, previous) = previous_saldi(&boekjaren).await?;
     let rows: Vec<_> = saldi
         .iter()
         .map(|saldo| {
@@ -49,6 +50,7 @@ pub async fn show(
                 "debit": saldo.cents.max(0),
                 "credit": (-saldo.cents).max(0),
                 "unappropriated": unappropriated(saldo, earlier, carrier),
+                "previous": previous.get(&saldo.account_id),
             })
         })
         .collect();
@@ -59,6 +61,7 @@ pub async fn show(
             boekjaren => boekjaren.props(),
             rows,
             total => json!({ "debit": totals.debit, "credit": totals.credit }),
+            prior,
         },
     )
     .into_response())

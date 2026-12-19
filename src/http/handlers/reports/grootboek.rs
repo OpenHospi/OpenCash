@@ -13,7 +13,7 @@ use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
 use super::export::{Cell, Format, Table};
-use super::{ReportQuery, account_name};
+use super::{ReportQuery, account_name, previous_saldi};
 use crate::models::Locale;
 use crate::models::report::{self, Descriptions, Nature, Selection};
 use crate::models::{Account, AccountId, AccountKind, LedgerPolicy, User};
@@ -44,6 +44,8 @@ pub async fn index(
             .into_response());
     }
     let saldi = report::saldi(boekjaren.shown(), boekjaren.shown()).await?;
+    let (prior, previous) = previous_saldi(&boekjaren).await?;
+    let side = |kind: AccountKind, cents: i64| if kind.debit_side() { cents } else { -cents };
     let groups: Vec<_> = KINDS
         .iter()
         .map(|&kind| {
@@ -55,7 +57,8 @@ pub async fn index(
                         "id": saldo.account_id,
                         "number": saldo.number,
                         "name": account_name(locale, &saldo.name, &saldo.name_en),
-                        "cents": if kind.debit_side() { saldo.cents } else { -saldo.cents },
+                        "cents": side(kind, saldo.cents),
+                        "previous": previous.get(&saldo.account_id).map(|&cents| side(kind, cents)),
                     })
                 })
                 .collect();
@@ -64,7 +67,11 @@ pub async fn index(
         .filter(|group| group["lines"].as_array().is_some_and(|lines| !lines.is_empty()))
         .collect();
 
-    Ok(inertia::render("Rapporten/Grootboek", props! { boekjaren => boekjaren.props(), groups }).into_response())
+    Ok(inertia::render(
+        "Rapporten/Grootboek",
+        props! { boekjaren => boekjaren.props(), groups, prior },
+    )
+    .into_response())
 }
 
 /// Picks the boekjaar, the file to export to, and the lines an account page shows: a month of the

@@ -13,10 +13,12 @@ pub mod reserves;
 pub mod saldibalans;
 pub mod staat_van_baten_en_lasten;
 
+use std::collections::HashMap;
+
 use laravel::prelude::*;
 
 use crate::models::Locale;
-use crate::models::report::AccountSaldo;
+use crate::models::report::{self, AccountSaldo};
 use crate::models::{AccountId, AccountKind, Boekjaar, BoekjaarId, Boekjaren, Role, RoleKind, VerenigingId};
 
 /// Picks the boekjaar a report shows, without one the boekjaar that holds today, and the file to
@@ -100,6 +102,23 @@ fn prior_boekjaar(boekjaren: &Boekjaren) -> Option<&Boekjaar> {
         .iter()
         .filter(|boekjaar| boekjaar.starts_on < shown.starts_on)
         .max_by_key(|boekjaar| boekjaar.starts_on)
+}
+
+/// The saldo of each account at the end of the boekjaar before the one `boekjaren` shows, debit
+/// positive, with the column that names that boekjaar; none when no boekjaar before holds a saldo.
+async fn previous_saldi(boekjaren: &Boekjaren) -> laravel::Result<(serde_json::Value, HashMap<AccountId, i64>)> {
+    let Some(prior) = prior_boekjaar(boekjaren) else {
+        return Ok((serde_json::Value::Null, HashMap::new()));
+    };
+    let saldi = report::saldi(prior, boekjaren.shown()).await?;
+    if saldi.is_empty() {
+        return Ok((serde_json::Value::Null, HashMap::new()));
+    }
+
+    Ok((
+        Prior::props(Some(&Prior::Boekjaar(prior))),
+        saldi.iter().map(|saldo| (saldo.account_id, saldo.cents)).collect(),
+    ))
 }
 
 /// Groups the saldi of `kinds` as they show, after the omslagcode, under the categories of
