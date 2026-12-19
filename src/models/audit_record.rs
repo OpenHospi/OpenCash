@@ -161,6 +161,9 @@ pub enum AuditAction {
     LeaveDateWithdrawn,
     /// The OpenCash team recorded the end of the vereffening; the subject is the vereniging.
     LiquidationEnded,
+    /// A bestuurslid accepted a text for the vereniging in the signup; the subject is the
+    /// acceptance.
+    AgreementAccepted,
     /// A user added a passkey; the subject is the passkey.
     PasskeyAdded,
     /// A user removed a passkey; the subject is the passkey.

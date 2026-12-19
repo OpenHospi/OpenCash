@@ -230,6 +230,8 @@ const nl = {
         other: 'Deze pagina kan niet worden getoond.',
     },
     validation: {
+        agreementAccepted:
+            'Bevestig dat je bevoegd bent en de verwerkersovereenkomst en de gebruiksvoorwaarden accepteert.',
         endsBeforeStart: 'Kies een einddatum die niet voor de eerste boeking valt.',
         recurringMismatch: 'Deze bankregel past niet bij de terugkerende boeking.',
         assetLine:
@@ -1045,7 +1047,7 @@ const nl = {
         yearStart: 'Begin van het boekjaar',
         yearStartHint: 'Kijk in de statuten.',
         address: 'Rol-adres voor meldingen',
-        accept: 'Ik accepteer de verwerkersovereenkomst namens de vereniging',
+        accept: 'Ik ben bevoegd de vereniging hierin te vertegenwoordigen en accepteer namens haar de verwerkersovereenkomst en de gebruiksvoorwaarden.',
         authority: 'Bevoegdheid',
         second: 'Tweede bestuurslid',
         secondWhy: 'Een tweede bestuurslid bevestigt per e-mail.',
@@ -1088,6 +1090,7 @@ const nl = {
         privacy: 'Stichting OpenHospi gebruikt je naam, e-mailadres en rol om je aanmelding te controleren.',
         privacyMore: 'Volledige privacyverklaring',
         terms: 'Gebruiksvoorwaarden',
+        agreement: 'Verwerkersovereenkomst',
         passkeyLine: 'Met deze passkey log je in. Daarna staat jullie administratie klaar.',
         already: 'Al een account?',
         signIn: 'Inloggen',
