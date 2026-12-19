@@ -201,8 +201,8 @@ fn congressus_leden(variant: &Variant) -> Page {
     )
 }
 
-/// Rollen uit Congressus with a mapped folder and group and four open proposals; empty (`leeg`) or
-/// with Congressus unreachable (`fout`).
+/// Rollen uit Congressus with a mapped folder and group, four open proposals and a role whose
+/// membership ended; empty (`leeg`) or with Congressus unreachable (`fout`).
 fn congressus_rollen(variant: &Variant) -> Page {
     let empty = variant.state == "leeg";
     let pen = writes(&variant.role);
@@ -224,6 +224,11 @@ fn congressus_rollen(variant: &Variant) -> Page {
             { "id": 4, "name": "Kim van de Kascommissie", "kind": "kascommissie", "startsOn": "2026-10-01", "known": true, "byEmail": false },
         ])
     };
+    let ended = if empty {
+        json!([])
+    } else {
+        json!([{ "id": 5, "name": "Sam Oudbestuur", "kind": "bestuur", "endedOn": "2026-12-01" }])
+    };
     let sources = (pen && variant.state != "fout").then(|| {
         json!({
             "groups": [{ "id": 50, "name": "Bestuur 26/27" }, { "id": 60, "name": "Kascommissie 26/27" }],
@@ -240,6 +245,7 @@ fn congressus_rollen(variant: &Variant) -> Page {
             canAppoint => pen || variant.role == "bestuur",
             mappings,
             proposals,
+            ended,
             sources,
             error => (variant.state == "fout").then_some("congressusUnreachable"),
         },
