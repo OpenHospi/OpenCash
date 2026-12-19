@@ -57,7 +57,11 @@ type View =
                   previous: number;
               }[];
           };
-          contributie: { members: number; fee: number; expected: number; booked: number };
+          contributie: {
+              booked: number;
+              expected: number;
+              statuses: { name: string; members: number; cents: number }[];
+          };
       }
     | { role: 'declaratieIndiener'; declaraties: OwnDeclaraties };
 
@@ -335,8 +339,10 @@ function Body({ view }: { view: View }) {
                             href="/_fixtures/rekening?nummer=8000"
                         >
                             <span className="text-muted-foreground">
-                                {t.home.contributieLine(view.contributie.members, money(view.contributie.fee))} ·{' '}
-                                {t.home.expected} {money(view.contributie.expected)}
+                                {view.contributie.statuses
+                                    .map((status) => t.home.contributieLine(status.members, status.name))
+                                    .join(', ')}{' '}
+                                · {t.home.expected} {money(view.contributie.expected)}
                             </span>
                         </Figure>
                     </div>

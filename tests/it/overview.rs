@@ -6,7 +6,8 @@
 
 use app::http::middleware::SignedIn;
 use app::models::{
-    Account, Boekjaar, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Length, NewEntry, NewLine, User, VerenigingId,
+    Account, Boekjaar, CongressusSync, Grant, JournalEntry, Kostenplaats, KostenplaatsId, Length, NewEntry, NewLine,
+    User, VerenigingId,
 };
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -14,6 +15,7 @@ use laravel::time::civil::{Date, date};
 use opencash_money::{Amount, Side, Signed};
 use serde_json::{Value, json};
 
+use super::congressus_sync::{congressus, contributie, invoice, members, page, with_key};
 use super::verenigingen::{give_role, member, vereniging};
 
 async fn line(number: &str, side: Side, cents: i64, kostenplaats: Option<KostenplaatsId>) -> laravel::Result<NewLine> {
@@ -361,7 +363,11 @@ async fn the_kascommissie_reads_the_saldibalans_beside_the_boekjaar_before_and_t
         .await?;
     assert_eq!(
         view["contributie"],
-        json!({ "cents": 20_000, "href": format!("/rapporten/grootboek/{contributie}?boekjaar={second}") })
+        json!({
+            "cents": 20_000,
+            "href": format!("/rapporten/grootboek/{contributie}?boekjaar={second}"),
+            "expected": null,
+        })
     );
     let text = view.to_string();
     for action in ["/boekingen/nieuw", "/boekingen/concepten", "canBook", "todo"] {
@@ -528,6 +534,106 @@ async fn the_chosen_boekjaar_holds_for_the_session_on_every_page(app: Applicatio
         Some(&json!(second))
     );
     drop(pen_b);
+
+    Ok(())
+}
+
+// NOTE: owner decision on #1026 (2026-12-19): Verwacht is what Congressus invoiced over the
+// boekjaar, per member status; an invoice over the boekjaar's edge counts with its share of days.
+#[laravel::test]
+async fn the_kascommissie_sees_the_contributie_congressus_invoiced_per_member_status(
+    app: Application,
+) -> laravel::Result<()> {
+    let _http = congressus(page(
+        vec![
+            contributie(201, 7, 120.0, "2026-09-01", Some("2027-08-31")),
+            // Naar rato from 1 October, as Congressus invoiced it.
+            contributie(202, 8, 110.0, "2026-10-01", Some("2027-08-31")),
+            // 243 of 365 days of 10 euro is 665.75 cents.
+            contributie(203, 9, 10.0, "2027-01-01", Some("2027-12-31")),
+            contributie(204, 7, 120.0, "2027-09-01", Some("2028-08-31")),
+            invoice(205, json!({})),
+        ],
+        None,
+    ))
+    .with("api.congressus.nl/v30/members*", members());
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    with_key(&app, a, &pen).await;
+    CongressusSync::run(a).await?;
+    let auditor = kascommissie(&pen, a).await?;
+
+    let view = home(&app, a, &auditor).await;
+    let view = view
+        .assert_ok()
+        .assert_inertia()
+        .prop("kascommissie")
+        .cloned()
+        .unwrap_or(Value::Null);
+    assert_eq!(
+        view["contributie"]["cents"],
+        json!(55_000),
+        "the booked contributie stays"
+    );
+    assert_eq!(
+        view["contributie"]["expected"],
+        json!({
+            "cents": 23_666,
+            "statuses": [
+                { "name": "Erelid", "members": 1, "cents": 666 },
+                { "name": "Lid", "members": 2, "cents": 23_000 },
+            ],
+        })
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn without_congressus_the_card_shows_only_the_booked_contributie(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    books(&pen, a).await?;
+    let auditor = kascommissie(&pen, a).await?;
+
+    let view = home(&app, a, &auditor).await;
+    let view = view
+        .assert_ok()
+        .assert_inertia()
+        .prop("kascommissie")
+        .cloned()
+        .unwrap_or(Value::Null);
+    assert_eq!(view["contributie"]["cents"], json!(55_000));
+    assert_eq!(view["contributie"]["expected"], Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_vereniging_never_counts_the_invoices_of_the_first(app: Application) -> laravel::Result<()> {
+    let _http = congressus(page(
+        vec![contributie(201, 7, 120.0, "2026-09-01", Some("2027-08-31"))],
+        None,
+    ))
+    .with("api.congressus.nl/v30/members*", members());
+    let (a, pen) = vereniging(&app, "A").await?;
+    with_key(&app, a, &pen).await;
+    CongressusSync::run(a).await?;
+
+    let (b, other) = vereniging(&app, "B").await?;
+    with_key(&app, b, &other).await;
+    let auditor = kascommissie(&other, b).await?;
+    let view = home(&app, b, &auditor).await;
+    let view = view
+        .assert_ok()
+        .assert_inertia()
+        .prop("kascommissie")
+        .cloned()
+        .unwrap_or(Value::Null);
+    assert_eq!(
+        view["contributie"]["expected"],
+        json!({ "cents": 0, "statuses": [] }),
+        "B has a key and no invoices of its own"
+    );
 
     Ok(())
 }

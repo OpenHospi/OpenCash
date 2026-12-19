@@ -2434,7 +2434,8 @@ const en: Messages = {
         },
         receivable: 'To receive',
         contributie: 'Membership fees',
-        contributieLine: (members: number, fee: string) => `${members} members × ${fee}`,
+        contributieLine: (members: number, status: string | null) =>
+            status ? `${members} members (${status})` : `${members} members`,
         expected: 'Expected',
         booked: 'Booked',
         newDeclaratie: 'New expense claim',

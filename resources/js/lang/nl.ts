@@ -2424,7 +2424,8 @@ const nl = {
         },
         receivable: 'Te ontvangen',
         contributie: 'Contributie',
-        contributieLine: (members: number, fee: string) => `${members} leden × ${fee}`,
+        contributieLine: (members: number, status: string | null) =>
+            status ? `${members} leden (${status})` : `${members} leden`,
         expected: 'Verwacht',
         booked: 'Geboekt',
         newDeclaratie: 'Nieuwe declaratie',

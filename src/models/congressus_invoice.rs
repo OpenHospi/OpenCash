@@ -4,15 +4,20 @@
 //! The Congressus sale invoices OpenCash keeps for the booking proposal of #58, and the job that
 //! reads them (docs/ARCHITECTURE.md 4.4, "Congressus-API").
 
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::num::NonZeroI64;
+
 use laravel::db;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::queue::{Attempt, Queueable, job};
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 
 use crate::congressus::invoices::{Details, InvoiceStatus, Refused, SaleInvoice};
+use crate::congressus::members::Statuses;
 use crate::congressus::{Congressus, CongressusError};
 use crate::encryption;
 use crate::models::{
@@ -39,6 +44,9 @@ pub struct CongressusInvoice {
     pub vat: i64,
     pub price_paid: i64,
     pub price_unpaid: i64,
+    /// The first and the last day a contributie invoice charges; the last may be open.
+    pub contribution_start: Option<Date>,
+    pub contribution_end: Option<Date>,
     /// Number, type, member, addressee, lines and payments, encrypted as record
     /// `congressus_invoices/<id>/details`.
     pub details: Vec<u8>,
@@ -110,6 +118,8 @@ impl CongressusInvoice {
                 vat: invoice.vat.ten_thousandths(),
                 price_paid: invoice.price_paid.ten_thousandths(),
                 price_unpaid: invoice.price_unpaid.ten_thousandths(),
+                contribution_start: invoice.contribution.map(|(start, _)| start),
+                contribution_end: invoice.contribution.and_then(|(_, end)| end),
                 synced_at: laravel::now().timestamp(),
             })
             .await
@@ -124,6 +134,8 @@ impl CongressusInvoice {
                     vat: invoice.vat.ten_thousandths(),
                     price_paid: invoice.price_paid.ten_thousandths(),
                     price_unpaid: invoice.price_unpaid.ten_thousandths(),
+                    contribution_start: invoice.contribution.map(|(start, _)| start),
+                    contribution_end: invoice.contribution.and_then(|(_, end)| end),
                     details: encryption::encrypt(
                         vereniging,
                         &encryption::record("congressus_invoices", id, "details"),
@@ -153,6 +165,8 @@ impl CongressusInvoice {
                     vat: invoice.vat.ten_thousandths(),
                     price_paid: invoice.price_paid.ten_thousandths(),
                     price_unpaid: invoice.price_unpaid.ten_thousandths(),
+                    contribution_start: invoice.contribution.map(|(start, _)| start),
+                    contribution_end: invoice.contribution.and_then(|(_, end)| end),
                     details: encryption::encrypt(
                         vereniging,
                         &encryption::record("congressus_invoices", id, "details"),
@@ -365,6 +379,7 @@ async fn read(
     to: Date,
 ) -> laravel::Result<Result<Vec<RefusedInvoice>, CongressusError>> {
     let mut refused = Vec::new();
+    let mut members: Option<HashMap<i64, Statuses>> = None;
     let mut page = 1;
     loop {
         let answer = match api.sale_invoices(from, to, page).await {
@@ -379,6 +394,24 @@ async fn read(
                 Err(problem) => refused.push(RefusedInvoice::from(problem)),
             }
         }
+        for invoice in &mut invoices {
+            let (Some((start, _)), Some(member)) = (invoice.contribution, invoice.details.member_id) else {
+                continue;
+            };
+            if members.is_none() {
+                match api.member_statuses_over_time().await {
+                    Ok(listed) => {
+                        members = Some(listed.items.into_iter().map(|member| (member.id, member)).collect());
+                    }
+                    Err(error) => return Ok(Err(error)),
+                }
+            }
+            invoice.details.member_status = members
+                .as_ref()
+                .and_then(|members| members.get(&member))
+                .and_then(|member| member.on(start))
+                .map(str::to_owned);
+        }
         vereniging
             .scope(async || {
                 for invoice in invoices {
@@ -392,4 +425,105 @@ async fn read(
             _ => return Ok(Ok(refused)),
         }
     }
+}
+
+/// The contributie Congressus invoiced over a boekjaar, in total and per member status.
+#[derive(Debug, Serialize)]
+pub struct Expected {
+    pub cents: Cents,
+    pub statuses: Vec<ExpectedStatus>,
+}
+
+/// The contributie invoiced to the members of one status; a member whose status Congressus did
+/// not give has none.
+#[derive(Debug, Serialize)]
+pub struct ExpectedStatus {
+    pub name: Option<String>,
+    pub members: usize,
+    pub cents: Cents,
+}
+
+impl CongressusInvoice {
+    /// Sums the contributie the vereniging's Congressus invoices charge over `boekjaar`, excluding
+    /// btw, per member status; none without a Congressus key.
+    ///
+    /// # Errors
+    ///
+    /// Returns a key error when the details do not decrypt, a `500` when a sum leaves the range,
+    /// and the database's error.
+    // NOTE: owner decision on #1026 (2026-12-19): the expected contributie is what Congressus
+    // invoices, naar rato and any termijn included, which the API states only on the invoices.
+    pub async fn expected(boekjaar: &Boekjaar) -> laravel::Result<Option<Expected>> {
+        let vereniging = boekjaar.vereniging_id;
+        if CongressusKey::of(vereniging).await?.is_none() {
+            return Ok(None);
+        }
+        let (from, to) = (boekjaar.starts_on, boekjaar.ends_on);
+        // An invoice without an end charges its whole amount in the boekjaar it starts in.
+        let invoices = Self::query()
+            .filter(
+                Self::vereniging_id.eq(vereniging)
+                    & Self::contribution_start.le(to)
+                    & (Self::contribution_end.ge(from)
+                        | Self::contribution_end.is_null() & Self::contribution_start.ge(from)),
+            )
+            .get()
+            .await?;
+        let mut statuses: BTreeMap<Option<String>, (BTreeSet<Option<i64>>, Cents)> = BTreeMap::new();
+        for invoice in invoices {
+            let whole = Cents::from_ten_thousandths(invoice.price_exclusive_vat);
+            let part = match (invoice.contribution_start, invoice.contribution_end) {
+                (Some(start), Some(end)) => share(whole, (start, end), (from, to))?,
+                _ => whole,
+            };
+            let details = invoice.decrypt_details().await?;
+            let (members, cents) = statuses.entry(details.member_status).or_default();
+            members.insert(details.member_id);
+            *cents = cents.checked_add(part)?;
+        }
+        let mut total = Cents::default();
+        let statuses = statuses
+            .into_iter()
+            .map(|(name, (members, cents))| {
+                total = total.checked_add(cents)?;
+                Ok(ExpectedStatus {
+                    name,
+                    members: members.len(),
+                    cents,
+                })
+            })
+            .collect::<laravel::Result<_>>()?;
+
+        Ok(Some(Expected { cents: total, statuses }))
+    }
+}
+
+/// Returns the part of `whole`, charged over the days `start` to `end`, that falls on the days
+/// `from` to `to`, all inclusive: its share of the days, half a cent away from zero.
+///
+/// Each part is the rounded share of the days up to its last day less the rounded share up to the
+/// day before its first, so the parts over adjoining boekjaren sum to the whole.
+///
+/// # Errors
+///
+/// Returns a `500` when the amount times the days leaves the range of cents.
+// NOTE: reliability.md "Rounding is explicit": no specification governs the split of a period over
+// boekjaren; our own design, as recorded on #1026.
+pub fn share(whole: Cents, (start, end): (Date, Date), (from, to): (Date, Date)) -> laravel::Result<Cents> {
+    let days = |first: Date, last: Date| -> laravel::Result<i64> { Ok(i64::from(last.since(first)?.get_days()) + 1) };
+    let all = NonZeroI64::new(days(start, end)?).or_abort(500)?;
+    let upto = |day: Date| -> laravel::Result<Cents> {
+        if day < start {
+            return Ok(Cents::default());
+        }
+        let covered = days(start, day.min(end))?;
+        let product = whole.get().checked_mul(covered).or_abort(500)?;
+        Ok(Cents::new(product)?.div_round_half_away_from_zero(all)?)
+    };
+    let before = match from.yesterday() {
+        Ok(day) => upto(day)?,
+        Err(_) => Cents::default(),
+    };
+
+    Ok(upto(to)?.checked_sub(before)?)
 }

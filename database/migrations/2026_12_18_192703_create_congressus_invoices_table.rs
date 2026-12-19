@@ -87,6 +87,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("vat");
             table.big_integer("price_paid");
             table.big_integer("price_unpaid");
+            // The period a contributie invoice charges, as Congressus states it; the end may be
+            // open.
+            table.date("contribution_start").nullable();
+            table.date("contribution_end").nullable();
             // Encrypted as record `congressus_invoices/<id>/details`.
             table.binary("details");
             table.timestamp_tz("synced_at").use_current();
@@ -120,7 +124,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 "congressus_invoices_redacted_check",
                 db::raw!("redacted_at IS NULL OR journal_entry_id IS NOT NULL"),
             );
-
+            table.check(
+                "congressus_invoices_contribution_check",
+                db::raw!("contribution_end IS NULL OR contribution_start IS NOT NULL AND contribution_end >= contribution_start"),
+            );
             table.check(
                 "congressus_invoices_status_check",
                 db::raw!("status IN ('open', 'pending_payment', 'late', 'reminded', 'paid', 'uncollectible')"),

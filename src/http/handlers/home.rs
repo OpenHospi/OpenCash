@@ -14,9 +14,9 @@ use crate::models::decision::{DecisionKind, DecisionNotice};
 use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
-    Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
-    KvkExtractPolicy, LedgerPolicy, PontoConsent, RecurringBooking, RoleKind, RolePolicy, StartItem, StartPolicy,
-    TakeoverPolicy, TakeoverRequest, User, Vereniging, VerenigingStatus, today,
+    CongressusInvoice, Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId,
+    Kostenplaats, KvkExtract, KvkExtractPolicy, LedgerPolicy, PontoConsent, RecurringBooking, RoleKind, RolePolicy,
+    StartItem, StartPolicy, TakeoverPolicy, TakeoverRequest, User, Vereniging, VerenigingStatus, today,
 };
 use opencash_money::Cents;
 
@@ -31,8 +31,9 @@ pub struct HomeQuery {
 
 /// Shows the overview of the signed-in user for the chosen boekjaar. Whoever reads the books gets
 /// its figures, the commissies, the last entries and, when they book, their work waiting; the
-/// kascommissie gets the saldibalans beside the boekjaar before and the contributie; a member
-/// without a role gets none of the books, only the own open declaraties.
+/// kascommissie gets the saldibalans beside the boekjaar before and the contributie, booked and as
+/// Congressus invoiced it; a member without a role gets none of the books, only the own open
+/// declaraties.
 #[laravel::auth::page(home)]
 pub async fn show(
     Authenticated(user): Authenticated<User>,
@@ -153,7 +154,7 @@ async fn start(user: &User) -> laravel::Result<Option<Value>> {
 }
 
 /// The kascommissie's view: the saldibalans of the boekjaar beside the one before, and the
-/// contributie booked, all read-only.
+/// contributie booked beside what Congressus invoiced, all read-only.
 async fn audit(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Value> {
     let before = Boekjaar::query()
         .filter(Boekjaar::vereniging_id.eq(boekjaar.vereniging_id) & Boekjaar::ends_on.lt(boekjaar.starts_on))
@@ -191,10 +192,12 @@ async fn audit(boekjaar: &Boekjaar, locale: Locale) -> laravel::Result<Value> {
             })
         })
         .collect();
+    let expected = CongressusInvoice::expected(boekjaar).await?;
     let contributie = report::contributie(boekjaar).await?.map(|contributie| {
         json!({
             "cents": contributie.cents,
             "href": format!("/rapporten/grootboek/{}?boekjaar={}", contributie.account_id, boekjaar.id),
+            "expected": expected,
         })
     });
 

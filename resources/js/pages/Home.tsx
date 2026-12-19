@@ -3,7 +3,7 @@
 
 import { Link, router, usePage } from '@inertiajs/react';
 import { CircleCheckIcon, CircleIcon, ChevronRightIcon, InfoIcon, NotebookPenIcon, PlusIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
 import type { Shell } from '@/components/app-sidebar';
@@ -72,7 +72,12 @@ interface AanDeSlag {
 interface Kascommissie {
     /** The label of the boekjaar before, when there is one. */
     previous: string | null;
-    contributie: { cents: number; href: string } | null;
+    contributie: {
+        cents: number;
+        href: string;
+        /** What Congressus invoiced over the boekjaar, per member status; none without Congressus. */
+        expected: { cents: number; statuses: { name: string | null; members: number; cents: number }[] } | null;
+    } | null;
     rows: {
         id: number;
         number: string;
@@ -477,7 +482,22 @@ function Audit({ view }: { view: Kascommissie }) {
                         label={t.home.contributie}
                         value={money(view.contributie.cents)}
                         href={view.contributie.href}
-                    />
+                    >
+                        {view.contributie.expected && (
+                            <dl className="text-muted-foreground col-span-full grid grid-cols-[1fr_auto] gap-x-4 text-sm tabular-nums">
+                                {view.contributie.expected.statuses.map((status) => (
+                                    <Fragment key={status.name ?? ''}>
+                                        <dt>{t.home.contributieLine(status.members, status.name)}</dt>
+                                        <dd className="text-right">{money(status.cents)}</dd>
+                                    </Fragment>
+                                ))}
+                                <dt className="text-foreground font-medium">{t.home.expected}</dt>
+                                <dd className="text-foreground text-right font-medium">
+                                    {money(view.contributie.expected.cents)}
+                                </dd>
+                            </dl>
+                        )}
+                    </Figure>
                 </div>
             )}
             <Card>

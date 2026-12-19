@@ -9,11 +9,14 @@ use app::config::services::OpenBao;
 use app::congressus::money::{Euros, EurosError};
 use app::models::{
     CongressusInvoice, CongressusKey, CongressusSync, Ran, SyncOutcome, Vereniging, VerenigingId, VerenigingStatus,
+    share,
 };
 use laravel::http::client::{self, Request};
 use laravel::model::update;
 use laravel::queue;
 use laravel::testing::prelude::*;
+use laravel::time::civil::date;
+use opencash_money::Cents;
 use serde_json::{Value, json};
 
 use crate::roles::{Cast, as_user};
@@ -479,6 +482,186 @@ async fn a_dormant_vereniging_reads_nothing_from_congressus(app: Application) ->
     http.assert_not_sent(|request: &Request| request.url().starts_with(INVOICES));
     assert!(kept(a).await?.is_empty());
     assert_eq!(key(a).await?.sync_outcome, None);
+
+    Ok(())
+}
+
+/// Members 7, 8 and 9 with their statuses over time; 8 was Aspirant for September only.
+pub(crate) fn members() -> Value {
+    let lid = json!({ "status_id": 1, "name": "Lid", "member_from": "2020-09-01", "member_to": null });
+    json!({
+        "total": 3,
+        "has_prev": false,
+        "prev_num": null,
+        "has_next": false,
+        "next_num": null,
+        "data": [
+            { "id": 7, "status": lid, "statuses": [lid] },
+            {
+                "id": 8,
+                "status": { "status_id": 1, "name": "Lid", "member_from": "2026-10-01", "member_to": null },
+                "statuses": [
+                    { "status_id": 2, "name": "Aspirant", "member_from": "2026-09-01", "member_to": "2026-09-30" },
+                    { "status_id": 1, "name": "Lid", "member_from": "2026-10-01", "member_to": null },
+                ],
+            },
+            {
+                "id": 9,
+                "status": { "status_id": 3, "name": "Erelid", "member_from": "2019-01-01", "member_to": null },
+                "statuses": [{ "status_id": 3, "name": "Erelid", "member_from": "2019-01-01", "member_to": null }],
+            },
+        ],
+    })
+}
+
+/// A contributie invoice of `euros` without btw to `member` over `start` to `end`.
+pub(crate) fn contributie(id: i64, member: i64, euros: f64, start: &str, end: Option<&str>) -> Value {
+    invoice(
+        id,
+        json!({
+            "member_id": member,
+            "items": [{ "name": "Contributie", "description": null, "quantity": 1, "price": euros, "vat_percentage": 0 }],
+            "price_inclusive_vat": euros,
+            "price_exclusive_vat": euros,
+            "vat": 0,
+            "price_unpaid": euros,
+            "contribution_start": start,
+            "contribution_end": end,
+        }),
+    )
+}
+
+// NOTE: Congressus API v30 OpenAPI, `SaleInvoice.contribution_start` and `contribution_end`, and
+// `Member.statuses` (`MembershipStatus` with `member_from` and `member_to`).
+#[laravel::test]
+async fn a_contributie_invoice_keeps_its_period_and_the_status_on_its_first_day(
+    app: Application,
+) -> laravel::Result<()> {
+    let invoices = page(
+        vec![
+            contributie(201, 8, 100.0, "2026-10-01", Some("2027-08-31")),
+            contributie(202, 9, 10.0, "2027-01-01", None),
+            invoice(203, json!({})),
+        ],
+        None,
+    );
+    let http = congressus(invoices).with("api.congressus.nl/v30/members*", members());
+    let (a, pen) = vereniging(&app, "A").await?;
+    with_key(&app, a, &pen).await;
+
+    CongressusSync::run(a).await?;
+
+    let rows = kept(a).await?;
+    let periods: Vec<_> = rows
+        .iter()
+        .map(|row| (row.congressus_id, row.contribution_start, row.contribution_end))
+        .collect();
+    assert_eq!(
+        periods,
+        [
+            (201, Some(date(2026, 10, 1)), Some(date(2027, 8, 31))),
+            (202, Some(date(2027, 1, 1)), None),
+            (203, None, None),
+        ]
+    );
+    let mut statuses = Vec::new();
+    for row in &rows {
+        let details = a.scope(async || row.decrypt_details().await).await?;
+        statuses.push(details.member_status);
+    }
+    assert_eq!(
+        statuses,
+        [Some("Lid".to_owned()), Some("Erelid".to_owned()), None],
+        "member 8 was Lid on 1 October, after a September as Aspirant"
+    );
+    assert!(
+        !rows[1].details.windows(6).any(|part| part == b"Erelid"),
+        "the status is encrypted with the details"
+    );
+    http.assert_sent(|request: &Request| request.url().starts_with("https://api.congressus.nl/v30/members?"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sync_without_a_contributie_period_reads_no_member_list(app: Application) -> laravel::Result<()> {
+    let http = congressus(page(vec![invoice(301, json!({}))], None));
+    let (a, pen) = vereniging(&app, "A").await?;
+    with_key(&app, a, &pen).await;
+
+    CongressusSync::run(a).await?;
+
+    http.assert_not_sent(|request: &Request| request.url().contains("/v30/members"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contributie_period_that_ends_before_it_starts_is_refused(app: Application) -> laravel::Result<()> {
+    let _http = congressus(page(
+        vec![
+            contributie(401, 7, 50.0, "2027-01-01", Some("2026-12-31")),
+            invoice(
+                402,
+                json!({ "contribution_start": null, "contribution_end": "2027-08-31" }),
+            ),
+            contributie(403, 7, 50.0, "2026-09-01", Some("2027-08-31")),
+        ],
+        None,
+    ))
+    .with("api.congressus.nl/v30/members*", members());
+    let (a, pen) = vereniging(&app, "A").await?;
+    with_key(&app, a, &pen).await;
+
+    CongressusSync::run(a).await?;
+
+    assert_eq!(
+        kept(a).await?.iter().map(|row| row.congressus_id).collect::<Vec<_>>(),
+        [403]
+    );
+    let refused: Vec<_> = key(a)
+        .await?
+        .refused
+        .0
+        .iter()
+        .map(|refused| (refused.id, refused.field.clone()))
+        .collect();
+    assert_eq!(
+        refused,
+        [
+            (Some(401), "contribution_end".to_owned()),
+            (Some(402), "contribution_start".to_owned())
+        ]
+    );
+
+    Ok(())
+}
+
+// NOTE: reliability.md "Rounding is explicit": the share of a period's days, half a cent away
+// from zero, the parts over adjoining boekjaren summing to the whole.
+#[test]
+fn the_share_of_a_period_over_adjoining_boekjaren_sums_to_the_whole() -> laravel::Result<()> {
+    let year = (date(2027, 1, 1), date(2027, 12, 31));
+    let first = (date(2026, 9, 1), date(2027, 8, 31));
+    let second = (date(2027, 9, 1), date(2028, 8, 31));
+    for whole in [1_000, -1_000, 1, 12_345, 0] {
+        let whole = Cents::new(whole)?;
+        let parts = (share(whole, year, first)?, share(whole, year, second)?);
+        assert_eq!(parts.0.checked_add(parts.1)?, whole, "{whole:?}");
+    }
+    // 243 of 365 days of 10 euro is 665.75 cents.
+    assert_eq!(share(Cents::new(1_000)?, year, first)?, Cents::new(666)?);
+    assert_eq!(share(Cents::new(1_000)?, year, second)?, Cents::new(334)?);
+    assert_eq!(share(Cents::new(-1_000)?, year, first)?, Cents::new(-666)?);
+    // Half a cent: 1 cent over two days, one in each boekjaar.
+    let two = (date(2027, 8, 31), date(2027, 9, 1));
+    assert_eq!(share(Cents::new(1)?, two, first)?, Cents::new(1)?);
+    assert_eq!(share(Cents::new(1)?, two, second)?, Cents::new(0)?);
+    assert_eq!(share(Cents::new(-1)?, two, first)?, Cents::new(-1)?);
+    // A period inside the boekjaar is whole; one outside it is nothing.
+    let inside = (date(2026, 10, 1), date(2027, 8, 31));
+    assert_eq!(share(Cents::new(10_000)?, inside, first)?, Cents::new(10_000)?);
+    assert_eq!(share(Cents::new(10_000)?, inside, second)?, Cents::default());
 
     Ok(())
 }

@@ -1,0 +1,1 @@
+- The kascommissie sees beside the booked contributie what Congressus invoiced for the boekjaar, per member status.

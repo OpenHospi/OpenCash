@@ -80,6 +80,8 @@ pub struct SaleInvoice {
     pub vat: Euros,
     pub price_paid: Euros,
     pub price_unpaid: Euros,
+    /// The first and the last day a contributie invoice charges; the last may be open.
+    pub contribution: Option<(Date, Option<Date>)>,
 }
 
 /// The parts of an invoice OpenCash keeps encrypted: who it is for and what it holds.
@@ -94,6 +96,9 @@ pub struct Details {
     /// Whether Congressus collects the invoice by SEPA direct debit.
     #[serde(default)]
     pub use_direct_debit: bool,
+    /// The name of the member's status on the first day a contributie invoice charges.
+    #[serde(default)]
+    pub member_status: Option<String>,
 }
 
 /// A line of an invoice.
@@ -147,6 +152,10 @@ struct Wire {
     vat: Box<RawValue>,
     price_paid: Box<RawValue>,
     price_unpaid: Box<RawValue>,
+    #[serde(default)]
+    contribution_start: Option<Date>,
+    #[serde(default)]
+    contribution_end: Option<Date>,
 }
 
 #[derive(Deserialize)]
@@ -198,6 +207,20 @@ impl SaleInvoice {
             return Err(refuse("currency", "not EUR".to_owned()));
         }
         let vat = money("vat", &wire.vat)?;
+        // NOTE: Congressus API v30 OpenAPI, `SaleInvoice.contribution_start` and
+        // `contribution_end`: the period of a contributie invoice, its end only "for a given period".
+        let contribution = match (wire.contribution_start, wire.contribution_end) {
+            (None, None) => None,
+            (Some(start), None) => Some((start, None)),
+            (Some(start), Some(end)) if end >= start => Some((start, Some(end))),
+            (Some(_), Some(_)) => return Err(refuse("contribution_end", "before contribution_start".to_owned())),
+            (None, Some(_)) => {
+                return Err(refuse(
+                    "contribution_start",
+                    "missing beside contribution_end".to_owned(),
+                ));
+            }
+        };
         let items = wire
             .items
             .into_iter()
@@ -249,12 +272,14 @@ impl SaleInvoice {
                 items,
                 payments,
                 use_direct_debit: wire.use_direct_debit.unwrap_or_default(),
+                member_status: None,
             },
             price_inclusive_vat: money("price_inclusive_vat", &wire.price_inclusive_vat)?,
             price_exclusive_vat: money("price_exclusive_vat", &wire.price_exclusive_vat)?,
             vat,
             price_paid: money("price_paid", &wire.price_paid)?,
             price_unpaid: money("price_unpaid", &wire.price_unpaid)?,
+            contribution,
         }))
     }
 }

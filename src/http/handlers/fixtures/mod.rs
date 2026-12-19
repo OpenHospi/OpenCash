@@ -439,7 +439,7 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
         "kascommissie" => json!({
             "role": "kascommissie",
             "saldibalans": { "rows": rapporten::saldibalans()["rows"] },
-            "contributie": { "members": 248, "fee": 5000, "expected": 1240000, "booked": 1250000 },
+            "contributie": { "booked": 1250000, "expected": 1240000, "statuses": [{ "name": "Lid", "members": 248, "cents": 1240000 }] },
         }),
         "declaratieIndiener" => json!({ "role": "declaratieIndiener", "declaraties": own_declaraties }),
         _ if empty => json!({

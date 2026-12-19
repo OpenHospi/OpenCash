@@ -4,6 +4,7 @@
 //! The members of a Congressus administration, by member status or by a filter saved in
 //! Congressus, to invite them into OpenCash.
 
+use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::{Congressus, CongressusError, Listed, send};
@@ -31,6 +32,40 @@ pub struct Member {
     pub id: i64,
     pub name: String,
     pub email: Option<String>,
+}
+
+/// A member's statuses over time, to name the status a contributie invoice charged.
+// NOTE: Congressus API v30 OpenAPI, schema `Member`: `status` is the current `MembershipStatus`,
+// `statuses` every one, each with its name and the days it runs from and to.
+#[derive(Debug, Deserialize)]
+pub struct Statuses {
+    pub id: i64,
+    #[serde(default)]
+    status: Option<Membership>,
+    #[serde(default)]
+    statuses: Vec<Membership>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Membership {
+    name: Option<String>,
+    member_from: Option<Date>,
+    member_to: Option<Date>,
+}
+
+impl Statuses {
+    /// Returns the name of the status the member had on `day`, or the current one when no status
+    /// covers the day.
+    #[must_use]
+    pub fn on(&self, day: Date) -> Option<&str> {
+        self.statuses
+            .iter()
+            .find(|status| {
+                status.member_from.is_none_or(|from| from <= day) && status.member_to.is_none_or(|to| day <= to)
+            })
+            .or(self.status.as_ref())
+            .and_then(|status| status.name.as_deref())
+    }
 }
 
 // NOTE: Congressus API v30 OpenAPI, schema `Member`: the name comes in parts, each of which may be
@@ -137,6 +172,16 @@ impl Congressus {
             items: listed.items.into_iter().map(Member::from).collect(),
             more: listed.more,
         })
+    }
+
+    /// Returns every member with their statuses over time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CongressusError`] when Congressus refuses, does not answer or sends no list.
+    // NOTE: Congressus API v30 OpenAPI, `GET /v30/members`.
+    pub async fn member_statuses_over_time(&self) -> Result<Listed<Statuses>, CongressusError> {
+        self.all("/members", &[]).await
     }
 
     /// Returns one member.
