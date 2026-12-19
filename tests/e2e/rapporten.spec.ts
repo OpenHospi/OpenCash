@@ -21,6 +21,10 @@ test('the penningmeester opens every report under Rapporten', async ({ page }, t
         await page.getByRole('link', { name: link, exact: true }).click();
         await expect(page.getByRole('heading', { level: 1, name: link })).toBeVisible();
         await expect(page.getByRole('combobox', { name: 'Boekjaar' })).toBeVisible();
+        if (name === 'grootboek' || name === 'saldibalans') {
+            // The boekjaar before holds no bookings, so no column compares with it.
+            await expect(page.getByRole('columnheader', { name: /^\d{4}-\d{4}$/ })).toHaveCount(0);
+        }
         await expectNoAxeViolations(page);
         await screenshot(page, testInfo, `rapporten-${name}`);
     }
@@ -37,4 +41,17 @@ test('the penningmeester opens every report under Rapporten', async ({ page }, t
     await expect(page.getByText('Geen boekingen in dit boekjaar.')).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'rapporten-kostenplaats');
+});
+
+test('the grootboek and the saldibalans show the boekjaar before beside each account', async ({ page }, testInfo) => {
+    for (const [report, account, previous] of [
+        ['grootboek', '0500 Algemene reserve', '€ 5.000,00'],
+        ['saldibalans', '1100 Bank', '€ 9.056,17'],
+    ] as const) {
+        await page.goto(`/_fixtures/rapporten/${report}`);
+        await expect(page.getByRole('columnheader', { name: '2025-2026' }).first()).toBeVisible();
+        await expect(page.getByRole('row').filter({ hasText: account })).toContainText(previous);
+        await expectNoAxeViolations(page);
+        await screenshot(page, testInfo, `rapporten-${report}-vorig-jaar`);
+    }
 });
