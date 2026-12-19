@@ -2072,6 +2072,7 @@ const nl = {
         apiKeyHelp: {
             label: 'Waar maak ik de sleutel?',
             href: 'https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api',
+            rights: 'Maak in Congressus Manager een eigen gebruiker voor OpenCash, in een eigen gebruikersgroep die alleen mag bekijken: Leden, Groepen, Groepsleden en de verkoopfacturen.',
         },
         connected: 'Gekoppeld',
         notConnected: 'Niet gekoppeld',

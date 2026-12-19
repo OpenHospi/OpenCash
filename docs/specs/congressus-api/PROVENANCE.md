@@ -8,15 +8,15 @@ Fetched verbatim by `scripts/vendor/congressus-api.sh` into the git-ignored
 
 - Source: https://api.congressus.nl/v30/openapi.json, the OpenAPI document the API reference
   <https://api.congressus.nl/v30/docs> renders
-- Edition: OpenAPI 3.0.2, `info.version` 3.0, 150 paths, API
+- Edition: OpenAPI 3.0.2, `info.version` 3.0, 151 paths, API
   version v30 (the document's introduction: "At this moment version v30 is
   the current version")
 - Pin: the cache tree digest below; the URL serves the current edition, so
   the script refuses a fetch whose bytes moved
-- Fetched: 2026-12-16
+- Fetched: 2026-12-19
 - Mode: cache
 - Cache tree digest (sha256 over the sorted per-file `sha256  path`
-  listing of `.vendor-cache/congressus-api/`): `975b523ddbdfde665c003cf23de66a39ba5228df6155b53938408a6bbe4dd340`
+  listing of `.vendor-cache/congressus-api/`): `6c1d5605b8936d50e90f08fbbf2368472d4530c4e0ae6ad7aabd07b25242e8b8`
 - Licence: none granted. The document declares no `info.license` and
   names `info.termsOfService` <https://www.congressus.nl/voorwaarden>, whose article 12.1 reads, as read
   on 2026-12-14 (the terms page is not cached): "Alle intellectuele eigendomsrechten op de Software, de
@@ -26,7 +26,7 @@ Fetched verbatim by `scripts/vendor/congressus-api.sh` into the git-ignored
 
 ## Files
 
-- `openapi.json` sha256 `da3e7df9df11354ec492cce58aeb678c86e79eb1f6cb4f14f767d0482c1416ef`, from <https://api.congressus.nl/v30/openapi.json>
+- `openapi.json` sha256 `0d2d817e34f9c171244445914d46d911ef0df17d84b772750f8f0606643cdd7a`, from <https://api.congressus.nl/v30/openapi.json>
 
 ## Refresh
 

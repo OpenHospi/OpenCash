@@ -2084,6 +2084,7 @@ const en: Messages = {
         apiKeyHelp: {
             label: 'Where do I make the key?',
             href: 'https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api',
+            rights: 'In Congressus Manager, make a user of its own for OpenCash, in a user group of its own that may only view: Leden, Groepen, Groepsleden and the sales invoices.',
         },
         connected: 'Connected',
         notConnected: 'Not connected',
