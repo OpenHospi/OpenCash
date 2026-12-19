@@ -21,7 +21,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 /// Picks a state of a screen (`?state=empty`), the role that views it (`?role=kascommissie`) and a
-/// banner of the vereniging's status (`?banner=pending`).
+/// banner of the vereniging's status (`?banner=pending`), or an open takeover request
+/// (`?banner=overname`).
 #[laravel::query]
 pub struct Variant {
     #[default]
@@ -322,6 +323,12 @@ pub async fn home(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             boekjaar => "2026-2027",
             view,
             kvkUittreksel => (variant.banner == "pending").then(|| json!({ "outcome": variant.kvk })),
+            overname => (variant.banner == "overname").then(|| json!({
+                "name": "Iemand Voorbeeld",
+                "boardRole": "voorzitter",
+                "requestedAt": "2026-12-15T09:12:00Z",
+                "until": "2026-12-29T09:12:00Z",
+            })),
         },
     ))
 }

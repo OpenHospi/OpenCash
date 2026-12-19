@@ -6,7 +6,7 @@ import { CircleCheckIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { FormDialog } from '@/components/form-dialog';
-import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
@@ -46,22 +46,24 @@ export function TakeoverNotice({ ask }: { ask: TakeoverAsk | null }) {
     return (
         <Alert variant="destructive">
             <TriangleAlertIcon />
-            <AlertDescription>
-                {o.notice(ask.name, t.signup.roles[ask.boardRole], dateTime(ask.until))}
+            <AlertDescription className="flex flex-col items-start gap-2">
+                <p>{o.notice(ask.name, t.signup.roles[ask.boardRole], dateTime(ask.until))}</p>
                 {refused && <p>{validationMessage(t, refused)}</p>}
-            </AlertDescription>
-            <AlertAction>
                 <FormDialog
                     open={open}
                     onOpenChange={setOpen}
-                    trigger={<Button variant="destructive">{o.object}</Button>}
+                    trigger={
+                        <Button size="sm" variant="destructive">
+                            {o.object}
+                        </Button>
+                    }
                     title={o.objectTitle}
                     line={o.objectLine}
                     submit={o.object}
                     disabled={form.processing}
                     onSubmit={() => form.post('/overname/bezwaar', { onFinish: () => setOpen(false) })}
                 />
-            </AlertAction>
+            </AlertDescription>
         </Alert>
     );
 }
