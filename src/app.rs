@@ -11,7 +11,6 @@ use laravel::crypt::Cipher;
 use laravel::foundation::ApplicationBuilder;
 use laravel::head::Head;
 use laravel::{Application, inertia};
-use lettre::transport::smtp::client::TlsParameters;
 use sentry::protocol::{Event, Exception, Frame, Level, Stacktrace};
 use sentry::{ClientInitGuard, ClientOptions};
 
@@ -58,7 +57,12 @@ pub fn configure() -> ApplicationBuilder {
                 "ADMIN_NOTIFY_ADDRESS must name the team's address under APP_ENV=production"
             );
             if config.mail.default == "smtp" {
-                let relay = MailerConfig::custom("smtp").settings(SmtpRelay::from_env(env));
+                let relay = SmtpRelay::from_env(env);
+                assert!(
+                    relay.ca_file.is_none() || !matches!(config.app.env, Environment::Production),
+                    "MAIL_CA_FILE is for a local relay and is refused under APP_ENV=production"
+                );
+                let relay = MailerConfig::custom("smtp").settings(relay);
                 config.mail.add_mailer("smtp", relay);
             }
         })
@@ -172,8 +176,7 @@ pub fn configure() -> ApplicationBuilder {
             app.singleton_as(async |_| Ok(Arc::new(SystemDns::new()?) as Arc<dyn Dns>));
             app.mail().extend("smtp", async |_, mailer| {
                 let relay = mailer.settings::<SmtpRelay>()?;
-                let tls = TlsParameters::new_rustls(relay.host.clone())?;
-                Ok(SmtpTransport::new(relay, tls)?)
+                Ok(SmtpTransport::new(relay, relay.tls()?)?)
             });
         })
         .booted(|app| async move { app.resolve::<ClientInitGuard>().await.map(drop) })
