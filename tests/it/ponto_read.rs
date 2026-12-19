@@ -431,16 +431,19 @@ async fn a_refused_ponto_call_reaches_the_log_and_sentry_without_ledger_or_perso
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].exception[0].value.as_deref(), Some("502 Bad Gateway"));
     let event = serde_json::to_string(&events[0]).expect("an event serialises");
-    for kept_out in [
+    // The messages name each value by its place only, so a failure never prints the IBAN.
+    let iban = iban(1);
+    let kept_out = [
         ACCOUNT,
-        &iban(1),
+        &iban,
         REFRESH,
         "SyntheticPontoAccessToken01",
         "is not accessible",
         "resourceId",
-    ] {
-        assert!(!event.contains(kept_out), "the event holds {kept_out}: {event}");
-        assert!(!log.contains(kept_out), "the log holds {kept_out}: {log}");
+    ];
+    for (at, value) in kept_out.iter().enumerate() {
+        assert!(!event.contains(value), "the event holds kept-out value {at}");
+        assert!(!log.contains(value), "the log holds kept-out value {at}");
     }
     for kept in ["00000000-0000-4000-8000-0000000e4401", "403", "accountAccessForbidden"] {
         assert!(log.contains(kept), "the log lacks {kept}: {log}");
