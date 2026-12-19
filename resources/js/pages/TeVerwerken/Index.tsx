@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
+import { BankLogo } from '@/components/bank-logo';
 import { type BankLine, BankLineDialog, type LedgerAccount } from '@/components/bank-line-dialog';
 import { Collection } from '@/components/congressus-collection';
 import { CongressusInvoices, type InvoiceProposal, type Receivables } from '@/components/congressus-invoices';
@@ -47,6 +48,8 @@ import { useForm } from '@/lib/form';
 interface BankAccount {
     id: number;
     name: string;
+    /** The bank code of a Dutch IBAN, for the bank's logo. */
+    bankCode: string | null;
     iban: string;
     open: number;
     figures: {
@@ -149,7 +152,10 @@ export default function TeVerwerken({
                     {accounts.map((account) => (
                         <Card key={account.id}>
                             <CardHeader>
-                                <CardTitle>{account.name}</CardTitle>
+                                <CardTitle className="flex items-center gap-2">
+                                    <BankLogo code={account.bankCode} />
+                                    {account.name}
+                                </CardTitle>
                                 <CardDescription className="tabular-nums">{account.iban}</CardDescription>
                                 {account.figures && (
                                     <CardAction>

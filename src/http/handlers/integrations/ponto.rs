@@ -6,6 +6,7 @@
 use opencash_bank::MaskedIban;
 use serde_json::{Value, json};
 
+use crate::http::handlers::te_verwerken;
 use crate::models::{PontoAccount, PontoConnection, PontoConsent, User};
 
 /// The Ponto organisation and its accounts, each with its masked IBAN or the kind of its reference,
@@ -28,6 +29,7 @@ pub(super) async fn details(user: &User) -> laravel::Result<Value> {
         };
         accounts.push(json!({
             "id": account.id,
+            "bankCode": iban.as_deref().and_then(te_verwerken::bank_code),
             "label": iban.map_or_else(|| account.reference_type.clone(), |iban| MaskedIban::of(&iban).to_string()),
             "currency": account.currency,
             "status": status,

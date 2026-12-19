@@ -12,6 +12,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
+use opencash_bank::Iban;
 use serde_json::{Value, json};
 
 use crate::http::handlers::{journal_entries, recurring_bookings};
@@ -94,10 +95,12 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             }
             None => Value::Null,
         };
+        let iban = bank.decrypt_iban().await?;
         accounts.push(json!({
             "id": bank.id,
             "name": label,
-            "iban": grouped(&bank.decrypt_iban().await?),
+            "bankCode": bank_code(&iban),
+            "iban": grouped(&iban),
             "open": waiting.iter().filter(|line| line.bank_account_id == bank.id).count(),
             "figures": figures,
         }));
@@ -286,6 +289,11 @@ async fn parked(vereniging: VerenigingId) -> laravel::Result<i64> {
     .scalar::<i64>()
     .await?
     .or_abort(500)
+}
+
+/// The bank code of a Dutch IBAN, by which the page shows the bank's logo.
+pub fn bank_code(iban: &str) -> Option<String> {
+    Iban::parse(iban).ok()?.dutch_bank_code().map(str::to_owned)
 }
 
 /// Writes an IBAN in groups of four, as a statement prints it.
