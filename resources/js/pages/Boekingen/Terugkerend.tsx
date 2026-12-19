@@ -7,7 +7,7 @@ import { PlusIcon, RepeatIcon, SquareIcon } from 'lucide-react';
 import { Page } from '@/components/page';
 import { RowActions, rowActionsCell } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
@@ -40,10 +40,10 @@ export default function Terugkerend({ recurring }: { recurring: Recurring[] }) {
             title={t.navigation.terugkerend}
             crumbs={[{ label: t.navigation.boekingen, href: '/boekingen' }]}
             action={
-                <Button nativeButton={false} render={<Link href="/boekingen/nieuw" />}>
+                <Link href="/boekingen/nieuw" className={buttonVariants()}>
                     <PlusIcon data-icon="inline-start" />
                     {t.boekingen.new}
-                </Button>
+                </Link>
             }
         >
             {recurring.length === 0 ? (

@@ -6,7 +6,7 @@ import { NotebookPenIcon, PlusIcon, SearchIcon, Undo2Icon } from 'lucide-react';
 
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
@@ -59,10 +59,10 @@ export default function Index({ canBook, beginbalans, boekjaren, boekjaar, entri
         `${BOEKINGEN}?${new URLSearchParams({ boekjaar: String(boekjaar), ...(search ? { zoek: search } : {}), page: String(number) })}`;
     const items = boekjaren.map((item) => ({ value: String(item.id), label: item.label }));
     const newEntry = (
-        <Button nativeButton={false} render={<Link href={`${BOEKINGEN}/nieuw`} />}>
+        <Link href={`${BOEKINGEN}/nieuw`} className={buttonVariants()}>
             <PlusIcon data-icon="inline-start" />
             {t.boekingen.new}
-        </Button>
+        </Link>
     );
 
     return (
@@ -72,9 +72,9 @@ export default function Index({ canBook, beginbalans, boekjaren, boekjaar, entri
                 (beginbalans || canBook) && (
                     <div className="flex flex-wrap gap-2">
                         {beginbalans && (
-                            <Button variant="outline" nativeButton={false} render={<Link href="/beginbalans" />}>
+                            <Link href="/beginbalans" className={buttonVariants({ variant: 'outline' })}>
                                 {t.navigation.beginbalans}
-                            </Button>
+                            </Link>
                         )}
                         {canBook && newEntry}
                     </div>

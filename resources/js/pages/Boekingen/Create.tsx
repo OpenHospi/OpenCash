@@ -24,7 +24,7 @@ import { type Numbered, NumberedSelect } from '@/components/numbered-select';
 import { Page } from '@/components/page';
 import { type Subkostenplaatsen, SubkostenplaatsSelect } from '@/components/subkostenplaats-select';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -372,9 +372,9 @@ function Actions({
                 </Button>
             )}
             {repeating && <Repeat booking={repeating} onClose={() => setRepeating(null)} />}
-            <Button variant="ghost" nativeButton={false} render={<Link href={BOEKINGEN} />}>
+            <Link href={BOEKINGEN} className={buttonVariants({ variant: 'ghost' })}>
                 {t.common.cancel}
-            </Button>
+            </Link>
         </div>
     );
 }

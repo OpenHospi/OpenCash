@@ -12,7 +12,7 @@ test('the penningmeester enters the beginbalans once and reads it back', async (
     await signInAsPenningmeester(page, testInfo);
 
     await page.getByRole('link', { name: 'Boekingen' }).click();
-    await page.getByRole('button', { name: 'Beginbalans', exact: true }).click();
+    await page.getByRole('link', { name: 'Beginbalans', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: /^Beginbalans / })).toBeVisible();
     await expectNoAxeViolations(page);
 

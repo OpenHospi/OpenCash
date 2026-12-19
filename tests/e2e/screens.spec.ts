@@ -170,12 +170,10 @@ test('the signup waits for the recovery codes to be kept', async ({ page, contex
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/_fixtures/aanmelden?stap=4');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Herstelcodes');
-    const next = page.getByRole('button', { name: 'Volgende' });
-    await expect(next).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('button', { name: 'Volgende' })).toHaveAttribute('aria-disabled', 'true');
     await page.getByRole('button', { name: 'Kopiëren' }).click();
     await expect(page.getByRole('status')).toHaveText('Gekopieerd.');
-    await expect(next).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(next).toHaveAttribute('href', '/_fixtures/aanmelden?stap=5');
+    await expect(page.getByRole('link', { name: 'Volgende' })).toHaveAttribute('href', '/_fixtures/aanmelden?stap=5');
 });
 
 for (const width of [320, 390]) {

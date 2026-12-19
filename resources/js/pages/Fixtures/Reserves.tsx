@@ -13,7 +13,7 @@ import { type RowAction, type RowDialog, RowActions, rowActionsCell } from '@/co
 import { Alert, AlertAction, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -102,9 +102,9 @@ export default function Reserves({
                 <InfoIcon />
                 <AlertTitle>{r.open(open.year)}</AlertTitle>
                 <AlertAction>
-                    <Button variant="outline" size="sm" nativeButton={false} render={<Link href={open.href} />}>
+                    <Link href={open.href} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                         {t.navigation.jaarafsluiting}
-                    </Button>
+                    </Link>
                 </AlertAction>
             </Alert>
             {redesignations.length > 0 && (

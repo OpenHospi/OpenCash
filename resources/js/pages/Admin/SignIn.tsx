@@ -6,7 +6,7 @@ import { InfoIcon } from 'lucide-react';
 
 import { AuthFrame } from '@/components/auth-frame';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMessages } from '@/lang';
 
@@ -40,9 +40,9 @@ export default function SignIn({ base, enabled }: { base: string; enabled: boole
                         </Alert>
                     )}
                     {enabled && (
-                        <Button nativeButton={false} render={<a href={`${base}/auth/google/redirect`} />}>
+                        <a href={`${base}/auth/google/redirect`} className={buttonVariants()}>
                             {a.google}
-                        </Button>
+                        </a>
                     )}
                 </CardContent>
             </Card>

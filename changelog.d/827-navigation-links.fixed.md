@@ -1,0 +1,1 @@
+- Screen readers now announce every button that opens another page as a link, such as Nieuwe boeking, Corrigeren, Kopiëren, Beginbalans and the steps of the signup.
