@@ -90,8 +90,8 @@ async fn call(app: &Application, path: &str, signed: Option<(i64, String)>) -> T
     match signed {
         Some((timestamp, signature)) => {
             request
-                .header("x-congressus-timestamp", &timestamp.to_string())
-                .header("x-congressus-signature", &signature)
+                .header("x-congressus-timestamp", timestamp.to_string())
+                .header("x-congressus-signature", signature)
                 .await
         }
         None => request.await,
