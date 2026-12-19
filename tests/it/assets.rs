@@ -140,6 +140,31 @@ async fn an_asset_takes_the_amount_and_date_of_its_line(app: Application) -> lar
 }
 
 #[laravel::test]
+async fn afgeschreven_and_the_book_value_open_their_ledger_accounts(app: Application) -> laravel::Result<()> {
+    let (a, pen, entry) = with_asset(&app).await?;
+    let (cost, contra) = a
+        .scope(async || Ok::<_, laravel::Error>((account("0100").await?, account("0110").await?)))
+        .await?;
+    let year = entry.boekjaar_id;
+
+    app.get(format!("/vaste-activa?boekjaar={year}"))
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals(
+            "assets.0.ledger",
+            json!({
+                "depreciated": { "href": format!("/rapporten/grootboek/{contra}?boekjaar={year}"), "number": "0110" },
+                "bookValue": { "href": format!("/rapporten/grootboek/{cost}?boekjaar={year}"), "number": "0100" },
+            }),
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_line_without_an_asset_waits_in_the_register(app: Application) -> laravel::Result<()> {
     let (a, pen) = vereniging(&app, "A").await?;
     a.scope(async || purchase(&pen, date(2026, 10, 5), 120_000).await.map(drop))
