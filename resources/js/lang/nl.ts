@@ -233,10 +233,6 @@ const nl = {
     },
     validation: {
         relatie: 'Kies een relatie van de vereniging, alleen op een debiteuren- of crediteurenrekening.',
-        source: 'Kies een groep of map uit Congressus.',
-        mapped: 'Deze groep of map is al gekoppeld.',
-        function: 'Een functie hoort alleen bij een bestuursgroep, van hoogstens 255 tekens.',
-        noEmail: 'Dit lid heeft geen e-mailadres in Congressus; vul het daar in.',
         agreementAccepted:
             'Bevestig dat je bevoegd bent en de verwerkersovereenkomst en de gebruiksvoorwaarden accepteert.',
         endsBeforeStart: 'Kies een einddatum die niet voor de eerste boeking valt.',
@@ -1824,43 +1820,6 @@ const nl = {
         kvk: 'KvK-nummer',
         notices: 'Adres voor meldingen',
     },
-    congressusRoles: {
-        button: 'Rollen uit Congressus',
-        title: 'Rollen uit Congressus',
-        mappings: 'Gekoppelde groepen',
-        noMappings: 'Nog geen groep gekoppeld.',
-        group: 'Groep',
-        folder: 'Map (huidig jaar)',
-        source: 'Groep of map',
-        pick: 'Kies een groep of map',
-        kind: 'Stelt voor als',
-        function: 'Functies van de penningmeester',
-        functionHint: 'Een lid met een van deze functies in de groep wordt voorgesteld als penningmeester.',
-        pickFunctions: 'Kies functies',
-        from: 'vanaf',
-        suggest: (name: string, label: string) => `${name} koppelen in plaats van ${label}?`,
-        add: 'Koppelen',
-        remove: 'Ontkoppelen',
-        sync: 'Nu ophalen',
-        confirmAll: 'Alles bevestigen',
-        confirmedAll: (confirmed: number, open: number) =>
-            `${confirmed === 1 ? '1 voorstel' : `${confirmed} voorstellen`} bevestigd.` +
-            (open === 0
-                ? ''
-                : ` ${open === 1 ? '1 voorstel kan' : `${open} voorstellen kunnen`} niet in één keer; bevestig ${open === 1 ? 'het' : 'ze'} los.`),
-        proposed: (count: number) => (count === 1 ? '1 nieuw voorstel.' : `${count} nieuwe voorstellen.`),
-        proposals: 'Voorstellen',
-        noProposals: 'Geen open voorstellen.',
-        since: 'Sinds',
-        invite: 'Krijgt een uitnodiging',
-        byEmail: 'Gevonden op e-mailadres',
-        confirm: 'Bevestigen',
-        dismiss: 'Afwijzen',
-        appointedOn: 'Benoemd door de ALV op',
-        ended: (name: string, role: string, date: string) =>
-            `${name} is sinds ${date} geen lid meer van de groep in Congressus. De rol ${role} blijft tot je die wijzigt.`,
-        notConnected: 'Koppel eerst Congressus onder Koppelingen.',
-    },
     congressusInvite: {
         button: 'Uit Congressus',
         title: 'Leden uit Congressus uitnodigen',
@@ -2100,7 +2059,7 @@ const nl = {
         apiKeyHelp: {
             label: 'Waar maak ik de sleutel?',
             href: 'https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api',
-            rights: 'Maak in Congressus Manager een eigen gebruiker voor OpenCash, in een eigen gebruikersgroep die alleen mag bekijken: Leden, Groepen, Groepsleden en de verkoopfacturen.',
+            rights: 'Maak in Congressus Manager een eigen gebruiker voor OpenCash, in een eigen gebruikersgroep die alleen mag bekijken: Leden en de verkoopfacturen.',
         },
         connected: 'Gekoppeld',
         notConnected: 'Niet gekoppeld',

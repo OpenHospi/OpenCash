@@ -19,7 +19,7 @@ use laravel::url;
 use crate::congressus::Congressus;
 use crate::congressus::webhooks::{self, SIGNALS};
 use crate::encryption;
-use crate::models::{CongressusRoleWatch, VerenigingId, today};
+use crate::models::{VerenigingId, today};
 
 /// Why a webhook could not be registered.
 #[derive(Debug, thiserror::Error, Status)]
@@ -197,8 +197,6 @@ impl CongressusWebhook {
         webhooks::signed(&secret, timestamp.or_abort(401)?, signature.or_abort(401)?, body, now)
             .then_some(())
             .or_abort(401)?;
-
-        CongressusRoleWatch { vereniging }.dispatch().await?;
 
         Ok(())
     }

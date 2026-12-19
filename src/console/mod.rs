@@ -16,7 +16,7 @@ use laravel::schedule::{self, Schedule};
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::models::{
-    CongressusRoleWatch, CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
+    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
     TakeoverRequest, decision, dormancy, notice, ponto_consent, retention,
 };
 
@@ -93,13 +93,6 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .call(CongressusSync::dispatch_all)
         .name("congressus-sync")
-        .daily()
-        .without_overlapping_for(1.hours());
-    // NOTE: decision 5 on #56: the penningmeester hears the same day of a membership behind a
-    // confirmed role that ended, also when no webhook came.
-    schedule
-        .call(CongressusRoleWatch::dispatch_all)
-        .name("congressus-role-watch")
         .daily()
         .without_overlapping_for(1.hours());
     // NOTE: decision of 2026-12-19 on #181: one mail to the penningmeester 7 days before the bank's

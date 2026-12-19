@@ -1,1 +1,0 @@
-- With a Congressus API key, OpenCash checks the mapped Congressus groups every day and whenever Congressus sends a signed webhook. New memberships become role proposals without a click, and when a membership behind a confirmed role ends, the penningmeester gets one e-mail and the Rollen uit Congressus page shows it; the role stays until the penningmeester changes it.

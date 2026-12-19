@@ -20,8 +20,6 @@ mod congressus_collection;
 mod congressus_invoice;
 mod congressus_key;
 mod congressus_proposal;
-mod congressus_role;
-mod congressus_role_watch;
 mod congressus_webhook;
 pub mod decision;
 mod declaratie;
@@ -111,11 +109,6 @@ pub use congressus_proposal::{
     Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,
     Skipping, WriteOff, receivables,
 };
-pub use congressus_role::{
-    CongressusRoleMapping, CongressusRoleProposal, MappedRole, MappedSource, ProposalError, ProposalOutcome,
-    ProposedRole,
-};
-pub use congressus_role_watch::CongressusRoleWatch;
 pub use congressus_webhook::{CongressusWebhook, WebhookError};
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratiePolicy, DeclaratieStatus, Payee,

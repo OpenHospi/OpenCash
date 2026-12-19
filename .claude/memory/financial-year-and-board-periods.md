@@ -18,8 +18,7 @@ A bestuurswissel is kept as small as possible (owner, 2026-12-19, #853,
 #1009): it has no record and no ALV date of its own. A new board mostly
 takes over the same role accounts such as penningmeester@<vereniging>.nl,
 so a wissel is Overdragen plus giving or ending roles, each in the audit
-log; with Congressus a mapped group proposes the roles. Gebruikers en
-rollen offers
+log. Gebruikers en rollen offers
 "Overdragen aan een nieuwe persoon": a new name, the passkeys, recovery
 codes, sessions and issuer link gone, and a fresh invitation to the same
 address; the role stays. Below two people with the penningmeester or a

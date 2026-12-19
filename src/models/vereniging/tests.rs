@@ -36,7 +36,6 @@ fn a_pending_vereniging_sends_only_the_allowed_kinds_of_mail() {
     for kind in [
         MailKind::DeclaratieSubmitted(a),
         MailKind::BoekjaarReopened(a),
-        MailKind::CongressusRoleEnded(a),
     ] {
         assert!(!kind.held_for().is_none(), "{kind:?}");
     }

@@ -9,8 +9,8 @@ use serde_json::json;
 
 use super::{Congressus, CongressusError, send};
 
-/// The events OpenCash listens to: every change of a member or a group membership.
-pub const SIGNALS: [&str; 2] = ["member", "group_membership"];
+/// The events OpenCash listens to: every change of a member.
+pub const SIGNALS: [&str; 1] = ["member"];
 
 /// The most seconds a signed call may lie from now.
 // NOTE: Congressus API v30, "Verifying signatures": `abs(time() - timestamp) < 300`.
