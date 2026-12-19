@@ -754,6 +754,7 @@ const en: Messages = {
         close: 'Close financial year',
         closeTitle: (year: string) => `Close financial year ${year}?`,
         closeLine: 'After that this financial year takes no new entries.',
+        closeOpen: (open: number) => `${open} ${open === 1 ? 'point is' : 'points are'} still open.`,
         closeReason: (open: number) =>
             `${open} ${open === 1 ? 'point is' : 'points are'} still open. Why close anyway?`,
         go: 'Open',

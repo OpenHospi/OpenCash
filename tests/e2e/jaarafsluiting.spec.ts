@@ -1,0 +1,41 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+import { expect, test } from '@playwright/test';
+
+import { expectNoAxeViolations } from './axe';
+import { screenshot, signInAsPenningmeester } from './session';
+
+test('the penningmeester ticks the year-end checklist and records an extension of the term', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Jaarafsluiting' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Jaarafsluiting 2026-2027' })).toBeVisible();
+    await expect(page.getByText('Jaarstukken uiterlijk 29 feb 2028 op de ALV')).toBeVisible();
+    await expect(page.getByText('0 in Te verwerken')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    const kas = page.getByRole('checkbox', { name: 'Kas geteld' });
+    await kas.click();
+    await expect(kas).toBeChecked();
+    await page.reload();
+    await expect(page.getByRole('checkbox', { name: 'Kas geteld' })).toBeChecked();
+
+    await page.getByRole('button', { name: 'Termijn' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('spinbutton', { name: 'Maanden na het boekjaar volgens de statuten' }).fill('4');
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('Jaarstukken uiterlijk 31 dec 2027 op de ALV')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Boekjaar afsluiten' }).click();
+    const close = page.getByRole('alertdialog');
+    await expect(close.getByText('4 punten staan nog open.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'jaarafsluiting-afsluiten');
+    await close.getByRole('button', { name: 'Annuleren' }).click();
+    await screenshot(page, testInfo, 'jaarafsluiting');
+});

@@ -761,6 +761,7 @@ const nl = {
         close: 'Boekjaar afsluiten',
         closeTitle: (year: string) => `Boekjaar ${year} afsluiten?`,
         closeLine: 'Daarna neemt dit boekjaar geen nieuwe boekingen aan.',
+        closeOpen: (open: number) => `${open} ${open === 1 ? 'punt staat' : 'punten staan'} nog open.`,
         closeReason: (open: number) =>
             `${open} ${open === 1 ? 'punt staat' : 'punten staan'} nog open. Waarom toch afsluiten?`,
         go: 'Openen',

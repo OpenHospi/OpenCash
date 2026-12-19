@@ -28,7 +28,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
 
@@ -86,7 +85,7 @@ export default function Show({ boekjaren, boekjaar, checklist, open, term, canEd
         <Page
             title={j.title(boekjaar.label)}
             filters={<BoekjaarSelect boekjaren={boekjaren} href={PAGE} />}
-            action={editable && <CloseYear boekjaar={boekjaar} open={open} errors={errors} />}
+            action={editable && <CloseYear boekjaar={boekjaar} open={open} />}
         >
             {errors.boekjaar && (
                 <p role="alert" className="text-sm text-destructive">
@@ -169,52 +168,34 @@ export default function Show({ boekjaren, boekjaar, checklist, open, term, canEd
     );
 }
 
-/** Closes the boekjaar; open checklist points warn and ask for a reason, they never block. */
-function CloseYear({
-    boekjaar,
-    open,
-    errors,
-}: {
-    boekjaar: Props['boekjaar'];
-    open: number;
-    errors: Record<string, string>;
-}) {
+/** Closes the boekjaar; open checklist points only warn. */
+function CloseYear({ boekjaar, open }: { boekjaar: Props['boekjaar']; open: number }) {
     const t = useMessages();
     const j = t.jaarafsluiting;
-    const [shown, setShown] = useState(false);
-    const reason = useRef<HTMLTextAreaElement>(null);
 
     return (
-        <AlertDialog open={shown} onOpenChange={setShown}>
+        <AlertDialog>
             <AlertDialogTrigger render={<Button variant="outline" />}>{j.close}</AlertDialogTrigger>
             <AlertDialogContent>
-                <form
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        router.post(
-                            `/settings/boekjaren/${boekjaar.id}/afsluiting`,
-                            open > 0 ? { reason: reason.current?.value ?? '' } : {},
-                            { preserveScroll: true, onSuccess: () => setShown(false) },
-                        );
-                    }}
-                    className="grid gap-4"
-                >
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{j.closeTitle(boekjaar.label)}</AlertDialogTitle>
-                        <AlertDialogDescription>{j.closeLine}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    {open > 0 && (
-                        <Field data-invalid={errors.reason ? true : undefined}>
-                            <FieldLabel htmlFor="close-reason">{j.closeReason(open)}</FieldLabel>
-                            <Textarea id="close-reason" ref={reason} required maxLength={500} />
-                            <FieldError>{errors.reason && validationMessage(t, errors.reason)}</FieldError>
-                        </Field>
-                    )}
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction type="submit">{j.close}</AlertDialogAction>
-                    </AlertDialogFooter>
-                </form>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{j.closeTitle(boekjaar.label)}</AlertDialogTitle>
+                    <AlertDialogDescription>{j.closeLine}</AlertDialogDescription>
+                </AlertDialogHeader>
+                {open > 0 && (
+                    <p role="alert" className="text-sm text-destructive">
+                        {j.closeOpen(open)}
+                    </p>
+                )}
+                <AlertDialogFooter>
+                    <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={() =>
+                            router.post(`/settings/boekjaren/${boekjaar.id}/afsluiting`, {}, { preserveScroll: true })
+                        }
+                    >
+                        {j.close}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
     );
