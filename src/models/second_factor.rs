@@ -4,7 +4,7 @@
 //! The passkey a role holder adds as the second factor after a sign-in through the issuer that
 //! proved one factor, and the notice of a failed one.
 
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::queue::{Queueable, job};
 use laravel::time::Timestamp;
 use laravel::url;
@@ -14,7 +14,8 @@ use webauthn_rs::prelude::{PasskeyAuthentication, PublicKeyCredential, RequestCh
 use crate::http::handlers::account_passkeys;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    AuditAction, AuditRecord, Passkey, PasskeyError, Role, User, UserId, Vereniging, VerenigingId, device_bound,
+    AuditAction, AuditRecord, MailKind, Passkey, PasskeyError, Role, User, UserId, Vereniging, VerenigingId,
+    device_bound,
 };
 
 /// The step that asks a role holder's passkey after a sign-in through the issuer.
@@ -213,6 +214,9 @@ impl FailedSecondFactorNotice {
             })
             .await?;
 
-        mail::to(&person).send(notice).await.map(drop)
+        match MailKind::FailedSecondFactor.to(&person).await? {
+            Some(mail) => mail.send(notice).await.map(drop),
+            None => Ok(()),
+        }
     }
 }

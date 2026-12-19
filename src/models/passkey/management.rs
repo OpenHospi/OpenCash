@@ -141,7 +141,7 @@ impl Passkey {
     /// reset, for each other current penningmeester and bestuurslid as well.
     // NOTE: ASVS 5.0 6.3.7; decision 12 on #759 (2026-12-18): others hear only of the penningmeester's
     // passkeys, so a takeover of the only penningmeester reaches a second person, and of every reset.
-    pub(super) async fn notify(user: &User, change: PasskeyChange) -> laravel::Result<()> {
+    pub(crate) async fn notify(user: &User, change: PasskeyChange) -> laravel::Result<()> {
         let holders = || Role::current().filter(Role::vereniging_id.eq(user.vereniging_id));
         let penningmeester = holders()
             .filter(Role::user_id.eq(user.id))

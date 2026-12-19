@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use laravel::auth::{Authorizable, policy};
 use laravel::db::{self, col};
 use laravel::errors::Status;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -21,7 +21,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    AuditAction, AuditRecord, MollieConnection, Person, Role, RoleKind, User, UserId, Vereniging, VerenigingId, today,
+    AuditAction, AuditRecord, MailKind, MollieConnection, Person, Role, RoleKind, User, UserId, Vereniging,
+    VerenigingId, today,
 };
 use crate::encryption::{self, KeyError};
 use crate::http::handlers::exports;
@@ -297,12 +298,14 @@ impl LeavingNotice {
             })
             .await?;
         for (person, locale) in &people {
-            mail::to(person)
-                .send(LeavingMail::new(*locale, &named, self.leaves_on)?)
-                .await?;
+            if let Some(pending) = MailKind::LeavingSet.to(person).await? {
+                pending.send(LeavingMail::new(*locale, &named, self.leaves_on)?).await?;
+            }
         }
-        if let Some(email) = role_address {
-            mail::to(email.as_str())
+        if let Some(email) = role_address
+            && let Some(pending) = MailKind::LeavingSet.to(email.as_str()).await?
+        {
+            pending
                 .send(LeavingMail::new(Locale::default(), &named, self.leaves_on)?)
                 .await?;
         }
@@ -586,7 +589,9 @@ async fn delete_departed(vereniging: VerenigingId, today: Date) -> laravel::Resu
     // NOTE: AVG art. 28 lid 3 onder g: the mail says the backups that still hold the vereniging
     // expire within 35 days.
     for (person, mail) in recipients {
-        mail::to(&person).queue(mail).await?;
+        if let Some(pending) = MailKind::DeletionConfirmed.to(&person).await? {
+            pending.queue(mail).await?;
+        }
     }
 
     Ok(true)

@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use laravel::db;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -20,8 +20,8 @@ use super::{Erased, RetentionNotice, deleted_from, mail_recipients, notice_due_o
 use crate::http::handlers::exports;
 use crate::http::handlers::language::Locale;
 use crate::models::{
-    Asset, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, JournalEntry, JournalEntryId, Vereniging,
-    VerenigingId,
+    Asset, AuditAction, AuditRecord, Boekjaar, BoekjaarId, Document, JournalEntry, JournalEntryId, MailKind,
+    Vereniging, VerenigingId,
 };
 
 /// What sets how long the documents of an entry are kept.
@@ -341,7 +341,9 @@ impl KeptMailing {
             })
             .await?;
         for (person, mail) in mails {
-            mail::to(&person).send(mail).await?;
+            if let Some(pending) = MailKind::RetentionNotice.to(&person).await? {
+                pending.send(mail).await?;
+            }
         }
 
         Ok(())

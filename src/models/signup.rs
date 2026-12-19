@@ -7,7 +7,7 @@
 
 use aws_lc_rs::digest::{SHA256, digest};
 use laravel::db;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model, update};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -20,7 +20,8 @@ use webauthn_rs::prelude::Passkey as Credential;
 use super::agreement::{self, AgreementAcceptance};
 use super::passkey::six_digits;
 use super::{
-    BtwPlicht, BtwStatus, Invitation, Length, Passkey, Person, User, UserId, Vereniging, VerenigingId, VerenigingStatus,
+    BtwPlicht, BtwStatus, Invitation, Length, MailKind, Passkey, Person, User, UserId, Vereniging, VerenigingId,
+    VerenigingStatus,
 };
 use crate::config::admin::AdminDashboard;
 use crate::encryption;
@@ -439,16 +440,10 @@ impl TeamSignupNotice {
             })
             .await?;
         let link = route!(crate::http::handlers::admin::verenigingen::show, id)?;
-        mail::to(address)
-            .send(TeamSignupMail::new(
-                Locale::Nl,
-                &name,
-                &signup.city,
-                signup.kind,
-                signup.kvk_check,
-                link,
-            )?)
-            .await
-            .map(drop)
+        let notice = TeamSignupMail::new(Locale::Nl, &name, &signup.city, signup.kind, signup.kvk_check, link)?;
+        match MailKind::TeamSignupNotice.to(address).await? {
+            Some(mail) => mail.send(notice).await.map(drop),
+            None => Ok(()),
+        }
     }
 }
