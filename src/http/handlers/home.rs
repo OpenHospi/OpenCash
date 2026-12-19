@@ -138,7 +138,7 @@ async fn start(user: &User) -> laravel::Result<Option<Value>> {
             let href = match step.item {
                 StartItem::Beginbalans => "/beginbalans",
                 StartItem::Congressus => "/settings/sign-in",
-                StartItem::Mollie => "/settings/koppelingen",
+                StartItem::Mollie => "/settings/koppelingen/mollie",
                 StartItem::Bank => "/te-verwerken",
                 StartItem::Bestuur => "/settings/users",
             };

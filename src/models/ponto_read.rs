@@ -3,16 +3,18 @@
 
 use std::time::Duration;
 
+use laravel::cache;
 use laravel::db;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
+use laravel::time::SignedDuration;
 
 use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, BankStatement, PontoAccount, PontoConnection, PontoConnectionError, VerenigingId, today,
 };
-use crate::ponto::{Access, PontoClient, PontoError, SynchronizationStatus};
+use crate::ponto::{Access, PontoClient, PontoError, SynchronizationStatus, WebhookKeys};
 
 /// The source an audit record names for a read on the schedule.
 const SCHEDULE: &str = "ponto-read";
@@ -42,6 +44,64 @@ impl PontoRead {
             .await?;
         for vereniging in due {
             Self {
+                vereniging,
+                customer_ip: None,
+            }
+            .dispatch()
+            .await?;
+        }
+
+        Ok(())
+    }
+}
+
+impl PontoConnection {
+    /// Checks a call of Ponto's webhooks and queues a read of the vereniging whose organisation it
+    /// names. The read asks Ponto itself, so the call's event only says when; a replayed call, an
+    /// event of no linked organisation and one outside Ponto Connect do nothing.
+    ///
+    /// # Errors
+    ///
+    /// Aborts with 401 for a call that fails its signature check, and returns the API Hub's, the
+    /// cache's, the database's or the queue's error.
+    // NOTE: Isabel API Hub webhooks, "Handling webhooks" and "Key Rotation": the keys may be kept
+    // for an hour, a `jti` seen before is a replay, and the event carries ids only.
+    pub async fn heard(body: &[u8], signature: &str) -> laravel::Result<()> {
+        let ponto = laravel::resolve::<PontoClient>().await?;
+        if !ponto.enabled() {
+            return None.or_abort(404);
+        }
+        let keys: WebhookKeys = cache::remember("ponto:webhook-keys", 1.hour(), async || {
+            Ok(ponto.webhook_keys().await.map_err(PontoConnectionError::Ponto)?)
+        })
+        .await?;
+        let webhook = match ponto.webhook(&keys, body, signature) {
+            Err(PontoError::Unsigned(check)) => {
+                tracing::warn!(check, "a Ponto webhook call failed its signature check");
+                return None.or_abort(401);
+            }
+            checked => checked.map_err(PontoConnectionError::Ponto)?,
+        };
+        let left = webhook.expires - laravel::now().timestamp().as_second();
+        let first = cache::add(
+            &format!("ponto:webhook:{}", webhook.id),
+            true,
+            SignedDuration::from_secs(left.max(0) + 60),
+        )
+        .await?;
+        let Some(organization) = webhook
+            .organization
+            .filter(|_| first && webhook.kind.starts_with("pontoConnect."))
+        else {
+            return Ok(());
+        };
+
+        let today = today()?;
+        let found = db::query!("SELECT ponto_webhook_vereniging({organization}, {today})")
+            .select_as::<VerenigingId>()
+            .await?;
+        if let Some(vereniging) = found.into_iter().next() {
+            PontoRead {
                 vereniging,
                 customer_ip: None,
             }

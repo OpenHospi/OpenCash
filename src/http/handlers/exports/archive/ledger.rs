@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use laravel::db;
 use laravel::prelude::*;
-use opencash_money::{Cents, decimal};
+use opencash_money::Cents;
 use opencash_xaf::{AccountKind, Auditfile, FiscalYear, LedgerAccount, OpeningLine, Transaction, TransactionLine};
 
 use super::Archive;
@@ -186,8 +186,8 @@ pub(super) async fn lines(
             line.account,
             kostenplaats.unwrap_or_default(),
             subkostenplaats.unwrap_or_default(),
-            decimal(line.amount.max(0)),
-            decimal((-line.amount).max(0)),
+            Cents::new(line.amount)?.max(Cents::ZERO).decimal(),
+            Cents::new(line.amount)?.negated().max(Cents::ZERO).decimal(),
             line.btw_code.unwrap_or_default(),
             String::new(),
             false.to_string(),
@@ -264,8 +264,8 @@ pub(super) async fn lines(
             row.account,
             kostenplaats,
             subkostenplaats,
-            decimal(row.amount.max(0)),
-            decimal((-row.amount).max(0)),
+            Cents::new(row.amount)?.max(Cents::ZERO).decimal(),
+            Cents::new(row.amount)?.negated().max(Cents::ZERO).decimal(),
             row.btw_code.unwrap_or_default(),
             row.rgs_mutatie.unwrap_or_default(),
             row.opening.to_string(),
@@ -374,18 +374,18 @@ pub(super) async fn totals(archive: &mut Archive, boekjaar: &Boekjaar) -> larave
     .await?;
     let table: Vec<_> = rows
         .into_iter()
-        .map(|row| {
-            vec![
+        .map(|row| -> laravel::Result<Vec<String>> {
+            Ok(vec![
                 row.account,
                 row.kostenplaats
                     .map(|number| format!("{number:03}"))
                     .unwrap_or_default(),
-                decimal(row.debit),
-                decimal(row.credit),
-                decimal(row.debit - row.credit),
-            ]
+                Cents::new(row.debit)?.decimal(),
+                Cents::new(row.credit)?.decimal(),
+                Cents::new(row.debit)?.checked_sub(Cents::new(row.credit)?)?.decimal(),
+            ])
         })
-        .collect();
+        .collect::<laravel::Result<_>>()?;
 
     archive
         .csv(

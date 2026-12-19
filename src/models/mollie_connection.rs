@@ -612,17 +612,6 @@ impl MollieConnection {
         Ok(Some(MollieOpening { on, mollie, ledger }))
     }
 
-    /// Posts the entry that brings the Mollie-saldo account to Mollie's balance at the start,
-    /// against `form.account`, once, with the audit record of the entry and of the connection.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `403` unless `actor` may connect Mollie, a `404` without a connection whose
-    /// start is chosen, a validation error on `account` once the entry is posted, when the
-    /// balances agree, or for the Mollie-saldo account itself or one that is not enabled, the
-    /// errors of [`Self::opening`] and of [`JournalEntry::post`].
-    // NOTE: decision of 2026-12-18 on #61: OpenCash proposes the balance of the day before from
-    // the balance report; only the difference with the ledger is booked, so nothing counts twice.
     /// Records that Mollie's balance at the start agreed with the books, so the opening is
     /// settled and Mollie is no longer asked for it, with an audit record.
     ///
@@ -640,6 +629,17 @@ impl MollieConnection {
         AuditRecord::write(Some(actor.id), AuditAction::MollieOpeningAgreed, id, Some(source)).await
     }
 
+    /// Posts the entry that brings the Mollie-saldo account to Mollie's balance at the start,
+    /// against `form.account`, once, with the audit record of the entry and of the connection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may connect Mollie, a `404` without a connection whose
+    /// start is chosen, a validation error on `account` once the entry is posted, when the
+    /// balances agree, or for the Mollie-saldo account itself or one that is not enabled, the
+    /// errors of [`Self::opening`] and of [`JournalEntry::post`].
+    // NOTE: decision of 2026-12-18 on #61: OpenCash proposes the balance of the day before from
+    // the balance report; only the difference with the ledger is booked, so nothing counts twice.
     pub async fn post_opening(
         actor: &User,
         form: MollieOpeningAccount,

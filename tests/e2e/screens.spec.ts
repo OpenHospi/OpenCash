@@ -772,14 +772,14 @@ for (const width of [320, 390]) {
 }
 
 for (const width of [320, 390]) {
-    test(`the Congressus buttons stay inside their card at ${width} px`, async ({ page }) => {
+    test(`the Congressus buttons stay inside their page at ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
-        await page.goto('/_fixtures/instellingen/mollie?state=geboekt');
-        const card = page.locator('[data-slot=card]').filter({ has: page.getByLabel('API-sleutel') });
-        const outer = await card.boundingBox();
+        await page.goto('/_fixtures/instellingen/congressus');
+        const main = page.getByRole('main');
+        const outer = await main.boundingBox();
         expect(outer).not.toBeNull();
-        for (const name of ['Vervangen', 'Nu ophalen', 'Sleutel verwijderen']) {
-            const box = await card.getByRole('button', { name }).boundingBox();
+        for (const name of ['Nu ophalen', 'Vervangen', 'Ontkoppelen']) {
+            const box = await main.getByRole('button', { name, exact: true }).boundingBox();
             expect(box).not.toBeNull();
             if (box && outer) {
                 expect(box.x).toBeGreaterThanOrEqual(outer.x);

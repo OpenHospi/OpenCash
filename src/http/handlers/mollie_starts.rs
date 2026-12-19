@@ -9,6 +9,7 @@ use laravel::http::RequestId;
 use laravel::prelude::*;
 
 use crate::http::handlers::integrations;
+use crate::integrations::Integration;
 use crate::models::{MollieConnection, MollieStart, User};
 
 /// Keeps the start the penningmeester chose.
@@ -19,5 +20,5 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     MollieConnection::choose_start(&user, form, &request_id.to_string()).await?;
 
-    Ok(redirect!(integrations::index))
+    Ok(redirect!(integrations::show, Integration::Mollie.slug()))
 }

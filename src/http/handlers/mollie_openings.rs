@@ -9,6 +9,7 @@ use laravel::http::RequestId;
 use laravel::prelude::*;
 
 use crate::http::handlers::integrations;
+use crate::integrations::Integration;
 use crate::models::Locale;
 use crate::models::{MollieConnection, MollieOpeningAccount, User};
 
@@ -25,5 +26,5 @@ pub async fn store(
     };
     MollieConnection::post_opening(&user, form, description.to_owned(), &request_id.to_string()).await?;
 
-    Ok(redirect!(integrations::index))
+    Ok(redirect!(integrations::show, Integration::Mollie.slug()))
 }

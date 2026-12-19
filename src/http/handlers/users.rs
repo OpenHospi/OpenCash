@@ -42,6 +42,8 @@ struct Row {
     reset_proposed_by: Option<UserId>,
     /// The new person's name when that proposal hands the account over.
     handover_to: Option<String>,
+    /// Whether the signed-in user may change or revoke the role, which the server would accept.
+    can_revoke: bool,
 }
 
 /// The role keys of the UI with the role each stands for; no role only submits declaraties.
@@ -95,6 +97,11 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             resets.insert(reset.user_id, (reset.proposed_by, reset.new_name().await?));
         }
     }
+    let penningmeesters = roles
+        .values()
+        .filter(|role| role.kind == RoleKind::Penningmeester)
+        .count();
+    let can_change = user.can(RolePolicy::change, ()).await?;
     let mut people = Vec::with_capacity(users.len());
     for member in &users {
         let person = member.person().await?;
@@ -117,7 +124,14 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
                     },
                 )
                 .await?;
+        // A penningmeester hands their own role over in a bestuurswissel, never by revoking it.
+        let can_revoke = can_change
+            && role.as_ref().is_some_and(|role| {
+                Role::may_end(role.kind, penningmeesters)
+                    && !(role.kind == RoleKind::Penningmeester && member.id == user.id)
+            });
         people.push(Row {
+            can_revoke,
             id: member.id,
             name: person.name,
             email: person.email,
@@ -158,7 +172,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             invites,
             me => user.id,
             can => serde_json::json!({
-                "change": user.can(RolePolicy::change, ()).await?,
+                "change": can_change,
                 "propose": user.can(RolePolicy::appoint, ()).await?,
                 "book": user.can(LedgerPolicy::book, ()).await?,
                 "configure": user.can(LedgerPolicy::configure, ()).await?,

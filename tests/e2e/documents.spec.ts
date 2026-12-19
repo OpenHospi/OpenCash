@@ -69,3 +69,41 @@ test('the penningmeester uploads an invoice, books it, sees it beside the entry 
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'document-nog-lopend');
 });
+
+test('a booking from a document starts on its typed date and amount and says whether the lines match it', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: /^Documenten/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Documenten' })).toBeVisible();
+    await page.getByRole('button', { name: 'Uploaden' }).click();
+    const upload = page.getByRole('dialog');
+    await upload
+        .getByLabel('Bestanden')
+        .setInputFiles({ name: 'bon-supermarkt.pdf', mimeType: 'application/pdf', buffer: invoice('Bon 34,95') });
+    await upload.getByRole('textbox', { name: 'Bedrag' }).fill('34,95');
+    await upload.getByLabel('Datum').fill('2026-10-04');
+    await upload.getByRole('button', { name: 'Uploaden' }).click();
+    await expect(upload).toBeHidden();
+
+    await page.getByRole('button', { name: /bon-supermarkt\.pdf/ }).click();
+    await page.getByRole('menuitem', { name: 'Boeken vanuit document' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nieuwe boeking' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Datum', exact: true })).toHaveText('4 oktober 2026');
+    const amounts = page.getByRole('textbox', { name: /Bedrag/ });
+    await expect(amounts.first()).toHaveValue('34,95');
+    await expect(page.getByText('Totaal op document')).toBeVisible();
+    await expect(page.getByText('Klopt met het document')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // A line that falls short says by how much, and a new line proposes what is missing.
+    await amounts.first().fill('22,45');
+    await expect(page.getByText('Verschilt € 12,50 met het document')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'boeking-verschilt-met-document');
+    await page.getByRole('button', { name: 'Regel toevoegen' }).click();
+    await expect(amounts.nth(1)).toHaveValue('12,50');
+    await expect(page.getByText('Klopt met het document')).toBeVisible();
+});

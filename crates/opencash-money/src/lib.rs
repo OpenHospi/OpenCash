@@ -56,6 +56,31 @@ impl Cents {
         self.0
     }
 
+    /// Writes the cents as decimal euros with a point and no grouping, as `-1234.05`.
+    pub fn decimal(self) -> String {
+        self.grouped(None, '.')
+    }
+
+    /// Writes the cents as euros with `thousands` between each group of three euro digits, if
+    /// any, and `point` before the two cent digits, as `-1.234,05` with `.` and `,`.
+    pub fn grouped(self, thousands: Option<char>, point: char) -> String {
+        let sign = if self.0 < 0 { "-" } else { "" };
+        let magnitude = self.0.unsigned_abs();
+        let whole = magnitude.wrapping_div(100).to_string();
+        let mut euros = String::with_capacity(whole.len().saturating_mul(2));
+        for (index, digit) in whole.chars().enumerate() {
+            if let Some(separator) = thousands
+                && index > 0
+                && whole.len().saturating_sub(index).is_multiple_of(3)
+            {
+                euros.push(separator);
+            }
+            euros.push(digit);
+        }
+
+        format!("{sign}{euros}{point}{:02}", magnitude.wrapping_rem(100))
+    }
+
     /// Adds `rhs`.
     ///
     /// # Errors
@@ -174,31 +199,6 @@ pub fn scaled(whole: &str, fraction: &str, places: usize) -> Option<i64> {
             let digit = i64::from(char::from(byte).to_digit(10)?);
             value.checked_mul(10)?.checked_add(digit)
         })
-}
-
-/// Writes `cents` as decimal euros with a point and no grouping, as `-1234.05`.
-pub fn decimal(cents: i64) -> String {
-    grouped(cents, None, '.')
-}
-
-/// Writes `cents` as euros with `thousands` between each group of three euro digits, if any, and
-/// `point` before the two cent digits, as `-1.234,05` with `.` and `,`.
-pub fn grouped(cents: i64, thousands: Option<char>, point: char) -> String {
-    let sign = if cents < 0 { "-" } else { "" };
-    let magnitude = cents.unsigned_abs();
-    let whole = magnitude.wrapping_div(100).to_string();
-    let mut euros = String::with_capacity(whole.len().saturating_mul(2));
-    for (index, digit) in whole.chars().enumerate() {
-        if let Some(separator) = thousands
-            && index > 0
-            && whole.len().saturating_sub(index).is_multiple_of(3)
-        {
-            euros.push(separator);
-        }
-        euros.push(digit);
-    }
-
-    format!("{sign}{euros}{point}{:02}", magnitude.wrapping_rem(100))
 }
 
 /// The parts of [`Cents::split`], those with a remainder cent first.
