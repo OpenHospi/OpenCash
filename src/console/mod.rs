@@ -16,8 +16,8 @@ use laravel::schedule::{self, Schedule};
 use crate::config::services::OpenBao;
 use crate::encryption::renew_token;
 use crate::models::{
-    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
-    TakeoverRequest, decision, dormancy, notice, ponto_consent, retention,
+    CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead, TakeoverRequest, decision,
+    dormancy, notice, ponto_consent, retention,
 };
 
 // The app's OpenBao token is periodic, 768 hours on the server: a daily renewal survives 31 missed
