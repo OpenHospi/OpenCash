@@ -42,7 +42,7 @@ The stichting has no data protection officer.
 
 This statement covers the data the stichting itself is responsible for: signups of verenigingen, security logs, error reports, e-mail about signups and help, the website, the confidentiality statements of our team, and demands from the police, the public prosecutor or another authority.
 
-A vereniging's bookkeeping is not covered here, nor are the accounts of its users, the invitations and the e-mail OpenCash sends on its behalf. The vereniging is responsible for them, and OpenCash processes them on the vereniging's behalf under the processing agreement (GDPR art. 28). If you want to know what a vereniging holds about you in OpenCash, or want your account changed, ask that vereniging. If we receive such a request, we forward it to the vereniging within 5 working days.
+A vereniging's bookkeeping is not covered here, nor are the accounts of its users, the invitations and the e-mail OpenCash sends on its behalf. The vereniging is responsible for them, and OpenCash processes them on the vereniging's behalf under the processing agreement (GDPR art. 28). If you want to know what a vereniging holds about you in OpenCash, or want your account changed, ask that vereniging. If we receive such a request, we forward it to the vereniging without delay, and within 5 working days at the latest.
 
 ### 3. Which data, for what, and for how long
 
@@ -52,10 +52,9 @@ The legal basis for everything in this table is our legitimate interest (GDPR ar
 |---|---|---|---|---|
 | **Signup of a vereniging** | your name, e-mail address and role on the board; name, KvK number and town of the vereniging; how you sign in and with which issuer; the domain of your e-mail address; your IP address for the limit on signups. Without a KvK registration: a short description and one public link. | from you | to give OpenCash only to real verenigingen, and to prevent anyone from using OpenCash for spam or phishing, or claiming a vereniging that is not theirs | rejected: name and e-mail address 30 days after the final decision, the decision 12 months. Accepted: as long as the vereniging uses OpenCash; after that the data goes with its administration, as the verwerkersovereenkomst sets out (articles 15 and 16) |
 | **Signed KvK extract (optional)** | whether the extract checks out, with the KvK number, name and legal form of the vereniging, the date of the extract, the KvK seal and a checksum of the file; who uploaded it and whether that person is listed as a director on it. We do not keep the file itself, nor the names and birth dates of directors. | from you; the extract comes from the KvK | to review a signup faster | as for the signup of a vereniging |
-| **Accepting the processing agreement** | your name, position, and whether you may represent the vereniging alone or jointly. We compare this once with the KvK trade register. | from you; the names of the directors from the public trade register | to know that whoever accepts the agreement may do so for the vereniging | 30 days after the final decision; after that we keep only "checked" with the date |
+| **Accepting the processing agreement** | your name, position, and your statement that you may represent the vereniging in this | from you | to be able to show who accepted the agreement for the vereniging | as long as the vereniging uses OpenCash |
 | **Security logs** | the number of sign-in attempts per IP address and per browser; the number of signups per IP address; the web server's logs: your IP address, the time, the page requested and the page you came from, without what follows the question mark, the status code and your browser; the other server logs; the key server's log, in which values are made unreadable; the log of our review team's decisions, with identifiers only | from your browser and our servers | to protect OpenCash and the bookkeeping against intrusion and misuse (GDPR recital 49) | the sign-in attempt counters 1 minute, the signup counters per IP address 24 hours, the web server's logs 14 days; the rest 1 year |
-
-| **Error reports and measurements** | for an error, the kind of error, the status code and the place in the code; for a measurement of a request, the route, such as `/v/{slug}`, the status code and the duration. We send no names, e-mail addresses, users' IP addresses, amounts or request contents. | from our servers | to find and fix errors | 90 days |
+| **Error reports and measurements** | for an error, the kind of error, the status code and the place in the code; for a measurement of a request, the route, such as `/declaraties/{declaratie}`, the status code and the duration. We send no names, e-mail addresses, users' IP addresses, amounts or request contents. | from our servers | to find and fix errors | 90 days |
 | **E-mail about your signup and help** | your name, e-mail address and the text of messages about your signup that we send, and of messages you send to <support@opencash.nl> | from you and from us | to handle your signup and answer your questions | messages to and from support: 2 years after the last message; the log of sent e-mail: 90 days |
 
 Two processings have a different legal basis:
@@ -77,9 +76,9 @@ We do not sell your data and do not use it for advertising. These companies proc
 
 | Company | For what | Where |
 |---|---|---|
-| Hetzner Online GmbH | servers, database, keys and backups | Germany |
-| Google Cloud EMEA Limited (Google Workspace) | OpenCash's e-mail; a shared Google Drive folder that only the stichting's board can open, for demands | Google chooses the location, also outside the European Economic Area (EEA) |
-| Functional Software, Inc. (Sentry) | error reports and measurements, without personal data (see above) | storage in Frankfurt, Germany; Sentry is a US company |
+| Hetzner Online GmbH, Gunzenhausen | servers, database, keys and backups | Germany |
+| Google Cloud EMEA Limited, Dublin (Google Workspace) | OpenCash's e-mail; a shared Google Drive folder that only the stichting's board can open, for demands | Google chooses the location, also outside the European Economic Area (EEA) |
+| Functional Software, Inc. (Sentry), San Francisco | error reports and measurements, without personal data (see above) | storage in Frankfurt, Germany; Sentry is a US company |
 
 If the law obliges us, we give data to the police, the public prosecutor or another authority. We first check whether we must, and never give more than may be demanded. Sometimes the law forbids us to tell you about it.
 
@@ -102,7 +101,7 @@ No law obliges you. Without a name and e-mail address we cannot check your signu
 - **You may object** to the use of your data, on grounds relating to your situation (art. 21(1)). We then stop, unless we have compelling grounds that prevail, such as an ongoing investigation of misuse.
 - The right to take your data to another service (art. 20) does not apply here, because we do not use your data on the basis of consent or a contract with you (art. 20(1)(a)). What a vereniging can export from OpenCash is on <https://opencash.nl/juridisch/export>.
 
-Send your request to <privacy@opencash.nl>. We answer within one month (art. 12(3)). We may ask who you are, so that we do not give your data to someone else.
+Send your request to <privacy@opencash.nl>. We answer within one month; for many or complex requests this may take two more months, and we tell you so within that first month (art. 12(3)). We may ask who you are, so that we do not give your data to someone else.
 
 If you disagree with us, you can lodge a complaint with the Autoriteit Persoonsgegevens (GDPR art. 77; UAVG art. 6(2)) at <https://autoriteitpersoonsgegevens.nl/>.
 

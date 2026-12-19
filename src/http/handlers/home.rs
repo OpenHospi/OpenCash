@@ -9,6 +9,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::http::handlers::language::Locale;
+use crate::kvk::extract::Outcome;
 use crate::models::report;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
@@ -84,7 +85,12 @@ async fn kvk_extract(user: &User) -> laravel::Result<Option<Value>> {
     if !user.can(KvkExtractPolicy::upload, ()).await? {
         return Ok(None);
     }
-    let last = KvkExtract::of(user.vereniging_id).await?.map(|extract| extract.outcome);
+    // A passed extract that does not name its uploader asks a named bestuurder to upload it.
+    let last = match KvkExtract::of(user.vereniging_id).await? {
+        Some(extract) if extract.outcome == Outcome::Passed => json!("not_bestuurder"),
+        Some(extract) => serde_json::to_value(extract.outcome)?,
+        None => Value::Null,
+    };
 
     Ok(Some(json!({ "outcome": last })))
 }

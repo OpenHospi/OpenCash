@@ -43,7 +43,7 @@ pub struct KvkExtract {
 }
 
 /// Who may upload the KvK extract: the penningmeester or another bestuurslid of a vereniging that
-/// waits for its review, has a KvK number and has no passed extract yet.
+/// waits for its review, has a KvK number and no extract has moved its application up yet.
 pub struct KvkExtractPolicy;
 
 #[policy]
@@ -61,11 +61,18 @@ impl KvkExtractPolicy {
 
         Ok(KvkExtract::of(user.vereniging_id)
             .await?
-            .is_none_or(|extract| extract.outcome != Outcome::Passed))
+            .is_none_or(|extract| !extract.moves_up()))
     }
 }
 
 impl KvkExtract {
+    /// Tells whether this check puts the application at the front of the review queue: a passed
+    /// extract that names its uploader as bestuurder.
+    #[must_use]
+    pub fn moves_up(&self) -> bool {
+        self.outcome == Outcome::Passed && self.uploader_is_bestuurder == Some(true)
+    }
+
     /// Returns what the last check of `vereniging`'s extract found.
     ///
     /// # Errors
@@ -98,7 +105,7 @@ impl KvkExtract {
         AuditRecord::write(Some(actor.id), AuditAction::KvkExtractChecked, checked.id, Some(source)).await?;
         // NOTE: #726 (owner, 2026-12-18): the check stands, so a notice the queue refuses is
         // reported and never fails the upload.
-        if checked.outcome == Outcome::Passed
+        if checked.moves_up()
             && let Err(error) = TeamKvkExtractNotice::queue(actor.vereniging_id).await
         {
             laravel::report(error);

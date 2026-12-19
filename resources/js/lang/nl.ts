@@ -305,6 +305,9 @@ const nl = {
         congressusRefused:
             'Congressus weigert deze sleutel. Kijk in Congressus Manager of hij klopt en de rechten heeft.',
         congressusUnreachable: 'Congressus is niet bereikbaar. Probeer het later opnieuw.',
+        congressusBusy: 'Congressus vraagt even te wachten. Probeer het over een minuut opnieuw.',
+        selection: 'Kies een lidstatus of een filter.',
+        members: 'Kies tot 2000 leden om uit te nodigen.',
         passkeyUnknown: 'OpenCash kent deze passkey niet. Kies een andere passkey.',
         noAccount: 'Geen account gevonden. Vraag je penningmeester om een uitnodiging.',
         recoveryCode: 'Vul een van je herstelcodes in.',
@@ -1619,6 +1622,28 @@ const nl = {
         kvk: 'KvK-nummer',
         notices: 'Adres voor meldingen',
     },
+    congressusInvite: {
+        button: 'Uit Congressus',
+        title: 'Leden uit Congressus uitnodigen',
+        selection: 'Leden',
+        pick: 'Kies een lidstatus of filter',
+        statuses: 'Lidstatus',
+        filters: 'Opgeslagen filters',
+        all: 'Alle leden kiezen',
+        known: 'Heeft al een account',
+        noEmail: 'Geen e-mailadres',
+        empty: 'Geen leden gevonden.',
+        more: 'Congressus heeft meer leden dan deze lijst toont. Kies een kleinere selectie.',
+        invite: (count: number) => (count === 1 ? '1 lid uitnodigen' : `${count} leden uitnodigen`),
+        result: (sent: number, skipped: number, waiting: number) =>
+            [
+                `${sent} ${sent === 1 ? 'uitnodiging' : 'uitnodigingen'} verstuurd.`,
+                skipped > 0 ? `${skipped} overgeslagen: heeft al een rol of account.` : '',
+                waiting > 0 ? `${waiting} gaan vanzelf de komende dagen uit.` : '',
+            ]
+                .filter(Boolean)
+                .join(' '),
+    },
     leden: {
         hardwareKey: 'Hardwaresleutel voor elke rol',
         hardwareKeyWhy:
@@ -2019,6 +2044,7 @@ const nl = {
             revocation_unavailable: 'OpenCash kon het certificaat nu niet nakijken. Probeer het later opnieuw.',
             too_old: 'Dit uittreksel is ouder dan 90 dagen. Bestel een nieuw uittreksel.',
             other_kvk_number: 'Dit uittreksel hoort bij een ander KvK-nummer dan jullie aanmelding.',
+            not_bestuurder: 'Het uittreksel klopt, maar noemt jou niet als bestuurder. Laat een bestuurder die erop staat het uploaden.',
             other_legal_form:
                 'Volgens dit uittreksel is dit geen vereniging. Het OpenCash-team kijkt jullie aanmelding gewoon na.',
             unknown_legal_form:

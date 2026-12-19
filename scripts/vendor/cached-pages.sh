@@ -98,6 +98,7 @@ processor-terms sentry/data-storage-location.html 24dc8323f63827c36c7f35e26fdffe
 processor-terms google/data-processing-addendum.html 6ee5be970ba9879b71b28dcfeed927651b40fc1992f9dd97ceabcae5d8f734a5 https://cloud.google.com/terms/data-processing-addendum/ article
 processor-terms google/choose-a-geographic-location-for-your-data.html 93f5e077cdeee06c3692bda46dd4fce250c802e531d202d02845ee9316ae9563 https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data article
 processor-terms google/route-outgoing-smtp-relay-messages-through-google.html 580c1db6e3f92a1f3ef48044a15597e8a257d40aed3089d1dead0edddc3dc9d9 https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google article
+processor-terms google/google-entity.html 59d2142de670a109d52ccb043c061894133d8e562a4271dff2eb54c61fc3419e https://cloud.google.com/terms/google-entity
 case-law rechtspraak/ECLI_NL_RBOVE_2017_417.xml c267f6dfc00ad365587ff86ec874cdef1b4ef904405f03eea5e0a64373966bca https://data.rechtspraak.nl/uitspraken/content?id=ECLI:NL:RBOVE:2017:417
 case-law curia/62020CJ0037.nl.xhtml d34a7e593912f2d513101967c1fd1374705329a9314f568b99c2f0dd3b468f34 https://publications.europa.eu/resource/cellar/a0a0b6de-6a48-11ed-b14f-01aa75ed71a1.0020.05/DOC_1
 case-law curia/62020CJ0184.nl.xhtml 47a046b9c8a94a77930338a3c235688ec20377823f1626690c9cb2472274c43e https://publications.europa.eu/resource/cellar/73030d0a-117c-11ed-8fa0-01aa75ed71a1.0018.05/DOC_1
@@ -243,13 +244,15 @@ ABOUT
   docs.hetzner.com; Sentry's Data Processing Addendum 5.1.0 (May 29,
   2024), its Subprocessors 2.3.0 (June 1, 2026) and the data storage
   location page; Google Cloud's Data Processing Addendum, which covers
-  Google Workspace, and the two Workspace admin help pages
-  `docs/ARCHITECTURE.md` 4.13 cites (data regions, SMTP relay)
+  Google Workspace, the two Workspace admin help pages
+  `docs/ARCHITECTURE.md` 4.13 cites (data regions, SMTP relay) and the
+  page that names the Google entity a customer contracts with
 - What it is read for: the sub-processors of the verwerkersovereenkomst
   (`docs/legal/verwerkersovereenkomst.md`, `docs/ARCHITECTURE.md` 4.13)
   and the hosting design (`docs/research/hosting.md`)
 - Licence: the Hetzner and Sentry pages state "All Rights Reserved" or
-  nothing, and Google's addendum states nothing, so they are cache only.
+  nothing, and Google's addendum and entity page state nothing, so they
+  are cache only.
   The two Workspace help pages are CC BY 4.0 by their footer; they are
   kept in this cache with the terms they are read with.
 ABOUT

@@ -11,7 +11,6 @@ use laravel::prelude::*;
 
 use crate::config::signup::KvkExtractTrust;
 use crate::http::handlers::home;
-use crate::kvk::extract::Outcome;
 use crate::models::{KvkExtract, KvkExtractPolicy, User};
 
 /// The digitally signed extract KvK sells as a PDF, of at most 5 MB.
@@ -38,7 +37,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     let pdf = upload.file.bytes().await?.to_vec();
     let checked = KvkExtract::check(&user, pdf, &trust, &request_id.to_string()).await?;
-    if checked.outcome == Outcome::Passed {
+    if checked.moves_up() {
         inertia.flash("kvkExtract", "passed");
     }
 

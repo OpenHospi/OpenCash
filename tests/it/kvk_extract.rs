@@ -61,6 +61,14 @@ fn lines(number: &str, rechtsvorm: &str) -> Vec<String> {
     .collect()
 }
 
+/// A passing extract of a vereniging with KvK number `number` whose one bestuurder is "Ander, Iemand".
+fn extract_of_another_bestuurder(number: &str) -> Seal {
+    let mut seal = extract(number);
+    let last = seal.lines.last_mut().expect("a bestuurder line");
+    "Ander, Iemand".clone_into(last);
+    seal
+}
+
 /// A passing extract of a vereniging with KvK number `number`.
 fn extract(number: &str) -> Seal {
     Seal {
@@ -350,6 +358,11 @@ async fn only_a_bestuurslid_of_the_pending_vereniging_uploads(app: Application) 
     let kept = stored(cast.id).await?.expect("a check");
     assert_eq!(kept.uploaded_by, cast.bestuurslid.id);
     assert_eq!(kept.uploader_is_bestuurder, Some(false));
+    // The extract passed but names another bestuurder, so the card asks a named one to upload it.
+    let page = as_user(app.get(HOME), cast.id, &cast.bestuurslid).await;
+    page.assert_ok()
+        .assert_inertia()
+        .equals("kvkUittreksel.outcome", "not_bestuurder");
     assert!(stored(other.id).await?.is_none());
 
     Ok(())
@@ -451,6 +464,11 @@ async fn the_review_queue_reads_the_outcome_and_puts_a_pass_first(app: Applicati
             .assert_redirect_to(HOME);
             assert_eq!(review().await?.as_deref(), Some("- other_legal_form"));
 
+            upload(app, &cast, &cast.pen, extract_of_another_bestuurder("90000025").pdf())
+                .await
+                .assert_redirect_to(HOME);
+            assert_eq!(review().await?.as_deref(), Some("- passed"));
+
             upload(app, &cast, &cast.pen, extract("90000025").pdf())
                 .await
                 .assert_redirect_to(HOME);
@@ -524,6 +542,10 @@ async fn a_passed_extract_mails_the_team_its_metadata_only(app: Application) -> 
         stored(vereniging.id).await?.map(|kept| kept.outcome),
         Some(Outcome::OtherLegalForm)
     );
+
+    // NOTE: docs/ARCHITECTURE.md 4.3: only an extract that names its uploader moves the signup up.
+    send(extract_of_another_bestuurder(&kvk)).await;
+    mail.assert_not_sent::<TeamKvkExtractMail>();
 
     send(extract(&kvk)).await;
     mail.assert_sent_times::<TeamKvkExtractMail>(1);

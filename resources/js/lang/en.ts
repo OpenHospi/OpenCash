@@ -300,6 +300,9 @@ const en: Messages = {
         congressusRefused:
             'Congressus refuses this key. Check in Congressus Manager that it is right and has the rights.',
         congressusUnreachable: 'Congressus cannot be reached. Try again later.',
+        congressusBusy: 'Congressus asks to wait. Try again in a minute.',
+        selection: 'Choose a member status or a filter.',
+        members: 'Choose up to 2000 members to invite.',
         passkeyUnknown: 'OpenCash does not know this passkey. Choose another passkey.',
         noAccount: 'No account found. Ask your treasurer for an invitation.',
         recoveryCode: 'Enter one of your recovery codes.',
@@ -1634,6 +1637,28 @@ const en: Messages = {
         kvk: 'KvK number',
         notices: 'Address for notices',
     },
+    congressusInvite: {
+        button: 'From Congressus',
+        title: 'Invite members from Congressus',
+        selection: 'Members',
+        pick: 'Choose a member status or filter',
+        statuses: 'Member status',
+        filters: 'Saved filters',
+        all: 'Choose all members',
+        known: 'Already has an account',
+        noEmail: 'No e-mail address',
+        empty: 'No members found.',
+        more: 'Congressus holds more members than this list shows. Choose a smaller selection.',
+        invite: (count: number) => (count === 1 ? 'Invite 1 member' : `Invite ${count} members`),
+        result: (sent: number, skipped: number, waiting: number) =>
+            [
+                `${sent} ${sent === 1 ? 'invitation' : 'invitations'} sent.`,
+                skipped > 0 ? `${skipped} skipped: already has a role or account.` : '',
+                waiting > 0 ? `${waiting} go out by themselves in the coming days.` : '',
+            ]
+                .filter(Boolean)
+                .join(' '),
+    },
     leden: {
         hardwareKey: 'Hardware security key for every role',
         hardwareKeyWhy:
@@ -2032,6 +2057,7 @@ const en: Messages = {
             revocation_unavailable: 'OpenCash could not check the certificate just now. Try again later.',
             too_old: 'This extract is older than 90 days. Order a new extract.',
             other_kvk_number: 'This extract belongs to another KvK number than your application.',
+            not_bestuurder: 'The extract checks out, but it does not name you as a director. Ask a director it names to upload it.',
             other_legal_form:
                 'According to this extract this is no vereniging. The OpenCash team reviews your application as usual.',
             unknown_legal_form:
