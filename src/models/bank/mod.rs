@@ -14,7 +14,7 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use opencash_bank::{ArchiveError, Iban, MaskedIban, ReadError};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, Kostenplaats, KostenplaatsId, LedgerPolicy, User, UserId,
     VerenigingId, today,
@@ -25,7 +25,7 @@ mod import;
 mod line;
 
 pub use file::{BankFile, BankFileId};
-pub use import::{BankStatement, Imported};
+pub use import::{BankStatement, BankStatements, Imported};
 pub use line::{BankLine, BankLineId, Duplicate, LineDetails, Processing, Proposal};
 
 super::id! {
@@ -118,7 +118,7 @@ impl BankAccount {
     /// Returns a `403` when `actor` is not the penningmeester, a validation error on `own` without
     /// the statement, on `iban` for an IBAN that fails its check or is registered already, on
     /// `account` for a ledger account that is no enabled bank account or has a bank account, on
-    /// `kostenplaats` for an inactive or unknown one, and a [`KeyError`].
+    /// `kostenplaats` for an inactive or unknown one, and a [`KeyError`](encryption::KeyError).
     // NOTE: docs/ARCHITECTURE.md 5 (owner, 2026-12-15): only accounts in the vereniging's name;
     // the penningmeester declares it, and each statement is checked against the registered IBANs.
     pub async fn register(actor: &User, form: Registration) -> laravel::Result<Self> {
@@ -169,7 +169,12 @@ impl BankAccount {
             id,
             vereniging_id: vereniging,
             account_id: form.account,
-            iban: encryption::encrypt(vereniging, &record(id), iban.as_str().as_bytes()).await?,
+            iban: encryption::encrypt(
+                vereniging,
+                &encryption::record("bank_accounts", id, "iban"),
+                iban.as_str().as_bytes()
+            )
+            .await?,
             iban_index: encryption::blind_index(vereniging, IBAN_INDEX, iban.as_str().as_bytes()).await?,
             declared_by: actor.id,
         })
@@ -260,7 +265,7 @@ impl BankAccount {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] and the database's error.
+    /// Returns a [`KeyError`](encryption::KeyError) and the database's error.
     pub async fn by_iban(vereniging: VerenigingId, iban: &Iban) -> laravel::Result<Option<Self>> {
         let value = iban.as_str().as_bytes();
         let mut indexes = vec![encryption::blind_index(vereniging, IBAN_INDEX, value).await?];
@@ -282,11 +287,14 @@ impl BankAccount {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the IBAN does not decrypt for this bank account.
+    /// Returns a [`KeyError`](encryption::KeyError) when the IBAN does not decrypt for this bank account.
     pub async fn decrypt_iban(&self) -> laravel::Result<String> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id), &self.iban).await?;
-
-        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("bank_accounts", self.id, "iban"),
+            &self.iban,
+        )
+        .await
     }
 
     /// Returns the balance of the bank's ledger account on `on`, in cents, debit positive: every
@@ -310,12 +318,8 @@ impl BankAccount {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`].
+    /// Returns a [`KeyError`](encryption::KeyError).
     pub(crate) async fn index_of_iban(vereniging: VerenigingId, iban: &str) -> laravel::Result<Vec<u8>> {
         encryption::blind_index(vereniging, IBAN_INDEX, iban.as_bytes()).await
     }
-}
-
-fn record(id: BankAccountId) -> String {
-    format!("bank_accounts/{id}/iban")
 }

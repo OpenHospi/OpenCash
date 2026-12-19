@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 
 use crate::congressus::Congressus;
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{
     AuditAction, AuditRecord, IntegrationPolicy, RefusedInvoice, SyncOutcome, User, UserId, VerenigingId,
 };
@@ -128,10 +128,14 @@ impl CongressusKey {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the key does not decrypt for this row.
+    /// Returns a [`KeyError`](encryption::KeyError) when the key does not decrypt for this row.
     pub async fn api(&self) -> laravel::Result<Congressus> {
-        let plain = encryption::decrypt(self.vereniging_id, &record(self.id), &self.key).await?;
-        let key = String::from_utf8(plain).map_err(|_| KeyError::Undecryptable)?;
+        let key = encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("congressus_keys", self.id, "key"),
+            &self.key,
+        )
+        .await?;
 
         Ok(Congressus::new(key))
     }
@@ -172,10 +176,11 @@ impl CongressusKey {
     }
 }
 
-fn record(id: i64) -> String {
-    format!("congressus_keys/{id}/key")
-}
-
 async fn seal(vereniging: VerenigingId, id: i64, key: &str) -> laravel::Result<Vec<u8>> {
-    encryption::encrypt(vereniging, &record(id), key.as_bytes()).await
+    encryption::encrypt(
+        vereniging,
+        &encryption::record("congressus_keys", id, "key"),
+        key.as_bytes(),
+    )
+    .await
 }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     CircleCheckIcon,
     CopyCheckIcon,
@@ -42,6 +42,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from 'cn';
 import { bankTransactionFamilyLabel, useFormat, useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 interface BankAccount {
     id: number;
@@ -62,6 +63,8 @@ interface Props {
     mollieInvoices: MollieInvoice[];
     /** The Mollie movements OpenCash does not book, until marked handled. */
     mollieRefused: MollieRefusedMovement[];
+    /** Who turned automatic booking on, while it stands still because they lost the role. */
+    automaticStill: string | null;
     accounts: BankAccount[];
     lines: BankLine[];
     parked: number;
@@ -87,6 +90,7 @@ export default function TeVerwerken({
     settlements,
     mollieInvoices,
     mollieRefused,
+    automaticStill,
     invoices,
     receivables,
     ...choices
@@ -108,6 +112,12 @@ export default function TeVerwerken({
                 <Alert>
                     <TriangleAlertIcon />
                     <AlertDescription>{v.parked(format.money(parked))}</AlertDescription>
+                </Alert>
+            )}
+            {automaticStill && (
+                <Alert>
+                    <TriangleAlertIcon />
+                    <AlertDescription>{t.koppelingen.automaticStill(automaticStill)}</AlertDescription>
                 </Alert>
             )}
             {due.length > 0 && <Due due={due} />}

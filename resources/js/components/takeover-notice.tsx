@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { CircleCheckIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import type { Messages } from '@/lang/nl';
+import { useForm } from '@/lib/form';
 
 /** An open takeover request a role holder may object to. */
 export interface TakeoverAsk {

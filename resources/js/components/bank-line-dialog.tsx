@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
 import { TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -18,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import { btwIn } from '@/money';
+import { useForm } from '@/lib/form';
 
 /** A bank line that waits in Te verwerken, as the server describes it. */
 export interface BankLine {

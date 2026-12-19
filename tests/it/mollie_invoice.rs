@@ -117,7 +117,7 @@ async fn invoices(vereniging: VerenigingId) -> laravel::Result<Vec<MollieInvoice
 }
 
 /// Stores the October invoice and returns its id.
-async fn waiting(vereniging: VerenigingId) -> laravel::Result<MollieInvoiceId> {
+pub(crate) async fn waiting(vereniging: VerenigingId) -> laravel::Result<MollieInvoiceId> {
     let invoice: Invoice = serde_json::from_value(october()).expect("an invoice as Mollie sends it");
     vereniging
         .scope(async || MollieInvoice::store(vereniging, &invoice).await)
@@ -126,7 +126,7 @@ async fn waiting(vereniging: VerenigingId) -> laravel::Result<MollieInvoiceId> {
     Ok(invoices(vereniging).await?.first().or_abort(500)?.id)
 }
 
-async fn plichtig(vereniging: VerenigingId, pen: &User) -> laravel::Result<()> {
+pub(crate) async fn plichtig(vereniging: VerenigingId, pen: &User) -> laravel::Result<()> {
     vereniging
         .scope(async || BtwStatus::set(pen, date(2026, 9, 1), BtwPlicht::BtwPlichtig).await)
         .await

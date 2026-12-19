@@ -20,7 +20,7 @@ use laravel::validation::invalid;
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, JournalEntry, JournalEntryId, LedgerPolicy, User, UserId, VerenigingId};
 
 pub mod preview;
@@ -252,7 +252,7 @@ impl Document {
     ///
     /// Returns a `403` when `actor` may not book, or is not the penningmeester for the opening
     /// entry, a `404` for an entry of another vereniging, the errors of [`Document::read`], a
-    /// [`KeyError`], and the error of the file storage.
+    /// [`KeyError`](encryption::KeyError), and the error of the file storage.
     pub async fn upload(
         actor: &User,
         files: &[UploadedFile],
@@ -279,7 +279,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] and the error of the file storage.
+    /// Returns a [`KeyError`](encryption::KeyError) and the error of the file storage.
     pub(crate) async fn keep(actor: &User, read: &ReadUpload, entry: Option<JournalEntryId>) -> laravel::Result<Self> {
         let vereniging = actor.vereniging_id;
         let ReadUpload { name, kept } = read;
@@ -288,7 +288,12 @@ impl Document {
             .scalar::<DocumentId>()
             .await?
             .or_abort(500)?;
-        let name = encryption::encrypt(vereniging, &record(id, "name"), name.as_bytes()).await?;
+        let name = encryption::encrypt(
+            vereniging,
+            &encryption::record("documents", id, "name"),
+            name.as_bytes(),
+        )
+        .await?;
         let document = create!(Self {
             id,
             vereniging_id: vereniging,
@@ -432,7 +437,7 @@ impl Document {
     /// # Errors
     ///
     /// Returns a `403` when `actor` may not book, a `404` for a document of another vereniging,
-    /// [`DocumentError::Linked`] for a document that has an entry, and a [`KeyError`].
+    /// [`DocumentError::Linked`] for a document that has an entry, and a [`KeyError`](encryption::KeyError).
     pub async fn describe(actor: &User, id: DocumentId, typed: Typed) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::book, ()).await?;
         let vereniging = actor.vereniging_id;
@@ -450,7 +455,14 @@ impl Document {
             .map(str::trim)
             .filter(|name| !name.is_empty())
         {
-            Some(name) => Some(encryption::encrypt(vereniging, &record(id, "counterparty"), name.as_bytes()).await?),
+            Some(name) => Some(
+                encryption::encrypt(
+                    vereniging,
+                    &encryption::record("documents", id, "counterparty"),
+                    name.as_bytes(),
+                )
+                .await?,
+            ),
             None => None,
         };
         update!(document {
@@ -496,27 +508,32 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the counterparty does not decrypt for this document.
+    /// Returns a [`KeyError`](encryption::KeyError) when the counterparty does not decrypt for this document.
     pub async fn decrypt_counterparty(&self) -> laravel::Result<Option<String>> {
         let Some(sealed) = &self.counterparty else {
             return Ok(None);
         };
-        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id, "counterparty"), sealed).await?;
-
-        String::from_utf8(plaintext)
-            .map(Some)
-            .map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("documents", self.id, "counterparty"),
+            sealed,
+        )
+        .await
+        .map(Some)
     }
 
     /// Decrypts the file name the uploader gave.
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the name does not decrypt for this document.
+    /// Returns a [`KeyError`](encryption::KeyError) when the name does not decrypt for this document.
     pub async fn decrypt_name(&self) -> laravel::Result<String> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id, "name"), &self.name).await?;
-
-        String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("documents", self.id, "name"),
+            &self.name,
+        )
+        .await
     }
 
     /// Decrypts preview page `number`, a JPEG, counted from 1.
@@ -524,7 +541,7 @@ impl Document {
     /// # Errors
     ///
     /// Returns a `404` for a page the document does not have, the error of the file storage, and
-    /// a [`KeyError`].
+    /// a [`KeyError`](encryption::KeyError).
     pub async fn page(&self, number: i16) -> laravel::Result<Vec<u8>> {
         (1..=self.pages).contains(&number).then_some(()).or_abort(404)?;
 
@@ -536,7 +553,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// Returns the error of the file storage and a [`KeyError`].
+    /// Returns the error of the file storage and a [`KeyError`](encryption::KeyError).
     pub async fn original(&self) -> laravel::Result<(Vec<u8>, &'static str)> {
         // A photo keeps no original apart from its one page.
         let bytes = match self.get("original").await {
@@ -558,7 +575,7 @@ impl Document {
     /// # Errors
     ///
     /// Returns a `404` for a page the document does not have, [`DocumentError::Unreadable`] for a
-    /// page or PDF that does not open, a [`KeyError`] and the error of the file storage.
+    /// page or PDF that does not open, a [`KeyError`](encryption::KeyError) and the error of the file storage.
     pub(crate) async fn blank_page(&self, number: i16) -> laravel::Result<()> {
         (1..=self.file_pages).contains(&number).then_some(()).or_abort(404)?;
         let page = number.to_string();
@@ -587,7 +604,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] for a file neither data key opens, and the storage's error.
+    /// Returns a [`KeyError`](encryption::KeyError) for a file neither data key opens, and the storage's error.
     pub(crate) async fn reencrypt_files(&self) -> laravel::Result<u64> {
         let limit = (MAX_KILOBYTES + 1) * 1024;
         let mut moved = 0;
@@ -597,7 +614,13 @@ impl Document {
                 Err(error) if error.is::<NotFound>() => continue,
                 sealed => sealed?,
             };
-            if let Some(resealed) = encryption::reseal(self.vereniging_id, &record(self.id, &file), &sealed).await? {
+            if let Some(resealed) = encryption::reseal(
+                self.vereniging_id,
+                &encryption::record("documents", self.id, &file),
+                &sealed,
+            )
+            .await?
+            {
                 storage::put(&path, resealed).await?;
                 moved += 1;
             }
@@ -620,7 +643,12 @@ impl Document {
     }
 
     async fn put(&self, file: &str, plaintext: &[u8]) -> laravel::Result<()> {
-        let sealed = encryption::encrypt(self.vereniging_id, &record(self.id, file), plaintext).await?;
+        let sealed = encryption::encrypt(
+            self.vereniging_id,
+            &encryption::record("documents", self.id, file),
+            plaintext,
+        )
+        .await?;
 
         storage::put(&self.path(file), sealed).await
     }
@@ -629,7 +657,12 @@ impl Document {
         let limit = (MAX_KILOBYTES + 1) * 1024;
         let sealed = storage::get_with_limit(&self.path(file), limit).await?;
 
-        encryption::decrypt(self.vereniging_id, &record(self.id, file), &sealed).await
+        encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("documents", self.id, file),
+            &sealed,
+        )
+        .await
     }
 
     fn path(&self, file: &str) -> String {
@@ -654,8 +687,4 @@ async fn may_attach(actor: &User, entry: JournalEntryId) -> laravel::Result<()> 
     }
 
     Ok(())
-}
-
-fn record(id: DocumentId, part: &str) -> String {
-    format!("documents/{id}/{part}")
 }

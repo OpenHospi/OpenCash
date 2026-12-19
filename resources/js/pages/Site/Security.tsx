@@ -31,6 +31,9 @@ export default function Security({ publisher }: { publisher: Publisher }) {
     const read = [
         { href: '/juridisch/privacyverklaring', label: t.pages.privacy },
         { href: '/juridisch/verwerkersovereenkomst', label: t.pages.processing },
+        { href: '/juridisch/model-dpia', label: t.pages.modelDpia },
+        { href: '/juridisch/model-privacyverklaring', label: t.pages.modelPrivacy },
+        { href: '/juridisch/model-register', label: t.pages.modelRegister },
         { href: '/juridisch/kwetsbaarheid-melden', label: t.pages.vulnerability },
     ];
 

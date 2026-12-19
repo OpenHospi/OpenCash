@@ -184,7 +184,12 @@ impl LineDetails {
     }
 
     pub(super) async fn seal(&self, vereniging: VerenigingId, id: BankLineId) -> laravel::Result<Vec<u8>> {
-        encryption::encrypt(vereniging, &record(id), &serde_json::to_vec(self)?).await
+        encryption::encrypt(
+            vereniging,
+            &encryption::record("bank_lines", id, "details"),
+            &serde_json::to_vec(self)?,
+        )
+        .await
     }
 }
 
@@ -246,7 +251,12 @@ impl BankLine {
     ///
     /// Returns a [`KeyError`] when the details do not decrypt for this line.
     pub async fn decrypt_details(&self) -> laravel::Result<LineDetails> {
-        let plaintext = encryption::decrypt(self.vereniging_id, &record(self.id), &self.details).await?;
+        let plaintext = encryption::decrypt(
+            self.vereniging_id,
+            &encryption::record("bank_lines", self.id, "details"),
+            &self.details,
+        )
+        .await?;
 
         serde_json::from_slice(&plaintext).map_err(|_| KeyError::Undecryptable.into())
     }
@@ -509,8 +519,4 @@ impl BankLine {
     pub(crate) async fn index_of_counterparty(vereniging: VerenigingId, iban: &str) -> laravel::Result<Vec<u8>> {
         encryption::blind_index(vereniging, COUNTERPARTY_INDEX, iban.as_bytes()).await
     }
-}
-
-fn record(id: BankLineId) -> String {
-    format!("bank_lines/{id}/details")
 }

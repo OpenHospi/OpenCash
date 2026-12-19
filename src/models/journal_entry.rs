@@ -9,6 +9,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use opencash_money::{Balance, Cents, Overflow, Side, Signed};
+use serde::{Deserialize, Serialize};
 
 use crate::encryption;
 use crate::models::btw_aangifte::is_aangegeven;
@@ -80,6 +81,23 @@ pub struct NewEntry {
     reason: Option<String>,
     /// The beginbalans of the first boekjaar.
     opening: bool,
+    /// The rule that posts the entry without a click.
+    automatic: Option<Automatic>,
+}
+
+/// The rule that posted an entry without a click, under the setting the penningmeester turned on;
+/// the entry's poster is who turned it on.
+// NOTE: AWR art. 52 lid 6: the administratie gives the inspecteur insight into how it works, so an
+// automatic entry records "OpenCash automatisch", the rule and who enabled it (docs/ARCHITECTURE.md 4.12).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Automatic {
+    /// A day's proposal of Mollie payments, refunds and chargebacks.
+    MollieDay,
+    /// The costs Mollie withheld from a settlement.
+    MollieSettlement,
+    /// The btw on Mollie's invoice.
+    MollieInvoice,
 }
 
 impl NewEntry {
@@ -111,6 +129,7 @@ impl NewEntry {
             line_count,
             reason: None,
             opening: false,
+            automatic: None,
         })
     }
 
@@ -158,6 +177,15 @@ impl NewEntry {
         Self { opening: true, ..self }
     }
 
+    /// Marks the entry as posted by `rule` without a click.
+    #[must_use]
+    pub fn automatic(self, rule: Option<Automatic>) -> Self {
+        Self {
+            automatic: rule,
+            ..self
+        }
+    }
+
     /// Keeps the reason the booker gave for overriding a warning, such as a btw amount that
     /// differs from its tariff.
     #[must_use]
@@ -198,6 +226,9 @@ pub struct JournalEntry {
     /// The beginbalans of the vereniging's first boekjaar; a boekjaar holds at most one.
     #[default]
     pub opening: bool,
+    /// The rule that posted the entry without a click; `posted_by` turned it on.
+    #[default]
+    pub automatic: Option<Automatic>,
 }
 
 /// What a new entry answers to.
@@ -343,11 +374,13 @@ impl JournalEntry {
         let Some(reason) = &self.reason else {
             return Ok(None);
         };
-        let plaintext = encryption::decrypt(self.vereniging_id, &reason_record(self.id), reason).await?;
-
-        String::from_utf8(plaintext)
-            .map(Some)
-            .map_err(|_| encryption::KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("journal_entries", self.id, "reason"),
+            reason,
+        )
+        .await
+        .map(Some)
     }
 
     /// Decrypts the description.
@@ -357,10 +390,8 @@ impl JournalEntry {
     /// Returns a [`KeyError`](crate::encryption::KeyError) when the description does not decrypt
     /// for this entry.
     pub async fn decrypt_description(&self) -> laravel::Result<String> {
-        let record = format!("journal_entries/{}/description", self.id);
-        let plaintext = encryption::decrypt(self.vereniging_id, &record, &self.description).await?;
-
-        String::from_utf8(plaintext).map_err(|_| encryption::KeyError::Undecryptable.into())
+        let record = encryption::record("journal_entries", self.id, "description");
+        encryption::decrypt_text(self.vereniging_id, &record, &self.description).await
     }
 
     /// Reads the entry back into a memoriaal form dated `date`, its lines as posted, for a
@@ -412,7 +443,7 @@ impl JournalEntry {
             .scalar::<JournalEntryId>()
             .await?
             .or_abort(500)?;
-        let record = format!("journal_entries/{id}/description");
+        let record = encryption::record("journal_entries", id, "description");
         let booked_on = entry.booked_on;
         let (reverses, corrects, reason, action) = match link {
             Link::None => (None, None, entry.reason.as_deref(), AuditAction::JournalEntryPosted),
@@ -422,7 +453,14 @@ impl JournalEntry {
             }
         };
         let reason = match reason {
-            Some(reason) => Some(encryption::encrypt(vereniging, &reason_record(id), reason.as_bytes()).await?),
+            Some(reason) => Some(
+                encryption::encrypt(
+                    vereniging,
+                    &encryption::record("journal_entries", id, "reason"),
+                    reason.as_bytes(),
+                )
+                .await?,
+            ),
             None => None,
         };
         let posted = create!(JournalEntry {
@@ -436,6 +474,7 @@ impl JournalEntry {
             reason,
             line_count: entry.line_count,
             opening: entry.opening,
+            automatic: entry.automatic,
         })
         .await
         .map_err(|error| {
@@ -507,8 +546,4 @@ async fn reversal_lines(vereniging: VerenigingId, original: JournalEntryId) -> l
         })
         .collect::<Result<Vec<_>, Overflow>>()
         .map_err(|error| PostingError::from(error).into())
-}
-
-fn reason_record(id: JournalEntryId) -> String {
-    format!("journal_entries/{id}/reason")
 }

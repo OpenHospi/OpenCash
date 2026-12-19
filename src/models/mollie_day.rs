@@ -15,9 +15,9 @@ use serde::Serialize;
 
 use super::congressus_proposal::{DEBITEUREN, DEBITEUREN_LEDEN};
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, CongressusKey,
-    JournalEntry, KostenplaatsId, LedgerPolicy, MollieConnection, MollieTransaction, MollieTransactionId, NewEntry,
-    SubkostenplaatsId, User, UserId, VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Automatic, Booking, BookingKind, BookingLine, Categories,
+    CongressusKey, JournalEntry, KostenplaatsId, LedgerPolicy, MollieConnection, MollieTransaction,
+    MollieTransactionId, NewEntry, SubkostenplaatsId, User, UserId, VerenigingId,
 };
 use crate::rules::BtwTariefKind;
 
@@ -265,7 +265,7 @@ impl MollieTransaction {
 
     /// Books the movements of `on` as one entry: the Mollie-saldo against one line per coding and
     /// direction, with each movement marked with the entry and its coding, and keeps the codings
-    /// marked with Onthouden.
+    /// marked with Onthouden; `automatic` names the rule that books it without a click.
     ///
     /// # Errors
     ///
@@ -281,6 +281,7 @@ impl MollieTransaction {
         on: Date,
         form: MollieDayBooking,
         description: String,
+        automatic: Option<Automatic>,
     ) -> laravel::Result<JournalEntry> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
@@ -348,7 +349,7 @@ impl MollieTransaction {
         if entries.is_empty() {
             invalid!(rows => "mollieDayChanged");
         }
-        let posted = JournalEntry::post(actor, source, NewEntry::joined(entries, saldo)?).await?;
+        let posted = JournalEntry::post(actor, source, NewEntry::joined(entries, saldo)?.automatic(automatic)).await?;
 
         let remembered: Vec<(Vec<u8>, Coding)> = movements
             .iter()

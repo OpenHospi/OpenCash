@@ -173,7 +173,7 @@ impl Redaction {
         let sealed = async |record: String| encryption::encrypt(vereniging, &record, REDACTED.as_bytes()).await;
         match form.part {
             RedactedPart::Description => {
-                let text = sealed(format!("journal_entries/{}/description", entry.id)).await?;
+                let text = sealed(encryption::record("journal_entries", entry.id, "description")).await?;
                 update!(entry { description: text }).await?;
                 // The declaratie booked by this entry holds the same text.
                 let declaratie = Declaratie::query()
@@ -181,7 +181,7 @@ impl Redaction {
                     .first()
                     .await?;
                 if let Some(mut declaratie) = declaratie {
-                    let text = sealed(format!("declaraties/{}/description", declaratie.id)).await?;
+                    let text = sealed(encryption::record("declaraties", declaratie.id, "description")).await?;
                     update!(declaratie { description: text }).await?;
                 }
                 // So do the Mollie movement and the Congressus invoice it booked. The bank line and
@@ -191,17 +191,17 @@ impl Redaction {
                 CongressusInvoice::redact(vereniging, entry.id).await?;
             }
             RedactedPart::Reason => {
-                let text = sealed(format!("journal_entries/{}/reason", entry.id)).await?;
+                let text = sealed(encryption::record("journal_entries", entry.id, "reason")).await?;
                 update!(entry { reason: Some(text) }).await?;
             }
             RedactedPart::Name => {
                 let mut document = document.or_abort(500)?;
-                let text = sealed(format!("documents/{}/name", document.id)).await?;
+                let text = sealed(encryption::record("documents", document.id, "name")).await?;
                 update!(document { name: text }).await?;
             }
             RedactedPart::Counterparty => {
                 let mut document = document.or_abort(500)?;
-                let text = sealed(format!("documents/{}/counterparty", document.id)).await?;
+                let text = sealed(encryption::record("documents", document.id, "counterparty")).await?;
                 update!(document {
                     counterparty: Some(text)
                 })

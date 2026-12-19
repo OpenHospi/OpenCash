@@ -11,24 +11,23 @@ pub mod members;
 pub mod money;
 pub mod proposal;
 
+use std::time::Duration;
+
 use laravel::errors::Status;
 use laravel::http::client::{self, PendingRequest};
-use laravel::prelude::*;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use crate::outbound::{self, Answer, Unanswered};
+use crate::outbound::{Answer, Api, Unanswered};
 
 // NOTE: Congressus API v30 OpenAPI (docs/specs/congressus-api), `servers` and "Authentication": a
-// bearer token against the v30 base.
-const API: &str = "https://api.congressus.nl/v30";
-
-/// How long OpenCash waits for Congressus.
-const TIMEOUT: i64 = 10;
-/// The most one answer of Congressus may hold; a page of 100 invoices is well under a megabyte.
-const MAX_BYTES: usize = 8 * 1024 * 1024;
-/// The longest one answer of Congressus may take to arrive whole.
-const ANSWER_TIME: std::time::Duration = std::time::Duration::from_secs(30);
+// bearer token against the v30 base. A page of 100 invoices is well under a megabyte.
+const API: Api = Api {
+    base: "https://api.congressus.nl/v30",
+    wait: Duration::from_secs(10),
+    max_bytes: 8 * 1024 * 1024,
+    within: Duration::from_secs(30),
+};
 
 // NOTE: Congressus API v30, "Pagination": `page_size` is at most 100.
 const PAGE_SIZE: u32 = 100;
@@ -84,10 +83,7 @@ impl Congressus {
 
     /// Returns the API with the key; callers add the method and path, such as `.get("/vat-categories")`.
     pub fn api(&self) -> PendingRequest {
-        client::base_url(API)
-            .token(&self.key)
-            .accept_json()
-            .timeout(TIMEOUT.seconds())
+        API.request().token(&self.key)
     }
 
     /// Asks Congressus whether the key works, with the call the sale invoice sync makes first.
@@ -135,19 +131,23 @@ struct Paged<T> {
     has_next: bool,
 }
 
-/// Sends a request and returns its successful answer, read within [`MAX_BYTES`].
+impl From<Unanswered> for CongressusError {
+    fn from(error: Unanswered) -> Self {
+        match error {
+            Unanswered::Unreachable(error) => Self::Unreachable(error),
+            Unanswered::TooLarge(_) | Unanswered::Slow(_) => Self::Unreadable,
+        }
+    }
+}
+
+/// Sends a request and returns its successful answer, read within the caps of the API.
 ///
 /// # Errors
 ///
 /// Returns [`CongressusError::Unreachable`] without an answer, [`CongressusError::Unreadable`]
-/// for one past the size cap, and the error its status names.
+/// for one past a cap, and the error its status names.
 pub async fn send(request: PendingRequest) -> Result<Answer, CongressusError> {
-    let response = outbound::read(request, MAX_BYTES, ANSWER_TIME)
-        .await
-        .map_err(|error| match error {
-            Unanswered::Unreachable(error) => CongressusError::Unreachable(error),
-            Unanswered::TooLarge(_) | Unanswered::Slow(_) => CongressusError::Unreadable,
-        })?;
+    let response = API.send::<CongressusError>(request).await?;
     if response.successful() {
         return Ok(response);
     }

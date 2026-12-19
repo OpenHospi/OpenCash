@@ -338,7 +338,7 @@ async fn reindex_users(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt)
                     .await?;
                 let mut count = 0;
                 for user in &users {
-                    let record = format!("users/{}/email", user.id);
+                    let record = encryption::record("users", user.id, "email");
                     let email = String::from_utf8(keys.open(vereniging, &record, &user.email)?)
                         .map_err(|_| KeyError::Undecryptable)?;
                     let index = User::index_of_email(vereniging, &email).await?;
@@ -352,7 +352,7 @@ async fn reindex_users(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt)
                         count += 1;
                     }
                     if let Some(sealed) = &user.issuer_iban {
-                        let record = format!("users/{}/issuer_iban", user.id);
+                        let record = encryption::record("users", user.id, "issuer_iban");
                         let iban = String::from_utf8(keys.open(vereniging, &record, sealed)?)
                             .map_err(|_| KeyError::Undecryptable)?;
                         let index = BankLine::index_of_counterparty(vereniging, &iban).await?;
@@ -367,7 +367,7 @@ async fn reindex_users(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt)
                         }
                     }
                     if let Some(sealed) = &user.issuer_subject {
-                        let record = format!("users/{}/issuer_subject", user.id);
+                        let record = encryption::record("users", user.id, "issuer_subject");
                         let subject = keys.open(vereniging, &record, sealed)?;
                         let index = encryption::blind_index(vereniging, "users.issuer_subject", &subject).await?;
                         if user.issuer_subject_index.as_ref() != Some(&index) {
@@ -428,7 +428,7 @@ async fn reindex_bank_accounts(vereniging: VerenigingId, keys: &Keys, attempt: &
                     .await?;
                 let mut count = 0;
                 for account in &accounts {
-                    let record = format!("bank_accounts/{}/iban", account.id);
+                    let record = encryption::record("bank_accounts", account.id, "iban");
                     let iban = String::from_utf8(keys.open(vereniging, &record, &account.iban)?)
                         .map_err(|_| KeyError::Undecryptable)?;
                     let index = BankAccount::index_of_iban(vereniging, &iban).await?;
@@ -478,7 +478,7 @@ async fn reindex_mollie_transactions(vereniging: VerenigingId, keys: &Keys, atte
                 for payment in &payments {
                     let description = match &payment.description {
                         Some(sealed) => {
-                            let record = format!("mollie_transactions/{}/description", payment.id);
+                            let record = encryption::record("mollie_transactions", payment.id, "description");
                             String::from_utf8(keys.open(vereniging, &record, sealed)?)
                                 .map_err(|_| KeyError::Undecryptable)?
                         }
@@ -594,7 +594,7 @@ async fn reindex_bank_lines(vereniging: VerenigingId, keys: &Keys, attempt: &Att
                 .await?;
             let mut count = 0;
             for (id, details, key, counterparty) in &lines {
-                let record = format!("bank_lines/{id}/details");
+                let record = encryption::record("bank_lines", id, "details");
                 let details: LineDetails = serde_json::from_slice(&keys.open(vereniging, &record, details)?)
                     .map_err(|_| KeyError::Undecryptable)?;
                 let new_key = BankLine::index_of_key(vereniging, &details.key).await?;

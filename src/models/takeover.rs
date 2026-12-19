@@ -22,7 +22,7 @@ use laravel::url;
 use serde_json::Value;
 
 use crate::config::admin::AdminDashboard;
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
 use crate::kvk::extract::{Extract, Outcome};
@@ -202,10 +202,20 @@ impl TakeoverRequest {
                 let request = create!(TakeoverRequest {
                     id,
                     applicant_name: Some(
-                        encryption::encrypt(vereniging, &name_record(id), applicant.name.as_bytes()).await?
+                        encryption::encrypt(
+                            vereniging,
+                            &encryption::record("takeover_requests", id, "applicant_name"),
+                            applicant.name.as_bytes()
+                        )
+                        .await?
                     ),
                     applicant_email: Some(
-                        encryption::encrypt(vereniging, &email_record(id), applicant.email.as_bytes()).await?
+                        encryption::encrypt(
+                            vereniging,
+                            &encryption::record("takeover_requests", id, "applicant_email"),
+                            applicant.email.as_bytes()
+                        )
+                        .await?
                     ),
                     board_role,
                     extract_signed_at: extract.signed_at,
@@ -238,19 +248,24 @@ impl TakeoverRequest {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when a field does not decrypt.
+    /// Returns a [`KeyError`](encryption::KeyError) when a field does not decrypt.
     pub async fn applicant(&self) -> laravel::Result<Option<Person>> {
         let (Some(name), Some(email)) = (&self.applicant_name, &self.applicant_email) else {
             return Ok(None);
         };
-        let open = async |record: String, sealed: &[u8]| -> laravel::Result<String> {
-            let plaintext = encryption::decrypt(self.vereniging_id, &record, sealed).await?;
-            Ok(String::from_utf8(plaintext).map_err(|_| KeyError::Undecryptable)?)
-        };
-
         Ok(Some(Person {
-            name: open(name_record(self.id), name).await?,
-            email: open(email_record(self.id), email).await?,
+            name: encryption::decrypt_text(
+                self.vereniging_id,
+                &encryption::record("takeover_requests", self.id, "applicant_name"),
+                name,
+            )
+            .await?,
+            email: encryption::decrypt_text(
+                self.vereniging_id,
+                &encryption::record("takeover_requests", self.id, "applicant_email"),
+                email,
+            )
+            .await?,
         }))
     }
 
@@ -336,14 +351,6 @@ impl TakeoverRequest {
         .await?;
         AuditRecord::write(None, AuditAction::TakeoverInvited, id, Some("takeover:invite")).await
     }
-}
-
-fn name_record(id: i64) -> String {
-    format!("takeover_requests/{id}/applicant_name")
-}
-
-fn email_record(id: i64) -> String {
-    format!("takeover_requests/{id}/applicant_email")
 }
 
 /// The e-mail that tells a role holder someone asks to take the administration over, with who,

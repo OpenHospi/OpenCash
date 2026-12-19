@@ -71,12 +71,14 @@ export interface ReviewQuestion {
     canAnswer: boolean;
 }
 
-/** Names a status of the vereniging that limits the app: suspended with the stichting's reason, in review with the team's last question, rejected, read-only before deletion, or leaving on a date. */
+/** Names a status of the vereniging that limits the app: suspended with the stichting's reason, in review with the team's last question, rejected, rejected while its bezwaar runs, read-only before deletion, or leaving on a date. */
 export type Banner =
     | { kind: 'suspended'; reason: string | null }
     /** `extract` says whether this user may upload the KvK extract that speeds the review up. */
     | { kind: 'pending'; question: ReviewQuestion | null; extract: boolean }
     | { kind: 'rejected'; reason: keyof Messages['admin']['reasons'] | null; date: string }
+    /** Rejected while its bezwaar runs: `date` is the day the bezwaar came in, as nothing is deleted until the decision. */
+    | { kind: 'objection'; reason: keyof Messages['admin']['reasons'] | null; date: string }
     | { kind: 'readonly'; date: string }
     | { kind: 'leaving'; date: string };
 

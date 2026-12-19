@@ -28,6 +28,9 @@ const nl = {
             processing: 'Verwerkersovereenkomst',
             terms: 'Gebruiksvoorwaarden',
             export: 'Export en overstappen',
+            modelDpia: 'Model-DPIA',
+            modelPrivacy: 'Modelparagraaf privacyverklaring',
+            modelRegister: 'Model-register van verwerkingen',
             accessibility: 'Toegankelijkheid',
             vulnerability: 'Kwetsbaarheid melden',
             manual: 'Handleiding',
@@ -275,6 +278,8 @@ const nl = {
         reviewQuestion: 'Vul een vraag in.',
         rejectionReason: 'Kies een reden.',
         rejectionNoteLength: 'Gebruik hoogstens 2000 tekens.',
+        objectionFuture: 'Kies vandaag of een eerdere dag.',
+        objectionOutcome: 'Kies gegrond of ongegrond.',
         reviewAnswer: 'Vul een antwoord in.',
         reviewAnswerLength: 'Gebruik hoogstens 2000 tekens.',
         boekjaarClosed: 'Deze datum valt niet in een open boekjaar.',
@@ -608,6 +613,13 @@ const nl = {
         audit: 'Vastgelegd',
         when: 'Wanneer',
         who: 'Wie',
+        automatic: 'OpenCash automatisch',
+        rules: {
+            mollie_day: 'Mollie-dagvoorstel',
+            mollie_settlement: 'Mollie-kosten per uitbetaling',
+            mollie_invoice: 'Btw op de Mollie-factuur',
+        },
+        rule: (rule: string, name: string) => `${rule}, aangezet door ${name}`,
         document: 'Document',
         debitWhy:
             'Debet en credit zijn de twee kanten van elke boeking: wat op de ene rekening bij komt, gaat op de andere af.',
@@ -654,7 +666,7 @@ const nl = {
     },
     banner: {
         pending:
-            'Jullie aanmelding wordt gecontroleerd. Tot dan kun je één bestuurslid uitnodigen; andere e-mail en koppelingen wachten. Bij een afwijzing hebben jullie 30 dagen voor export en bezwaar.',
+            'Jullie aanmelding wordt gecontroleerd. Tot dan kunnen jullie het bestuur uitnodigen; andere e-mail en koppelingen wachten. Bij een afwijzing hebben jullie 30 dagen voor export en bezwaar.',
         readonly: (date: string) =>
             `Alleen lezen tot ${date}. Daarna verwijdert OpenCash alles. Download nu jullie export.`,
         suspended:
@@ -662,6 +674,8 @@ const nl = {
         reason: 'Reden:',
         rejected: (date: string) =>
             `Jullie aanmelding is afgewezen. Alleen lezen tot ${date}; daarna verwijdert OpenCash alles. Bezwaar? Antwoord op onze e-mail.`,
+        objection: (date: string) =>
+            `Jullie bezwaar is ontvangen op ${date}. Tot de beslissing verwijdert OpenCash niets.`,
         question: 'Vraag van het OpenCash-team:',
         answered: 'Jullie antwoord is verstuurd.',
         answer: 'Beantwoorden',
@@ -1276,6 +1290,17 @@ const nl = {
         holdLift: 'Bewaarbevel opheffen',
         holdLiftTitle: (name: string) => `Bewaarbevel voor ${name} opheffen?`,
         held: 'Er loopt een bewaarbevel.',
+        objection: 'Bezwaar vastleggen',
+        objectionTitle: (name: string) => `Bezwaar van ${name} vastleggen?`,
+        objectionLine: 'Zolang het bezwaar loopt, verwijdert OpenCash niets van deze vereniging.',
+        objectionReceived: 'Ontvangen op',
+        objectionRuns: (date: string) => `Er loopt een bezwaar, ontvangen op ${date}.`,
+        objectionUphold: 'Bezwaar gegrond',
+        objectionUpholdTitle: (name: string) => `Bezwaar van ${name} gegrond verklaren?`,
+        objectionUpholdLine: 'De vereniging wordt actief en het bestuur krijgt de goedkeuring per e-mail.',
+        objectionDismiss: 'Bezwaar ongegrond',
+        objectionDismissTitle: (name: string) => `Bezwaar van ${name} ongegrond verklaren?`,
+        objectionDismissLine: 'De 30 dagen voor de export tellen vanaf vandaag. Daarna verwijdert OpenCash alles.',
         takeover: 'Overname',
         takeoverFacts: {
             requested: 'Aangevraagd',
@@ -2058,6 +2083,11 @@ const nl = {
         congressusProfile: 'Websiteprofiel van Congressus',
         noCongressusProfile: 'Geen',
         congressusProfileSave: 'Profiel opslaan',
+        automatic: 'Automatisch boeken',
+        automaticWhy:
+            'OpenCash boekt elke afgelopen dag, uitbetaling en factuur van Mollie zelf zodra elke regel een rekening heeft. Wat niet compleet is, blijft in Te verwerken.',
+        automaticOn: (name: string, when: string) => `Aangezet door ${name} op ${when}`,
+        automaticStill: (name: string) => `Automatisch boeken staat stil: ${name} is geen penningmeester meer.`,
         profilesUnreachable: 'Mollie is niet bereikbaar, dus de websiteprofielen zijn nu niet te tonen.',
         startHint: 'OpenCash leest het Mollie-saldo vanaf deze dag.',
         startLater: 'Betalingen vóór deze dag tellen buiten OpenCash, of dubbel als ze al met de hand geboekt zijn.',

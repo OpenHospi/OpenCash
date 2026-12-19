@@ -24,6 +24,8 @@ export interface AdminVereniging {
     documents: number;
     leaving: boolean;
     held: boolean;
+    /** The day the bezwaar against its rejection came in, while it runs. */
+    objection_received_on: string | null;
     submitted_at: string | null;
     kvk_number: string | null;
     kvk_check: keyof Messages['admin']['kvkChecks'] | null;
