@@ -1482,7 +1482,7 @@ const nl = {
         mollieInvoices: 'Mollie-facturen',
         mollieInvoiceOn: (reference: string, date: string) => `Factuur ${reference} van ${date}`,
         mollieInvoiceFigures: (gross: string, btw: string) => `Kosten ${gross} · btw ${btw}`,
-        mollieInvoiceBook: (reference: string) => `Btw van factuur ${reference} aftrekken`,
+        mollieInvoiceBook: (reference: string) => `Btw van factuur ${reference} boeken`,
         mollieInvoiceConfirm: 'Btw aftrekken',
         mollieRefused: 'Deze Mollie-bewegingen boekt OpenCash niet. Boek ze zelf.',
         mollieHandled: 'Afgehandeld',

@@ -1476,7 +1476,7 @@ const en: Messages = {
         mollieInvoices: 'Mollie invoices',
         mollieInvoiceOn: (reference: string, date: string) => `Invoice ${reference} of ${date}`,
         mollieInvoiceFigures: (gross: string, btw: string) => `Costs ${gross} · btw ${btw}`,
-        mollieInvoiceBook: (reference: string) => `Deduct the btw of invoice ${reference}`,
+        mollieInvoiceBook: (reference: string) => `Book the btw of invoice ${reference}`,
         mollieInvoiceConfirm: 'Deduct btw',
         mollieRefused: 'OpenCash does not book these Mollie movements. Book them yourself.',
         mollieHandled: 'Handled',
