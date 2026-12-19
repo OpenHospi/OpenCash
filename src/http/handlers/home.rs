@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::http::handlers::language::Locale;
 use crate::kvk::extract::Outcome;
 use crate::models::report;
+use crate::models::suspension::SuspensionNotice;
 use crate::models::{
     BankLine, Begroting, Boekjaar, BoekjaarId, Boekjaren, BtwStatus, BudgetWarning, BudgetWarnings, Concept,
     Declaratie, DeclaratiePolicy, DeclaratieStatus, Document, JournalEntry, JournalEntryId, Kostenplaats, KvkExtract,
@@ -402,7 +403,9 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         navigation.push(json!({ "end": true, "items": [{ "href": href, "page": "instellingen" }] }));
     }
     // NOTE: docs/ARCHITECTURE.md 4.11: everything works until the end date, then 30 days read-only.
-    let banner = if vereniging.status == VerenigingStatus::Pending {
+    let banner = if vereniging.status == VerenigingStatus::Suspended {
+        Some(json!({ "kind": "suspended", "reason": SuspensionNotice::current_reason(vereniging.id).await? }))
+    } else if vereniging.status == VerenigingStatus::Pending {
         Some(json!({ "kind": "pending", "extract": user.can(KvkExtractPolicy::upload, ()).await? }))
     } else if let Some(until) = vereniging.read_only_until(today()?)? {
         Some(json!({ "kind": "readonly", "date": until }))

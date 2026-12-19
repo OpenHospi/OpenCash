@@ -189,5 +189,21 @@
         "subject": "Bericht van OpenCash",
         "intro": "De stichting achter OpenCash stuurt dit bericht aan het bestuur van :vereniging.",
         "why": "Je krijgt dit bericht omdat je een bestuursrol hebt bij :vereniging in OpenCash, of omdat dit het algemene adres van :vereniging is."
+    },
+    "suspended": {
+        "subject": "OpenCash heeft de administratie van :vereniging beperkt",
+        "title": "Administratie beperkt",
+        "body": "Het bestuur van Stichting OpenHospi heeft de administratie van :vereniging in OpenCash beperkt tot lezen en exporteren. Alles blijft zichtbaar en de export werkt; wijzigen kan niet tot de beperking eindigt.",
+        "reason": "Reden",
+        "reply": "Ben je het er niet mee eens of heb je een vraag? Antwoord op deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
+    },
+    "suspension_lifted": {
+        "subject": "De administratie van :vereniging werkt weer volledig",
+        "title": "Beperking opgeheven",
+        "body": "Het bestuur van Stichting OpenHospi heeft de beperking van de administratie van :vereniging opgeheven. Alles werkt weer zoals voorheen.",
+        "reason": "Toelichting",
+        "reply": "Heb je een vraag? Antwoord op deze e-mail.",
+        "why": "Je krijgt deze e-mail omdat je een rol hebt bij :vereniging, of omdat :vereniging zich met dit adres aanmeldde."
     }
 }

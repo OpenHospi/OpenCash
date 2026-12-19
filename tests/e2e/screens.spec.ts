@@ -634,6 +634,23 @@ test('the lists show a kostenplaats with its number', async ({ page }) => {
     await expect(page.getByRole('table', { name: 'Laatste boekingen' })).toContainText('340 Almanakcommissie');
 });
 
+test('a suspended vereniging sees the reason and the way to its export', async ({ page }) => {
+    await page.goto('/_fixtures/home?banner=suspended');
+    const banner = page
+        .getByRole('main')
+        .getByText('OpenCash heeft jullie administratie beperkt tot lezen en exporteren.', {
+            exact: false,
+        });
+    await expect(banner).toBeVisible();
+    await expect(
+        page.getByText('Reden: Er ging spam via OpenCash uit naar adressen buiten de vereniging.'),
+    ).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Naar export' })).toHaveAttribute(
+        'href',
+        '/settings/export',
+    );
+});
+
 test('the Congressus invoices wait as proposals to book, write off or skip', async ({ page }) => {
     await page.goto('/_fixtures/te-verwerken');
     const invoices = page.getByRole('table', { name: 'Congressus-facturen te verwerken' });

@@ -63,10 +63,13 @@ export interface Shell {
     readOnly: keyof Messages['common']['readOnlyWhy'] | null;
 }
 
-/** Names a status of the vereniging that limits the app: in review, read-only before deletion, or leaving on a date. */
+/** Names a status of the vereniging that limits the app: suspended with the stichting's reason, in review, read-only before deletion, or leaving on a date. */
 export type Banner =
+    | { kind: 'suspended'; reason: string | null }
     /** `extract` says whether this user may upload the KvK extract that speeds the review up. */
-    { kind: 'pending'; extract: boolean } | { kind: 'readonly'; date: string } | { kind: 'leaving'; date: string };
+    | { kind: 'pending'; extract: boolean }
+    | { kind: 'readonly'; date: string }
+    | { kind: 'leaving'; date: string };
 
 const icons: Partial<Record<PageKey, typeof LayoutDashboardIcon>> = {
     overzicht: LayoutDashboardIcon,

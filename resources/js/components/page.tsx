@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/breadcrumb';
 import type { Shell } from '@/components/app-sidebar';
 import { HintBadge } from '@/components/hint';
-import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -48,11 +48,13 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
     const { banner, readOnly } = usePage<{ shell: Shell }>().props.shell;
     const bannerText =
         banner &&
-        (banner.kind === 'readonly'
-            ? t.banner.readonly(date(banner.date))
-            : banner.kind === 'leaving'
-              ? t.banner.leaving(date(banner.date))
-              : t.banner[banner.kind]);
+        (banner.kind === 'suspended'
+            ? t.banner.suspended
+            : banner.kind === 'readonly'
+              ? t.banner.readonly(date(banner.date))
+              : banner.kind === 'leaving'
+                ? t.banner.leaving(date(banner.date))
+                : t.banner[banner.kind]);
 
     return (
         <>
@@ -86,9 +88,16 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                 {banner && (
                     <Alert>
                         <InfoIcon />
-                        <AlertDescription>{bannerText}</AlertDescription>
+                        <AlertDescription>
+                            {bannerText}
+                            {banner.kind === 'suspended' && banner.reason && (
+                                <span className="mt-1 block">
+                                    {t.banner.reason} {banner.reason}
+                                </span>
+                            )}
+                        </AlertDescription>
                         {banner.kind === 'pending' && banner.extract && (
-                            <AlertAction>
+                            <div className="col-start-2 mt-2">
                                 <Button
                                     size="sm"
                                     variant="outline"
@@ -97,10 +106,10 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                                 >
                                     {t.banner.extract}
                                 </Button>
-                            </AlertAction>
+                            </div>
                         )}
-                        {(banner.kind === 'readonly' || banner.kind === 'leaving') && (
-                            <AlertAction>
+                        {(banner.kind === 'readonly' || banner.kind === 'leaving' || banner.kind === 'suspended') && (
+                            <div className="col-start-2 mt-2">
                                 <Button
                                     size="sm"
                                     variant="outline"
@@ -109,7 +118,7 @@ export function Page({ title, crumbs = [], action, line, filters, children }: Pr
                                 >
                                     {t.banner.export}
                                 </Button>
-                            </AlertAction>
+                            </div>
                         )}
                     </Alert>
                 )}

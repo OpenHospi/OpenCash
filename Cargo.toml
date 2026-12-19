@@ -35,6 +35,7 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 laravel-rust = { version = "0.4", features = ["database-postgres", "opentelemetry", "redis"] }
 lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
+lopdf = { version = "0.47.0", default-features = false }
 mimalloc = "0.1"
 opencash-bank = { version = "0.1.0", path = "crates/opencash-bank" }
 opencash-money = { version = "0.1.0", path = "crates/opencash-money" }

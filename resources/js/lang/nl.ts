@@ -349,6 +349,7 @@ const nl = {
         documentSlow: 'Deze PDF kost te veel tijd om te tonen. Sla hem opnieuw op als PDF.',
         documentBusy: 'Het is nu druk met uploaden, probeer het zo opnieuw.',
         documentLinked: 'Dit document is al gekoppeld.',
+        redacted: 'Dit gegeven is al verwijderd of staat er niet.',
         counterpartyLength: 'Gebruik hoogstens 200 tekens.',
         documentCurrentBoth: 'Kies een datum of Nog lopend, niet allebei.',
         bankKind: 'Kies een camt.053-bestand (.xml) of een ZIP-bestand met camt.053-bestanden.',
@@ -594,6 +595,24 @@ const nl = {
         reversedBy: 'Tegengeboekt door',
         corrects: 'Corrigeert',
         correctedBy: 'Gecorrigeerd door',
+        redact: 'Gegevens verwijderen',
+        redactLine: 'Het gegeven gaat er voorgoed uit; bedragen, rekeningen en datums blijven staan.',
+        redactWhat: 'Wat',
+        redactWhy: 'Waarom',
+        redactParts: {
+            description: 'Omschrijving',
+            reason: 'Reden',
+            name: (document: string) => `Bestandsnaam van ${document}`,
+            counterparty: (document: string) => `Tegenpartij van ${document}`,
+            page: (document: string, page: number) => `Pagina ${page} van ${document}`,
+        },
+        redactGrounds: {
+            wet: 'De wet vraagt het',
+            rechter: 'Een rechter vraagt het',
+            autoriteit_persoonsgegevens: 'De Autoriteit Persoonsgegevens vraagt het',
+            niet_nodig: 'De boekhouding heeft het niet nodig',
+        },
+        redacted: 'Verwijderd',
     },
     rekening: {
         corrected: 'Gecorrigeerd',
@@ -617,6 +636,9 @@ const nl = {
             'Jullie aanmelding wordt gecontroleerd. Tot dan kun je één bestuurslid uitnodigen; andere e-mail en koppelingen wachten. Bij een afwijzing hebben jullie 30 dagen voor export en bezwaar.',
         readonly: (date: string) =>
             `Alleen lezen tot ${date}. Daarna verwijdert OpenCash alles. Download nu jullie export.`,
+        suspended:
+            'OpenCash heeft jullie administratie beperkt tot lezen en exporteren. Vragen? Antwoord op onze e-mail.',
+        reason: 'Reden:',
         leaving: (date: string) => `Jullie vertrekken op ${date}. Tot dan werkt alles.`,
         export: 'Naar export',
         extract: 'KvK-uittreksel uploaden',
