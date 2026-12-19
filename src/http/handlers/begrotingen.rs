@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The settings section Begroting: the begrote baten and lasten per kostenplaats and Onvoorzien,
-//! per version of the begroting of a boekjaar (docs/ARCHITECTURE.md 4.5).
+//! and the planned toevoeging and onttrekking per reserve, per version of the begroting of a
+//! boekjaar (docs/ARCHITECTURE.md 4.5).
 
 use std::collections::HashMap;
 
@@ -14,9 +15,11 @@ use laravel::validation::invalid;
 use opencash_money::Amount;
 use serde_json::json;
 
+use crate::models::Locale;
+use crate::http::handlers::reports::account_name;
 use crate::models::{
-    Begroting, BegrotingId, BoekjaarId, Boekjaren, Kostenplaats, KostenplaatsId, LedgerPolicy, RolePolicy, User,
-    Vereniging,
+    AccountId, Begroting, BegrotingId, BoekjaarId, Boekjaren, Kostenplaats, KostenplaatsId, LedgerPolicy, RolePolicy,
+    User, Vereniging,
 };
 
 /// Picks the boekjaar and the version the page shows; without one, the latest version.
@@ -46,12 +49,21 @@ pub struct VersionChange {
     lasten: HashMap<String, i64>,
     #[validate(min_value(0).message("budgetAmount"))]
     onvoorzien: i64,
+    /// The planned toevoeging per reserve account id, in cents.
+    #[serde(default)]
+    #[validate(each(min_value(0).message("budgetAmount")))]
+    toevoegingen: HashMap<String, i64>,
+    /// The planned onttrekking per reserve account id, in cents.
+    #[serde(default)]
+    #[validate(each(min_value(0).message("budgetAmount")))]
+    onttrekkingen: HashMap<String, i64>,
 }
 
 /// Shows one version of the begroting of a boekjaar, with every kostenplaats and its saldo.
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<BegrotingQuery>,
+    request: Request,
 ) -> laravel::Result<Page> {
     user.authorize(LedgerPolicy::view, ()).await?;
     let vereniging = user.vereniging_id;
@@ -83,6 +95,22 @@ pub async fn index(
             "saldo": baten.checked_sub(lasten).or_abort(500)?,
         }));
     }
+    let planned = match shown {
+        Some(version) => version.reserve_lines().await?,
+        None => HashMap::new(),
+    };
+    let accounts = Begroting::reserves(vereniging).await?;
+    let mut reserves = Vec::with_capacity(accounts.len());
+    for account in &accounts {
+        let line = planned.get(&account.id);
+        reserves.push(json!({
+            "id": account.id,
+            "number": account.number,
+            "name": account_name(Locale::of(&request), &account.name, &account.name_en),
+            "toevoeging": line.map_or(0, |line| line.toevoeging),
+            "onttrekking": line.map_or(0, |line| line.onttrekking),
+        }));
+    }
     let mut listed = Vec::with_capacity(versions.len());
     for version in &versions {
         listed.push(json!({
@@ -101,6 +129,7 @@ pub async fn index(
             versions => listed,
             shown => shown.map(|version| version.id),
             kostenplaatsen,
+            reserves,
             onvoorzien => shown.map_or(0, |version| version.onvoorzien),
             canConfigure => can_configure,
             warningPercent => Vereniging::budget_warning_percent(vereniging).await?,
@@ -143,7 +172,17 @@ pub async fn update(
     if lines.len() != input.lasten.len() {
         invalid!(kostenplaatsen => "kostenplaatsUnknown");
     }
-    version.set(&user, &lines, amount(input.onvoorzien)?).await?;
+    let mut reserves = HashMap::new();
+    for (key, &toevoeging) in &input.toevoegingen {
+        let (Ok(account), Some(&onttrekking)) = (key.parse::<AccountId>(), input.onttrekkingen.get(key)) else {
+            invalid!(reserves => "reserveUnknown");
+        };
+        reserves.insert(account, (amount(toevoeging)?, amount(onttrekking)?));
+    }
+    if reserves.len() != input.onttrekkingen.len() {
+        invalid!(reserves => "reserveUnknown");
+    }
+    version.set(&user, &lines, &reserves, amount(input.onvoorzien)?).await?;
 
     Ok(Redirect::back())
 }

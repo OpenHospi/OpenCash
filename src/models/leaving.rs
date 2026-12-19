@@ -463,6 +463,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "documents",
     "invitations",
     "begroting_regels",
+    "begroting_reserves",
     "begrotingen",
     "concepts",
     "btw_status",

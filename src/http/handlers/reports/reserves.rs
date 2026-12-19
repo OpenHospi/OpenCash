@@ -10,7 +10,6 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::account_name;
-use crate::http::handlers::home;
 use crate::http::handlers::journal_entries;
 use crate::models::Locale;
 use crate::models::{
@@ -108,7 +107,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
     Ok(inertia::render(
         "Rapporten/Reserves",
         props! {
-            shell => home::shell(&user).await?,
             reserves,
             transfers,
             kostenplaatsen => if can_edit { journal_entries::kostenplaatsen(vereniging).await? } else { Vec::new() },

@@ -46,7 +46,15 @@ interface Props {
     drill: {
         rubriek: Rubriek;
         back: string;
-        lines: { id: number | null; date: string; number: string; account: string; base: number; btw: number }[];
+        lines: {
+            id: number | null;
+            date: string;
+            number: string;
+            description: string;
+            account: string;
+            base: number;
+            btw: number;
+        }[];
     } | null;
 }
 
@@ -196,7 +204,7 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, drill
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead scope="col">{t.common.date}</TableHead>
-                                        <TableHead scope="col">{r.entry}</TableHead>
+                                        <TableHead scope="col">{t.common.description}</TableHead>
                                         <TableHead scope="col">{r.account}</TableHead>
                                         <TableHead scope="col" className="text-right">
                                             {r.base}
@@ -210,17 +218,23 @@ export default function Btw({ tijdvak, tijdvakken, sections, total, btwId, drill
                                     {drill.lines.map((line, index) => (
                                         <TableRow key={`${line.id}-${index}`}>
                                             <TableCell className="tabular-nums">{date(line.date)}</TableCell>
-                                            <TableHead scope="row" className="font-normal tabular-nums">
-                                                {line.id === null ? (
-                                                    line.number
-                                                ) : (
-                                                    <Link
-                                                        href={`/boekingen/${line.id}`}
-                                                        className="underline-offset-4 hover:underline"
-                                                    >
-                                                        {line.number}
-                                                    </Link>
-                                                )}
+                                            <TableHead
+                                                scope="row"
+                                                className="font-normal whitespace-normal hyphens-auto max-sm:wrap-anywhere"
+                                            >
+                                                {line.description}
+                                                <span className="block text-xs text-muted-foreground tabular-nums">
+                                                    {line.id === null ? (
+                                                        line.number
+                                                    ) : (
+                                                        <Link
+                                                            href={`/boekingen/${line.id}`}
+                                                            className="underline-offset-4 hover:underline"
+                                                        >
+                                                            {line.number}
+                                                        </Link>
+                                                    )}
+                                                </span>
                                             </TableHead>
                                             <TableCell className="whitespace-normal">{line.account}</TableCell>
                                             <TableCell className="text-right tabular-nums">

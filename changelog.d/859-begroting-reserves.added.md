@@ -1,0 +1,1 @@
+- Under Instellingen, Begroting the penningmeester plans a toevoeging and an onttrekking per reserve in each version of the begroting. The algemene reserve takes what is left, so it has no row. The budget report shows these amounts under Reserveringen, beside what the resultaatbestemming of the boekjaar booked.

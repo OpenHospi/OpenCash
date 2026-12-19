@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::account_name;
 use super::export::{Cell, Format, Table};
 use crate::models::Locale;
-use crate::models::report::{self, BtwFigure};
+use crate::models::report::{self, BtwFigure, Descriptions};
 use crate::models::{Boekjaren, BtwStatus, LedgerPolicy, User, Vereniging, VerenigingId, today};
 use crate::rules::BtwForm;
 
@@ -86,19 +86,20 @@ pub async fn show(
         .collect();
     let drill = match query.rubriek.as_deref().filter(|code| figure(code).is_some()) {
         Some(code) => {
-            let lines: Vec<Value> = report::btw_lines(user.vereniging_id, code, from, to)
-                .await?
+            let lines = report::btw_lines(user.vereniging_id, code, from, to).await?;
+            let descriptions = Descriptions::of(user.vereniging_id, lines.iter().map(|line| &line.source)).await?;
+            let lines = lines
                 .into_iter()
                 .map(|line| {
                     let boekjaar = boekjaren
                         .all
                         .iter()
                         .find(|boekjaar| boekjaar.starts_on <= line.booked_on && line.booked_on <= boekjaar.ends_on);
-                    let number = line.source.label(boekjaar);
-                    json!({
+                    Ok(json!({
                         "id": line.source.entry(),
                         "date": line.booked_on,
-                        "number": number,
+                        "number": line.source.label(boekjaar),
+                        "description": descriptions.get(&line.source)?,
                         "account": format!(
                             "{} {}",
                             line.account_number,
@@ -106,9 +107,9 @@ pub async fn show(
                         ),
                         "base": line.omzet,
                         "btw": line.btw,
-                    })
+                    }))
                 })
-                .collect();
+                .collect::<laravel::Result<Vec<Value>>>()?;
             Some(json!({ "rubriek": code, "lines": lines, "back": format!("/rapporten/btw?tijdvak={from}") }))
         }
         None => None,

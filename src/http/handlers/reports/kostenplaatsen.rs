@@ -18,7 +18,7 @@ use crate::models::Locale;
 use crate::models::report::{self, Descriptions, Lines};
 use crate::models::{
     Begroting, BegrotingId, Boekjaar, BoekjaarId, BudgetWarning, BudgetWarnings, Kostenplaats, KostenplaatsId,
-    LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging,
+    LedgerPolicy, Subkostenplaats, SubkostenplaatsId, User, Vereniging, booked_reserves,
 };
 use crate::models::{Boekjaren, Kostenplaatsgroep};
 
@@ -301,6 +301,7 @@ pub async fn index(
         Some(overview.onvoorzien.props(&keys, None)?)
     };
     let total = overview.total.props(&keys, None)?;
+    let reserveringen = reserveringen(&overview, boekjaar, &keys, Locale::of(&request)).await?;
 
     Ok(inertia::render(
         "Rapporten/Kostenplaatsen",
@@ -312,9 +313,60 @@ pub async fn index(
             kostenplaatsen => listed,
             onvoorzien,
             total,
+            reserveringen,
         },
     )
     .into_response())
+}
+
+/// The planned toevoeging and onttrekking per reserve in each version shown, against what the
+/// resultaatbestemming of `boekjaar` booked; a reserve and kind without any amount stays out.
+// NOTE: docs/ARCHITECTURE.md 4.5: the reserveringen stand as their own block under the baten and
+// lasten, from the resultaatbestemming; which accounts and how booked splits: decision on #859.
+async fn reserveringen(
+    overview: &Overview,
+    boekjaar: &Boekjaar,
+    keys: &[String],
+    locale: Locale,
+) -> laravel::Result<Vec<Value>> {
+    let mut planned = Vec::with_capacity(overview.shown.len());
+    for version in overview.shown() {
+        planned.push(version.reserve_lines().await?);
+    }
+    let booked = booked_reserves(boekjaar).await?;
+    let mut listed = Vec::new();
+    for account in Begroting::reserves(boekjaar.vereniging_id).await? {
+        let lines: Vec<_> = planned.iter().map(|lines| lines.get(&account.id)).collect();
+        let (added, withdrawn) = booked.get(&account.id).copied().unwrap_or_default();
+        for (kind, booked, budget) in [
+            (
+                "toevoeging",
+                added,
+                lines
+                    .iter()
+                    .map(|line| line.map_or(0, |line| line.toevoeging))
+                    .collect::<Vec<_>>(),
+            ),
+            (
+                "onttrekking",
+                withdrawn,
+                lines
+                    .iter()
+                    .map(|line| line.map_or(0, |line| line.onttrekking))
+                    .collect(),
+            ),
+        ] {
+            if booked == 0 && budget.iter().all(|&cents| cents == 0) {
+                continue;
+            }
+            let reserve = account_name(locale, &account.name, &account.name_en);
+            let budgets: serde_json::Map<String, Value> =
+                keys.iter().cloned().zip(budget.into_iter().map(Value::from)).collect();
+            listed.push(json!({ "kind": kind, "reserve": reserve, "budgets": budgets, "booked": booked }));
+        }
+    }
+
+    Ok(listed)
 }
 
 /// Names a range of a hundred as its heading: "200 Commissies", or "200" without a name.
