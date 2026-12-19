@@ -1,8 +1,42 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The strings of the e-mails, and the `smtp` mail transport, which sends through an SMTP relay
-//! that knows the server by its IPv4 address (Google Workspace's `smtp-relay.gmail.com`).
+//! The e-mails OpenCash sends with the jobs that send them, their strings, and the `smtp` mail
+//! transport, which sends through an SMTP relay that knows the server by its IPv4 address (Google Workspace's `smtp-relay.gmail.com`).
+
+mod agreement;
+mod boekjaar;
+mod decision;
+mod declaratie;
+mod dormancy;
+mod invitation;
+mod known_device;
+mod kvk_extract;
+mod leaving;
+mod notice;
+mod passkey;
+mod retention;
+mod second_factor;
+mod signup;
+mod takeover;
+
+pub use agreement::{AgreementMail, AgreementMailing};
+pub use boekjaar::{Reopened, ReopenedMail, ReopenedNotice};
+pub use decision::{DecisionMail, DecisionMailing, TeamAnswerMail, TeamAnswerNotice};
+pub use declaratie::{DeclaratieMail, DeclaratieNotice};
+pub use dormancy::{DormancyMail, DormancyMailing};
+pub use invitation::{InvitationMail, SendInvitation};
+pub use known_device::{UnknownDeviceMail, UnknownDeviceNotice};
+pub use kvk_extract::{TeamKvkExtractMail, TeamKvkExtractNotice};
+pub use leaving::{DeletionConfirmedMail, LeavingMail, LeavingNotice};
+pub use notice::{NoticeMail, NoticeMailingJob};
+pub use passkey::{HardwareKeyMail, HardwareKeyNotice, PasskeyChangedMail, PasskeyNotice, RecoveryCodeMail};
+pub use retention::{KeptMail, KeptMailing, RetentionMail, RetentionMailing, Year};
+pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice};
+pub use signup::{SignupCodeMail, TeamSignupMail, TeamSignupNotice};
+pub use takeover::{
+    TakeoverMailing, TakeoverObjectedMail, TakeoverRequestedMail, TeamTakeoverMail, TeamTakeoverNotice,
+};
 
 use std::net::Ipv4Addr;
 use std::time::Duration;
@@ -28,8 +62,8 @@ use crate::models::Locale;
 /// Returns an error when the file is no valid JSON or `mail` has no subject.
 pub fn strings(locale: Locale, mail: &str) -> laravel::Result<(Value, String)> {
     let t: Value = serde_json::from_str(match locale {
-        Locale::Nl => include_str!("../lang/nl/mail.json"),
-        Locale::En => include_str!("../lang/en/mail.json"),
+        Locale::Nl => include_str!("../../lang/nl/mail.json"),
+        Locale::En => include_str!("../../lang/en/mail.json"),
     })?;
     let subject = String::deserialize(&t[mail]["subject"])?;
     Ok((t, subject))

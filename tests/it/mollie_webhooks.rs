@@ -320,3 +320,38 @@ async fn a_repeated_call_books_nothing_twice(app: Application) -> laravel::Resul
 
     Ok(())
 }
+
+// NOTE: ASVS 5.0 2.4.1: anti-automation. Each address gets 120 calls a minute, far above what
+// Mollie sends; past it the call is refused before the signature is checked, and another address
+// still gets through.
+#[laravel::test(app = with_mollie)]
+async fn one_address_past_its_allowance_is_refused(app: Application) -> laravel::Result<()> {
+    let (a, id_a) = subscribed(&app, "A").await?;
+    let signed = signature(&secret_for(&path(id_a)), BODY);
+    let queue = queue::fake();
+
+    // The window slides, so 120 calls that take longer than a minute would never reach the limit.
+    app.freeze_time();
+    for _ in 0..120 {
+        call(&app, id_a, None, BODY).await.assert_status(401);
+    }
+    call(&app, id_a, Some(&signed), BODY)
+        .await
+        .assert_status(429)
+        .assert_header("x-ratelimit-remaining", "0");
+    queue.assert_not_pushed::<MolliePull>();
+
+    app.post(path(id_a))
+        .header("content-type", "application/json")
+        .header("x-mollie-signature", &signed)
+        .body(BODY.to_owned())
+        .with_ip([203, 0, 113, 7])
+        .await
+        .assert_ok();
+    queue.assert_pushed_where::<MolliePull>(|job| job.job().vereniging == a);
+
+    app.travel(2.minutes());
+    call(&app, id_a, Some(&signed), BODY).await.assert_ok();
+
+    Ok(())
+}

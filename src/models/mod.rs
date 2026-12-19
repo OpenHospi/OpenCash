@@ -93,7 +93,7 @@ pub use betaling_aan_persoon::{
 };
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
-    Length, Reopened, ReopenedMail, ReopenedNotice, Reopening, ReopeningId, today,
+    Length, Reopening, ReopeningId, today,
 };
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
@@ -116,9 +116,8 @@ pub use congressus_role::{
 pub use congressus_role_watch::{CongressusRoleWatch, EndedMail};
 pub use congressus_webhook::{CongressusWebhook, WebhookError};
 pub use declaratie::{
-    Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,
-    DeclaratiePolicy, DeclaratieStatus, Payee, Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission,
-    TE_BETALEN_DECLARATIES,
+    Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratiePolicy, DeclaratieStatus, Payee,
+    Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission, TE_BETALEN_DECLARATIES,
 };
 pub use document::{
     Current, Decoding, Document, DocumentError, DocumentId, MAX_KILOBYTES, MAX_READ_TIME, MAX_SLOT_WAIT, ReadUpload,
@@ -128,19 +127,15 @@ pub use fiscal_status::{
     BtwPlicht, BtwStatus, BtwStatusId, FiscalSwitches, NotAnOmzetbelastingnummer, Omzetbelastingnummer,
 };
 pub use invitation::{
-    FromCongressus, Invitation, InvitationError, InvitationId, InvitationMail, InvitationPolicy, Invitee, Offer,
-    SendInvitation,
+    FromCongressus, INVITATION_LIFETIME, Invitation, InvitationError, InvitationId, InvitationPolicy, Invitee, Offer,
 };
 pub use issuer::{Connection, Invited, Issuer, IssuerError, IssuerKind};
 pub use issuer_grant::IssuerGrant;
 pub use journal_entry::{Automatic, JournalEntry, JournalEntryId, JournalLine, NewEntry, NewLine, PostingError};
-pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice, UnknownDeviceMail, UnknownDeviceNotice};
+pub use known_device::{DEVICE_COOKIE, KnownDevice, Notice};
 pub use kostenplaats::{Kostenplaatsgroep, KostenplaatsgroepId};
-pub use kvk_extract::{KvkExtract, KvkExtractPolicy, TeamKvkExtractMail, TeamKvkExtractNotice};
-pub use leaving::{
-    DeletionConfirmedMail, ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, LeavingMail, LeavingNotice,
-    READ_ONLY_DAYS, TENANT_TABLES,
-};
+pub use kvk_extract::{KvkExtract, KvkExtractPolicy};
+pub use leaving::{ExitError, LIQUIDATION_DAYS, LeaveDate, LeaveError, LeavePolicy, READ_ONLY_DAYS, TENANT_TABLES};
 pub use locale::Locale;
 pub use mollie_automatic::MollieAutomatic;
 pub use mollie_connection::{
@@ -157,10 +152,10 @@ pub use mollie_settlement::{
 };
 pub use mollie_transaction::{Handling, MollieTransaction, MollieTransactionId, RefusedMovement, recognition_key};
 pub use mollie_webhook::MolliePull;
-pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
+pub use passkey::notice::PasskeyChange;
 pub use passkey::{
-    Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
-    RecoveryCodeMail, ResetError, backed_up, device_bound,
+    Check, Passkey, PasskeyError, PasskeyReset, RECOVERY_CODE_LIFETIME, Recovered, Recovery, ResetError, backed_up,
+    device_bound,
 };
 pub use payment_file::{PaymentFile, PaymentFileDeclaratie, PaymentFileError, PaymentFileId, PaymentOrder};
 pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, PontoStart};
@@ -173,17 +168,14 @@ pub use reserve::{
     TransferKind, equity, movements, reserve_accounts,
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
-pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, SecondFactor};
+pub use second_factor::SecondFactor;
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use signup::{
-    Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
-    SignupVereniging, TeamSignupMail, TeamSignupNotice, VerenigingKind,
+    Application, BoardRole, CODE_ATTEMPTS, CODE_LIFETIME, CodeCheck, Signup, SignupCode, SignupSignIn,
+    SignupVereniging, VerenigingKind,
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
-pub use takeover::{
-    NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverMailing, TakeoverObjectedMail, TakeoverPolicy,
-    TakeoverRequest, TakeoverRequestedMail, TeamTakeoverMail, TeamTakeoverNotice,
-};
+pub use takeover::{NamingExtract, OBJECTION_DAYS, TakeoverError, TakeoverPolicy, TakeoverRequest};
 pub use user::{ONE_FACTOR, Person, SESSION_LIFETIME, User, UserId, Users};
 pub use vereniging::{
     IntegrationPolicy, Kostenplaats, KostenplaatsId, MailKind, NoticeRecipient, Vereniging, VerenigingId,

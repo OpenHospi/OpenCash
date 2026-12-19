@@ -60,7 +60,8 @@ test('every page receives only the props its TypeScript type declares', async ({
         seen.push(...pages);
     }
 
-    typecheck(seen, testInfo.outputPath('page-props'));
+    // Inside the repository, so tsc finds its node_modules types whatever --output points at.
+    typecheck(seen, path.join(process.cwd(), 'node_modules', '.cache', 'page-props', testInfo.project.name));
 });
 
 /** The GET routes that render a page, from the server's own route list, without the fixtures. */

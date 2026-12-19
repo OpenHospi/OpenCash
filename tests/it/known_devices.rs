@@ -3,7 +3,8 @@
 
 //! The devices a user signed in from, and the notice of a sign-in from another one.
 
-use app::models::{DEVICE_COOKIE, KnownDevice, UnknownDeviceMail, UnknownDeviceNotice, VerenigingId};
+use app::mail::{UnknownDeviceMail, UnknownDeviceNotice};
+use app::models::{DEVICE_COOKIE, KnownDevice, VerenigingId};
 use laravel::mail;
 use laravel::queue;
 use laravel::testing::TestResponse;

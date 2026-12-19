@@ -20,16 +20,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::declaraties::DeclaratieLimits;
 use crate::encryption;
+use crate::mail::DeclaratieNotice;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, BankLine, Boekjaar, BoekjaarState, Booking, BookingKind, BookingLine,
     Categories, Document, DocumentId, JournalEntry, JournalEntryId, JournalLine, KostenplaatsId, LedgerPolicy,
     RoleKind, SubkostenplaatsId, User, UserId, VerenigingId, today, typed_iban,
 };
 use crate::rules::BtwTariefKind;
-
-mod notice;
-
-pub use notice::{DeclaratieMail, DeclaratieNotice};
 
 super::id! {
     /// Identifies a declaratie.

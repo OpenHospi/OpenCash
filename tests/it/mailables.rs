@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+use app::mail::{InvitationMail, Reopened, ReopenedMail};
 use app::models::Locale;
-use app::models::{InvitationMail, Reopened, ReopenedMail};
 use laravel::mail::{self, Email};
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;

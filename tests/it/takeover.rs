@@ -8,10 +8,10 @@
 
 use app::config::database::ADMIN_CONNECTION;
 use app::kvk::extract::{Extract, Outcome};
+use app::mail::{TakeoverObjectedMail, TakeoverRequestedMail, TeamTakeoverMail};
 use app::models::{
-    AdminAction, AuditAction, AuditRecord, BoardRole, Invitation, NamingExtract, Person, RoleKind,
-    TakeoverObjectedMail, TakeoverRequest, TakeoverRequestedMail, TeamTakeoverMail, User, Vereniging, VerenigingId,
-    VerenigingStatus,
+    AdminAction, AuditAction, AuditRecord, BoardRole, Invitation, NamingExtract, Person, RoleKind, TakeoverRequest,
+    User, Vereniging, VerenigingId, VerenigingStatus,
 };
 use jiff::SignedDuration;
 use laravel::db;
@@ -65,7 +65,7 @@ impl<'a> Applicant<'a> {
         )
         .await
         .assert_redirect_to("/overname/code");
-        let code = mail.queued::<app::models::SignupCodeMail>()[0]
+        let code = mail.queued::<app::mail::SignupCodeMail>()[0]
             .mailable()
             .code()
             .to_owned();

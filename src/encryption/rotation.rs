@@ -31,6 +31,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("recurring_bookings", "iban"),
     ("verenigingen", "btw_id"),
     ("verenigingen", "omzetbelastingnummer"),
+    ("verenigingen", "grondslagen"),
     ("verenigingen", "role_address"),
     ("users", "name"),
     ("users", "email"),

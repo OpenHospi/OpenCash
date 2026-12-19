@@ -6,7 +6,8 @@
 
 use std::cell::RefCell;
 
-use app::models::{AuditAction, AuditRecord, InvitationMail, Passkey, SendInvitation, User, VerenigingId};
+use app::mail::{InvitationMail, SendInvitation};
+use app::models::{AuditAction, AuditRecord, Passkey, User, VerenigingId};
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand::SystemRandom;
 // pq-exempt: a test authenticator signs with ES256, the classical passkey algorithm ARCHITECTURE 4.2 allows until NIST's end date (#80).

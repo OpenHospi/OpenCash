@@ -4,15 +4,15 @@
 //! Every e-mail OpenCash sends, rendered through the job that sends it, says which vereniging it is
 //! about and what happened (#661).
 
-use app::models::Locale;
-use app::models::dormancy::{DormancyMail, DormancyMailing};
-use app::models::retention::{KeptMail, RetentionMail, RetentionMailing};
-use app::models::{
-    Boekjaar, DeclaratieMail, DeclaratieNotice, FailedSecondFactorMail, FailedSecondFactorNotice, HardwareKeyMail,
-    HardwareKeyNotice, Invitation, InvitationMail, LeavingMail, LeavingNotice, PasskeyChange, PasskeyChangedMail,
-    PasskeyNotice, Person, RecoveryCodeMail, ReopenedMail, ReopenedNotice, SendInvitation, SignupCodeMail,
-    UnknownDeviceMail, UnknownDeviceNotice, Vereniging,
+use app::mail::{
+    DeclaratieMail, DeclaratieNotice, FailedSecondFactorMail, FailedSecondFactorNotice, HardwareKeyMail,
+    HardwareKeyNotice, InvitationMail, LeavingMail, LeavingNotice, PasskeyChangedMail, PasskeyNotice, RecoveryCodeMail,
+    ReopenedMail, ReopenedNotice, SendInvitation, SignupCodeMail, UnknownDeviceMail, UnknownDeviceNotice,
 };
+use app::mail::{DormancyMail, DormancyMailing};
+use app::mail::{KeptMail, RetentionMail, RetentionMailing};
+use app::models::Locale;
+use app::models::{Boekjaar, Invitation, PasskeyChange, Person, Vereniging};
 use laravel::mail::{self, Address};
 use laravel::queue;
 use laravel::storage;

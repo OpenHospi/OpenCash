@@ -8,7 +8,8 @@
 
 use app::config::database::ADMIN_CONNECTION;
 use app::encryption;
-use app::models::decision::{self, DecisionMail, DecisionMailing, TeamAnswerMail, TeamAnswerNotice};
+use app::mail::{DecisionMail, DecisionMailing, TeamAnswerMail, TeamAnswerNotice};
+use app::models::decision;
 use app::models::{AdminAuditReason, AdminQuestion, Boekjaar, User, Vereniging, VerenigingId, VerenigingStatus, today};
 use laravel::db;
 use laravel::mail;

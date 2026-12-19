@@ -3,7 +3,8 @@
 
 //! The recovery of an account with a recovery code and an e-mailed code (#442).
 
-use app::models::{AuditAction, AuditRecord, PasskeyChange, PasskeyNotice, RecoveryCodeMail, VerenigingId};
+use app::mail::{PasskeyNotice, RecoveryCodeMail};
+use app::models::{AuditAction, AuditRecord, PasskeyChange, VerenigingId};
 use laravel::mail;
 use laravel::queue;
 use laravel::testing::TestResponse;

@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: MIT
 
 //! The jaarstukken of a boekjaar as one download: the balans and the staat van baten en lasten to
-//! sign, and the figures of the toelichting OpenCash holds (docs/ARCHITECTURE.md 4.12).
+//! sign, and the toelichting: the grondslagen and the figures OpenCash holds (docs/ARCHITECTURE.md
+//! 4.12).
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
 use laravel::prelude::*;
 
 use crate::http::handlers::reports::account_name;
-use crate::http::handlers::reports::export::{Bundle, Cell, Format, Table};
+use crate::http::handlers::reports::export::{Bundle, Cell, Format, Note, Part, Table};
 use crate::http::handlers::reports::{balans, staat_van_baten_en_lasten};
 use crate::models::Locale;
-use crate::models::{Asset, Boekjaar, BoekjaarId, Boekjaren, LedgerPolicy, User, equity};
+use crate::models::{Asset, Boekjaar, BoekjaarId, Boekjaren, LedgerPolicy, User, Vereniging, VerenigingId, equity};
 
 /// Picks the boekjaar and the file.
 #[laravel::query]
@@ -21,10 +22,11 @@ pub struct JaarstukkenQuery {
     formaat: Format,
 }
 
-/// Sends the jaarstukken of the boekjaar to every role that reads the books. OpenCash writes no
-/// toelichting or bestuursverslag text; the bestuur adds its own.
+/// Sends the jaarstukken of the boekjaar to every role that reads the books. Beyond the
+/// grondslagen, OpenCash writes no toelichting or bestuursverslag text; the bestuur adds its own.
 // NOTE: BW 2:48 lid 1: the bestuur presents the balans and the staat van baten en lasten with a
-// toelichting, signed by the bestuurders; BW 2:378 lid 1 and 2:368 lid 1 name the movements.
+// toelichting, signed by the bestuurders; BW 2:378 lid 1 and 2:368 lid 1 name the movements, BW
+// 2:384 lid 1 the grondslagen.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     Query(query): Query<JaarstukkenQuery>,
@@ -36,22 +38,40 @@ pub async fn show(
     let boekjaar = boekjaren.shown();
     let equity = equity_table(boekjaar, locale).await?;
     let title = equity.text("jaarstukken")?;
-    let mut tables = vec![
-        balans::table(&boekjaren, locale).await?,
-        staat_van_baten_en_lasten::table(&boekjaren, locale).await?,
-        equity,
+    let note = Note {
+        title: equity.text("grondslagen")?,
+        text: grondslagen(user.vereniging_id, locale).await?,
+    };
+    let mut parts = vec![
+        Part::Table(balans::table(&boekjaren, locale).await?),
+        Part::Table(staat_van_baten_en_lasten::table(&boekjaren, locale).await?),
+        Part::Note(note),
+        Part::Table(equity),
     ];
     let assets = assets_table(boekjaar, locale).await?;
     if !assets.rows.is_empty() {
-        tables.push(assets);
+        parts.push(Part::Table(assets));
     }
     let bundle = Bundle {
         title,
         boekjaar: boekjaar.label(),
-        tables,
+        parts,
     };
 
     Ok(bundle.download(query.formaat)?.into_response())
+}
+
+/// The grondslagen of the toelichting: the text the penningmeester wrote, or OpenCash's sentence
+/// in `locale`.
+///
+/// # Errors
+///
+/// Returns the error of reading the text, and a `500` when the strings lack the sentence.
+pub(crate) async fn grondslagen(vereniging: VerenigingId, locale: Locale) -> laravel::Result<String> {
+    match Vereniging::own_grondslagen(vereniging).await? {
+        Some(text) => Ok(text),
+        None => Table::new(locale, "grondslagen", String::new())?.text("grondslagenDefault"),
+    }
 }
 
 /// Writes the movement of every reserve and of the result in the boekjaar, with the totals of the

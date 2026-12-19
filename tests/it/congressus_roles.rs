@@ -6,9 +6,9 @@
 //! a person confirms or dismisses, and no membership grants a role by itself.
 
 use app::config::services::OpenBao;
+use app::mail::SendInvitation;
 use app::models::{
-    AuditAction, AuditRecord, CongressusRoleProposal, Invitation, ProposalOutcome, Role, RoleKind, SendInvitation,
-    User, VerenigingId,
+    AuditAction, AuditRecord, CongressusRoleProposal, Invitation, ProposalOutcome, Role, RoleKind, User, VerenigingId,
 };
 use laravel::http::client::{self, Request};
 use laravel::queue;

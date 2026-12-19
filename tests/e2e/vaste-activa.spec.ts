@@ -53,4 +53,34 @@ test('the penningmeester makes an asset of the beginbalans and sees its deprecia
     await page.getByRole('button', { name: 'Afschrijving boeken' }).click();
     await expect(page.getByText(/^Geboekt als \d{4}-0002\.$/)).toBeVisible();
     await expectNoAxeViolations(page);
+
+    // The server computes the difference of a disposal before it is booked: without proceeds the
+    // book value is lost, and proceeds of the book value plus € 100,00 are a gain of € 100,00. The
+    // book value depends on today's date, so the gain is checked against the loss.
+    await page.getByRole('button', { name: 'Acties voor Tapinstallatie' }).click();
+    await page.getByRole('menuitem', { name: 'Afvoeren of verkopen' }).click();
+    const disposal = page.getByRole('dialog', { name: /^Tapinstallatie afvoeren/ });
+    await disposal.getByRole('button', { name: 'Datum', exact: true }).click();
+    await page.locator('[data-today] button').click();
+    await disposal.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await expect(disposal.getByRole('status')).toHaveText(/^Boekverlies €\s[\d.]+,\d{2}$/);
+    const loss = euroCents((await disposal.getByRole('status').textContent()) ?? '');
+    expect(loss).toBeGreaterThan(0);
+    expect(loss).toBeLessThanOrEqual(150_000);
+    await disposal.getByLabel('Opbrengst').fill(euroText(loss + 10_000));
+    await disposal.getByRole('button', { name: 'Verschil berekenen' }).click();
+    await expect(disposal.getByRole('status')).toHaveText('Boekwinst € 100,00');
+    await expectNoAxeViolations(page);
 });
+
+/** Reads the cents of the Dutch euro amount that ends a text, such as "Boekverlies € 1.080,00". */
+function euroCents(text: string): number {
+    const match = /€\s([\d.]+),(\d{2})$/.exec(text);
+    if (!match) throw new Error(`no euro amount in "${text}"`);
+    return Number(match[1].replaceAll('.', '')) * 100 + Number(match[2]);
+}
+
+/** Writes cents as a Dutch amount for an input, such as "1180,00". */
+function euroText(cents: number): string {
+    return `${Math.trunc(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
+}
