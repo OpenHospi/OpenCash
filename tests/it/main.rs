@@ -84,6 +84,7 @@ mod sign_in;
 mod signup;
 mod site;
 mod subkostenplaatsen;
+mod suspension;
 mod tax_numbers;
 mod tls;
 mod traces;
