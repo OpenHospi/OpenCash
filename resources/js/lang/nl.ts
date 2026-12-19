@@ -561,6 +561,7 @@ const nl = {
         kas: 'Kas',
         grootboek: 'Grootboek',
         saldibalans: 'Saldibalans',
+        openstaandePosten: 'Openstaande posten',
         jaarafsluiting: 'Jaarafsluiting',
         beginbalans: 'Beginbalans',
         documenten: 'Documenten',
@@ -1737,6 +1738,8 @@ const nl = {
         fileHint: 'Upload het bestand bij de bank. Het bankafschrift sluit daarna elke declaratie af in Te verwerken.',
     },
     rapporten: {
+        onDate: 'Op datum',
+        nothingOpen: 'Niets open op deze datum.',
         unappropriated: (amount: string) => `waarvan ${amount} nog niet bestemd`,
         empty: 'Geen boekingen in dit boekjaar.',
         balans: 'Balans',

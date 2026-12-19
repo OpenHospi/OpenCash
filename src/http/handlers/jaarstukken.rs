@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The jaarstukken of a boekjaar as one download: the balans and the staat van baten en lasten to
-//! sign, and the toelichting: the grondslagen and the figures OpenCash holds (docs/ARCHITECTURE.md
-//! 4.12).
+//! sign, and the toelichting: the grondslagen, the figures OpenCash holds and the open items per
+//! relatie (docs/ARCHITECTURE.md 4.12).
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::IntoResponse;
@@ -12,8 +12,9 @@ use opencash_money::Cents;
 
 use crate::http::handlers::reports::account_name;
 use crate::http::handlers::reports::export::{Bundle, Cell, Format, Note, Part, Table};
-use crate::http::handlers::reports::{balans, staat_van_baten_en_lasten};
+use crate::http::handlers::reports::{balans, openstaande_posten, staat_van_baten_en_lasten};
 use crate::models::Locale;
+use crate::models::relatie::open_lines;
 use crate::models::{Asset, Boekjaar, BoekjaarId, Boekjaren, LedgerPolicy, User, Vereniging, VerenigingId, equity};
 
 /// Picks the boekjaar and the file.
@@ -52,6 +53,12 @@ pub async fn show(
     let assets = assets_table(boekjaar, locale).await?;
     if !assets.rows.is_empty() {
         parts.push(Part::Table(assets));
+    }
+    // NOTE: #963 (owner, 2026-12-19): the toelichting lists who owes the vereniging and whom it
+    // owes at the balansdatum, so the debiteuren and crediteuren of the balans add up per relatie.
+    let open = open_lines(user.vereniging_id, boekjaar.ends_on).await?;
+    if !open.is_empty() {
+        parts.push(Part::Table(openstaande_posten::table(open, boekjaar.ends_on, locale)?));
     }
     let bundle = Bundle {
         title,

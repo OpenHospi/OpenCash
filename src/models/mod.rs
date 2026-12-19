@@ -160,7 +160,7 @@ pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, 
 pub use ponto_read::PontoRead;
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
-pub use relatie::{Open, Relatie, RelatieForm, RelatieId, RelatieKind};
+pub use relatie::{Open, OpenLine, Relatie, RelatieForm, RelatieId, RelatieKind};
 pub use reserve::{
     Bestemming, BestemmingError, BestemmingLine, BestemmingProposal, DecidedBy, EquityRow, Movement, NamedReserve,
     Reserve, ReserveAccount, ReserveDetails, ReserveTransfer, Resultaatbestemming, Target, Transfer, TransferError,

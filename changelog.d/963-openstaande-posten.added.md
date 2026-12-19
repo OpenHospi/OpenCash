@@ -1,0 +1,1 @@
+- Rapporten has Openstaande posten: who owes the vereniging and whom it owes on any date, per relatie, with the open items at the balansdatum in the toelichting of the jaarstukken.
