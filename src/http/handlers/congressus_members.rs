@@ -23,7 +23,10 @@ pub struct Members {
 }
 
 /// Stores the choice and queues a member sync; switching sign-in off ends the members' sessions.
-pub async fn update(Authenticated(user): Authenticated<User>, Valid(input): Valid<Members>) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    Valid(input): Valid<Members>,
+) -> laravel::Result<Redirect> {
     CongressusKey::set_members(&user, input.statuses, input.sign_in).await?;
 
     Ok(redirect!(integrations::show, Integration::Congressus.slug()))

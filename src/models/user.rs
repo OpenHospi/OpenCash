@@ -64,7 +64,8 @@ pub struct User {
     pub sign_in_index: Option<Vec<u8>>,
     /// The Congressus member id, encrypted as record `users/<id>/congressus_member`.
     pub congressus_member: Option<Vec<u8>>,
-    /// The blind index of `congressus_member`, which matches a group membership to the user.
+    /// The blind index of `congressus_member`, which the member sync and a Congressus `sub` find
+    /// the user by.
     pub congressus_member_index: Option<Vec<u8>>,
     /// How the user came in.
     #[default]
@@ -237,8 +238,8 @@ impl User {
         encryption::blind_index(vereniging, CONGRESSUS_MEMBER_INDEX, member.to_string().as_bytes()).await
     }
 
-    /// Links the user to a Congressus member, so the member's group memberships find the user,
-    /// unless another user of the vereniging is that member already.
+    /// Links the user to a Congressus member, so the member sync and the member's sign-in find the
+    /// user, unless another user of the vereniging is that member already.
     ///
     /// # Errors
     ///
@@ -348,12 +349,22 @@ impl User {
             return Ok(());
         }
         let vereniging = self.vereniging_id;
-        let name = encryption::encrypt(vereniging, &encryption::record("users", self.id, "name"), name.as_bytes()).await?;
+        let name = encryption::encrypt(
+            vereniging,
+            &encryption::record("users", self.id, "name"),
+            name.as_bytes(),
+        )
+        .await?;
         let Some((email, email_index)) = moved else {
             return update!(self { name, left_at: None }).await.map(drop);
         };
         let sign_in_index = Some(encryption::sign_in_index(&email.to_lowercase()).await?);
-        let email = encryption::encrypt(vereniging, &encryption::record("users", self.id, "email"), email.as_bytes()).await?;
+        let email = encryption::encrypt(
+            vereniging,
+            &encryption::record("users", self.id, "email"),
+            email.as_bytes(),
+        )
+        .await?;
 
         update!(self {
             name,
@@ -380,7 +391,11 @@ impl User {
             .await?;
         let now = laravel::now().timestamp();
         for mut user in members {
-            if user.congressus_member_index.as_ref().is_some_and(|index| kept.contains(index)) {
+            if user
+                .congressus_member_index
+                .as_ref()
+                .is_some_and(|index| kept.contains(index))
+            {
                 continue;
             }
             let role = Role::current()

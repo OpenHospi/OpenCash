@@ -3,7 +3,6 @@
 
 //! The members of a Congressus administration and their statuses, which the member sync reads.
 
-use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::{Congressus, CongressusError, Listed};
@@ -20,46 +19,7 @@ pub struct Status {
     pub deceased: bool,
 }
 
-/// One membership of a member: a status from a day, and to a day once it ended.
-// NOTE: Congressus API v30 OpenAPI, schema `MembershipStatus`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MembershipStatus {
-    pub status_id: i64,
-    #[serde(default)]
-    pub name: Option<String>,
-    #[serde(default)]
-    pub member_from: Option<Date>,
-    #[serde(default)]
-    pub member_to: Option<Date>,
-    #[serde(default)]
-    pub archived: bool,
-    #[serde(default)]
-    pub deceased: bool,
-}
-
-/// A member's current status and every status it held.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Membership {
-    pub status: Option<MembershipStatus>,
-    pub history: Vec<MembershipStatus>,
-}
-
-impl Membership {
-    /// Returns the name of the status that held on `day`, else the current one's.
-    #[must_use]
-    pub fn status_on(&self, day: Date) -> Option<&str> {
-        self.history
-            .iter()
-            .find(|status| {
-                status.member_from.is_some_and(|from| from <= day) && status.member_to.is_none_or(|to| day <= to)
-            })
-            .or(self.status.as_ref())
-            .and_then(|status| status.name.as_deref())
-    }
-}
-
-/// A member as OpenCash keeps it: the name, the member number, the e-mail address, the IBAN and
-/// the membership.
+/// A member as OpenCash keeps it: the name, the member number, the e-mail address and the IBAN.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Member {
     pub id: i64,
@@ -68,7 +28,6 @@ pub struct Member {
     pub username: Option<String>,
     pub email: Option<String>,
     pub iban: Option<String>,
-    pub membership: Membership,
 }
 
 #[derive(Deserialize)]
@@ -102,10 +61,6 @@ struct WireMember {
     email: Option<String>,
     #[serde(default)]
     bank_account: Option<WireBankAccount>,
-    #[serde(default)]
-    status: Option<MembershipStatus>,
-    #[serde(default)]
-    statuses: Vec<MembershipStatus>,
 }
 
 impl From<WireMember> for Member {
@@ -147,10 +102,6 @@ impl From<WireMember> for Member {
             username,
             email: filled(wire.email),
             iban: filled(wire.bank_account.and_then(|account| account.iban)),
-            membership: Membership {
-                status: wire.status,
-                history: wire.statuses,
-            },
         }
     }
 }

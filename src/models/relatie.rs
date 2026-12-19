@@ -17,7 +17,7 @@ use opencash_bank::Iban;
 use opencash_money::Cents;
 use serde::{Deserialize, Serialize};
 
-use crate::congressus::members::{Member, Membership};
+use crate::congressus::members::Member;
 use crate::encryption;
 use crate::models::declaratie::TE_BETALEN_DECLARATIES;
 use crate::models::report::RECEIVABLE;
@@ -82,10 +82,6 @@ pub struct Relatie {
     /// The member's number at the association, encrypted as record `relaties/<id>/member_number`.
     #[default]
     pub member_number: Option<Vec<u8>>,
-    /// The member's current status and status history as JSON, encrypted as record
-    /// `relaties/<id>/membership`.
-    #[default]
-    pub membership: Option<Vec<u8>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -250,7 +246,6 @@ impl Relatie {
             congressus_member: None,
             congressus_member_index: None,
             member_number: None,
-            membership: None,
             user_id: None,
         })
         .await?;
@@ -317,9 +312,13 @@ impl Relatie {
                 .await?
                 .or_abort(500)?,
         };
-        let membership = serde_json::to_string(&member.membership)?;
         let seal = async |column: &str, value: &str| {
-            encryption::encrypt(vereniging, &encryption::record("relaties", id, column), value.as_bytes()).await
+            encryption::encrypt(
+                vereniging,
+                &encryption::record("relaties", id, column),
+                value.as_bytes(),
+            )
+            .await
         };
         let Some(mut relatie) = found else {
             let (iban, iban_index) = sealed_iban(vereniging, id, iban.as_ref()).await?;
@@ -336,7 +335,6 @@ impl Relatie {
                     Some(number) => Some(seal("member_number", number).await?),
                     None => None,
                 },
-                membership: Some(seal("membership", &membership).await?),
                 user_id: user,
                 inactive: false,
             })
@@ -350,8 +348,7 @@ impl Relatie {
             && (relatie.user_id.is_some() || user.is_none())
             && relatie.decrypt_name().await? == member.name
             && relatie.decrypt_iban().await?.as_deref() == iban.as_ref().map(Iban::as_str)
-            && number == member.username
-            && relatie.decrypt_membership().await? == member.membership;
+            && number == member.username;
         if unchanged {
             return Ok(relatie);
         }
@@ -367,7 +364,6 @@ impl Relatie {
                 Some(number) => Some(seal("member_number", number).await?),
                 None => None,
             },
-            membership: Some(seal("membership", &membership).await?),
             user_id,
             inactive: false,
         })
@@ -404,7 +400,11 @@ impl Relatie {
             .get()
             .await?;
         for mut relatie in members {
-            if relatie.congressus_member_index.as_ref().is_some_and(|index| kept.contains(index)) {
+            if relatie
+                .congressus_member_index
+                .as_ref()
+                .is_some_and(|index| kept.contains(index))
+            {
                 continue;
             }
             let id = relatie.id;
@@ -421,65 +421,13 @@ impl Relatie {
     ///
     /// Returns a [`KeyError`](encryption::KeyError) when it does not decrypt for this relatie.
     pub async fn decrypt_member_number(&self) -> laravel::Result<Option<String>> {
-        let Some(sealed) = &self.member_number else { return Ok(None) };
+        let Some(sealed) = &self.member_number else {
+            return Ok(None);
+        };
         let record = encryption::record("relaties", self.id, "member_number");
-        encryption::decrypt_text(self.vereniging_id, &record, sealed).await.map(Some)
-    }
-
-    /// Decrypts the member's status and status history; empty for a relatie the sync did not make.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`KeyError`](encryption::KeyError) when it does not decrypt for this relatie.
-    pub async fn decrypt_membership(&self) -> laravel::Result<Membership> {
-        let Some(sealed) = &self.membership else { return Ok(Membership::default()) };
-        let record = encryption::record("relaties", self.id, "membership");
-        let opened = encryption::decrypt(self.vereniging_id, &record, sealed).await?;
-
-        Ok(serde_json::from_slice(&opened)?)
-    }
-
-    /// Returns, for each Congressus member and day in `wanted`, the name of the status the member
-    /// held on that day, else the current one, as the member sync last read it; `None` for a member
-    /// the sync keeps no relatie of. One query reads every member.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`KeyError`](encryption::KeyError) and the database's error.
-    pub async fn statuses_on(
-        vereniging: VerenigingId,
-        wanted: &[(i64, Date)],
-    ) -> laravel::Result<HashMap<(i64, Date), Option<String>>> {
-        let mut members: HashMap<Vec<u8>, i64> = HashMap::with_capacity(wanted.len());
-        for &(member, _) in wanted {
-            members.insert(User::index_of_congressus_member(vereniging, member).await?, member);
-        }
-        let indexes: Vec<Vec<u8>> = members.keys().cloned().collect();
-        let relaties = Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::congressus_member_index.is_in(&indexes))
-            .get()
-            .await?;
-        let mut memberships = HashMap::with_capacity(relaties.len());
-        for relatie in relaties {
-            let member = relatie
-                .congressus_member_index
-                .as_ref()
-                .and_then(|index| members.get(index))
-                .copied()
-                .or_abort(500)?;
-            memberships.insert(member, relatie.decrypt_membership().await?);
-        }
-
-        Ok(wanted
-            .iter()
-            .map(|&(member, day)| {
-                let name = memberships
-                    .get(&member)
-                    .and_then(|membership| membership.status_on(day))
-                    .map(str::to_owned);
-                ((member, day), name)
-            })
-            .collect())
+        encryption::decrypt_text(self.vereniging_id, &record, sealed)
+            .await
+            .map(Some)
     }
 
     /// Names every relatie of the vereniging, by id.

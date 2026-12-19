@@ -297,10 +297,10 @@ impl Issuer {
             return Err(IssuerError::OtherAccount.into());
         }
         self.keep_subject(user, &subject, &indexes).await?;
-        if let (IssuerKind::Congressus, None) = (self.kind, &user.congressus_member_index) {
-            if let Ok(member) = token.subject.parse::<i64>() {
-                user.keep_congressus_member(member).await?;
-            }
+        if let (IssuerKind::Congressus, None, Ok(member)) =
+            (self.kind, &user.congressus_member_index, token.subject.parse::<i64>())
+        {
+            user.keep_congressus_member(member).await?;
         }
 
         Passkey::notify(user, PasskeyChange::IssuerLinked).await

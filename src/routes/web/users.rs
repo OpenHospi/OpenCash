@@ -6,9 +6,9 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    booking_rights, congressus_role_syncs, congressus_roles, hardware_key, passkey_resets,
-    penningmeester_proposals, penningmeesters, role_proposal_batches, role_proposal_confirmations,
-    role_proposal_dismissals, roles, user_invitations, users,
+    booking_rights, congressus_role_syncs, congressus_roles, hardware_key, passkey_resets, penningmeester_proposals,
+    penningmeesters, role_proposal_batches, role_proposal_confirmations, role_proposal_dismissals, roles,
+    user_invitations, users,
 };
 
 /// Registers the routes of this area.

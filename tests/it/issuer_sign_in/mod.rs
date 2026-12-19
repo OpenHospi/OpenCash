@@ -39,6 +39,7 @@ use crate::verenigingen::{give_role, vereniging};
 mod connection;
 mod domains;
 pub(crate) mod link;
+mod members;
 mod picker;
 mod reauthentication;
 mod sign_in;

@@ -6,9 +6,7 @@
 
 use serde_json::{Value, json};
 
-use crate::models::{
-    Admission, CongressusInvoice, CongressusKey, Issuer, IssuerKind, Relatie, User, VerenigingId,
-};
+use crate::models::{Admission, CongressusInvoice, CongressusKey, Issuer, IssuerKind, Relatie, User, VerenigingId};
 
 /// When the key was saved, how the last syncs ended and the member settings, never the key itself;
 /// null without a key.

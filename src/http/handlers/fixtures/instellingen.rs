@@ -548,6 +548,17 @@ fn congressus(variant: &Variant) -> Page {
             "syncOutcome": if expired { "expired" } else { "synced" },
             "syncedAt": "2026-12-01T04:00:00Z", "syncAttemptedAt": "2026-12-02T04:00:00Z",
             "refused": [{ "id": 1017, "field": "price_incl" }], "invoices": 42,
+            "members": {
+                "statuses": if expired { Value::Null } else { json!([
+                    { "id": 1, "name": "Lid", "archived": false, "deceased": false },
+                    { "id": 2, "name": "Erelid", "archived": false, "deceased": false },
+                    { "id": 3, "name": "Oud-lid", "archived": true, "deceased": false },
+                ]) },
+                "statusesError": expired.then_some("congressusExpired"),
+                "chosen": null, "signIn": true, "issuer": true,
+                "outcome": if expired { "expired" } else { "synced" },
+                "syncedAt": "2026-12-02T04:00:00Z", "relaties": 214, "users": 187,
+            },
         })
     });
     let status = match (&details, expired) {

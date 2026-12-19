@@ -10,8 +10,8 @@ use laravel::time::Timestamp;
 use crate::congressus::Congressus;
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, CongressusMemberSync, CongressusWebhook, IntegrationPolicy, RefusedInvoice, SyncOutcome, User, UserId,
-    VerenigingId,
+    AuditAction, AuditRecord, CongressusMemberSync, CongressusWebhook, IntegrationPolicy, RefusedInvoice, SyncOutcome,
+    User, UserId, VerenigingId,
 };
 
 /// The Congressus API key a vereniging gave OpenCash (`docs/ARCHITECTURE.md` 4.4). A vereniging has

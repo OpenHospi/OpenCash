@@ -24,9 +24,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             // The member's number at the association ("Lid Id"), encrypted as record
             // `relaties/<id>/member_number`; shown, never a key, because the association may change it.
             table.binary("member_number").nullable();
-            // The member's status and status history as Congressus gives them, encrypted JSON as
-            // record `relaties/<id>/membership`.
-            table.binary("membership").nullable();
         })
         .await?;
     tx.schema()
