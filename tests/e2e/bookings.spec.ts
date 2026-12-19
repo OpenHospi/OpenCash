@@ -223,6 +223,10 @@ test('a btw-plichtige vereniging books Geld uit with the btw on its own line', a
     await screenshot(page, testInfo, 'rapporten-btw');
     await page.getByRole('link', { name: /€ 21,05, Regels van rubriek 5b openen/ }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Regels van rubriek 5b' })).toBeVisible();
+    // Each line names its booking by description, with the entry number under it.
+    const drillLines = page.getByRole('table', { name: 'Regels van rubriek 5b' });
+    await expect(drillLines.getByRole('rowheader', { name: /Taart/ })).toHaveCount(2);
+    await expect(drillLines.getByRole('link', { name: '2026-0001' }).first()).toBeVisible();
     await expectNoAxeViolations(page);
     // Another tijdvak opens without the lines of this one.
     await page.getByRole('combobox', { name: 'Tijdvak' }).click();
