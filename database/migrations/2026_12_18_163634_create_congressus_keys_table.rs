@@ -23,7 +23,16 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("key");
             table.foreign_id("saved_by").references("users");
             table.timestamp_tz("saved_at").use_current();
+            // How the last daily sync of the sale invoices ended (docs/ARCHITECTURE.md 4.4, #697).
+            table.text("sync_outcome").nullable();
+            table.timestamp_tz("synced_at").nullable();
+            table.timestamp_tz("sync_attempted_at").nullable();
+            table.jsonb("refused").default(db::raw!("'[]'::jsonb"));
             table.unique(["vereniging_id"]);
+            table.check(
+                "congressus_keys_sync_outcome_check",
+                db::raw!("sync_outcome IN ('synced', 'expired', 'refused', 'no_financial_module', 'unreachable')"),
+            );
         })
         .await?;
     tx.query(RULES).unprepared().await?;

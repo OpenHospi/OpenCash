@@ -7,27 +7,44 @@ use laravel::db::{self, Transaction};
 // document linked to a posted entry is never unlinked or deleted by a user; only the retention
 // schedule and the exit flow remove one (docs/ARCHITECTURE.md 4.10 and 4.11). A document without
 // an entry may be linked once, and until then its uploader's amount, date and counterparty change.
+// Until when it is current ("Actueel tot") changes on any document; the retention term starts once
+// it is no longer current (Belastingdienst, "Hoelang moet u gegevens bewaren?").
 const RULES: &str = "
 CREATE FUNCTION documents_kept() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
-    IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
-        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages, NEW.cents, NEW.dated_on,
-             NEW.counterparty)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages,
-             OLD.cents, OLD.dated_on, OLD.counterparty) THEN
-        RETURN NEW;
-    END IF;
-    IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NULL
-        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages) THEN
+    IF TG_OP = 'UPDATE'
+        AND to_jsonb(NEW) - 'current_until' - 'current_open' = to_jsonb(OLD) - 'current_until' - 'current_open' THEN
         RETURN NEW;
     END IF;
     -- A replacement of the data key re-encrypts the name and counterparty, as the rekey user only.
     IF TG_OP = 'UPDATE' AND current_user = 'opencash_rekey'
-        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.journal_entry_id, NEW.cents,
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.pages, NEW.file_pages, NEW.journal_entry_id, NEW.cents,
              NEW.dated_on)
-            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages,
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.pages, OLD.file_pages,
              OLD.journal_entry_id, OLD.cents, OLD.dated_on) THEN
+        RETURN NEW;
+    END IF;
+    -- A redaction of the same transaction takes the name or counterparty out of a linked document.
+    IF TG_OP = 'UPDATE' AND current_user <> 'opencash_rekey' AND OLD.journal_entry_id IS NOT NULL
+        AND to_jsonb(NEW) - 'name' - 'counterparty' = to_jsonb(OLD) - 'name' - 'counterparty'
+        AND (NEW.counterparty IS NULL) = (OLD.counterparty IS NULL)
+        AND (NEW.name = OLD.name
+             OR redacted(OLD.vereniging_id, OLD.journal_entry_id, OLD.id, 'name') AND sealed_redaction(NEW.name))
+        AND (NEW.counterparty IS NOT DISTINCT FROM OLD.counterparty
+             OR redacted(OLD.vereniging_id, OLD.journal_entry_id, OLD.id, 'counterparty')
+                AND sealed_redaction(NEW.counterparty)) THEN
+        RETURN NEW;
+    END IF;
+    IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NOT NULL
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages, NEW.file_pages, NEW.cents, NEW.dated_on,
+             NEW.counterparty)
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages, OLD.file_pages,
+             OLD.cents, OLD.dated_on, OLD.counterparty) THEN
+        RETURN NEW;
+    END IF;
+    IF TG_OP = 'UPDATE' AND OLD.journal_entry_id IS NULL AND NEW.journal_entry_id IS NULL
+        AND (NEW.id, NEW.vereniging_id, NEW.uploaded_by, NEW.uploaded_at, NEW.name, NEW.pages, NEW.file_pages)
+            IS NOT DISTINCT FROM (OLD.id, OLD.vereniging_id, OLD.uploaded_by, OLD.uploaded_at, OLD.name, OLD.pages, OLD.file_pages) THEN
         RETURN NEW;
     END IF;
     IF TG_OP = 'DELETE' AND OLD.journal_entry_id IS NULL THEN
@@ -37,7 +54,7 @@ BEGIN
         USING ERRCODE = 'integrity_constraint_violation', CONSTRAINT = 'documents_kept';
 END $$;
 CREATE TRIGGER kept BEFORE UPDATE OR DELETE ON documents
-    FOR EACH ROW EXECUTE FUNCTION documents_kept();
+    FOR EACH ROW WHEN (NOT retention_erasing()) EXECUTE FUNCTION documents_kept();
 CREATE FUNCTION documents_not_truncated() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     RAISE EXCEPTION 'documents are kept' USING ERRCODE = 'integrity_constraint_violation';
@@ -73,6 +90,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.big_integer("cents").nullable();
             table.date("dated_on").nullable();
             table.binary("counterparty").nullable();
+            // The last day the document is current, or that it still runs; neither for most.
+            table.date("current_until").nullable();
+            table.boolean("current_open").default(false);
             table.unique(["vereniging_id", "id"]);
             table.index(["vereniging_id", "journal_entry_id"]);
             table
@@ -86,6 +106,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 db::raw!("length(name) > 29 AND get_byte(name, 0) = 1"),
             );
             table.check("documents_pages_check", db::raw!("pages BETWEEN 1 AND 20"));
+            table.check(
+                "documents_current_check",
+                db::raw!("NOT (current_open AND current_until IS NOT NULL)"),
+            );
             table.check("documents_file_pages_check", db::raw!("file_pages >= pages"));
             table.check("documents_cents_check", db::raw!("cents > 0"));
             table.check(

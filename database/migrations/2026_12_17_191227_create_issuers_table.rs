@@ -8,8 +8,6 @@ use laravel::db::{self, Transaction};
 // sign-in the one verified row whose domain the transaction names.
 const RULES: &str = "
 CREATE UNIQUE INDEX sign_in_domains_verified_unique ON sign_in_domains (domain) WHERE verified_at IS NOT NULL;
-CREATE UNIQUE INDEX users_issuer_subject_index_unique ON users (vereniging_id, issuer_subject_index)
-    WHERE issuer_subject_index IS NOT NULL;
 
 ALTER TABLE issuers ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON issuers USING (vereniging_id = current_vereniging());
@@ -21,8 +19,7 @@ CREATE POLICY sign_in ON sign_in_domains FOR SELECT
 ";
 
 // The OIDC issuer a vereniging signs in with, as its discovery document gave it, and the domains that
-// route to it. A user signed in through the issuer is keyed by the issuer and `sub`, encrypted with a
-// blind index, never by the e-mail address.
+// route to it.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("issuers", |table| {
@@ -47,6 +44,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.binary("client_secret");
             // Congressus's `bank` scope, asked only while the vereniging prefills the IBAN.
             table.boolean("prefill_iban").default(false);
+            // Whether the issuer lists `offline_access` in its discovery document, and whether its
+            // last sign-in gave a refresh token (null before the first one).
+            table.boolean("offline_access").default(false);
+            table.boolean("refresh_tokens").nullable();
             table.timestamps_tz();
             table.unique(["vereniging_id"]);
             table.check("issuers_kind_check", db::raw!("kind IN ('congressus', 'generic')"));
@@ -76,16 +77,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.check(
                 "sign_in_domains_domain_check",
                 db::raw!("domain = lower(domain) AND domain ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'"),
-            );
-        })
-        .await?;
-    tx.schema()
-        .alter("users", |table| {
-            table.binary("issuer_subject").nullable();
-            table.binary("issuer_subject_index").nullable();
-            table.check(
-                "users_issuer_subject_check",
-                db::raw!("(issuer_subject IS NULL) = (issuer_subject_index IS NULL)"),
             );
         })
         .await?;

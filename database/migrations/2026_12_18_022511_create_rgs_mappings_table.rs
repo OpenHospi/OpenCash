@@ -27,45 +27,6 @@ BEGIN
     ALTER TABLE rgs_mappings FORCE ROW LEVEL SECURITY;
 END $$;
 REVOKE EXECUTE ON FUNCTION load_rgs_release FROM PUBLIC;
-
--- A vereniging's accounts share one RGS version, so a new account or boekjaar takes theirs; a
--- vereniging without accounts starts on the version of the default chart of accounts.
-CREATE FUNCTION current_rgs_version() RETURNS text LANGUAGE sql STABLE
-    RETURN coalesce((SELECT rgs_version FROM accounts WHERE vereniging_id = current_vereniging() LIMIT 1), '3.9');
-ALTER TABLE accounts ALTER COLUMN rgs_version SET DEFAULT current_rgs_version();
-ALTER TABLE boekjaren ALTER COLUMN rgs_version SET DEFAULT current_rgs_version();
-
--- Only the state moves, and a vastgesteld boekjaar never changes again; an open boekjaar moves to
--- another RGS version with its accounts.
-CREATE OR REPLACE FUNCTION boekjaar_final() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
-BEGIN
-    IF TG_OP = 'DELETE' OR OLD.state = 'vastgesteld'
-        OR to_jsonb(OLD) - 'state' - 'vastgesteld_on' - 'rgs_version'
-            <> to_jsonb(NEW) - 'state' - 'vastgesteld_on' - 'rgs_version'
-        OR (OLD.rgs_version <> NEW.rgs_version AND (OLD.state <> 'open' OR NEW.state <> 'open')) THEN
-        RAISE EXCEPTION 'boekjaar % cannot change', OLD.id USING ERRCODE = 'integrity_constraint_violation';
-    END IF;
-
-    RETURN NEW;
-END $$;
-
--- A closed boekjaar keeps the RGS code each account had when it closed; an open one follows the
--- account, so a new code applies to open boekjaren only. Reopening lets it follow again, on the
--- RGS version its accounts have moved to since.
-CREATE OR REPLACE FUNCTION boekjaar_rgs_codes() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
-BEGIN
-    IF OLD.state = 'open' THEN
-        INSERT INTO boekjaar_accounts (vereniging_id, boekjaar_id, account_id, rgs_version, rgs_code)
-        SELECT vereniging_id, NEW.id, id, rgs_version, rgs_code FROM accounts WHERE vereniging_id = NEW.vereniging_id;
-    ELSIF NEW.state = 'open' THEN
-        DELETE FROM boekjaar_accounts WHERE vereniging_id = NEW.vereniging_id AND boekjaar_id = NEW.id;
-        UPDATE boekjaren b SET rgs_version = a.rgs_version
-          FROM (SELECT rgs_version FROM accounts WHERE vereniging_id = NEW.vereniging_id LIMIT 1) a
-         WHERE b.vereniging_id = NEW.vereniging_id AND b.id = NEW.id AND b.rgs_version <> a.rgs_version;
-    END IF;
-
-    RETURN NULL;
-END $$;
 ";
 
 // NOTE: RGS 3.9 workbook, sheets Recap and RGS3.9def-versus-RGS3.8: each release lists, per code,
