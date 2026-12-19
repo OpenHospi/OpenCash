@@ -7,7 +7,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::home;
 use crate::http::handlers::language::Locale;
-use crate::http::middleware::session_ends_in;
+use crate::http::middleware::sign_in_scope::SIGNED_IN;
+use crate::http::middleware::{SignedIn, session_ends_in};
 use crate::models::User;
 
 pub struct HandleInertiaRequests;
@@ -16,14 +17,18 @@ impl inertia::Middleware for HandleInertiaRequests {
     /// Shares the locale and the session's time left with every page, and the frame of the app with
     /// every page of a signed-in user, built when the page renders.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
-        let ends_in = session_ends_in(request.session()?)?;
+        let session = request.session()?;
         let mut shared = props! {
             locale => Locale::of(request),
-            sessionEndsIn => ends_in,
+            sessionEndsIn => session_ends_in(session)?,
         };
-        // A session without a sign-in has no vereniging scope, so its user's frame cannot be read.
-        if ends_in.is_some()
+        // Only a safe request renders a page of the app; a write redirects, or renders the error
+        // page, which stands outside the frame. The frame is read in the vereniging the sign-in
+        // scopes the request to, so only that vereniging's own user gets one.
+        if request.method().is_safe()
+            && let Some(signed_in) = session.get::<SignedIn>(SIGNED_IN)
             && let Some(user) = request.user::<User>().await?
+            && user.vereniging_id == signed_in.vereniging
         {
             shared.insert("shell", inertia::lazy(async move || home::shell(&user).await));
         }
