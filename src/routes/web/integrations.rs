@@ -14,6 +14,7 @@ use crate::http::handlers::{
 /// Registers the routes of this area.
 pub fn routes(route: &mut Router) {
     route.get("/settings/koppelingen", integrations::index);
+    route.get("/settings/koppelingen/{integration}", integrations::show);
     route.post("/integrations/congressus", congressus_keys::store);
     route.delete("/integrations/congressus", congressus_keys::destroy);
     route.post("/integrations/congressus/sync", congressus_syncs::store);

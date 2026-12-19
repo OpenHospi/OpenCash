@@ -56,6 +56,7 @@ mod journal;
 mod kept_documents;
 mod key_rotation;
 mod known_devices;
+mod koppelingen;
 mod kostenplaatsen;
 mod kvk_extract;
 mod language;

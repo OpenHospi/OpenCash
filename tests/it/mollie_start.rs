@@ -21,7 +21,7 @@ use crate::mollie_day::movement;
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 
-const SETTINGS: &str = "/settings/koppelingen";
+const SETTINGS: &str = "/settings/koppelingen/mollie";
 const START: &str = "/integrations/mollie/start";
 const OPENING: &str = "/integrations/mollie/opening";
 
@@ -98,7 +98,10 @@ async fn lines(vereniging: VerenigingId, entry: app::models::JournalEntryId) -> 
 }
 
 fn setup(page: &TestResponse) -> Value {
-    page.assert_inertia().prop("setup").cloned().unwrap_or_default()
+    page.assert_inertia()
+        .prop("details")
+        .map(|details| details["setup"].clone())
+        .unwrap_or_default()
 }
 
 // NOTE: decision of 2026-12-18 on #61 and owner rule of 2026-12-19 (#934): the pull reads from the

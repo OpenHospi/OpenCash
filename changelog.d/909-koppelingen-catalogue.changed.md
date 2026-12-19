@@ -1,0 +1,1 @@
+- Koppelingen is now a catalogue: each integration has a card with its status and one Koppelen button, plus its own page with its settings. Congressus connects through a dialog that asks for the API key.

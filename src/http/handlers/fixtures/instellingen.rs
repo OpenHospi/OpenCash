@@ -44,6 +44,8 @@ pub async fn vereniging(
         "mollie" => mollie(&variant),
         "inloggen" => inloggen(&variant),
         "koppelingen" => koppelingen(&variant),
+        "ponto" => ponto(&variant),
+        "congressus" => congressus(&variant),
         "export" => export(&variant),
         _ => return Err(laravel::abort(404)),
     })
@@ -191,30 +193,6 @@ fn inloggen(variant: &Variant) -> Page {
                 json!({ "id": 2, "domain": "leden.example.org", "verified": false, "recordName": "_opencash.leden.example.org", "recordValue": "opencash-verify=synthetic2" }),
             ],
             redirectUri => "https://opencash.example.org/sign-in/issuer/callback",
-            canEdit => writes(&variant.role),
-        },
-    )
-}
-
-/// The real Koppelingen with the Congressus key stored, or none with `?state=geen-sleutel`, and
-/// neither Mollie nor Ponto connected.
-fn koppelingen(variant: &Variant) -> Page {
-    let congressus = (variant.state != "geen-sleutel").then(|| {
-        json!({
-            "savedAt": "2026-09-02T10:00:00Z", "syncOutcome": "synced", "syncedAt": "2026-12-01T04:00:00Z",
-            "syncAttemptedAt": "2026-12-01T04:00:00Z", "refused": [], "invoices": 42,
-        })
-    });
-    inertia::render(
-        "Settings/Koppelingen",
-        props! {
-            shell => shell(variant),
-            congressus,
-            mollie => Value::Null,
-            setup => json!({}),
-            mollieAvailable => true,
-            ponto => Value::Null,
-            pontoAvailable => true,
             canEdit => writes(&variant.role),
         },
     )
@@ -436,7 +414,7 @@ fn bankrekeningen(variant: &Variant) -> Page {
     )
 }
 
-/// The real Koppelingen with Mollie connected: reading from the proposed start, which changes
+/// The real Mollie page of Koppelingen: reading from the proposed start, which changes
 /// until something is booked, with no single Mollie-saldo account to take (`rekening`), the
 /// opening entry it proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening
 /// booked with the Congressus profile marked and automatic booking on (`geboekt`), or standing
@@ -480,37 +458,114 @@ fn mollie(variant: &Variant) -> Page {
     };
 
     inertia::render(
-        "Settings/Koppelingen",
+        "Settings/Koppelingen/Mollie",
         props! {
             shell => shell(variant),
-            congressus => json!({
-                "savedAt": "2026-09-02T10:00:00Z", "syncOutcome": "synced", "syncedAt": "2026-12-01T04:00:00Z",
-                "syncAttemptedAt": "2026-12-01T04:00:00Z", "refused": [], "invoices": 42,
-            }),
-            mollie => json!({
+            integration => integration("mollie", "redirect", if account.is_some() { "connected" } else { "attention" }),
+            details => json!({
                 "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z", "start": start,
                 "congressusProfile": (variant.state == "geboekt").then_some("pfl_Synthetic01"),
                 "balance": balance,
                 "automatic": matches!(variant.state.as_str(), "geboekt" | "stilgezet").then(|| json!({
                     "by": "Sam de Penningmeester", "at": "2026-12-02T09:00:00Z", "standsStill": variant.state == "stilgezet",
                 })),
+                "setup": setup,
             }),
-            setup,
-            mollieAvailable => true,
-            ponto => json!({
-                "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
-                "readAt": "2026-12-02T09:00:00Z", "reauthorize": false,
-                "accounts": [
-                    { "id": 1, "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": "2026-09-01" },
-                    { "id": 2, "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
-                    { "id": 3, "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
-                    { "id": 4, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
-                ],
-            }),
-            pontoAvailable => true,
             canEdit => writes(&variant.role),
         },
     )
+}
+
+/// The real catalogue of Koppelingen: Mollie connected, the bank consent through Ponto to renew and
+/// no Congressus key; with `?state=leeg` nothing is connected.
+fn koppelingen(variant: &Variant) -> Page {
+    let empty = variant.state == "leeg";
+    let card = |slug: &str, kind: &str, connect: &str, status: &str| {
+        let mut card = integration(slug, connect, if empty { "notConnected" } else { status });
+        card["kind"] = json!(kind);
+        card["href"] = json!(format!("/_fixtures/instellingen/{slug}"));
+        card
+    };
+
+    inertia::render(
+        "Settings/Koppelingen",
+        props! {
+            shell => shell(variant),
+            integrations => json!([
+                card("mollie", "betalingen", "redirect", "connected"),
+                card("ponto", "bank", "redirect", "attention"),
+                card("congressus", "leden", "apiKey", "notConnected"),
+            ]),
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Ponto page with four accounts, one of each status; `?state=vernieuwen` asks to renew
+/// the bank consent and `?state=leeg` shows Ponto not connected.
+fn ponto(variant: &Variant) -> Page {
+    let renew = variant.state == "vernieuwen";
+    let details = (variant.state != "leeg").then(|| json!({
+        "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
+        "readAt": "2026-12-02T09:00:00Z", "reauthorize": renew,
+        "accounts": [
+            { "id": 1, "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": "2026-09-01" },
+            { "id": 2, "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
+            { "id": 3, "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
+            { "id": 4, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
+        ],
+    }));
+    let status = match (&details, renew) {
+        (None, _) => "notConnected",
+        (Some(_), true) => "attention",
+        (Some(_), false) => "connected",
+    };
+
+    inertia::render(
+        "Settings/Koppelingen/Ponto",
+        props! {
+            shell => shell(variant),
+            integration => integration("ponto", "redirect", status),
+            details,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// The real Congressus page with 42 invoices read and one refused; `?state=verlopen` with the key
+/// expired and `?state=leeg` without a key.
+fn congressus(variant: &Variant) -> Page {
+    let expired = variant.state == "verlopen";
+    let details = (variant.state != "leeg").then(|| {
+        json!({
+            "savedAt": "2026-09-02T10:00:00Z",
+            "syncOutcome": if expired { "expired" } else { "synced" },
+            "syncedAt": "2026-12-01T04:00:00Z", "syncAttemptedAt": "2026-12-02T04:00:00Z",
+            "refused": [{ "id": 1017, "field": "price_incl" }], "invoices": 42,
+        })
+    });
+    let status = match (&details, expired) {
+        (None, _) => "notConnected",
+        (Some(_), true) => "attention",
+        (Some(_), false) => "connected",
+    };
+
+    inertia::render(
+        "Settings/Koppelingen/Congressus",
+        props! {
+            shell => shell(variant),
+            integration => integration("congressus", "apiKey", status),
+            details,
+            canEdit => writes(&variant.role),
+        },
+    )
+}
+
+/// An integration as the handler states it, set up on this server.
+fn integration(slug: &str, connect: &str, status: &str) -> Value {
+    json!({
+        "slug": slug, "connect": connect, "action": format!("/integrations/{slug}"), "status": status, "available": true,
+    })
 }
 
 /// The real Rekeningschema with a move to a later RGS release waiting: a split code and a code

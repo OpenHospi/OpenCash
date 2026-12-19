@@ -2063,19 +2063,29 @@ const nl = {
         domainHint: 'Een e-mailadres op een geverifieerd domein logt in via de uitgever.',
     },
     koppelingen: {
-        names: { congressus: 'Congressus', mollie: 'Mollie' },
+        names: { mollie: 'Mollie', ponto: 'Ponto', congressus: 'Congressus' },
+        kinds: { betalingen: 'Betalingen', bank: 'Bank', leden: 'Leden' },
+        lines: {
+            mollie: 'Betalingen en uitbetalingen van jullie Mollie-account.',
+            ponto: 'Bankmutaties rechtstreeks van de bank.',
+            congressus: 'Verkoopfacturen en betalingen uit Congressus.',
+        },
+        unavailable: 'Niet ingesteld op deze server.',
+        attention: 'Actie nodig',
+        connectTo: (name: string) => `Koppelen met ${name}`,
+        apiKey: 'API-sleutel',
+        apiKeyHelp: {
+            label: 'Waar maak ik de sleutel?',
+            href: 'https://support.congressus.nl/nl/articles/2781242-toegang-tot-de-congressus-api',
+        },
         connected: 'Gekoppeld',
+        notConnected: 'Niet gekoppeld',
         connect: 'Koppelen',
-        congressusLine: 'Sla de API-sleutel uit Congressus Manager op om facturen in te lezen.',
         congressusSaved: (date: string) => `API-sleutel opgeslagen op ${date}`,
-        congressusKey: 'API-sleutel',
-        congressusSave: 'Opslaan',
         congressusReplace: 'Vervangen',
-        congressusRemove: 'Sleutel verwijderen',
         congressusRemoveConfirm:
             'OpenCash vergeet de sleutel en leest daarna niets meer uit Congressus. Wat al geboekt is, blijft staan.',
         syncNow: 'Nu ophalen',
-        syncQueued: 'OpenCash haalt de facturen uit Congressus op.',
         syncNever: 'Nog geen facturen opgehaald.',
         syncRead: (count: number, at: string) =>
             `${count === 1 ? '1 factuur' : `${count} facturen`} gelezen, laatst op ${at}.`,
@@ -2092,21 +2102,10 @@ const nl = {
                 'Jullie Congressus heeft geen financiële module, dus er zijn geen facturen om te lezen.',
             unreachable: 'Congressus is niet bereikbaar. OpenCash probeert het opnieuw.',
         } as Record<string, string>,
-        mollieLine: 'Betalingen en uitbetalingen van jullie Mollie-account.',
-        mollieConnect: 'Koppelen met Mollie',
         connectedTo: (organization: string, date: string) => `Gekoppeld met ${organization} sinds ${date}`,
         disconnect: 'Ontkoppelen',
         disconnectConfirm:
             'OpenCash trekt zijn toegang bij Mollie in en leest daarna geen betalingen en uitbetalingen meer. Wat al geboekt is, blijft staan.',
-        unavailable: 'Mollie is op deze server niet ingesteld.',
-        outcomes: {
-            connected: 'Mollie is gekoppeld.',
-            denied: 'De koppeling is bij Mollie geweigerd.',
-            invalid: 'Dit antwoord van Mollie hoort bij geen koppeling van deze sessie. Probeer het opnieuw.',
-            scopes: 'Mollie gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en geef alle rechten.',
-            refused: 'Mollie weigerde de koppeling. Probeer het opnieuw.',
-            unreachable: 'Mollie is niet bereikbaar. Probeer het later opnieuw.',
-        } as Record<string, string>,
         start: 'Startdatum',
         startChange: 'Wijzigen',
         congressusProfile: 'Websiteprofiel van Congressus',
@@ -2140,13 +2139,8 @@ const nl = {
         balanceDifference: 'Verschil',
         balanceUnreachable: 'Mollie is niet bereikbaar, dus het saldo is nu niet te vergelijken.',
         ponto: {
-            name: 'Bank via Ponto',
-            line: 'Bankmutaties rechtstreeks van de bank, via Ponto.',
-            unavailable: 'Ponto is op deze server niet ingesteld.',
             pays: 'De vereniging betaalt Ponto zelf.',
             pricing: 'Prijzen van Ponto',
-            connect: 'Koppelen met Ponto',
-            connectedTo: (organization: string, date: string) => `Gekoppeld met ${organization} sinds ${date}`,
             accounts: 'Rekeningen',
             noAccounts: 'Ponto gaf geen rekeningen. Koppel opnieuw en kies de rekeningen.',
             addAtBankAccounts: 'Voeg toe bij Bankrekeningen',
@@ -2170,7 +2164,17 @@ const nl = {
                 'De toestemming van de bank is verlopen of ingetrokken. Vernieuw haar bij Ponto om verder in te lezen.',
             disconnectConfirm:
                 'OpenCash beëindigt de koppeling bij Ponto, zodat Ponto er niets meer voor rekent, en leest daarna geen mutaties meer. Wat al ingelezen is, blijft staan.',
-            outcomes: {
+        },
+        outcomes: {
+            mollie: {
+                connected: 'Mollie is gekoppeld.',
+                denied: 'De koppeling is bij Mollie geweigerd.',
+                invalid: 'Dit antwoord van Mollie hoort bij geen koppeling van deze sessie. Probeer het opnieuw.',
+                scopes: 'Mollie gaf minder rechten dan OpenCash nodig heeft. Koppel opnieuw en geef alle rechten.',
+                refused: 'Mollie weigerde de koppeling. Probeer het opnieuw.',
+                unreachable: 'Mollie is niet bereikbaar. Probeer het later opnieuw.',
+            } as Record<string, string>,
+            ponto: {
                 connected: 'Ponto is gekoppeld.',
                 reading: 'OpenCash leest de rekeningen nu in. Ververs de pagina over een minuut.',
                 denied: 'De koppeling is bij Ponto geweigerd.',
@@ -2180,8 +2184,10 @@ const nl = {
                 refused: 'Ponto weigerde de koppeling. Probeer het opnieuw.',
                 unreachable: 'Ponto is niet bereikbaar. Probeer het later opnieuw.',
             } as Record<string, string>,
+            congressus: { queued: 'OpenCash haalt de facturen uit Congressus op.' } as Record<string, string>,
         },
     },
+
     exportAndLeave: {
         export: 'Export',
         exportLine: 'Alle boekingen, documenten en rapporten in één bestand.',
