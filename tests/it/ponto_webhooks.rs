@@ -8,7 +8,9 @@
 use app::models::{PontoRead, VerenigingId};
 use aws_lc_rs::digest::{SHA512, digest};
 use aws_lc_rs::rand::SystemRandom;
+// pq-exempt: a test API Hub signs with RS512, the only algorithm Ponto's webhooks use (Isabel API Hub webhooks, "Signature"; ARCHITECTURE 5.2).
 use aws_lc_rs::rsa::KeySize;
+// pq-exempt: as above.
 use aws_lc_rs::signature::{KeyPair, RSA_PKCS1_SHA256, RSA_PKCS1_SHA512, RsaEncoding, RsaKeyPair};
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
