@@ -399,6 +399,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "bank_lines",
     "bank_statements",
     "bank_accounts",
+    "redactions",
     "documents",
     "invitations",
     "begroting_regels",

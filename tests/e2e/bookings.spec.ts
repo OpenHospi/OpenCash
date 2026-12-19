@@ -286,3 +286,46 @@ test('every booking tab takes a receipt', async ({ page }, testInfo) => {
         await screenshot(page, testInfo, `boeking-bon-${tab.toLowerCase().replace(' ', '-')}`);
     }
 });
+
+test('the penningmeester takes a description out of a posted entry and the booking stays', async ({
+    page,
+}, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('button', { name: 'Nieuwe boeking', exact: true }).first().click();
+    await page
+        .getByRole('combobox', { name: /Categorie/ })
+        .first()
+        .fill('4010');
+    await page.getByRole('option', { name: /4010/ }).click();
+    await page
+        .getByRole('textbox', { name: /Bedrag/ })
+        .first()
+        .fill('18');
+    await page.getByLabel('Omschrijving').fill('Borrel, voorgeschoten door Synthetisch Lid');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+    await page
+        .getByRole('link', { name: /Boeking .* openen/ })
+        .first()
+        .click();
+
+    await page.getByRole('button', { name: 'Gegevens verwijderen' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Wat' }).click();
+    await page.getByRole('option', { name: 'Omschrijving' }).click();
+    await dialog.getByRole('combobox', { name: 'Waarom' }).click();
+    await page.getByRole('option', { name: 'De wet vraagt het' }).click();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'gegevens-verwijderen');
+    await dialog.getByRole('button', { name: 'Gegevens verwijderen' }).click();
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('[verwijderd]').first()).toBeVisible();
+    await expect(page.getByText(/Synthetisch Lid/)).toHaveCount(0);
+    await expect(page.getByRole('cell', { name: '€ 18,00' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Gegevens verwijderen' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'boeking-verwijderd');
+});

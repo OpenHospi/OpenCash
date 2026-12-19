@@ -69,6 +69,7 @@ mod payment_files;
 mod pending_vereniging;
 mod recovery;
 mod recurring_bookings;
+mod redactions;
 mod rekey_user;
 mod reports;
 mod retention;
