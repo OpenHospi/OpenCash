@@ -37,6 +37,7 @@ test('the penningmeester ticks the year-end checklist and sets the term of the j
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'jaarafsluiting-afsluiten');
     await close.getByRole('button', { name: 'Annuleren' }).click();
+    await expect(close).toHaveCount(0);
     await screenshot(page, testInfo, 'jaarafsluiting');
 
     await page.getByRole('button', { name: 'Exporteren' }).click();
