@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { useForm } from '@inertiajs/react';
 import { FolderIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -16,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useFormat, useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 interface BankAccount {
     id: number;

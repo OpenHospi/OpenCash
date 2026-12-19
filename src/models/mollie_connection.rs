@@ -58,6 +58,11 @@ pub struct MollieConnection {
     /// When Mollie's balance at the start agreed with the books, so no opening entry is due.
     #[default]
     pub opening_agreed_at: Option<Timestamp>,
+    /// The penningmeester who turned on booking the proposals without a click; off when empty.
+    #[default]
+    pub automatic_by: Option<UserId>,
+    #[default]
+    pub automatic_at: Option<Timestamp>,
     /// The Mollie webhook subscription that starts the pull sooner.
     #[default]
     pub webhook_id: Option<String>,

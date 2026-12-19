@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { router, useForm } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { InfoIcon, PencilIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -22,6 +22,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useVerenigingSections } from '@/lib/settings-sections';
 import { useMessages, validationMessage } from '@/lang';
+import { useForm } from '@/lib/form';
 
 interface ChartAccount {
     id: number;

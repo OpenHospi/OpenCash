@@ -599,6 +599,13 @@ const en: Messages = {
         audit: 'Recorded',
         when: 'When',
         who: 'Who',
+        automatic: 'OpenCash automatically',
+        rules: {
+            mollie_day: 'Mollie day proposal',
+            mollie_settlement: 'Mollie costs per payout',
+            mollie_invoice: 'Btw on the Mollie invoice',
+        },
+        rule: (rule: string, name: string) => `${rule}, turned on by ${name}`,
         document: 'Document',
         debitWhy: 'Debit and credit are the two sides of every entry: what one account gains, another gives.',
         caption: 'Lines of the entry',
@@ -644,7 +651,7 @@ const en: Messages = {
     },
     banner: {
         pending:
-            'Your sign-up is being checked. Until then you can invite one board member; other e-mail and integrations wait. If it is rejected, you have 30 days to export and appeal.',
+            'Your sign-up is being checked. Until then you can invite your board; other e-mail and integrations wait. If it is rejected, you have 30 days to export and appeal.',
         readonly: (date: string) =>
             `Read only until ${date}. After that OpenCash deletes everything. Download your export now.`,
         suspended: 'OpenCash has limited your administration to reading and exporting. Questions? Reply to our e-mail.',
@@ -2038,6 +2045,11 @@ const en: Messages = {
         congressusProfile: 'Congressus website profile',
         noCongressusProfile: 'None',
         congressusProfileSave: 'Save profile',
+        automatic: 'Book automatically',
+        automaticWhy:
+            'OpenCash books each past day, payout and invoice from Mollie itself once every line has an account. What is not complete stays in Te verwerken.',
+        automaticOn: (name: string, when: string) => `Turned on by ${name} on ${when}`,
+        automaticStill: (name: string) => `Automatic booking stands still: ${name} is no longer penningmeester.`,
         profilesUnreachable: 'Mollie cannot be reached, so the website profiles cannot be shown now.',
         startHint: 'OpenCash reads the Mollie balance from this day.',
         startLater: 'Payments before this day count outside OpenCash, or twice if they were booked by hand.',

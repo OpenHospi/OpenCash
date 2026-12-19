@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Form, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { CircleAlertIcon, CircleCheckIcon, FileDownIcon, FileTextIcon, PackagePlusIcon, ScaleIcon } from 'lucide-react';
 import { useState } from 'react';
 
@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/table';
 import { useFormat, useMessages, validationMessage } from '@/lang';
 import { cn } from 'cn';
+import { Form } from '@/lib/form';
 
 interface Saldo {
     account: number;
