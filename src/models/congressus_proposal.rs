@@ -14,6 +14,8 @@ use laravel::time::civil::Date;
 use laravel::validation::invalid;
 use serde::Serialize;
 
+use opencash_money::Cents;
+
 use crate::congressus::invoices::{Details, InvoiceStatus, InvoiceType};
 use crate::congressus::money::Euros;
 use crate::congressus::proposal::{self, SplitError};
@@ -242,17 +244,6 @@ pub(super) enum Side {
     Credit,
 }
 
-/// Rounds ten-thousandths of a euro to cents, a half away from zero.
-pub(super) fn cents(ten_thousandths: i64) -> i64 {
-    let rest = ten_thousandths % 100;
-    let whole = ten_thousandths / 100;
-    match rest {
-        50.. => whole + 1,
-        ..=-50 => whole - 1,
-        _ => whole,
-    }
-}
-
 impl InvoiceProposal {
     async fn of(invoice: &CongressusInvoice, ledger: &Ledger) -> laravel::Result<Self> {
         let details = invoice.decrypt_details().await?;
@@ -264,14 +255,14 @@ impl InvoiceProposal {
             invoice_type: details.invoice_type,
             status: invoice.status,
             date: invoice.invoice_date,
-            receivable: cents(invoice.price_inclusive_vat),
+            receivable: Cents::from_ten_thousandths(invoice.price_inclusive_vat).get(),
             receivable_account: ledger.receivable(&details),
             rates: Vec::new(),
             blocked: None,
             write_off: None,
         };
         if invoice.journal_entry_id.is_some() {
-            proposal.write_off = Some(cents(invoice.price_unpaid));
+            proposal.write_off = Some(Cents::from_ten_thousandths(invoice.price_unpaid).get());
             return Ok(proposal);
         }
         let Some(day) = invoice.invoice_date else {
@@ -462,7 +453,7 @@ impl CongressusInvoice {
         actor.authorize(LedgerPolicy::configure, ()).await?;
         let vereniging = actor.vereniging_id;
         let mut invoice = Self::locked(vereniging, id).await?;
-        let open = cents(invoice.price_unpaid);
+        let open = Cents::from_ten_thousandths(invoice.price_unpaid).get();
         if invoice.journal_entry_id.is_none()
             || invoice.write_off_entry_id.is_some()
             || invoice.status != InvoiceStatus::Uncollectible

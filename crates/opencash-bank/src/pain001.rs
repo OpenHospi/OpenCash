@@ -11,7 +11,7 @@
 use std::fmt::Write as _;
 
 use jiff::civil::{Date, DateTime};
-use opencash_money::{Amount, Cents};
+use opencash_money::{Amount, Cents, decimal};
 use thiserror::Error;
 
 use crate::Iban;
@@ -202,11 +202,6 @@ pub fn write_pain001(file: &CreditTransfers<'_>) -> Result<String, Pain001Error>
     xml.push_str("</PmtInf></CstmrCdtTrfInitn></Document>\n");
 
     Ok(xml)
-}
-
-/// Writes whole cents as a euro amount with two decimals, as `12.05`.
-fn decimal(cents: i64) -> String {
-    format!("{}.{:02}", cents.div_euclid(100), cents.rem_euclid(100))
 }
 
 /// Checks a reference against the rules for identifications.

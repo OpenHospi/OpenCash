@@ -181,12 +181,7 @@ impl Amount {
         if !decimal(euros) || !(places.is_empty() || decimal(places)) || rest.bytes().any(|byte| byte != b'0') {
             return Err(unreadable());
         }
-        let euros: i64 = euros.parse().map_err(|_| unreadable())?;
-        let places: i64 = format!("{places:0<4}").parse().map_err(|_| unreadable())?;
-        let total = euros
-            .checked_mul(10_000)
-            .and_then(|whole| whole.checked_add(places))
-            .ok_or_else(unreadable)?;
+        let total = opencash_money::scaled(euros, places, 4).ok_or_else(unreadable)?;
 
         Ok(if negative { -total } else { total })
     }

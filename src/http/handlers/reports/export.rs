@@ -13,6 +13,8 @@ use rust_xlsxwriter::{Format as CellFormat, Workbook};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use opencash_money::decimal;
+
 use crate::http::handlers::language::Locale;
 
 /// The file a report goes to.
@@ -254,7 +256,7 @@ impl Table {
                 .iter()
                 .map(|cell| match cell {
                     Cell::Text(text) => Cow::Borrowed(text.as_str()),
-                    Cell::Cents(cents) => Cow::Owned(money(*cents, self.locale)),
+                    Cell::Cents(cents) => Cow::Owned(self.locale.money(*cents)),
                     Cell::Empty => Cow::Borrowed(""),
                 })
                 .collect();
@@ -327,36 +329,9 @@ pub(crate) fn neutralised(text: &str) -> Cow<'_, str> {
     }
 }
 
-/// Writes cents as decimal euros with a point: "-1234.05".
-pub(crate) fn decimal(cents: i64) -> String {
-    let sign = if cents < 0 { "-" } else { "" };
-    let cents = cents.unsigned_abs();
-    format!("{sign}{}.{:02}", cents / 100, cents % 100)
-}
-
 /// Writes cents as the euros a spreadsheet cell holds: the double nearest to the decimal amount.
 fn euros(cents: i64) -> f64 {
     cents as f64 / 100.0
-}
-
-/// Writes cents as money in the language: "€ 1.234,05" or "€1,234.05".
-pub fn money(cents: i64, locale: Locale) -> String {
-    let (thousands, point, space) = match locale {
-        Locale::Nl => ('.', ',', " "),
-        Locale::En => (',', '.', ""),
-    };
-    let sign = if cents < 0 { "-" } else { "" };
-    let magnitude = cents.unsigned_abs();
-    let whole = (magnitude / 100).to_string();
-    let mut grouped = String::with_capacity(whole.len() + whole.len() / 3);
-    for (index, digit) in whole.chars().enumerate() {
-        if index > 0 && (whole.len() - index).is_multiple_of(3) {
-            grouped.push(thousands);
-        }
-        grouped.push(digit);
-    }
-
-    format!("{sign}€{space}{grouped}{point}{:02}", magnitude % 100)
 }
 
 /// Cuts text to `fits` characters, with an ellipsis when it was longer.
