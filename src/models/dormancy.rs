@@ -8,7 +8,7 @@
 
 use laravel::db;
 use laravel::errors::Status;
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use crate::http::handlers::language::Locale;
 use crate::http::handlers::sign_in;
-use crate::models::{MollieConnection, Role, RoleKind, User, Vereniging, VerenigingId, today};
+use crate::models::{MailKind, MollieConnection, Role, RoleKind, User, Vereniging, VerenigingId, today};
 
 /// The months without a role holder's sign-in after which the first notice goes.
 const FIRST_NOTICE: i32 = 12;
@@ -206,14 +206,16 @@ impl DormancyMailing {
             })
             .await?;
         for (person, locale) in &people {
-            mail::to(person)
-                .send(DormancyMail::new(*locale, &named, self.since, self.months)?)
-                .await?;
+            if let Some(mail) = MailKind::Dormancy.to(person).await? {
+                mail.send(DormancyMail::new(*locale, &named, self.since, self.months)?)
+                    .await?;
+            }
         }
         // NOTE: docs/ARCHITECTURE.md 4.3 and 4.11: the role address of the signup hears it too.
-        if let Some(email) = role_address {
-            mail::to(email.as_str())
-                .send(DormancyMail::new(Locale::default(), &named, self.since, self.months)?)
+        if let Some(email) = role_address
+            && let Some(mail) = MailKind::Dormancy.to(email.as_str()).await?
+        {
+            mail.send(DormancyMail::new(Locale::default(), &named, self.since, self.months)?)
                 .await?;
         }
 

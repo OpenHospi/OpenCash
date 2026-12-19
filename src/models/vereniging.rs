@@ -3,6 +3,7 @@
 
 use laravel::auth::policy;
 use laravel::db::{self, Json};
+use laravel::mail::{self, PendingMail, Recipients};
 use laravel::model::{create, model};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
@@ -34,6 +35,9 @@ pub enum VerenigingStatus {
 }
 
 /// A mail OpenCash sends for a vereniging, by what it is for.
+///
+/// A mail a pending vereniging does not send names the vereniging, so no path can send it
+/// without the check of [`MailKind::to`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MailKind {
     Invitation,
@@ -44,19 +48,21 @@ pub enum MailKind {
     PasskeyChanged,
     HardwareKeyRequired,
     TeamSignupNotice,
+    AdminNotice,
     Dormancy,
     RetentionNotice,
     DeletionConfirmed,
-    DeclaratieSubmitted,
-    BoekjaarReopened,
+    DeclaratieSubmitted(VerenigingId),
+    BoekjaarReopened(VerenigingId),
 }
 
 impl MailKind {
-    /// Tells whether a vereniging sends this mail while it waits for its review.
+    /// Returns the vereniging whose review holds this mail back.
     // NOTE: docs/ARCHITECTURE.md 4.3 (#558): a pending vereniging reaches no third party; it sends
     // the invitation, the codes, security notices and the warnings before its data is deleted.
-    #[must_use]
-    pub const fn while_pending(self) -> bool {
+    // The team's notices carry what verwerkersovereenkomst artikel 12 and 19 oblige OpenCash to
+    // tell every vereniging, pending or not.
+    const fn held_for(self) -> Option<VerenigingId> {
         match self {
             Self::Invitation
             | Self::SignupCode
@@ -66,23 +72,37 @@ impl MailKind {
             | Self::PasskeyChanged
             | Self::HardwareKeyRequired
             | Self::TeamSignupNotice
+            | Self::AdminNotice
             | Self::Dormancy
             | Self::RetentionNotice
-            | Self::DeletionConfirmed => true,
-            Self::DeclaratieSubmitted | Self::BoekjaarReopened => false,
+            | Self::DeletionConfirmed => None,
+            Self::DeclaratieSubmitted(vereniging) | Self::BoekjaarReopened(vereniging) => Some(vereniging),
         }
     }
 
-    /// Tells whether vereniging `id` sends this mail now.
+    /// Tells whether a vereniging sends this mail while it waits for its review.
+    #[must_use]
+    pub const fn while_pending(self) -> bool {
+        self.held_for().is_none()
+    }
+
+    /// Starts this mail to `recipients`, or returns `None` while its vereniging may not send it.
+    ///
+    /// Every mail of OpenCash starts here.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn sent_by(self, id: VerenigingId) -> laravel::Result<bool> {
-        let status = id
-            .scope(async || Ok(Vereniging::find_or_fail(id).await?.status))
-            .await?;
-        Ok(status != VerenigingStatus::Pending || self.while_pending())
+    pub async fn to(self, recipients: impl Recipients) -> laravel::Result<Option<PendingMail>> {
+        if let Some(id) = self.held_for() {
+            let status = id
+                .scope(async || Ok(Vereniging::find_or_fail(id).await?.status))
+                .await?;
+            if status == VerenigingStatus::Pending {
+                return Ok(None);
+            }
+        }
+        Ok(Some(mail::to(recipients)))
     }
 }
 

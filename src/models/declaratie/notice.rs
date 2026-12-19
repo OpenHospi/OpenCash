@@ -3,7 +3,7 @@
 
 //! The e-mail that tells a member a declaratie was submitted in their name.
 
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::queue::{Queueable, job};
 use laravel::url;
 use serde_json::Value;
@@ -67,9 +67,6 @@ pub struct DeclaratieNotice {
 impl DeclaratieNotice {
     async fn handle(self) -> laravel::Result<()> {
         let vereniging = self.vereniging;
-        if !MailKind::DeclaratieSubmitted.sent_by(vereniging).await? {
-            return Ok(());
-        }
         let (person, notice) = vereniging
             .scope(async || {
                 let declaratie = Declaratie::query()
@@ -92,6 +89,9 @@ impl DeclaratieNotice {
             })
             .await?;
 
-        mail::to(&person).send(notice).await.map(drop)
+        match MailKind::DeclaratieSubmitted(vereniging).to(&person).await? {
+            Some(mail) => mail.send(notice).await.map(drop),
+            None => Ok(()),
+        }
     }
 }

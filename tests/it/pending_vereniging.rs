@@ -38,6 +38,7 @@ fn a_pending_vereniging_sends_only_the_allowed_kinds_of_mail() {
         MailKind::PasskeyChanged,
         MailKind::HardwareKeyRequired,
         MailKind::TeamSignupNotice,
+        MailKind::AdminNotice,
         MailKind::Dormancy,
         MailKind::RetentionNotice,
         MailKind::DeletionConfirmed,
@@ -45,9 +46,55 @@ fn a_pending_vereniging_sends_only_the_allowed_kinds_of_mail() {
     for kind in allowed {
         assert!(kind.while_pending(), "{kind:?}");
     }
-    for kind in [MailKind::DeclaratieSubmitted, MailKind::BoekjaarReopened] {
+    let a = VerenigingId::from(1);
+    for kind in [MailKind::DeclaratieSubmitted(a), MailKind::BoekjaarReopened(a)] {
         assert!(!kind.while_pending(), "{kind:?}");
     }
+}
+
+#[laravel::test]
+async fn the_one_send_function_refuses_a_held_mail_while_pending(app: Application) -> laravel::Result<()> {
+    let (a, _) = vereniging(&app, "A").await?;
+    set_status(a, VerenigingStatus::Pending).await?;
+    assert!(MailKind::DeclaratieSubmitted(a).to("lid@example.test").await?.is_none());
+    assert!(MailKind::BoekjaarReopened(a).to("lid@example.test").await?.is_none());
+    assert!(MailKind::Invitation.to("lid@example.test").await?.is_some());
+
+    set_status(a, VerenigingStatus::Active).await?;
+    assert!(MailKind::DeclaratieSubmitted(a).to("lid@example.test").await?.is_some());
+
+    Ok(())
+}
+
+/// Every mail starts at `MailKind::to`, so a new path cannot skip the check of a pending
+/// vereniging (#778).
+#[test]
+fn every_mail_starts_at_mail_kind() {
+    let starts = [
+        "mail::to(",
+        "mail::mailer(",
+        "mail::send(",
+        "mail::queue(",
+        "mail::send_background(",
+    ];
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut stack = vec![root.clone()];
+    let mut found = Vec::new();
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                let starts_here = starts.iter().filter(|start| text.contains(*start)).count();
+                if starts_here > 0 && path != root.join("models/vereniging.rs") {
+                    found.push(path.display().to_string());
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "start the mail with MailKind::to: {found:?}");
 }
 
 #[laravel::test]

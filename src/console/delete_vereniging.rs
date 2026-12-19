@@ -6,14 +6,13 @@
 
 use laravel::console::{Console, command};
 use laravel::db;
-use laravel::mail;
 use laravel::prelude::*;
 use laravel::storage;
 use laravel::time::civil::Date;
 
 use crate::config::database::MIGRATIONS_CONNECTION;
 use crate::encryption::{self, KeyError};
-use crate::models::{AdminAction, AdminAuditRecord, MollieConnection, Vereniging, VerenigingId, today};
+use crate::models::{AdminAction, AdminAuditRecord, MailKind, MollieConnection, Vereniging, VerenigingId, today};
 
 /// Record the day the vereffening of a dissolved vereniging ended; the 90 days of its export start
 /// the day after.
@@ -159,7 +158,9 @@ async fn delete_vereniging(
     // expired too, 35 days on; the queue keeps each mail encrypted with the application key.
     let told = recipients.len();
     for (person, mail) in recipients {
-        mail::to(&person).queue(mail).delay(BACKUP_DAYS.days()).await?;
+        if let Some(pending) = MailKind::DeletionConfirmed.to(&person).await? {
+            pending.queue(mail).delay(BACKUP_DAYS.days()).await?;
+        }
     }
     delete_documents(vereniging).await?;
     let backups_gone = today.checked_add(BACKUP_DAYS.days())?;
