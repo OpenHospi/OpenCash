@@ -365,12 +365,17 @@ test('a booking line on an asset account becomes a fixed asset with its cost and
 test('the fixed asset register meets the balance and the server computes a disposal', async ({ page }) => {
     await page.goto('/_fixtures/vaste-activa');
     await expect(page.getByRole('button', { name: /^Actief toevoegen/ })).toHaveCount(0);
-    await expect(page.getByRole('row', { name: /Saldo 0100 Inventaris/ })).toContainText('Sluit aan op de balans');
+    await expect(page.getByRole('listitem').filter({ hasText: 'Saldo 0100 Inventaris' })).toContainText(
+        'Sluit aan op de balans',
+    );
     await expect(page.getByRole('link', { name: '2026-0026 Geluidsinstallatie' })).toBeVisible();
     const trigger = page.getByRole('button', { name: 'Acties voor Tap-installatie' });
     await trigger.click();
     await page.getByRole('menuitem', { name: 'Afvoeren of verkopen' }).click();
-    const dialog = page.getByRole('dialog');
+    // The date picker's calendar is a dialog of its own, so the disposal dialog goes by its name.
+    const dialog = page.getByRole('dialog', { name: /^Tap-installatie afvoeren/ });
+    await dialog.getByRole('button', { name: 'Datum', exact: true }).click();
+    await page.locator('[data-day$="-15"] button').click();
     await dialog.getByRole('button', { name: 'Verschil berekenen' }).click();
     await expect(dialog.getByRole('status')).toHaveText('Boekverlies € 1.080,00');
     await dialog.getByLabel('Opbrengst').fill('1500');
@@ -520,7 +525,7 @@ for (const [path, row, name] of [
     ['/_fixtures/account/sessies', null, 'Overal uitloggen'],
     ['/_fixtures/instellingen/bestuur', 'Acties voor Toegang oud-bestuur: Bestuur 2025-2026', 'Toegang intrekken'],
     ['/_fixtures/instellingen/export', null, 'Opzeggen'],
-    ['/_fixtures/vaste-activa', /^Acties voor/, 'Afvoeren of verkopen'],
+    ['/_fixtures/vaste-activa', /^Acties voor/, 'Verwijderen'],
 ] as const) {
     test(`the delete action on ${path} turns solid danger on hover`, async ({ page }) => {
         await page.goto(path);
