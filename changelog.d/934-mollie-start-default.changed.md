@@ -1,0 +1,1 @@
+- Connecting Mollie starts reading the payments at once from the first day of the current boekjaar, on the Mollie-saldo account when the vereniging has one. The Mollie card shows "Ingelezen vanaf <datum>", and the penningmeester can change it until something of Mollie is booked.
