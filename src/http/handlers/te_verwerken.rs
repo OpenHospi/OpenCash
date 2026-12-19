@@ -19,7 +19,8 @@ use crate::models::Locale;
 use crate::models::{
     Account, AccountId, BankAccount, BankAccountId, BankLine, BankPaid, BankStatement, BtwStatus, Collectable,
     Declaratie, InvoiceProposal, LedgerPolicy, MollieConnection, MollieInvoice, MollieSettlement, MollieTransaction,
-    Payouts, PontoAccount, PontoConnection, RecurringBooking, UPLOAD, User, VerenigingId, receivables, today,
+    Payouts, PontoAccount, PontoConnection, PontoConsent, RecurringBooking, UPLOAD, User, VerenigingId, receivables,
+    today,
 };
 use crate::rules::{BtwTarief, BtwTariefKind};
 
@@ -153,6 +154,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
             ledgerAccounts => ledger_accounts(vereniging, english).await?,
             kostenplaatsen => journal_entries::kostenplaatsen(vereniging).await?,
             subkostenplaatsen => journal_entries::subkostenplaatsen(vereniging).await?,
+            pontoConsent => PontoConsent::banner(&user).await?,
         },
     ))
 }

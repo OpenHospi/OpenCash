@@ -12,7 +12,8 @@ use laravel::time::SignedDuration;
 
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, BankStatement, PontoAccount, PontoConnection, PontoConnectionError, VerenigingId, today,
+    AuditAction, AuditRecord, BankStatement, PontoAccount, PontoConnection, PontoConnectionError, ReadOutcome,
+    VerenigingId, today,
 };
 use crate::ponto::{Access, PontoClient, PontoError, SynchronizationStatus, WebhookKeys};
 
@@ -128,16 +129,31 @@ impl PontoConnection {
         let found = db::query!("SELECT ponto_webhook_vereniging({organization}, {today})")
             .select_as::<VerenigingId>()
             .await?;
-        if let Some(vereniging) = found.into_iter().next() {
-            PontoRead {
-                vereniging,
-                customer_ip: None,
-            }
-            .dispatch()
-            .await?;
+        let Some(vereniging) = found.into_iter().next() else {
+            return Ok(());
+        };
+        // NOTE: Ponto Connect v2 services, "Disabled Integrations": a blocked organisation gets "an
+        // explicit error code" the reference does not name, so the signed event marks it, and a
+        // read would only be refused.
+        if webhook.kind == "pontoConnect.organization.blocked" {
+            return vereniging
+                .scope(async || {
+                    let mut connection = Self::of(vereniging).await?.or_abort(404)?;
+                    update!(connection {
+                        read_outcome: Some(ReadOutcome::Blocked)
+                    })
+                    .await
+                    .map(drop)
+                })
+                .await;
         }
-
-        Ok(())
+        PontoRead {
+            vereniging,
+            customer_ip: None,
+        }
+        .dispatch()
+        .await
+        .map(drop)
     }
 }
 
@@ -168,13 +184,37 @@ impl PontoConnection {
     /// Reads `vereniging`'s accounts and the new booked lines of each account linked to a bank
     /// account, from its first day; with `customer_ip`, Ponto first synchronizes them with the
     /// bank. Each account's lines are stored in a transaction of their own, so a failure halfway
-    /// keeps what was stored and the next read takes the rest.
+    /// keeps what was stored and the next read takes the rest. The connection keeps how the read
+    /// ended, so the pages say why reading stopped.
     ///
     /// # Errors
     ///
     /// Returns a [`PontoConnectionError::Ponto`] when Ponto refuses or does not answer, a
     /// [`encryption::KeyError`] and the database's error.
     pub async fn read(vereniging: VerenigingId, customer_ip: Option<&str>) -> laravel::Result<()> {
+        let read = Self::read_through(vereniging, customer_ip).await;
+        if let Err(error) = &read
+            && let Some(PontoConnectionError::Ponto(failure)) = error.downcast_ref()
+        {
+            vereniging
+                .scope(async || {
+                    let Some(mut connection) = Self::of(vereniging).await? else {
+                        return Ok(());
+                    };
+                    let read_outcome = ReadOutcome::of(failure, connection.read_outcome);
+                    if read_outcome.is_none() || read_outcome == connection.read_outcome {
+                        return Ok(());
+                    }
+                    update!(connection { read_outcome }).await.map(drop)
+                })
+                .await?;
+        }
+
+        read
+    }
+
+    /// Reads as [`PontoConnection::read`] describes, and records a read that went through.
+    async fn read_through(vereniging: VerenigingId, customer_ip: Option<&str>) -> laravel::Result<()> {
         let ponto = laravel::resolve::<PontoClient>().await?;
         if !ponto.enabled() {
             return Ok(());
@@ -210,6 +250,7 @@ impl PontoConnection {
                 let id = connection.id;
                 update!(connection {
                     read_at: Some(laravel::now()),
+                    read_outcome: Some(ReadOutcome::Read),
                 })
                 .await?;
                 AuditRecord::write(None, AuditAction::PontoRead, id, Some(SCHEDULE)).await
@@ -237,7 +278,7 @@ impl PontoConnection {
                     .lock_for_update()
                     .first()
                     .await?
-                    .filter(|connection| !connection.reauthorize)
+                    .filter(|connection| !connection.reauthorize())
                 else {
                     return Ok(None);
                 };
@@ -245,7 +286,10 @@ impl PontoConnection {
                 let tokens = match ponto.refresh(&token).await {
                     Ok(tokens) => tokens,
                     Err(error) if error.grant_refused() => {
-                        update!(connection { reauthorize: true }).await?;
+                        update!(connection {
+                            read_outcome: Some(ReadOutcome::RefusedToken)
+                        })
+                        .await?;
                         return Ok(Some(Err(error)));
                     }
                     Err(error) => return Err(PontoConnectionError::Ponto(error).into()),

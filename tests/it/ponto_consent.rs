@@ -5,7 +5,7 @@
 //! before, and the renewal at Ponto, against a Ponto the HTTP fake plays with synthetic answers.
 
 use app::mail::{PontoConsentMail, PontoConsentNotice};
-use app::models::{PontoAccount, PontoConnection, PontoRead, User, VerenigingId};
+use app::models::{PontoAccount, PontoConnection, PontoRead, ReadOutcome, User, VerenigingId};
 use jiff::SignedDuration;
 use laravel::http::Method;
 use laravel::http::client::{self, Request};
@@ -111,7 +111,11 @@ async fn an_ended_or_refused_consent_says_reading_stopped(app: Application) -> l
         assert!(PontoConnection::read(a, None).await.is_err());
     }
     let shown = banner(&app, "/home", a, &pen).await;
-    assert_eq!(shown, json!({ "endsAt": null, "account": null, "lapsed": true }));
+    assert_eq!(shown["endsAt"], Value::Null);
+    assert_eq!(shown["account"], Value::Null);
+    assert_eq!(shown["lapsed"], true);
+    assert_eq!(shown["stopped"], Value::Null);
+    assert_eq!(outcome(a).await?, Some(ReadOutcome::RefusedToken));
 
     Ok(())
 }
@@ -216,6 +220,88 @@ async fn the_penningmeester_renews_the_consent_at_ponto(app: Application) -> lar
             .iter()
             .all(|account| account.bank_account_id.is_some())
     );
+
+    Ok(())
+}
+
+/// Reads `vereniging` through a Ponto that answers its accounts with `answer`.
+async fn read_answered(vereniging: VerenigingId, answer: impl Into<client::FakeHandler>) -> laravel::Result<()> {
+    let _http = ponto_after(
+        client::fake().with(&format!("{API}/accounts*"), answer),
+        tokens(SCOPES),
+        ORGANIZATION,
+        vec![],
+    );
+    PontoConnection::read(vereniging, None).await
+}
+
+/// Reads `vereniging` through a Ponto that answers as it did at linking.
+async fn read_through(vereniging: VerenigingId) -> laravel::Result<()> {
+    let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![ending_in(ACCOUNT, 60)]);
+    PontoConnection::read(vereniging, None).await
+}
+
+async fn outcome(vereniging: VerenigingId) -> laravel::Result<Option<ReadOutcome>> {
+    Ok(vereniging
+        .scope(async || PontoConnection::of(vereniging).await)
+        .await?
+        .expect("a connection")
+        .read_outcome)
+}
+
+// NOTE: decision on #1037: every read records how it ended, and the pages say why reading
+// stopped to whoever may act on Ponto, until a read goes through.
+#[laravel::test(app = with_ponto)]
+async fn every_read_records_how_it_ended_and_the_pages_say_why_reading_stopped(
+    app: Application,
+) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    linked(&app, cast.id, &cast.pen, ORGANIZATION, 60).await;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    linked(&app, b, &pen_b, OTHER_ORGANIZATION, 60).await;
+    assert_eq!(outcome(cast.id).await?, Some(ReadOutcome::Read));
+
+    let stops = [
+        (client::response().status(503), ReadOutcome::Unreachable, "unreachable"),
+        (
+            client::response()
+                .status(403)
+                .json(json!({ "errors": [{ "code": "accountAccessForbidden" }] })),
+            ReadOutcome::Refused,
+            "refused",
+        ),
+    ];
+    for (answer, recorded, stopped) in stops {
+        assert!(read_answered(cast.id, answer).await.is_err());
+        assert_eq!(outcome(cast.id).await?, Some(recorded));
+        for path in ["/home", "/te-verwerken", "/settings/bankrekeningen"] {
+            let shown = banner(&app, path, cast.id, &cast.pen).await;
+            assert_eq!(shown["stopped"], stopped, "{path}");
+            assert!(shown["readAt"].is_string(), "{path}");
+            assert_eq!(shown["lapsed"], false, "{path}");
+            for other in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant] {
+                assert_eq!(banner(&app, path, cast.id, other).await, Value::Null, "{path}");
+            }
+            assert_eq!(banner(&app, path, b, &pen_b).await, Value::Null, "{path}");
+        }
+        // Trying again later is all it takes, so Koppelingen asks the penningmeester for nothing.
+        let page = as_user(app.get(SETTINGS), cast.id, &cast.pen).await.assert_inertia();
+        assert_eq!(page.prop("details").expect("details")["consent"]["stopped"], stopped);
+        assert_eq!(page.prop("integration").expect("integration")["status"], "connected");
+    }
+    // A member without a role reaches neither Te verwerken nor Bankrekeningen.
+    as_user(app.get("/te-verwerken"), cast.id, &cast.lid)
+        .await
+        .assert_forbidden();
+    as_user(app.get("/settings/bankrekeningen"), cast.id, &cast.lid)
+        .await
+        .assert_forbidden();
+    assert_eq!(banner(&app, "/home", cast.id, &cast.lid).await, Value::Null);
+
+    read_through(cast.id).await?;
+    assert_eq!(outcome(cast.id).await?, Some(ReadOutcome::Read));
+    assert_eq!(banner(&app, "/te-verwerken", cast.id, &cast.pen).await, Value::Null);
+    assert_eq!(outcome(b).await?, Some(ReadOutcome::Read));
 
     Ok(())
 }

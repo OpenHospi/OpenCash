@@ -72,6 +72,8 @@ export const screens: Screen[] = [
     { slug: 'rekening', path: '/_fixtures/rekening' },
     { slug: 'rekening-bank', path: '/_fixtures/rekening?nummer=1100' },
     { slug: 'te-verwerken', path: '/_fixtures/te-verwerken' },
+    { slug: 'te-verwerken-ponto-verlopen', path: '/_fixtures/te-verwerken?banner=ponto-verlopen' },
+    { slug: 'te-verwerken-ponto-onbereikbaar', path: '/_fixtures/te-verwerken?banner=ponto-onbereikbaar' },
     { slug: 'te-verwerken-mollie', path: '/_fixtures/te-verwerken/mollie' },
     { slug: 'te-verwerken-mollie-aspirant', path: '/_fixtures/te-verwerken/mollie?role=aspirant' },
     { slug: 'documenten', path: '/_fixtures/documenten' },
@@ -110,12 +112,12 @@ export const screens: Screen[] = [
         'koppelingen',
         'export',
     ].map((section) => ({ slug: `instellingen-${section}`, path: `/_fixtures/instellingen/${section}` })),
-    ...['ponto', 'ponto-verlopen'].map((banner) => ({
+    ...['ponto', 'ponto-verlopen', 'ponto-geblokkeerd', 'ponto-onbereikbaar', 'ponto-weg'].map((banner) => ({
         slug: `instellingen-rekeningen-${banner}`,
         path: `/_fixtures/instellingen/rekeningen?banner=${banner}`,
     })),
     { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
-    ...['', 'bijna', 'inlezen', 'vernieuwen', 'leeg'].map((state) => ({
+    ...['', 'bijna', 'inlezen', 'vernieuwen', 'geblokkeerd', 'onbereikbaar', 'leeg'].map((state) => ({
         slug: `ponto${state && `-${state}`}`,
         path: `/_fixtures/instellingen/ponto${state && `?state=${state}`}`,
     })),

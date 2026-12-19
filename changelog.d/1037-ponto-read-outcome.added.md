@@ -1,0 +1,1 @@
+Bankrekeningen, Te verwerken and the Ponto page say why reading through Ponto stopped (the organisation is blocked, Ponto is unreachable or refused the read) with the time of the last read, and Bankrekeningen marks each account Ponto reads and one it no longer reads.

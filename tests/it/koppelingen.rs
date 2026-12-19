@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use app::integrations::Integration;
+use app::models::ReadOutcome;
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -128,7 +129,13 @@ async fn a_bank_consent_to_renew_needs_attention_for_its_own_vereniging_only(app
     assert_eq!(status_of(&other, "ponto"), "notConnected");
 
     let mut linked = connection(a.id).await?.expect("a connection");
-    a.id.scope(async || update!(linked { reauthorize: true }).await).await?;
+    a.id.scope(async || {
+        update!(linked {
+            read_outcome: Some(ReadOutcome::RefusedToken)
+        })
+        .await
+    })
+    .await?;
     let shown = cards(&as_user(app.get(CATALOGUE), a.id, &a.pen).await);
     assert_eq!(status_of(&shown, "ponto"), "attention");
     let page = as_user(app.get(page(Integration::Ponto)), a.id, &a.pen).await;
