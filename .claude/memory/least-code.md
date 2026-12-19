@@ -24,4 +24,4 @@ make the application slower.
 - Read the finished diff once with the question "what can go", and delete it.
 - Fewer lines never means less checking: the tests and the refusals that
   protect money and tenant isolation stay. Related: [[no-compat-shims]],
-  [[efficiency-first-rust]], [[core-then-pilot]].
+  [[efficiency-first-rust]], [[core-then-live]].
