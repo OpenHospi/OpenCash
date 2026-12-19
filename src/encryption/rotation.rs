@@ -43,7 +43,7 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("users", "issuer_iban"),
     ("users", "congressus_member"),
     ("congressus_role_mappings", "label"),
-    ("congressus_role_mappings", "penningmeester_function"),
+    ("congressus_role_mappings", "penningmeester_functions"),
     ("congressus_role_proposals", "name"),
     ("issuers", "client_secret"),
     ("mollie_connections", "refresh_token"),

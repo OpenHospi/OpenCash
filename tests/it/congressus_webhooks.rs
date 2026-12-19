@@ -49,6 +49,10 @@ fn congressus(secret: Option<&'static str>, urls: Arc<Mutex<Vec<String>>>) -> cl
             page(json!([{ "id": 702, "member_id": 22, "group_id": 70, "start": "2026-09-01", "end": "2026-12-31", "function": "Secretaris" }])),
         )
         .with(
+            "api.congressus.nl/v30/groups/70",
+            json!({ "id": 70, "folder_id": 9, "name": "Bestuur", "slug": "bestuur" }),
+        )
+        .with(
             "api.congressus.nl/v30/groups*",
             page(json!([{ "id": 70, "folder_id": 9, "name": "Bestuur", "slug": "bestuur" }])),
         )
