@@ -116,8 +116,8 @@ paths:
   else books), the kascommissie (appointed by the ALV, reads while
   appointed, changes nothing, never a bestuurslid), the
   aspirant-penningmeester (treasurer-elect: reads everything the
-  penningmeester reads, changes nothing; owner, 2026-12-16), and an optional
-  read-only advisory body. Every member may submit a declaratie and sees
+  penningmeester reads, changes nothing; owner, 2026-12-16). An advisory
+  body gets no role of its own (owner, 2026-12-19). Every member may submit a declaratie and sees
   only the own declaraties. No role or access exists per kostenplaats; the
   "Is een commissie" flag only groups the display and is never an access
   check. Nobody grants more rights than they hold.

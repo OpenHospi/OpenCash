@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 //! The reset of another user's passkeys, for a person who lost them and has no recovery code: the
-//! passkeys are revoked, the sessions end and a new invitation enrols a new passkey.
+//! passkeys are revoked, the sessions end and a new invitation enrols a new passkey. A handover is a
+//! reset that gives the account to a new person: it takes their name and drops the issuer link too.
 
 use laravel::auth::Authorizable;
 use laravel::db::{self, Builder};
@@ -13,6 +14,7 @@ use laravel::time::Timestamp;
 
 use super::notice::PasskeyChange;
 use super::{Passkey, lock};
+use crate::encryption;
 use crate::models::{AuditAction, AuditRecord, Invitation, RoleKind, RolePolicy, User, UserId, VerenigingId};
 
 /// Why a reset cannot start or be confirmed.
@@ -48,6 +50,11 @@ pub struct PasskeyReset {
     pub confirmed_at: Option<Timestamp>,
     pub withdrawn_at: Option<Timestamp>,
     pub expired_at: Option<Timestamp>,
+    /// Whether the reset gives the account to a new person.
+    pub handover: bool,
+    /// The new person's name of a handover, encrypted as record `passkey_resets/<id>/handover_name`
+    /// until the handover is carried out, withdrawn or expired.
+    pub handover_name: Option<Vec<u8>>,
 }
 
 impl PasskeyReset {
@@ -56,18 +63,19 @@ impl PasskeyReset {
     pub const LIFETIME_DAYS: i64 = 7;
 
     /// Resets the passkeys of another user of the actor's vereniging, or, when that user is a
-    /// penningmeester, proposes the reset for a second bestuurslid to confirm.
+    /// penningmeester, proposes the reset for a second bestuurslid to confirm. With `handover` the
+    /// reset gives the account to the new person of that name, who may not hold a passkey yet.
     ///
     /// # Errors
     ///
     /// Returns a `403` when `actor` may not reset this user, a `404` when the user is not in the
     /// vereniging, [`ResetError::Own`] for the actor's own account and [`ResetError::NoPasskey`]
-    /// for a user without a passkey.
+    /// for a reset of a user without a passkey.
     // NOTE: decision on #443 (2026-12-17): the penningmeester resets another person; the
     // penningmeester's own reset takes a bestuurslid and a second one, as appointing one does.
-    pub async fn start(actor: &User, user: UserId) -> laravel::Result<Self> {
+    pub async fn start(actor: &User, user: UserId, handover: Option<&str>) -> laravel::Result<Self> {
         actor.authorize(RolePolicy::appoint, ()).await?;
-        let target = Self::target(actor, user).await?;
+        let target = Self::target(actor, user, handover.is_none()).await?;
         let penningmeester = target
             .role()
             .await?
@@ -77,15 +85,8 @@ impl PasskeyReset {
         }
         let now = laravel::now().timestamp();
         if !penningmeester {
-            let reset = create!(PasskeyReset {
-                user_id: user,
-                proposed_by: actor.id,
-                proposed_at: now,
-                confirmed_by: actor.id,
-                confirmed_at: now,
-            })
-            .await?;
-            return reset.carry_out(actor, &target).await;
+            let reset = Self::begin(actor.vereniging_id, user, actor.id, handover, Some(now)).await?;
+            return reset.carry_out(actor, target).await;
         }
         let open = Self::open(actor.vereniging_id)
             .filter(Self::user_id.eq(user))
@@ -98,12 +99,7 @@ impl PasskeyReset {
             }
             open.expire().await?;
         }
-        let reset = create!(PasskeyReset {
-            user_id: user,
-            proposed_by: actor.id,
-            proposed_at: now,
-        })
-        .await?;
+        let reset = Self::begin(actor.vereniging_id, user, actor.id, handover, None).await?;
         AuditRecord::write(Some(actor.id), AuditAction::PasskeyResetProposed, reset.id, None).await?;
         Passkey::notify(&target, PasskeyChange::ResetProposed).await?;
 
@@ -120,7 +116,7 @@ impl PasskeyReset {
     /// [`ResetError::Expired`] for a proposal older than [`Self::LIFETIME_DAYS`].
     pub async fn confirm(actor: &User, user: UserId) -> laravel::Result<Self> {
         actor.authorize(RolePolicy::appoint, ()).await?;
-        let target = Self::target(actor, user).await?;
+        let target = Self::target(actor, user, false).await?;
         let mut reset = Self::open(actor.vereniging_id)
             .filter(Self::user_id.eq(user))
             .filter(Self::proposed_by.ne(actor.id))
@@ -136,7 +132,24 @@ impl PasskeyReset {
         })
         .await?;
 
-        reset.carry_out(actor, &target).await
+        reset.carry_out(actor, target).await
+    }
+
+    /// Gives the actor's own account to the new person of that name at once; the caller checked a
+    /// fresh sign-in first (ASVS 5.0 7.5.1).
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` when `actor` holds no role in the bestuur, a [`KeyError`](crate::encryption::KeyError)
+    /// when the data key cannot be unwrapped, and the database's error.
+    // NOTE: owner decision on #853 (2026-12-19): the holder hands over the own account in one step.
+    pub async fn hand_over_own(actor: &User, name: &str) -> laravel::Result<Self> {
+        actor.authorize(RolePolicy::appoint, ()).await?;
+        lock(actor).await?;
+        let now = laravel::now().timestamp();
+        let reset = Self::begin(actor.vereniging_id, actor.id, actor.id, Some(name), Some(now)).await?;
+
+        reset.carry_out(actor, actor.clone()).await
     }
 
     /// Withdraws the actor's own open proposal to reset a user's passkeys.
@@ -160,6 +173,7 @@ impl PasskeyReset {
         }
         update!(reset {
             withdrawn_at: laravel::now().timestamp(),
+            handover_name: None,
         })
         .await?;
         AuditRecord::write(Some(actor.id), AuditAction::PasskeyResetWithdrawn, reset.id, None).await?;
@@ -216,13 +230,67 @@ impl PasskeyReset {
     /// Marks a proposal past its lifetime as expired, at the moment it expired.
     async fn expire(mut self) -> laravel::Result<()> {
         let at = self.proposed_at.plus(Self::LIFETIME_DAYS.days());
-        update!(self { expired_at: at }).await?;
+        update!(self {
+            expired_at: at,
+            handover_name: None,
+        })
+        .await?;
         AuditRecord::write(None, AuditAction::PasskeyResetExpired, self.id, None).await
     }
 
-    /// Finds another user of the actor's vereniging who holds a passkey, and locks the user's row
-    /// so the passkeys change one at a time.
-    async fn target(actor: &User, user: UserId) -> laravel::Result<User> {
+    /// Starts a reset of `user` proposed by `by`, confirmed by the same at `confirmed` when given,
+    /// with the new person's name of a handover encrypted under the reset's id.
+    async fn begin(
+        vereniging: VerenigingId,
+        user: UserId,
+        by: UserId,
+        handover: Option<&str>,
+        confirmed: Option<Timestamp>,
+    ) -> laravel::Result<Self> {
+        // The id comes first, because it is bound into the ciphertext.
+        let id = db::query!("SELECT nextval('passkey_resets_id_seq')")
+            .scalar::<i64>()
+            .await?
+            .or_abort(500)?;
+        let handover_name = match handover {
+            Some(name) => {
+                let record = encryption::record("passkey_resets", id, "handover_name");
+                Some(encryption::encrypt(vereniging, &record, name.as_bytes()).await?)
+            }
+            None => None,
+        };
+        create!(PasskeyReset {
+            id,
+            user_id: user,
+            proposed_by: by,
+            proposed_at: laravel::now().timestamp(),
+            confirmed_by: confirmed.map(|_| by),
+            confirmed_at: confirmed,
+            handover: handover.is_some(),
+            handover_name,
+        })
+        .await
+    }
+
+    /// Returns the new person's name of a handover, none for a reset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`](crate::encryption::KeyError) when the name does not decrypt.
+    pub async fn new_name(&self) -> laravel::Result<Option<String>> {
+        let Some(sealed) = &self.handover_name else {
+            return Ok(None);
+        };
+        let record = encryption::record("passkey_resets", self.id, "handover_name");
+
+        Ok(Some(
+            encryption::decrypt_text(self.vereniging_id, &record, sealed).await?,
+        ))
+    }
+
+    /// Finds another user of the actor's vereniging, who must hold a passkey when `holds_passkey`,
+    /// and locks the user's row so the passkeys change one at a time.
+    async fn target(actor: &User, user: UserId, holds_passkey: bool) -> laravel::Result<User> {
         if user == actor.id {
             return Err(ResetError::Own.into());
         }
@@ -234,7 +302,7 @@ impl PasskeyReset {
         lock(&target).await?;
         let holds = Passkey::query().filter(Passkey::user_id.eq(target.id)).exists().await?;
 
-        if holds {
+        if holds || !holds_passkey {
             Ok(target)
         } else {
             Err(ResetError::NoPasskey.into())
@@ -242,10 +310,22 @@ impl PasskeyReset {
     }
 
     /// Revokes every passkey of the user, voids the recovery codes, ends the sessions and sends a
-    /// new invitation that keeps the role, then records and announces the reset.
+    /// new invitation that keeps the role, then records and announces the reset. A handover first
+    /// gives the account the new person's name and drops its issuer link, so the issuer account of
+    /// the person before signs in no more.
     // NOTE: ASVS 5.0 6.5.6 (a lost factor is revoked), 7.4.1 (the sessions end at the backend),
     // 6.4.6 (the actor never sees or chooses the new credential) and 6.3.7 (the notices).
-    async fn carry_out(self, actor: &User, target: &User) -> laravel::Result<Self> {
+    async fn carry_out(mut self, actor: &User, mut target: User) -> laravel::Result<Self> {
+        if let Some(name) = self.new_name().await? {
+            let record = encryption::record("users", target.id, "name");
+            update!(target {
+                name: encryption::encrypt(target.vereniging_id, &record, name.as_bytes()).await?,
+                issuer_subject: None,
+                issuer_subject_index: None,
+            })
+            .await?;
+            update!(self { handover_name: None }).await?;
+        }
         let revoked = Passkey::query().filter(Passkey::user_id.eq(target.id)).get().await?;
         for passkey in revoked {
             let id = passkey.id;
@@ -256,9 +336,14 @@ impl PasskeyReset {
             .update()
             .await?;
         User::end_sessions(actor, target.id).await?;
-        AuditRecord::write(Some(actor.id), AuditAction::PasskeysReset, self.id, None).await?;
+        let action = if self.handover {
+            AuditAction::AccountHandedOver
+        } else {
+            AuditAction::PasskeysReset
+        };
+        AuditRecord::write(Some(actor.id), action, self.id, None).await?;
         Invitation::after_reset(actor, target.id).await?;
-        Passkey::notify(target, PasskeyChange::Reset).await?;
+        Passkey::notify(&target, PasskeyChange::Reset).await?;
 
         Ok(self)
     }

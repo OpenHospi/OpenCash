@@ -16,6 +16,7 @@ mod bank_import;
 mod bank_zip;
 mod beginbalans;
 mod begroting;
+mod bestuurswissel;
 mod betalingen_aan_personen;
 mod boekjaren;
 mod bookings;

@@ -1850,6 +1850,25 @@ const nl = {
         resetProposed: 'Reset voorgesteld',
         withdrawReset: 'Voorstel voor reset intrekken',
         resend: 'Uitnodiging opnieuw sturen',
+        handover: 'Overdragen aan een nieuwe persoon',
+        handoverTitle: (name: string) => `Account van ${name} overdragen?`,
+        handoverLine:
+            'Passkeys, herstelcodes, sessies en de koppeling met de uitgever vervallen. Het adres krijgt een nieuwe uitnodiging; de rol blijft.',
+        handoverIssuer:
+            'Logt het account in via jullie eigen inlog, zoals Google Workspace? Wijzig daar zelf het wachtwoord.',
+        handoverName: 'Naam van de nieuwe persoon',
+        proposeHandover: 'Overdracht voorstellen',
+        proposeHandoverLine: 'Een tweede bestuurslid bevestigt de overdracht.',
+        confirmHandover: (name: string) => `Overdracht aan ${name} bevestigen`,
+        handoverProposed: (name: string) => `Overdracht aan ${name} voorgesteld`,
+        ownHandover: 'Je eigen account overdragen',
+        wissel: 'Bestuurswissel',
+        wisselTitle: 'Bestuurswissel vastleggen',
+        wisselDate: 'Datum van de ALV',
+        wisselSubmit: 'Vastleggen',
+        wisselDone: (date: string) =>
+            `Bestuurswissel van de ALV van ${date} vastgelegd. Draag hieronder de accounts over die naar een nieuwe persoon gaan.`,
+        tooFew: 'Geef minstens twee mensen toegang, bijvoorbeeld de penningmeester en de voorzitter.',
     },
     rekeningschema: {
         vrijgesteld: 'Vrijgesteld',
@@ -2116,6 +2135,9 @@ const nl = {
         issuerLinkButton: 'Koppelen',
         issuerLinked: 'Gekoppeld',
         issuerLinkWhy: 'Daarna kun je ook zo inloggen.',
+        handover: 'Account overdragen',
+        handoverWhy: 'Voor wie je rol overneemt; jij logt daarna niet meer in.',
+        handoverButton: 'Overdragen',
         endOthersLine: 'Je passkeys zijn gewijzigd. Log ook uit op je andere apparaten.',
     },
     amount: {

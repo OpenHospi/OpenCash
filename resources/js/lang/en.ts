@@ -1862,6 +1862,25 @@ const en: Messages = {
         resetProposed: 'Reset proposed',
         withdrawReset: 'Withdraw the reset proposal',
         resend: 'Send the invitation again',
+        handover: 'Hand over to a new person',
+        handoverTitle: (name: string) => `Hand over the account of ${name}?`,
+        handoverLine:
+            'Passkeys, recovery codes, sessions and the link with the issuer stop working. The address gets a new invitation; the role stays.',
+        handoverIssuer:
+            'Does the account sign in through your own sign-in, such as Google Workspace? Change the password there yourself.',
+        handoverName: 'Name of the new person',
+        proposeHandover: 'Propose a handover',
+        proposeHandoverLine: 'A second board member confirms the handover.',
+        confirmHandover: (name: string) => `Confirm the handover to ${name}`,
+        handoverProposed: (name: string) => `Handover to ${name} proposed`,
+        ownHandover: 'Hand over your own account',
+        wissel: 'Board change',
+        wisselTitle: 'Record a board change',
+        wisselDate: 'Date of the ALV',
+        wisselSubmit: 'Record',
+        wisselDone: (date: string) =>
+            `Board change of the ALV of ${date} recorded. Hand over below the accounts that go to a new person.`,
+        tooFew: 'Give at least two people access, for example the treasurer and the chair.',
     },
     rekeningschema: {
         vrijgesteld: 'Exempt',
@@ -2126,6 +2145,9 @@ const en: Messages = {
         issuerLinkButton: 'Link',
         issuerLinked: 'Linked',
         issuerLinkWhy: 'Then you can sign in this way too.',
+        handover: 'Hand over account',
+        handoverWhy: 'For whoever takes over your role; you sign in no more after it.',
+        handoverButton: 'Hand over',
         endOthersLine: 'Your passkeys changed. Sign out on your other devices too.',
     },
     amount: {
