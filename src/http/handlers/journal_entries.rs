@@ -216,9 +216,9 @@ pub async fn show(
         .into_iter()
         .map(|boekjaar| (boekjaar.id, boekjaar))
         .collect();
-    // The export reaches an entry in its boekjaar's export year, the app no longer does.
+    // An entry a deleted boekjaar kept is in the archive and the export, on no page of its own.
     laravel::abort_if(
-        !boekjaren.get(&entry.boekjaar_id).or_abort(500)?.in_app_on(today()?)?,
+        boekjaren.get(&entry.boekjaar_id).or_abort(500)?.erased_on.is_some(),
         404,
     )?;
     let link = |other: &JournalEntry| -> laravel::Result<Value> {

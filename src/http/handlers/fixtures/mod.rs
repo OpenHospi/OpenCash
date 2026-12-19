@@ -123,7 +123,6 @@ fn shell(variant: &Variant) -> Value {
     let banner = match variant.banner.as_str() {
         "pending" => json!({ "kind": "pending" }),
         "readonly" => json!({ "kind": "readonly", "date": "2026-11-12" }),
-        "dormant" => json!({ "kind": "dormant" }),
         "leaving" => json!({ "kind": "leaving", "date": "2026-10-31" }),
         _ => Value::Null,
     };

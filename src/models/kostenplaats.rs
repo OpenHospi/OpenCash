@@ -14,7 +14,7 @@ use laravel::validation::{Sometimes, invalid};
 use crate::encryption::{self, KeyError};
 use crate::models::{
     Account, AccountChange, AccountId, AuditAction, AuditRecord, Kostenplaats, KostenplaatsId, LedgerPolicy,
-    Subkostenplaats, User, Vereniging, VerenigingId,
+    Subkostenplaats, User, VerenigingId,
 };
 
 super::id! {
@@ -65,7 +65,7 @@ impl Kostenplaats {
         if name.is_empty() {
             invalid!(name => "required");
         }
-        lock(vereniging).await?;
+        vereniging.lock().await?;
         ensure_free(vereniging, None, number).await?;
         let added = Self::seed(vereniging, number, name).await?;
         AuditRecord::write(Some(actor.id), AuditAction::KostenplaatsAdded, added.id.into(), None).await?;
@@ -112,7 +112,7 @@ impl Kostenplaats {
     /// outside 100 to 999 or when another kostenplaats has it.
     pub async fn renumber(&mut self, actor: &User, number: i32) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
-        lock(self.vereniging_id).await?;
+        self.vereniging_id.lock().await?;
         ensure_free(self.vereniging_id, Some(self.id), number).await?;
         update!(self { number }).await?;
 
@@ -349,16 +349,6 @@ impl Kostenplaatsgroep {
         )
         .await
     }
-}
-
-/// Locks the vereniging, so its kostenplaatsen take their numbers one at a time.
-async fn lock(vereniging: VerenigingId) -> laravel::Result<()> {
-    Vereniging::query()
-        .filter(Vereniging::id.eq(vereniging))
-        .lock_for_update()
-        .first_or_fail()
-        .await
-        .map(drop)
 }
 
 /// Refuses a number outside 100 to 999, or one that another kostenplaats of the vereniging has.

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The retention schedule of an active vereniging: each boekjaar stays 7 years after its end, then
-//! 1 year for the export only, and is then deleted, with three notices before; its entries with a
-//! document still current stay until their own date (docs/ARCHITECTURE.md 4.11).
+//! The retention schedule of an active vereniging: each boekjaar stays 7 years after its end and
+//! one more, and is then deleted, with one notice three months before; its entries with a document
+//! still current stay until their own date (docs/ARCHITECTURE.md 4.11).
 
 mod closed_xaf;
 mod kept;
@@ -17,7 +17,6 @@ use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
 use laravel::storage;
 use laravel::time::civil::Date;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::http::handlers::exports;
@@ -32,49 +31,17 @@ super::id! {
     RetentionNoticeId
 }
 
-/// A notice before a boekjaar is deleted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
-#[serde(rename_all = "snake_case")]
-pub enum Notice {
-    ThreeMonths,
-    OneMonth,
-    OneWeek,
+/// Returns the day the one notice about what is kept until `kept_until` is due: three months before.
+// NOTE: docs/ARCHITECTURE.md 4.11 (#759 decision 6): one notice three months ahead, worded "op of na
+// <datum>", so a deletion a hold postpones keeps its word.
+fn notice_due_on(kept_until: Date) -> laravel::Result<Date> {
+    Ok(kept_until.checked_sub(3.months())?)
 }
 
-impl Notice {
-    /// The notices, the earliest first.
-    const ALL: [Self; 3] = [Self::ThreeMonths, Self::OneMonth, Self::OneWeek];
-
-    /// Returns the day this notice is due for a boekjaar kept until `kept_until`.
-    // NOTE: docs/ARCHITECTURE.md 4.11 (owner, 2026-12-15): the whole bestuur hears 3 months, 1 month
-    // and 1 week before.
-    fn due_on(self, kept_until: Date) -> laravel::Result<Date> {
-        Ok(match self {
-            Self::ThreeMonths => kept_until.checked_sub(3.months())?,
-            Self::OneMonth => kept_until.checked_sub(1.month())?,
-            Self::OneWeek => kept_until.checked_sub(7.days())?,
-        })
-    }
-
-    /// Returns the notices due by `today` for what is kept until `kept_until` that are not in
-    /// `sent`; an earlier one a late run skipped is sent with the latest.
-    fn unsent(kept_until: Date, today: Date, sent: &[RetentionNotice]) -> laravel::Result<Vec<Self>> {
-        let mut due = Vec::new();
-        for notice in Self::ALL {
-            if notice.due_on(kept_until)? <= today && !sent.iter().any(|sent| sent.notice == notice) {
-                due.push(notice);
-            }
-        }
-
-        Ok(due)
-    }
-}
-
-/// Tells whether the last notice in `sent` went a week or more before `today`.
-// NOTE: docs/ARCHITECTURE.md 4.11: the bestuur always has a week after the last notice.
-fn warned(sent: &[RetentionNotice], today: Date) -> bool {
-    sent.iter()
-        .any(|sent| sent.notice == Notice::OneWeek && sent.sent_on.checked_add(7.days()).is_ok_and(|on| on <= today))
+/// Returns the first day what is kept until `kept_until` may go once its notice went on `sent_on`:
+/// the day after `kept_until`, and never sooner than three months after the notice.
+fn deleted_from(kept_until: Date, sent_on: Date) -> laravel::Result<Date> {
+    Ok(kept_until.checked_add(1.day())?.max(sent_on.checked_add(3.months())?))
 }
 
 /// A notice sent about the deletion of a boekjaar, of an entry it kept or of the closed file read in
@@ -91,7 +58,6 @@ pub struct RetentionNotice {
     /// The closed file of the switch into the boekjaar the notice is about; none for the boekjaar.
     #[default]
     pub xaf_file_id: Option<XafFileId>,
-    pub notice: Notice,
     pub sent_on: Date,
 }
 
@@ -115,7 +81,7 @@ struct RetentionDeletion {
 }
 
 /// Runs the schedule for every vereniging with a boekjaar near or past its end: the notices that
-/// are due, then the deletion of the oldest boekjaar whose last notice went a week before.
+/// are due, then the deletion of the oldest boekjaar whose day came.
 ///
 /// # Errors
 ///
@@ -149,7 +115,7 @@ async fn keep_schedule(vereniging: VerenigingId, today: Date) -> laravel::Result
         .await?;
     for boekjaar in &boekjaren {
         let kept_until = boekjaar.kept_until()?;
-        if Notice::ThreeMonths.due_on(kept_until)? > today {
+        if notice_due_on(kept_until)? > today {
             break;
         }
         let sent = RetentionNotice::query()
@@ -157,46 +123,33 @@ async fn keep_schedule(vereniging: VerenigingId, today: Date) -> laravel::Result
             .filter(RetentionNotice::boekjaar_id.eq(boekjaar.id))
             .filter(RetentionNotice::journal_entry_id.is_null())
             .filter(RetentionNotice::xaf_file_id.is_null())
-            .get()
+            .first()
             .await?;
-        send_due_notice(boekjaar, kept_until, today, &sent).await?;
-        if today <= kept_until || !warned(&sent, today) || !erase(boekjaar, today).await? {
+        let sent_on = match sent {
+            Some(sent) => sent.sent_on,
+            None => {
+                create!(RetentionNotice {
+                    boekjaar_id: boekjaar.id,
+                    sent_on: today,
+                })
+                .await?;
+                RetentionMailing {
+                    vereniging,
+                    boekjaar: boekjaar.id,
+                    xaf_file: None,
+                    deleted_from: deleted_from(kept_until, today)?,
+                }
+                .dispatch()
+                .await?;
+                today
+            }
+        };
+        if today < deleted_from(kept_until, sent_on)? || !erase(boekjaar, today).await? {
             break;
         }
     }
 
     Ok(())
-}
-
-/// Sends the notices about `boekjaar` that are due and not in `sent`.
-async fn send_due_notice(
-    boekjaar: &Boekjaar,
-    kept_until: Date,
-    today: Date,
-    sent: &[RetentionNotice],
-) -> laravel::Result<()> {
-    let due = Notice::unsent(kept_until, today, sent)?;
-    if due.is_empty() {
-        return Ok(());
-    }
-    let first = due.contains(&Notice::ThreeMonths);
-    for notice in due {
-        create!(RetentionNotice {
-            boekjaar_id: boekjaar.id,
-            notice,
-            sent_on: today,
-        })
-        .await?;
-    }
-    RetentionMailing {
-        vereniging: boekjaar.vereniging_id,
-        boekjaar: boekjaar.id,
-        first,
-        xaf_file: None,
-    }
-    .dispatch()
-    .await
-    .map(drop)
 }
 
 /// Deletes `boekjaar` in the database, but for its entries whose documents outlast it, and queues
@@ -327,8 +280,8 @@ pub struct RetentionMail {
 pub struct Year {
     pub starts_on: Date,
     pub ends_on: Date,
-    /// The last day it is kept.
-    pub kept_until: Date,
+    /// The first day it may be deleted.
+    pub deleted_from: Date,
     /// The entries that may belong to a claim still open, as [`RetentionMail`] lists them.
     pub open: Vec<String>,
     /// Whether the year is the closed file of a switch.
@@ -336,16 +289,16 @@ pub struct Year {
 }
 
 impl RetentionMail {
-    /// Writes the notice to the bestuur of `vereniging` that `year` is deleted after its last day,
+    /// Writes the notice to the bestuur of `vereniging` that `year` is deleted on or after its day,
     /// in `locale`.
     ///
     /// # Errors
     ///
-    /// Returns an error when the strings of `locale` cannot be read or the date leaves the calendar.
+    /// Returns an error when the strings of `locale` cannot be read.
     pub fn new(locale: Locale, vereniging: &str, year: &Year) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "boekjaar_retention")?;
         let why = crate::mail::why(&t, "boekjaar_retention")?.replace(":vereniging", vereniging);
-        let deleted_on = year.kept_until.checked_add(1.day())?.to_string();
+        let deleted_on = year.deleted_from.to_string();
         Ok(Self {
             subject: subject.replace(":vereniging", vereniging).replace(":date", &deleted_on),
             t,
@@ -409,12 +362,10 @@ async fn possibly_open(boekjaar: &Boekjaar) -> laravel::Result<Vec<String>> {
 pub struct RetentionMailing {
     pub vereniging: VerenigingId,
     pub boekjaar: BoekjaarId,
-    /// Whether the first notice is among those sent, which lists the entries that may be open.
-    #[serde(default)]
-    pub first: bool,
     /// The closed file read in before `boekjaar` when the notice is about that file.
-    #[serde(default)]
     pub xaf_file: Option<XafFileId>,
+    /// The first day it may be deleted.
+    pub deleted_from: Date,
 }
 
 // NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
@@ -444,7 +395,7 @@ impl RetentionMailing {
                     Year {
                         starts_on: file.starts_on,
                         ends_on: file.ends_on,
-                        kept_until: file.ends_on.checked_add(8.years())?,
+                        deleted_from: self.deleted_from,
                         open: Vec::new(),
                         xaf: true,
                     }
@@ -452,12 +403,8 @@ impl RetentionMailing {
                     Year {
                         starts_on: boekjaar.starts_on,
                         ends_on: boekjaar.ends_on,
-                        kept_until: boekjaar.kept_until()?,
-                        open: if self.first {
-                            possibly_open(&boekjaar).await?
-                        } else {
-                            Vec::new()
-                        },
+                        deleted_from: self.deleted_from,
+                        open: possibly_open(&boekjaar).await?,
                         xaf: false,
                     }
                 };

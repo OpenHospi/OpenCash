@@ -249,23 +249,13 @@ impl Boekjaar {
         }
     }
 
-    /// Tells whether the app still shows this boekjaar on `today`: until 7 years after its end.
-    /// The year after that it is reachable through the export only, and then it is deleted.
+    /// Returns the last day OpenCash keeps this boekjaar: 8 years after its end, a boekjaar end of
+    /// the vereniging. `erase_boekjaar` in the database holds the same rule.
     ///
     /// # Errors
     ///
     /// Returns an error when the date leaves the calendar.
-    // NOTE: BW 2:10 lid 3, AWR art. 52 lid 4 and docs/ARCHITECTURE.md 4.11 (owner, 2026-12-15).
-    pub fn in_app_on(&self, today: Date) -> laravel::Result<bool> {
-        Ok(today <= self.ends_on.checked_add(7.years())?)
-    }
-
-    /// Returns the last day OpenCash keeps this boekjaar: 7 years after its end plus the export
-    /// year, a boekjaar end of the vereniging. `erase_boekjaar` in the database holds the same rule.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the date leaves the calendar.
+    // NOTE: BW 2:10 lid 3, AWR art. 52 lid 4 (7 years) and docs/ARCHITECTURE.md 4.11: one year more.
     pub fn kept_until(&self) -> laravel::Result<Date> {
         Ok(self.ends_on.checked_add(8.years())?)
     }
@@ -284,32 +274,13 @@ pub struct Boekjaren {
 }
 
 impl Boekjaren {
-    /// Loads the boekjaren of `vereniging` the app shows, without those in their export year,
-    /// and picks `asked`, else the one that holds today in the Netherlands, else the newest.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `404` for a boekjaar of another vereniging, one in its export year, or a
-    /// vereniging without boekjaren.
-    pub async fn of(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
-        let today = today()?;
-        let mut all = Vec::new();
-        for boekjaar in Self::all(vereniging).await? {
-            if boekjaar.in_app_on(today)? {
-                all.push(boekjaar);
-            }
-        }
-
-        Self::pick(all, asked, today)
-    }
-
-    /// Loads every boekjaar of `vereniging` the export offers, those in their export year
-    /// included, and picks one as [`Boekjaren::of`] does.
+    /// Loads the boekjaren of `vereniging` that are not deleted, and picks `asked`, else the one that
+    /// holds today in the Netherlands, else the newest.
     ///
     /// # Errors
     ///
     /// Returns a `404` for a boekjaar of another vereniging or a vereniging without boekjaren.
-    pub async fn exportable(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
+    pub async fn of(vereniging: VerenigingId, asked: Option<BoekjaarId>) -> laravel::Result<Self> {
         Self::pick(Self::all(vereniging).await?, asked, today()?)
     }
 

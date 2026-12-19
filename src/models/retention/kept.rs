@@ -3,7 +3,7 @@
 
 //! The entries a deleted boekjaar keeps because a document of them is still current: an asset on
 //! the balance sheet, or a contract or claim the penningmeester marked "Actueel tot". Each goes on
-//! its own date, after the same three notices (docs/ARCHITECTURE.md 4.11).
+//! its own date, after the same notice (docs/ARCHITECTURE.md 4.11).
 
 use std::collections::BTreeMap;
 
@@ -16,7 +16,7 @@ use laravel::time::civil::Date;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{Erased, Notice, RetentionNotice, mail_recipients, queue_files, warned};
+use super::{Erased, RetentionNotice, deleted_from, mail_recipients, notice_due_on, queue_files};
 use crate::http::handlers::exports;
 use crate::http::handlers::language::Locale;
 use crate::models::{
@@ -96,8 +96,7 @@ impl Retention {
         }
     }
 
-    /// Returns the last day the entry stays in OpenCash: one year after its retention, for the
-    /// export only.
+    /// Returns the last day the entry stays in OpenCash: one year after its retention.
     ///
     /// # Errors
     ///
@@ -161,8 +160,8 @@ pub(super) async fn outlasting(boekjaar: &Boekjaar) -> laravel::Result<Vec<Journ
     Ok(outlasting)
 }
 
-/// Sends the notices that are due for the kept entries of `vereniging`, one mail per day of
-/// deletion, and deletes those whose day passed a week after their last notice.
+/// Sends the notice that is due for each kept entry of `vereniging`, one mail per day of deletion,
+/// and deletes those whose day came.
 ///
 /// # Errors
 ///
@@ -187,36 +186,39 @@ pub(super) async fn keep_schedule(vereniging: VerenigingId, today: Date) -> lara
         let Some(kept_until) = Retention::of(&entry, boekjaar.ends_on).await?.kept_until()? else {
             continue;
         };
-        if Notice::ThreeMonths.due_on(kept_until)? > today {
+        if notice_due_on(kept_until)? > today {
             continue;
         }
         let sent = RetentionNotice::query()
             .filter(RetentionNotice::vereniging_id.eq(vereniging))
             .filter(RetentionNotice::journal_entry_id.eq(Some(entry.id)))
-            .get()
+            .first()
             .await?;
-        let unsent = Notice::unsent(kept_until, today, &sent)?;
-        if !unsent.is_empty() {
-            mailings.entry(kept_until).or_default().push(entry.id);
-        }
-        for notice in unsent {
-            create!(RetentionNotice {
-                boekjaar_id: boekjaar.id,
-                journal_entry_id: Some(entry.id),
-                notice,
-                sent_on: today,
-            })
-            .await?;
-        }
-        if today > kept_until && warned(&sent, today) {
+        let sent_on = match sent {
+            Some(sent) => sent.sent_on,
+            None => {
+                create!(RetentionNotice {
+                    boekjaar_id: boekjaar.id,
+                    journal_entry_id: Some(entry.id),
+                    sent_on: today,
+                })
+                .await?;
+                mailings
+                    .entry(deleted_from(kept_until, today)?)
+                    .or_default()
+                    .push(entry.id);
+                today
+            }
+        };
+        if today >= deleted_from(kept_until, sent_on)? {
             due.push(entry.id);
         }
     }
-    for (kept_until, entries) in mailings {
+    for (deleted_from, entries) in mailings {
         KeptMailing {
             vereniging,
             entries,
-            kept_until,
+            deleted_from,
         }
         .dispatch()
         .await?;
@@ -263,15 +265,15 @@ pub struct KeptMail {
 
 impl KeptMail {
     /// Writes the notice to the bestuur of `vereniging` that `entries` (each its number and its
-    /// docRefs) go after `kept_until`, in `locale`.
+    /// docRefs) go on or after `deleted_from`, in `locale`.
     ///
     /// # Errors
     ///
-    /// Returns an error when the strings of `locale` cannot be read or the date leaves the calendar.
-    pub fn new(locale: Locale, vereniging: &str, entries: Vec<String>, kept_until: Date) -> laravel::Result<Self> {
+    /// Returns an error when the strings of `locale` cannot be read.
+    pub fn new(locale: Locale, vereniging: &str, entries: Vec<String>, deleted_from: Date) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "kept_retention")?;
         let why = crate::mail::why(&t, "kept_retention")?.replace(":vereniging", vereniging);
-        let deleted_on = kept_until.checked_add(1.day())?.to_string();
+        let deleted_on = deleted_from.to_string();
         Ok(Self {
             subject: subject.replace(":vereniging", vereniging).replace(":date", &deleted_on),
             t,
@@ -291,7 +293,8 @@ impl KeptMail {
 pub struct KeptMailing {
     pub vereniging: VerenigingId,
     pub entries: Vec<JournalEntryId>,
-    pub kept_until: Date,
+    /// The first day the entries may be deleted.
+    pub deleted_from: Date,
 }
 
 // NOTE: the retries of the framework's own queued mail (laravel-rust 0.4, queue::delivery). A
@@ -328,7 +331,10 @@ impl KeptMailing {
                 let name = Vereniging::find_or_fail(vereniging).await?.name;
                 let mut mails = Vec::new();
                 for (person, locale) in mail_recipients(vereniging).await? {
-                    mails.push((person, KeptMail::new(locale, &name, entries.clone(), self.kept_until)?));
+                    mails.push((
+                        person,
+                        KeptMail::new(locale, &name, entries.clone(), self.deleted_from)?,
+                    ));
                 }
 
                 Ok(mails)
