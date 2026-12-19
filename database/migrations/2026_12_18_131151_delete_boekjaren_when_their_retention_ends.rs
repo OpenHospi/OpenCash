@@ -117,8 +117,8 @@ REVOKE INSERT, UPDATE, DELETE ON kept_entries FROM opencash;
 const ERASE: &str = "
 -- Deletes `entries` with what hangs on them: their paid declaraties and the payment files left
 -- empty, their documents and those in `bonnen`, their bank lines, the assets bought in them with
--- every depreciation of those assets, and the bank statements and files up to `upto` that hold no
--- line any more. Only the owner's own functions call it, with the flag of `retention_erasing()`
+-- every depreciation of those assets, the bank statements and files up to `upto` that hold no
+-- line any more, and each relatie without a user that no line names any more. Only the owner's own functions call it, with the flag of `retention_erasing()`
 -- set; a row something kept still refers to stops it with a foreign key violation.
 CREATE FUNCTION erase_entries(v bigint, entries bigint[], bonnen bigint[], upto date)
     RETURNS TABLE (document_ids bigint[], bank_file_ids bigint[])
@@ -126,6 +126,7 @@ CREATE FUNCTION erase_entries(v bigint, entries bigint[], bonnen bigint[], upto 
 DECLARE
     paid bigint[];
     gone_assets bigint[];
+    named bigint[];
 BEGIN
     paid := ARRAY(SELECT d.id FROM declaraties d
                    WHERE d.vereniging_id = v AND d.status = 'uitbetaald'
@@ -158,8 +159,15 @@ BEGIN
                           WHERE s.vereniging_id = v AND l.journal_entry_id = ANY (entries));
     DELETE FROM asset_depreciations d WHERE d.vereniging_id = v AND d.asset_id = ANY (gone_assets);
     DELETE FROM assets s WHERE s.vereniging_id = v AND s.id = ANY (gone_assets);
+    named := ARRAY(SELECT DISTINCT l.relatie_id FROM journal_lines l
+                    WHERE l.vereniging_id = v AND l.journal_entry_id = ANY (entries) AND l.relatie_id IS NOT NULL);
     DELETE FROM journal_lines l WHERE l.vereniging_id = v AND l.journal_entry_id = ANY (entries);
     DELETE FROM journal_entries e WHERE e.vereniging_id = v AND e.id = ANY (entries);
+    -- A relatie keeps its name only while a line needs it (AVG art. 5 lid 1 onder e); a member's
+    -- stays with the member's account.
+    DELETE FROM relaties r
+     WHERE r.vereniging_id = v AND r.id = ANY (named) AND r.user_id IS NULL
+       AND NOT EXISTS (SELECT FROM journal_lines l WHERE l.vereniging_id = v AND l.relatie_id = r.id);
 
     RETURN NEXT;
 END $$;

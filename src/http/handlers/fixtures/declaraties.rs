@@ -83,6 +83,7 @@ pub async fn te_verwerken(Query(variant): Query<Variant>) -> laravel::Result<Pag
             "ledgerAccounts" => ledger,
             kostenplaatsen => kostenplaats_ids(),
             subkostenplaatsen => subkostenplaats_ids(&variant),
+            relaties => json!([]),
         },
     ))
 }
@@ -151,6 +152,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             ledgerAccounts => ledger,
             kostenplaatsen => kostenplaatsen(),
             subkostenplaatsen => subkostenplaatsen(&variant),
+            relaties => json!([]),
         },
     ))
 }
