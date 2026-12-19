@@ -120,6 +120,7 @@ mod tax_numbers;
 mod tls;
 mod traces;
 mod trial_balance;
+mod vereniging_switches;
 mod verenigingen;
 mod vrijwilligersregeling;
 mod xaf_import;

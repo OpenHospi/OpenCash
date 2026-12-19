@@ -144,6 +144,8 @@ pub mod te_verwerken;
 pub mod user_invitations;
 pub mod users;
 pub mod vereniging_logos;
+pub mod vereniging_switch_passkeys;
+pub mod vereniging_switches;
 pub mod vrijwilligersregeling_jaren;
 pub mod xaf_import_confirmations;
 pub mod xaf_imports;

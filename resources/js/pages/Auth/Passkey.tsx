@@ -13,7 +13,8 @@ import { forgetUnknownPasskey, getPasskey, type RequestOptions } from '@/passkey
  * Asks for a passkey: of one vereniging behind its own link, of any after the e-mail page, or of the
  * invited account to accept an invitation, which posts to the invitation link as `action`, or of a
  * role holder as the second factor after a sign-in through the issuer. An invitation may be accepted
- * through the vereniging's issuer instead.
+ * through the vereniging's issuer instead. A switch to another vereniging names `back`, the page it
+ * came from, in place of the other address.
  */
 export default function Passkey({
     vereniging,
@@ -21,12 +22,14 @@ export default function Passkey({
     options,
     action = '/sign-in/passkey',
     issuer = null,
+    back = null,
 }: {
     vereniging: string | null;
     recovery?: string | null;
     options: RequestOptions;
     action?: string;
     issuer?: InvitationIssuer | null;
+    back?: string | null;
 }) {
     const t = useMessages();
     const refused = usePage().flash.secondFactor === 'refused';
@@ -46,8 +49,8 @@ export default function Passkey({
             />
             {issuer && <InvitationIssuerButton issuer={issuer} />}
             <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
-                <Link href="/sign-in" className="underline underline-offset-4">
-                    {t.passkey.other}
+                <Link href={back ?? '/sign-in'} className="underline underline-offset-4">
+                    {back ? t.common.back : t.passkey.other}
                 </Link>
                 {recovery && (
                     <Link href={recovery} className="underline underline-offset-4">

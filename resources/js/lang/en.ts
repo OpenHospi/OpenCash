@@ -1437,6 +1437,11 @@ const en: Messages = {
         file: 'File',
         page: (current: number, last: number) => `Page ${current} of ${last}`,
     },
+    switcher: {
+        title: 'Associations',
+        switch: 'Switch association',
+        current: 'Current association',
+    },
     userMenu: {
         account: 'My account',
     },

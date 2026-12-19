@@ -74,11 +74,26 @@ pub async fn store(
     };
 
     let vereniging = ceremony.vereniging;
-    match Passkey::sign_in(&webauthn, &answer, ceremony.state, vereniging).await {
+    let outcome = Passkey::sign_in(&webauthn, &answer, ceremony.state, vereniging).await;
+
+    finish(outcome, vereniging, &auth, &session, &request, &request_id).await
+}
+
+/// Signs in the user a passkey sign-in admitted, with whether a hardware key is due, or answers its
+/// refusal; `vereniging` is the vereniging the ceremony was bound to.
+pub(crate) async fn finish(
+    outcome: laravel::Result<(User, bool)>,
+    vereniging: Option<VerenigingId>,
+    auth: &Auth<User>,
+    session: &Session,
+    request: &Request,
+    request_id: &RequestId,
+) -> laravel::Result<Redirect> {
+    match outcome {
         Ok((user, due)) => {
             auth.login(&user).await?;
-            SignedIn::start(&session, user.vereniging_id);
-            SignedIn::hardware_key_due(&session, due);
+            SignedIn::start(session, user.vereniging_id);
+            SignedIn::hardware_key_due(session, due);
             let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Send).await?;
 
             Ok(Redirect::intended(home::show, ())
