@@ -381,6 +381,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "mollie_transactions",
     "mollie_codings",
     "mollie_settlements",
+    "mollie_invoices",
     "retention_deletions",
     "retention_notices",
     "mollie_connections",
@@ -515,8 +516,9 @@ async fn delete_departed(vereniging: VerenigingId, today: Date) -> laravel::Resu
                 Err(error) if error.is::<KeyError>() => Default::default(),
                 read => read?,
             };
-            // NOTE: docs/ARCHITECTURE.md 5.1: OpenCash's access to the Mollie account ends with the
-            // vereniging; the refresh token decrypts only while the key exists.
+            // NOTE: docs/ARCHITECTURE.md 5.1: the refresh token decrypts only while the key exists, so
+            // it is revoked first; when OpenBao then keeps the key, the next run revokes it again,
+            // which Mollie refuses and `end` takes as ended.
             match MollieConnection::end_unattended(vereniging, "exit.delete").await {
                 Err(error) if error.is::<KeyError>() => {}
                 ended => ended?,

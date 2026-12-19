@@ -33,6 +33,7 @@ mod kvk_extract;
 mod leaving;
 mod mollie_connection;
 mod mollie_day;
+mod mollie_invoice;
 mod mollie_settlement;
 mod mollie_transaction;
 pub mod notice;
@@ -114,15 +115,17 @@ pub use leaving::{
     TENANT_TABLES,
 };
 pub use mollie_connection::{
-    MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,
+    MollieCongressusProfile, MollieConnection, MollieConnectionError, MollieOpening, MollieOpeningAccount, MollieStart,
 };
 pub use mollie_day::{
     Coding, MollieCoding, MollieCodingId, MollieDayBooking, MollieDayRow, Origin, ProposedRow, WaitingDay,
 };
+pub use mollie_invoice::{MollieInvoice, MollieInvoiceId, ProposedInvoice};
 pub use mollie_settlement::{
-    MollieSettlement, MollieSettlementBooking, MollieSettlementId, ProposedSettlement, SettlementFigures, to_cents,
+    MollieSettlement, MollieSettlementBooking, MollieSettlementId, Payouts, ProposedSettlement, SettlementFigures,
+    cost_coding, to_cents,
 };
-pub use mollie_transaction::{MollieTransaction, MollieTransactionId, recognition_key};
+pub use mollie_transaction::{Handling, MollieTransaction, MollieTransactionId, RefusedMovement, recognition_key};
 pub use passkey::notice::{PasskeyChange, PasskeyChangedMail, PasskeyNotice};
 pub use passkey::{
     Check, HardwareKeyMail, HardwareKeyNotice, Passkey, PasskeyError, PasskeyReset, Recovered, Recovery,
@@ -136,7 +139,7 @@ pub use second_factor::{FailedSecondFactorMail, FailedSecondFactorNotice, Second
 pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CodeCheck, Signup, SignupCode, SignupCodeMail, SignupSignIn,
-    SignupVereniging, TeamSignupMail, TeamSignupNotice, VerenigingKind, fast_lane, names_another_legal_form,
+    SignupVereniging, TeamSignupMail, TeamSignupNotice, VerenigingKind,
 };
 pub use subkostenplaats::{Figures, Subkostenplaats, SubkostenplaatsId};
 pub use user::{Person, User, UserId, Users};

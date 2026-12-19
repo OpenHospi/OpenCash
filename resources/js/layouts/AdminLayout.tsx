@@ -77,7 +77,7 @@ export function AdminLayout({
                                         <BreadcrumbSeparator className="hidden md:block" />
                                     </>
                                 )}
-                                <BreadcrumbItem>
+                                <BreadcrumbItem className="min-w-0">
                                     <BreadcrumbPage className="truncate">{title}</BreadcrumbPage>
                                 </BreadcrumbItem>
                             </BreadcrumbList>

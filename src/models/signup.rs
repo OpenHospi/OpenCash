@@ -73,7 +73,6 @@ pub struct Signup {
     pub board_role: BoardRole,
     pub about: Option<String>,
     pub link: Option<String>,
-    pub fast_lane: bool,
     pub kind: Option<VerenigingKind>,
     pub btw_plichtig: Option<bool>,
 }
@@ -103,38 +102,6 @@ pub struct Application<'a> {
     pub board_role: BoardRole,
     pub registration: &'a SignupVereniging,
     pub sign_in: SignupSignIn,
-}
-
-/// The words of a legal form other than a vereniging in a name.
-const OTHER_LEGAL_FORMS: [&str; 10] = [
-    "stichting",
-    "bv",
-    "b.v.",
-    "b.v",
-    "nv",
-    "n.v.",
-    "n.v",
-    "coöperatie",
-    "cooperatie",
-    "coop.",
-];
-
-/// Tells whether a name names a legal form other than a vereniging, such as "Stichting" or "B.V.".
-#[must_use]
-pub fn names_another_legal_form(name: &str) -> bool {
-    name.to_lowercase()
-        .split(|char: char| char.is_whitespace() || char == ',' || char == '(' || char == ')')
-        .any(|word| OTHER_LEGAL_FORMS.contains(&word))
-}
-
-/// Tells whether a signup goes to the front of the review queue: the KvK check passed, the number
-/// is in no other administration, the name names no other legal form, and the applicant signed in
-/// through the vereniging's Congressus issuer. It never activates a vereniging by itself.
-// NOTE: docs/ARCHITECTURE.md 4.3 (owner, 2026-12-15): a Congressus sign-in does not prove that the
-// site belongs to the KvK number, so a person still decides. The daily cap refuses the signup itself.
-#[must_use]
-pub fn fast_lane(check: KvkCheck, name: &str, sign_in: SignupSignIn) -> bool {
-    check == KvkCheck::Passed && sign_in == SignupSignIn::Congressus && !names_another_legal_form(name)
 }
 
 impl Signup {
@@ -186,7 +153,6 @@ impl Signup {
             board_role: application.board_role,
             about: registration.about.as_deref(),
             link: registration.link.as_deref(),
-            fast_lane: fast_lane(registration.kvk_check, &registration.name, application.sign_in),
             kind: registration.kind,
             btw_plichtig: registration.btw_plichtig,
         })
@@ -391,13 +357,12 @@ pub struct TeamSignupMail {
     city: String,
     kind: Option<String>,
     kvk_check: String,
-    fast_lane: String,
     link: String,
 }
 
 impl TeamSignupMail {
     /// Writes the notice of the signup of `vereniging` from `city`, with what its `kind` and KvK
-    /// `check` are, whether it took the `fast` lane, and a `link` to it in the admin dashboard.
+    /// `check` are, and a `link` to it in the admin dashboard.
     ///
     /// # Errors
     ///
@@ -408,7 +373,6 @@ impl TeamSignupMail {
         city: &str,
         kind: Option<VerenigingKind>,
         check: KvkCheck,
-        fast: bool,
         link: String,
     ) -> laravel::Result<Self> {
         let (t, subject) = crate::mail::strings(locale, "team_signup")?;
@@ -421,7 +385,6 @@ impl TeamSignupMail {
             .map(|kind| label("kinds", serde_json::to_value(kind)?))
             .transpose()?;
         let kvk_check = label("kvk_checks", serde_json::to_value(check)?)?;
-        let fast_lane = String::deserialize(&t["team_signup"][if fast { "yes" } else { "no" }])?;
 
         Ok(Self {
             subject: subject.replace(":vereniging", vereniging),
@@ -431,7 +394,6 @@ impl TeamSignupMail {
             city: city.to_owned(),
             kind,
             kvk_check,
-            fast_lane,
             link,
             t,
         })
@@ -478,15 +440,7 @@ impl TeamSignupNotice {
             })
             .await?;
         let link = route!(crate::http::handlers::admin::verenigingen::show, id)?;
-        let notice = TeamSignupMail::new(
-            Locale::Nl,
-            &name,
-            &signup.city,
-            signup.kind,
-            signup.kvk_check,
-            signup.fast_lane,
-            link,
-        )?;
+        let notice = TeamSignupMail::new(Locale::Nl, &name, &signup.city, signup.kind, signup.kvk_check, link)?;
         match MailKind::TeamSignupNotice.to(address).await? {
             Some(mail) => mail.send(notice).await.map(drop),
             None => Ok(()),

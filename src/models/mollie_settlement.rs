@@ -10,12 +10,10 @@ use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{
-    Account, AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, BtwStatus, Categories,
-    JournalEntry, JournalEntryId, KostenplaatsId, LedgerPolicy, MollieConnection, SubkostenplaatsId, User,
-    VerenigingId,
+    Account, AccountId, AuditAction, AuditRecord, Booking, BookingKind, BookingLine, Categories, JournalEntry,
+    JournalEntryId, KostenplaatsId, LedgerPolicy, MollieConnection, SubkostenplaatsId, User, VerenigingId,
 };
 use crate::mollie::{self, MollieError};
-use crate::rules::BtwTariefKind;
 
 super::id! {
     /// Identifies a Mollie settlement of a vereniging.
@@ -41,9 +39,8 @@ pub struct MollieSettlement {
     pub revenue_cents: i64,
     /// What Mollie withheld: the revenue less what it paid out.
     pub costs_cents: i64,
-    pub btw_cents: i64,
-    /// The part of the costs Mollie charged btw on, the btw included.
-    pub taxed_cents: i64,
+    /// The bank reference the transfer's line on the statement carries.
+    pub reference: Option<String>,
     #[default]
     pub journal_entry_id: Option<JournalEntryId>,
     #[default]
@@ -76,64 +73,48 @@ pub struct ProposedSettlement {
     pub amount: i64,
     pub revenue: i64,
     pub costs: i64,
-    pub btw: i64,
     pub account: Option<AccountId>,
     pub kostenplaats: Option<KostenplaatsId>,
     pub subkostenplaats: Option<SubkostenplaatsId>,
 }
 
-/// The cents of a settlement's figures, each summed per period at four decimals and rounded once.
+/// The cents of a settlement's figures.
 #[derive(Debug, PartialEq, Eq)]
 pub struct SettlementFigures {
     pub amount: i64,
     pub revenue: i64,
     pub costs: i64,
-    pub btw: i64,
-    pub taxed: i64,
 }
 
 impl SettlementFigures {
-    /// Sums the revenue, the btw and the taxed costs of each period of `settlement` and rounds each
-    /// sum once to cents; the costs are the revenue less what Mollie paid out.
+    /// Sums the revenue of each period of `settlement` and rounds each sum once to cents; the
+    /// costs are the revenue less what Mollie paid out.
     ///
     /// # Errors
     ///
     /// Returns [`MollieError::Unreadable`] for an amount that is not an exact euro amount at four
     /// decimals, or a sum that overflows.
-    // NOTE: docs/ARCHITECTURE.md 5.1 "Afronden en aftrekbare btw": per period and per kind, rounded
-    // once, half a cent away from zero; the difference with `amount` goes to the costs.
+    // NOTE: docs/ARCHITECTURE.md 5.1 "Afronden en aftrekbare btw": per period, rounded once, half
+    // a cent away from zero; the difference with `amount` goes to the costs.
     pub fn of(settlement: &mollie::Settlement) -> Result<Self, MollieError> {
         let overflow = || MollieError::Unreadable("settlement");
-        let mut figures = Self {
-            amount: settlement.amount.cents()?,
-            revenue: 0,
-            costs: 0,
-            btw: 0,
-            taxed: 0,
-        };
+        let amount = settlement.amount.cents()?;
+        let mut revenue = 0_i64;
         for period in settlement.periods.values().flat_map(|months| months.values()) {
-            let mut revenue = 0_i64;
-            let mut btw = 0_i64;
-            let mut taxed = 0_i64;
+            let mut exact = 0_i64;
             for line in &period.revenue {
-                revenue = revenue
+                exact = exact
                     .checked_add(line.amount_gross.ten_thousandths()?)
                     .ok_or_else(overflow)?;
             }
-            for line in &period.costs {
-                let Some(vat) = &line.amount_vat else { continue };
-                btw = btw.checked_add(vat.ten_thousandths()?).ok_or_else(overflow)?;
-                taxed = taxed
-                    .checked_add(line.amount_gross.ten_thousandths()?)
-                    .ok_or_else(overflow)?;
-            }
-            figures.revenue = figures.revenue.checked_add(to_cents(revenue)).ok_or_else(overflow)?;
-            figures.btw = figures.btw.checked_add(to_cents(btw)).ok_or_else(overflow)?;
-            figures.taxed = figures.taxed.checked_add(to_cents(taxed)).ok_or_else(overflow)?;
+            revenue = revenue.checked_add(to_cents(exact)).ok_or_else(overflow)?;
         }
-        figures.costs = figures.revenue.checked_sub(figures.amount).ok_or_else(overflow)?;
 
-        Ok(figures)
+        Ok(Self {
+            amount,
+            revenue,
+            costs: revenue.checked_sub(amount).ok_or_else(overflow)?,
+        })
     }
 }
 
@@ -150,18 +131,13 @@ impl MollieSettlement {
     ///
     /// Returns the errors of [`SettlementFigures::of`] and the database's error.
     pub async fn store(vereniging: VerenigingId, settlement: &mollie::Settlement, on: Date) -> laravel::Result<()> {
-        let SettlementFigures {
-            amount,
-            revenue,
-            costs,
-            btw,
-            taxed,
-        } = SettlementFigures::of(settlement)?;
+        let SettlementFigures { amount, revenue, costs } = SettlementFigures::of(settlement)?;
         let id = &settlement.id;
+        let reference = &settlement.reference;
         db::query!(
             "INSERT INTO mollie_settlements
-             (vereniging_id, mollie_id, settled_on, amount_cents, revenue_cents, costs_cents, btw_cents, taxed_cents)
-             VALUES ({vereniging}, {id}, {on}, {amount}, {revenue}, {costs}, {btw}, {taxed})
+             (vereniging_id, mollie_id, settled_on, amount_cents, revenue_cents, costs_cents, reference)
+             VALUES ({vereniging}, {id}, {on}, {amount}, {revenue}, {costs}, {reference})
              ON CONFLICT (vereniging_id, mollie_id) DO NOTHING"
         )
         .statement()
@@ -186,25 +162,7 @@ impl MollieSettlement {
         if waiting.is_empty() {
             return Ok(Vec::new());
         }
-        let last = Self::query()
-            .filter(Self::vereniging_id.eq(vereniging) & Self::account_id.is_not_null())
-            .order_by(Self::booked_at.desc())
-            .first()
-            .await?;
-        let (account, kostenplaats, subkostenplaats) = match last {
-            Some(last) => (last.account_id, last.kostenplaats_id, last.subkostenplaats_id),
-            None => {
-                let default = Account::query()
-                    .filter(
-                        Account::vereniging_id.eq(vereniging)
-                            & Account::number.eq(MOLLIE_KOSTEN)
-                            & Account::enabled.eq(true),
-                    )
-                    .first()
-                    .await?;
-                (default.map(|account| account.id), None, None)
-            }
-        };
+        let (account, kostenplaats, subkostenplaats) = cost_coding(vereniging).await?;
 
         Ok(waiting
             .into_iter()
@@ -214,7 +172,6 @@ impl MollieSettlement {
                 amount: settlement.amount_cents,
                 revenue: settlement.revenue_cents,
                 costs: settlement.costs_cents,
-                btw: settlement.btw_cents,
                 account,
                 kostenplaats,
                 subkostenplaats,
@@ -223,18 +180,16 @@ impl MollieSettlement {
     }
 
     /// Books the costs Mollie withheld from settlement `id` against the Mollie-saldo on the cost
-    /// account `form` names, with an audit record; a settlement without costs is only marked booked.
-    ///
-    /// While the vereniging is btw-plichtig on the day, the btw Mollie charged is voorbelasting on
-    /// the part of the costs it is on, and the rest of the costs carries none.
+    /// account `form` names, btw included, with an audit record; a settlement without costs is only
+    /// marked booked. The btw is deducted at Mollie's invoice ([`MollieInvoice`](crate::models::MollieInvoice)).
     ///
     /// # Errors
     ///
     /// Returns a `403` unless `actor` books the ledger, a `404` for another vereniging's settlement
     /// or without a Mollie-saldo account, a validation error on `account` for a settlement already
     /// booked or a refused booking, and the database's error.
-    // NOTE: Wet OB 1968 art. 15 lid 1 onder a: the btw Mollie states is the voorbelasting;
-    // docs/ARCHITECTURE.md 5.1: Mollie's costs are booked per settlement against the Mollie-saldo.
+    // NOTE: docs/ARCHITECTURE.md 5.1: Mollie's costs are booked per settlement against the
+    // Mollie-saldo; Wet OB 1968 art. 15 lid 1 onder a ties the deduction to the invoice.
     pub async fn confirm(
         actor: &User,
         source: &str,
@@ -264,8 +219,31 @@ impl MollieSettlement {
         let posted = match settlement.costs_cents {
             0 => None,
             costs => {
-                let plichtig = BtwStatus::plichtig_on(vereniging, settlement.settled_on).await?;
-                let booking = settlement.booking(&form, costs, plichtig, description)?;
+                let booking = Booking {
+                    kind: if costs > 0 { BookingKind::Uit } else { BookingKind::In },
+                    date: settlement.settled_on,
+                    description,
+                    from: None,
+                    to: None,
+                    cents: None,
+                    lines: vec![BookingLine {
+                        account: form.account,
+                        kostenplaats: form.kostenplaats,
+                        subkostenplaats: form.subkostenplaats,
+                        cents: Some(costs.checked_abs().or_abort(500)?),
+                        debit: None,
+                        credit: None,
+                        btw: None,
+                        btw_cents: None,
+                        rubriek: None,
+                        rgs_mutatie: None,
+                    }],
+                    concept: None,
+                    recurring: None,
+                    reason: Some(format!("Mollie {}", settlement.mollie_id)),
+                    document: None,
+                    files: None,
+                };
                 let entry = booking.entry_against(vereniging, Categories::Either, saldo).await?;
                 Some(JournalEntry::post(actor, source, entry).await?)
             }
@@ -288,54 +266,74 @@ impl MollieSettlement {
 
         Ok(posted)
     }
+}
 
-    /// The Geld uit of the costs against the Mollie-saldo, or the Geld in of a credit Mollie gave.
-    fn booking(
-        &self,
-        form: &MollieSettlementBooking,
-        costs: i64,
-        plichtig: bool,
-        description: String,
-    ) -> laravel::Result<Booking> {
-        let line = |cents, btw: Option<BtwTariefKind>, btw_cents| BookingLine {
-            account: form.account,
-            kostenplaats: form.kostenplaats,
-            subkostenplaats: form.subkostenplaats,
-            cents: Some(cents),
-            debit: None,
-            credit: None,
-            btw,
-            btw_cents,
-            rubriek: None,
-            rgs_mutatie: None,
-        };
-        let total = costs.checked_abs().or_abort(500)?;
-        // Mollie charges its costs at the general tariff; a pass-through fee carries no btw.
-        let taxed = self.taxed_cents.min(total);
-        let lines = if costs > 0 && plichtig && self.btw_cents > 0 && taxed > 0 {
-            let rest = total.checked_sub(taxed).or_abort(500)?;
-            let mut lines = vec![line(taxed, Some(BtwTariefKind::Hoog), Some(self.btw_cents))];
-            if rest > 0 {
-                lines.push(line(rest, None, None));
-            }
-            lines
-        } else {
-            vec![line(total, None, None)]
-        };
+/// The transfers Mollie made to the bank, which a bank line of the same amount that names the
+/// settlement's reference books against the Mollie-saldo.
+pub struct Payouts {
+    saldo: AccountId,
+    transfers: Vec<(i64, String)>,
+}
 
-        Ok(Booking {
-            kind: if costs > 0 { BookingKind::Uit } else { BookingKind::In },
-            date: self.settled_on,
-            description,
-            from: None,
-            to: None,
-            cents: None,
-            lines,
-            concept: None,
-            recurring: None,
-            reason: Some(format!("Mollie {}", self.mollie_id)),
-            document: None,
-            files: None,
-        })
+impl Payouts {
+    /// Reads the Mollie-saldo account and the settlements with a reference of `vereniging`; none
+    /// without a Mollie-saldo account.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: Mollie OpenAPI, schema `entity-settlement-base`: `reference` is "the settlement's bank
+    // reference, as found in your Mollie account and on your bank statement".
+    pub async fn of(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
+        let Some(saldo) = MollieConnection::of(vereniging)
+            .await?
+            .and_then(|connection| connection.account_id)
+        else {
+            return Ok(None);
+        };
+        let transfers = MollieSettlement::query()
+            .filter(MollieSettlement::vereniging_id.eq(vereniging) & MollieSettlement::reference.is_not_null())
+            .get()
+            .await?
+            .into_iter()
+            .filter_map(|settlement| Some((settlement.amount_cents, settlement.reference?)))
+            .collect();
+
+        Ok(Some(Self { saldo, transfers }))
     }
+
+    /// Returns the Mollie-saldo account when a bank line of `cents` with `description` is the
+    /// transfer of a settlement.
+    #[must_use]
+    pub fn account_for(&self, cents: i64, description: &str) -> Option<AccountId> {
+        self.transfers
+            .iter()
+            .any(|(amount, reference)| *amount == cents && description.contains(reference.as_str()))
+            .then_some(self.saldo)
+    }
+}
+
+/// The cost account Mollie's costs are proposed on: that of the last booked settlement, else the
+/// default chart's Mollie-kosten.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn cost_coding(
+    vereniging: VerenigingId,
+) -> laravel::Result<(Option<AccountId>, Option<KostenplaatsId>, Option<SubkostenplaatsId>)> {
+    let last = MollieSettlement::query()
+        .filter(MollieSettlement::vereniging_id.eq(vereniging) & MollieSettlement::account_id.is_not_null())
+        .order_by(MollieSettlement::booked_at.desc())
+        .first()
+        .await?;
+    if let Some(last) = last {
+        return Ok((last.account_id, last.kostenplaats_id, last.subkostenplaats_id));
+    }
+    let default = Account::query()
+        .filter(Account::vereniging_id.eq(vereniging) & Account::number.eq(MOLLIE_KOSTEN) & Account::enabled.eq(true))
+        .first()
+        .await?;
+
+    Ok((default.map(|account| account.id), None, None))
 }

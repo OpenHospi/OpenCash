@@ -73,7 +73,7 @@ interface Props {
     redacted: Redacted[];
     entry: Entry;
     /** The receipts and invoices of the entry. */
-    documents: (DocumentFile & { counterparty: boolean })[];
+    documents: (DocumentFile & { filePages: number; counterparty: boolean })[];
     /** The documents still to link, which the entry may get. */
     unlinked: { value: string; label: string }[];
     /** The active kostenplaatsen, for an asset made of a line. */

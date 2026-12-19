@@ -10,8 +10,8 @@ use laravel::config::app::Environment;
 use laravel::http::client::{self, PendingRequest, Response};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::config::mollie::App;
@@ -71,6 +71,15 @@ impl Access {
         Self {
             token: access_token,
             testmode: !matches!(laravel::config().app.env, Environment::Production),
+        }
+    }
+
+    /// A live access token whatever the environment, for a test of what only live mode reads.
+    #[must_use]
+    pub fn in_live_mode(access_token: String) -> Self {
+        Self {
+            token: access_token,
+            testmode: false,
         }
     }
 
@@ -170,7 +179,13 @@ pub struct Page<T> {
 
 #[derive(Debug, Deserialize)]
 struct Embedded<T> {
-    #[serde(alias = "balance_transactions", alias = "payment_links", alias = "payments")]
+    #[serde(
+        alias = "balance_transactions",
+        alias = "payment_links",
+        alias = "payments",
+        alias = "invoices",
+        alias = "profiles"
+    )]
     items: Vec<T>,
 }
 
@@ -276,14 +291,14 @@ pub async fn payment(access: &Access, id: &str) -> Result<Payment, MollieError> 
     .await
 }
 
-/// A settlement: what Mollie paid out and, per calendar month, the revenue and costs it counted
+/// A settlement: what Mollie paid out and, per calendar month, the revenue it counted
 /// (Mollie OpenAPI, schema `entity-settlement-base`).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settlement {
     pub id: String,
-    pub status: String,
-    pub settled_at: Option<String>,
+    /// The bank reference, as the transfer's line on the bank statement shows it.
+    pub reference: Option<String>,
     pub amount: Amount,
     /// The months of the settlement, by year and by month.
     #[serde(default)]
@@ -295,16 +310,12 @@ pub struct Settlement {
 pub struct Period {
     #[serde(default)]
     pub revenue: Vec<Subtotal>,
-    #[serde(default)]
-    pub costs: Vec<Subtotal>,
 }
 
-/// The revenue or the costs of one payment method in a period, at four decimals.
+/// The revenue of one payment method in a period, at four decimals.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Subtotal {
-    pub amount_net: Amount,
-    pub amount_vat: Option<Amount>,
     pub amount_gross: Amount,
 }
 
@@ -320,6 +331,30 @@ pub async fn settlement(access: &Access, id: &str) -> Result<Settlement, MollieE
         "settlement",
     )
     .await
+}
+
+/// Mollie's invoice of its costs for a month (Mollie OpenAPI, schema `entity-invoice`).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Invoice {
+    pub id: String,
+    /// The invoice number, such as `2024.10000`.
+    pub reference: String,
+    /// The invoice date, `YYYY-MM-DD`.
+    pub issued_at: String,
+    pub vat_amount: Amount,
+    pub gross_amount: Amount,
+}
+
+/// Reads a page of the organisation's invoices, newest first, from the id `from`.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+// NOTE: Mollie OpenAPI, operation `list-invoices` (scope invoices.read); parameter `list-sort`
+// defaults to newest first.
+pub async fn invoices(access: &Access, from: Option<&str>) -> Result<Page<Invoice>, MollieError> {
+    json(page(access.api(), from).get("/invoices"), "invoices").await
 }
 
 /// The opening of a balance report: what the balance held at the start of its first day.
@@ -379,6 +414,32 @@ pub async fn balance_report(access: &Access, on: Date) -> Result<BalanceReport, 
         "balance report",
     )
     .await
+}
+
+/// A website profile of the organisation (Mollie OpenAPI, schema `entity-profile-response`).
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Profile {
+    pub id: String,
+    pub name: String,
+}
+
+/// Reads every website profile of the organisation.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+// NOTE: Mollie OpenAPI, operation `list-profiles` (scope profiles.read).
+pub async fn profiles(access: &Access) -> Result<Vec<Profile>, MollieError> {
+    let mut profiles = Vec::new();
+    let mut from = None;
+    loop {
+        let page: Page<Profile> = json(page(access.api(), from.as_deref()).get("/profiles"), "profiles").await?;
+        from = page.next_from();
+        profiles.extend(page.into_items());
+        if from.is_none() {
+            return Ok(profiles);
+        }
+    }
 }
 
 /// Reads a page of the organisation's payment links.

@@ -40,6 +40,8 @@ pub struct Kept {
     pub original: Option<Vec<u8>>,
     /// One JPEG per page shown.
     pub pages: Vec<Vec<u8>>,
+    /// The pages of the file, shown or not.
+    pub file_pages: usize,
 }
 
 /// Why an upload cannot be kept.
@@ -108,6 +110,7 @@ pub fn photo(bytes: &[u8]) -> Result<Kept, Unreadable> {
     Ok(Kept {
         original: None,
         pages: vec![jpeg(&image)?],
+        file_pages: 1,
     })
 }
 
@@ -156,6 +159,7 @@ pub fn heic(bytes: &[u8]) -> Result<Kept, Unreadable> {
     Ok(Kept {
         original: None,
         pages: vec![jpeg(&fit(image))?],
+        file_pages: 1,
     })
 }
 
@@ -203,6 +207,7 @@ pub fn pdf(bytes: Vec<u8>, deadline: Instant) -> Result<Kept, Unreadable> {
     Ok(Kept {
         original: Some(original),
         pages: drawn,
+        file_pages: pages.len(),
     })
 }
 
