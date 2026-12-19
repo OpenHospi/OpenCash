@@ -15,8 +15,8 @@ use serde_json::{Value, json};
 
 use crate::models::Locale;
 use crate::models::{
-    Account, Asset, AssetError, AssetId, AssetKind, Boekjaar, BoekjaarId, BoekjaarState, Boekjaren, JournalEntry,
-    Kostenplaats, KostenplaatsId, LedgerPolicy, NewAsset, Opening, User, today,
+    Account, AccountId, Asset, AssetError, AssetId, AssetKind, Boekjaar, BoekjaarId, BoekjaarState, Boekjaren,
+    JournalEntry, Kostenplaats, KostenplaatsId, LedgerPolicy, NewAsset, Opening, User, today,
 };
 
 /// Picks the boekjaar whose depreciation the page proposes, and the disposal to preview.
@@ -50,6 +50,10 @@ pub async fn index(
             .or_abort(500)?
             .entry_number(entry.number))
     };
+    // NOTE: RGS 3.9: the group's Cae account holds the cumulatieve afschrijvingen, the figure the
+    // register calls Afgeschreven; the Vvp account holds the cost the book value comes from.
+    let shown = boekjaren.shown().id;
+    let ledger = |id: AccountId, number: &str| json!({ "href": format!("/rapporten/grootboek/{id}?boekjaar={shown}"), "number": number });
     let mut names: HashMap<AssetId, String> = HashMap::with_capacity(register.len());
     let mut assets = Vec::with_capacity(register.len());
     for row in &register {
@@ -69,6 +73,10 @@ pub async fn index(
             "kostenplaats": labels.get(&asset.kostenplaats_id),
             "account": row.account,
             "entry": row.entry,
+            "ledger": {
+                "depreciated": row.contra.as_ref().map(|(id, number)| ledger(*id, number)),
+                "bookValue": ledger(row.account_id, &row.account),
+            },
         }));
     }
     let mut pending = Vec::new();

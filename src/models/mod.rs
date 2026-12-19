@@ -21,6 +21,7 @@ mod congressus_collection;
 mod congressus_invoice;
 mod congressus_key;
 mod congressus_proposal;
+mod congressus_role;
 pub mod decision;
 mod declaratie;
 mod document;
@@ -104,6 +105,10 @@ pub use congressus_key::CongressusKey;
 pub use congressus_proposal::{
     Blocked, CongressusRevenueAccount, InvoiceBooking, InvoiceProposal, RateAccount, RateProposal, Receivables,
     Skipping, WriteOff, receivables,
+};
+pub use congressus_role::{
+    CongressusRoleMapping, CongressusRoleProposal, MappedRole, MappedSource, ProposalError, ProposalOutcome,
+    ProposedRole,
 };
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratieMail, DeclaratieNotice,

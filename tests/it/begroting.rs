@@ -619,6 +619,46 @@ async fn the_budget_report_sets_planned_reserves_against_the_resultaatbestemming
         ])
     );
 
+    // A reversed bestemming nets out within its own kind: it adds no onttrekking from the lustrum.
+    a.scope(async || {
+        let (d, c) = (Side::Debit, Side::Credit);
+        let extra = vec![
+            equity("0590", d, 20_000, None).await?,
+            equity("0510", c, 20_000, Some("BEivBerBerAvh")).await?,
+        ];
+        let posted = JournalEntry::post(
+            &pen,
+            "begroting-test",
+            NewEntry::new(date(2026, 11, 3), "Resultaatbestemming".to_owned(), extra)?,
+        )
+        .await?;
+        JournalEntry::reverse(&pen, "begroting-test", posted.id, date(2026, 11, 4), "Terug".to_owned()).await?;
+        Ok(())
+    })
+    .await?;
+    let report = get(&app, "/rapporten/kostenplaatsen", a, &pen).await;
+    assert_eq!(prop(&report, "reserveringen").as_array().map(Vec::len), Some(2));
+    assert_eq!(prop(&report, "reserveringen")[0]["booked"], json!(100_000));
+
+    // The export holds the same block as a table of its own (#904).
+    let csv = get(&app, "/rapporten/kostenplaatsen?formaat=csv", a, &pen).await;
+    let text = csv.assert_ok().text();
+    assert!(
+        text.ends_with(
+            "\n,,,,,\n\
+             Reserveringen,,,,,\n\
+             Omschrijving,Begroting,Realisatie,,,\n\
+             Toevoeging aan Bestemmingsreserve lustrum,1500.00,1000.00,,,\n\
+             Onttrekking aan Bestemmingsreserve overig,200.00,300.00,,,\n"
+        ),
+        "{text}"
+    );
+    for format in ["xlsx", "pdf"] {
+        get(&app, &format!("/rapporten/kostenplaatsen?formaat={format}"), a, &pen)
+            .await
+            .assert_ok();
+    }
+
     // A herbegroting starts as a copy, and the adopted version never changes.
     app.put(format!("/begrotingen/{}/vaststelling", books.begroting))
         .acting_as(&pen)

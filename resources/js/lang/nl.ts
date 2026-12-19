@@ -232,6 +232,10 @@ const nl = {
         other: 'Deze pagina kan niet worden getoond.',
     },
     validation: {
+        source: 'Kies een groep of map uit Congressus.',
+        mapped: 'Deze groep of map is al gekoppeld.',
+        function: 'Een functie hoort alleen bij een bestuursgroep, van hoogstens 255 tekens.',
+        noEmail: 'Dit lid heeft geen e-mailadres in Congressus; vul het daar in.',
         agreementAccepted:
             'Bevestig dat je bevoegd bent en de verwerkersovereenkomst en de gebruiksvoorwaarden accepteert.',
         endsBeforeStart: 'Kies een einddatum die niet voor de eerste boeking valt.',
@@ -1835,6 +1839,38 @@ const nl = {
         name: 'Naam',
         kvk: 'KvK-nummer',
         notices: 'Adres voor meldingen',
+    },
+    congressusRoles: {
+        button: 'Rollen uit Congressus',
+        title: 'Rollen uit Congressus',
+        mappings: 'Gekoppelde groepen',
+        noMappings: 'Nog geen groep gekoppeld.',
+        group: 'Groep',
+        folder: 'Map (elk jaar)',
+        source: 'Groep of map',
+        pick: 'Kies een groep of map',
+        kind: 'Stelt voor als',
+        function: 'Functie van de penningmeester',
+        functionHint: 'Een lid met deze functie in de groep wordt voorgesteld als penningmeester.',
+        add: 'Koppelen',
+        remove: 'Ontkoppelen',
+        sync: 'Nu ophalen',
+        confirmAll: 'Alles bevestigen',
+        confirmedAll: (confirmed: number, open: number) =>
+            `${confirmed === 1 ? '1 voorstel' : `${confirmed} voorstellen`} bevestigd.` +
+            (open === 0
+                ? ''
+                : ` ${open === 1 ? '1 voorstel kan' : `${open} voorstellen kunnen`} niet in één keer; bevestig ${open === 1 ? 'het' : 'ze'} los.`),
+        proposed: (count: number) => (count === 1 ? '1 nieuw voorstel.' : `${count} nieuwe voorstellen.`),
+        proposals: 'Voorstellen',
+        noProposals: 'Geen open voorstellen.',
+        since: 'Sinds',
+        invite: 'Krijgt een uitnodiging',
+        byEmail: 'Gevonden op e-mailadres',
+        confirm: 'Bevestigen',
+        dismiss: 'Afwijzen',
+        appointedOn: 'Benoemd door de ALV op',
+        notConnected: 'Koppel eerst Congressus onder Koppelingen.',
     },
     congressusInvite: {
         button: 'Uit Congressus',

@@ -161,9 +161,9 @@ impl Invitation {
             .map(drop)
     }
 
-    /// Invites people from the vereniging's Congressus member list as members who submit
-    /// declaraties, and mails each on the first day with room under the vereniging's daily number.
-    /// A person already a user of the vereniging is skipped.
+    /// Invites people from the vereniging's Congressus member list, each with the member id, as
+    /// members who submit declaraties, and mails each on the first day with room under the
+    /// vereniging's daily number. A person already a user of the vereniging is skipped.
     ///
     /// # Errors
     ///
@@ -172,7 +172,7 @@ impl Invitation {
     // NOTE: ASVS 5.0 2.4.1 and the decision on #709 (2026-12-18): the addresses come from the
     // vereniging's own member administration, so a daily number per vereniging limits the mail,
     // and the per-user hourly limit of a typed address does not apply.
-    pub async fn send_from_congressus(actor: &User, people: Vec<Person>) -> laravel::Result<FromCongressus> {
+    pub async fn send_from_congressus(actor: &User, people: Vec<(i64, Person)>) -> laravel::Result<FromCongressus> {
         let vereniging = actor.vereniging_id;
         vereniging.lock().await?;
         actor
@@ -182,7 +182,7 @@ impl Invitation {
         let today = today()?;
         let (mut day, mut used) = (today, Self::mailed(today).await?);
         let mut done = FromCongressus::default();
-        for person in people {
+        for (member, person) in people {
             let index = User::index_of_email(vereniging, &person.email).await?;
             let known = User::query()
                 .filter(User::vereniging_id.eq(vereniging))
@@ -197,7 +197,8 @@ impl Invitation {
                 day = day.tomorrow()?;
                 used = Self::mailed(day).await?;
             }
-            let user = User::register(vereniging, &person.name, &person.email).await?;
+            let mut user = User::register(vereniging, &person.name, &person.email).await?;
+            user.keep_congressus_member(member).await?;
             let invitation = create!(Invitation {
                 user_id: user.id,
                 sent_by: Some(actor.id),

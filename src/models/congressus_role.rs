@@ -1,0 +1,560 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! Roles proposed from Congressus groups (`docs/ARCHITECTURE.md` 4.4, "Rollen uit
+//! Congressus-groepen"; #56). A group or folder mapped by its API id proposes a role for each
+//! running membership; a proposal grants nothing until a person confirms it.
+
+use laravel::auth::Authorizable;
+use laravel::db;
+use laravel::errors::Status;
+use laravel::model::{create, model, update};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::congressus::Congressus;
+use crate::congressus::groups::Membership;
+use crate::encryption::{self, KeyError};
+use crate::models::{
+    AuditAction, AuditRecord, CongressusKey, Grant, Invitation, InvitationError, Person, Role, RoleError, RoleKind,
+    RolePolicy, User, UserId, VerenigingId, today,
+};
+
+/// The role a mapped group proposes for its members; the penningmeester follows from a function.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum MappedRole {
+    Bestuur,
+    Kascommissie,
+}
+
+/// The role a proposal offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum ProposedRole {
+    Penningmeester,
+    Bestuur,
+    Kascommissie,
+}
+
+/// What a person decided about a proposal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum ProposalOutcome {
+    Confirmed,
+    Dismissed,
+}
+
+/// Where a mapping takes its memberships from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MappedSource {
+    /// One group.
+    Group(i64),
+    /// A folder, whose groups of every year count.
+    Folder(i64),
+}
+
+/// A Congressus group or folder whose memberships propose a role.
+#[model]
+pub struct CongressusRoleMapping {
+    pub id: i64,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub group_id: Option<i64>,
+    pub folder_id: Option<i64>,
+    pub kind: MappedRole,
+    /// The group's or folder's name when it was mapped, encrypted.
+    pub label: Vec<u8>,
+    /// For a bestuur mapping, the membership function that proposes the penningmeester, encrypted.
+    pub penningmeester_function: Option<Vec<u8>>,
+    pub mapped_by: UserId,
+    #[default]
+    pub mapped_at: Timestamp,
+}
+
+/// A role proposed for a member of a mapped group, until a person confirms or dismisses it.
+#[model]
+pub struct CongressusRoleProposal {
+    pub id: i64,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub mapping_id: i64,
+    pub membership_id: i64,
+    pub member_id: i64,
+    pub kind: ProposedRole,
+    /// The membership's start, the default ALV date of a kascommissie role.
+    pub starts_on: Option<Date>,
+    /// The member's name, encrypted.
+    pub name: Vec<u8>,
+    /// The user the member is, when OpenCash knows one.
+    pub user_id: Option<UserId>,
+    /// Whether `user_id` was found by the e-mail address only, which the page says.
+    #[default]
+    pub by_email: bool,
+    pub outcome: Option<ProposalOutcome>,
+    pub decided_by: Option<UserId>,
+    pub decided_at: Option<Timestamp>,
+    #[default]
+    pub proposed_at: Timestamp,
+}
+
+/// Why a proposal cannot be confirmed.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum ProposalError {
+    /// The member has no e-mail address in Congressus, so no invitation can go out.
+    #[error("the member has no e-mail address")]
+    #[status(422)]
+    NoEmail,
+    /// A kascommissie role needs the date the ALV appointed it.
+    #[error("the kascommissie role needs its appointment date")]
+    #[status(422)]
+    NoAppointment,
+    /// Nobody confirms the own appointment as penningmeester.
+    #[error("nobody confirms the own appointment")]
+    #[status(403)]
+    Own,
+}
+
+impl CongressusRoleMapping {
+    /// Maps a Congressus group or folder to a role, with the function that proposes the
+    /// penningmeester for a bestuur mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` is the penningmeester, a [`KeyError`], and the database's
+    /// refusal of a group or folder mapped twice.
+    pub async fn add(
+        actor: &User,
+        source: MappedSource,
+        kind: MappedRole,
+        label: &str,
+        function: Option<&str>,
+    ) -> laravel::Result<Self> {
+        actor.authorize(RolePolicy::change, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let id = db::query!("SELECT nextval('congressus_role_mappings_id_seq')")
+            .scalar::<i64>()
+            .await?
+            .or_abort(500)?;
+        let seal = async |column: &str, text: &str| {
+            encryption::encrypt(
+                vereniging,
+                &format!("congressus_role_mappings/{id}/{column}"),
+                text.as_bytes(),
+            )
+            .await
+        };
+        let penningmeester_function = match function.map(str::trim).filter(|function| !function.is_empty()) {
+            Some(function) => Some(seal("penningmeester_function", function).await?),
+            None => None,
+        };
+        let (group_id, folder_id) = match source {
+            MappedSource::Group(group) => (Some(group), None),
+            MappedSource::Folder(folder) => (None, Some(folder)),
+        };
+        let mapping = create!(CongressusRoleMapping {
+            id,
+            vereniging_id: vereniging,
+            group_id,
+            folder_id,
+            kind,
+            label: seal("label", label.trim()).await?,
+            penningmeester_function,
+            mapped_by: actor.id,
+        })
+        .await?;
+        AuditRecord::write(Some(actor.id), AuditAction::CongressusMappingAdded, mapping.id, None).await?;
+
+        Ok(mapping)
+    }
+
+    /// Removes a mapping with the proposals it made; the roles confirmed stay.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` is the penningmeester, and a `404` for a mapping of another
+    /// vereniging or none.
+    pub async fn remove(actor: &User, id: i64) -> laravel::Result<()> {
+        actor.authorize(RolePolicy::change, ()).await?;
+        let mapping = Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id))
+            .first_or_fail()
+            .await?;
+        mapping.delete().await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::CongressusMappingRemoved, id, None).await
+    }
+
+    /// Decrypts the group's or folder's name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when it does not decrypt for this mapping.
+    pub async fn decrypt_label(&self) -> laravel::Result<String> {
+        self.open("label", &self.label).await
+    }
+
+    /// Decrypts the function that proposes the penningmeester, if the mapping has one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when it does not decrypt for this mapping.
+    pub async fn decrypt_function(&self) -> laravel::Result<Option<String>> {
+        match &self.penningmeester_function {
+            Some(sealed) => self.open("penningmeester_function", sealed).await.map(Some),
+            None => Ok(None),
+        }
+    }
+
+    async fn open(&self, column: &str, sealed: &[u8]) -> laravel::Result<String> {
+        let record = format!("congressus_role_mappings/{}/{column}", self.id);
+        let plain = encryption::decrypt(self.vereniging_id, &record, sealed).await?;
+
+        String::from_utf8(plain).map_err(|_| KeyError::Undecryptable.into())
+    }
+
+    /// Returns the memberships of the mapped group, or of every group in the mapped folder.
+    async fn memberships(&self, congressus: &Congressus) -> laravel::Result<Vec<Membership>> {
+        let groups = match (self.group_id, self.folder_id) {
+            (Some(group), _) => vec![group],
+            (None, Some(folder)) => congressus
+                .groups(Some(folder))
+                .await?
+                .items
+                .into_iter()
+                .map(|group| group.id)
+                .collect(),
+            (None, None) => Vec::new(),
+        };
+        if groups.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        Ok(congressus.group_memberships(&groups).await?.items)
+    }
+}
+
+impl CongressusRoleProposal {
+    /// Reads the memberships of every mapped group that run today and proposes the role each one
+    /// gives, unless the member already holds it or it was proposed before. Returns how many new
+    /// proposals there are.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` is the penningmeester, a `404` without a Congressus API key,
+    /// a [`crate::congressus::CongressusError`] when Congressus does not answer, and a [`KeyError`].
+    // NOTE: ASVS 5.0 8.2.1 and docs/ARCHITECTURE.md 4.4: a membership only proposes, so a change in
+    // Congressus never grants access by itself.
+    pub async fn sync(actor: &User) -> laravel::Result<u64> {
+        actor.authorize(RolePolicy::change, ()).await?;
+        let vereniging = actor.vereniging_id;
+        let congressus = CongressusKey::of(vereniging).await?.or_abort(404)?.api().await?;
+        let today = today()?;
+        let mappings = CongressusRoleMapping::query()
+            .filter(CongressusRoleMapping::vereniging_id.eq(vereniging))
+            .order_by(CongressusRoleMapping::id)
+            .get()
+            .await?;
+        let mut proposed = 0;
+        for mapping in mappings {
+            let function = mapping.decrypt_function().await?;
+            for membership in mapping.memberships(&congressus).await? {
+                if !membership.runs_on(today) {
+                    continue;
+                }
+                // The member's record is read only when the member id finds no user, for the
+                // e-mail address, or when a new proposal needs the name.
+                let mut member = None;
+                let (user, by_email) = match Self::user_of(vereniging, membership.member_id).await? {
+                    Some(user) => (Some(user.id), false),
+                    None => {
+                        let read = congressus.member(membership.member_id).await?;
+                        let user = match &read.email {
+                            Some(email) => {
+                                let index = User::index_of_email(vereniging, email).await?;
+                                User::query()
+                                    .filter(User::vereniging_id.eq(vereniging) & User::email_index.eq(index))
+                                    .first()
+                                    .await?
+                            }
+                            None => None,
+                        };
+                        member = Some(read);
+                        (user.as_ref().map(|user| user.id), user.is_some())
+                    }
+                };
+                let held = match user {
+                    Some(user) => Role::current()
+                        .filter(Role::vereniging_id.eq(vereniging) & Role::user_id.eq(user))
+                        .first()
+                        .await?
+                        .map(|role| role.kind),
+                    None => None,
+                };
+                let kind = match mapping.kind {
+                    MappedRole::Kascommissie => ProposedRole::Kascommissie,
+                    // NOTE: decision 2 on #56 (2026-12-19): the function proposes the penningmeester,
+                    // who is a bestuurslid or aspirant-penningmeester first (ARCHITECTURE 4.5).
+                    MappedRole::Bestuur
+                        if function.as_deref().is_some_and(|name| membership.has_function(name))
+                            && matches!(held, Some(RoleKind::Bestuur | RoleKind::AspirantPenningmeester)) =>
+                    {
+                        ProposedRole::Penningmeester
+                    }
+                    MappedRole::Bestuur => ProposedRole::Bestuur,
+                };
+                let holds = matches!(
+                    (kind, held),
+                    (ProposedRole::Penningmeester, Some(RoleKind::Penningmeester))
+                        | (
+                            ProposedRole::Bestuur,
+                            Some(RoleKind::Bestuur | RoleKind::Penningmeester)
+                        )
+                        | (ProposedRole::Kascommissie, Some(RoleKind::Kascommissie))
+                );
+                let known = Self::query()
+                    .filter(Self::vereniging_id.eq(vereniging))
+                    .filter(Self::membership_id.eq(membership.id) & Self::kind.eq(kind))
+                    .exists()
+                    .await?;
+                if holds || known {
+                    continue;
+                }
+                let member = match member {
+                    Some(member) => member,
+                    None => congressus.member(membership.member_id).await?,
+                };
+                let id = db::query!("SELECT nextval('congressus_role_proposals_id_seq')")
+                    .scalar::<i64>()
+                    .await?
+                    .or_abort(500)?;
+                let record = format!("congressus_role_proposals/{id}/name");
+                create!(CongressusRoleProposal {
+                    id,
+                    vereniging_id: vereniging,
+                    mapping_id: mapping.id,
+                    membership_id: membership.id,
+                    member_id: membership.member_id,
+                    kind,
+                    starts_on: membership.start,
+                    name: encryption::encrypt(vereniging, &record, member.name.as_bytes()).await?,
+                    user_id: user,
+                    by_email,
+                })
+                .await?;
+                proposed += 1;
+            }
+        }
+
+        Ok(proposed)
+    }
+
+    /// Returns the open proposals of the actor's vereniging, the oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn open_of(vereniging: VerenigingId) -> laravel::Result<Vec<Self>> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::outcome.is_null())
+            .order_by(Self::id)
+            .get()
+            .await
+    }
+
+    /// Decrypts the member's name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeyError`] when it does not decrypt for this proposal.
+    pub async fn decrypt_name(&self) -> laravel::Result<String> {
+        let record = format!("congressus_role_proposals/{}/name", self.id);
+        let plain = encryption::decrypt(self.vereniging_id, &record, &self.name).await?;
+
+        String::from_utf8(plain).map_err(|_| KeyError::Undecryptable.into())
+    }
+
+    /// Confirms a proposal. A penningmeester is appointed at once by a bestuurslid other than the
+    /// one proposed. A bestuur or kascommissie role changes the role a user holds, or goes out as an
+    /// invitation that grants it once accepted, as every new role does.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may decide this proposal, [`ProposalError::Own`] for the own
+    /// appointment, a `404` for an open proposal of another vereniging or none,
+    /// [`InvitationError::Bestuurslid`] for a kascommissie role of a bestuurslid, the other
+    /// [`ProposalError`]s, and the errors of [`Role::change`] and [`Invitation::send`].
+    pub async fn confirm(actor: &User, id: i64, appointed_on: Option<Date>) -> laravel::Result<()> {
+        let mut proposal = Self::locked(actor, id).await?;
+        let vereniging = actor.vereniging_id;
+        match proposal.kind {
+            ProposedRole::Penningmeester => {
+                actor.authorize(RolePolicy::appoint, ()).await?;
+                let user = proposal.user_id.or_abort(404)?;
+                if user == actor.id {
+                    return Err(ProposalError::Own.into());
+                }
+                Role::appoint_penningmeester(actor, user).await?;
+            }
+            ProposedRole::Bestuur | ProposedRole::Kascommissie => {
+                actor.authorize(RolePolicy::change, ()).await?;
+                let grant = match proposal.kind {
+                    ProposedRole::Kascommissie => Grant::Kascommissie {
+                        appointed_on: appointed_on
+                            .or(proposal.starts_on)
+                            .ok_or(ProposalError::NoAppointment)?,
+                    },
+                    _ => Grant::Bestuur,
+                };
+                let user = match proposal.user_id {
+                    Some(user) => Some(
+                        User::query()
+                            .filter(User::vereniging_id.eq(vereniging) & User::id.eq(user))
+                            .first_or_fail()
+                            .await?,
+                    ),
+                    None => None,
+                };
+                let held = match &user {
+                    Some(user) => Role::current()
+                        .filter(Role::vereniging_id.eq(vereniging) & Role::user_id.eq(user.id))
+                        .first()
+                        .await?
+                        .map(|role| role.kind),
+                    None => None,
+                };
+                // NOTE: BW 2:48 lid 2: the kascommissie is no part of the bestuur.
+                if matches!(grant, Grant::Kascommissie { .. })
+                    && matches!(held, Some(RoleKind::Penningmeester | RoleKind::Bestuur))
+                {
+                    return Err(InvitationError::Bestuurslid.into());
+                }
+                let mut user = match (user, held) {
+                    (Some(user), Some(_)) => {
+                        Role::change(actor, user.id, grant).await?;
+                        user
+                    }
+                    (Some(user), None) => {
+                        Invitation::send(actor, &user.person().await?, Some(grant)).await?;
+                        user
+                    }
+                    (None, _) => {
+                        let congressus = CongressusKey::of(vereniging).await?.or_abort(404)?.api().await?;
+                        let member = congressus.member(proposal.member_id).await?;
+                        let email = member.email.ok_or(ProposalError::NoEmail)?;
+                        Invitation::send(
+                            actor,
+                            &Person {
+                                name: member.name,
+                                email: email.clone(),
+                            },
+                            Some(grant),
+                        )
+                        .await?;
+                        let index = User::index_of_email(vereniging, &email).await?;
+                        User::query()
+                            .filter(User::vereniging_id.eq(vereniging) & User::email_index.eq(index))
+                            .first_or_fail()
+                            .await?
+                    }
+                };
+                if user.congressus_member_index.is_none() {
+                    user.keep_congressus_member(proposal.member_id).await?;
+                }
+            }
+        }
+        update!(proposal {
+            outcome: Some(ProposalOutcome::Confirmed),
+            decided_by: Some(actor.id),
+            decided_at: Some(laravel::now().timestamp()),
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::CongressusRoleConfirmed, proposal.id, None).await
+    }
+
+    /// Confirms every open proposal `actor` may decide, each in its own savepoint: the
+    /// penningmeester's for a holder of [`RolePolicy::appoint`] other than the one proposed, the
+    /// bestuur and kascommissie roles for a holder of [`RolePolicy::change`]. A kascommissie role
+    /// takes the start of its membership. Returns how many were confirmed and how many stay open
+    /// because [`Self::confirm`] refused them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may decide some proposal, a refusal of Congressus, and the
+    /// database's error.
+    // NOTE: owner rule of 2026-12-19 (#935): one action for what the confirming person may
+    // decide; a refusal of one proposal leaves it open and never stops the others.
+    pub async fn confirm_all(actor: &User) -> laravel::Result<(u64, u64)> {
+        let appoints = actor.can(RolePolicy::appoint, ()).await?;
+        let changes = actor.can(RolePolicy::change, ()).await?;
+        (appoints || changes).then_some(()).or_abort(403)?;
+        let (mut confirmed, mut open) = (0, 0);
+        for proposal in Self::open_of(actor.vereniging_id).await? {
+            let decides = match proposal.kind {
+                ProposedRole::Penningmeester => appoints && proposal.user_id != Some(actor.id),
+                ProposedRole::Bestuur | ProposedRole::Kascommissie => changes,
+            };
+            if !decides {
+                continue;
+            }
+            match db::transaction(async |_| Self::confirm(actor, proposal.id, None).await).await {
+                Ok(()) => confirmed += 1,
+                Err(error) if Self::refused(&error) => open += 1,
+                Err(error) => return Err(error),
+            }
+        }
+
+        Ok((confirmed, open))
+    }
+
+    /// Whether [`Self::confirm`] refused the proposal itself, so it stays open for a person.
+    fn refused(error: &laravel::Error) -> bool {
+        error.downcast_ref::<ProposalError>().is_some()
+            || error.downcast_ref::<InvitationError>().is_some()
+            || error.downcast_ref::<RoleError>().is_some()
+    }
+
+    /// Dismisses a proposal, which the next sync does not make again.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may decide this proposal, and a `404` for an open proposal of
+    /// another vereniging or none.
+    pub async fn dismiss(actor: &User, id: i64) -> laravel::Result<()> {
+        let mut proposal = Self::locked(actor, id).await?;
+        let policy = match proposal.kind {
+            ProposedRole::Penningmeester => actor.authorize(RolePolicy::appoint, ()).await,
+            ProposedRole::Bestuur | ProposedRole::Kascommissie => actor.authorize(RolePolicy::change, ()).await,
+        };
+        policy?;
+        update!(proposal {
+            outcome: Some(ProposalOutcome::Dismissed),
+            decided_by: Some(actor.id),
+            decided_at: Some(laravel::now().timestamp()),
+        })
+        .await?;
+
+        AuditRecord::write(Some(actor.id), AuditAction::CongressusRoleDismissed, proposal.id, None).await
+    }
+
+    /// Returns the user linked to a Congressus member.
+    async fn user_of(vereniging: VerenigingId, member: i64) -> laravel::Result<Option<User>> {
+        let index = User::index_of_congressus_member(vereniging, member).await?;
+
+        User::query()
+            .filter(User::vereniging_id.eq(vereniging) & User::congressus_member_index.eq(index))
+            .first()
+            .await
+    }
+
+    async fn locked(actor: &User, id: i64) -> laravel::Result<Self> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id) & Self::id.eq(id) & Self::outcome.is_null())
+            .lock_for_update()
+            .first_or_fail()
+            .await
+    }
+}

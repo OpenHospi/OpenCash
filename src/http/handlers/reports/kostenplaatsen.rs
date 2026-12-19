@@ -13,7 +13,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::account_name;
-use super::export::{Cell, Format, Table};
+use super::export::{Cell, Format, Section, Table};
 use crate::models::Locale;
 use crate::models::report::{self, Descriptions, Lines};
 use crate::models::{
@@ -98,6 +98,79 @@ struct Overview {
     onvoorzien: Row,
     total: Row,
     groups: BTreeMap<i16, String>,
+    reserveringen: Vec<Reservering>,
+}
+
+/// The planned toevoeging or onttrekking of one reserve in each version shown, and what the
+/// resultaatbestemming booked.
+struct Reservering {
+    toevoeging: bool,
+    /// The Dutch and the English name of the reserve.
+    reserve: (String, String),
+    budgets: Vec<i64>,
+    booked: i64,
+}
+
+impl Reservering {
+    /// Lists the reserveringen of `boekjaar` in the versions `shown`; a reserve and kind without
+    /// any amount stays out.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error, and a key error when a name does not decrypt.
+    // NOTE: docs/ARCHITECTURE.md 4.5: the reserveringen stand as their own block under the baten
+    // and lasten, from the resultaatbestemming; which accounts and how booked splits: decision on
+    // #859.
+    async fn of(boekjaar: &Boekjaar, shown: impl Iterator<Item = &Begroting>) -> laravel::Result<Vec<Self>> {
+        let mut planned = Vec::new();
+        for version in shown {
+            planned.push(version.reserve_lines().await?);
+        }
+        let booked = booked_reserves(boekjaar).await?;
+        let mut listed = Vec::new();
+        for account in Begroting::reserves(boekjaar.vereniging_id).await? {
+            let (added, withdrawn) = booked.get(&account.id).copied().unwrap_or_default();
+            for (toevoeging, booked) in [(true, added), (false, withdrawn)] {
+                let budgets: Vec<i64> = planned
+                    .iter()
+                    .map(|lines| {
+                        lines
+                            .get(&account.id)
+                            .map_or(0, |line| if toevoeging { line.toevoeging } else { line.onttrekking })
+                    })
+                    .collect();
+                if booked == 0 && budgets.iter().all(|&cents| cents == 0) {
+                    continue;
+                }
+                listed.push(Self {
+                    toevoeging,
+                    reserve: (account.name.clone(), account.name_en.clone()),
+                    budgets,
+                    booked,
+                });
+            }
+        }
+
+        Ok(listed)
+    }
+
+    fn name(&self, locale: Locale) -> &str {
+        account_name(locale, &self.reserve.0, &self.reserve.1)
+    }
+
+    fn props(&self, keys: &[String], locale: Locale) -> Value {
+        let budgets: serde_json::Map<String, Value> = keys
+            .iter()
+            .cloned()
+            .zip(self.budgets.iter().copied().map(Value::from))
+            .collect();
+        json!({
+            "kind": if self.toevoeging { "toevoeging" } else { "onttrekking" },
+            "reserve": self.name(locale),
+            "budgets": budgets,
+            "booked": self.booked,
+        })
+    }
 }
 
 impl Overview {
@@ -169,13 +242,14 @@ impl Overview {
         }
 
         Ok(Self {
-            versions,
-            shown,
             compare,
             rows,
             onvoorzien,
+            reserveringen: Reservering::of(boekjaar, shown.iter().map(|&place| &versions[place])).await?,
             total,
             groups: Kostenplaatsgroep::names(vereniging).await?,
+            versions,
+            shown,
         })
     }
 
@@ -241,6 +315,34 @@ impl Overview {
         if !self.shown.is_empty() {
             table.rows.push(self.onvoorzien.cells(table.text("onvoorzien")?)?);
         }
+        if !self.reserveringen.is_empty() {
+            let (toevoeging, onttrekking) = (table.text("toevoeging")?, table.text("onttrekking")?);
+            let mut columns = vec![table.text("description")?];
+            for version in self.shown() {
+                columns.push(version.decrypt_name().await?);
+            }
+            columns.push(realisatie);
+            let rows = self
+                .reserveringen
+                .iter()
+                .map(|reservering| {
+                    let kind = if reservering.toevoeging {
+                        &toevoeging
+                    } else {
+                        &onttrekking
+                    };
+                    std::iter::once(Cell::Text(format!("{kind} {}", reservering.name(locale))))
+                        .chain(reservering.budgets.iter().map(|&cents| Cell::Cents(cents)))
+                        .chain([Cell::Cents(reservering.booked)])
+                        .collect()
+                })
+                .collect();
+            table.sections.push(Section {
+                title: table.text("reserveringen")?,
+                columns,
+                rows,
+            });
+        }
 
         Ok(table)
     }
@@ -301,7 +403,12 @@ pub async fn index(
         Some(overview.onvoorzien.props(&keys, None)?)
     };
     let total = overview.total.props(&keys, None)?;
-    let reserveringen = reserveringen(&overview, boekjaar, &keys, Locale::of(&request)).await?;
+    let locale = Locale::of(&request);
+    let reserveringen: Vec<Value> = overview
+        .reserveringen
+        .iter()
+        .map(|reservering| reservering.props(&keys, locale))
+        .collect();
 
     Ok(inertia::render(
         "Rapporten/Kostenplaatsen",
@@ -317,56 +424,6 @@ pub async fn index(
         },
     )
     .into_response())
-}
-
-/// The planned toevoeging and onttrekking per reserve in each version shown, against what the
-/// resultaatbestemming of `boekjaar` booked; a reserve and kind without any amount stays out.
-// NOTE: docs/ARCHITECTURE.md 4.5: the reserveringen stand as their own block under the baten and
-// lasten, from the resultaatbestemming; which accounts and how booked splits: decision on #859.
-async fn reserveringen(
-    overview: &Overview,
-    boekjaar: &Boekjaar,
-    keys: &[String],
-    locale: Locale,
-) -> laravel::Result<Vec<Value>> {
-    let mut planned = Vec::with_capacity(overview.shown.len());
-    for version in overview.shown() {
-        planned.push(version.reserve_lines().await?);
-    }
-    let booked = booked_reserves(boekjaar).await?;
-    let mut listed = Vec::new();
-    for account in Begroting::reserves(boekjaar.vereniging_id).await? {
-        let lines: Vec<_> = planned.iter().map(|lines| lines.get(&account.id)).collect();
-        let (added, withdrawn) = booked.get(&account.id).copied().unwrap_or_default();
-        for (kind, booked, budget) in [
-            (
-                "toevoeging",
-                added,
-                lines
-                    .iter()
-                    .map(|line| line.map_or(0, |line| line.toevoeging))
-                    .collect::<Vec<_>>(),
-            ),
-            (
-                "onttrekking",
-                withdrawn,
-                lines
-                    .iter()
-                    .map(|line| line.map_or(0, |line| line.onttrekking))
-                    .collect(),
-            ),
-        ] {
-            if booked == 0 && budget.iter().all(|&cents| cents == 0) {
-                continue;
-            }
-            let reserve = account_name(locale, &account.name, &account.name_en);
-            let budgets: serde_json::Map<String, Value> =
-                keys.iter().cloned().zip(budget.into_iter().map(Value::from)).collect();
-            listed.push(json!({ "kind": kind, "reserve": reserve, "budgets": budgets, "booked": booked }));
-        }
-    }
-
-    Ok(listed)
 }
 
 /// Names a range of a hundred as its heading: "200 Commissies", or "200" without a name.
