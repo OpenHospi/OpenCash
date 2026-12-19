@@ -101,6 +101,8 @@ pub mod payment_file_releases;
 pub mod payment_files;
 pub mod penningmeester_proposals;
 pub mod penningmeesters;
+pub mod ponto_authorizations;
+pub mod ponto_connections;
 pub mod recovery_codes;
 pub mod recurring_bookings;
 pub mod recurring_skips;

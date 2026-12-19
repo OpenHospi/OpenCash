@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { DatePicker } from '@/components/DatePicker';
 import { type Numbered, NumberedSelect } from '@/components/numbered-select';
 
-import { Hint } from '@/components/hint';
+import { Hint, HintBadge } from '@/components/hint';
 import { SettingsLayout } from '@/components/settings-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -80,19 +80,38 @@ interface Props {
     } | null;
     setup: Setup;
     mollieAvailable: boolean;
+    ponto: Ponto | null;
+    pontoAvailable: boolean;
     canEdit: boolean;
+}
+
+/** The Ponto organisation and the accounts in its scope; no token or full IBAN reaches the page. */
+interface Ponto {
+    organization: string;
+    connectedAt: string;
+    accounts: { iban: string; registered: boolean; consentEndsAt: string | null; deprecated: boolean }[];
 }
 
 const SETTINGS = '/settings/koppelingen';
 const MOLLIE = '/integrations/mollie';
 const CONGRESSUS = '/integrations/congressus';
+const PONTO = '/integrations/ponto';
+const PONTO_PRICING = 'https://www.myponto.com/en/pricing';
 
 type SyncOutcome = 'synced' | 'expired' | 'refused' | 'no_financial_module' | 'unreachable';
 
 // The settings section Koppelingen: the vereniging's Congressus API key (docs/ARCHITECTURE.md 4.4)
 // and its own Mollie account, connected through Mollie Connect (5.1). No key or token reaches the
 // page. Only the penningmeester of an approved vereniging connects or disconnects.
-export default function Koppelingen({ congressus, mollie, setup, mollieAvailable, canEdit }: Props) {
+export default function Koppelingen({
+    congressus,
+    mollie,
+    setup,
+    mollieAvailable,
+    ponto,
+    pontoAvailable,
+    canEdit,
+}: Props) {
     const t = useMessages();
     const k = t.koppelingen;
     const format = useFormat();
@@ -184,6 +203,7 @@ export default function Koppelingen({ congressus, mollie, setup, mollieAvailable
                     </CardFooter>
                 )}
             </Card>
+            <PontoCard ponto={ponto} available={pontoAvailable} canEdit={canEdit} />
         </SettingsLayout>
     );
 }
@@ -233,6 +253,109 @@ function AutomaticSwitch({
                 </div>
             </Field>
         </div>
+    );
+}
+
+/** The bank accounts linked through Ponto Connect (docs/ARCHITECTURE.md 5.2). */
+function PontoCard({ ponto, available, canEdit }: { ponto: Ponto | null; available: boolean; canEdit: boolean }) {
+    const t = useMessages();
+    const k = t.koppelingen;
+    const p = k.ponto;
+    const format = useFormat();
+    const outcome = usePage().flash.ponto;
+    const message = typeof outcome === 'string' ? p.outcomes[outcome] : undefined;
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    {p.name}
+                    {ponto && (
+                        <Badge variant="secondary">
+                            <CheckIcon />
+                            {k.connected}
+                        </Badge>
+                    )}
+                </CardTitle>
+                <CardDescription>
+                    {ponto
+                        ? p.connectedTo(ponto.organization, format.date(ponto.connectedAt))
+                        : available
+                          ? p.line
+                          : p.unavailable}
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+                {message && (
+                    <Alert variant={outcome === 'connected' ? 'default' : 'destructive'}>
+                        <AlertDescription>{message}</AlertDescription>
+                    </Alert>
+                )}
+                {ponto &&
+                    (ponto.accounts.length === 0 ? (
+                        <p className="text-sm">{p.noAccounts}</p>
+                    ) : (
+                        <ul aria-label={p.accounts} className="flex flex-col gap-2 text-sm">
+                            {ponto.accounts.map((account) => (
+                                <li key={account.iban} className="flex flex-wrap items-center gap-2">
+                                    <span className="font-mono tabular-nums">{account.iban}</span>
+                                    {!account.registered && (
+                                        <HintBadge
+                                            icon={TriangleAlertIcon}
+                                            label={p.notRegistered}
+                                            text={p.notRegisteredWhy}
+                                        />
+                                    )}
+                                    {account.deprecated && <Badge variant="destructive">{p.deprecated}</Badge>}
+                                    {account.consentEndsAt && (
+                                        <span className="text-muted-foreground">
+                                            {p.consentEnds(format.date(account.consentEndsAt))}
+                                        </span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    ))}
+                {available && (
+                    <p className="text-sm text-muted-foreground">
+                        {p.pays}{' '}
+                        <a
+                            className="underline underline-offset-4"
+                            href={PONTO_PRICING}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            {p.pricing}
+                        </a>
+                    </p>
+                )}
+            </CardContent>
+            {canEdit && available && (
+                <CardFooter>
+                    {ponto ? (
+                        <AlertDialog>
+                            <AlertDialogTrigger render={<Button variant="outline" />}>
+                                {k.disconnect}
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>{k.disconnect}</AlertDialogTitle>
+                                    <AlertDialogDescription>{p.disconnectConfirm}</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => router.delete(PONTO, { preserveScroll: true })}>
+                                        {k.disconnect}
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    ) : (
+                        <Button onClick={() => router.post(PONTO)}>{p.connect}</Button>
+                    )}
+                </CardFooter>
+            )}
+        </Card>
     );
 }
 

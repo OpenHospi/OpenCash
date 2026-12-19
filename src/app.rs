@@ -22,6 +22,7 @@ use crate::http::middleware::{
 };
 use crate::mail::{SmtpRelay, SmtpTransport};
 use crate::models::{Decoding, Dns, SystemDns, Users};
+use crate::ponto::PontoClient;
 use crate::{routes, telemetry};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -179,7 +180,11 @@ pub fn configure() -> ApplicationBuilder {
                 Ok(SmtpTransport::new(relay, relay.tls()?)?)
             });
         })
-        .booted(|app| async move { app.resolve::<ClientInitGuard>().await.map(drop) })
+        .booted(|app| async move {
+            app.resolve::<ClientInitGuard>().await?;
+            // A Ponto setting that is missing or a certificate that does not read stops the server.
+            app.resolve::<PontoClient>().await.map(drop)
+        })
 }
 
 /// The Sentry event of a failure: its type, status and stack frames. Error messages can carry

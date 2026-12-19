@@ -1,23 +1,25 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! The settings section Koppelingen: the vereniging's Congressus API key (docs/ARCHITECTURE.md 4.4)
-//! and Mollie account (5.1).
+//! The settings section Koppelingen: the vereniging's Congressus API key (docs/ARCHITECTURE.md 4.4),
+//! Mollie account (5.1) and the bank accounts it links through Ponto (5.2).
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::config::Section;
 use laravel::http::RequestId;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use opencash_bank::MaskedIban;
 use serde_json::{Value, json};
 
 use crate::config::mollie::Mollie;
 use crate::http::handlers::language::Locale;
 use crate::models::{
     Account, Bookable, CongressusInvoice, CongressusKey, IntegrationPolicy, MollieConnection, MollieConnectionError,
-    RolePolicy, User, today,
+    PontoAccount, PontoConnection, RolePolicy, User, today,
 };
 use crate::mollie;
+use crate::ponto::PontoClient;
 
 /// Shows the Congressus API key and whether Mollie is connected, to which organisation and since
 /// when, and the Mollie-saldo account beside Mollie's balance; to the penningmeester also the
@@ -25,6 +27,7 @@ use crate::mollie;
 pub async fn index(
     Authenticated(user): Authenticated<User>,
     config: Section<Mollie>,
+    ponto_client: Inject<PontoClient>,
     request_id: RequestId,
     request: Request,
 ) -> laravel::Result<Page> {
@@ -88,6 +91,11 @@ pub async fn index(
         None => None,
     };
 
+    let ponto = match PontoConnection::of(user.vereniging_id).await? {
+        Some(connection) => Some(ponto(&connection).await?),
+        None => None,
+    };
+
     Ok(inertia::render(
         "Settings/Koppelingen",
         props! {
@@ -95,6 +103,8 @@ pub async fn index(
             mollie,
             setup,
             mollieAvailable => config.app().is_some(),
+            ponto,
+            pontoAvailable => ponto_client.enabled(),
             canEdit => can_edit,
         },
     ))
@@ -187,6 +197,26 @@ async fn profiles(connection: &mut MollieConnection) -> laravel::Result<Value> {
         }
         Err(error) => Err(error),
     }
+}
+
+/// The Ponto organisation and its accounts, each with its masked IBAN and whether the vereniging
+/// registered it.
+async fn ponto(connection: &PontoConnection) -> laravel::Result<Value> {
+    let mut accounts = Vec::new();
+    for account in PontoAccount::of(connection.vereniging_id).await? {
+        accounts.push(json!({
+            "iban": MaskedIban::of(&account.decrypt_iban().await?).to_string(),
+            "registered": account.bank_account_id.is_some(),
+            "consentEndsAt": account.authorization_expires_at,
+            "deprecated": account.deprecated,
+        }));
+    }
+
+    Ok(json!({
+        "organization": connection.decrypt_organization_name().await?,
+        "connectedAt": connection.connected_at,
+        "accounts": accounts,
+    }))
 }
 
 fn numbered(account: &Bookable, english: bool) -> Value {

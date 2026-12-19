@@ -16,6 +16,7 @@ pub mod models;
 pub mod mollie;
 pub mod oidc;
 pub mod outbound;
+pub mod ponto;
 pub mod routes;
 pub mod rules;
 #[path = "../database/seeders/mod.rs"]

@@ -305,6 +305,12 @@ pub enum AuditAction {
     /// The scheduled pull stored new movements of the vereniging's Mollie balance; the subject is
     /// the connection.
     MolliePulled,
+    /// The penningmeester linked the vereniging's bank accounts through Ponto Connect, or linked
+    /// them again; the subject is the connection.
+    PontoConnected,
+    /// The Ponto integration ended at Ponto and its token was forgotten: by the penningmeester, or
+    /// because the vereniging left or fell dormant; the subject is the connection.
+    PontoDisconnected,
     /// The penningmeester saved the vereniging's Congressus API key, or replaced it; the subject is
     /// the key's row.
     CongressusKeySaved,

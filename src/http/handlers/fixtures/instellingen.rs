@@ -288,6 +288,14 @@ fn mollie(variant: &Variant) -> Page {
             }),
             setup,
             mollieAvailable => true,
+            ponto => json!({
+                "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
+                "accounts": [
+                    { "iban": "…0101", "registered": true, "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false },
+                    { "iban": "…0202", "registered": false, "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false },
+                ],
+            }),
+            pontoAvailable => true,
             canEdit => writes(&variant.role),
         },
     )

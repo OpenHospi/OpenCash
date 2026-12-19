@@ -44,6 +44,7 @@ opencash-xaf = { version = "0.1.0", path = "crates/opencash-xaf" }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client"] }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
+pkcs8 = { version = "0.11.0", features = ["encryption", "pem"] }
 printpdf = { version = "0.13.2", default-features = false }
 rust_xlsxwriter = { version = "0.106.0", default-features = false }
 # Failures to Sentry over rustls through the framework's error reporter (src/app.rs); traces go

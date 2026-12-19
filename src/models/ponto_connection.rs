@@ -1,0 +1,338 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+use laravel::auth::Authorizable;
+use laravel::db;
+use laravel::errors::Status;
+use laravel::model::{create, model};
+use laravel::prelude::*;
+use laravel::str::Uuid;
+use laravel::time::Timestamp;
+
+use crate::encryption;
+use crate::models::{
+    AuditAction, AuditRecord, BankAccount, BankAccountId, IntegrationPolicy, User, UserId, VerenigingId, typed_iban,
+};
+use crate::ponto::{self, PontoClient, PontoError, Tokens, UserInfo};
+
+/// The vereniging's Ponto Connect integration, through which OpenCash reads its bank accounts
+/// (`docs/ARCHITECTURE.md` 5.2). A vereniging has at most one, and an organisation of Ponto serves
+/// one vereniging.
+#[model(table = "ponto_connections")]
+pub struct PontoConnection {
+    pub id: i64,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    /// The organisation in Ponto, readable so the integration ends without a token.
+    pub organization_id: Uuid,
+    /// Encrypted as record `ponto_connections/<id>/refresh_token`; never shown or logged.
+    pub refresh_token: Vec<u8>,
+    /// Encrypted as record `ponto_connections/<id>/organization_name`.
+    pub organization_name: Vec<u8>,
+    pub connected_by: UserId,
+    #[default]
+    pub connected_at: Timestamp,
+}
+
+/// An account in the integration's scope, linked to the registered bank account of its IBAN.
+#[model(table = "ponto_accounts")]
+pub struct PontoAccount {
+    pub id: i64,
+    #[default]
+    pub vereniging_id: VerenigingId,
+    pub ponto_connection_id: i64,
+    pub ponto_account_id: Uuid,
+    /// Encrypted as record `ponto_accounts/<id>/iban`.
+    pub iban: Vec<u8>,
+    pub currency: String,
+    /// The registered bank account with the same IBAN, if the vereniging registered it.
+    #[default]
+    pub bank_account_id: Option<BankAccountId>,
+    /// When the bank's consent ends, as Ponto expects it.
+    #[default]
+    pub authorization_expires_at: Option<Timestamp>,
+    #[default]
+    pub deprecated: bool,
+}
+
+/// Why linking or unlinking Ponto did not happen.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum PontoConnectionError {
+    /// This server has no Ponto Connect application.
+    #[error("this server has no Ponto Connect application")]
+    #[status(503)]
+    NotConfigured,
+    /// Ponto granted less than OpenCash asks.
+    #[error("Ponto granted fewer scopes than OpenCash asks")]
+    #[status(422)]
+    MissingScope,
+    /// The Ponto organisation is linked to another vereniging.
+    #[error("the Ponto organisation is linked to another vereniging")]
+    #[status(409)]
+    Taken,
+    /// Ponto gave no usable answer.
+    #[error(transparent)]
+    #[status(502)]
+    Ponto(#[from] PontoError),
+}
+
+impl PontoConnection {
+    /// Returns the Ponto connection of `vereniging`, if it has one.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn of(vereniging: VerenigingId) -> laravel::Result<Option<Self>> {
+        Self::query().filter(Self::vereniging_id.eq(vereniging)).first().await
+    }
+
+    /// Stores the integration Ponto granted to `actor`'s vereniging, or replaces an earlier one, and
+    /// the accounts in its scope, with an audit record. `access` is the access token issued with
+    /// `tokens`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may connect integrations, [`PontoConnectionError::MissingScope`]
+    /// when Ponto granted less than [`ponto::SCOPES`], [`PontoConnectionError::Taken`] for an
+    /// organisation another vereniging linked, a [`encryption::KeyError`] and the database's error.
+    // NOTE: Ponto Connect v2 services, "Recording Relevant Information": the organisation id (`sub`
+    // at user info) is recorded right after the authorization.
+    pub async fn connect(
+        actor: &User,
+        ponto: &PontoClient,
+        tokens: &Tokens,
+        organization: &UserInfo,
+        accounts: &[ponto::Account],
+        source: &str,
+    ) -> laravel::Result<Self> {
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
+        let granted: Vec<&str> = tokens.scope.split_whitespace().collect();
+        if !ponto::SCOPES.split(' ').all(|scope| granted.contains(&scope)) {
+            return Err(PontoConnectionError::MissingScope.into());
+        }
+        let refresh_token = tokens
+            .refresh_token
+            .as_deref()
+            .ok_or(PontoConnectionError::Ponto(PontoError::Unreadable("refresh token")))?;
+        let organization_id =
+            Uuid::parse_str(&organization.sub).map_err(|_| PontoError::Unreadable("organisation id"))?;
+        let vereniging = actor.vereniging_id;
+        // Each connection starts over, so the accounts follow the scope of the new authorization;
+        // an integration with another organisation ends at Ponto first, so Ponto stops billing it.
+        if let Some(existing) = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .lock_for_update()
+            .first()
+            .await?
+        {
+            if existing.organization_id == organization_id {
+                existing.delete().await?;
+            } else {
+                existing.end(Some(actor.id), ponto, source).await?;
+            }
+        }
+        // The id comes first, because it is bound into the ciphertext.
+        let id = db::query!("SELECT nextval('ponto_connections_id_seq')")
+            .scalar::<i64>()
+            .await?
+            .or_abort(500)?;
+        let refresh_token = encryption::encrypt(
+            vereniging,
+            &encryption::record("ponto_connections", id, "refresh_token"),
+            refresh_token.as_bytes(),
+        )
+        .await?;
+        let organization_name = encryption::encrypt(
+            vereniging,
+            &encryption::record("ponto_connections", id, "organization_name"),
+            organization.name.as_bytes(),
+        )
+        .await?;
+        // A savepoint, so a refused insert leaves the request's transaction usable.
+        let created = db::transaction(async |_| {
+            create!(PontoConnection {
+                id,
+                vereniging_id: vereniging,
+                organization_id,
+                refresh_token,
+                organization_name,
+                connected_by: actor.id,
+            })
+            .await
+        })
+        .await;
+        let connection = match created {
+            Err(error) if db::is_unique_violation(&error) => return Err(PontoConnectionError::Taken.into()),
+            created => created?,
+        };
+        for account in accounts {
+            PontoAccount::store(&connection, account).await?;
+        }
+        AuditRecord::write(Some(actor.id), AuditAction::PontoConnected, connection.id, Some(source)).await?;
+
+        Ok(connection)
+    }
+
+    /// Ends the integration of `actor`'s vereniging at Ponto and removes it with its accounts,
+    /// with an audit record; the lines read from Ponto stay.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may connect integrations, a `404` without a connection, and
+    /// the errors of [`Self::end`].
+    pub async fn disconnect(actor: &User, ponto: &PontoClient, source: &str) -> laravel::Result<()> {
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
+        let connection = Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id))
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)?;
+
+        connection.end(Some(actor.id), ponto, source).await
+    }
+
+    /// Ends and removes the integration of `vereniging`, if it has one, with no person acting: for
+    /// a vereniging that leaves OpenCash or falls dormant, so Ponto stops billing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Self::end`].
+    pub async fn end_unattended(vereniging: VerenigingId, source: &str) -> laravel::Result<()> {
+        let Some(connection) = Self::of(vereniging).await? else {
+            return Ok(());
+        };
+        let ponto = laravel::resolve::<PontoClient>().await?;
+
+        connection.end(None, &ponto, source).await
+    }
+
+    /// Ends the integration at Ponto by its organisation id, then removes the connection.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PontoConnectionError::NotConfigured`] without a Ponto application, and a
+    /// [`PontoConnectionError::Ponto`] when Ponto cannot be reached or refuses for another reason
+    /// than an integration that ended already; the connection stays then, so a retry ends it.
+    // NOTE: Ponto Connect v2 services, "Billing": billing continues until the integration is
+    // revoked; FAQ "How can I revoke an integration if my refresh token is expired?".
+    async fn end(self, actor: Option<UserId>, ponto: &PontoClient, source: &str) -> laravel::Result<()> {
+        match ponto.revoke_integration(&self.organization_id.to_string()).await {
+            Ok(()) | Err(PontoError::Refused { status: 404, .. }) => {}
+            Err(PontoError::NotConfigured) => return Err(PontoConnectionError::NotConfigured.into()),
+            Err(error) => return Err(PontoConnectionError::Ponto(error).into()),
+        }
+        let id = self.id;
+        self.delete().await?;
+
+        AuditRecord::write(actor, AuditAction::PontoDisconnected, id, Some(source)).await
+    }
+
+    /// Decrypts the name of the Ponto organisation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`encryption::KeyError`] when it does not decrypt for this connection.
+    pub async fn decrypt_organization_name(&self) -> laravel::Result<String> {
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("ponto_connections", self.id, "organization_name"),
+            &self.organization_name,
+        )
+        .await
+    }
+
+    /// Decrypts the refresh token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`encryption::KeyError`] when it does not decrypt for this connection.
+    pub async fn decrypt_refresh_token(&self) -> laravel::Result<String> {
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("ponto_connections", self.id, "refresh_token"),
+            &self.refresh_token,
+        )
+        .await
+    }
+}
+
+impl PontoAccount {
+    /// Returns the accounts of `vereniging`'s integration, in the order Ponto listed them.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn of(vereniging: VerenigingId) -> laravel::Result<Vec<Self>> {
+        Self::query()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .order_by(Self::id.asc())
+            .get()
+            .await
+    }
+
+    /// Stores an account of the integration's scope, linked to the registered bank account of its
+    /// IBAN when there is one.
+    async fn store(connection: &PontoConnection, account: &ponto::Account) -> laravel::Result<Self> {
+        let vereniging = connection.vereniging_id;
+        let attributes = &account.attributes;
+        let ponto_account_id = Uuid::parse_str(&account.id).map_err(|_| PontoError::Unreadable("account id"))?;
+        // NOTE: Ponto Connect v2 API reference, "Account": `reference` is the IBAN when
+        // `referenceType` is `IBAN`; an account with another reference links to no bank account.
+        let iban = (attributes.reference_type == "IBAN")
+            .then(|| typed_iban(&attributes.reference))
+            .flatten();
+        let bank_account_id = match &iban {
+            Some(iban) => BankAccount::by_iban(vereniging, iban).await?.map(|found| found.id),
+            None => None,
+        };
+        let authorization_expires_at = match &attributes.authorization_expiration_expected_at {
+            Some(at) => Some(
+                at.parse::<Timestamp>()
+                    .map_err(|_| PontoError::Unreadable("authorizationExpirationExpectedAt"))?,
+            ),
+            None => None,
+        };
+        if !attributes.currency.bytes().all(|byte| byte.is_ascii_uppercase()) || attributes.currency.len() != 3 {
+            return Err(PontoConnectionError::Ponto(PontoError::Unreadable("currency")).into());
+        }
+        // The id comes first, because it is bound into the ciphertext.
+        let id = db::query!("SELECT nextval('ponto_accounts_id_seq')")
+            .scalar::<i64>()
+            .await?
+            .or_abort(500)?;
+        let sealed = encryption::encrypt(
+            vereniging,
+            &encryption::record("ponto_accounts", id, "iban"),
+            attributes.reference.as_bytes(),
+        )
+        .await?;
+
+        create!(PontoAccount {
+            id,
+            vereniging_id: vereniging,
+            ponto_connection_id: connection.id,
+            ponto_account_id,
+            iban: sealed,
+            currency: attributes.currency.clone(),
+            bank_account_id,
+            authorization_expires_at,
+            deprecated: attributes.deprecated,
+        })
+        .await
+    }
+
+    /// Decrypts the account's reference, its IBAN for an IBAN account.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`encryption::KeyError`] when it does not decrypt for this account.
+    pub async fn decrypt_iban(&self) -> laravel::Result<String> {
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("ponto_accounts", self.id, "iban"),
+            &self.iban,
+        )
+        .await
+    }
+}
