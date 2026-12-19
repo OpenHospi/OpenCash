@@ -22,9 +22,10 @@ use crate::models::{
 
 /// Every encrypted column as `(table, column)`, which [`ReplaceDataKey`] re-encrypts. A value's
 /// record is `<table>/<id>/<column>`, as the models bind it. The blind indexes are rebuilt from the
-/// values they index (`users.email`, `users.issuer_subject`, `users.issuer_iban`, `bank_accounts.iban`, the
-/// line key and counterparty IBAN in `bank_lines.details`, the IBAN of a declaratie), and the files of each
-/// document and each kept bank statement file in storage move too.
+/// values they index (`users.email`, `users.issuer_subject`, `users.issuer_iban`,
+/// `users.congressus_member`, `bank_accounts.iban`, the line key and counterparty IBAN in
+/// `bank_lines.details`, the IBAN of a declaratie), and the files of each document and each kept
+/// bank statement file in storage move too.
 pub const ENCRYPTED: &[(&str, &str)] = &[
     ("recurring_bookings", "form"),
     ("recurring_bookings", "iban"),
@@ -36,6 +37,10 @@ pub const ENCRYPTED: &[(&str, &str)] = &[
     ("users", "locale"),
     ("users", "issuer_subject"),
     ("users", "issuer_iban"),
+    ("users", "congressus_member"),
+    ("congressus_role_mappings", "label"),
+    ("congressus_role_mappings", "penningmeester_function"),
+    ("congressus_role_proposals", "name"),
     ("issuers", "client_secret"),
     ("mollie_connections", "refresh_token"),
     ("mollie_connections", "organization"),
@@ -323,7 +328,7 @@ async fn reencrypt(vereniging: VerenigingId, table: &str, column: &str, attempt:
     }
 }
 
-/// Rebuilds the blind indexes of every user's e-mail address, issuer IBAN and issuer subject under
+/// Rebuilds the blind indexes of every user's e-mail address, issuer IBAN, issuer subject and Congressus member under
 /// the current index key, a batch per transaction, and returns how many changed.
 async fn reindex_users(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt) -> laravel::Result<u64> {
     let mut after = 0_i64;
@@ -376,6 +381,20 @@ async fn reindex_users(vereniging: VerenigingId, keys: &Keys, attempt: &Attempt)
                         if user.issuer_subject_index.as_ref() != Some(&index) {
                             db::query!(
                                 "UPDATE users SET issuer_subject_index = {index}
+                                 WHERE vereniging_id = {vereniging} AND id = {user.id}"
+                            )
+                            .update()
+                            .await?;
+                            count += 1;
+                        }
+                    }
+                    if let Some(sealed) = &user.congressus_member {
+                        let record = format!("users/{}/congressus_member", user.id);
+                        let member = keys.open(vereniging, &record, sealed)?;
+                        let index = encryption::blind_index(vereniging, "users.congressus_member", &member).await?;
+                        if user.congressus_member_index.as_ref() != Some(&index) {
+                            db::query!(
+                                "UPDATE users SET congressus_member_index = {index}
                                  WHERE vereniging_id = {vereniging} AND id = {user.id}"
                             )
                             .update()

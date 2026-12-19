@@ -36,6 +36,7 @@ pub async fn vereniging(
         "gebruikers" => users(&variant),
         "kostenplaatsen" => kostenplaatsen(&variant),
         "congressus-leden" => congressus_leden(&variant),
+        "congressus-rollen" => congressus_rollen(&variant),
         "begroting" => begroting(budget.versie, &variant),
         "boekjaren" => boekjaren(&variant),
         "btw" => btw(&variant),
@@ -363,6 +364,51 @@ fn congressus_leden(variant: &Variant) -> Page {
     )
 }
 
+/// Rollen uit Congressus with a mapped folder and group and four open proposals; empty (`leeg`) or
+/// with Congressus unreachable (`fout`).
+fn congressus_rollen(variant: &Variant) -> Page {
+    let empty = variant.state == "leeg";
+    let pen = writes(&variant.role);
+    let mappings = if empty {
+        json!([])
+    } else {
+        json!([
+            { "id": 1, "label": "Bestuur", "kind": "bestuur", "folder": true, "function": "Penningmeester" },
+            { "id": 2, "label": "Kascommissie 26/27", "kind": "kascommissie", "folder": false, "function": null },
+        ])
+    };
+    let proposals = if empty {
+        json!([])
+    } else {
+        json!([
+            { "id": 1, "name": "Robin de Voorzitter", "kind": "bestuur", "startsOn": "2026-09-01", "known": true, "byEmail": false },
+            { "id": 2, "name": "Jip de Secretaris", "kind": "penningmeester", "startsOn": "2026-09-01", "known": true, "byEmail": true },
+            { "id": 3, "name": "Tess de Vries", "kind": "bestuur", "startsOn": "2026-09-01", "known": false, "byEmail": false },
+            { "id": 4, "name": "Kim van de Kascommissie", "kind": "kascommissie", "startsOn": "2026-10-01", "known": true, "byEmail": false },
+        ])
+    };
+    let sources = (pen && variant.state != "fout").then(|| {
+        json!({
+            "groups": [{ "id": 50, "name": "Bestuur 26/27" }, { "id": 60, "name": "Kascommissie 26/27" }],
+            "folders": [{ "id": 5, "name": "Bestuur" }],
+        })
+    });
+
+    inertia::render(
+        "Settings/CongressusRoles",
+        props! {
+            shell => shell(variant),
+            connected => true,
+            canMap => pen,
+            canAppoint => pen || variant.role == "bestuur",
+            mappings,
+            proposals,
+            sources,
+            error => (variant.state == "fout").then_some("congressusUnreachable"),
+        },
+    )
+}
+
 /// The real Bankrekeningen, with Almanakcommissie owning a bank account and one bank account of the
 /// ledger not registered yet.
 fn bankrekeningen(variant: &Variant) -> Page {
@@ -453,11 +499,12 @@ fn mollie(variant: &Variant) -> Page {
             mollieAvailable => true,
             ponto => json!({
                 "organization": "Synthetische Vereniging", "connectedAt": "2026-12-01T10:00:00Z",
+                "readAt": "2026-12-02T09:00:00Z", "reauthorize": false,
                 "accounts": [
-                    { "id": 1, "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false },
-                    { "id": 2, "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false },
-                    { "id": 3, "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false },
-                    { "id": 4, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false },
+                    { "id": 1, "label": "…0101", "currency": "EUR", "status": "registered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": "2026-09-01" },
+                    { "id": 2, "label": "…0202", "currency": "EUR", "status": "unregistered", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
+                    { "id": 3, "label": "…0202", "currency": "GBP", "status": "notEuro", "consentEndsAt": "2027-03-01T10:00:00Z", "deprecated": false, "startsOn": null },
+                    { "id": 4, "label": "MASKEDPAN", "currency": "EUR", "status": "noIban", "consentEndsAt": null, "deprecated": false, "startsOn": null },
                 ],
             }),
             pontoAvailable => true,

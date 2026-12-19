@@ -213,10 +213,11 @@ impl CongressusCollection {
             taken.push((invoice.id, if storno { -part } else { part }, number(details, invoice)));
         }
         // Money in is a debit on the bank; the receivable takes the other side.
-        let (debit, credit) = sides(bank_line.cents, Side::Debit);
+        let (debit, credit) = sides(Cents::new(bank_line.cents)?, Side::Debit);
         let mut lines = vec![line(bank.account_id, debit, credit, None, None, None)];
         for (account, part) in per_account {
-            let (debit, credit) = sides(if storno { part } else { -part }, Side::Debit);
+            let part = Cents::new(part)?;
+            let (debit, credit) = sides(if storno { part } else { part.negated() }, Side::Debit);
             lines.push(line(account, debit, credit, None, None, None));
         }
         let numbers: Vec<&str> = taken.iter().map(|(_, _, number)| number.as_str()).collect();

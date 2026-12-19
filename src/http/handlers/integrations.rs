@@ -218,12 +218,15 @@ async fn ponto(connection: &PontoConnection) -> laravel::Result<Value> {
             "status": status,
             "consentEndsAt": account.authorization_expires_at,
             "deprecated": account.deprecated,
+            "startsOn": account.starts_on,
         }));
     }
 
     Ok(json!({
         "organization": connection.decrypt_organization_name().await?,
         "connectedAt": connection.connected_at,
+        "readAt": connection.read_at,
+        "reauthorize": connection.reauthorize,
         "accounts": accounts,
     }))
 }

@@ -171,6 +171,7 @@ fn every_key_survives_a_round_trip_through_its_stored_form() {
         reference: "N-1".into(),
         ordinal: 1,
     });
+    keys.extend(LineKey::ponto("6A8E0B80-3CE2-42D7-83AB-312D7FE54708"));
     for key in keys {
         assert_eq!(
             LineKey::from_stored(&key.to_stored()),
@@ -215,7 +216,28 @@ fn refuses_a_malformed_stored_key() {
         format!("drv:01:{digest}"),
         format!("drv:1:{}", "AB".repeat(32)),
         format!("drv:1:{}", "ab".repeat(31)),
+        "ponto:2:6a8e0b80-3ce2-42d7-83ab-312d7fe54708".into(),
+        "ponto:1:6A8E0B80-3CE2-42D7-83AB-312D7FE54708".into(),
+        "ponto:1:6a8e0b80-3ce2-42d7-83ab-312d7fe5470".into(),
+        "ponto:1:6a8e0b80x3ce2-42d7-83ab-312d7fe54708".into(),
     ] {
         assert_eq!(LineKey::from_stored(&stored), Err(MalformedLineKey), "{stored}");
+    }
+}
+
+#[test]
+fn a_ponto_transaction_id_is_kept_lowercase_and_anything_else_is_no_key() {
+    // NOTE: Ponto Connect v2 API reference, "Transaction": `id` is the transaction's UUID.
+    assert_eq!(
+        LineKey::ponto("6A8E0B80-3CE2-42D7-83AB-312D7FE54708").map(|key| key.to_stored()),
+        Some("ponto:1:6a8e0b80-3ce2-42d7-83ab-312d7fe54708".to_owned())
+    );
+    for id in [
+        "",
+        "6a8e0b80",
+        "6a8e0b80-3ce2-42d7-83ab-312d7fe54708-0",
+        "6a8e0b80_3ce2_42d7_83ab_312d7fe54708",
+    ] {
+        assert_eq!(LineKey::ponto(id), None, "{id}");
     }
 }

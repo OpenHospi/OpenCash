@@ -1,0 +1,358 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! Reading booked lines of linked bank accounts through Ponto Connect, against a Ponto the HTTP fake
+//! plays with synthetic answers shaped as the v2 API reference's examples: one book per
+//! transaction, the first day, the Amsterdam bank day, the single-use refresh token, the
+//! synchronization a penningmeester asks for, the start date and the upload that leaves Ponto's
+//! days alone.
+
+use app::models::{
+    AuditAction, BankStatement, Boekjaar, Length, PONTO as SOURCE_PONTO, PontoConnection, PontoRead, User, VerenigingId,
+};
+use laravel::http::Method;
+use laravel::http::client::{self, Request};
+use laravel::queue;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use crate::bank_import::{Line, camt, iban, lines, register, upload};
+use crate::ponto::{
+    ACCOUNT, API, ORGANIZATION, OTHER_ORGANIZATION, PONTO, REFRESH, SETTINGS, account, accounts, actions, connect,
+    connection, ponto, ponto_after, tokens, with_ponto,
+};
+use crate::roles::{Cast, as_user};
+use crate::verenigingen::vereniging;
+
+const SCOPES: &str = "ai name offline_access";
+const SYNCHRONIZATION: &str = "00000000-0000-4000-8000-0000000575c1";
+
+/// A booked transaction, shaped as "List Transactions" of the v2 API reference; `amount` is the
+/// JSON number as Ponto writes it.
+fn transaction(id: &str, amount: &str, executed: &str) -> Value {
+    let amount: Value = serde_json::from_str(amount).expect("a JSON number");
+    json!({
+        "type": "transaction",
+        "id": id,
+        "attributes": {
+            "amount": amount,
+            "currency": "EUR",
+            "executionDate": executed,
+            "valueDate": executed,
+            "description": "Synthetische overboeking",
+            "counterpartName": "Synthetisch Lid",
+            "counterpartReference": iban(2),
+            "remittanceInformation": "Contributie 2026",
+            "remittanceInformationType": "unstructured",
+            "bankTransactionCode": "PMNT-RCDT-ESCT",
+            "internalReference": "SYNTH-REF",
+        },
+    })
+}
+
+/// Ponto with the account `ACCOUNT` on IBAN 1 holding `transactions`, and a synchronization that
+/// succeeds; the transactions route comes before the accounts route, as the fake matches in order.
+fn reading(transactions: Vec<Value>) -> client::HttpFake {
+    let page = json!({ "data": transactions, "links": {}, "meta": { "paging": { "limit": 100 } } });
+    let synchronization = |status: &str| {
+        json!({ "data": {
+            "type": "synchronization",
+            "id": SYNCHRONIZATION,
+            "attributes": { "status": status, "errors": [], "resourceType": "account", "subtype": "accountTransactions" },
+        } })
+    };
+    let fake = client::fake()
+        .with(&format!("{API}/accounts/*/transactions*"), page)
+        .with(&format!("{API}/synchronizations/*"), synchronization("success"))
+        .with(&format!("{API}/synchronizations"), synchronization("pending"));
+    ponto_after(fake, tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))])
+}
+
+/// A vereniging whose bank account on IBAN 1 is linked to Ponto from the boekjaar's first day.
+async fn linked(app: &Application, name: &str) -> laravel::Result<(VerenigingId, User)> {
+    let (a, pen) = vereniging(app, name).await?;
+    register(app, a, &pen, 1).await.assert_redirect();
+    let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
+    connect(app, a, &pen).await;
+    Ok((a, pen))
+}
+
+async fn statements(vereniging: VerenigingId, source: &str) -> laravel::Result<u64> {
+    vereniging
+        .scope(async || {
+            BankStatement::query()
+                .filter(BankStatement::source.eq(source))
+                .count()
+                .await
+        })
+        .await
+}
+
+async fn change_start(app: &Application, a: VerenigingId, user: &User, account: i64, day: &str) -> TestResponse {
+    as_user(
+        app.put(format!("{PONTO}/accounts/{account}/start"))
+            .json(json!({ "starts_on": day })),
+        a,
+        user,
+    )
+    .await
+}
+
+// NOTE: Ponto Connect v2 API reference, "List Transactions"; reliability.md: an import processed
+// twice books once, by the unique line key per vereniging.
+#[laravel::test(app = with_ponto)]
+async fn a_read_stores_each_booked_line_once_from_the_first_day(app: Application) -> laravel::Result<()> {
+    let (a, _pen) = linked(&app, "A").await?;
+    assert_eq!(
+        accounts(a).await?[0].starts_on.map(|day| day.to_string()).as_deref(),
+        Some("2026-09-01")
+    );
+    let http = reading(vec![
+        transaction(
+            "00000000-0000-4000-8000-0000000071a1",
+            "125",
+            "2026-10-05T08:35:24.000Z",
+        ),
+        transaction(
+            "00000000-0000-4000-8000-0000000071a2",
+            "-40.5",
+            "2026-10-31T23:30:00.000Z",
+        ),
+        transaction(
+            "00000000-0000-4000-8000-0000000071a3",
+            "10.00",
+            "2026-08-31T10:00:00.000Z",
+        ),
+    ]);
+
+    PontoConnection::read(a, None).await?;
+    PontoConnection::read(a, None).await?;
+
+    let stored = lines(a).await?;
+    let found: Vec<(String, i64)> = stored
+        .iter()
+        .map(|line| (line.booked_on.to_string(), line.cents))
+        .collect();
+    // 23:30 UTC on 31 October is 00:30 on 1 November in Amsterdam; the line before the first day
+    // stays out.
+    assert_eq!(
+        found,
+        [("2026-10-05".to_owned(), 12_500), ("2026-11-01".to_owned(), -4_050)]
+    );
+    assert_eq!(statements(a, SOURCE_PONTO).await?, 1);
+    assert_eq!(actions(a, AuditAction::PontoRead).await?, 2);
+    assert!(connection(a).await?.expect("a connection").read_at.is_some());
+    http.assert_sent(|request: &Request| {
+        request.url() == format!("https://{API}/oauth2/token") && request.data()["grant_type"] == "refresh_token"
+    });
+    http.assert_not_sent(|request: &Request| request.url().contains("synchronizations"));
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ponto)]
+async fn an_amount_ponto_writes_inexactly_stores_nothing_of_the_account(app: Application) -> laravel::Result<()> {
+    let (a, _pen) = linked(&app, "A").await?;
+    let _http = reading(vec![
+        transaction(
+            "00000000-0000-4000-8000-0000000071a1",
+            "125",
+            "2026-10-05T08:35:24.000Z",
+        ),
+        transaction(
+            "00000000-0000-4000-8000-0000000071a2",
+            "1.005",
+            "2026-10-06T08:35:24.000Z",
+        ),
+    ]);
+
+    assert!(PontoConnection::read(a, None).await.is_err());
+
+    assert!(lines(a).await?.is_empty());
+    assert_eq!(actions(a, AuditAction::PontoRead).await?, 0);
+
+    Ok(())
+}
+
+// NOTE: Ponto Connect v2 services, "Token Basics", and RFC 6749 section 5.2: a refused refresh token
+// ends reading until the penningmeester renews the consent.
+#[laravel::test(app = with_ponto)]
+async fn a_refused_refresh_token_asks_for_a_renewed_consent(app: Application) -> laravel::Result<()> {
+    let (a, pen) = linked(&app, "A").await?;
+    {
+        let _http = ponto(
+            client::response().status(400).json(json!({ "error": "invalid_grant" })),
+            ORGANIZATION,
+            vec![],
+        );
+        assert!(PontoConnection::read(a, None).await.is_err());
+    }
+    assert!(connection(a).await?.expect("a connection").reauthorize);
+    let page = as_user(app.get(SETTINGS), a, &pen).await;
+    assert_eq!(
+        page.assert_inertia().prop("ponto").expect("the connection")["reauthorize"],
+        true
+    );
+
+    let http = reading(vec![]);
+    PontoConnection::read(a, None).await?;
+    http.assert_not_sent(|request: &Request| request.url().contains("oauth2/token"));
+
+    // Linking the same organisation again renews the consent and keeps its accounts.
+    connect(&app, a, &pen).await;
+    let renewed = connection(a).await?.expect("a connection");
+    assert!(!renewed.reauthorize);
+    assert_eq!(a.scope(async || renewed.decrypt_refresh_token().await).await?, REFRESH);
+    assert!(accounts(a).await?[0].bank_account_id.is_some());
+
+    Ok(())
+}
+
+// NOTE: Ponto Connect v2 services, "Synchronizations": a synchronization OpenCash asks for carries the
+// genuine IP address of the customer using it.
+#[laravel::test(app = with_ponto)]
+async fn a_read_the_penningmeester_asks_for_synchronizes_first(app: Application) -> laravel::Result<()> {
+    let (a, _pen) = linked(&app, "A").await?;
+    let http = reading(vec![]);
+
+    PontoConnection::read(a, Some("192.0.2.10")).await?;
+
+    for subtype in ["accountDetails", "accountTransactions"] {
+        http.assert_sent(|request: &Request| {
+            let attributes = &request.data()["data"]["attributes"];
+            request.method() == Method::POST
+                && request.url() == format!("https://{API}/synchronizations")
+                && request.has_header("content-type", "application/vnd.api+json")
+                && attributes["resourceId"] == ACCOUNT
+                && attributes["subtype"] == subtype
+                && attributes["customerIpAddress"] == "192.0.2.10"
+        });
+    }
+    http.assert_sent(|request: &Request| request.url() == format!("https://{API}/synchronizations/{SYNCHRONIZATION}"));
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ponto)]
+async fn only_the_penningmeester_asks_for_a_read_now(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    register(&app, cast.id, &cast.pen, 1).await.assert_redirect();
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
+        connect(&app, cast.id, &cast.pen).await;
+    }
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    let queue = queue::fake();
+
+    for actor in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
+        as_user(app.post(format!("{PONTO}/read")), cast.id, actor)
+            .await
+            .assert_forbidden();
+    }
+    as_user(app.post(format!("{PONTO}/read")), b, &pen_b)
+        .await
+        .assert_not_found();
+    assert!(queue.pushed::<PontoRead>().is_empty());
+
+    let back = as_user(app.post(format!("{PONTO}/read")), cast.id, &cast.pen).await;
+    back.assert_redirect_to(SETTINGS);
+    let pushed = queue.pushed::<PontoRead>();
+    assert_eq!(pushed.len(), 1);
+    assert_eq!(pushed[0].job().vereniging, cast.id);
+    assert!(pushed[0].job().customer_ip.is_some());
+    let page = as_user(app.get(SETTINGS).with_cookies_from(&back), cast.id, &cast.pen).await;
+    assert_eq!(page.assert_inertia().page().flash["ponto"], "reading");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ponto)]
+async fn the_penningmeester_moves_the_first_day_never_into_a_closed_boekjaar(app: Application) -> laravel::Result<()> {
+    let cast = Cast::new(&app, "A").await?;
+    register(&app, cast.id, &cast.pen, 1).await.assert_redirect();
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
+        connect(&app, cast.id, &cast.pen).await;
+    }
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    register(&app, b, &pen_b, 1).await.assert_redirect();
+    {
+        let other = account("00000000-0000-4000-8000-0000000acc0b", &iban(1));
+        let _http = ponto(tokens(SCOPES), OTHER_ORGANIZATION, vec![other]);
+        connect(&app, b, &pen_b).await;
+    }
+    let id = accounts(cast.id).await?[0].id;
+    let starts_on = async || -> laravel::Result<String> {
+        Ok(accounts(cast.id).await?[0]
+            .starts_on
+            .map(|day| day.to_string())
+            .unwrap_or_default())
+    };
+
+    for actor in [&cast.bestuurslid, &cast.kascommissie, &cast.aspirant, &cast.lid] {
+        change_start(&app, cast.id, actor, id, "2026-10-01")
+            .await
+            .assert_forbidden();
+    }
+    change_start(&app, b, &pen_b, id, "2026-10-01").await.assert_not_found();
+    let other = accounts(b).await?[0].id;
+    change_start(&app, cast.id, &cast.pen, other, "2026-10-01")
+        .await
+        .assert_not_found();
+    change_start(&app, cast.id, &cast.pen, id, "2026-08-31")
+        .await
+        .assert_invalid(&["starts_on"]);
+    change_start(&app, cast.id, &cast.pen, id, "2099-01-01")
+        .await
+        .assert_invalid(&["starts_on"]);
+    assert_eq!(starts_on().await?, "2026-09-01");
+    assert_eq!(actions(cast.id, AuditAction::PontoStartChanged).await?, 0);
+
+    change_start(&app, cast.id, &cast.pen, id, "2026-10-01")
+        .await
+        .assert_redirect_to(SETTINGS);
+    assert_eq!(starts_on().await?, "2026-10-01");
+    assert_eq!(actions(cast.id, AuditAction::PontoStartChanged).await?, 1);
+
+    let pen = &cast.pen;
+    cast.id
+        .scope(async || {
+            let first = Boekjaar::query().first_or_fail().await?.id;
+            Boekjaar::open_next(pen, Length::TwelveMonths).await?;
+            Boekjaar::close(pen, first, None).await
+        })
+        .await?;
+    change_start(&app, cast.id, pen, id, "2026-11-01")
+        .await
+        .assert_invalid(&["starts_on"]);
+
+    Ok(())
+}
+
+// NOTE: decision of 2026-12-19 on #181: one source per account and day; an upload leaves out the
+// days Ponto reads and says so.
+#[laravel::test(app = with_ponto)]
+async fn an_upload_leaves_the_days_ponto_reads_alone(app: Application) -> laravel::Result<()> {
+    let _disk = laravel::storage::fake("local")?;
+    let (a, pen) = linked(&app, "A").await?;
+    let file = camt(
+        &format!("<IBAN>{}</IBAN>", iban(1)),
+        0,
+        "2026-10-01",
+        "2026-10-02",
+        &[Line(12_500, "REF-0001", "Synthetisch Lid", 2, "Contributie 2026")],
+        "EUR",
+    );
+
+    let back = upload(&app, a, &pen, file).await;
+    back.assert_redirect_to("/te-verwerken");
+    assert!(lines(a).await?.is_empty());
+    let page = as_user(app.get("/te-verwerken").with_cookies_from(&back), a, &pen).await;
+    assert_eq!(
+        page.assert_inertia().page().flash["pontoSkipped"],
+        json!({ "lines": 1, "from": "2026-09-01" })
+    );
+
+    Ok(())
+}

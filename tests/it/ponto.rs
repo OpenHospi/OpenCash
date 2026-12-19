@@ -34,15 +34,15 @@ use crate::verenigingen::vereniging;
 const CLIENT_ID: &str = "00000000-0000-4000-8000-00000000c11d";
 const CLIENT_SECRET: &str = "synthetic-client-secret";
 const APPLICATION_ID: &str = "00000000-0000-4000-8000-0000000a9901";
-const ORGANIZATION: &str = "00000000-0000-4000-8000-000000000a01";
-const OTHER_ORGANIZATION: &str = "00000000-0000-4000-8000-000000000b02";
-const ACCOUNT: &str = "00000000-0000-4000-8000-0000000acc01";
-const REFRESH: &str = "SyntheticPontoRefreshToken01.signature";
+pub(crate) const ORGANIZATION: &str = "00000000-0000-4000-8000-000000000a01";
+pub(crate) const OTHER_ORGANIZATION: &str = "00000000-0000-4000-8000-000000000b02";
+pub(crate) const ACCOUNT: &str = "00000000-0000-4000-8000-0000000acc01";
+pub(crate) const REFRESH: &str = "SyntheticPontoRefreshToken01.signature";
 const ACCESS: &str = "SyntheticPontoAccessToken01.signature";
-const API: &str = "api.ponto.example.test/ponto-connect";
+pub(crate) const API: &str = "api.ponto.example.test/ponto-connect";
 const AUTHORIZE: &str = "https://authorize.ponto.example.test/oauth2/auth";
-const SETTINGS: &str = "/settings/koppelingen";
-const PONTO: &str = "/integrations/ponto";
+pub(crate) const SETTINGS: &str = "/settings/koppelingen";
+pub(crate) const PONTO: &str = "/integrations/ponto";
 const PASSPHRASE: &str = "synthetic-passphrase";
 
 /// A self-signed certificate and its PKCS#8 key, generated for this test run, written plain and
@@ -113,7 +113,7 @@ fn without_ponto() -> Application {
 }
 
 /// Ponto's token answer with `scope`, the scopes Ponto granted.
-fn tokens(scope: &str) -> Value {
+pub(crate) fn tokens(scope: &str) -> Value {
     json!({
         "access_token": ACCESS,
         "expires_in": 1800,
@@ -124,7 +124,7 @@ fn tokens(scope: &str) -> Value {
 }
 
 /// An account of the integration's scope, shaped as "List Accounts" of the v2 API reference.
-fn account(id: &str, reference: &str) -> Value {
+pub(crate) fn account(id: &str, reference: &str) -> Value {
     account_in(id, reference, "IBAN", "EUR")
 }
 
@@ -159,13 +159,22 @@ pub(crate) fn ponto(
     organization: &str,
     accounts: Vec<Value>,
 ) -> client::HttpFake {
+    ponto_after(client::fake(), tokens, organization, accounts)
+}
+
+/// Adds Ponto's routes of [`ponto`] after the routes `fake` already matches first.
+pub(crate) fn ponto_after(
+    fake: client::HttpFake,
+    tokens: impl Into<client::FakeHandler>,
+    organization: &str,
+    accounts: Vec<Value>,
+) -> client::HttpFake {
     let openbao = laravel::config()
         .section::<OpenBao>()
         .address
         .trim_end_matches('/')
         .to_owned();
-    client::fake()
-        .allow_stray_requests([format!("{openbao}/*")])
+    fake.allow_stray_requests([format!("{openbao}/*")])
         .with(&format!("{API}/oauth2/token"), tokens)
         .with(
             &format!("{API}/userinfo"),
@@ -227,11 +236,11 @@ async fn outcome(app: &Application, back: &TestResponse, vereniging: VerenigingI
     page.assert_inertia().page().flash["ponto"].clone()
 }
 
-async fn connection(vereniging: VerenigingId) -> laravel::Result<Option<PontoConnection>> {
+pub(crate) async fn connection(vereniging: VerenigingId) -> laravel::Result<Option<PontoConnection>> {
     vereniging.scope(async || PontoConnection::of(vereniging).await).await
 }
 
-async fn accounts(vereniging: VerenigingId) -> laravel::Result<Vec<PontoAccount>> {
+pub(crate) async fn accounts(vereniging: VerenigingId) -> laravel::Result<Vec<PontoAccount>> {
     vereniging.scope(async || PontoAccount::of(vereniging).await).await
 }
 
@@ -244,7 +253,7 @@ async fn set_status(vereniging: VerenigingId, status: VerenigingStatus) -> larav
         .await
 }
 
-async fn actions(vereniging: VerenigingId, action: AuditAction) -> laravel::Result<u64> {
+pub(crate) async fn actions(vereniging: VerenigingId, action: AuditAction) -> laravel::Result<u64> {
     vereniging
         .scope(async || {
             AuditRecord::query()

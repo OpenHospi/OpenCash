@@ -4,16 +4,9 @@
 //! The members of a Congressus administration, by member status or by a filter saved in
 //! Congressus, to invite them into OpenCash.
 
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use super::{Congressus, CongressusError, send};
-
-// NOTE: Congressus API v30, "Pagination": `page_size` is at most 100.
-const PAGE_SIZE: u32 = 100;
-
-/// The most pages one list reads, so a selection reaches at most 2,000 members.
-const MAX_PAGES: u32 = 20;
+use super::{Congressus, CongressusError, Listed, send};
 
 /// Which members a list holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,19 +31,6 @@ pub struct Member {
     pub id: i64,
     pub name: String,
     pub email: Option<String>,
-}
-
-/// A list Congressus gave, and whether it holds more than OpenCash read.
-#[derive(Debug)]
-pub struct Listed<T> {
-    pub items: Vec<T>,
-    pub more: bool,
-}
-
-#[derive(Deserialize)]
-struct Paged<T> {
-    data: Vec<T>,
-    has_next: bool,
 }
 
 // NOTE: Congressus API v30 OpenAPI, schema `Member`: the name comes in parts, the e-mail address may
@@ -144,24 +124,16 @@ impl Congressus {
         })
     }
 
-    async fn all<T: DeserializeOwned>(
-        &self,
-        path: &str,
-        filter: &[(&str, String)],
-    ) -> Result<Listed<T>, CongressusError> {
-        let mut items = Vec::new();
-        for page in 1..=MAX_PAGES {
-            let mut query: Vec<(&str, String)> = filter.to_vec();
-            query.push(("page", page.to_string()));
-            query.push(("page_size", PAGE_SIZE.to_string()));
-            let response = send(self.api().get(path).query(&query)).await?;
-            let paged: Paged<T> = serde_json::from_str(&response.text()).map_err(|_| CongressusError::Unreadable)?;
-            items.extend(paged.data);
-            if !paged.has_next {
-                return Ok(Listed { items, more: false });
-            }
-        }
+    /// Returns one member.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CongressusError`] when Congressus refuses, does not answer or sends no member.
+    // NOTE: Congressus API v30 OpenAPI, `GET /v30/members/{obj_id}`.
+    pub async fn member(&self, id: i64) -> Result<Member, CongressusError> {
+        let response = send(self.api().get(format!("/members/{id}"))).await?;
+        let wire: WireMember = serde_json::from_str(&response.text()).map_err(|_| CongressusError::Unreadable)?;
 
-        Ok(Listed { items, more: true })
+        Ok(Member::from(wire))
     }
 }

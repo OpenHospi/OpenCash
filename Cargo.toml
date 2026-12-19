@@ -68,6 +68,20 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# An unoptimised decode and resize of a phone photo takes seconds, so a test of an upload could
+# outrun the ten-second bound on reading it (Document::read) on a loaded CI runner.
+[profile.dev.package.zune-heic]
+opt-level = 3
+
+[profile.dev.package.zune-core]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
 # laravel-rust 0.4 errors.md, "Reporting errors": line tables give the frames sent to Sentry
 # their files and lines.
 [profile.release]

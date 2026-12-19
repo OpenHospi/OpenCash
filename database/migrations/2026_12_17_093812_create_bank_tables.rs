@@ -120,13 +120,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .default(db::raw!("current_vereniging()"))
                 .references("verenigingen");
             table.foreign_id("bank_account_id");
-            table.foreign_id("imported_by");
+            // `upload`, a statement file the penningmeester uploaded, or `ponto`, the new lines of one
+            // read through Ponto Connect, which gives no booked balances (docs/ARCHITECTURE.md 5.2).
+            table.text("source").default("upload");
+            // The penningmeester who uploaded; a read through Ponto runs on the schedule.
+            table.foreign_id("imported_by").nullable();
             table.timestamp_tz("imported_at").use_current();
-            // The booked balances, in cents, credit positive.
+            // The period, and for an upload the booked balances in cents, credit positive.
             table.date("opening_on");
-            table.big_integer("opening_cents");
+            table.big_integer("opening_cents").nullable();
             table.date("closing_on");
-            table.big_integer("closing_cents");
+            table.big_integer("closing_cents").nullable();
             // The opening balance differs from the closing balance of the statement before it.
             table.boolean("gap");
             table.unique(["vereniging_id", "id"]);
@@ -138,6 +142,15 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .foreign(["vereniging_id", "imported_by"])
                 .references("users", ["vereniging_id", "id"]);
             table.check("bank_statements_dates_check", db::raw!("opening_on <= closing_on"));
+            // An upload carries the bank's booked balances; a read through Ponto none, so no gap.
+            table.check(
+                "bank_statements_source_check",
+                db::raw!(
+                    "(source = 'upload' AND imported_by IS NOT NULL AND opening_cents IS NOT NULL
+                      AND closing_cents IS NOT NULL)
+                     OR (source = 'ponto' AND opening_cents IS NULL AND closing_cents IS NULL AND NOT gap)"
+                ),
+            );
         })
         .await?;
     tx.schema()
