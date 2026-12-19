@@ -678,3 +678,21 @@ test('the Congressus invoices wait as proposals to book, write off or skip', asy
         /€\s45,00 op Oninbare contributie, vandaag\./,
     );
 });
+
+for (const width of [320, 390]) {
+    test(`the Congressus buttons stay inside their card at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto('/_fixtures/instellingen/mollie?state=geboekt');
+        const card = page.locator('[data-slot=card]').filter({ has: page.getByLabel('API-sleutel') });
+        const outer = await card.boundingBox();
+        expect(outer).not.toBeNull();
+        for (const name of ['Vervangen', 'Nu ophalen', 'Sleutel verwijderen']) {
+            const box = await card.getByRole('button', { name }).boundingBox();
+            expect(box).not.toBeNull();
+            if (box && outer) {
+                expect(box.x).toBeGreaterThanOrEqual(outer.x);
+                expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width);
+            }
+        }
+    });
+}

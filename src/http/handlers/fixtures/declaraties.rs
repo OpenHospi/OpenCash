@@ -121,6 +121,7 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
     let mollie_invoices = json!([
         { "id": 1, "on": "2026-10-01", "reference": "2026.10001", "btw": 55, "gross": 315, "account": id("4610"), "kostenplaats": null, "subkostenplaats": null },
     ]);
+    let kosten = id("4610");
     let mollie_refused = json!([{ "id": 9, "on": "2026-09-20", "kind": "topup", "cents": 5_000 }]);
     for account in &mut ledger {
         account["parked"] = json!(false);
@@ -136,8 +137,15 @@ pub async fn mollie(Query(variant): Query<Variant>) -> laravel::Result<Page> {
             settlements,
             "mollieInvoices" => mollie_invoices,
             "mollieRefused" => mollie_refused,
-            accounts => json!([]),
-            lines => json!([]),
+            accounts => json!([
+                { "name": "Bank", "iban": "NL05 TEST 0417 1643 00", "statement": "2026-10-05", "bank": 1234567, "ledger": 1234567, "difference": 0 },
+            ]),
+            lines => json!([{
+                "id": 21, "account": "Bank", "date": "2026-10-05", "counterparty": "Mollie B.V.", "iban": null,
+                "description": "Factuur 2026.10001", "code": null, "cents": -315,
+                "proposal": { "account": kosten, "kostenplaats": null, "subkostenplaats": null, "mollieInvoice": "2026.10001" },
+                "recurring": null, "tarieven": { "hoog": 21, "laag": 9 }, "possibleDuplicate": false,
+            }]),
             parked => 0,
             invoices => json!([]),
             receivables => Value::Null,
