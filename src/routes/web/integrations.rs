@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: OpenHospi
+// SPDX-License-Identifier: MIT
+
+//! The integrations with Congressus and Mollie.
+
+use laravel::prelude::*;
+
+use crate::http::handlers::{
+    congressus_keys, congressus_syncs, integrations, mollie_authorizations, mollie_congressus_profiles,
+    mollie_connections, mollie_openings, mollie_starts,
+};
+
+/// Registers the routes of this area.
+pub fn routes(route: &mut Router) {
+    route.get("/settings/koppelingen", integrations::index);
+    route.post("/integrations/congressus", congressus_keys::store);
+    route.delete("/integrations/congressus", congressus_keys::destroy);
+    route.post("/integrations/congressus/sync", congressus_syncs::store);
+    route.post("/integrations/mollie", mollie_connections::store);
+    route.delete("/integrations/mollie", mollie_connections::destroy);
+    route.get("/integrations/mollie/callback", mollie_authorizations::show);
+    route.post("/integrations/mollie/start", mollie_starts::store);
+    route.post("/integrations/mollie/congressus", mollie_congressus_profiles::store);
+    route.post("/integrations/mollie/opening", mollie_openings::store);
+}
