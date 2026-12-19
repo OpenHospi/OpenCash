@@ -8,7 +8,7 @@ import { screenshot } from './session';
 
 test('a pending vereniging picks its KvK extract on the overview card', async ({ page }, testInfo) => {
     await page.goto('/_fixtures/home?banner=pending');
-    await expect(page.getByRole('button', { name: 'KvK-uittreksel uploaden' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'KvK-uittreksel uploaden' })).toHaveAttribute(
         'href',
         '/home#kvk-uittreksel',
     );

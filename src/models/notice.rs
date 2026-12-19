@@ -14,7 +14,7 @@ use laravel::queue::{Queueable, job};
 use serde_json::Value;
 
 use crate::http::handlers::language::Locale;
-use crate::models::{AdminNotice, MailKind, Role, RoleKind, User, Vereniging, VerenigingId};
+use crate::models::{AdminNotice, MailKind, RoleKind, Vereniging, VerenigingId};
 
 /// Marks that a notice was handed to the queue for a vereniging, so the next run hands it on once.
 #[model(table = "notice_mailings")]
@@ -113,30 +113,20 @@ impl NoticeMailingJob {
                 let Some(found) = Vereniging::find(vereniging).await? else {
                     return Ok(Vec::new());
                 };
-                let holders = Role::current()
-                    .filter(Role::vereniging_id.eq(vereniging))
-                    .filter(Role::kind.is_in([RoleKind::Penningmeester, RoleKind::Bestuur]))
-                    .select_column(Role::user_id);
-                let users = User::query()
-                    .filter(User::vereniging_id.eq(vereniging))
-                    .filter(User::id.is_in(holders))
-                    .get()
-                    .await?;
-                let mut recipients = Vec::with_capacity(users.len() + 1);
-                for user in &users {
-                    let mail = NoticeMail::new(user.language().await?, &found.name, &notice)?;
-                    recipients.push((Some(user.id), user.person().await?.email, mail));
-                }
-                // NOTE: verwerkersovereenkomst artikel 12 and 19: the role address hears it too.
-                if let Some(email) = found.decrypt_role_address().await? {
-                    recipients.push((None, email, NoticeMail::new(Locale::default(), &found.name, &notice)?));
+                let mut recipients = Vec::new();
+                for recipient in found
+                    .notice_recipients(&[RoleKind::Penningmeester, RoleKind::Bestuur])
+                    .await?
+                {
+                    let mail = NoticeMail::new(recipient.locale, &found.name, &notice)?;
+                    recipients.push((recipient.user, recipient.address, mail));
                 }
 
                 Ok(recipients)
             })
             .await?;
         let notice = self.notice;
-        for (user, email, notice_mail) in recipients {
+        for (user, address, notice_mail) in recipients {
             vereniging
                 .scope(async || {
                     let claimed = db::query!(
@@ -148,7 +138,7 @@ impl NoticeMailingJob {
                     if claimed.is_empty() {
                         return Ok(());
                     }
-                    match MailKind::AdminNotice.to(email.as_str()).await? {
+                    match MailKind::AdminNotice.to(address).await? {
                         Some(mail) => mail.send(notice_mail).await.map(drop),
                         None => Ok(()),
                     }

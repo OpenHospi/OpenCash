@@ -1,0 +1,1 @@
+- Screen readers now announce the export and KvK-extract actions in the banner as links, because they open another page.
