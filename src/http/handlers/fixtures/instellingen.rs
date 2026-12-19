@@ -271,43 +271,41 @@ fn bankrekeningen(variant: &Variant) -> Page {
     )
 }
 
-/// The real Koppelingen with Mollie connected: the start to choose, then the opening entry it
-/// proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening booked with the
-/// Congressus profile marked and automatic booking on (`geboekt`), or standing still because who
-/// turned it on is no penningmeester any more (`stilgezet`), each with the Mollie balance beside the
-/// books.
+/// The real Koppelingen with Mollie connected: reading from the proposed start, which changes
+/// until something is booked, with no single Mollie-saldo account to take (`rekening`), the
+/// opening entry it proposes (`beginsaldo`), Mollie unreachable (`onbereikbaar`) and the opening
+/// booked with the Congressus profile marked and automatic booking on (`geboekt`), or standing
+/// still because who turned it on is no penningmeester any more (`stilgezet`), each with the
+/// Mollie balance beside the books.
 fn mollie(variant: &Variant) -> Page {
-    let start = json!({ "on": "2026-09-01", "account": "2010 Mollie-saldo" });
-    let (start, setup) = match variant.state.as_str() {
-        "beginsaldo" => (
-            start,
-            json!({
-                "opening": { "state": "proposed", "on": "2026-09-01", "mollie": 48_215, "ledger": 31_000, "difference": 17_215 },
-                "ledgerAccounts": [
-                    { "value": "3", "number": "0500", "name": "Algemene reserve" },
-                    { "value": "7", "number": "1230", "name": "Nog te ontvangen bedragen" },
-                ],
-            }),
-        ),
-        "onbereikbaar" => (
-            start,
-            json!({ "opening": { "state": "unreachable" }, "profiles": "unreachable" }),
-        ),
-        "geboekt" | "stilgezet" => (
-            start,
-            json!({ "profiles": [
-                { "id": "pfl_Synthetic01", "name": "Synthetische webshop" },
-                { "id": "pfl_Synthetic02", "name": "Synthetische ledenadministratie" },
-            ] }),
-        ),
-        _ => (
-            Value::Null,
-            json!({
-                "proposedStart": "2026-09-01",
-                "saldoAccounts": [{ "value": "12", "number": "2010", "name": "Mollie-saldo" }],
-            }),
-        ),
+    let saldo = json!([
+        { "value": "12", "number": "2010", "name": "Mollie-saldo" },
+        { "value": "13", "number": "2011", "name": "Mollie-saldo webshop" },
+    ]);
+    let booked = matches!(variant.state.as_str(), "geboekt" | "stilgezet");
+    let account = (variant.state != "rekening").then_some("12");
+    let choices = json!({
+        "proposed": "2026-09-01", "on": "2026-09-01", "account": account, "accounts": saldo, "locked": booked,
+    });
+    let start = json!({ "on": "2026-09-01", "account": account.map(|_| "2010 Mollie-saldo") });
+    let mut setup = match variant.state.as_str() {
+        "beginsaldo" => json!({
+            "opening": { "state": "proposed", "on": "2026-09-01", "mollie": 48_215, "ledger": 31_000, "difference": 17_215 },
+            "ledgerAccounts": [
+                { "value": "3", "number": "0500", "name": "Algemene reserve" },
+                { "value": "7", "number": "1230", "name": "Nog te ontvangen bedragen" },
+            ],
+        }),
+        "onbereikbaar" => json!({ "opening": { "state": "unreachable" }, "profiles": "unreachable" }),
+        "geboekt" | "stilgezet" => json!({ "profiles": [
+            { "id": "pfl_Synthetic01", "name": "Synthetische webshop" },
+            { "id": "pfl_Synthetic02", "name": "Synthetische ledenadministratie" },
+        ] }),
+        _ => json!({}),
     };
+    if writes(&variant.role) {
+        setup["start"] = choices;
+    }
 
     let balance = match variant.state.as_str() {
         "onbereikbaar" => json!({ "state": "unreachable" }),

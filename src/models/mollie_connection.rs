@@ -17,7 +17,8 @@ use crate::encryption::{self, KeyError};
 use crate::models::boekjaar::today;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, Boekjaar, BoekjaarState, Boekjaren, IntegrationPolicy, JournalEntry,
-    JournalEntryId, NewEntry, NewLine, User, UserId, VerenigingId, XafSwitch,
+    JournalEntryId, MollieInvoice, MollieSettlement, MollieTransaction, NewEntry, NewLine, User, UserId, VerenigingId,
+    XafSwitch,
 };
 use crate::mollie::{self, MollieError, Organization, Tokens};
 
@@ -39,13 +40,14 @@ pub struct MollieConnection {
     /// The id of the Mollie website profile Congressus takes its payments through.
     #[default]
     pub congressus_profile: Option<String>,
-    /// The day the first pull reads back to; until the penningmeester chose it, nothing is pulled.
+    /// The day the pull reads back to, the proposed start from the moment Mollie is connected.
     #[default]
     pub pull_from: Option<Date>,
     /// The newest balance transaction the scheduled pull has read.
     #[default]
     pub pulled_until: Option<String>,
-    /// The ledger account of the Mollie-saldo, under RGS `BVorTusTon`.
+    /// The ledger account of the Mollie-saldo, under RGS `BVorTusTon`; set at connecting when the
+    /// vereniging has exactly one, else chosen by the penningmeester.
     #[default]
     pub account_id: Option<AccountId>,
     /// Why the penningmeester kept a start after the proposed day, encrypted as record
@@ -152,14 +154,29 @@ impl MollieConnection {
                     .scalar::<i64>()
                     .await?
                     .or_abort(500)?;
-                create!(MollieConnection {
+                // NOTE: owner rule of 2026-12-19 (#934): a default the penningmeester may change
+                // instead of a step to confirm, so the pull starts at once from the proposed day.
+                let saldo: Vec<AccountId> = Account::bookable(vereniging, today()?)
+                    .await?
+                    .into_iter()
+                    .filter(|account| account.rgs_code.starts_with("BVorTusTon"))
+                    .map(|account| account.id)
+                    .collect();
+                let created = create!(MollieConnection {
                     id,
                     vereniging_id: vereniging,
                     refresh_token: seal(vereniging, id, "refresh_token", tokens.refresh_token.as_bytes()).await?,
                     organization: seal(vereniging, id, "organization", &stored).await?,
                     connected_by: actor.id,
+                    pull_from: Some(Self::proposed_start(vereniging).await?),
+                    account_id: match saldo[..] {
+                        [only] => Some(only),
+                        _ => None,
+                    },
                 })
-                .await?
+                .await?;
+                AuditRecord::write(Some(actor.id), AuditAction::MollieStartChosen, id, Some(source)).await?;
+                created
             }
         };
         AuditRecord::write(
@@ -414,13 +431,14 @@ impl MollieConnection {
         .await
     }
 
-    /// Keeps the day the pull of `actor`'s vereniging reads back to and its Mollie-saldo account,
-    /// once, with an audit record.
+    /// Changes the day the pull of `actor`'s vereniging reads back to and its Mollie-saldo
+    /// account while nothing of Mollie is booked, with an audit record. A new day drops what the
+    /// pull read, so the next pull reads again from it.
     ///
     /// # Errors
     ///
     /// Returns a `403` unless `actor` may connect Mollie, a `404` without a connection, a
-    /// validation error on `on` for a start chosen already, a day after today, before the
+    /// validation error on `on` once something of Mollie is booked, for a day after today, before the
     /// vereniging's first day in OpenCash or outside an open boekjaar, on `account` for an
     /// account that is no enabled Tussenrekening ontvangsten, on `reason` for a start after the
     /// proposed day without one, a [`KeyError`] and the database's error.
@@ -435,8 +453,8 @@ impl MollieConnection {
             .first()
             .await?
             .or_abort(404)?;
-        if connection.pull_from.is_some() {
-            invalid!(on => "mollieStartChosen");
+        if connection.booked().await? {
+            invalid!(on => "mollieStartBooked");
         }
         let today = today()?;
         if form.on > today {
@@ -486,10 +504,28 @@ impl MollieConnection {
             None if later => invalid!(reason => "mollieStartReason"),
             _ => None,
         };
+        let moved = connection.pull_from != Some(form.on);
+        if moved {
+            MollieTransaction::query()
+                .filter(MollieTransaction::vereniging_id.eq(vereniging))
+                .delete()
+                .await?;
+            MollieSettlement::query()
+                .filter(MollieSettlement::vereniging_id.eq(vereniging))
+                .delete()
+                .await?;
+            MollieInvoice::query()
+                .filter(MollieInvoice::vereniging_id.eq(vereniging))
+                .delete()
+                .await?;
+        }
+        let pulled_until = if moved { None } else { connection.pulled_until.take() };
         update!(connection {
             pull_from: Some(form.on),
             account_id: Some(form.account),
             start_reason: reason,
+            opening_agreed_at: None,
+            pulled_until,
         })
         .await?;
         AuditRecord::write(
@@ -501,6 +537,33 @@ impl MollieConnection {
         .await?;
 
         Ok(connection)
+    }
+
+    /// Returns whether anything the pull read is booked or marked handled, or the opening entry
+    /// is posted; from then on the start stays as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn booked(&self) -> laravel::Result<bool> {
+        let vereniging = self.vereniging_id;
+        Ok(self.opening_entry_id.is_some()
+            || MollieTransaction::query()
+                .filter(
+                    MollieTransaction::vereniging_id.eq(vereniging)
+                        & (MollieTransaction::journal_entry_id.is_not_null()
+                            | MollieTransaction::handled_at.is_not_null()),
+                )
+                .exists()
+                .await?
+            || MollieSettlement::query()
+                .filter(MollieSettlement::vereniging_id.eq(vereniging) & MollieSettlement::booked_at.is_not_null())
+                .exists()
+                .await?
+            || MollieInvoice::query()
+                .filter(MollieInvoice::vereniging_id.eq(vereniging) & MollieInvoice::booked_at.is_not_null())
+                .exists()
+                .await?)
     }
 
     /// Reads Mollie's balance at the start and the Mollie-saldo account's, while no opening
