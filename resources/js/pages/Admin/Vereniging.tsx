@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { useFormat, useMessages, validationMessage } from '@/lang';
@@ -73,7 +74,10 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, take
         ] satisfies [string, string | null][]
     ).filter((fact): fact is [string, string] => fact[1] !== null);
     const pending = vereniging.status === 'pending';
-    const notes = [vereniging.held && a.held].filter((note) => typeof note === 'string');
+    const objection = vereniging.objection_received_on;
+    const notes = [vereniging.held && a.held, objection && a.objectionRuns(date(objection))].filter(
+        (note) => typeof note === 'string',
+    );
 
     return (
         <AdminLayout
@@ -141,6 +145,30 @@ export default function Vereniging({ base, admin, pendingCount, vereniging, take
                                             />
                                         )
                                     )}
+                                    {vereniging.status === 'rejected' &&
+                                        (objection ? (
+                                            <>
+                                                <Decide
+                                                    label={a.objectionUphold}
+                                                    title={a.objectionUpholdTitle(vereniging.name)}
+                                                    line={a.objectionUpholdLine}
+                                                    href={`${href}/objection/decision`}
+                                                    method="post"
+                                                    data={{ outcome: 'upheld' }}
+                                                />
+                                                <Decide
+                                                    label={a.objectionDismiss}
+                                                    title={a.objectionDismissTitle(vereniging.name)}
+                                                    line={a.objectionDismissLine}
+                                                    href={`${href}/objection/decision`}
+                                                    method="post"
+                                                    variant="outline"
+                                                    data={{ outcome: 'dismissed' }}
+                                                />
+                                            </>
+                                        ) : (
+                                            <Objection name={vereniging.name} href={`${href}/objection`} />
+                                        ))}
                                     <Hold name={vereniging.name} href={`${href}/hold`} held={vereniging.held} />
                                     <AdminNotice base={base} vereniging={vereniging} />
                                 </div>
@@ -240,34 +268,79 @@ function TakeoverCard({
     );
 }
 
-/** Confirms one decision on a takeover request. */
+/** Confirms one decision on a takeover request or a bezwaar. */
 function Decide({
     label,
     title,
     line,
     href,
     method,
+    variant = method === 'post' ? 'default' : 'outline',
+    data = {},
 }: {
     label: string;
     title: string;
     line?: string;
     href: string;
     method: 'post' | 'delete';
+    variant?: 'default' | 'outline';
+    data?: Record<string, string>;
 }) {
     const [open, setOpen] = useState(false);
-    const form = useForm({});
+    const form = useForm(data);
 
     return (
         <FormDialog
             open={open}
             onOpenChange={setOpen}
-            trigger={<Button variant={method === 'post' ? 'default' : 'outline'}>{label}</Button>}
+            trigger={<Button variant={variant}>{label}</Button>}
             title={title}
             line={line}
             submit={label}
             disabled={form.processing}
             onSubmit={() => form.submit(method, href, { onFinish: () => setOpen(false) })}
         />
+    );
+}
+
+/** Records the day a bezwaar against the rejection came in, which stops the deletion (ARCHITECTURE 4.3). */
+function Objection({ name, href }: { name: string; href: string }) {
+    const t = useMessages();
+    const a = t.admin;
+    const [open, setOpen] = useState(false);
+    const form = useForm({ received_on: '' });
+    const error = form.errors.received_on && validationMessage(t, form.errors.received_on);
+
+    return (
+        <FormDialog
+            open={open}
+            onOpenChange={(opening) => {
+                if (opening) {
+                    form.reset();
+                    form.clearErrors();
+                }
+                setOpen(opening);
+            }}
+            trigger={<Button variant="outline">{a.objection}</Button>}
+            title={a.objectionTitle(name)}
+            line={a.objectionLine}
+            submit={a.objection}
+            disabled={form.processing}
+            onSubmit={() => form.post(href, { onSuccess: () => setOpen(false) })}
+        >
+            <Field data-invalid={error ? true : undefined}>
+                <FieldLabel htmlFor="objection-received-on">{a.objectionReceived}</FieldLabel>
+                <Input
+                    id="objection-received-on"
+                    type="date"
+                    value={form.data.received_on}
+                    onChange={(event) => form.setData('received_on', event.target.value)}
+                    required
+                    aria-invalid={error ? true : undefined}
+                />
+                <FieldError>{error}</FieldError>
+            </Field>
+        </FormDialog>
     );
 }
 

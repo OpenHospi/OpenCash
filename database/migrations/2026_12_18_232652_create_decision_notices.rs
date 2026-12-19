@@ -10,7 +10,7 @@ use laravel::db::{self, Transaction};
 // tables. The app shows it in the banner and mails it; the penningmeester answers a question there.
 // The same trigger sets the status: an approval makes the vereniging active, and a rejection makes
 // it read-only from that day, with the 30 days of the exit before its deletion.
-// NOTE: verwerkersovereenkomst artikel 15 lid 8; docs/ARCHITECTURE.md 4.1 and 4.3.
+// NOTE: verwerkersovereenkomst artikel 15 lid 6 and lid 8; docs/ARCHITECTURE.md 4.1 and 4.3.
 const RULES: &str = "
 ALTER TABLE decision_notices ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 CREATE POLICY vereniging ON decision_notices USING (vereniging_id = current_vereniging());
@@ -59,6 +59,64 @@ CREATE CONSTRAINT TRIGGER tell AFTER INSERT ON admin_audit_records DEFERRABLE IN
     FOR EACH ROW WHEN (NEW.action IN ('vereniging_suspended', 'suspension_lifted', 'vereniging_approved', 'question_asked', 'vereniging_rejected'))
     EXECUTE FUNCTION admin_audit_records_decide();
 
+-- A bezwaar against a rejection runs from the day the stichting received it until its bestuur
+-- upholds or dismisses it; while it runs nothing of the vereniging is deleted. Upheld, the
+-- vereniging becomes active and hears it as an approval; dismissed, its 30 days for the export count
+-- from that decision. The admin's records hold the dates and ids only.
+CREATE POLICY objections ON admin_audit_records FOR SELECT TO opencash_owner
+    USING (action IN ('objection_received', 'objection_upheld', 'objection_dismissed'));
+
+CREATE FUNCTION objection_open(vereniging bigint) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
+    RETURN coalesce((SELECT action = 'objection_received' FROM admin_audit_records
+                      WHERE vereniging_id = vereniging
+                        AND action IN ('objection_received', 'objection_upheld', 'objection_dismissed')
+                      ORDER BY seq DESC LIMIT 1), false);
+REVOKE EXECUTE ON FUNCTION objection_open(bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION objection_open(bigint) TO opencash;
+
+CREATE FUNCTION admin_audit_records_object() RETURNS trigger LANGUAGE plpgsql
+    SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+    today date := (now() AT TIME ZONE 'Europe/Amsterdam')::date;
+    running boolean;
+BEGIN
+    running := coalesce((SELECT action = 'objection_received' FROM admin_audit_records
+                          WHERE vereniging_id = NEW.vereniging_id AND seq < NEW.seq
+                            AND action IN ('objection_received', 'objection_upheld', 'objection_dismissed')
+                          ORDER BY seq DESC LIMIT 1), false);
+    PERFORM set_config('opencash.vereniging_id', NEW.vereniging_id::text, true);
+    IF NEW.action = 'objection_received' THEN
+        IF running THEN
+            RAISE EXCEPTION 'a bezwaar of vereniging % runs already', NEW.vereniging_id USING ERRCODE = 'check_violation';
+        ELSIF NEW.received_on > today OR NEW.received_on < (SELECT max(at AT TIME ZONE 'Europe/Amsterdam')::date
+                FROM admin_audit_records WHERE vereniging_id = NEW.vereniging_id AND action = 'vereniging_rejected') THEN
+            RAISE EXCEPTION 'a bezwaar is received after the rejection and not after today' USING ERRCODE = 'check_violation';
+        END IF;
+        PERFORM FROM verenigingen WHERE id = NEW.vereniging_id AND status = 'rejected';
+    ELSIF NOT running THEN
+        RAISE EXCEPTION 'no bezwaar of vereniging % runs', NEW.vereniging_id USING ERRCODE = 'check_violation';
+    ELSIF NEW.action = 'objection_upheld' THEN
+        UPDATE verenigingen SET status = 'active', leaves_on = NULL WHERE id = NEW.vereniging_id AND status = 'rejected';
+    ELSE
+        UPDATE verenigingen SET leaves_on = greatest(leaves_on, today - 1)
+            WHERE id = NEW.vereniging_id AND status = 'rejected';
+    END IF;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'vereniging % is unknown or not rejected', NEW.vereniging_id USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.action = 'objection_upheld' THEN
+        INSERT INTO decision_notices (vereniging_id, record_id, kind) VALUES (NEW.vereniging_id, NEW.id, 'approved');
+    END IF;
+    PERFORM set_config('opencash.vereniging_id', '', true);
+    RETURN NULL;
+END $$;
+
+REVOKE EXECUTE ON FUNCTION admin_audit_records_object() FROM PUBLIC;
+CREATE TRIGGER object AFTER INSERT ON admin_audit_records
+    FOR EACH ROW WHEN (NEW.action IN ('objection_received', 'objection_upheld', 'objection_dismissed'))
+    EXECUTE FUNCTION admin_audit_records_object();
+
 -- The review reads each question with its answer, and nothing else of the notices.
 CREATE POLICY admin_questions ON decision_notices FOR SELECT TO opencash_owner
     USING (session_user = 'opencash_admin' AND kind = 'question');
@@ -85,7 +143,8 @@ REVOKE ALL ON FUNCTION decision_notices_due() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION decision_notices_due() TO opencash;
 
 -- A rejected vereniging goes 30 days after the decision, its reasons with it; one a preservation
--- order keeps loses the reason and note of its rejection after 12 months all the same.
+-- order keeps loses the reason and note of its rejection after 12 months all the same, unless its
+-- bezwaar still runs.
 CREATE FUNCTION erase_rejection_reasons(first_kept timestamptz) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -93,7 +152,8 @@ BEGIN
         RAISE EXCEPTION 'the moment % is not finite', first_kept USING ERRCODE = 'invalid_parameter_value';
     END IF;
     DELETE FROM admin_audit_reasons WHERE record_id IN
-        (SELECT id FROM admin_audit_records WHERE action = 'vereniging_rejected' AND at < first_kept);
+        (SELECT id FROM admin_audit_records WHERE action = 'vereniging_rejected' AND at < first_kept
+            AND NOT objection_open(vereniging_id));
 END $$;
 REVOKE ALL ON FUNCTION erase_rejection_reasons(timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION erase_rejection_reasons(timestamptz) TO opencash;
