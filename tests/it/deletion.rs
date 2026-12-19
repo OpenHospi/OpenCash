@@ -347,40 +347,43 @@ async fn the_schedule_deletes_at_most_three_keys_a_day(app: Application) -> lara
 // NOTE: OWASP ASVS 5.0 8.4.1: the app reaches the owner's rights only for a vereniging whose key the
 // schedule deleted, and only on its own tables; the admin user cannot write the schedule's record.
 #[laravel::test]
-async fn the_database_erases_only_a_vereniging_whose_key_went(_app: Application) -> laravel::Result<()> {
-    let one = VerenigingId::from(1);
-    let refused = one
-        .scope(async || {
-            db::query!("SELECT erase_vereniging(ARRAY['journal_entries'])")
-                .statement()
-                .await
+async fn the_database_erases_only_a_vereniging_whose_key_went(app: Application) -> laravel::Result<()> {
+    with_own_database(&app, "the_database_erases_only_after_the_key", 2, &[], async |_own| {
+        let one = VerenigingId::from(1);
+        let refused = one
+            .scope(async || {
+                db::query!("SELECT erase_vereniging(ARRAY['journal_entries'])")
+                    .statement()
+                    .await
+            })
+            .await;
+        assert!(refused.as_ref().is_err_and(db::is_check_violation), "{refused:?}");
+        let today = today()?;
+        let outcome = one
+            .scope(async || {
+                db::query!("SELECT start_exit_deletion({today})")
+                    .scalar::<String>()
+                    .await
+            })
+            .await?;
+        assert_eq!(
+            outcome.as_deref(),
+            Some("not_due"),
+            "a vereniging that stays keeps its key"
+        );
+
+        let forged = db::using_connection(ADMIN_CONNECTION, async {
+            db::query!(
+                "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
+                 VALUES ('exit.delete', 'schedule', 'key_deleted', 1)"
+            )
+            .statement()
+            .await
         })
         .await;
-    assert!(refused.as_ref().is_err_and(db::is_check_violation), "{refused:?}");
-    let today = today()?;
-    let outcome = one
-        .scope(async || {
-            db::query!("SELECT start_exit_deletion({today})")
-                .scalar::<String>()
-                .await
-        })
-        .await?;
-    assert_eq!(
-        outcome.as_deref(),
-        Some("not_due"),
-        "a vereniging that stays keeps its key"
-    );
+        assert!(forged.is_err(), "the admin user writes no record of the schedule");
 
-    let forged = db::using_connection(ADMIN_CONNECTION, async {
-        db::query!(
-            "INSERT INTO admin_audit_records (actor, role, action, vereniging_id)
-             VALUES ('exit.delete', 'schedule', 'key_deleted', 1)"
-        )
-        .statement()
-        .await
+        Ok(())
     })
-    .await;
-    assert!(forged.is_err(), "the admin user writes no record of the schedule");
-
-    Ok(())
+    .await
 }
