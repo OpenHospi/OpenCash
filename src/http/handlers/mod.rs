@@ -74,6 +74,7 @@ pub mod language;
 pub mod leave_confirmations;
 pub mod leaving;
 pub mod mollie_authorizations;
+pub mod mollie_congressus_profiles;
 pub mod mollie_connections;
 pub mod mollie_days;
 pub mod mollie_openings;

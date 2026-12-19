@@ -10,8 +10,8 @@ use laravel::config::app::Environment;
 use laravel::http::client::{self, PendingRequest, Response};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::config::mollie::App;
@@ -170,7 +170,12 @@ pub struct Page<T> {
 
 #[derive(Debug, Deserialize)]
 struct Embedded<T> {
-    #[serde(alias = "balance_transactions", alias = "payment_links", alias = "payments")]
+    #[serde(
+        alias = "balance_transactions",
+        alias = "payment_links",
+        alias = "payments",
+        alias = "profiles"
+    )]
     items: Vec<T>,
 }
 
@@ -379,6 +384,32 @@ pub async fn balance_report(access: &Access, on: Date) -> Result<BalanceReport, 
         "balance report",
     )
     .await
+}
+
+/// A website profile of the organisation (Mollie OpenAPI, schema `entity-profile-response`).
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Profile {
+    pub id: String,
+    pub name: String,
+}
+
+/// Reads every website profile of the organisation.
+///
+/// # Errors
+///
+/// Returns a [`MollieError`] when Mollie refuses or does not answer.
+// NOTE: Mollie OpenAPI, operation `list-profiles` (scope profiles.read).
+pub async fn profiles(access: &Access) -> Result<Vec<Profile>, MollieError> {
+    let mut profiles = Vec::new();
+    let mut from = None;
+    loop {
+        let page: Page<Profile> = json(page(access.api(), from.as_deref()).get("/profiles"), "profiles").await?;
+        from = page.next_from();
+        profiles.extend(page.into_items());
+        if from.is_none() {
+            return Ok(profiles);
+        }
+    }
 }
 
 /// Reads a page of the organisation's payment links.

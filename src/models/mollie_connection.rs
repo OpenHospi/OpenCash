@@ -36,6 +36,9 @@ pub struct MollieConnection {
     pub connected_by: UserId,
     #[default]
     pub connected_at: Timestamp,
+    /// The id of the Mollie website profile Congressus takes its payments through.
+    #[default]
+    pub congressus_profile: Option<String>,
     /// The day the first pull reads back to; until the penningmeester chose it, nothing is pulled.
     #[default]
     pub pull_from: Option<Date>,
@@ -292,6 +295,14 @@ pub struct MollieStart {
     pub reason: Option<String>,
 }
 
+/// The Mollie website profile Congressus takes its payments through, or none.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct MollieCongressusProfile {
+    #[validate(max_length(100).message("mollieProfile"))]
+    pub profile: Option<String>,
+}
+
 /// The account the penningmeester books the opening of the Mollie-saldo against.
 #[laravel::input]
 #[validate(authenticated)]
@@ -337,6 +348,55 @@ impl MollieConnection {
         let switched = XafSwitch::of(vereniging).await?.map(|switch| switch.switched_on);
 
         Ok(switched.map_or(current, |on| on.max(current)))
+    }
+
+    /// Marks the Mollie website profile Congressus takes the payments of `actor`'s vereniging
+    /// through, or clears the mark, with an audit record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `403` unless `actor` may connect Mollie, a `404` without a connection, a
+    /// validation error on `profile` for a profile Mollie does not list, the errors of
+    /// [`Self::access`] and the database's error.
+    // NOTE: owner decision of 2026-12-18 on #61: the penningmeester marks the Congressus profile
+    // when connecting; Mollie OpenAPI `list-profiles` lists the organisation's profiles.
+    pub async fn choose_congressus_profile(
+        actor: &User,
+        form: MollieCongressusProfile,
+        source: &str,
+    ) -> laravel::Result<()> {
+        actor.authorize(IntegrationPolicy::connect, ()).await?;
+        let mut connection = Self::query()
+            .filter(Self::vereniging_id.eq(actor.vereniging_id))
+            .lock_for_update()
+            .first()
+            .await?
+            .or_abort(404)?;
+        let profile = form.profile.filter(|profile| !profile.is_empty());
+        if let Some(profile) = &profile {
+            let access = connection.access().await?;
+            let known = mollie::profiles(&access)
+                .await
+                .map_err(MollieConnectionError::from)?
+                .iter()
+                .any(|known| &known.id == profile);
+            if !known {
+                invalid!(profile => "mollieProfile");
+            }
+        }
+        let id = connection.id;
+        update!(connection {
+            congressus_profile: profile
+        })
+        .await?;
+
+        AuditRecord::write(
+            Some(actor.id),
+            AuditAction::MollieCongressusProfileChosen,
+            id,
+            Some(source),
+        )
+        .await
     }
 
     /// Keeps the day the pull of `actor`'s vereniging reads back to and its Mollie-saldo account,

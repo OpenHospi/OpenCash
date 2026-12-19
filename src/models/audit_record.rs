@@ -292,6 +292,9 @@ pub enum AuditAction {
     /// The penningmeester chose the day the Mollie pull starts and the Mollie-saldo account; the
     /// subject is the connection.
     MollieStartChosen,
+    /// The penningmeester marked the Mollie website profile Congressus takes its payments through,
+    /// or cleared it; the subject is the connection.
+    MollieCongressusProfileChosen,
     /// The penningmeester posted the entry that brings the Mollie-saldo account to Mollie's
     /// balance at the start; the subject is the connection.
     MollieOpeningPosted,
