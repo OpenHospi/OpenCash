@@ -534,7 +534,7 @@ async fn openstaande_posten_list_each_relatie_with_overig_last_and_add_up_to_the
         saldi
             .iter()
             .find(|saldo| saldo.number == number)
-            .map_or(0, |saldo| saldo.cents)
+            .map_or(0, |saldo| saldo.cents.get())
     };
     // 500,00 - 200,00 + 15,00 + 40,00 - 40,00 receivable, 300,00 payable.
     assert_eq!(saldo("1200"), 31_500);
