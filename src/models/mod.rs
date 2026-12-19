@@ -70,8 +70,8 @@ pub use asset::{
 };
 pub use audit_record::{AuditAction, AuditRecord};
 pub use bank::{
-    BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, Duplicate,
-    Imported, LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration, typed_iban,
+    BankAccount, BankAccountId, BankError, BankFile, BankFileId, BankLine, BankLineId, BankStatement, BankStatements,
+    Duplicate, Imported, LineDetails, MAX_UPLOAD_BYTES, Processing, Proposal, Registration, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings};
 pub use betaling_aan_persoon::{
