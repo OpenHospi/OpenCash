@@ -115,7 +115,7 @@ export function LoginForm({ options, last }: { options: RequestOptions; last: Li
                             </Button>
                             {last && (
                                 <Button type="button" variant="outline" onClick={() => signInVia(last.id)}>
-                                    <VerenigingAvatar name={last.name} size="sm" />
+                                    <VerenigingAvatar name={last.name} logo={last.logo} size="sm" />
                                     {t.signIn.via(last.name)}
                                 </Button>
                             )}

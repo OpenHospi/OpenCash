@@ -19,15 +19,14 @@ use serde_json::{Value, json};
 
 use crate::bank_import::{Line, camt, iban, lines, register, upload};
 use crate::ponto::{
-    ACCOUNT, API, ORGANIZATION, OTHER_ORGANIZATION, PONTO, REFRESH, SETTINGS, account, accounts, actions, connect,
-    connection, ponto, ponto_after, tokens, with_ponto,
+    ACCOUNT, API, ORGANIZATION, OTHER_ORGANIZATION, PONTO, REFRESH, SETTINGS, SYNCHRONIZATION, account, accounts,
+    actions, connect, connection, ponto, ponto_after, tokens, with_ponto,
 };
 use crate::roles::{Cast, as_user};
 use crate::verenigingen::vereniging;
 use crate::year_end::close_ticked;
 
 const SCOPES: &str = "ai name offline_access";
-const SYNCHRONIZATION: &str = "00000000-0000-4000-8000-0000000575c1";
 
 /// A booked transaction, shaped as "List Transactions" of the v2 API reference; `amount` is the
 /// JSON number as Ponto writes it.
@@ -52,21 +51,11 @@ fn transaction(id: &str, amount: &str, executed: &str) -> Value {
     })
 }
 
-/// Ponto with the account `ACCOUNT` on IBAN 1 holding `transactions`, and a synchronization that
-/// succeeds; the transactions route comes before the accounts route, as the fake matches in order.
+/// Ponto with the account `ACCOUNT` on IBAN 1 holding `transactions`; the transactions route
+/// comes before the base routes, as the fake matches in order.
 fn reading(transactions: Vec<Value>) -> client::HttpFake {
     let page = json!({ "data": transactions, "links": {}, "meta": { "paging": { "limit": 100 } } });
-    let synchronization = |status: &str| {
-        json!({ "data": {
-            "type": "synchronization",
-            "id": SYNCHRONIZATION,
-            "attributes": { "status": status, "errors": [], "resourceType": "account", "subtype": "accountTransactions" },
-        } })
-    };
-    let fake = client::fake()
-        .with(&format!("{API}/accounts/*/transactions*"), page)
-        .with(&format!("{API}/synchronizations/*"), synchronization("success"))
-        .with(&format!("{API}/synchronizations"), synchronization("pending"));
+    let fake = client::fake().with(&format!("{API}/accounts/*/transactions*"), page);
     ponto_after(fake, tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))])
 }
 
@@ -109,6 +98,8 @@ async fn a_read_stores_each_booked_line_once_from_the_first_day(app: Application
         accounts(a).await?[0].starts_on.map(|day| day.to_string()).as_deref(),
         Some("2026-09-01")
     );
+    // Linking read once already; count only the reads below.
+    let linked_reads = actions(a, AuditAction::PontoRead).await?;
     let http = reading(vec![
         transaction(
             "00000000-0000-4000-8000-0000000071a1",
@@ -142,7 +133,7 @@ async fn a_read_stores_each_booked_line_once_from_the_first_day(app: Application
         [("2026-10-05".to_owned(), 12_500), ("2026-11-01".to_owned(), -4_050)]
     );
     assert_eq!(statements(a, SOURCE_PONTO).await?, 1);
-    assert_eq!(actions(a, AuditAction::PontoRead).await?, 2);
+    assert_eq!(actions(a, AuditAction::PontoRead).await?, linked_reads + 2);
     assert!(connection(a).await?.expect("a connection").read_at.is_some());
     http.assert_sent(|request: &Request| {
         request.url() == format!("https://{API}/oauth2/token") && request.data()["grant_type"] == "refresh_token"
@@ -155,6 +146,8 @@ async fn a_read_stores_each_booked_line_once_from_the_first_day(app: Application
 #[laravel::test(app = with_ponto)]
 async fn an_amount_ponto_writes_inexactly_stores_nothing_of_the_account(app: Application) -> laravel::Result<()> {
     let (a, _pen) = linked(&app, "A").await?;
+    // Linking read once already; count only the read below.
+    let linked_reads = actions(a, AuditAction::PontoRead).await?;
     let _http = reading(vec![
         transaction(
             "00000000-0000-4000-8000-0000000071a1",
@@ -171,7 +164,7 @@ async fn an_amount_ponto_writes_inexactly_stores_nothing_of_the_account(app: App
     assert!(PontoConnection::read(a, None).await.is_err());
 
     assert!(lines(a).await?.is_empty());
-    assert_eq!(actions(a, AuditAction::PontoRead).await?, 0);
+    assert_eq!(actions(a, AuditAction::PontoRead).await?, linked_reads);
 
     Ok(())
 }
@@ -263,7 +256,45 @@ async fn only_the_penningmeester_asks_for_a_read_now(app: Application) -> larave
     assert_eq!(pushed[0].job().vereniging, cast.id);
     assert!(pushed[0].job().customer_ip.is_some());
     let page = as_user(app.get(SETTINGS).with_cookies_from(&back), cast.id, &cast.pen).await;
-    assert_eq!(page.assert_inertia().page().flash["ponto"], "reading");
+    let page = page.assert_inertia();
+    assert_eq!(page.page().flash["ponto"], "reading");
+    assert_eq!(page.prop("details").expect("details")["reading"], true);
+    let theirs = as_user(app.get(SETTINGS), b, &pen_b).await;
+    assert_eq!(theirs.assert_inertia().prop("details").cloned(), Some(Value::Null));
+
+    // The page stops waiting once the read ends.
+    {
+        let _http = reading(vec![]);
+        app.job(PontoRead {
+            vereniging: cast.id,
+            customer_ip: None,
+        })
+        .await
+        .assert_succeeded();
+    }
+    let page = as_user(app.get(SETTINGS), cast.id, &cast.pen).await;
+    assert_eq!(
+        page.assert_inertia().prop("details").expect("details")["reading"],
+        false
+    );
+
+    Ok(())
+}
+
+// NOTE: decision of 2026-12-19 on #181: the first link reads the accounts at once, with the
+// penningmeester's address for Ponto's synchronization.
+#[laravel::test(app = with_ponto)]
+async fn linking_ponto_starts_the_first_read(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let queue = queue::fake();
+    {
+        let _http = ponto(tokens(SCOPES), ORGANIZATION, vec![account(ACCOUNT, &iban(1))]);
+        connect(&app, a, &pen).await.assert_redirect();
+    }
+    let pushed = queue.pushed::<PontoRead>();
+    assert_eq!(pushed.len(), 1);
+    assert_eq!(pushed[0].job().vereniging, a);
+    assert!(pushed[0].job().customer_ip.is_some());
 
     Ok(())
 }

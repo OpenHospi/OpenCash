@@ -115,7 +115,7 @@ export const screens: Screen[] = [
         path: `/_fixtures/instellingen/rekeningen?banner=${banner}`,
     })),
     { slug: 'instellingen-koppelingen-leeg', path: '/_fixtures/instellingen/koppelingen?state=leeg' },
-    ...['', 'bijna', 'vernieuwen', 'leeg'].map((state) => ({
+    ...['', 'bijna', 'inlezen', 'vernieuwen', 'leeg'].map((state) => ({
         slug: `ponto${state && `-${state}`}`,
         path: `/_fixtures/instellingen/ponto${state && `?state=${state}`}`,
     })),

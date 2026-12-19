@@ -143,6 +143,7 @@ pub mod takeover_objections;
 pub mod te_verwerken;
 pub mod user_invitations;
 pub mod users;
+pub mod vereniging_logos;
 pub mod vrijwilligersregeling_jaren;
 pub mod xaf_import_confirmations;
 pub mod xaf_imports;

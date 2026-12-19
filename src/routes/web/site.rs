@@ -6,7 +6,7 @@
 use laravel::inertia;
 use laravel::prelude::*;
 
-use crate::http::handlers::{current_session, language, site};
+use crate::http::handlers::{current_session, language, site, vereniging_logos};
 use crate::http::middleware::{HandleInertiaRequests, scope_to_vereniging};
 
 /// Registers the routes of this area.
@@ -22,7 +22,8 @@ pub fn routes(route: &mut Router) {
     route.get("/over", site::about);
     route.get("/contact", site::contact);
     route.get("/juridisch/{document}", site::legal);
-    // Plain text and XML for crawlers and researchers, outside the vereniging's scope.
+    // Plain text and XML for crawlers and researchers, and the approved logos of the sign-in list,
+    // outside the vereniging's scope.
     route
         .without_middleware::<scope_to_vereniging>()
         .without_middleware::<inertia::Adapter<HandleInertiaRequests>>()
@@ -30,6 +31,7 @@ pub fn routes(route: &mut Router) {
             route.get("/sitemap.xml", site::sitemap);
             route.get("/robots.txt", site::robots);
             route.get("/.well-known/security.txt", site::security_txt);
+            route.get("/logos/{vereniging}/{logo}", vereniging_logos::public);
         });
 }
 

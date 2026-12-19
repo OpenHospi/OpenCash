@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePoll } from '@inertiajs/react';
 import { TriangleAlertIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { BankLogo } from '@/components/bank-logo';
 import { DatePicker } from '@/components/DatePicker';
@@ -30,6 +30,8 @@ interface Details {
     organization: string;
     connectedAt: string;
     readAt: string | null;
+    /** Whether a read the penningmeester asked for waits or runs. */
+    reading: boolean;
     reauthorize: boolean;
     accounts: {
         id: number;
@@ -63,6 +65,17 @@ export default function Ponto({ integration, details, canEdit }: Props) {
     const k = t.koppelingen;
     const p = k.ponto;
     const format = useFormat();
+    const reading = details?.reading ?? false;
+    // Reload the details while a read runs, so the accounts and lines appear without a refresh.
+    const { start, stop } = usePoll(3000, { only: ['details', 'integration'] }, { autoStart: false });
+    useEffect(() => {
+        if (reading) {
+            start();
+        } else {
+            stop();
+        }
+        return stop;
+    }, [reading, start, stop]);
 
     return (
         <IntegrationPage
@@ -75,7 +88,10 @@ export default function Ponto({ integration, details, canEdit }: Props) {
                         {details.reauthorize ? (
                             !details.consent && <Button onClick={() => router.post(PONTO)}>{p.renew}</Button>
                         ) : (
-                            <Button onClick={() => router.post(`${PONTO}/read`, {}, { preserveScroll: true })}>
+                            <Button
+                                disabled={reading}
+                                onClick={() => router.post(`${PONTO}/read`, {}, { preserveScroll: true })}
+                            >
                                 {p.refresh}
                             </Button>
                         )}
@@ -91,8 +107,14 @@ export default function Ponto({ integration, details, canEdit }: Props) {
                     <AlertDescription>{p.reauthorize}</AlertDescription>
                 </Alert>
             )}
-            {details?.readAt && (
-                <p className="text-sm text-muted-foreground">{p.readAt(format.dateTime(details.readAt))}</p>
+            {reading ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                    {p.readingNow}
+                </p>
+            ) : (
+                details?.readAt && (
+                    <p className="text-sm text-muted-foreground">{p.readAt(format.dateTime(details.readAt))}</p>
+                )
             )}
             {details &&
                 (details.accounts.length === 0 ? (
