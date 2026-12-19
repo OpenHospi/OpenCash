@@ -20,7 +20,7 @@ use laravel::time::civil::Date;
 use opencash_money::{Amount, Side, Signed};
 use serde::{Deserialize, Serialize};
 
-use crate::encryption::{self, KeyError};
+use crate::encryption;
 use crate::models::{
     Account, AccountId, AuditAction, AuditRecord, JournalEntry, JournalEntryId, Kostenplaats, KostenplaatsId,
     LedgerPolicy, NewAccount, NewEntry, NewLine, User, VerenigingId,
@@ -125,11 +125,14 @@ impl Reserve {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the purpose does not decrypt for this reserve.
+    /// Returns a [`encryption::KeyError`] when the purpose does not decrypt for this reserve.
     pub async fn decrypt_purpose(&self) -> laravel::Result<String> {
-        let purpose = encryption::decrypt(self.vereniging_id, &purpose_record(self.id), &self.purpose).await?;
-
-        String::from_utf8(purpose).map_err(|_| KeyError::Undecryptable.into())
+        encryption::decrypt_text(
+            self.vereniging_id,
+            &encryption::record("reserves", self.id, "purpose"),
+            &self.purpose,
+        )
+        .await
     }
 
     /// Records the purpose and the decision of the reserve on `account`, or changes them.
@@ -137,7 +140,7 @@ impl Reserve {
     /// # Errors
     ///
     /// Returns a `403` when `actor` is not the penningmeester, a `404` when `account` is no reserve
-    /// account of the vereniging, a [`KeyError`] and the database's error, such as a kostenplaats
+    /// account of the vereniging, a [`encryption::KeyError`] and the database's error, such as a kostenplaats
     /// of another vereniging.
     pub async fn set(actor: &User, account: AccountId, details: ReserveDetails) -> laravel::Result<()> {
         actor.authorize(LedgerPolicy::configure, ()).await?;
@@ -162,7 +165,12 @@ impl Reserve {
                 .await?
                 .or_abort(500)?,
         };
-        let purpose = encryption::encrypt(vereniging, &purpose_record(id), details.purpose.trim().as_bytes()).await?;
+        let purpose = encryption::encrypt(
+            vereniging,
+            &encryption::record("reserves", id, "purpose"),
+            details.purpose.trim().as_bytes(),
+        )
+        .await?;
         let (decided_by, decided_on, kostenplaats_id) = (details.decided_by, details.decided_on, details.kostenplaats);
         if existing.is_some() {
             let reserve = Self::query().filter(Self::vereniging_id.eq(vereniging) & Self::id.eq(id));
@@ -279,8 +287,12 @@ impl Reserve {
             to_account: to.id,
             kind,
             decided_by: transfer.decided_by,
-            reason: encryption::encrypt(vereniging, &format!("reserve_transfers/{id}/reason"), reason.as_bytes())
-                .await?,
+            reason: encryption::encrypt(
+                vereniging,
+                &encryption::record("reserve_transfers", id, "reason"),
+                reason.as_bytes()
+            )
+            .await?,
         })
         .await?;
         AuditRecord::write(Some(actor.id), AuditAction::ReserveTransferred, id, Some(source)).await?;
@@ -294,17 +306,11 @@ impl ReserveTransfer {
     ///
     /// # Errors
     ///
-    /// Returns a [`KeyError`] when the reason does not decrypt for this transfer.
+    /// Returns a [`encryption::KeyError`] when the reason does not decrypt for this transfer.
     pub async fn decrypt_reason(&self) -> laravel::Result<String> {
-        let record = format!("reserve_transfers/{}/reason", self.id);
-        let reason = encryption::decrypt(self.vereniging_id, &record, &self.reason).await?;
-
-        String::from_utf8(reason).map_err(|_| KeyError::Undecryptable.into())
+        let record = encryption::record("reserve_transfers", self.id, "reason");
+        encryption::decrypt_text(self.vereniging_id, &record, &self.reason).await
     }
-}
-
-fn purpose_record(id: i64) -> String {
-    format!("reserves/{id}/purpose")
 }
 
 /// Finds a reserve account of the vereniging: one of the eigen vermogen other than the account of
