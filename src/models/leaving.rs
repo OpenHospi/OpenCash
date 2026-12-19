@@ -381,6 +381,7 @@ pub const TENANT_TABLES: &[&str] = &[
     "mollie_transactions",
     "mollie_codings",
     "mollie_settlements",
+    "mollie_invoices",
     "retention_deletions",
     "retention_notices",
     "mollie_connections",

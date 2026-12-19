@@ -19,12 +19,12 @@ use crate::http::handlers::{
     document_files, document_pages, documents, entry_documents, exports, fiscal_status, hardware_key,
     herziening_ratios, home, iban_prefill, integrations, invitation_issuer, invitations, issuer_reauthentications,
     issuer_sign_in, journal_entries, kostenplaats_accounts, kostenplaatsen, kostenplaatsgroepen, kvk_extracts,
-    language, leave_confirmations, leaving, mollie_authorizations, mollie_connections, mollie_days, mollie_openings,
-    mollie_settlements, mollie_starts, omzetbelastingnummers, ontvanger_gegevens, ontvangers, other_sessions,
-    passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters, recovery_codes,
-    recurring_bookings, recurring_skips, redactions, reports, rgs_moves, roles, second_factor, sessions, sign_in,
-    sign_in_choices, sign_in_domains, sign_in_settings, signup, site, skipped_start_items, subkostenplaatsen,
-    subkostenplaatsen_layer, te_verwerken, user_invitations, users, vrijwilligersregeling_jaren,
+    language, leave_confirmations, leaving, mollie_authorizations, mollie_connections, mollie_days, mollie_invoices,
+    mollie_movements, mollie_openings, mollie_settlements, mollie_starts, omzetbelastingnummers, ontvanger_gegevens,
+    ontvangers, other_sessions, passkey_resets, passkey_sign_in, passkeys, penningmeester_proposals, penningmeesters,
+    recovery_codes, recurring_bookings, recurring_skips, redactions, reports, rgs_moves, roles, second_factor,
+    sessions, sign_in, sign_in_choices, sign_in_domains, sign_in_settings, signup, site, skipped_start_items,
+    subkostenplaatsen, subkostenplaatsen_layer, te_verwerken, user_invitations, users, vrijwilligersregeling_jaren,
     xaf_import_confirmations, xaf_imports,
 };
 use crate::http::handlers::{payment_file_releases, payment_files};
@@ -201,6 +201,8 @@ pub fn routes(route: &mut Router) {
             mollie_settlements::store,
         );
         route.post("/te-verwerken/{line}/incasso", congressus_collections::store);
+        route.post("/te-verwerken/mollie-facturen/{invoice}", mollie_invoices::store);
+        route.post("/te-verwerken/mollie-bewegingen/{movement}", mollie_movements::store);
         route.post("/te-verwerken/congressus/overslaan", congressus_invoice_skips::store);
         route.post(
             "/te-verwerken/congressus/{invoice}/boeking",
