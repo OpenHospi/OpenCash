@@ -194,6 +194,7 @@ pub async fn show(
         let (name, name_en) = account.names().await?;
         shown.push(json!({
             "id": line.id,
+            "account": account.id,
             "number": account.number,
             "name": if english { name_en } else { name },
             "kostenplaats": line.kostenplaats_id.and_then(|id| names.get(&id)),
@@ -285,6 +286,7 @@ pub async fn show(
             entry => json!({
                 "id": entry.id,
                 "number": boekjaren.get(&entry.boekjaar_id).or_abort(500)?.entry_number(entry.number),
+                "boekjaar": entry.boekjaar_id,
                 "date": entry.booked_on,
                 "description": entry.decrypt_description().await?,
                 "postedBy": poster.person().await?.name,
