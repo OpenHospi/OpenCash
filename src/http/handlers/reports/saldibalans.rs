@@ -87,7 +87,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Saldibalans",
         props! {
-            boekjaren => boekjaren.props(),
             rows,
             total,
             filter => narrow.rekeningen,

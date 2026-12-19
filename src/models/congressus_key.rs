@@ -10,7 +10,8 @@ use laravel::time::Timestamp;
 use crate::congressus::Congressus;
 use crate::encryption;
 use crate::models::{
-    AuditAction, AuditRecord, IntegrationPolicy, RefusedInvoice, SyncOutcome, User, UserId, VerenigingId,
+    AuditAction, AuditRecord, CongressusWebhook, IntegrationPolicy, RefusedInvoice, SyncOutcome, User, UserId,
+    VerenigingId,
 };
 
 /// The Congressus API key a vereniging gave OpenCash (`docs/ARCHITECTURE.md` 4.4). A vereniging has
@@ -70,6 +71,8 @@ impl CongressusKey {
             .await?;
         let saved = match existing {
             Some(mut existing) => {
+                // The new key may be of another administration, whose webhooks the watch registers.
+                CongressusWebhook::unregister(vereniging, &existing.api().await?).await?;
                 let id = existing.id;
                 update!(existing {
                     key: seal(vereniging, id, congressus.key()).await?,
@@ -116,6 +119,7 @@ impl CongressusKey {
             .first()
             .await?
             .or_abort(404)?;
+        CongressusWebhook::unregister(actor.vereniging_id, &key.api().await?).await?;
         let id = key.id;
         key.delete().await?;
 

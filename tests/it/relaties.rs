@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
-//! Relaties and their open items (#973).
+//! Relaties and their open items (#973), and the Openstaande posten report of them (#963).
 
 use app::models::relatie::{holds_open_items, open_items};
+use app::models::report;
 use app::models::{
-    AuditAction, AuditRecord, Grant, JournalEntry, JournalLine, NewEntry, NewLine, Open, PostingError, REDACTED,
-    Relatie, RelatieId, RelatieKind, Role, User, VerenigingId,
+    AuditAction, AuditRecord, Boekjaren, Grant, JournalEntry, JournalLine, NewEntry, NewLine, Open, PostingError,
+    REDACTED, Relatie, RelatieId, RelatieKind, Role, User, VerenigingId,
 };
 use laravel::testing::prelude::*;
 use laravel::time::civil::date;
@@ -447,6 +448,234 @@ async fn posting_refuses_a_relatie_on_an_account_without_open_items(app: Applica
         ),
         "{refused}"
     );
+
+    Ok(())
+}
+
+/// Books a sponsor contract of 500,00 with 200,00 paid, 300,00 of drukwerk on credit, 15,00 open
+/// without a relatie and a relatie whose 40,00 is settled; returns the sponsor and the drukker.
+async fn open_book(app: &Application, pen: &User, a: VerenigingId) -> laravel::Result<(RelatieId, RelatieId)> {
+    let (debiteuren, crediteuren, bank, sponsoring, drukwerk) = (
+        number(a, "1200").await?,
+        number(a, "1400").await?,
+        number(a, "1100").await?,
+        number(a, "8200").await?,
+        number(a, "4300").await?,
+    );
+    let sponsor = add(app, pen, a, "Sponsor Fietsenmaker").await?;
+    let drukker = add(app, pen, a, "Drukkerij De Letter").await?;
+    let betaald = add(app, pen, a, "Afgerekend").await?;
+    for (description, lines) in [
+        (
+            "Sponsorcontract",
+            json!([
+                { "account": debiteuren, "debit": "50000", "relatie": sponsor.to_string() },
+                { "account": sponsoring, "credit": "50000" },
+            ]),
+        ),
+        (
+            "Eerste termijn",
+            json!([
+                { "account": bank, "debit": "20000" },
+                { "account": debiteuren, "credit": "20000", "relatie": sponsor.to_string() },
+            ]),
+        ),
+        (
+            "Drukwerk almanak",
+            json!([
+                { "account": drukwerk, "debit": "30000" },
+                { "account": crediteuren, "credit": "30000", "relatie": drukker.to_string() },
+            ]),
+        ),
+        (
+            "Oude vordering",
+            json!([
+                { "account": debiteuren, "debit": "1500" },
+                { "account": sponsoring, "credit": "1500" },
+            ]),
+        ),
+        (
+            "Gefactureerd en betaald",
+            json!([
+                { "account": debiteuren, "debit": "4000", "relatie": betaald.to_string() },
+                { "account": bank, "debit": "4000" },
+                { "account": debiteuren, "credit": "4000", "relatie": betaald.to_string() },
+                { "account": sponsoring, "credit": "4000" },
+            ]),
+        ),
+    ] {
+        app.post("/boekingen")
+            .acting_as(pen)
+            .with_session(session(a))
+            .json(memoriaal(description, lines))
+            .await
+            .assert_redirect_to("/boekingen");
+    }
+    a.scope(check_now).await?;
+
+    Ok((sponsor, drukker))
+}
+
+// NOTE: #963 (owner, 2026-12-19): the open items per relatie by name, a settled relatie left out
+// and Overig last, add up to the debiteuren and crediteuren of the balans.
+#[laravel::test]
+async fn openstaande_posten_list_each_relatie_with_overig_last_and_add_up_to_the_balans(
+    app: Application,
+) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (sponsor, drukker) = open_book(&app, &pen, a).await?;
+    let saldi = a
+        .scope(async || {
+            let boekjaren = Boekjaren::of(a, None).await?;
+            report::saldi(boekjaren.shown(), boekjaren.shown()).await
+        })
+        .await?;
+    let saldo = |number: &str| {
+        saldi
+            .iter()
+            .find(|saldo| saldo.number == number)
+            .map_or(0, |saldo| saldo.cents)
+    };
+    // 500,00 - 200,00 + 15,00 + 40,00 - 40,00 receivable, 300,00 payable.
+    assert_eq!(saldo("1200"), 31_500);
+    assert_eq!(-saldo("1400"), 30_000);
+
+    app.get("/rapporten/openstaande-posten?datum=2026-10-31")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Rapporten/OpenstaandePosten")
+        .equals("datum", "2026-10-31")
+        .equals(
+            "lines",
+            json!([
+                { "relatie": drukker, "name": "Drukkerij De Letter", "receivable": 0, "payable": 30_000 },
+                { "relatie": sponsor, "name": "Sponsor Fietsenmaker", "receivable": 30_000, "payable": 0 },
+                { "relatie": null, "name": null, "receivable": 1_500, "payable": 0 },
+            ]),
+        )
+        .equals("total", json!({ "receivable": 31_500, "payable": 30_000 }));
+    app.get("/rapporten/openstaande-posten?datum=2026-10-04")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await
+        .assert_inertia()
+        .equals("lines", json!([]))
+        .equals("total", json!({ "receivable": 0, "payable": 0 }));
+
+    let csv = app
+        .get("/rapporten/openstaande-posten?datum=2026-10-31&formaat=csv")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    csv.assert_ok().assert_download("Openstaande posten 2026-10-31.csv");
+    assert_eq!(
+        String::from_utf8_lossy(csv.bytes()),
+        "Relatie,Te ontvangen,Te betalen\n\
+         Drukkerij De Letter,0.00,300.00\n\
+         Sponsor Fietsenmaker,300.00,0.00\n\
+         Overig,15.00,0.00\n\
+         Totaal,315.00,300.00\n"
+    );
+    for (format, magic) in [("xlsx", &b"PK"[..]), ("pdf", &b"%PDF"[..])] {
+        let file = app
+            .get(format!(
+                "/rapporten/openstaande-posten?datum=2026-10-31&formaat={format}"
+            ))
+            .acting_as(&pen)
+            .with_session(session(a))
+            .await;
+        file.assert_ok();
+        assert!(file.bytes().starts_with(magic), "{format}");
+    }
+
+    Ok(())
+}
+
+// NOTE: #963: the toelichting of the jaarstukken lists the open items at the balansdatum.
+#[laravel::test]
+async fn the_toelichting_lists_the_open_items_at_the_balansdatum(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    open_book(&app, &pen, a).await?;
+    let ends_on = a
+        .scope(async || Ok(Boekjaren::of(a, None).await?.shown().ends_on))
+        .await?;
+
+    let response = app
+        .get("/jaarafsluiting/jaarstukken?formaat=csv")
+        .acting_as(&pen)
+        .with_session(session(a))
+        .await;
+    response.assert_ok();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(response.bytes().to_vec())).expect("a ZIP");
+    let mut file = zip
+        .by_name(&format!("Openstaande posten {ends_on}.csv"))
+        .expect("the open items are part of the toelichting");
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut file, &mut text).expect("a CSV is text");
+    assert!(text.ends_with("Overig,15.00,0.00\nTotaal,315.00,300.00\n"), "{text}");
+
+    Ok(())
+}
+
+// NOTE: decision on #108 (2026-12-19): every role that reads the books reads the open items; a
+// member reads none, and another vereniging sees only its own.
+#[laravel::test]
+async fn every_ledger_role_reads_the_openstaande_posten_and_a_member_none(app: Application) -> laravel::Result<()> {
+    let (a, pen) = vereniging(&app, "A").await?;
+    let (b, pen_b) = vereniging(&app, "B").await?;
+    open_book(&app, &pen, a).await?;
+    let (readers, lid) = a
+        .scope(async || {
+            Ok((
+                vec![
+                    holder(&pen, "bestuur", Grant::Bestuur, false).await?,
+                    holder(&pen, "aspirant", Grant::AspirantPenningmeester, false).await?,
+                    holder(
+                        &pen,
+                        "kas",
+                        Grant::Kascommissie {
+                            appointed_on: date(2026, 10, 1),
+                        },
+                        false,
+                    )
+                    .await?,
+                ],
+                member("lid").await?,
+            ))
+        })
+        .await?;
+    let url = "/rapporten/openstaande-posten?datum=2026-10-31";
+
+    for user in &readers {
+        app.get(url)
+            .acting_as(user)
+            .with_session(session(a))
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("total", json!({ "receivable": 31_500, "payable": 30_000 }));
+    }
+    app.get(url)
+        .acting_as(&lid)
+        .with_session(session(a))
+        .await
+        .assert_forbidden();
+    app.get(format!("{url}&formaat=csv"))
+        .acting_as(&lid)
+        .with_session(session(a))
+        .await
+        .assert_forbidden();
+    app.get(url)
+        .acting_as(&pen_b)
+        .with_session(session(b))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("lines", json!([]))
+        .equals("total", json!({ "receivable": 0, "payable": 0 }));
 
     Ok(())
 }

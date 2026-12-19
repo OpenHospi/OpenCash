@@ -155,6 +155,15 @@ fn shell(variant: &Variant) -> Value {
         "navigation": navigation,
         "banner": banner,
         "readOnly": matches!(role, "kascommissie" | "aspirant").then_some(role),
+        "boekjaar": reads_ledger(role).then(|| json!({
+            "list": [
+                { "id": 3, "label": "2026-2027", "closed": false },
+                { "id": 2, "label": "2025-2026", "closed": true },
+                { "id": 1, "label": "2024-2025", "closed": true },
+            ],
+            "shown": 3,
+            "current": 3,
+        })),
     })
 }
 

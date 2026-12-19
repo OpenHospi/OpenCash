@@ -9,6 +9,7 @@ test('the penningmeester confirms all proposals at once besides one by one', asy
     await page.goto('/_fixtures/instellingen/congressus-rollen');
     await expect(page.getByRole('button', { name: 'Alles bevestigen' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Bevestigen', exact: true })).toHaveCount(4);
+    await expect(page.getByText('Sam Oudbestuur is sinds')).toBeVisible();
     await expectNoAxeViolations(page);
 
     await page.goto('/_fixtures/instellingen/congressus-rollen?role=bestuur');
@@ -16,4 +17,5 @@ test('the penningmeester confirms all proposals at once besides one by one', asy
 
     await page.goto('/_fixtures/instellingen/congressus-rollen?state=leeg');
     await expect(page.getByRole('button', { name: 'Alles bevestigen' })).toHaveCount(0);
+    await expect(page.getByText('Sam Oudbestuur is sinds')).toHaveCount(0);
 });

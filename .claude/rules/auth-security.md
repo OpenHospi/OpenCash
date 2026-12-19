@@ -17,8 +17,11 @@ paths:
   Only the address's domain routes: a domain a vereniging verified goes to
   that vereniging's OIDC issuer (Congressus, Microsoft Entra ID, Google
   Workspace or any generic issuer), configured **per tenant by the
-  customer**. Every other address gets the same passkey prompt, whether or
-  not it has an account (ASVS 5.0 6.3.8).
+  customer**. Every other address gets the same page, whether or not it has
+  an account: "Inloggen met passkey" and "Inloggen via je vereniging", a
+  search over the approved verenigingen with an issuer (ASVS 5.0 6.3.8;
+  owner, 2026-12-19, #812). The issuer never follows from a personal
+  address.
 - **A routing domain is verified and exclusive.** A vereniging routes a
   domain only after it proves control with a DNS TXT record; never a public
   mail domain or one another vereniging verified (ASVS 5.0 6.8.1).

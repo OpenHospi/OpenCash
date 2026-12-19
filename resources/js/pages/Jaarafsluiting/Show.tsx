@@ -6,7 +6,6 @@ import { CalendarClockIcon, ChevronRightIcon, PencilIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { AmountInput } from '@/components/AmountInput';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { DatePicker } from '@/components/DatePicker';
 import { FormDialog } from '@/components/form-dialog';
 import { fieldsOf } from '@/components/make-asset-dialog';
@@ -53,7 +52,6 @@ const LABELS: Record<Item, keyof Messages['jaarstukken']['checks']> = {
 };
 
 interface Props {
-    boekjaren: Boekjaren;
     boekjaar: { id: number; label: string; end: string; state: 'open' | 'afgesloten' | 'vastgesteld' };
     checklist: {
         items: { item: Item; ticked: boolean }[];
@@ -85,17 +83,7 @@ interface Bestemming {
 const PAGE = '/jaarafsluiting';
 
 /** Walks the year end of a boekjaar: the checklist people tick, the term of the jaarstukken and the closing. */
-export default function Show({
-    boekjaren,
-    boekjaar,
-    checklist,
-    open,
-    term,
-    grondslagen,
-    bestemming,
-    canEdit,
-    errors,
-}: Props) {
+export default function Show({ boekjaar, checklist, open, term, grondslagen, bestemming, canEdit, errors }: Props) {
     const t = useMessages();
     const j = t.jaarafsluiting;
     const s = t.jaarstukken;
@@ -110,7 +98,6 @@ export default function Show({
     return (
         <Page
             title={j.title(boekjaar.label)}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href={PAGE} />}
             action={editable && <CloseYear boekjaar={boekjaar} open={open} errors={errors} />}
         >
             {errors.boekjaar && (

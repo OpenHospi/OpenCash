@@ -83,6 +83,30 @@ pub enum RoleError {
 }
 
 impl Role {
+    /// The fewest people OpenCash asks to hold the penningmeester or a bestuur role, so the books
+    /// never depend on one person.
+    // NOTE: owner decision on #853 (2026-12-19): a warning, never a block; the penningmeester and,
+    // for example, the voorzitter.
+    pub const ACTING_PEOPLE: usize = 2;
+
+    /// Tells whether fewer than [`Self::ACTING_PEOPLE`] people hold the penningmeester or a bestuur
+    /// role, the roles that act on the books and on the other roles.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn too_few(vereniging: VerenigingId) -> laravel::Result<bool> {
+        let acting = Self::current()
+            .filter(Self::vereniging_id.eq(vereniging))
+            .get()
+            .await?
+            .into_iter()
+            .filter(|role| matches!(role.kind, RoleKind::Penningmeester | RoleKind::Bestuur))
+            .count();
+
+        Ok(acting < Self::ACTING_PEOPLE)
+    }
+
     /// The roles in force, without the revoked and changed ones.
     pub fn current() -> Builder<Self> {
         Self::query().filter(Role::ended_at.is_null())

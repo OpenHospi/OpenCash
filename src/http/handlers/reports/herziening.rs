@@ -67,7 +67,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/Herziening",
         props! {
-            boekjaren => boekjaren.props(),
             proRata => json!({
                 "taxed": pro_rata.taxed,
                 "exempt": pro_rata.exempt,

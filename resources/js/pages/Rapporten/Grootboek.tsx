@@ -3,7 +3,7 @@
 
 import { AccountLink, type AccountKind } from '@/components/account-link';
 import { ExportMenu } from '@/components/export-menu';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { Page } from '@/components/page';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useFormat, useMessages } from '@/lang';
@@ -19,24 +19,23 @@ export interface AccountLine {
 }
 
 interface Props {
-    boekjaren: Boekjaren;
     groups: { kind: AccountKind; lines: AccountLine[] }[];
     /** The boekjaar before, whose eindsaldi show beside; null for a first boekjaar. */
     prior: { label: string } | null;
 }
 
 /** Lists the accounts with lines by kind; each opens its own page in the boekjaar. */
-export default function Grootboek({ boekjaren, groups, prior }: Props) {
+export default function Grootboek({ groups, prior }: Props) {
+    const chosen = useBoekjaar();
     const t = useMessages();
     const { money } = useFormat();
-    const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
+    const year = chosen.label;
 
     return (
         <Page
             title={t.navigation.grootboek}
             crumbs={[{ label: t.navigation.rapporten }]}
-            action={<ExportMenu href={`/rapporten/grootboek?boekjaar=${boekjaren.shown}`} />}
-            filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/grootboek" />}
+            action={<ExportMenu href={`/rapporten/grootboek?boekjaar=${chosen.id}`} />}
         >
             {groups.length === 0 && <p className="text-muted-foreground">{t.rapporten.empty}</p>}
             {groups.map((group) => (
@@ -64,7 +63,7 @@ export default function Grootboek({ boekjaren, groups, prior }: Props) {
                                         <AccountLink
                                             number={line.number}
                                             name={line.name}
-                                            href={`/rapporten/grootboek/${line.id}?boekjaar=${boekjaren.shown}`}
+                                            href={`/rapporten/grootboek/${line.id}?boekjaar=${chosen.id}`}
                                         />
                                     </TableHead>
                                     <TableCell className="text-right tabular-nums">{money(line.cents)}</TableCell>

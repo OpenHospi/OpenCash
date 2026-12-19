@@ -111,5 +111,10 @@
         "10": "oktober",
         "11": "november",
         "12": "december"
-    }
+    },
+    "openstaandePosten": "Openstaande posten",
+    "relatie": "Relatie",
+    "teOntvangen": "Te ontvangen",
+    "teBetalen": "Te betalen",
+    "overig": "Overig"
 }

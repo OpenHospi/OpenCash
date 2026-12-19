@@ -465,7 +465,6 @@ pub async fn show(
         props! {
             shell => shell(&variant),
             kostenplaats => json!({ "id": id, "number": number, "name": name, "commissie": commissie, "active": active }),
-            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 }),
             totals => json!({ "baten": baten, "lasten": lasten, "saldo": baten - lasten }),
             budget => json!({ "saldo": figures.2 - figures.3, "left": current["verschil"], "warning": current["warning"] }),
             subkostenplaatsen,

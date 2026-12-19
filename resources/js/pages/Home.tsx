@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
 import type { Shell } from '@/components/app-sidebar';
-import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
+import { useBoekjaar } from '@/components/boekjaar-menu';
 import { BudgetWarningMark } from '@/components/budget-report';
 import { type KvkExtractAsk, KvkExtractCard } from '@/components/kvk-extract-card';
 import { Page } from '@/components/page';
@@ -91,7 +91,6 @@ export default function Home({
     aanDeSlag,
     kvkUittreksel,
     overname,
-    boekjaren,
     ledger,
     kascommissie,
     declaraties,
@@ -101,7 +100,6 @@ export default function Home({
     kvkUittreksel: KvkExtractAsk | null;
     /** An open takeover request the user may object to, as a role holder. */
     overname: TakeoverAsk | null;
-    boekjaren: Boekjaren | null;
     ledger: Ledger | null;
     kascommissie: Kascommissie | null;
     /** A member without a role: how many own declaraties are open. */
@@ -111,17 +109,14 @@ export default function Home({
     const { shell } = usePage<{ shell: Shell }>().props;
 
     return (
-        <Page
-            title={t.navigation.overzicht}
-            filters={boekjaren && <BoekjaarSelect boekjaren={boekjaren} href="/home" />}
-        >
+        <Page title={t.navigation.overzicht}>
             <TakeoverNotice ask={overname} />
             <KvkExtractCard ask={kvkUittreksel} />
             {aanDeSlag && <Start list={aanDeSlag} />}
-            {boekjaren && ledger ? (
-                <Books ledger={ledger} boekjaar={boekjaren.shown} />
-            ) : boekjaren && kascommissie ? (
-                <Audit view={kascommissie} boekjaren={boekjaren} />
+            {ledger ? (
+                <Books ledger={ledger} />
+            ) : kascommissie ? (
+                <Audit view={kascommissie} />
             ) : (
                 <div className="grid gap-4 md:grid-cols-2">
                     <Card>
@@ -242,7 +237,8 @@ function Figure({
     );
 }
 
-function Books({ ledger, boekjaar }: { ledger: Ledger; boekjaar: number }) {
+function Books({ ledger }: { ledger: Ledger }) {
+    const boekjaar = useBoekjaar().id;
     const t = useMessages();
     const { date, money } = useFormat();
     const { figures, todo, commissies, entries } = ledger;
@@ -448,10 +444,11 @@ function Books({ ledger, boekjaar }: { ledger: Ledger; boekjaar: number }) {
 }
 
 /** The kascommissie's view: the contributie and the saldibalans beside the boekjaar before, without any action. */
-function Audit({ view, boekjaren }: { view: Kascommissie; boekjaren: Boekjaren }) {
+function Audit({ view }: { view: Kascommissie }) {
     const t = useMessages();
     const { money } = useFormat();
-    const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
+    const chosen = useBoekjaar();
+    const year = chosen.label;
     const amount = (cents: number) => (cents ? money(cents) : '');
 
     if (view.rows.length === 0) {
@@ -485,7 +482,7 @@ function Audit({ view, boekjaren }: { view: Kascommissie; boekjaren: Boekjaren }
                     </CardTitle>
                     <CardAction>
                         <Link
-                            href={`/boekingen?boekjaar=${boekjaren.shown}`}
+                            href={`/boekingen?boekjaar=${chosen.id}`}
                             className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                         >
                             {t.home.allEntries}
@@ -526,7 +523,7 @@ function Audit({ view, boekjaren }: { view: Kascommissie; boekjaren: Boekjaren }
                                         <AccountLink
                                             number={row.number}
                                             name={row.name}
-                                            href={`/rapporten/grootboek/${row.id}?boekjaar=${boekjaren.shown}`}
+                                            href={`/rapporten/grootboek/${row.id}?boekjaar=${chosen.id}`}
                                         />
                                     </TableHead>
                                     <TableCell className="hidden sm:table-cell">

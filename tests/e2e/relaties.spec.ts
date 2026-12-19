@@ -51,4 +51,12 @@ test('the penningmeester adds a sponsor and books what it owes on its name', asy
     await expect(page.getByRole('link', { name: 'Sponsorcontract' })).toBeVisible();
     await expectNoAxeViolations(page);
     await screenshot(page, testInfo, 'relatie');
+
+    await page.goto('/rapporten/openstaande-posten');
+    await expect(page.getByRole('heading', { level: 1, name: 'Openstaande posten' })).toBeVisible();
+    const open = page.getByRole('row', { name: /Sponsor Fietsenmaker/ });
+    await expect(open.getByRole('cell', { name: '€ 500,00' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Totaal/ }).getByRole('cell', { name: '€ 500,00' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'openstaande-posten');
 });

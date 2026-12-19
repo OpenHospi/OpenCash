@@ -205,12 +205,6 @@ pub async fn index(
         "Documenten/Index",
         props! {
             canBook => user.can(LedgerPolicy::book, ()).await?,
-            boekjaren => boekjaren
-                .all
-                .iter()
-                .map(|boekjaar| json!({ "id": boekjaar.id, "label": boekjaar.label() }))
-                .collect::<Vec<_>>(),
-            boekjaar => boekjaar.id,
             kostenplaatsen => kostenplaatsen(&names),
             filters => json!({
                 "status": query.status,

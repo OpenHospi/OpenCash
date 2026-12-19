@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { VerenigingAvatar } from '@/components/vereniging-avatar';
+import { type ListedVereniging, signInVia } from '@/components/vereniging-picker';
 import { useMessages, validationMessage } from '@/lang';
 import {
     conditionalMediationAvailable,
@@ -23,13 +25,14 @@ import { Form } from '@/lib/form';
 
 // shadcn/ui block login-03, for one sign-in screen (docs/ARCHITECTURE.md 4.4): no password. A
 // passkey signs in from the field's autofill (conditional mediation) or the button; POST /sign-in
-// looks the address up and sends it to its issuer, its passkey prompt or the choice of vereniging.
-export function LoginForm({ options }: { options: RequestOptions }) {
+// sends an address at a verified domain to its issuer and every other address to the same choice
+// of a passkey or the vereniging's own sign-in. The vereniging this browser used last is one click.
+export function LoginForm({ options, last }: { options: RequestOptions; last: ListedVereniging | null }) {
     const t = useMessages();
     const emailId = useId();
     const page = usePage<{ errors: Record<string, string> }>();
     // The autofill posts outside the Form, so its refusal is in the page's errors.
-    const refused = page.props.errors.credential;
+    const refused = page.props.errors.credential ?? page.props.errors.vereniging;
     const issuerRefused = page.flash.issuer;
     const issuerMessages: Partial<Record<string, string>> = t.signIn.issuer;
     const issuerMessage =
@@ -110,6 +113,12 @@ export function LoginForm({ options }: { options: RequestOptions }) {
                                 <FingerprintIcon />
                                 {t.signIn.withPasskey}
                             </Button>
+                            {last && (
+                                <Button type="button" variant="outline" onClick={() => signInVia(last.id)}>
+                                    <VerenigingAvatar name={last.name} size="sm" />
+                                    {t.signIn.via(last.name)}
+                                </Button>
+                            )}
                             <div aria-live="polite">
                                 {cancelled && (
                                     <Alert variant="destructive">

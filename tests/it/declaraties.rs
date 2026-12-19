@@ -826,7 +826,7 @@ async fn the_list_of_every_declaratie_is_refused_without_the_right(app: Applicat
     let other = get(&app, b, &pen_b, "/declaraties/alle").await;
     other.assert_ok();
     assert_eq!(prop(&other, "declaraties"), json!([]));
-    let boekjaar_a = prop(&get(&app, a, &cast.pen, "/declaraties/alle").await, "boekjaren")["shown"].clone();
+    let boekjaar_a = prop(&get(&app, a, &cast.pen, "/declaraties/alle").await, "shell")["boekjaar"]["shown"].clone();
     get(&app, b, &pen_b, &format!("/declaraties/alle?boekjaar={boekjaar_a}"))
         .await
         .assert_not_found();

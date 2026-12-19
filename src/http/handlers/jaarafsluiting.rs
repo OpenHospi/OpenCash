@@ -39,7 +39,6 @@ pub async fn show(
     Ok(inertia::render(
         "Jaarafsluiting/Show",
         props! {
-            boekjaren => boekjaren.props(),
             boekjaar => json!({
                 "id": boekjaar.id,
                 "label": boekjaar.label(),

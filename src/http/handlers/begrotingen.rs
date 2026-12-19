@@ -127,7 +127,6 @@ pub async fn index(
         "Settings/Begroting",
         props! {
             canViewUsers => user.can(RolePolicy::view, ()).await?,
-            boekjaren => boekjaren.props(),
             versions => listed,
             shown => shown.map(|version| version.id),
             kostenplaatsen,

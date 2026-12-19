@@ -68,7 +68,6 @@ pub async fn show(
     Ok(inertia::render(
         "Rapporten/StaatVanBatenEnLasten",
         props! {
-            boekjaren => boekjaren.props(),
             baten,
             lasten,
             totals,

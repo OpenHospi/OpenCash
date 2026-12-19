@@ -119,10 +119,12 @@ test('an invited penningmeester enrols a passkey, keeps the codes and signs in a
     await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 
-    // Verder leads to the passkey page, which asks by itself too.
+    // Verder leads to the choice of a passkey or the vereniging's own sign-in.
     await signOutAndStay(page, key, mediations, 'Overal uitloggen');
     await page.getByLabel('E-mailadres').fill(email);
     await page.getByRole('button', { name: 'Verder' }).click();
+    await expect(page).toHaveURL(/\/sign-in\/methods$/);
+    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
@@ -328,7 +330,7 @@ test('a user adds a second passkey and removes the first after signing in afresh
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });
 
-test('the sign-in screen refuses an unknown address and lets an address at two verenigingen choose', async ({
+test('the sign-in screen answers every address alike and searches the verenigingen by name and plaats', async ({
     page,
 }, testInfo) => {
     test.setTimeout(120_000);
@@ -336,6 +338,18 @@ test('the sign-in screen refuses an unknown address and lets an address at two v
     const second = invite(testInfo, { name: 'Studievereniging Tweede', email: first.email });
     const key = await authenticator(page, { transport: 'internal' });
     const mediations = await recordMediation(page);
+    // The journeys have no issuer to sign in at, so the list is synthetic; tests/it covers the server.
+    await page.route('**/sign-in/verenigingen', (route) =>
+        route.request().method() === 'GET'
+            ? route.fulfill({
+                  json: [
+                      { id: 9001, name: 'Studievereniging Proef', city: 'Groningen' },
+                      { id: 9002, name: 'Studentenvereniging Écht', city: 'Enschede' },
+                      { id: 9003, name: 'Sportvereniging Zwolle', city: 'Zwolle' },
+                  ],
+              })
+            : route.continue(),
+    );
     await page.goto(second.link);
     await page.getByRole('button', { name: 'Passkey aanmaken' }).click();
     const downloading = page.waitForEvent('download');
@@ -346,20 +360,31 @@ test('the sign-in screen refuses an unknown address and lets an address at two v
     // The autofill of each new sign-in page would answer at once, so the key refuses until the choice.
     await key.verifies(false);
 
-    await page.getByLabel('E-mailadres').fill(`niemand.${second.tag}@example.test`);
-    await page.getByRole('button', { name: 'Verder' }).click();
-    await expect(page.getByText('Geen account gevonden. Vraag je penningmeester om een uitnodiging.')).toBeVisible();
+    // An unknown address and an address at two verenigingen land on the same page.
+    for (const email of [`niemand.${second.tag}@example.test`, first.email]) {
+        await page.goto('/sign-in');
+        await page.getByLabel('E-mailadres').fill(email);
+        await page.getByRole('button', { name: 'Verder' }).click();
+        await expect(page).toHaveURL(/\/sign-in\/methods$/);
+        await expect(page.getByText('Studievereniging Eerste')).toHaveCount(0);
+        await expect(page.getByText('Studievereniging Tweede')).toHaveCount(0);
+    }
     await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, '8-geen-account');
+    await screenshot(page, testInfo, '8-inloggen-kiezen');
 
-    await page.getByLabel('E-mailadres').fill(first.email);
-    await page.getByRole('button', { name: 'Verder' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Kies je vereniging' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Studievereniging Eerste' })).toBeVisible();
+    await page.getByRole('button', { name: 'Inloggen via je vereniging' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('option')).toHaveCount(3);
     await expectNoAxeViolations(page);
-    await screenshot(page, testInfo, '8-kies-vereniging');
+    await screenshot(page, testInfo, '8-vereniging-zoeken');
+    // The search matches the plaats too, and ignores case and accents.
+    await dialog.getByRole('combobox').fill('groningen');
+    await expect(dialog.getByRole('option')).toHaveText([/Studievereniging Proef/]);
+    await dialog.getByRole('combobox').fill('echt');
+    await expect(dialog.getByRole('option')).toHaveText([/Studentenvereniging Écht/]);
+    await page.keyboard.press('Escape');
 
     await key.verifies(true);
-    await page.getByRole('button', { name: 'Studievereniging Tweede' }).click();
+    await page.getByRole('button', { name: 'Inloggen met passkey' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Overzicht' })).toBeVisible();
 });

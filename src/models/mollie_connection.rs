@@ -376,7 +376,7 @@ impl MollieConnection {
     // NOTE: decision of 2026-12-18 on #61: the later of the current boekjaar's start and the
     // vereniging's first OpenCash boekjaar or switch date.
     pub async fn proposed_start(vereniging: VerenigingId) -> laravel::Result<Date> {
-        let current = Boekjaren::of(vereniging, None).await?.into_shown().starts_on;
+        let current = Boekjaren::current(vereniging).await?.into_shown().starts_on;
         let switched = XafSwitch::of(vereniging).await?.map(|switch| switch.switched_on);
 
         Ok(switched.map_or(current, |on| on.max(current)))

@@ -63,8 +63,6 @@ pub async fn documenten(Query(variant): Query<Variant>) -> laravel::Result<Page>
         props! {
             shell => shell(&variant),
             "canBook" => penningmeester,
-            boekjaren => json!([{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }]),
-            boekjaar => 3,
             kostenplaatsen => KOSTENPLAATSEN.map(|(number, name)| json!({ "value": number, "label": format!("{number} {name}") })),
             filters => json!({ "status": null, "kostenplaats": null, "van": null, "tot": null, "bedrag": null, "zoek": null, "tegenpartij": null }),
             inbox => json!([
@@ -147,7 +145,6 @@ pub async fn vaste_activa(Query(disposal): Query<Disposal>, Query(variant): Quer
             assets => rows,
             groups => json!([{ "group": "BMva", "accounts": ["0100 Inventaris"], "register": book_value, "ledger": book_value, "matches": true }]),
             pending => json!([{ "entry": 26, "number": "2026-0026", "date": "2026-10-05", "description": "Geluidsinstallatie", "cents": 120000 }]),
-            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 3 }),
             depreciation => json!({
                 "boekjaar": 3, "label": "2026-2027", "date": "2027-08-31", "open": true,
                 "lines": [
@@ -264,7 +261,6 @@ pub async fn jaarafsluiting(Query(variant): Query<Variant>) -> laravel::Result<P
         "Jaarafsluiting/Show",
         props! {
             shell => shell(&variant),
-            boekjaren => json!({ "list": [{ "id": 3, "label": "2026-2027" }, { "id": 2, "label": "2025-2026" }], "shown": 2 }),
             boekjaar => json!({ "id": 2, "label": "2025-2026", "end": "2026-08-31", "state": "open" }),
             checklist => json!({
                 "items": items.map(|(item, ticked)| json!({ "item": item, "ticked": ticked })),

@@ -11,7 +11,6 @@ mod audit_record;
 mod bank;
 pub mod beginbalans;
 mod begroting;
-mod bestuurswissel;
 mod betaling_aan_persoon;
 mod boekjaar;
 mod booking;
@@ -22,6 +21,8 @@ mod congressus_invoice;
 mod congressus_key;
 mod congressus_proposal;
 mod congressus_role;
+mod congressus_role_watch;
+mod congressus_webhook;
 pub mod decision;
 mod declaratie;
 mod document;
@@ -86,14 +87,13 @@ pub use bank::{
     UPLOAD, typed_iban,
 };
 pub use begroting::{Begroting, BegrotingId, BudgetLine, BudgetWarning, BudgetWarnings, ReserveLine, booked_reserves};
-pub use bestuurswissel::Bestuurswissel;
 pub use betaling_aan_persoon::{
     AdultChoice, Betaling, BetalingId, BetalingKind, Grond, Jaaroverzicht, Line, NewBetaling, Ontvanger, OntvangerId,
     OntvangerJaar, PersonYear, RegelingJaar, Register, UbdDetails, Warning, YearChoice, ubd_cents,
 };
 pub use boekjaar::{
     Aangifteperiode, Aangifteschema, AangifteschemaId, Boekjaar, BoekjaarId, BoekjaarPolicy, BoekjaarState, Boekjaren,
-    Length, Reopening, ReopeningId, today,
+    CHOSEN_BOEKJAAR, Length, Reopening, ReopeningId, today,
 };
 pub use booking::{Booking, BookingKind, BookingLine, Categories, Draft, DraftLine};
 pub use btw_aangifte::{BtwAangifte, BtwAangifteId, Tijdvak};
@@ -113,6 +113,8 @@ pub use congressus_role::{
     CongressusRoleMapping, CongressusRoleProposal, MappedRole, MappedSource, ProposalError, ProposalOutcome,
     ProposedRole,
 };
+pub use congressus_role_watch::CongressusRoleWatch;
+pub use congressus_webhook::{CongressusWebhook, WebhookError};
 pub use declaratie::{
     Approval, Declaratie, DeclaratieError, DeclaratieId, DeclaratieKind, DeclaratiePolicy, DeclaratieStatus, Payee,
     Rejection, Repayment, SIMPLIFIED_INVOICE_CENTS, Submission, TE_BETALEN_DECLARATIES,
@@ -160,7 +162,7 @@ pub use ponto_connection::{PontoAccount, PontoConnection, PontoConnectionError, 
 pub use ponto_read::PontoRead;
 pub use recurring_booking::{Interval, MATCH_DAYS, RecurringBooking, RecurringBookingId, Template};
 pub use redaction::{NewRedaction, REDACTED, RedactedPart, Redaction, RedactionGround, RedactionId};
-pub use relatie::{Open, Relatie, RelatieForm, RelatieId, RelatieKind};
+pub use relatie::{Open, OpenLine, Relatie, RelatieForm, RelatieId, RelatieKind};
 pub use reserve::{
     Bestemming, BestemmingError, BestemmingLine, BestemmingProposal, DecidedBy, EquityRow, Movement, NamedReserve,
     Reserve, ReserveAccount, ReserveDetails, ReserveTransfer, Resultaatbestemming, Target, Transfer, TransferError,
@@ -168,7 +170,7 @@ pub use reserve::{
 };
 pub use role::{Grant, LedgerPolicy, Role, RoleError, RoleKind, RolePolicy};
 pub use second_factor::SecondFactor;
-pub use sign_in_domain::{Dns, DomainError, SignInDomain, SystemDns};
+pub use sign_in_domain::{Dns, DomainError, ListedVereniging, SignInDomain, SystemDns};
 pub use signup::{
     Application, BoardRole, CODE_ATTEMPTS, CODE_LIFETIME, CodeCheck, Signup, SignupCode, SignupSignIn,
     SignupVereniging, VerenigingKind,

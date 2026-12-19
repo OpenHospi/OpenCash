@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use webauthn_rs::prelude::{DiscoverableAuthentication, PasskeyRegistration, PublicKeyCredential, Webauthn};
 
 use crate::http::handlers::passkey_sign_in::answer;
-use crate::http::handlers::{home, invitation_issuer};
+use crate::http::handlers::{home, invitation_issuer, sign_in_verenigingen};
 use crate::http::middleware::SignedIn;
 use crate::models::{
     DEVICE_COOKIE, Invitation, InvitationId, Issuer, IssuerKind, KnownDevice, Notice, Passkey, PasskeyError, User,
@@ -178,7 +178,9 @@ pub async fn update(
     SignedIn::hardware_key_due(&session, due);
     let device = KnownDevice::signed_in(&user, request.cookie(DEVICE_COOKIE), Notice::Send).await?;
 
-    Ok(redirect!(home::show).with_cookie(device))
+    Ok(redirect!(home::show)
+        .with_cookie(device)
+        .with_cookie(sign_in_verenigingen::remember(user.vereniging_id)))
 }
 
 fn refused(request_id: RequestId, vereniging: VerenigingId, unknown: bool) -> laravel::Result<Redirect> {

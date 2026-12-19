@@ -279,5 +279,12 @@
         "body": ":vereniging heeft jullie vraag over de aanmelding beantwoord.",
         "button": "Antwoord lezen",
         "why": "Je krijgt deze e-mail omdat dit adres de aanmeldingen voor het OpenCash-team ontvangt."
+    },
+    "congressus_role_ended": {
+        "subject": "Een lidmaatschap achter een rol in OpenCash is beëindigd",
+        "title": "Lidmaatschap beëindigd",
+        "body": "In Congressus is het lidmaatschap beëindigd van de groep waarmee deze leden hun rol in OpenCash kregen:",
+        "stays": "Hun rol blijft tot je die zelf wijzigt of intrekt.",
+        "why": "Je krijgt deze e-mail omdat je penningmeester bent van :vereniging."
     }
 }

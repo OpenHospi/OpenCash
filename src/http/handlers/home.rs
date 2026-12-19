@@ -43,7 +43,7 @@ pub async fn show(
         .role()
         .await?
         .is_some_and(|role| role.kind == RoleKind::Kascommissie);
-    let (mut boekjaren, mut ledger, mut kascommissie, mut declaraties) = (None, None, None, None);
+    let (mut ledger, mut kascommissie, mut declaraties) = (None, None, None);
     if auditor || user.can(LedgerPolicy::view, ()).await? {
         let years = Boekjaren::of(user.vereniging_id, query.boekjaar).await?;
         if auditor {
@@ -51,7 +51,6 @@ pub async fn show(
         } else {
             ledger = Some(self::ledger(&user, years.shown()).await?);
         }
-        boekjaren = Some(years.props());
     } else {
         // A member without a role sees the own declaraties that are not paid or rejected yet.
         let open = Declaratie::own(&user)
@@ -73,7 +72,6 @@ pub async fn show(
             aanDeSlag => start(&user).await?,
             kvkUittreksel => kvk_extract(&user).await?,
             overname => takeover(&user).await?,
-            boekjaren,
             ledger,
             kascommissie,
             declaraties,
@@ -406,6 +404,7 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
             json!({ "href": "/rapporten/grootboek", "page": "grootboek" }),
             json!({ "href": "/rapporten/saldibalans", "page": "saldibalans" }),
             json!({ "href": "/rapporten/balans", "page": "balans" }),
+            json!({ "href": "/rapporten/openstaande-posten", "page": "openstaandePosten" }),
             json!({ "href": "/rapporten/reserves", "page": "reserves" }),
             json!({ "href": "/rapporten/staat-van-baten-en-lasten", "page": "resultaat" }),
             json!({ "href": "/rapporten/kostenplaatsen", "page": "kostenplaatsRapport" }),
@@ -464,6 +463,15 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
     } else {
         vereniging.leaves_on.map(|on| json!({ "kind": "leaving", "date": on }))
     };
+    // The boekjaar is the app's context for whoever reads the books or every declaratie.
+    let boekjaar = if role == Some(RoleKind::Kascommissie)
+        || user.can(LedgerPolicy::view, ()).await?
+        || user.can(DeclaratiePolicy::view_any, ()).await?
+    {
+        Some(Boekjaren::of(vereniging.id, None).await?.props()?)
+    } else {
+        None
+    };
     let read_only = match role {
         Some(RoleKind::Kascommissie) => Some("kascommissie"),
         Some(RoleKind::AspirantPenningmeester) => Some("aspirant"),
@@ -477,5 +485,6 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         "banner": banner,
         "readOnly": read_only,
         "navigation": navigation,
+        "boekjaar": boekjaar,
     }))
 }

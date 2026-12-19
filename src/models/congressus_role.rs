@@ -98,6 +98,9 @@ pub struct CongressusRoleProposal {
     pub decided_at: Option<Timestamp>,
     #[default]
     pub proposed_at: Timestamp,
+    /// For a confirmed proposal, the day OpenCash found the membership behind it ended.
+    #[default]
+    pub ended_on: Option<Date>,
 }
 
 /// Why a proposal cannot be confirmed.
@@ -216,7 +219,7 @@ impl CongressusRoleMapping {
     }
 
     /// Returns the memberships of the mapped group, or of every group in the mapped folder.
-    async fn memberships(&self, congressus: &Congressus) -> laravel::Result<Vec<Membership>> {
+    pub(super) async fn memberships(&self, congressus: &Congressus) -> laravel::Result<Vec<Membership>> {
         let groups = match (self.group_id, self.folder_id) {
             (Some(group), _) => vec![group],
             (None, Some(folder)) => congressus
@@ -258,97 +261,203 @@ impl CongressusRoleProposal {
             .get()
             .await?;
         let mut proposed = 0;
-        for mapping in mappings {
-            let function = mapping.decrypt_function().await?;
-            for membership in mapping.memberships(&congressus).await? {
-                if !membership.runs_on(today) {
-                    continue;
-                }
-                // The member's record is read only when the member id finds no user, for the
-                // e-mail address, or when a new proposal needs the name.
-                let mut member = None;
-                let (user, by_email) = match Self::user_of(vereniging, membership.member_id).await? {
-                    Some(user) => (Some(user.id), false),
-                    None => {
-                        let read = congressus.member(membership.member_id).await?;
-                        let user = match &read.email {
-                            Some(email) => {
-                                let index = User::index_of_email(vereniging, email).await?;
-                                User::query()
-                                    .filter(User::vereniging_id.eq(vereniging) & User::email_index.eq(index))
-                                    .first()
-                                    .await?
-                            }
-                            None => None,
-                        };
-                        member = Some(read);
-                        (user.as_ref().map(|user| user.id), user.is_some())
-                    }
-                };
-                let held = match user {
-                    Some(user) => Role::current()
-                        .filter(Role::vereniging_id.eq(vereniging) & Role::user_id.eq(user))
-                        .first()
-                        .await?
-                        .map(|role| role.kind),
-                    None => None,
-                };
-                let kind = match mapping.kind {
-                    MappedRole::Kascommissie => ProposedRole::Kascommissie,
-                    // NOTE: decision 2 on #56 (2026-12-19): the function proposes the penningmeester,
-                    // who is a bestuurslid or aspirant-penningmeester first (ARCHITECTURE 4.5).
-                    MappedRole::Bestuur
-                        if function.as_deref().is_some_and(|name| membership.has_function(name))
-                            && matches!(held, Some(RoleKind::Bestuur | RoleKind::AspirantPenningmeester)) =>
-                    {
-                        ProposedRole::Penningmeester
-                    }
-                    MappedRole::Bestuur => ProposedRole::Bestuur,
-                };
-                let holds = matches!(
-                    (kind, held),
-                    (ProposedRole::Penningmeester, Some(RoleKind::Penningmeester))
-                        | (
-                            ProposedRole::Bestuur,
-                            Some(RoleKind::Bestuur | RoleKind::Penningmeester)
-                        )
-                        | (ProposedRole::Kascommissie, Some(RoleKind::Kascommissie))
-                );
-                let known = Self::query()
-                    .filter(Self::vereniging_id.eq(vereniging))
-                    .filter(Self::membership_id.eq(membership.id) & Self::kind.eq(kind))
-                    .exists()
-                    .await?;
-                if holds || known {
-                    continue;
-                }
-                let member = match member {
-                    Some(member) => member,
-                    None => congressus.member(membership.member_id).await?,
-                };
-                let id = db::query!("SELECT nextval('congressus_role_proposals_id_seq')")
-                    .scalar::<i64>()
-                    .await?
-                    .or_abort(500)?;
-                let record = format!("congressus_role_proposals/{id}/name");
-                create!(CongressusRoleProposal {
-                    id,
-                    vereniging_id: vereniging,
-                    mapping_id: mapping.id,
-                    membership_id: membership.id,
-                    member_id: membership.member_id,
-                    kind,
-                    starts_on: membership.start,
-                    name: encryption::encrypt(vereniging, &record, member.name.as_bytes()).await?,
-                    user_id: user,
-                    by_email,
-                })
-                .await?;
-                proposed += 1;
-            }
+        for mapping in &mappings {
+            let memberships = mapping.memberships(&congressus).await?;
+            proposed += Self::propose(&congressus, mapping, &memberships, today).await?;
         }
 
         Ok(proposed)
+    }
+
+    /// Proposes the role `mapping` gives for each of `memberships` that runs on `today`, unless the
+    /// member already holds it or it was proposed before. Returns how many new proposals there are.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`crate::congressus::CongressusError`] when Congressus does not answer, a
+    /// [`KeyError`], and the database's error.
+    pub(super) async fn propose(
+        congressus: &Congressus,
+        mapping: &CongressusRoleMapping,
+        memberships: &[Membership],
+        today: Date,
+    ) -> laravel::Result<u64> {
+        let vereniging = mapping.vereniging_id;
+        let function = mapping.decrypt_function().await?;
+        let mut proposed = 0;
+        for membership in memberships {
+            if !membership.runs_on(today) {
+                continue;
+            }
+            // The member's record is read only when the member id finds no user, for the
+            // e-mail address, or when a new proposal needs the name.
+            let mut member = None;
+            let (user, by_email) = match Self::user_of(vereniging, membership.member_id).await? {
+                Some(user) => (Some(user.id), false),
+                None => {
+                    let read = congressus.member(membership.member_id).await?;
+                    let user = match &read.email {
+                        Some(email) => {
+                            let index = User::index_of_email(vereniging, email).await?;
+                            User::query()
+                                .filter(User::vereniging_id.eq(vereniging) & User::email_index.eq(index))
+                                .first()
+                                .await?
+                        }
+                        None => None,
+                    };
+                    member = Some(read);
+                    (user.as_ref().map(|user| user.id), user.is_some())
+                }
+            };
+            let held = match user {
+                Some(user) => Role::current()
+                    .filter(Role::vereniging_id.eq(vereniging) & Role::user_id.eq(user))
+                    .first()
+                    .await?
+                    .map(|role| role.kind),
+                None => None,
+            };
+            let kind = match mapping.kind {
+                MappedRole::Kascommissie => ProposedRole::Kascommissie,
+                // NOTE: decision 2 on #56 (2026-12-19): the function proposes the penningmeester,
+                // who is a bestuurslid or aspirant-penningmeester first (ARCHITECTURE 4.5).
+                MappedRole::Bestuur
+                    if function.as_deref().is_some_and(|name| membership.has_function(name))
+                        && matches!(held, Some(RoleKind::Bestuur | RoleKind::AspirantPenningmeester)) =>
+                {
+                    ProposedRole::Penningmeester
+                }
+                MappedRole::Bestuur => ProposedRole::Bestuur,
+            };
+            let holds = matches!(
+                (kind, held),
+                (ProposedRole::Penningmeester, Some(RoleKind::Penningmeester))
+                    | (
+                        ProposedRole::Bestuur,
+                        Some(RoleKind::Bestuur | RoleKind::Penningmeester)
+                    )
+                    | (ProposedRole::Kascommissie, Some(RoleKind::Kascommissie))
+            );
+            let known = Self::query()
+                .filter(Self::vereniging_id.eq(vereniging))
+                .filter(Self::membership_id.eq(membership.id) & Self::kind.eq(kind))
+                .exists()
+                .await?;
+            if holds || known {
+                continue;
+            }
+            let member = match member {
+                Some(member) => member,
+                None => congressus.member(membership.member_id).await?,
+            };
+            let id = db::query!("SELECT nextval('congressus_role_proposals_id_seq')")
+                .scalar::<i64>()
+                .await?
+                .or_abort(500)?;
+            let record = format!("congressus_role_proposals/{id}/name");
+            create!(CongressusRoleProposal {
+                id,
+                vereniging_id: vereniging,
+                mapping_id: mapping.id,
+                membership_id: membership.id,
+                member_id: membership.member_id,
+                kind,
+                starts_on: membership.start,
+                name: encryption::encrypt(vereniging, &record, member.name.as_bytes()).await?,
+                user_id: user,
+                by_email,
+            })
+            .await?;
+            proposed += 1;
+        }
+
+        Ok(proposed)
+    }
+
+    /// Records, for each confirmed proposal of `mapping` whose member still holds its role, whether
+    /// the member has a membership left in `memberships` that runs on `today`. Returns the
+    /// proposals whose end it records now.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    // NOTE: decision 5 on #56 and ASVS 5.0 8.3.2: an ended membership only tells the penningmeester;
+    // the role stays until a person changes it.
+    pub(super) async fn record_ends(
+        mapping: &CongressusRoleMapping,
+        memberships: &[Membership],
+        today: Date,
+    ) -> laravel::Result<Vec<Self>> {
+        let confirmed = Self::query()
+            .filter(Self::vereniging_id.eq(mapping.vereniging_id) & Self::mapping_id.eq(mapping.id))
+            .filter(Self::outcome.eq(ProposalOutcome::Confirmed))
+            .order_by(Self::id)
+            .get()
+            .await?;
+        let mut ended = Vec::new();
+        for mut proposal in confirmed {
+            let running = memberships
+                .iter()
+                .any(|membership| membership.member_id == proposal.member_id && membership.runs_on(today));
+            match (running, proposal.ended_on) {
+                (true, Some(_)) => {
+                    update!(proposal { ended_on: None }).await?;
+                }
+                (false, None) if proposal.holds_role().await? => {
+                    update!(proposal { ended_on: Some(today) }).await?;
+                    ended.push(proposal);
+                }
+                _ => {}
+            }
+        }
+
+        Ok(ended)
+    }
+
+    /// Returns the confirmed proposals of `vereniging` whose membership ended while the member
+    /// still holds the role, the oldest end first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn ended_of(vereniging: VerenigingId) -> laravel::Result<Vec<Self>> {
+        let found = Self::query()
+            .filter(Self::vereniging_id.eq(vereniging) & Self::ended_on.is_not_null())
+            .order_by(Self::ended_on)
+            .order_by(Self::id)
+            .get()
+            .await?;
+        let mut held = Vec::with_capacity(found.len());
+        for proposal in found {
+            if proposal.holds_role().await? {
+                held.push(proposal);
+            }
+        }
+
+        Ok(held)
+    }
+
+    /// Says whether the member still holds the role this proposal gave, or the penningmeester's
+    /// role a bestuur membership led to.
+    async fn holds_role(&self) -> laravel::Result<bool> {
+        let Some(user) = Self::user_of(self.vereniging_id, self.member_id).await? else {
+            return Ok(false);
+        };
+        let held = Role::current()
+            .filter(Role::vereniging_id.eq(self.vereniging_id) & Role::user_id.eq(user.id))
+            .first()
+            .await?
+            .map(|role| role.kind);
+
+        Ok(matches!(
+            (self.kind, held),
+            (
+                ProposedRole::Penningmeester | ProposedRole::Bestuur,
+                Some(RoleKind::Penningmeester)
+            ) | (ProposedRole::Bestuur, Some(RoleKind::Bestuur))
+                | (ProposedRole::Kascommissie, Some(RoleKind::Kascommissie))
+        ))
     }
 
     /// Returns the open proposals of the actor's vereniging, the oldest first.

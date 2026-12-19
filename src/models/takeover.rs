@@ -3,7 +3,7 @@
 
 //! The takeover of an administration by a new bestuur, the fallback when no role holder of the
 //! vereniging is left or answers (#557, `docs/ARCHITECTURE.md` 4.3). A normal bestuurswissel needs
-//! none of it: the bestuur invites its successors itself.
+//! none of it: the bestuur hands its accounts over to its successors itself.
 //!
 //! The applicant files a request with a signed KvK extract that names them as bestuurder. Every
 //! role holder hears of it at once and may object in OpenCash for 14 days. After those days the

@@ -22,6 +22,8 @@ async fn every_bytea_column_is_encrypted_or_known(_app: Application) -> laravel:
         ("bank_accounts", "iban_index"),
         ("bank_lines", "counterparty_index"),
         ("bank_lines", "line_key"),
+        // The SHA-256 of a random URL token, which holds no data of the vereniging.
+        ("congressus_webhooks", "token_hash"),
         ("declaraties", "iban_index"),
         ("known_devices", "hash"),
         ("mollie_codings", "recognition"),

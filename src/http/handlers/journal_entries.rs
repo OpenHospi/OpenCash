@@ -9,6 +9,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{self, Page, props};
 use laravel::pagination::{self, Paginator};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
 use crate::http::handlers::documents;
@@ -40,7 +41,7 @@ pub struct CreateQuery {
     document: Option<DocumentId>,
     /// A recurring booking whose due booking the form books.
     recurring: Option<RecurringBookingId>,
-    /// An entry the form starts as a copy of, dated today.
+    /// An entry the form starts as a copy of, dated as a new booking.
     copy: Option<JournalEntryId>,
 }
 
@@ -109,12 +110,6 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(list): Query<
             canBook => user.can(LedgerPolicy::book, ()).await?,
             // The beginbalans belongs to the first boekjaar only; later ones carry the saldi over.
             beginbalans => current.follows.is_none(),
-            boekjaren => boekjaren
-                .all
-                .iter()
-                .map(|boekjaar| json!({ "id": boekjaar.id, "label": boekjaar.label() }))
-                .collect::<Vec<_>>(),
-            boekjaar => current.id,
             entries,
             search,
             page => json!({ "current": page.current_page(), "last": page.last_page(), "total": page.total() }),
@@ -344,7 +339,8 @@ pub async fn create(
                 .filter(JournalEntry::vereniging_id.eq(user.vereniging_id) & JournalEntry::id.eq(id))
                 .first_or_fail()
                 .await?;
-            json!(entry.draft(today()?).await?)
+            let boekjaar = Boekjaren::of(user.vereniging_id, None).await?.into_shown();
+            json!(entry.draft(proposed_date(&boekjaar)?).await?)
         }
         None => Value::Null,
     };
@@ -375,9 +371,10 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
     let names = Kostenplaats::labels(vereniging).await?;
     let mut accounts = Vec::new();
     let mut money = Vec::new();
-    let today = today()?;
-    let percent = |kind| BtwTarief::on(kind, today).map(|tarief| tarief.percent);
-    for account in Account::bookable(vereniging, today).await? {
+    let boekjaar = Boekjaren::of(vereniging, None).await?.into_shown();
+    let date = proposed_date(&boekjaar)?;
+    let percent = |kind| BtwTarief::on(kind, date).map(|tarief| tarief.percent);
+    for account in Account::bookable(vereniging, date).await? {
         let name = if english { account.name_en } else { account.name };
         if account.money {
             money.push(json!({ "value": account.id, "number": account.number, "name": name }));
@@ -405,12 +402,12 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             moneyAccounts => money,
             kostenplaatsen => kostenplaatsen(vereniging).await?,
             subkostenplaatsen => subkostenplaatsen(vereniging).await?,
-            btw => BtwStatus::plichtig_on(vereniging, today).await?,
+            btw => BtwStatus::plichtig_on(vereniging, date).await?,
             tarieven => json!({ "hoog": percent(BtwTariefKind::Hoog), "laag": percent(BtwTariefKind::Laag) }),
-            budgets => budgets(Boekjaren::of(vereniging, None).await?.shown()).await?,
+            budgets => budgets(&boekjaar).await?,
             relaties,
             lastRelaties => relatie::last_relaties(vereniging).await?,
-            today,
+            date,
             concept => start.concept,
             correction => start.correction,
             document => start.document,
@@ -418,6 +415,16 @@ pub async fn form(user: &User, request: &Request, start: Start) -> laravel::Resu
             copy => start.copy,
         },
     ))
+}
+
+/// Returns the date a new booking proposes: today, or the nearest day of the boekjaar the user
+/// chose when today lies outside it. The server still refuses a date outside an open boekjaar.
+///
+/// # Errors
+///
+/// Returns an error when the time zone database lacks Europe/Amsterdam.
+fn proposed_date(boekjaar: &Boekjaar) -> laravel::Result<Date> {
+    Ok(today()?.clamp(boekjaar.starts_on, boekjaar.ends_on))
 }
 
 /// What a booking may still add to the lasten of each kostenplaats of `boekjaar` before it reaches
