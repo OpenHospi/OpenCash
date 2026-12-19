@@ -707,11 +707,16 @@ async fn the_admin_role_reads_no_table(app: Application) -> laravel::Result<()> 
     )
     .select_as::<String>()
     .await?;
-    // NOTE: docs/ARCHITECTURE.md 4.1: the metadata view and the admin audit log with the reasons
-    // beside it, nothing else.
+    // NOTE: docs/ARCHITECTURE.md 4.1 and 4.13: the metadata view, the admin audit log with the
+    // reasons and the team's notices beside it, nothing else.
     assert_eq!(
         granted,
-        ["admin_audit_reasons", "admin_audit_records", "admin_verenigingen"]
+        [
+            "admin_audit_reasons",
+            "admin_audit_records",
+            "admin_notices",
+            "admin_verenigingen"
+        ]
     );
 
     Ok(())
