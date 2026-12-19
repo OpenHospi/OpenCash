@@ -12,9 +12,8 @@ use laravel::url;
 use serde_json::Value;
 
 use crate::http::handlers::congressus_roles;
-use crate::http::handlers::language::Locale;
 use crate::models::{
-    CongressusKey, CongressusRoleMapping, CongressusRoleProposal, CongressusWebhook, MailKind, Role, RoleKind,
+    CongressusKey, CongressusRoleMapping, CongressusRoleProposal, CongressusWebhook, Locale, MailKind, Role, RoleKind,
     Vereniging, VerenigingId, today,
 };
 

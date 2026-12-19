@@ -95,7 +95,24 @@ fn schedule(schedule: &mut Schedule) {
         .name("congressus-sync")
         .daily()
         .without_overlapping_for(1.hours());
-    CongressusRoleWatch, CongressusSync, Declaratie, IssuerGrant, MollieTransaction, PasskeyReset, PontoRead,
-    TakeoverRequest, decision, dormancy, notice, retention,
+    // NOTE: decision 5 on #56: the penningmeester hears the same day of a membership behind a
+    // confirmed role that ended, also when no webhook came.
+    schedule
+        .call(CongressusRoleWatch::dispatch_all)
+        .name("congressus-role-watch")
+        .daily()
+        .without_overlapping_for(1.hours());
+    // NOTE: Ponto Connect v2 services, "Fetching account information from Ponto": Ponto synchronizes
+    // at 2, 8, 14 and 20 hours and advises reading an hour or two later; the scheduler runs in UTC.
+    schedule
+        .call(PontoRead::dispatch_all)
+        .name("ponto-read")
+        .cron("0 1,2,7,8,13,14,19,20 * * *")
+        .when(async || -> laravel::Result<bool> {
+            Ok(matches!(
+                laravel::now().in_tz("Europe/Amsterdam")?.hour(),
+                3 | 9 | 15 | 21
+            ))
+        })
         .without_overlapping_for(1.hours());
 }
