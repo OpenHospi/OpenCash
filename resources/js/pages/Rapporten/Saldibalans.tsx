@@ -1,10 +1,14 @@
 // SPDX-FileCopyrightText: OpenHospi
 // SPDX-License-Identifier: MIT
 
+import { Link } from '@inertiajs/react';
+import { XIcon } from 'lucide-react';
+
 import { AccountLink, type AccountKind, KindBadge } from '@/components/account-link';
 import { ExportMenu } from '@/components/export-menu';
 import { BoekjaarSelect, type Boekjaren } from '@/components/boekjaar-select';
 import { Page } from '@/components/page';
+import { buttonVariants } from '@/components/ui/button';
 import {
     Table,
     TableBody,
@@ -34,10 +38,12 @@ interface Props {
     total: { debit: number; credit: number };
     /** The boekjaar before, whose saldi show beside; null for a first boekjaar. */
     prior: { label: string } | null;
+    /** The accounts the rows and totals are narrowed to; null for every account. */
+    filter: 'debiteuren' | null;
 }
 
 /** The saldo of every account at the end of the boekjaar, with the totals the server computed. */
-export default function Saldibalans({ boekjaren, rows, total, prior }: Props) {
+export default function Saldibalans({ boekjaren, rows, total, prior, filter }: Props) {
     const t = useMessages();
     const { money } = useFormat();
     const year = boekjaren.list.find((boekjaar) => boekjaar.id === boekjaren.shown)?.label ?? '';
@@ -50,6 +56,16 @@ export default function Saldibalans({ boekjaren, rows, total, prior }: Props) {
             action={<ExportMenu href={`/rapporten/saldibalans?boekjaar=${boekjaren.shown}`} />}
             filters={<BoekjaarSelect boekjaren={boekjaren} href="/rapporten/saldibalans" />}
         >
+            {filter && (
+                <Link
+                    href={`/rapporten/saldibalans?boekjaar=${boekjaren.shown}`}
+                    aria-label={t.rapporten.clearFilter(t.rapporten.filters[filter])}
+                    className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'self-start' })}
+                >
+                    {t.rapporten.filters[filter]}
+                    <XIcon data-icon="inline-end" />
+                </Link>
+            )}
             <div className="overflow-hidden rounded-lg border">
                 <Table>
                     <TableCaption className="sr-only">

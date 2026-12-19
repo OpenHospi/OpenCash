@@ -55,3 +55,27 @@ test('the grootboek and the saldibalans show the boekjaar before beside each acc
         await screenshot(page, testInfo, `rapporten-${report}-vorig-jaar`);
     }
 });
+
+test('the receivable card opens the saldibalans of the debiteuren', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    await signInAsPenningmeester(page, testInfo);
+    await page.getByRole('link', { name: 'Boekingen' }).click();
+    await page.getByRole('link', { name: 'Beginbalans', exact: true }).click();
+    await page.getByRole('textbox', { name: /Beginsaldo 1100 / }).fill('1.000');
+    await page.getByRole('textbox', { name: /Beginsaldo 1200 / }).fill('450');
+    await page.getByRole('textbox', { name: /Beginsaldo 0500 / }).fill('1.450');
+    await page.getByRole('button', { name: 'Boeken' }).click();
+    await expect(page.getByRole('link', { name: /^Boeking \d{4}-0001$/ })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Overzicht' }).click();
+    await page.getByRole('link', { name: 'Te ontvangen openen' }).click();
+    await expect(page).toHaveURL(/saldibalans\?boekjaar=\d+&rekeningen=debiteuren$/);
+    await expect(page.getByRole('link', { name: /Rekening 1200 Debiteuren openen/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Rekening 1100/ })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await screenshot(page, testInfo, 'rapporten-saldibalans-debiteuren');
+
+    await page.getByRole('link', { name: 'Filter Debiteuren weghalen' }).click();
+    await expect(page).toHaveURL(/saldibalans\?boekjaar=\d+$/);
+    await expect(page.getByRole('link', { name: /Rekening 1100/ })).toBeVisible();
+});

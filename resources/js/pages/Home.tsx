@@ -285,7 +285,7 @@ function Books({ ledger, boekjaar }: { ledger: Ledger; boekjaar: number }) {
                 <Figure
                     label={t.home.receivable}
                     value={money(figures.receivable)}
-                    href={`/rapporten/saldibalans?boekjaar=${boekjaar}`}
+                    href={`/rapporten/saldibalans?boekjaar=${boekjaar}&rekeningen=debiteuren`}
                 />
                 {figures.budget ? (
                     <Figure
