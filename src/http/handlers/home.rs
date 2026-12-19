@@ -345,90 +345,55 @@ async fn ledger(user: &User, boekjaar: &Boekjaar) -> laravel::Result<Value> {
 pub async fn shell(user: &User) -> laravel::Result<Value> {
     let vereniging = Vereniging::find_or_fail(user.vereniging_id).await?;
     let person = user.person().await?;
-    let mut items = vec![json!({ "href": "/home", "page": "overzicht" })];
-    if user.can(LedgerPolicy::view, ()).await? {
-        let mut children = Vec::new();
-        // Te verwerken is the penningmeester's list, which the aspirant-penningmeester reads too.
-        let kind = user.role().await?.map(|role| role.kind);
-        if matches!(kind, Some(RoleKind::Penningmeester | RoleKind::AspirantPenningmeester)) {
-            let mut count = BankLine::count_waiting(user.vereniging_id).await?;
-            if user.can(LedgerPolicy::configure, ()).await? {
-                let due = RecurringBooking::due(user.vereniging_id, today()?).await?.len();
-                count = count.checked_add(u64::try_from(due)?).or_abort(500)?;
-            }
-            children.push(json!({ "href": "/te-verwerken", "page": "teVerwerken", "count": count }));
+    let reads = user.can(LedgerPolicy::view, ()).await?;
+    let books = user.can(LedgerPolicy::book, ()).await?;
+    let configures = user.can(LedgerPolicy::configure, ()).await?;
+    let kind = user.role().await?.map(|role| role.kind);
+    // Te verwerken is the penningmeester's list, which the aspirant-penningmeester reads too.
+    let te_verwerken = if reads && matches!(kind, Some(RoleKind::Penningmeester | RoleKind::AspirantPenningmeester)) {
+        let mut count = BankLine::count_waiting(user.vereniging_id).await?;
+        if configures {
+            let due = RecurringBooking::due(user.vereniging_id, today()?).await?.len();
+            count = count.checked_add(u64::try_from(due)?).or_abort(500)?;
         }
-        // Concepten are the own drafts of whoever books.
-        if user.can(LedgerPolicy::book, ()).await? {
-            let count = Concept::count_of(user).await?;
-            children.push(json!({ "href": "/boekingen/concepten", "page": "concepten", "count": count }));
-        }
-        if user.can(LedgerPolicy::configure, ()).await? {
-            children.push(json!({ "href": "/boekingen/terugkerend", "page": "terugkerend" }));
-        }
-        let mut boekingen = json!({ "href": "/boekingen", "page": "boekingen" });
-        if !children.is_empty() {
-            boekingen["children"] = json!(children);
-        }
-        items.push(boekingen);
-        let mut documenten = json!({ "href": "/documenten", "page": "documenten" });
-        if user.can(LedgerPolicy::book, ()).await? {
-            documenten["count"] = json!(Document::unlinked(user.vereniging_id).await?);
-        }
-        items.push(documenten);
-        items.push(json!({ "href": "/vaste-activa", "page": "vasteActiva" }));
-        items.push(json!({ "href": "/relaties", "page": "relaties" }));
-    }
-    // Every member hands in declaraties; whoever reads them all sees the queue as well.
-    let mut declaraties = json!({ "href": "/declaraties", "page": "declaraties" });
-    let mut children = Vec::new();
-    if user.can(DeclaratiePolicy::view_any, ()).await? {
-        let count = Declaratie::count_waiting(user.vereniging_id).await?;
-        children.push(json!({ "href": "/declaraties/beoordelen", "page": "beoordelen", "count": count }));
-        children.push(json!({ "href": "/declaraties/alle", "page": "alleDeclaraties" }));
-    }
-    // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur, the kascommissie and the aspirant-penningmeester
-    // see the register of payments to people.
-    if user.can(LedgerPolicy::view, ()).await? {
-        // NOTE: decision on #131 (2026-12-18): every role reads the payment files; the
-        // penningmeester pays.
-        children.push(json!({ "href": "/declaraties/uitbetalen", "page": "uitbetalen" }));
-        children.push(json!({ "href": "/betalingen-aan-personen", "page": "betalingenAanPersonen" }));
-    }
-    if !children.is_empty() {
-        declaraties["children"] = json!(children);
-    }
-    items.push(declaraties);
-    if user.can(LedgerPolicy::view, ()).await? {
-        let mut rapporten = vec![
-            json!({ "href": "/rapporten/grootboek", "page": "grootboek" }),
-            json!({ "href": "/rapporten/saldibalans", "page": "saldibalans" }),
-            json!({ "href": "/rapporten/balans", "page": "balans" }),
-            json!({ "href": "/rapporten/openstaande-posten", "page": "openstaandePosten" }),
-            json!({ "href": "/rapporten/reserves", "page": "reserves" }),
-            json!({ "href": "/rapporten/staat-van-baten-en-lasten", "page": "resultaat" }),
-            json!({ "href": "/rapporten/kostenplaatsen", "page": "kostenplaatsRapport" }),
-        ];
-        if BtwStatus::plichtig_since(user.vereniging_id).await?.is_some() {
-            rapporten.push(json!({ "href": "/rapporten/btw", "page": "btw" }));
-            rapporten.push(json!({ "href": "/rapporten/herziening", "page": "herziening" }));
-        }
-        items.push(json!({ "page": "rapporten", "children": rapporten }));
-        items.push(json!({ "href": "/jaarafsluiting", "page": "jaarafsluiting" }));
-    }
-    let mut navigation = vec![json!({ "items": items })];
+        Some(count)
+    } else {
+        None
+    };
+    let menu = Menu {
+        reads,
+        te_verwerken,
+        concepten: if reads && books {
+            Some(Concept::count_of(user).await?)
+        } else {
+            None
+        },
+        terugkerend: reads && configures,
+        documenten: if reads && books {
+            Some(Document::unlinked(user.vereniging_id).await?)
+        } else {
+            None
+        },
+        beoordelen: if user.can(DeclaratiePolicy::view_any, ()).await? {
+            Some(Declaratie::count_waiting(user.vereniging_id).await?)
+        } else {
+            None
+        },
+        btw: reads && BtwStatus::plichtig_since(user.vereniging_id).await?.is_some(),
+    };
     let settings = if user.can(RolePolicy::view, ()).await? {
         Some("/settings/users")
-    } else if user.can(LedgerPolicy::view, ()).await? {
+    } else if reads {
         Some("/settings/kostenplaatsen")
     } else {
         None
     };
-    if let Some(href) = settings {
-        navigation.push(json!({ "end": true, "items": [{ "href": href, "page": "instellingen" }] }));
-    }
+    let navigation = navigation(&menu, |page| match page {
+        "instellingen" => settings.map(str::to_owned),
+        page => address(page).map(str::to_owned),
+    });
     // NOTE: docs/ARCHITECTURE.md 4.11: everything works until the end date, then 30 days read-only.
-    let role = user.role().await?.map(|role| role.kind);
+    let role = kind;
     let last = async |kind| DecisionNotice::last(vereniging.id, kind).await;
     let banner = if vereniging.status == VerenigingStatus::Suspended {
         let reason = last(DecisionKind::Suspended).await?.and_then(|notice| notice.reason);
@@ -487,4 +452,122 @@ pub async fn shell(user: &User) -> laravel::Result<Value> {
         "navigation": navigation,
         "boekjaar": boekjaar,
     }))
+}
+
+/// What the menu holds for one person: the rights that open a part and the counts of work waiting,
+/// each count present only for whoever acts on it.
+pub struct Menu {
+    /// Reads the books: Boekingen, Documenten, Vaste activa, Relaties, the reports and the year end.
+    pub reads: bool,
+    pub te_verwerken: Option<u64>,
+    pub concepten: Option<u64>,
+    pub terugkerend: bool,
+    pub documenten: Option<u64>,
+    /// Reads every declaratie, with the number waiting for review.
+    pub beoordelen: Option<u64>,
+    pub btw: bool,
+}
+
+/// The address of each page of the menu in the app; the settings page depends on the role.
+fn address(page: &str) -> Option<&'static str> {
+    Some(match page {
+        "overzicht" => "/home",
+        "boekingen" => "/boekingen",
+        "teVerwerken" => "/te-verwerken",
+        "concepten" => "/boekingen/concepten",
+        "terugkerend" => "/boekingen/terugkerend",
+        "documenten" => "/documenten",
+        "vasteActiva" => "/vaste-activa",
+        "relaties" => "/relaties",
+        "declaraties" => "/declaraties",
+        "beoordelen" => "/declaraties/beoordelen",
+        "alleDeclaraties" => "/declaraties/alle",
+        "uitbetalen" => "/declaraties/uitbetalen",
+        "betalingenAanPersonen" => "/betalingen-aan-personen",
+        "grootboek" => "/rapporten/grootboek",
+        "saldibalans" => "/rapporten/saldibalans",
+        "balans" => "/rapporten/balans",
+        "openstaandePosten" => "/rapporten/openstaande-posten",
+        "reserves" => "/rapporten/reserves",
+        "resultaat" => "/rapporten/staat-van-baten-en-lasten",
+        "kostenplaatsRapport" => "/rapporten/kostenplaatsen",
+        "btw" => "/rapporten/btw",
+        "herziening" => "/rapporten/herziening",
+        "jaarafsluiting" => "/jaarafsluiting",
+        _ => return None,
+    })
+}
+
+/// Builds the menu of `menu`, with each page at the address `href` gives it; a page without an
+/// address is left out, so the fixtures show only the pages they render.
+pub fn navigation(menu: &Menu, href: impl Fn(&str) -> Option<String>) -> Vec<Value> {
+    let item = |page: &str, count: Option<u64>| {
+        href(page).map(|href| {
+            let mut item = json!({ "href": href, "page": page });
+            if let Some(count) = count {
+                item["count"] = json!(count);
+            }
+            item
+        })
+    };
+    let parent = |mut parent: Value, children: Vec<Option<Value>>| {
+        let children: Vec<Value> = children.into_iter().flatten().collect();
+        if !children.is_empty() {
+            parent["children"] = json!(children);
+        }
+        parent
+    };
+    let mut items: Vec<Option<Value>> = vec![item("overzicht", None)];
+    if menu.reads {
+        items.push(item("boekingen", None).map(|boekingen| {
+            parent(
+                boekingen,
+                vec![
+                    menu.te_verwerken.and_then(|count| item("teVerwerken", Some(count))),
+                    // Concepten are the own drafts of whoever books.
+                    menu.concepten.and_then(|count| item("concepten", Some(count))),
+                    menu.terugkerend.then(|| item("terugkerend", None)).flatten(),
+                ],
+            )
+        }));
+        items.push(item("documenten", menu.documenten));
+        items.push(item("vasteActiva", None));
+        items.push(item("relaties", None));
+    }
+    // Every member hands in declaraties; whoever reads them all sees the queue as well.
+    let mut declaraties = Vec::new();
+    if let Some(count) = menu.beoordelen {
+        declaraties.push(item("beoordelen", Some(count)));
+        declaraties.push(item("alleDeclaraties", None));
+    }
+    // NOTE: docs/ARCHITECTURE.md 6.1: the bestuur, the kascommissie and the aspirant-penningmeester
+    // see the register of payments to people; decision on #131 (2026-12-18): every role reads the
+    // payment files and the penningmeester pays.
+    if menu.reads {
+        declaraties.push(item("uitbetalen", None));
+        declaraties.push(item("betalingenAanPersonen", None));
+    }
+    items.push(item("declaraties", None).map(|item| parent(item, declaraties)));
+    if menu.reads {
+        let mut rapporten = vec![
+            item("grootboek", None),
+            item("saldibalans", None),
+            item("balans", None),
+            item("openstaandePosten", None),
+            item("reserves", None),
+            item("resultaat", None),
+            item("kostenplaatsRapport", None),
+        ];
+        if menu.btw {
+            rapporten.push(item("btw", None));
+            rapporten.push(item("herziening", None));
+        }
+        items.push(Some(parent(json!({ "page": "rapporten" }), rapporten)));
+        items.push(item("jaarafsluiting", None));
+    }
+    let mut navigation = vec![json!({ "items": items.into_iter().flatten().collect::<Vec<_>>() })];
+    if let Some(settings) = item("instellingen", None) {
+        navigation.push(json!({ "end": true, "items": [settings] }));
+    }
+    navigation
 }

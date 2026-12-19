@@ -422,7 +422,7 @@ pub fn commissies() -> Value {
         .filter(|((.., commissie, active), _)| *commissie && *active)
         .map(|&((id, number, name, ..), _)| {
             let (baten, lasten) = totals(id);
-            json!({ "number": number, "name": name, "href": href(id), "baten": baten, "lasten": lasten, "saldo": baten - lasten })
+            json!({ "id": id, "number": number, "name": name, "href": href(id), "baten": baten, "lasten": lasten, "saldo": baten - lasten })
         })
         .collect()
 }
