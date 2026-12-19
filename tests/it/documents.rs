@@ -57,7 +57,8 @@ pub(crate) fn pdf() -> Vec<u8> {
     assemble(&objects, "")
 }
 
-/// A synthetic PDF of `count` pages, page `n` reading "Pagina n synthetisch".
+/// A synthetic PDF of `count` pages, page `n` holding "Pagina n synthetisch". The pages are thin
+/// strips, so twenty previews draw well within the read time of a debug build.
 pub(crate) fn long_pdf(count: usize) -> Vec<u8> {
     let kids: Vec<String> = (0..count).map(|index| format!("{} 0 R", 4 + 2 * index)).collect();
     let mut objects = vec![
@@ -69,13 +70,13 @@ pub(crate) fn long_pdf(count: usize) -> Vec<u8> {
         let contents = 5 + 2 * index;
         objects.push(
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents {contents} 0 R /Resources << /Font << /F1 3 0 R >> >> >>"
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 3] /Contents {contents} 0 R /Resources << /Font << /F1 3 0 R >> >> >>"
             )
             .into_bytes(),
         );
         objects.push(stream(
             "",
-            format!("BT /F1 18 Tf 40 100 Td (Pagina {} synthetisch) Tj ET", index + 1).as_bytes(),
+            format!("BT /F1 2 Tf 4 0 Td (Pagina {} synthetisch) Tj ET", index + 1).as_bytes(),
         ));
     }
     assemble(&objects, "")
